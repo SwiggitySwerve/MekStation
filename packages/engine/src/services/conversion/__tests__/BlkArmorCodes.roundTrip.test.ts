@@ -12,7 +12,7 @@ import {
 import { TechBase } from '@/types/enums/TechBase';
 
 import { decodeBlkArmorType } from '../BlkArmorCodes';
-import { getBlkExportService } from '../BlkExportService';
+import { getBlkExportService } from '../BlkExportServiceCore';
 import { BlkParserService } from '../BlkParserService';
 import { createMockVehicleState } from './BlkExportService.test-helpers';
 

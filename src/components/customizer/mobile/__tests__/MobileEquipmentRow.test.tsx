@@ -43,15 +43,6 @@ describe('MobileEquipmentRow', () => {
       expect(screen.getByText('Medium Laser')).toBeInTheDocument();
     });
 
-    it('should render weight and crits', () => {
-      // Default item has weight=1, criticalSlots=1, heat=0
-      // Structure is: [Location] [Heat] [Crits] [Weight]
-      render(<MobileEquipmentRow {...defaultProps} />);
-      // Weight keeps one decimal while critical slots remain integers.
-      expect(screen.getByText('1')).toBeInTheDocument(); // crits
-      expect(screen.getByText('1.0')).toBeInTheDocument(); // weight
-    });
-
     it('should render critical slots', () => {
       // Use different values for crits vs weight to distinguish them
       const item = createItem({ criticalSlots: 3, weight: 2 });
@@ -71,6 +62,22 @@ describe('MobileEquipmentRow', () => {
       render(<MobileEquipmentRow {...defaultProps} item={item} />);
       expect(screen.getByText('RT')).toBeInTheDocument();
     });
+  });
+
+  it('counts the other locations of an item that fills slots in several', () => {
+    const item = createItem({
+      name: 'Talons',
+      isAllocated: true,
+      location: 'Left Leg',
+      otherLocations: ['Right Leg'],
+    });
+    render(<MobileEquipmentRow {...defaultProps} item={item} />);
+    expect(screen.getByText('LL+1')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {
+        name: 'Select Talons in Left Leg, Right Leg',
+      }),
+    ).toBeInTheDocument();
   });
 
   describe('Weapon Details', () => {
@@ -286,10 +293,7 @@ describe('MobileEquipmentRow', () => {
       expect(screen.getByTitle('Assign to location')).toBeInTheDocument();
     });
 
-    it('should show location dropdown when link button is clicked', async () => {
-      const _user = userEvent.setup({
-        advanceTimers: jest.advanceTimersByTime,
-      });
+    it('should show the location dropdown while the menu is open', () => {
       render(
         <MobileEquipmentRow
           {...defaultProps}

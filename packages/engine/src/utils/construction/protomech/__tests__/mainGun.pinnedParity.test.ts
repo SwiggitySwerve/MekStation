@@ -23,7 +23,7 @@ import {
   getProtoLocationSlotLimit,
   getProtoLocationWeightLimit,
   protoMountTakesSlot,
-  validateProtoMainGun,
+  getProtoPlacementErrors,
 } from '@/utils/construction/protomech';
 
 import fixture from './fixtures/main-gun-java-verdicts.json';
@@ -157,19 +157,6 @@ describe('pinned Java parity: Main Gun and arm placement', () => {
     }
   });
 
-  it('keeps two Main Gun slots for the quad ultraheavy Boggart', () => {
-    const boggart = STATES.filter(
-      (s) =>
-        s.state.chassis.startsWith('Boggart') &&
-        s.state.chassisType === ProtoChassis.QUAD &&
-        s.state.tonnage > 9,
-    );
-    expect(boggart.length).toBeGreaterThan(0);
-    for (const { key } of boggart) {
-      expect(JAVA.get(key)!.limits.MG.slots).toBe(2);
-    }
-  });
-
   it('classifies slot-taking mounts exactly as requiresSlot does', () => {
     let compared = 0;
     for (const { key, state } of STATES) {
@@ -225,17 +212,18 @@ describe('pinned Java parity: Main Gun and arm placement', () => {
     const disagreements: string[] = [];
     for (const { key, state } of STATES) {
       const java = JAVA.get(key)!;
-      const result = validateProtoMainGun({
-        tonnage: state.tonnage,
-        chassisType: state.chassisType,
-        equipmentPlacements: state.equipment.map((mount) => ({
+      const errors = getProtoPlacementErrors(
+        state.tonnage,
+        state.chassisType === ProtoChassis.QUAD,
+        state.equipment.map((mount) => ({
           equipmentId: mount.equipmentId,
           location: mount.location,
         })),
-      });
-      if (result.passed === java.illegalEquipmentCombinations) {
+      );
+      const passed = errors.length === 0;
+      if (passed === java.illegalEquipmentCombinations) {
         disagreements.push(
-          `${key}: ours ${result.passed ? 'valid' : 'invalid'}, Java ${java.illegalEquipmentCombinations ? 'invalid' : 'valid'}: ${result.findings.map((f) => f.message).join('; ')}`,
+          `${key}: ours ${passed ? 'valid' : 'invalid'}, Java ${java.illegalEquipmentCombinations ? 'invalid' : 'valid'}: ${errors.join('; ')}`,
         );
       }
     }

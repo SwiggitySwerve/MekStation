@@ -1,7 +1,7 @@
 import React from 'react';
 
 import { LogSign } from '@/components/ui/Log';
-import { KindLogRow, KindSign, type LogKind } from '@/components/ui/LogKind';
+import { KindLogRow, type LogKind } from '@/components/ui/LogKind';
 
 import type {
   GmLedgerRow,
@@ -9,7 +9,7 @@ import type {
 } from './GmCampaignInterventionControlPlane.helpers';
 
 import { campaignLogLine } from '../campaignLogLine';
-import { CampaignLogWords } from '../CampaignLogRow';
+import { CampaignLogWords, useReadableMessage } from '../CampaignLogRow';
 
 /** What a correction was about. `family` is an engine name; players read the
  * word or see the icon. */
@@ -21,7 +21,7 @@ const FAMILIES: Readonly<
   'repair-ticket': { kind: 'repair', word: 'Repairs' },
   'salvage-allocation': { kind: 'salvage', word: 'Salvage' },
   'unit-reload': { kind: 'system', word: 'Unit readiness' },
-  'base-unit-state': { kind: 'system', word: 'Unit readiness' },
+  'base-unit-state': { kind: 'system', word: 'Unit condition' },
   'inventory-lot': { kind: 'bought', word: 'Inventory' },
 };
 
@@ -58,7 +58,8 @@ function Summary({
   );
 }
 
-function Ledger({
+/** A titled box of log rows. */
+export function Ledger({
   title,
   testId,
   empty,
@@ -95,6 +96,7 @@ export function LedgerProjection({
   readonly testId: string;
   readonly title: string;
 }): React.ReactElement {
+  const readable = useReadableMessage();
   return (
     <Ledger
       title={title}
@@ -107,11 +109,11 @@ export function LedgerProjection({
           {...familyOf(row.publicEffect.family)}
           text={
             <Summary
-              text={row.publicEffect.summary}
+              text={readable(row.publicEffect.summary)}
               family={row.publicEffect.family}
             />
           }
-          title={row.publicEffect.summary}
+          title={readable(row.publicEffect.summary)}
           result={
             row.status === 'approved' ? (
               <LogSign
@@ -119,8 +121,6 @@ export function LedgerProjection({
                 word="approved"
                 className="text-emerald-400"
               />
-            ) : row.status === 'manual' ? (
-              <KindSign kind="byHand" word="manual" />
             ) : (
               row.status
             )
@@ -137,6 +137,7 @@ export function GmLedgerProjection({
 }: {
   readonly rows: readonly GmLedgerRow[];
 }): React.ReactElement {
+  const readable = useReadableMessage();
   return (
     <Ledger
       title="GM Private Action Log"
@@ -151,19 +152,14 @@ export function GmLedgerProjection({
             {...familyOf(row.publicEffect.family)}
             text={
               <Summary
-                text={row.publicEffect.summary}
+                text={readable(row.publicEffect.summary)}
                 family={row.publicEffect.family}
               />
             }
-            title={row.publicEffect.summary}
+            title={readable(row.publicEffect.summary)}
             detail={
               notes &&
-              [
-                notes.reason,
-                notes.defaultOutcome,
-                notes.hiddenNotes,
-                notes.manualTakeoverNotes,
-              ]
+              [notes.reason, notes.defaultOutcome, notes.hiddenNotes]
                 .filter(Boolean)
                 .map((note, index) => (
                   <span

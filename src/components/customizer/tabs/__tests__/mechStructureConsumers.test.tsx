@@ -16,12 +16,13 @@ import {
   type UnitState,
 } from '@/unit-editor/unitState';
 import { calculateInternalStructure } from '@/utils/construction/constructionRules/components';
-import { calculateStructuralWeight as buildWeight } from '@/utils/construction/constructionRules/tonnage';
+import { getMechWeightBreakdown } from '@/utils/construction/constructionRules/tonnage';
 import { validateConstruction } from '@/utils/construction/constructionRules/validation';
 import { calculateStructureWeight } from '@/utils/construction/structureCalculations';
 
 // Spy on the real owning rule; consumers must retain its native result.
 jest.mock('@/utils/construction/structureCalculations', () => ({
+  ...jest.requireActual<object>('@/utils/construction/structureCalculations'),
   calculateStructureWeight: jest.fn(
     jest.requireActual<
       typeof import('@/utils/construction/structureCalculations')
@@ -182,16 +183,6 @@ test('editor statistics forwards metadata through the real calculation hook', ()
   expectContext(state);
 });
 
-test('Structure tab forwards metadata through the real calculation hook', () => {
-  const { store, Wrapper } = withStore();
-  render(
-    <Wrapper>
-      <StructureTab />
-    </Wrapper>,
-  );
-  expectContext(store.getState());
-});
-
 test.each([
   ['weight-validation', useWeightValidation],
   ['overview', useOverviewBuildSummary],
@@ -311,7 +302,11 @@ test('the construction step forwards context and preserves the owner mass', () =
 });
 
 test.each([
-  ['construction weight aggregate', buildWeight],
+  [
+    'construction weight aggregate',
+    (config: Parameters<typeof validateConstruction>[0]) =>
+      getMechWeightBreakdown(config, 0),
+  ],
   ['construction validation steps', validateConstruction],
 ] as const)('%s forwards the complete build context', (_name, calculate) => {
   const state = stateFor();

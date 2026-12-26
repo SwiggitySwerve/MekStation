@@ -1,6 +1,6 @@
 /** Changing someone's rank in the side panel, over the live campaign roster. */
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
@@ -164,11 +164,12 @@ describe('service record', () => {
     addPerson('Bo', {
       primaryRole: CampaignPersonnelRole.DOCTOR,
       experienceLevel: MarketExperienceLevel.GREEN,
-      xp: 15,
+      xp: 23,
     });
     openService('Bo');
+    expect(screen.getByText(/As in MekHQ/)).toBeInTheDocument();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Train to Regular (12 XP)' }),
+      screen.getByRole('button', { name: 'Train to Regular (20 XP)' }),
     );
     expect(person('Bo')).toMatchObject({ experienceLevel: 'regular', xp: 3 });
     expect(
@@ -180,6 +181,13 @@ describe('service record', () => {
 
   it("lets a co-op guest read but not change the host's ranks", () => {
     addPerson('Ann', { rankIndex: 5 });
+    const { options } = campaign();
+    campaignStore()
+      .getState()
+      .updateCampaign({ options: { ...options, useToughness: true } });
+    openService('Ann');
+    expect(screen.getByText('Toughness')).toBeVisible();
+    cleanup();
     campaignStore()
       .getState()
       .updateCampaign({
@@ -188,6 +196,8 @@ describe('service record', () => {
     openService('Ann');
     expect(screen.getByLabelText('Rank')).toHaveDisplayValue('Sergeant');
     expect(screen.getByLabelText('Rank')).toBeDisabled();
+    // Through the home door a guest gets no seed, so the score would be wrong.
+    expect(screen.queryByText('Toughness')).toBeNull();
     expect(changeRank('Ann', 31)).toMatchObject({ applied: false });
     expect(person('Ann').rankIndex).toBe(5);
   });

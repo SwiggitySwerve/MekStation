@@ -2,17 +2,25 @@
  * Campaign Repair Bay Page
  *
  * The repair-ticket queue grouped by unit, with a per-ticket
- * priority-reorder action (CP2a, design D3). Reorder writes a `priority`
+ * priority-reorder action (CP2a, design D3) and one order for all the parts a
+ * unit lacks. Reorder writes a `priority`
  * ordinal onto the campaign's `repairQueue` via the persistence store.
  */
 
 import React, { useState } from 'react';
 
 import { RepairBay } from '@/components/campaign/bays/RepairBay';
+import { Notice } from '@/components/ui';
+import { ordersAsShown } from '@/lib/campaign/acquisition/heldDeliveries';
+import { unitPartsOrder } from '@/lib/campaign/acquisition/unitPartsOrder';
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
-import { ticketsFilledFromStores } from '@/lib/campaign/repair/partsNeeded';
+import {
+  ticketsFilledFromStores,
+  ticketsOnOrder,
+} from '@/lib/campaign/repair/partsNeeded';
 import * as CampaignShell from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { reorderRepairTicketPriority } from '@/stores/campaign/campaignBayActions';
+import { orderUnitParts } from '@/stores/campaign/unitPartsOrderActions';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 
 const REPAIR_BAY_LOADING = {
@@ -27,9 +35,8 @@ export default function RepairBayPage(): React.ReactElement {
   const { unit } = query;
   const loadStatus = CampaignShell.useCampaignLoadStatus();
   const units = useCampaignRosterStore((state) => state.units);
-  // Local re-render tick — bumped after a reorder so the page re-reads the
-  // freshly re-projected inventory off the campaign store.
-  const [, setReorderTick] = useState(0);
+  const [isOrdering, setIsOrdering] = useState(false);
+  const [orderError, setOrderError] = useState<string | null>(null);
 
   const pendingPage = CampaignShell.renderPendingCampaignPage(
     shell,
@@ -53,14 +60,18 @@ export default function RepairBayPage(): React.ReactElement {
     loadStatus,
   );
 
-  /** Persist a priority reorder and re-render against the new projection. */
-  const handleReorder = (orderedTicketIds: readonly string[]): void => {
-    reorderRepairTicketPriority(orderedTicketIds);
-    setReorderTick((tick) => tick + 1);
+  const handleOrder = async (unitId: string): Promise<void> => {
+    setOrderError(null);
+    setIsOrdering(true);
+    const result = await orderUnitParts(unitId);
+    setIsOrdering(false);
+    if (!result.applied)
+      setOrderError(result.reason ?? 'The parts were not ordered.');
   };
 
   return (
     <CampaignShell.CampaignPageFrameFromShell shell={shell} frame={frame}>
+      <Notice className="mb-3">{orderError}</Notice>
       {saveError ?? (
         <RepairBay
           repairBay={repairBay}
@@ -68,6 +79,12 @@ export default function RepairBayPage(): React.ReactElement {
           inStores={ticketsFilledFromStores(
             campaign.repairQueue,
             campaign.partsInventory,
+            campaign.options.compatibleAmmunition,
+          )}
+          onOrder={ticketsOnOrder(
+            campaign.repairQueue,
+            campaign.partsInventory,
+            ordersAsShown(campaign),
             campaign.options.compatibleAmmunition,
           )}
           hoursLeft={
@@ -78,7 +95,11 @@ export default function RepairBayPage(): React.ReactElement {
               ]),
             )
           }
-          onReorder={handleReorder}
+          orderFor={(unitId) => unitPartsOrder(campaign, unitId)}
+          onOrderParts={(unitId) => void handleOrder(unitId)}
+          isOrdering={isOrdering}
+          funds={campaign.finances.balance.amount}
+          onReorder={reorderRepairTicketPriority}
           campaignId={campaign.id}
           focusUnitId={focusUnitId}
         />

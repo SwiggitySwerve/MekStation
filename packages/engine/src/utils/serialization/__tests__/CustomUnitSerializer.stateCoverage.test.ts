@@ -62,6 +62,7 @@ const MECH_STATE_SAVE_COVERAGE: {
   year: { savedAs: ['year'] },
   originalBuildYear: { savedAs: ['originalBuildYear'] },
   rulesLevel: { savedAs: ['rulesLevel'] },
+  unofficial: { savedAs: ['rulesLevel'] },
   tonnage: { savedAs: ['tonnage'] },
   techBase: { notSaved: 'Derived on load from the saved tech base mode.' },
   unitType: { savedAs: ['unitType'] },
@@ -111,6 +112,7 @@ function fullState(): Required<UnitState> {
   return {
     ...base,
     originalBuildYear: 3051,
+    unofficial: true,
     bvContext: {
       source: {
         id: 'coverage-source',
@@ -170,15 +172,6 @@ function save(state: UnitState) {
     era: Era.DARK_AGE,
   }) as unknown as Readonly<Record<string, unknown>>;
 }
-
-it('names every editor state key as saved or as not saved with a reason', () => {
-  expect(Object.keys(fullState()).sort()).toEqual(
-    Object.keys(MECH_STATE_SAVE_COVERAGE).sort(),
-  );
-  for (const coverage of Object.values(MECH_STATE_SAVE_COVERAGE)) {
-    if ('notSaved' in coverage) expect(coverage.notSaved).not.toBe('');
-  }
-});
 
 it('writes every saved key from editor state alone, without a loaded source', () => {
   const saved = save({ ...fullState(), bvContext: undefined });

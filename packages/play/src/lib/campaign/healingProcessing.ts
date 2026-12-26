@@ -12,6 +12,10 @@
  * Advanced: a doctor treats every untreated injury once, an injury with no
  * doctor may stall, and then all of them heal by the day
  * (`InjuryUtil.java:92`).
+ *
+ * Alternate: a roll on every injury every day with a doctor, on Mondays
+ * without, and the last one decides how it ends
+ * (`medical/alternateMedical.ts`).
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
@@ -25,16 +29,19 @@ import {
   isRosterPilotDeparted,
   isRosterPilotRecovering,
   recoveryDaysOn,
-  RETURNED_TO_DUTY,
+  recovered,
 } from '@/lib/campaign/personnel/statusRules';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 
 import type { HealedPersonEvent } from './dayReportTypes';
 
+import { alternateDay } from './medical/alternateMedical';
+import { spendEdge } from './medical/doctorAbilities';
 import { assignDoctors, surgeonFor } from './medical/doctorCapacity';
 import { healInjuries } from './medical/healing';
 import { performMedicalCheck } from './medical/performMedicalCheck';
 import { performSurgery } from './medical/surgery';
+import { toughnessScore } from './personnel/toughness';
 import { finishJobs } from './progression/serviceExperience';
 
 type EntryPatch = Partial<ICampaignRosterEntry>;
@@ -45,6 +52,14 @@ interface ICareDay {
   readonly entries: readonly ICampaignRosterEntry[];
   readonly pilots: ReadonlyMap<string, IPilot>;
   readonly random: () => number;
+  /** The most patients doctors can treat; absent means no limit. */
+  readonly beds?: number;
+}
+
+/** One patient's part of the day. */
+interface IPatientDay extends ICareDay {
+  /** Uses a point of the healer's Edge; false when none is left. */
+  readonly spendEdge: () => boolean;
 }
 
 /**
@@ -73,7 +88,7 @@ function checkOne(
   injuries: IInjury[],
   patient: ICampaignRosterEntry,
   doctor: ICampaignRosterEntry | null,
-  { campaign: { options }, date, pilots, random }: ICareDay,
+  { campaign: { options }, date, pilots, random, spendEdge }: IPatientDay,
 ) {
   const rest = { days: recoveryDaysOn(options, date), jobs: 0 };
   const next = injuries.findIndex((injury) => !injury.permanent);
@@ -94,6 +109,7 @@ function checkOne(
     doctorPilot: pilots.get(doctor.pilotId) ?? null,
     options,
     random,
+    spendEdge,
   });
   return healingDaysReduced === 0
     ? rest
@@ -109,7 +125,7 @@ function checkEach(
   injuries: IInjury[],
   patient: ICampaignRosterEntry,
   doctor: ICampaignRosterEntry | null,
-  { campaign: { options }, date, pilots, random }: ICareDay,
+  { campaign: { options }, date, pilots, random, spendEdge }: IPatientDay,
 ) {
   let jobs = 0;
   for (const [index, injury] of Array.from(injuries.entries())) {
@@ -127,6 +143,7 @@ function checkEach(
       doctorPilot: doctor ? (pilots.get(doctor.pilotId) ?? null) : null,
       options,
       random,
+      spendEdge,
     });
     injuries[index] = {
       ...injury,
@@ -142,12 +159,27 @@ function checkEach(
 function careFor(
   patient: ICampaignRosterEntry,
   doctor: ICampaignRosterEntry | null,
-  day: ICareDay,
+  day: IPatientDay,
 ) {
   const {
     campaign: { options },
+    date,
+    pilots,
     random,
   } = day;
+  if (options.medicalSystem === MedicalSystem.ALTERNATE)
+    return alternateDay(patient, doctor, {
+      options,
+      date,
+      random,
+      spendEdge: day.spendEdge,
+      toughness: toughnessScore(day.campaign, patient.pilotId),
+      doctorPilot: doctor ? (pilots.get(doctor.pilotId) ?? null) : null,
+      abilities:
+        pilots
+          .get(patient.pilotId)
+          ?.abilities?.map(({ abilityId }) => abilityId) ?? [],
+    });
   const injuries = [...(patient.injuries ?? [])];
   const advanced = options.medicalSystem === MedicalSystem.ADVANCED;
   const check = advanced ? checkEach : checkOne;
@@ -165,6 +197,8 @@ function careFor(
     injuries: [...after.injuries, ...lasting],
     lasting,
     jobs,
+    complications: 0,
+    died: false,
   };
 }
 
@@ -220,10 +254,17 @@ export function processHealing(day: ICareDay): {
   const patches = new Map<string, EntryPatch>();
   const events: HealedPersonEvent[] = [];
   const news: { personId: string; text: string }[] = [];
-  const doctors = assignDoctors(day.entries, day.pilots, day.campaign.options);
+  const doctors = assignDoctors(
+    day.entries,
+    day.pilots,
+    day.campaign.options,
+    day.beds,
+  );
 
   /** Finished treatments, by doctor. */
   const jobs = new Map<string, number>();
+  /** Edge used today, by the healer who used it. */
+  const edge = new Map<string, EntryPatch>();
 
   for (const entry of day.entries) {
     const personId = entry.pilotId;
@@ -235,22 +276,48 @@ export function processHealing(day: ICareDay): {
     const patient = surgery ? { ...entry, ...surgery.patch } : entry;
 
     if (hasLeftoverWounds(patient)) {
-      patches.set(personId, { ...surgery?.patch, ...RETURNED_TO_DUTY });
+      patches.set(personId, { ...surgery?.patch, ...recovered(patient) });
       continue;
     }
     if (!isRosterPilotRecovering(patient)) continue;
 
     const doctor = doctors.get(personId) ?? null;
-    const care = careFor(patient, doctor, day);
+    const healer = doctor ?? patient;
+    const spendEdgeToday = () => {
+      if (!day.campaign.options.useSupportEdge) return false;
+      const { pilotId, pilotName } = healer;
+      const spent = spendEdge({ ...healer, ...edge.get(pilotId) }, day.date);
+      if (!spent) return false;
+      edge.set(pilotId, spent);
+      news.push({
+        personId: pilotId,
+        text: `${pilotName} used a point of Edge while treating ${doctor ? entry.pilotName : 'themselves'}.`,
+      });
+      return true;
+    };
+    const care = careFor(patient, doctor, {
+      ...day,
+      spendEdge: spendEdgeToday,
+    });
     if (doctor && care.jobs)
       jobs.set(doctor.pilotId, (jobs.get(doctor.pilotId) ?? 0) + care.jobs);
-    const returnedToActive = canReturnToDuty(care.injuries, care.recoveryTime);
+    const returnedToActive =
+      !care.died && canReturnToDuty(care.injuries, care.recoveryTime);
     patches.set(personId, {
       injuries: care.injuries,
       recoveryTime: care.recoveryTime,
       wounds: care.wounds,
-      ...(returnedToActive ? RETURNED_TO_DUTY : {}),
+      ...('fatigue' in care ? { fatigue: care.fatigue } : {}),
+      ...(returnedToActive ? recovered(patient) : {}),
+      ...(care.died ? { status: CampaignPilotStatus.KIA } : {}),
     });
+    if (care.complications)
+      news.push({
+        personId,
+        text: care.died
+          ? `${entry.pilotName} died of medical complications.`
+          : `${entry.pilotName} has a medical complication.`,
+      });
     news.push(
       ...care.lasting.map(({ type }) => ({
         personId,
@@ -266,11 +333,10 @@ export function processHealing(day: ICareDay): {
       });
   }
   for (const entry of day.entries) {
-    const earned = finishJobs(
-      entry,
-      jobs.get(entry.pilotId) ?? 0,
-      day.campaign.options,
-    );
+    const earned = {
+      ...finishJobs(entry, jobs.get(entry.pilotId) ?? 0, day.campaign.options),
+      ...edge.get(entry.pilotId),
+    };
     if (Object.keys(earned).length > 0)
       patches.set(entry.pilotId, { ...patches.get(entry.pilotId), ...earned });
   }

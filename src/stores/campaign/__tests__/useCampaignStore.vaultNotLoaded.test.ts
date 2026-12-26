@@ -6,9 +6,10 @@
  *
  * - Advance Day and the store retry load the vault, then apply: the roster
  *   and the record each move by one, and the record is saved.
- * - A load that fails applies nothing: the outcome stays queued with its
- *   error, and neither the roster nor the vault moves. Once the vault loads,
- *   the outcome applies exactly once.
+ * - A load that fails applies nothing: no day passes, the outcome stays queued,
+ *   and neither the roster nor the vault moves. Once the vault loads, the
+ *   outcome applies exactly once. The player can choose to go on without the
+ *   records; the outcome then stays queued with its error.
  * - A co-op guest loads nothing and writes nothing (2.3.68 W2.3).
  *
  * The stores, the day commit, the post-battle processor and the pilot
@@ -55,7 +56,7 @@ const recordIds = (pilotId: string) => ({
 /** The battle queued for the vault pilot, on a page where the vault never loaded. */
 async function buildUnloadedWorld() {
   const world = await buildBattleWorld('single');
-  usePilotStore.setState({ pilots: [] });
+  usePilotStore.setState({ pilots: [], vaultLoaded: false });
   return world;
 }
 
@@ -122,12 +123,12 @@ describe('F1: an outcome applied before the vault loaded loads it first', () => 
     const { store, held, pilotId } = await buildUnloadedWorld();
     const options = store.getState().campaign!.options;
     const entry = battleRosterEntry(pilotId);
-    // Neither award reads the vault pilot (xpAwards.ts): a null pilot earns
-    // the same XP as the loaded one.
+    // Neither award takes the vault pilot (xpAwards.ts), so the XP is the same
+    // whether or not it was loaded.
     const xp =
-      awardScenarioXP(entry, null, options)!.amount +
-      awardKillXP(entry, null, 2, options)!.amount;
-    expect(awardKillXP(entry, null, 2, options)!.amount).toBeGreaterThan(0);
+      awardScenarioXP(entry, options).amount +
+      awardKillXP(entry, 2, options)!.amount;
+    expect(awardKillXP(entry, 2, options)!.amount).toBeGreaterThan(0);
 
     const pending = store.getState().advanceDay();
     await drain(held);
@@ -142,14 +143,29 @@ describe('F1: a vault load that fails applies nothing and keeps the outcome queu
   beforeEach(resetDayWorld);
   afterEach(resetDayWorld);
 
-  it('Advance Day: the day stands, the battle stays queued with its error, nothing moves', async () => {
+  it('Advance Day: no day passes and nothing moves', async () => {
     const { store, held, pilotId } = await buildUnloadedWorld();
+    const before = store.getState().campaign;
 
     const pending = store.getState().advanceDay();
     await failListLoad(held);
-    expect(await pending).not.toBeNull();
+    expect(await pending).toBeNull();
     await drain(held);
 
+    expect(store.getState().campaign).toBe(before);
+    expect(store.getState().dayAdvanceInFlight).toBe(false);
+    expect(store.getState().pendingBattleOutcomes).toHaveLength(1);
+    expect(store.getState().outcomeApplyErrors).toEqual({});
+    expect(roster(pilotId).campaignMissions).toBe(0);
+  });
+
+  it('Advance Day without the pilot records, as the player chose: the day stands, the battle stays queued with its error', async () => {
+    const { store, held, pilotId } = await buildUnloadedWorld();
+
+    expect(await store.getState().advanceDay(true)).not.toBeNull();
+    await drain(held);
+
+    expect(held.filter((r) => r.method === 'GET')).toEqual([]);
     expectQueuedAndUntouched(store, pilotId, held);
   });
 
@@ -168,9 +184,8 @@ describe('F1: a vault load that fails applies nothing and keeps the outcome queu
     const { store, held, pilotId } = await buildUnloadedWorld();
     const failed = store.getState().advanceDay();
     await failListLoad(held);
-    await failed;
+    expect(await failed).toBeNull();
     await drain(held);
-    expectQueuedAndUntouched(store, pilotId, held);
 
     const next = store.getState().advanceDay();
     await drain(held);

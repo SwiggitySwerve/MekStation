@@ -11,8 +11,6 @@ import {
   type PhysicalAttackEventType,
 } from '@/types/gameplay';
 
-import type { IGameplayEventContext } from './eventContext';
-
 import { createEventBase } from './base';
 
 export function createPhysicalAttackLockedEvent(
@@ -39,106 +37,41 @@ export function createPhysicalAttackLockedEvent(
  * Per `implement-physical-attack-phase` task 2.4: emitted when a unit
  * declares a physical attack (punch / kick / charge / DFA / push / melee).
  */
-interface ICreatePhysicalAttackDeclaredEventInput {
-  readonly gameId: string;
-  readonly sequence: number;
-  readonly turn: number;
-  readonly attackerId: string;
-  readonly targetId: string;
-  readonly attackType: PhysicalAttackEventType;
-  readonly toHitNumber: number;
-  readonly limb?: IPhysicalAttackDeclaredPayload['limb'];
-  readonly hitTable?: IPhysicalAttackDeclaredPayload['hitTable'];
-  readonly twoHandedZweihander?: boolean;
-  readonly selectedINarcPod?: IPhysicalAttackDeclaredPayload['selectedINarcPod'];
-  readonly blockerStepOutDecision?: IPhysicalAttackDeclaredPayload['blockerStepOutDecision'];
-}
-
 export function createPhysicalAttackDeclaredEvent(
-  input: ICreatePhysicalAttackDeclaredEventInput | string,
-  ...legacy:
-    | []
-    | [
-        sequence: number,
-        turn: number,
-        attackerId: string,
-        targetId: string,
-        attackType: PhysicalAttackEventType,
-        toHitNumber: number,
-        limb?: IPhysicalAttackDeclaredPayload['limb'],
-        hitTable?: IPhysicalAttackDeclaredPayload['hitTable'],
-        twoHandedZweihander?: boolean,
-        selectedINarcPod?: IPhysicalAttackDeclaredPayload['selectedINarcPod'],
-        blockerStepOutDecision?: IPhysicalAttackDeclaredPayload['blockerStepOutDecision'],
-      ]
+  gameId: string,
+  sequence: number,
+  turn: number,
+  attackerId: string,
+  targetId: string,
+  attackType: PhysicalAttackEventType,
+  toHitNumber: number,
+  limb?: IPhysicalAttackDeclaredPayload['limb'],
+  hitTable?: IPhysicalAttackDeclaredPayload['hitTable'],
+  twoHandedZweihander?: boolean,
+  selectedINarcPod?: IPhysicalAttackDeclaredPayload['selectedINarcPod'],
+  blockerStepOutDecision?: IPhysicalAttackDeclaredPayload['blockerStepOutDecision'],
+  /** The melee phase when left out. */
+  phase?: GamePhase,
 ): IGameEvent {
-  const [
-    sequence,
-    turn,
+  const payload: IPhysicalAttackDeclaredPayload = {
     attackerId,
     targetId,
     attackType,
     toHitNumber,
     limb,
-    hitTable,
-    twoHandedZweihander,
-    selectedINarcPod,
-    blockerStepOutDecision,
-  ] = legacy as [
-    number,
-    number,
-    string,
-    string,
-    PhysicalAttackEventType,
-    number,
-    IPhysicalAttackDeclaredPayload['limb'] | undefined,
-    IPhysicalAttackDeclaredPayload['hitTable'] | undefined,
-    boolean | undefined,
-    IPhysicalAttackDeclaredPayload['selectedINarcPod'] | undefined,
-    IPhysicalAttackDeclaredPayload['blockerStepOutDecision'] | undefined,
-  ];
-  const eventInput =
-    typeof input !== 'string'
-      ? input
-      : {
-          gameId: input,
-          sequence,
-          turn,
-          attackerId,
-          targetId,
-          attackType,
-          toHitNumber,
-          limb,
-          hitTable,
-          twoHandedZweihander,
-          selectedINarcPod,
-          blockerStepOutDecision,
-        };
-  const payload: IPhysicalAttackDeclaredPayload = {
-    attackerId: eventInput.attackerId,
-    targetId: eventInput.targetId,
-    attackType: eventInput.attackType,
-    toHitNumber: eventInput.toHitNumber,
-    limb: eventInput.limb,
-    ...(eventInput.hitTable ? { hitTable: eventInput.hitTable } : {}),
-    ...(eventInput.twoHandedZweihander === true
-      ? { twoHandedZweihander: eventInput.twoHandedZweihander }
-      : {}),
-    ...(eventInput.selectedINarcPod !== undefined
-      ? { selectedINarcPod: eventInput.selectedINarcPod }
-      : {}),
-    ...(eventInput.blockerStepOutDecision !== undefined
-      ? { blockerStepOutDecision: eventInput.blockerStepOutDecision }
-      : {}),
+    ...(hitTable ? { hitTable } : {}),
+    ...(twoHandedZweihander === true ? { twoHandedZweihander } : {}),
+    ...(selectedINarcPod !== undefined ? { selectedINarcPod } : {}),
+    ...(blockerStepOutDecision !== undefined ? { blockerStepOutDecision } : {}),
   };
   return {
     ...createEventBase(
-      eventInput.gameId,
-      eventInput.sequence,
+      gameId,
+      sequence,
       GameEventType.PhysicalAttackDeclared,
-      eventInput.turn,
-      GamePhase.PhysicalAttack,
-      eventInput.attackerId,
+      turn,
+      phase ?? GamePhase.PhysicalAttack,
+      attackerId,
     ),
     payload,
   };
@@ -167,6 +100,11 @@ interface ICreatePhysicalAttackResolvedEventInput {
   readonly automaticHitReason?: string;
   readonly selectedINarcPod?: IPhysicalAttackResolvedPayload['selectedINarcPod'];
   readonly fallsOnUnits?: IPhysicalAttackResolvedPayload['fallsOnUnits'];
+  readonly chainWhipGrapple?: IPhysicalAttackResolvedPayload['chainWhipGrapple'];
+  readonly foundClub?: IPhysicalAttackResolvedPayload['foundClub'];
+  readonly clubLost?: IPhysicalAttackResolvedPayload['clubLost'];
+  /** The melee phase when left out. */
+  readonly phase?: GamePhase;
 }
 
 export function createPhysicalAttackResolvedEvent(
@@ -190,6 +128,7 @@ export function createPhysicalAttackResolvedEvent(
         automaticHitReason?: string,
         selectedINarcPod?: IPhysicalAttackResolvedPayload['selectedINarcPod'],
         fallsOnUnits?: IPhysicalAttackResolvedPayload['fallsOnUnits'],
+        phase?: GamePhase,
       ]
 ): IGameEvent {
   const [
@@ -209,6 +148,7 @@ export function createPhysicalAttackResolvedEvent(
     automaticHitReason,
     selectedINarcPod,
     fallsOnUnits,
+    phase,
   ] = legacy as [
     number,
     number,
@@ -226,6 +166,7 @@ export function createPhysicalAttackResolvedEvent(
     string | undefined,
     IPhysicalAttackResolvedPayload['selectedINarcPod'] | undefined,
     IPhysicalAttackResolvedPayload['fallsOnUnits'] | undefined,
+    GamePhase | undefined,
   ];
   const eventInput =
     typeof input !== 'string'
@@ -248,6 +189,7 @@ export function createPhysicalAttackResolvedEvent(
           automaticHitReason,
           selectedINarcPod,
           fallsOnUnits,
+          phase,
         };
   const payload: IPhysicalAttackResolvedPayload = {
     attackerId: eventInput.attackerId,
@@ -266,6 +208,15 @@ export function createPhysicalAttackResolvedEvent(
     ...(eventInput.fallsOnUnits
       ? { fallsOnUnits: eventInput.fallsOnUnits }
       : {}),
+    ...('chainWhipGrapple' in eventInput && eventInput.chainWhipGrapple
+      ? { chainWhipGrapple: eventInput.chainWhipGrapple }
+      : {}),
+    ...('foundClub' in eventInput && eventInput.foundClub
+      ? { foundClub: eventInput.foundClub }
+      : {}),
+    ...('clubLost' in eventInput && eventInput.clubLost
+      ? { clubLost: eventInput.clubLost }
+      : {}),
   };
   return {
     ...createEventBase(
@@ -273,7 +224,7 @@ export function createPhysicalAttackResolvedEvent(
       eventInput.sequence,
       GameEventType.PhysicalAttackResolved,
       eventInput.turn,
-      GamePhase.PhysicalAttack,
+      eventInput.phase ?? GamePhase.PhysicalAttack,
       eventInput.attackerId,
     ),
     payload,
@@ -282,54 +233,33 @@ export function createPhysicalAttackResolvedEvent(
 
 /**
  * Per `wire-bot-ai-helpers-and-capstone`: emitted when a bot-controlled
- * unit crosses its retreat trigger. `edge` is the resolved concrete edge
+ * unit is crippled and withdraws. `edge` is the resolved concrete edge
  * (`'nearest'` is converted upstream by `resolveEdge`). `phase` carries
  * the phase at the time of trigger so replay consumers can show "X
  * started retreating during Movement on turn 4".
  */
-interface ICreateRetreatTriggeredEventInput extends IGameplayEventContext {
-  readonly edge: 'north' | 'south' | 'east' | 'west';
-  readonly reason: 'structural_threshold' | 'vital_crit';
-}
-
 export function createRetreatTriggeredEvent(
-  input: ICreateRetreatTriggeredEventInput | string,
-  ...legacy:
-    | []
-    | [
-        sequence: number,
-        turn: number,
-        phase: GamePhase,
-        unitId: string,
-        edge: 'north' | 'south' | 'east' | 'west',
-        reason: 'structural_threshold' | 'vital_crit',
-      ]
+  gameId: string,
+  sequence: number,
+  turn: number,
+  phase: GamePhase,
+  unitId: string,
+  edge: 'north' | 'south' | 'east' | 'west',
+  reason: IRetreatTriggeredPayload['reason'],
 ): IGameEvent {
-  const [sequence, turn, phase, unitId, edge, reason] = legacy as [
-    number,
-    number,
-    GamePhase,
-    string,
-    'north' | 'south' | 'east' | 'west',
-    'structural_threshold' | 'vital_crit',
-  ];
-  const eventInput =
-    typeof input !== 'string'
-      ? input
-      : { gameId: input, sequence, turn, phase, unitId, edge, reason };
   const payload: IRetreatTriggeredPayload = {
-    unitId: eventInput.unitId,
-    edge: eventInput.edge,
-    reason: eventInput.reason,
+    unitId,
+    edge,
+    reason,
   };
   return {
     ...createEventBase(
-      eventInput.gameId,
-      eventInput.sequence,
+      gameId,
+      sequence,
       GameEventType.RetreatTriggered,
-      eventInput.turn,
-      eventInput.phase,
-      eventInput.unitId,
+      turn,
+      phase,
+      unitId,
     ),
     payload,
   };
@@ -372,8 +302,9 @@ export function createUnitEjectedEvent(
   phase: GamePhase,
   unitId: string,
   reason: IUnitEjectedPayload['reason'],
+  roll: Omit<IUnitEjectedPayload, 'unitId' | 'turn' | 'reason'> = {},
 ): IGameEvent {
-  const payload: IUnitEjectedPayload = { unitId, turn, reason };
+  const payload: IUnitEjectedPayload = { unitId, turn, reason, ...roll };
   return {
     ...createEventBase(
       gameId,

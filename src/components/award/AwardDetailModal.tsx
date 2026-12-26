@@ -7,7 +7,10 @@ import React, { useId } from 'react';
 import { Badge, IconButton } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { ModalOverlay } from '@/components/ui/ModalOverlay';
-import { checkAwardCriteria } from '@/lib/campaign/awards/awardCriteria';
+import {
+  checkAwardCriteria,
+  hasCareerProgress,
+} from '@/lib/campaign/awards/awardCriteria';
 import { derivePilotStats } from '@/lib/campaign/awards/derivePilotStats';
 import {
   IAward,
@@ -18,7 +21,11 @@ import {
   getRarityBackground,
 } from '@/types/award';
 
-import { getRarityBadgeVariant, getRarityRingColor } from './awardRarityStyles';
+import {
+  getRarityBadgeVariant,
+  getRarityRingColor,
+  RARITY_LABELS,
+} from './awardRarityStyles';
 import { usePilotCareerStats } from './usePilotCareerStats';
 
 // =============================================================================
@@ -29,7 +36,6 @@ interface AwardDetailModalProps {
   award: IAward;
   pilotAward?: IPilotAward;
   pilotId: string;
-  isOpen: boolean;
   onClose: () => void;
 }
 
@@ -46,13 +52,6 @@ const CATEGORY_LABELS: Record<AwardCategory, string> = {
 };
 
 const NO_STATS = derivePilotStats();
-
-const RARITY_LABELS: Record<AwardRarity, string> = {
-  [AwardRarity.Common]: 'Common',
-  [AwardRarity.Uncommon]: 'Uncommon',
-  [AwardRarity.Rare]: 'Rare',
-  [AwardRarity.Legendary]: 'Legendary',
-};
 
 /** The stored calendar date (UTC midnight), with no shift into local time. */
 function formatDate(isoString: string): string {
@@ -73,9 +72,8 @@ export function AwardDetailModal({
   award,
   pilotAward,
   pilotId,
-  isOpen,
   onClose,
-}: AwardDetailModalProps): React.ReactElement | null {
+}: AwardDetailModalProps): React.ReactElement {
   // Career progress, derived from the vault's battle records.
   const stats = usePilotCareerStats(pilotId);
   const progress = checkAwardCriteria(stats ?? NO_STATS, award);
@@ -87,12 +85,10 @@ export function AwardDetailModal({
   const iconLetter = award.name.charAt(0).toUpperCase();
   const titleId = useId();
 
-  if (!isOpen) return null;
-
   // Its own layout (centred art and name), so the frame and not `Dialog`.
   return (
     <ModalOverlay
-      isOpen={isOpen}
+      isOpen={true}
       onClose={onClose}
       className="max-w-md"
       ariaLabelledBy={titleId}
@@ -170,29 +166,31 @@ export function AwardDetailModal({
             </p>
 
             {/* Progress Bar */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-text-theme-muted text-xs">
-                  Career Progress
-                </span>
-                <span className="text-text-theme-secondary text-xs font-medium tabular-nums">
-                  {progress.progress.current} / {progress.progress.target}
-                </span>
+            {hasCareerProgress(award) && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-text-theme-muted text-xs">
+                    Career Progress
+                  </span>
+                  <span className="text-text-theme-secondary text-xs font-medium tabular-nums">
+                    {progress.progress.current} / {progress.progress.target}
+                  </span>
+                </div>
+                <div className="bg-surface-deep h-3 overflow-hidden rounded-full">
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ${
+                      isEarned
+                        ? 'bg-gradient-to-r from-emerald-500 to-emerald-400'
+                        : 'bg-gradient-to-r from-cyan-600 to-cyan-500'
+                    } `}
+                    style={{ width: `${progress.progress.percentage}%` }}
+                  />
+                </div>
+                <p className="text-text-theme-muted text-right text-xs">
+                  {progress.progress.percentage}% complete
+                </p>
               </div>
-              <div className="bg-surface-deep h-3 overflow-hidden rounded-full">
-                <div
-                  className={`h-full rounded-full transition-all duration-500 ${
-                    isEarned
-                      ? 'bg-gradient-to-r from-emerald-500 to-emerald-400'
-                      : 'bg-gradient-to-r from-cyan-600 to-cyan-500'
-                  } `}
-                  style={{ width: `${progress.progress.percentage}%` }}
-                />
-              </div>
-              <p className="text-text-theme-muted text-right text-xs">
-                {progress.progress.percentage}% complete
-              </p>
-            </div>
+            )}
           </div>
 
           {/* Earned Info */}

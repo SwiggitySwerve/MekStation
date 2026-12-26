@@ -1,5 +1,5 @@
 /**
- * Store-backed membership port for the campaign socket (umbrella 6.2).
+ * Store-backed membership port for the campaign socket.
  *
  * `bindCampaignSyncConnection` takes membership as an optional port and
  * keeps its pre-6.2 behaviour when none is supplied. This is the adapter
@@ -34,10 +34,8 @@ export function createCampaignSessionMembershipPort(): ICampaignSessionMembershi
         participantId,
       ),
     bind: (input) => {
-      // The seat refusals are returned rather than swallowed. They used
-      // to be dropped here because the socket layer had nowhere to put
-      // them; the tactical-seat refusal now has somewhere to go, so the
-      // store's answer is handed back whole and the caller decides.
+      // The store's answer, refusals included, goes back whole: the caller
+      // decides.
       return bindCampaignSessionParticipant({
         campaignId: input.campaignId,
         sessionId: input.sessionId,

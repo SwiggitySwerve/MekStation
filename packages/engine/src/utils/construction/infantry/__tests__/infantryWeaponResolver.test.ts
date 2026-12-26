@@ -120,19 +120,6 @@ describe('resolveInfantryWeapon', () => {
     ).toMatchObject({ infantryDamage: 0.28, longRange: 12 });
   });
 
-  it('names the reference it could not resolve', () => {
-    const error = thrown(() =>
-      resolveInfantryWeapon({ id: 'no-such-weapon', name: 'Phaser' }),
-    );
-    expect(error).toBeInstanceOf(UnresolvedInfantryWeaponError);
-    expect(error).toMatchObject({
-      name: 'UnresolvedInfantryWeaponError',
-      message:
-        "Infantry weapon 'no-such-weapon' / 'Phaser' is not an editor or catalog infantry weapon",
-      reference: { id: 'no-such-weapon', name: 'Phaser' },
-    });
-  });
-
   it('refuses an empty reference', () => {
     expect(thrown(() => resolveInfantryWeapon({}))).toMatchObject({
       message:

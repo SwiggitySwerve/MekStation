@@ -11,17 +11,23 @@
  *
  * A combat vehicle has no critical slots. Its weapons are listed by location
  * and id, as a battle names them; its other equipment has no identity a battle
- * can place, so no check breaks it.
+ * can place, so no check breaks it. Its sensors, engine and stabilizers are
+ * added from the record (`vehicleSystemsLeft`). No check breaks its motive
+ * system: MekHQ's part changes nothing when damaged (MotiveSystem.java:185-188).
  */
 import type { IAdaptedUnit } from '@/engine/types';
-import type { IUnitMountedPart } from '@/types/campaign/UnitCombatState';
+import type {
+  IUnitCombatState,
+  IUnitMountedPart,
+} from '@/types/campaign/UnitCombatState';
 import type { ICriticalSlotEntry } from '@/utils/gameplay/criticalHitResolution';
 
-import { isUnhittableEquipmentName } from '@/services/printing/recordsheet/equipmentUtils';
 import {
   getHeatSinkDefinition,
   HeatSinkType,
 } from '@/types/construction/HeatSinkType';
+import { VehicleLocation } from '@/types/construction/UnitLocation';
+import { isUnhittableSlotName } from '@/utils/equipment/unhittableSlots';
 
 /**
  * The systems a 'Mech has one of, wherever their slots are: MekHQ makes one
@@ -43,9 +49,6 @@ const CHECKED: readonly string[] = [
   'actuator',
   ...WHOLE_SYSTEMS,
 ] satisfies readonly IUnitMountedPart['componentType'][];
-
-/** CASE and endo-composite (MegaMek MiscType.java:4717, 9874). */
-const ALSO_UNHITTABLE = /^(?:IS|CL|Clan)? ?CASE|Endo-Composite/i;
 
 /** The most slots of one name that are still one item. */
 function slotsPerItem({
@@ -89,6 +92,52 @@ function vehicleWeaponsOf(
   );
 }
 
+/** What a check can break: a mounted item, or a vehicle's stabilizer. */
+export type ICheckedPart = Omit<IUnitMountedPart, 'componentType'> & {
+  readonly componentType: IUnitMountedPart['componentType'] | 'stabilizer';
+};
+
+/**
+ * The hits a combat vehicle's systems can still take, named as its critical
+ * hits are: four on the sensors (VeeSensor.java:102-106), one on the engine
+ * (EnginePart.java:294-299) and one on each location's stabilizer
+ * (Unit.java:4737-4741). A sensor or engine hit is filed at the front.
+ */
+export function vehicleSystemsLeft(
+  locations: readonly string[],
+  { destroyedComponents }: IUnitCombatState,
+): readonly ICheckedPart[] {
+  const slotsLeft = (
+    componentType: 'sensor' | 'engine',
+    componentName: string,
+    slots: number,
+  ): readonly ICheckedPart[] => {
+    const taken = destroyedComponents
+      .filter((component) => component.componentType === componentType)
+      .reduce((total, { hits }) => total + (hits?.length ?? 1), 0);
+    return Array.from({ length: Math.max(0, slots - taken) }, (_, index) => ({
+      location: VehicleLocation.FRONT,
+      slotIndex: taken + index,
+      slotCount: 1,
+      componentType,
+      componentName,
+    }));
+  };
+  return [
+    ...slotsLeft('sensor', 'Sensor', 4),
+    ...slotsLeft('engine', 'Engine', 1),
+    ...locations
+      .filter((location) => location !== VehicleLocation.BODY)
+      .map((location) => ({
+        location,
+        slotIndex: 0,
+        slotCount: 1,
+        componentType: 'stabilizer' as const,
+        componentName: 'Stabilizer',
+      })),
+  ];
+}
+
 export function mountedPartsOf({
   criticalSlotManifest: manifest,
   vehicleInit,
@@ -106,10 +155,9 @@ export function mountedPartsOf({
       const { slotIndex, componentName, weaponId } = slot;
       if (
         !CHECKED.includes(slot.componentType) ||
-        isUnhittableEquipmentName(componentName) ||
+        isUnhittableSlotName(componentName) ||
         (slot.componentType === 'actuator' &&
-          /shoulder|hip/i.test(componentName)) ||
-        ALSO_UNHITTABLE.test(componentName)
+          /shoulder|hip/i.test(componentName))
       )
         continue;
       // A weapon's id names it, wherever its slots are.

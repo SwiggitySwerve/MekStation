@@ -17,32 +17,11 @@ import type { IAttributes } from './IAttributes';
  *   name: 'Gunnery',
  *   description: 'Ability to aim and fire ballistic weapons',
  *   targetNumber: 4,
- *   costs: [10, 20, 30, 40, 50, 60, 70, 80, 90, 100],
+ *   costs: [0, 8, 8, 12, 16, 24, 32, 48, 64, 80, 120],
  *   linkedAttribute: 'DEX'
  * };
  */
 export interface ISkillType extends IEntity {
-  /**
-   * Unique identifier for this skill type.
-   *
-   * Used to reference the skill type from skill instances and skill definitions.
-   * Should be lowercase with hyphens (e.g., "gunnery", "piloting-mech", "first-aid").
-   *
-   * @example "gunnery"
-   * @example "piloting-mech"
-   */
-  readonly id: string;
-
-  /**
-   * Display name of the skill type.
-   *
-   * Human-readable name shown in UI and character sheets.
-   *
-   * @example "Gunnery"
-   * @example "Piloting (Mech)"
-   */
-  readonly name: string;
-
   /**
    * Description of what this skill represents and what it's used for.
    *
@@ -70,16 +49,10 @@ export interface ISkillType extends IEntity {
   /**
    * XP cost progression for each skill level.
    *
-   * Array of 10 elements where index N represents the XP cost to advance from
-   * level N to level N+1. For example:
-   * - costs[0] = XP to reach level 1 from level 0
-   * - costs[1] = XP to reach level 2 from level 1
-   * - costs[9] = XP to reach level 10 from level 9
+   * costs[N] is the XP price of reaching level N from the level below, so
+   * costs[0] is 0 and the last entry is the price of level 10.
    *
-   * Costs typically increase with level to reflect increasing difficulty.
-   *
-   * @example [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
-   * @example [5, 10, 15, 20, 25, 30, 35, 40, 45, 50]
+   * @example [0, 8, 8, 12, 16, 24, 32, 48, 64, 80, 120]
    */
   readonly costs: number[];
 

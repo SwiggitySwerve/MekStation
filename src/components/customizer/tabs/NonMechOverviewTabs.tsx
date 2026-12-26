@@ -6,22 +6,30 @@
  * `NonMechIdentityPanel`. This replaces `NonMechOverviewPlaceholder` ("Overview
  * editor not yet available") with a real, working Overview editor.
  *
- * The wrappers are deliberately tiny and near-identical — the editing surface
- * lives entirely in `NonMechIdentityPanel`. The only per-type variation is
- * which store hook is used and whether the type carries a `tonnage` field
- * (Vehicle / Aerospace / ProtoMech do; BattleArmor / Infantry do not).
+ * The wrappers differ only in the store hook they read and the label; one
+ * shared component does the rest. Vehicle / Aerospace / ProtoMech carry a
+ * `tonnage`, BattleArmor / Infantry a `setTechBase` instead.
  *
  * Every wrapper keeps the store's `name` field in sync with `chassis` + `model`
  * so the persisted unit name tracks identity edits.
  */
 
-import React, { useCallback } from 'react';
+import React from 'react';
+
+import type { RulesLevel } from '@/types/enums/RulesLevel';
+import type { TechBase } from '@/types/enums/TechBase';
+import type { SourceRulesLevel } from '@/utils/construction/unitTechnologyDecoder';
 
 import { useAerospaceStore } from '@/stores/useAerospaceStore';
 import { useBattleArmorStore } from '@/stores/useBattleArmorStore';
 import { useInfantryStore } from '@/stores/useInfantryStore';
 import { useProtoMechStore } from '@/stores/useProtoMechStore';
 import { useVehicleStore } from '@/stores/useVehicleStore';
+import {
+  type IRulesLevelSource,
+  offeredRulesLevels,
+  shownRulesLevel,
+} from '@/utils/serialization/unofficialRulesLevel';
 import { composeUnitName } from '@/utils/unit/composeUnitName';
 
 import { NonMechIdentityPanel } from './NonMechIdentityPanel';
@@ -45,296 +53,143 @@ export interface NonMechOverviewWrapperProps {
 }
 
 // =============================================================================
-// Vehicle
+// Shared editor
+// =============================================================================
+
+/** The identity fields and setters every non-mech store has. */
+interface IdentityStore extends IRulesLevelSource {
+  readonly chassis: string;
+  readonly model: string;
+  readonly mulId: string;
+  readonly year: number;
+  readonly rulesLevel: RulesLevel;
+  readonly techBase: TechBase;
+  readonly tonnage?: number;
+  readonly setChassis: (chassis: string) => void;
+  readonly setModel: (model: string) => void;
+  readonly setMulId: (mulId: string) => void;
+  readonly setYear: (year: number) => void;
+  readonly pickRulesLevel: (rulesLevel: SourceRulesLevel) => void;
+  readonly setName: (name: string) => void;
+  readonly setTechBase?: (techBase: TechBase) => void;
+}
+
+type UseIdentityStore = <T>(selector: (state: IdentityStore) => T) => T;
+
+function IdentityOverview({
+  useStore,
+  unitTypeLabel,
+  hasTonnage = false,
+  readOnly = false,
+  className = '',
+}: NonMechOverviewWrapperProps & {
+  useStore: UseIdentityStore;
+  unitTypeLabel: string;
+  hasTonnage?: boolean;
+}): React.ReactElement {
+  const chassis = useStore((s) => s.chassis);
+  const model = useStore((s) => s.model);
+  const setChassis = useStore((s) => s.setChassis);
+  const setModel = useStore((s) => s.setModel);
+  const setName = useStore((s) => s.setName);
+
+  return (
+    <NonMechIdentityPanel
+      unitTypeLabel={unitTypeLabel}
+      chassis={chassis}
+      model={model}
+      mulId={useStore((s) => s.mulId)}
+      year={useStore((s) => s.year)}
+      rulesLevel={useStore(shownRulesLevel)}
+      rulesLevels={useStore(offeredRulesLevels)}
+      techBase={useStore((s) => s.techBase)}
+      tonnage={useStore((s) => (hasTonnage ? s.tonnage : undefined))}
+      onChassisChange={(next) => {
+        setChassis(next);
+        setName(composeUnitName(next, model));
+      }}
+      onModelChange={(next) => {
+        setModel(next);
+        setName(composeUnitName(chassis, next));
+      }}
+      onMulIdChange={useStore((s) => s.setMulId)}
+      onYearChange={useStore((s) => s.setYear)}
+      onRulesLevelChange={useStore((s) => s.pickRulesLevel)}
+      onTechBaseChange={useStore((s) => s.setTechBase)}
+      readOnly={readOnly}
+      className={className}
+    />
+  );
+}
+
+// =============================================================================
+// Per-type wrappers
 // =============================================================================
 
 /** Overview editor for Vehicle / VTOL / Support Vehicle units. */
-export function VehicleOverviewTab({
-  readOnly = false,
-  className = '',
-}: NonMechOverviewWrapperProps): React.ReactElement {
-  const chassis = useVehicleStore((s) => s.chassis);
-  const model = useVehicleStore((s) => s.model);
-  const mulId = useVehicleStore((s) => s.mulId);
-  const year = useVehicleStore((s) => s.year);
-  const rulesLevel = useVehicleStore((s) => s.rulesLevel);
-  const techBase = useVehicleStore((s) => s.techBase);
-  const tonnage = useVehicleStore((s) => s.tonnage);
-  const setChassis = useVehicleStore((s) => s.setChassis);
-  const setModel = useVehicleStore((s) => s.setModel);
-  const setMulId = useVehicleStore((s) => s.setMulId);
-  const setYear = useVehicleStore((s) => s.setYear);
-  const setRulesLevel = useVehicleStore((s) => s.setRulesLevel);
-  const setName = useVehicleStore((s) => s.setName);
-
-  const onChassisChange = useCallback(
-    (next: string) => {
-      setChassis(next);
-      setName(composeUnitName(next, model));
-    },
-    [setChassis, setName, model],
-  );
-  const onModelChange = useCallback(
-    (next: string) => {
-      setModel(next);
-      setName(composeUnitName(chassis, next));
-    },
-    [setModel, setName, chassis],
-  );
-
+export function VehicleOverviewTab(
+  props: NonMechOverviewWrapperProps,
+): React.ReactElement {
   return (
-    <NonMechIdentityPanel
+    <IdentityOverview
+      {...props}
+      useStore={useVehicleStore}
       unitTypeLabel="Vehicle"
-      chassis={chassis}
-      model={model}
-      mulId={mulId}
-      year={year}
-      rulesLevel={rulesLevel}
-      techBase={techBase}
-      tonnage={tonnage}
-      onChassisChange={onChassisChange}
-      onModelChange={onModelChange}
-      onMulIdChange={setMulId}
-      onYearChange={setYear}
-      onRulesLevelChange={setRulesLevel}
-      readOnly={readOnly}
-      className={className}
+      hasTonnage
     />
   );
 }
-
-// =============================================================================
-// Aerospace
-// =============================================================================
 
 /** Overview editor for Aerospace Fighter / Conventional Fighter units. */
-export function AerospaceOverviewTab({
-  readOnly = false,
-  className = '',
-}: NonMechOverviewWrapperProps): React.ReactElement {
-  const chassis = useAerospaceStore((s) => s.chassis);
-  const model = useAerospaceStore((s) => s.model);
-  const mulId = useAerospaceStore((s) => s.mulId);
-  const year = useAerospaceStore((s) => s.year);
-  const rulesLevel = useAerospaceStore((s) => s.rulesLevel);
-  const techBase = useAerospaceStore((s) => s.techBase);
-  const tonnage = useAerospaceStore((s) => s.tonnage);
-  const setChassis = useAerospaceStore((s) => s.setChassis);
-  const setModel = useAerospaceStore((s) => s.setModel);
-  const setMulId = useAerospaceStore((s) => s.setMulId);
-  const setYear = useAerospaceStore((s) => s.setYear);
-  const setRulesLevel = useAerospaceStore((s) => s.setRulesLevel);
-  const setName = useAerospaceStore((s) => s.setName);
-
-  const onChassisChange = useCallback(
-    (next: string) => {
-      setChassis(next);
-      setName(composeUnitName(next, model));
-    },
-    [setChassis, setName, model],
-  );
-  const onModelChange = useCallback(
-    (next: string) => {
-      setModel(next);
-      setName(composeUnitName(chassis, next));
-    },
-    [setModel, setName, chassis],
-  );
-
+export function AerospaceOverviewTab(
+  props: NonMechOverviewWrapperProps,
+): React.ReactElement {
   return (
-    <NonMechIdentityPanel
+    <IdentityOverview
+      {...props}
+      useStore={useAerospaceStore}
       unitTypeLabel="Aerospace Fighter"
-      chassis={chassis}
-      model={model}
-      mulId={mulId}
-      year={year}
-      rulesLevel={rulesLevel}
-      techBase={techBase}
-      tonnage={tonnage}
-      onChassisChange={onChassisChange}
-      onModelChange={onModelChange}
-      onMulIdChange={setMulId}
-      onYearChange={setYear}
-      onRulesLevelChange={setRulesLevel}
-      readOnly={readOnly}
-      className={className}
+      hasTonnage
     />
   );
 }
-
-// =============================================================================
-// BattleArmor (no tonnage)
-// =============================================================================
 
 /** Overview editor for Battle Armor units. */
-export function BattleArmorOverviewTab({
-  readOnly = false,
-  className = '',
-}: NonMechOverviewWrapperProps): React.ReactElement {
-  const chassis = useBattleArmorStore((s) => s.chassis);
-  const model = useBattleArmorStore((s) => s.model);
-  const mulId = useBattleArmorStore((s) => s.mulId);
-  const year = useBattleArmorStore((s) => s.year);
-  const rulesLevel = useBattleArmorStore((s) => s.rulesLevel);
-  const techBase = useBattleArmorStore((s) => s.techBase);
-  const setChassis = useBattleArmorStore((s) => s.setChassis);
-  const setModel = useBattleArmorStore((s) => s.setModel);
-  const setMulId = useBattleArmorStore((s) => s.setMulId);
-  const setYear = useBattleArmorStore((s) => s.setYear);
-  const setRulesLevel = useBattleArmorStore((s) => s.setRulesLevel);
-  const setTechBase = useBattleArmorStore((s) => s.setTechBase);
-  const setName = useBattleArmorStore((s) => s.setName);
-
-  const onChassisChange = useCallback(
-    (next: string) => {
-      setChassis(next);
-      setName(composeUnitName(next, model));
-    },
-    [setChassis, setName, model],
-  );
-  const onModelChange = useCallback(
-    (next: string) => {
-      setModel(next);
-      setName(composeUnitName(chassis, next));
-    },
-    [setModel, setName, chassis],
-  );
-
+export function BattleArmorOverviewTab(
+  props: NonMechOverviewWrapperProps,
+): React.ReactElement {
   return (
-    <NonMechIdentityPanel
+    <IdentityOverview
+      {...props}
+      useStore={useBattleArmorStore}
       unitTypeLabel="Battle Armor"
-      chassis={chassis}
-      model={model}
-      mulId={mulId}
-      year={year}
-      rulesLevel={rulesLevel}
-      techBase={techBase}
-      onChassisChange={onChassisChange}
-      onModelChange={onModelChange}
-      onMulIdChange={setMulId}
-      onYearChange={setYear}
-      onRulesLevelChange={setRulesLevel}
-      onTechBaseChange={setTechBase}
-      readOnly={readOnly}
-      className={className}
     />
   );
 }
-
-// =============================================================================
-// Infantry (no tonnage)
-// =============================================================================
 
 /** Overview editor for conventional Infantry platoons. */
-export function InfantryOverviewTab({
-  readOnly = false,
-  className = '',
-}: NonMechOverviewWrapperProps): React.ReactElement {
-  const chassis = useInfantryStore((s) => s.chassis);
-  const model = useInfantryStore((s) => s.model);
-  const mulId = useInfantryStore((s) => s.mulId);
-  const year = useInfantryStore((s) => s.year);
-  const rulesLevel = useInfantryStore((s) => s.rulesLevel);
-  const techBase = useInfantryStore((s) => s.techBase);
-  const setChassis = useInfantryStore((s) => s.setChassis);
-  const setModel = useInfantryStore((s) => s.setModel);
-  const setMulId = useInfantryStore((s) => s.setMulId);
-  const setYear = useInfantryStore((s) => s.setYear);
-  const setRulesLevel = useInfantryStore((s) => s.setRulesLevel);
-  const setTechBase = useInfantryStore((s) => s.setTechBase);
-  const setName = useInfantryStore((s) => s.setName);
-
-  const onChassisChange = useCallback(
-    (next: string) => {
-      setChassis(next);
-      setName(composeUnitName(next, model));
-    },
-    [setChassis, setName, model],
-  );
-  const onModelChange = useCallback(
-    (next: string) => {
-      setModel(next);
-      setName(composeUnitName(chassis, next));
-    },
-    [setModel, setName, chassis],
-  );
-
+export function InfantryOverviewTab(
+  props: NonMechOverviewWrapperProps,
+): React.ReactElement {
   return (
-    <NonMechIdentityPanel
+    <IdentityOverview
+      {...props}
+      useStore={useInfantryStore}
       unitTypeLabel="Infantry"
-      chassis={chassis}
-      model={model}
-      mulId={mulId}
-      year={year}
-      rulesLevel={rulesLevel}
-      techBase={techBase}
-      onChassisChange={onChassisChange}
-      onModelChange={onModelChange}
-      onMulIdChange={setMulId}
-      onYearChange={setYear}
-      onRulesLevelChange={setRulesLevel}
-      onTechBaseChange={setTechBase}
-      readOnly={readOnly}
-      className={className}
     />
   );
 }
 
-// =============================================================================
-// ProtoMech
-// =============================================================================
-
 /** Overview editor for ProtoMech units. */
-export function ProtoMechOverviewTab({
-  readOnly = false,
-  className = '',
-}: NonMechOverviewWrapperProps): React.ReactElement {
-  const chassis = useProtoMechStore((s) => s.chassis);
-  const model = useProtoMechStore((s) => s.model);
-  const mulId = useProtoMechStore((s) => s.mulId);
-  const year = useProtoMechStore((s) => s.year);
-  const rulesLevel = useProtoMechStore((s) => s.rulesLevel);
-  const techBase = useProtoMechStore((s) => s.techBase);
-  const tonnage = useProtoMechStore((s) => s.tonnage);
-  const setChassis = useProtoMechStore((s) => s.setChassis);
-  const setModel = useProtoMechStore((s) => s.setModel);
-  const setMulId = useProtoMechStore((s) => s.setMulId);
-  const setYear = useProtoMechStore((s) => s.setYear);
-  const setRulesLevel = useProtoMechStore((s) => s.setRulesLevel);
-  const setName = useProtoMechStore((s) => s.setName);
-
-  const onChassisChange = useCallback(
-    (next: string) => {
-      setChassis(next);
-      setName(composeUnitName(next, model));
-    },
-    [setChassis, setName, model],
-  );
-  const onModelChange = useCallback(
-    (next: string) => {
-      setModel(next);
-      setName(composeUnitName(chassis, next));
-    },
-    [setModel, setName, chassis],
-  );
-
+export function ProtoMechOverviewTab(
+  props: NonMechOverviewWrapperProps,
+): React.ReactElement {
   return (
-    <NonMechIdentityPanel
+    <IdentityOverview
+      {...props}
+      useStore={useProtoMechStore}
       unitTypeLabel="ProtoMech"
-      chassis={chassis}
-      model={model}
-      mulId={mulId}
-      year={year}
-      rulesLevel={rulesLevel}
-      techBase={techBase}
-      tonnage={tonnage}
-      onChassisChange={onChassisChange}
-      onModelChange={onModelChange}
-      onMulIdChange={setMulId}
-      onYearChange={setYear}
-      onRulesLevelChange={setRulesLevel}
-      readOnly={readOnly}
-      className={className}
+      hasTonnage
     />
   );
 }

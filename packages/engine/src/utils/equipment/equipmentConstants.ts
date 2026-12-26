@@ -9,9 +9,7 @@
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { TSM_EQUIPMENT_ID } from '@/types/construction/MovementEnhancement';
 
-// =============================================================================
 // Internal Structure & Armor Slot Constants
-// =============================================================================
 
 /** Equipment ID prefix for internal structure slots */
 export const INTERNAL_STRUCTURE_EQUIPMENT_ID = 'internal-structure-slot';
@@ -29,9 +27,7 @@ export const STEALTH_ARMOR_LOCATIONS: MechLocation[] = [
   MechLocation.RIGHT_LEG,
 ];
 
-// =============================================================================
 // Equipment ID Arrays
-// =============================================================================
 
 /** Equipment IDs for movement enhancements */
 export const ENHANCEMENT_EQUIPMENT_IDS = [
@@ -70,6 +66,7 @@ export const JUMP_JET_EQUIPMENT_IDS = [
   'improved-jump-jet-light',
   'improved-jump-jet-medium',
   'improved-jump-jet-heavy',
+  'prototype-improved-jump-jet',
 ];
 
 /** Targeting computer equipment IDs - hardcoded since these are essential for construction */

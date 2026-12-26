@@ -2,12 +2,8 @@
  * Per-change smoke test for `add-skirmish-setup-ui`.
  *
  * Covers the acceptance scenarios:
- *   10.1 Launching with a missing pilot blocks submission.
  *   10.2 Radius change recalculates hex count in preview.
  *   10.3 Same pilot assigned to two units moves rather than duplicates.
- *   10.4 Full happy-path wires a valid config through the builder
- *        (checked at the unit level in preBattleSessionBuilder.test.ts;
- *        here we exercise the UI surface that produces the config).
  */
 
 import '@testing-library/jest-dom';
@@ -20,10 +16,23 @@ import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBu
 import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
 import { PilotPicker } from '@/components/gameplay/PilotPicker';
 import { TERRAIN_COLORS } from '@/constants/terrain';
-import { createGridFromTerrainPreset } from '@/engine/GameEngine.helpers';
 import { TerrainPreset } from '@/types/encounter';
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { getSkirmishConfigError } from '@/utils/gameplay/preBattleSessionBuilder';
+import { GameSide } from '@/types/gameplay';
+import {
+  createEncounterGrid,
+  createGridFromTerrainPreset,
+} from '@/utils/gameplay/sessionTerrain';
+import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
+
+jest.mock('@/utils/gameplay/sessionTerrain', () => {
+  const actual = jest.requireActual<
+    typeof import('@/utils/gameplay/sessionTerrain')
+  >('@/utils/gameplay/sessionTerrain');
+  return {
+    ...actual,
+    createEncounterGrid: jest.fn(actual.createEncounterGrid),
+  };
+});
 
 // ---------------------------------------------------------------------------
 // Shared fixtures
@@ -53,52 +62,8 @@ const makeUnit = (
 });
 
 // ---------------------------------------------------------------------------
-// Task 10.1 — launching with missing pilot blocks submission.
-// The launcher is validation-gated via `getSkirmishConfigError`. We
-// assert that function behaviour end-to-end — the SkirmishLauncher
-// reads its output verbatim for the inline error + tooltip.
-// ---------------------------------------------------------------------------
-
-describe('task 10.1 — missing pilot blocks launch', () => {
-  it('returns a pilot-required error when any unit has no pilot', () => {
-    const error = getSkirmishConfigError({
-      encounterId: 'enc-1',
-      mapRadius: 8,
-      terrainPreset: TerrainPreset.Clear,
-      player: {
-        units: [
-          makeUnit({
-            pilot: { pilotId: 'p1', callsign: 'A', gunnery: 4, piloting: 5 },
-          }),
-          makeUnit({
-            unitId: 'phx-1',
-            designation: 'Phoenix Hawk PXH-1',
-            pilot: null,
-          }),
-        ],
-      },
-      opponent: {
-        units: [
-          makeUnit({
-            unitId: 'cda-2a',
-            designation: 'Cicada CDA-2A',
-            pilot: { pilotId: 'p3', callsign: 'C', gunnery: 4, piloting: 5 },
-          }),
-          makeUnit({
-            unitId: 'jvn-10n',
-            designation: 'Javelin JVN-10N',
-            pilot: { pilotId: 'p4', callsign: 'D', gunnery: 4, piloting: 5 },
-          }),
-        ],
-      },
-    });
-    expect(error).toBe('Pilot required for unit Phoenix Hawk PXH-1');
-  });
-});
-
-// ---------------------------------------------------------------------------
 // Task 10.2 — radius change recalculates hex count in preview.
-// DeploymentZonePreview displays `r={radius} · N hexes`. We re-render
+// DeploymentZonePreview displays `Radius {radius} · N hexes`. We re-render
 // with two different radii and assert the count changes per the
 // hex-count formula `1 + 3*r*(r+1)`.
 // ---------------------------------------------------------------------------
@@ -108,12 +73,12 @@ describe('task 10.2 — radius change recalculates hex count', () => {
     const { rerender } = render(
       <DeploymentZonePreview radius={8} preset={TerrainPreset.Clear} />,
     );
-    expect(screen.getByText(/r=8/)).toHaveTextContent('217 hexes');
+    expect(screen.getByText(/^Radius 8 /)).toHaveTextContent('217 hexes');
 
     rerender(
       <DeploymentZonePreview radius={12} preset={TerrainPreset.Clear} />,
     );
-    expect(screen.getByText(/r=12/)).toHaveTextContent('469 hexes');
+    expect(screen.getByText(/^Radius 12 /)).toHaveTextContent('469 hexes');
   });
 });
 
@@ -132,25 +97,96 @@ describe('preview terrain matches the battle grid', () => {
           <DeploymentZonePreview radius={radius} preset={preset} />,
         );
 
-        for (const { coord, terrain } of Array.from(grid.hexes.values())) {
+        const hexes = Array.from(grid.hexes.values(), (hex) => ({
+          coord: hex.coord,
+          terrain: terrainFeaturesFromString(hex.terrain)[0]!.type,
+        }));
+        for (const { coord, terrain } of hexes) {
           const hex = screen.getByTestId(`hex-${coord.q}-${coord.r}`);
           expect(hex).toHaveAttribute('data-terrain', terrain);
           expect(hex.querySelector('polygon')).toHaveAttribute(
             'fill',
-            TERRAIN_COLORS[terrain as TerrainType],
+            TERRAIN_COLORS[terrain],
           );
         }
         const listed = screen
           .getAllByTestId(/^legend-terrain-/)
           .map((entry) => entry.dataset.testid);
         const present = new Set(
-          Array.from(grid.hexes.values(), (h) => `legend-terrain-${h.terrain}`),
+          hexes.map(({ terrain }) => `legend-terrain-${terrain}`),
         );
         expect(listed.sort()).toEqual(Array.from(present).sort());
         unmount();
       }
     },
   );
+});
+
+describe('preview of the map alone', () => {
+  it('draws the map again only when the mission is another one', () => {
+    const draw = jest.mocked(createEncounterGrid);
+    const preview = (attacker: 'player' | 'opponent') => (
+      <DeploymentZonePreview
+        radius={5}
+        preset={TerrainPreset.Clear}
+        mission={{ kind: 'convoy', attacker }}
+      />
+    );
+    draw.mockClear();
+    const { rerender } = render(preview('opponent'));
+    rerender(preview('opponent'));
+    expect(draw).toHaveBeenCalledTimes(1);
+    rerender(preview('player'));
+    expect(draw).toHaveBeenCalledTimes(2);
+  });
+
+  it('marks no start hexes when no units are given', () => {
+    render(<DeploymentZonePreview radius={5} preset={TerrainPreset.Clear} />);
+    expect(
+      screen.getByRole('img', { name: 'Map preview' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.getByText(/^Radius 5 /)).toHaveTextContent('91 hexes');
+    expect(screen.queryByText(/deployment/i)).toBeNull();
+  });
+});
+
+describe('preview start hexes', () => {
+  it('marks where the units of each side start on the map it draws', () => {
+    const startsOn = jest.fn(() => [
+      { side: GameSide.Player, position: { q: -2, r: 5 } },
+      { side: GameSide.Player, position: { q: 1, r: 3 } },
+      { side: GameSide.Opponent, position: { q: 0, r: -4 } },
+    ]);
+    render(
+      <DeploymentZonePreview
+        startsOn={startsOn}
+        radius={5}
+        preset={TerrainPreset.HeavyWoods}
+        mission={{ kind: 'convoy', attacker: 'player' }}
+      />,
+    );
+    const mission = { kind: 'convoy', attacker: 'player' } as const;
+    expect(startsOn).toHaveBeenCalledTimes(1);
+    expect(startsOn).toHaveBeenCalledWith(
+      createEncounterGrid({
+        radius: 5,
+        terrain: TerrainPreset.HeavyWoods,
+        mission,
+      }),
+      mission,
+    );
+    const marked = (text: RegExp) =>
+      screen
+        .getAllByText(text)
+        .map((title) => title.closest('g')!.dataset.testid)
+        .sort();
+    expect(marked(/Player deployment \(2 hexes\)/)).toEqual([
+      'hex--2-5',
+      'hex-1-3',
+    ]);
+    expect(marked(/Opponent deployment \(1 hex\)/)).toEqual(['hex-0--4']);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -211,49 +247,5 @@ describe('task 10.3 — pilot-move affordance is visible', () => {
     const select = screen.getByTestId('player-pilot-select-wsp-1a');
     fireEvent.change(select, { target: { value: 'pilot-new' } });
     expect(onAssign).toHaveBeenCalledWith('wsp-1a', pilot);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Task 10.4 — happy-path config produces a valid, launchable shape.
-// We build the exact shape the SkirmishLauncher emits on click and
-// assert `getSkirmishConfigError` returns null. The downstream
-// builder is tested in preBattleSessionBuilder.test.ts.
-// ---------------------------------------------------------------------------
-
-describe('task 10.4 — full happy-path produces a launchable config', () => {
-  it('returns null validation error for a complete 2v2 config', () => {
-    const error = getSkirmishConfigError({
-      encounterId: 'enc-1',
-      mapRadius: 8,
-      terrainPreset: TerrainPreset.Clear,
-      player: {
-        units: [
-          makeUnit({
-            pilot: { pilotId: 'p1', callsign: 'A', gunnery: 4, piloting: 5 },
-          }),
-          makeUnit({
-            unitId: 'phx-1',
-            designation: 'Phoenix Hawk PXH-1',
-            pilot: { pilotId: 'p2', callsign: 'B', gunnery: 4, piloting: 5 },
-          }),
-        ],
-      },
-      opponent: {
-        units: [
-          makeUnit({
-            unitId: 'cda-2a',
-            designation: 'Cicada CDA-2A',
-            pilot: { pilotId: 'p3', callsign: 'C', gunnery: 4, piloting: 5 },
-          }),
-          makeUnit({
-            unitId: 'jvn-10n',
-            designation: 'Javelin JVN-10N',
-            pilot: { pilotId: 'p4', callsign: 'D', gunnery: 4, piloting: 5 },
-          }),
-        ],
-      },
-    });
-    expect(error).toBeNull();
   });
 });

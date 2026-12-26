@@ -6,8 +6,6 @@
  * an unauthenticated request is `401`.
  */
 
-import type { NextApiRequest, NextApiResponse } from 'next';
-
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
@@ -26,6 +24,8 @@ import handler from '@/pages/api/multiplayer/matches/[id]/spectate';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 
+import { mockReqRes } from './nextApiMocks';
+
 const authMock = jest.fn();
 jest.mock('@/lib/multiplayer/server/auth', () => ({
   authenticateRequest: (...args: unknown[]) => authMock(...args),
@@ -33,34 +33,12 @@ jest.mock('@/lib/multiplayer/server/auth', () => ({
 
 const HOST: IPlayerRef = { playerId: 'pid_host', displayName: 'Host' };
 
-interface MockResponse {
-  statusCode: number;
-  body: unknown;
-  headers: Record<string, string | readonly string[]>;
-}
-
-function mockReqRes(opts: { method?: string; id?: string }) {
-  const result: MockResponse = { statusCode: 0, body: undefined, headers: {} };
-  const req = {
-    method: opts.method ?? 'POST',
+function spectateCall(id = 'm1') {
+  return mockReqRes({
+    method: 'POST',
     headers: { host: 'test.local' },
-    query: { id: opts.id ?? 'm1' },
-  } as unknown as NextApiRequest;
-  const res = {
-    status(code: number) {
-      result.statusCode = code;
-      return this;
-    },
-    json(payload: unknown) {
-      result.body = payload;
-      return this;
-    },
-    setHeader(name: string, value: string | readonly string[]) {
-      result.headers[name] = value;
-      return this;
-    },
-  } as unknown as NextApiResponse;
-  return { req, res, result };
+    query: { id },
+  });
 }
 
 async function seedMatch(
@@ -113,7 +91,7 @@ describe('POST /api/multiplayer/matches/:id/spectate', () => {
       publicKey: 'pk',
       token: {},
     });
-    const full = mockReqRes({ id: meta.matchId });
+    const full = spectateCall(meta.matchId);
     await handler(full.req, full.res);
     expect(full.result.statusCode).toBe(409);
     const socket = { send(_data: string) {}, close() {}, readyState: 1 };
@@ -126,7 +104,7 @@ describe('POST /api/multiplayer/matches/:id/spectate', () => {
       ts: meta.createdAt,
       intent: { kind: 'SetReady', slotId: 'missing', ready: true },
     });
-    const next = mockReqRes({ id: meta.matchId });
+    const next = spectateCall(meta.matchId);
     await handler(next.req, next.res);
     expect(next.result.statusCode).toBe(201);
     expect(next.result.body).toMatchObject({ slotId: 'spectator-5' });
@@ -164,7 +142,7 @@ describe('POST /api/multiplayer/matches/:id/spectate', () => {
       publicKey: 'pk',
       token: {},
     });
-    const { req, res, result } = mockReqRes({ id: 'finished-game' });
+    const { req, res, result } = spectateCall('finished-game');
     await handler(req, res);
     expect(result.statusCode).toBe(409);
     expect((await store.getMatchMeta('finished-game')).seats).toEqual(
@@ -185,7 +163,7 @@ describe('POST /api/multiplayer/matches/:id/spectate', () => {
       token: {},
     });
     await seedMatch('m1', 'active');
-    const { req, res, result } = mockReqRes({ id: 'm1' });
+    const { req, res, result } = spectateCall('m1');
     await handler(req, res);
     expect(result.statusCode).toBe(201);
     const body = result.body as { slotId: string; wsUrl: string };
@@ -197,6 +175,26 @@ describe('POST /api/multiplayer/matches/:id/spectate', () => {
     expect(spectator?.occupant?.playerId).toBe('pid_watcher');
   });
 
+  it('answers 500 when the stored match lacks the new seat', async () => {
+    authMock.mockResolvedValue({
+      ok: true,
+      playerId: 'pid_watcher',
+      publicKey: 'pk',
+      token: {},
+    });
+    await seedMatch('m1', 'active');
+    const store = getDefaultMatchStore();
+    const meta = await store.getMatchMeta('m1');
+    const write = jest
+      .spyOn(store, 'updateMatchMetaIf')
+      .mockResolvedValue({ kind: 'applied', meta });
+    const { req, res, result } = spectateCall();
+    await handler(req, res);
+    write.mockRestore();
+    expect(result.statusCode).toBe(500);
+    expect(result.body).toEqual({ error: 'Failed to add spectator seat' });
+  });
+
   it('rejects spectating a lobby match with 409', async () => {
     authMock.mockResolvedValue({
       ok: true,
@@ -205,7 +203,7 @@ describe('POST /api/multiplayer/matches/:id/spectate', () => {
       token: {},
     });
     await seedMatch('m-lobby', 'lobby');
-    const { req, res, result } = mockReqRes({ id: 'm-lobby' });
+    const { req, res, result } = spectateCall('m-lobby');
     await handler(req, res);
     expect(result.statusCode).toBe(409);
   });
@@ -213,7 +211,7 @@ describe('POST /api/multiplayer/matches/:id/spectate', () => {
   it('rejects an unauthenticated request with 401', async () => {
     authMock.mockResolvedValue({ ok: false, reason: 'malformed' });
     await seedMatch('m1', 'active');
-    const { req, res, result } = mockReqRes({ id: 'm1' });
+    const { req, res, result } = spectateCall('m1');
     await handler(req, res);
     expect(result.statusCode).toBe(401);
   });
@@ -225,7 +223,7 @@ describe('POST /api/multiplayer/matches/:id/spectate', () => {
       publicKey: 'pk',
       token: {},
     });
-    const { req, res, result } = mockReqRes({ id: 'nope' });
+    const { req, res, result } = spectateCall('nope');
     await handler(req, res);
     expect(result.statusCode).toBe(404);
   });
@@ -268,11 +266,11 @@ describe('POST /api/multiplayer/matches/:id/spectate', () => {
         .mockResolvedValueOnce(watcher('watch-a'))
         .mockResolvedValueOnce(watcher('watch-b'));
       const { reached, release } = gateFirstBootstrap();
-      const first = mockReqRes({ id: 'overlap' });
+      const first = spectateCall('overlap');
       const pending = handler(first.req, first.res);
       await reached;
 
-      const second = mockReqRes({ id: 'overlap' });
+      const second = spectateCall('overlap');
       await handler(second.req, second.res);
       release();
       await pending;
@@ -294,7 +292,7 @@ describe('POST /api/multiplayer/matches/:id/spectate', () => {
       await seedMatch('ends-midway', 'active');
       authMock.mockResolvedValueOnce(watcher('watch-a'));
       const { reached, release } = gateFirstBootstrap();
-      const first = mockReqRes({ id: 'ends-midway' });
+      const first = spectateCall('ends-midway');
       const pending = handler(first.req, first.res);
       await reached;
 

@@ -1,5 +1,5 @@
 /**
- * Client transport for the launch-authority decision (umbrella 10.3).
+ * Client transport for the launch-authority decision.
  *
  * The launch holds a head it was given when the campaign hydrated and
  * sends THAT head here - not a freshly read one. Re-reading immediately
@@ -25,8 +25,6 @@ import type {
 } from '@/lib/events/journal/EventHistoryExpectedHead';
 
 import { CampaignOwnedForceStaleError } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.ownedForces';
-
-export type LaunchAuthorityRefusalCode = string;
 
 /** Launch heads and save row versions are distinct evidence, never interchangeable. */
 export interface ICampaignLaunchConflict {
@@ -54,7 +52,7 @@ export type LaunchAuthority =
   /** The authority refused. Carries the head that IS current. */
   | {
       readonly kind: 'refused';
-      readonly code: LaunchAuthorityRefusalCode;
+      readonly code: string;
       readonly reason: string;
       readonly activeHead: IActiveBranchHead;
       readonly resyncAction: string;

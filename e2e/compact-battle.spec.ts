@@ -22,40 +22,93 @@ test.beforeEach(async ({ page }) => {
 const orders = (page: Page) => page.getByTestId('compact-orders');
 const viewport = (width: number, height: number) => ({ width, height });
 
+/**
+ * What each control shows on screen, read in one step, because every step
+ * waits for the drawn map. `inView` means all of it is in view, `hits` tells
+ * whether a tap on its centre and near the corners of its 44px square lands on
+ * it, and `iconOnly` whether it draws an icon and no words.
+ */
+async function measure(controls: Locator) {
+  return controls.evaluateAll(measureNodes);
+}
+
+/** Runs in the page, so it may use nothing from this file. */
+async function measureNodes(found: Element | Element[]) {
+  const nodes = [found].flat();
+  const parts = new Map<Element, number>();
+  await new Promise<void>((done) => {
+    if (nodes.length === 0) done();
+    const observer = new IntersectionObserver((entries) => {
+      for (const e of entries) parts.set(e.target, e.intersectionRatio);
+      if (parts.size < nodes.length) return;
+      observer.disconnect();
+      done();
+    });
+    for (const node of nodes) observer.observe(node);
+  });
+  return nodes.map((node) => {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    const hit = (dx: number, dy: number) => {
+      const at = [x + width / 2 + dx, y + height / 2 + dy] as const;
+      const top = document.elementFromPoint(...at);
+      return (
+        node.contains(top) || {
+          width: innerWidth,
+          height: innerHeight,
+          hit: top?.closest('[data-testid]')?.getAttribute('data-testid'),
+          at,
+        }
+      );
+    };
+    return {
+      x,
+      y,
+      width,
+      height,
+      // The tolerance of toBeInViewport({ ratio: 1 }).
+      inView: parts.get(node)! > 1 - 1e-9,
+      hits: [hit(0, 0), hit(-20, -20), hit(20, -20), hit(-20, 20), hit(20, 20)],
+      iconOnly:
+        !!node.querySelector('svg') &&
+        [node, ...node.querySelectorAll('*')].every(
+          (el) =>
+            el.closest('.sr-only') ||
+            !el.checkVisibility() ||
+            getComputedStyle(el).fontSize === '0px' ||
+            ![...el.childNodes].some(
+              (child) =>
+                child.nodeType === 3 && /[a-z]/i.test(child.textContent ?? ''),
+            ),
+        ),
+    };
+  });
+}
+
+/** The measures of the controls in the order given. It waits for each one, and
+ * fails when a locator finds two. */
+async function measureEach(...controls: Locator[]) {
+  return Promise.all(
+    controls.map(async (control) => (await control.evaluate(measureNodes))[0]),
+  );
+}
+
+type Measured = Awaited<ReturnType<typeof measure>>[number];
+
 /** A round face still owns the full 44px touch square. A missed corner
- * can otherwise activate the hex under the map tool. Several controls are
- * measured in one step, because each step waits for the drawn map. */
+ * can otherwise activate the hex under the map tool. */
+function expectSquares(measured: readonly Measured[], name: string) {
+  expect
+    .soft(
+      measured.map(({ hits }) => hits),
+      name,
+    )
+    .toEqual(measured.map(() => [true, true, true, true, true]));
+}
+
 async function expectTouchSquare(...controls: Locator[]) {
   const all = controls.reduce((some, control) => some.or(control));
   await expect(all).toHaveCount(controls.length);
-  const hits = await all.evaluateAll((buttons) =>
-    buttons.map((button) => {
-      const b = button.getBoundingClientRect();
-      const x = b.left + b.width / 2;
-      const y = b.top + b.height / 2;
-      const hit = (dx: number, dy: number) => {
-        const node = document.elementFromPoint(x + dx, y + dy);
-        return (
-          button.contains(node) || {
-            width: innerWidth,
-            height: innerHeight,
-            hit: node?.closest('[data-testid]')?.getAttribute('data-testid'),
-            at: [x + dx, y + dy],
-          }
-        );
-      };
-      return [
-        hit(0, 0),
-        hit(-20, -20),
-        hit(20, -20),
-        hit(-20, 20),
-        hit(20, 20),
-      ];
-    }),
-  );
-  expect
-    .soft(hits, all.toString())
-    .toEqual(controls.map(() => [true, true, true, true, true]));
+  expectSquares(await measure(all), all.toString());
 }
 
 /** Dense single-line choices leave room for the board. The grip and
@@ -90,16 +143,16 @@ async function checkPortraitAllies(page: Page) {
   await expect(name).toHaveAccessibleName(/team roster/i);
   const previous = controls.getByRole('button', { name: 'Previous ally' });
   const next = controls.getByRole('button', { name: 'Next ally' });
-  const [pill, back, forward, rotate] = await Promise.all(
-    [name, previous, next, page.getByTestId('projection-rotate-left')].map(
-      async (control) => {
-        await expectTouchSquare(control);
-        const box = (await control.boundingBox())!;
-        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
-        return box;
-      },
-    ),
+  const measured = await measureEach(
+    name,
+    previous,
+    next,
+    page.getByTestId('projection-rotate-left'),
   );
+  expectSquares(measured, 'name, both ally arrows and turn left');
+  for (const box of measured)
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  const [pill, back, forward, rotate] = measured;
   expect(pill.x).toBeLessThanOrEqual(12);
   expect(pill.width).toBeGreaterThanOrEqual(120);
   expect(pill.x + pill.width).toBeLessThan(page.viewportSize()!.width / 2);
@@ -137,35 +190,35 @@ async function checkPortraitEdges(page: Page) {
   const { width, height } = page.viewportSize()!;
   expect(width).toBeLessThan(height);
   const left = page.getByTestId('compact-unit-controls');
-  const right = [
+  await checkPortraitAllies(page);
+  const right = await measureEach(
     page.getByTestId('facing-picker-trigger'),
     orders(page),
     page.getByTestId('movement-lock-in-btn'),
-  ];
-  await checkPortraitAllies(page);
+  );
+  expectSquares(right, 'turn, orders and Lock In');
   let lastY = 0;
-  for (const button of right) {
-    const b = (await button.boundingBox())!;
+  for (const b of right) {
     expect(b.x).toBeGreaterThan(width - 58);
     expect(b.y).toBeGreaterThanOrEqual(lastY);
     lastY = b.y + b.height;
-    await expectTouchSquare(button);
   }
   const stats = left.locator('[data-effect]');
   await expect(stats).toHaveCount(4);
   lastY = 0;
-  for (const stat of await stats.all()) {
-    const b = (await stat.boundingBox())!;
+  for (const b of await measure(stats)) {
     expect(b.x + b.width).toBeLessThan(width / 4);
     expect(b.y).toBeGreaterThanOrEqual(lastY);
     lastY = b.y + b.height;
   }
-  for (const id of ['projection-rotate-left', 'projection-rotate-right']) {
-    const button = page.getByTestId(id);
-    const box = (await button.boundingBox())!;
+  const turns = await measureEach(
+    page.getByTestId('projection-rotate-left'),
+    page.getByTestId('projection-rotate-right'),
+  );
+  expectSquares(turns, 'both turn buttons');
+  for (const box of turns) {
     expect(box.y).toBeGreaterThan(height - 60);
     expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(32);
-    await expectTouchSquare(button);
   }
 }
 
@@ -180,11 +233,14 @@ async function checkMap(page: Page) {
       );
     })
     .toEqual(page.viewportSize());
-  await expect(page.getByTestId('app-top-bar')).toHaveCount(0);
-  await expect(page.getByTestId('hotkey-hint-badge')).toBeHidden();
-  await expect(page.getByTestId('mp-legend')).toBeHidden();
-  await expect(page.getByTestId('tactical-action-dock')).toBeHidden();
-  await expect(panel(page)).toBeHidden();
+  // Side by side, as every question waits for the drawn map.
+  await Promise.all([
+    expect(page.getByTestId('app-top-bar')).toHaveCount(0),
+    expect(page.getByTestId('hotkey-hint-badge')).toBeHidden(),
+    expect(page.getByTestId('mp-legend')).toBeHidden(),
+    expect(page.getByTestId('tactical-action-dock')).toBeHidden(),
+    expect(panel(page)).toBeHidden(),
+  ]);
   expect(
     await page.evaluate(
       () =>
@@ -244,6 +300,8 @@ async function checkBoardLockIn(page: Page) {
   await expect(lock).toBeEnabled();
   await expect(summary).toBeVisible();
   await expect(lock).toBeInViewport({ ratio: 1 });
+  // A phone has no tooltip: the round button says what it does.
+  await expect(lock.getByText('Lock In', { exact: true })).toBeVisible();
   await expect(orders(page).locator('[data-route-icon]')).toBeInViewport({
     ratio: 1,
   });
@@ -340,53 +398,60 @@ async function readPickedOrder(
  */
 async function checkBoardSummary(page: Page, picked: IPickedOrder) {
   const summary = page.getByTestId('movement-lock-in-summary');
-  await expect(page.getByTestId(`budget-option-${picked.mode}`)).toBeHidden();
   const heading = page.getByTestId('waypoint-route-total');
-  await expect(heading).toHaveAttribute('data-route-total-mode', picked.mode);
-  await expect(heading).toHaveAttribute(
-    'data-route-total-mp',
-    picked.price.split(' ')[0],
-  );
-  await expect(heading.locator('rect, text')).toHaveCount(0);
-  await expect(
-    page.getByTestId('waypoint-layer').locator('[data-route-facing]'),
-  ).toHaveAttribute('data-route-facing', String(picked.facing));
-  await expect(summary).toHaveAttribute('data-summary-mode', picked.mode);
-  await expect(summary).toHaveAttribute(
-    'data-summary-facing',
-    String(picked.facing),
-  );
-  await expect(summary).toContainText(new RegExp(`\\b${picked.price}\\b`));
-  await expect(summary).toContainText(
-    `Heat ${picked.heat > 0 ? '+' : ''}${picked.heat}`,
-  );
-  await expect(summary).toContainText(`Facing ${picked.facingLabel}`);
-  await expect(summary).toContainText(
-    `Fire ${picked.fire >= 0 ? '+' : ''}${picked.fire}`,
-  );
-  await expect(summary).toContainText('Def +' + picked.evasion);
   const effects = page.getByTestId('focused-movement-effects');
-  await expect(effects).toHaveAttribute('data-move-mode', picked.mode);
-  await expect(effects.locator('[data-effect="route"]')).toHaveText(
-    picked.price.replace(' of ', '/').replace(' MP', ''),
+  // Side by side, as every question waits for the drawn map.
+  await Promise.all([
+    expect(page.getByTestId(`budget-option-${picked.mode}`)).toBeHidden(),
+    expect(heading).toHaveAttribute('data-route-total-mode', picked.mode),
+    expect(heading).toHaveAttribute(
+      'data-route-total-mp',
+      picked.price.split(' ')[0],
+    ),
+    expect(heading.locator('rect, text')).toHaveCount(0),
+    expect(
+      page.getByTestId('waypoint-layer').locator('[data-route-facing]'),
+    ).toHaveAttribute('data-route-facing', String(picked.facing)),
+    expect(summary).toHaveAttribute('data-summary-mode', picked.mode),
+    expect(summary).toHaveAttribute(
+      'data-summary-facing',
+      String(picked.facing),
+    ),
+    expect(summary).toContainText(new RegExp(`\\b${picked.price}\\b`)),
+    expect(summary).toContainText(
+      `Heat ${picked.heat > 0 ? '+' : ''}${picked.heat}`,
+    ),
+    expect(summary).toContainText(`Facing ${picked.facingLabel}`),
+    expect(summary).toContainText(
+      `Fire ${picked.fire >= 0 ? '+' : ''}${picked.fire}`,
+    ),
+    expect(summary).toContainText('Def +' + picked.evasion),
+    expect(effects).toHaveAttribute('data-move-mode', picked.mode),
+    expect(effects.locator('[data-effect="route"]')).toHaveText(
+      picked.price.replace(' of ', '/').replace(' MP', ''),
+    ),
+    ...(
+      [
+        ['heat', picked.heat],
+        ['fire', picked.fire],
+        ['evasion', picked.evasion],
+      ] as const
+    ).map(([key, value]) =>
+      expect(effects.locator('[data-effect="' + key + '"]')).toHaveText(
+        (value < 0 ? '' : '+') + value,
+      ),
+    ),
+    expect(effects.locator('svg')).toHaveCount(4),
+    expect(effects).toBeInViewport({ ratio: 1 }),
+  ]);
+  const [owner, name] = await measureEach(
+    effects,
+    page.getByTestId('compact-focus'),
   );
-  for (const [key, value] of [
-    ['heat', picked.heat],
-    ['fire', picked.fire],
-    ['evasion', picked.evasion],
-  ] as const) {
-    await expect(effects.locator('[data-effect="' + key + '"]')).toHaveText(
-      (value < 0 ? '' : '+') + value,
-    );
-  }
-  await expect(effects.locator('svg')).toHaveCount(4);
-  const owner = (await effects.boundingBox())!;
-  const name = (await page.getByTestId('compact-focus').boundingBox())!;
   expect(owner.y + owner.height).toBeLessThanOrEqual(name.y);
   expect(owner.x).toBeLessThan(name.x + name.width);
-  for (const element of [effects, ...(await effects.locator('svg').all())]) {
-    await expect(element).toBeInViewport({ ratio: 1 });
-    const b = (await element.boundingBox())!;
+  for (const b of [owner, ...(await measure(effects.locator('svg')))]) {
+    expect(b.inView).toBe(true);
     expect(b.width).toBeGreaterThanOrEqual(10);
     expect(b.x).toBeGreaterThanOrEqual(owner.x);
     expect(b.x + b.width).toBeLessThanOrEqual(owner.x + owner.width);
@@ -396,42 +461,28 @@ async function checkBoardSummary(page: Page, picked: IPickedOrder) {
 /** Only the hit areas paint over the board. Verify every button, including
  * the ones at the ends of a flyout, actually receives the tap. */
 async function checkToolRow(page: Page, id: string) {
-  const toggle = page.getByTestId(id);
-  const origin = (await toggle.boundingBox())!;
-  await expectTouchSquare(toggle);
+  const [origin] = await measureEach(page.getByTestId(id));
+  expectSquares([origin], id);
   const buttons = panel(page).getByRole('button');
-  expect(await buttons.count()).toBeGreaterThan(1);
-  for (const button of await buttons.all()) {
-    const b = (await button.boundingBox())!;
+  const row = await measure(buttons);
+  expect(row.length).toBeGreaterThan(1);
+  expectSquares(row, 'the tools of ' + id);
+  await expect(
+    panel(page).getByRole('button', { name: /.+/ }),
+    'every tool has a name',
+  ).toHaveCount(row.length);
+  const { width, height } = page.viewportSize()!;
+  for (const b of row) {
     expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44);
-    await expectTouchSquare(button);
-    if (page.viewportSize()!.width < page.viewportSize()!.height) {
+    if (width < height) {
       expect(b.x).toBeCloseTo(origin.x, 0);
       expect(b.y).toBeGreaterThanOrEqual(origin.y + origin.height);
     } else {
       expect(b.x + b.width).toBeLessThanOrEqual(origin.x);
       expect(Math.abs(b.y - origin.y)).toBeLessThan(2);
     }
-    await expect(button).toBeInViewport({ ratio: 1 });
-    await expect(button).toHaveAccessibleName(/.+/);
-    expect(
-      await button.evaluate((node) => {
-        return (
-          !!node.querySelector('svg') &&
-          [node, ...node.querySelectorAll('*')].every(
-            (el) =>
-              el.closest('.sr-only') ||
-              !el.checkVisibility() ||
-              getComputedStyle(el).fontSize === '0px' ||
-              ![...el.childNodes].some(
-                (child) =>
-                  child.nodeType === 3 &&
-                  /[a-z]/i.test(child.textContent ?? ''),
-              ),
-          )
-        );
-      }),
-    ).toBe(true);
+    expect(b.inView).toBe(true);
+    expect(b.iconOnly).toBe(true);
   }
 }
 
@@ -452,9 +503,13 @@ async function checkMovementStrip(page: Page) {
   await expect(area.getByTestId('movement-cost-ledger')).toBeHidden();
   const choices = area.locator('[data-budget-mode]');
   const more = area.getByRole('button', { name: 'More movement options' });
-  let last: { x: number; y: number; width: number } | undefined;
-  for (const choice of await choices.all()) {
-    const rect = (await choice.boundingBox())!;
+  await expect(more.getByText('More', { exact: true })).toBeVisible();
+  for (const choice of await area.locator('[data-budget-mode]').all())
+    await expect(choice.locator('[data-button-word]')).toBeVisible();
+  let last: Measured | undefined;
+  const modes = await measure(choices);
+  expect(modes.length).toBeGreaterThan(0);
+  for (const rect of modes) {
     if (width < height) {
       expect(rect.x).toBeGreaterThan(width - 58);
       if (last) {
@@ -466,32 +521,35 @@ async function checkMovementStrip(page: Page) {
       expect(rect.x).toBeGreaterThanOrEqual(last.x + last.width);
     }
     last = rect;
-    const mode = await choice.getAttribute('data-budget-mode');
-    const speed = choice.locator('[data-speed]');
-    await expect(speed).toBeVisible();
-    await expect(speed).toHaveText(/^\d+$/);
-    await expect(speed.locator('[data-speed-mark]')).toHaveCount(
-      mode === 'walk' ? 1 : 2,
-    );
-    if (mode === 'jump')
-      await expect(speed.locator('g')).toHaveAttribute(
-        'transform',
-        /rotate\(-90/,
-      );
   }
-  for (const control of [
-    ...(await choices.all()),
-    more,
-    orders(page),
-    ...(await page
-      .getByTestId('facing-picker-overlay')
-      .getByRole('button')
-      .all()),
-  ]) {
-    await expect(control).toBeInViewport({ ratio: 1 });
-    const rect = (await control.boundingBox())!;
+  await Promise.all(
+    (await choices.all()).map(async (choice) => {
+      const mode = await choice.getAttribute('data-budget-mode');
+      const speed = choice.locator('[data-speed]');
+      await expect(speed).toBeVisible();
+      await expect(speed).toHaveText(/^\d+$/);
+      await expect(speed.locator('[data-speed-mark]')).toHaveCount(
+        mode === 'walk' ? 1 : 2,
+      );
+      if (mode === 'jump')
+        await expect(speed.locator('g')).toHaveAttribute(
+          'transform',
+          /rotate\(-90/,
+        );
+    }),
+  );
+  await expect(more).toBeInViewport({ ratio: 1 });
+  const controls = [
+    ...modes,
+    ...(await measureEach(more, orders(page))),
+    ...(await measure(
+      page.getByTestId('facing-picker-overlay').getByRole('button'),
+    )),
+  ];
+  expectSquares(controls, 'the movement strip');
+  for (const rect of controls) {
+    expect(rect.inView).toBe(true);
     expect(Math.min(rect.width, rect.height)).toBeGreaterThanOrEqual(44);
-    await expectTouchSquare(control);
   }
 }
 
@@ -915,19 +973,19 @@ test('one map and one order survive touch, inspection and rotation @game', async
     const bounds = (await panel(page).boundingBox())!;
     expect(bounds.width * bounds.height).toBeLessThan((320 * 720) / 5);
   };
-  await tool('Movement cost');
+  await tool('Movement Cost');
   await expect(ledger).toBeVisible();
   await expect(posture).toBeHidden();
   await page.screenshot({ path: info.outputPath('cost-320.png') });
   await tool('Posture');
   await expect(ledger).toBeHidden();
   await expect(posture).toBeVisible();
-  await tool('Unit actions');
+  await tool('Unit Actions');
   await expect(posture).toBeHidden();
   await expect(
     panel(page).getByRole('button', { name: 'Cancel', exact: true }),
   ).toBeInViewport({ ratio: 1 });
-  await tool('Map key');
+  await tool('Movement Key');
   await expect(page.getByTestId('mp-legend')).toBeVisible();
   await expect(page.getByTestId('budget-option-run')).toBeHidden();
   await expect(page.getByTestId('movement-lock-in-btn')).toBeInViewport({
@@ -1025,132 +1083,142 @@ test('one map and one order survive touch, inspection and rotation @game', async
   ).toHaveCount(1);
   await orders(page).tap();
   await page
-    .getByRole('button', { name: 'Pass activation', exact: true })
+    .getByRole('button', { name: 'Pass Activation', exact: true })
     .tap();
   await expect(advance(page)).toBeEnabled();
   await expect(advance(page)).toContainText('Lock Movement');
 });
 
-test('Map floats by its trigger without taking a column or a row from the battlefield @game', async ({
-  page,
-}, info) => {
-  await startMobile(page);
-  await plotGroundRoute(page, 'touch');
-  const before = await draft(page);
-  const field = page.getByTestId('hex-map-container');
-  const board = await field.elementHandle();
-  for (const [width, height] of [
+// Two tests, so that a slow machine finishes each within its time.
+for (const sizes of [
+  [
     [900, 720],
     [720, 320],
     [320, 720],
+  ],
+  [
     [390, 844],
     [1280, 720],
-  ]) {
-    await page.setViewportSize(viewport(width, height));
-    // A wide window renames only the battle root. Its tools keep the ids,
-    // positions and touch targets they have on a phone.
-    const wide = width >= 1024;
-    await expect(
-      page.getByTestId(wide ? 'desktop-battle' : 'compact-battle'),
-    ).toBeVisible();
-    await expect(
-      page.getByTestId(wide ? 'compact-battle' : 'desktop-battle'),
-    ).toHaveCount(0);
-    const trigger = page.getByTestId('compact-map');
-    const tools = panel(page);
-    await expect(trigger).toBeVisible();
-    const full = { x: 0, y: 0, width, height };
-    await expect.poll(() => field.boundingBox()).toEqual(full);
-    // A viewport resize may reframe the default camera. Once settled, opening
-    // the tools must not change either its world view or its on-screen box.
-    await trigger.tap({ trial: true });
-    const view = page.getByTestId('map-viewport-sizer');
-    const camera = await view.getAttribute('viewBox');
-    await trigger.tap();
-    await expect(tools).toHaveAttribute('data-battle-panel', 'map');
-    await expect(tools).toBeInViewport({ ratio: 1 });
-    await page.screenshot({
-      path: info.outputPath('map-overlay-' + width + '.png'),
-      animations: 'disabled',
-    });
-    expect(await field.boundingBox()).toEqual(full);
-    expect(await board!.evaluate((node) => node.isConnected)).toBe(true);
-    expect
-      .soft(await view.getAttribute('viewBox'), 'Map opened at ' + width)
-      .toBe(camera);
-    await expect
-      .soft(tools.getByRole('tooltip'))
-      .toHaveCount(0, { timeout: 500 });
-    const box = (await tools.boundingBox())!;
-    expect(box.y + box.height).toBeLessThan(height);
-    expect(box.x + box.width).toBeLessThan(width);
-    await checkToolRow(page, 'compact-map');
-    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    await expect(tools.getByTestId('projection-tabletop')).toBeVisible();
-    await expect(tools.getByTestId('zoom-in-btn')).toBeHidden();
-    await expect(tools.getByTestId('overlay-toggle-cover')).toBeHidden();
-    await expect(page.getByTestId('compact-camera')).toHaveCount(0);
-    for (const id of ['zoom-in-btn', 'zoom-out-btn', 'reset-view-btn']) {
-      const control = page.getByTestId(id);
-      await expect(control).toHaveCount(1);
-      await expect(control).toBeInViewport({ ratio: 1 });
-      expect((await control.boundingBox())!.x).toBeLessThan(14);
-      await expectTouchSquare(control);
+  ],
+]) {
+  const at = sizes.map(([width]) => width).join(', ');
+  test(`Map floats by its trigger without taking a column or a row from the battlefield at ${at} @game`, async ({
+    page,
+  }, info) => {
+    await startMobile(page);
+    await plotGroundRoute(page, 'touch');
+    const before = await draft(page);
+    const field = page.getByTestId('hex-map-container');
+    const board = await field.elementHandle();
+    for (const [width, height] of sizes) {
+      await page.setViewportSize(viewport(width, height));
+      // A wide window renames only the battle root. Its tools keep the ids,
+      // positions and touch targets they have on a phone.
+      const wide = width >= 1024;
+      await expect(
+        page.getByTestId(wide ? 'desktop-battle' : 'compact-battle'),
+      ).toBeVisible();
+      await expect(
+        page.getByTestId(wide ? 'compact-battle' : 'desktop-battle'),
+      ).toHaveCount(0);
+      const trigger = page.getByTestId('compact-map');
+      const tools = panel(page);
+      await expect(trigger).toBeVisible();
+      const full = { x: 0, y: 0, width, height };
+      await expect.poll(() => field.boundingBox()).toEqual(full);
+      // A viewport resize may reframe the default camera. Once settled, opening
+      // the tools must not change either its world view or its on-screen box.
+      await trigger.tap({ trial: true });
+      const view = page.getByTestId('map-viewport-sizer');
+      const camera = await view.getAttribute('viewBox');
+      await trigger.tap();
+      await expect(tools).toHaveAttribute('data-battle-panel', 'map');
+      await expect(tools).toBeInViewport({ ratio: 1 });
+      await page.screenshot({
+        path: info.outputPath('map-overlay-' + width + '.png'),
+        animations: 'disabled',
+      });
+      expect(await field.boundingBox()).toEqual(full);
+      expect(await board!.evaluate((node) => node.isConnected)).toBe(true);
+      expect
+        .soft(await view.getAttribute('viewBox'), 'Map opened at ' + width)
+        .toBe(camera);
+      await expect
+        .soft(tools.getByRole('tooltip'))
+        .toHaveCount(0, { timeout: 500 });
+      const box = (await tools.boundingBox())!;
+      expect(box.y + box.height).toBeLessThan(height);
+      expect(box.x + box.width).toBeLessThan(width);
+      await checkToolRow(page, 'compact-map');
+      await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      await expect(tools.getByTestId('projection-tabletop')).toBeVisible();
+      await expect(tools.getByTestId('zoom-in-btn')).toBeHidden();
+      await expect(tools.getByTestId('overlay-toggle-cover')).toBeHidden();
+      await expect(page.getByTestId('compact-camera')).toHaveCount(0);
+      const zooms = await measureEach(
+        page.getByTestId('zoom-in-btn'),
+        page.getByTestId('zoom-out-btn'),
+        page.getByTestId('reset-view-btn'),
+      );
+      expectSquares(zooms, 'the zoom buttons at ' + width);
+      for (const control of zooms) {
+        expect(control.inView).toBe(true);
+        expect(control.x).toBeLessThan(14);
+      }
+      const turns = await measureEach(
+        page.getByTestId('projection-rotate-left'),
+        page.getByTestId('projection-rotate-right'),
+      );
+      expectSquares(turns, 'both turn buttons at ' + width);
+      for (const turn of turns) expect(turn.y).toBeGreaterThan(height - 60);
+      const [l, r] = turns;
+      expect((l.x + r.x + r.width) / 2).toBeCloseTo(width / 2, 0);
+      await expect(tools.getByTestId('overlay-toggle-cover')).toBeHidden();
+      await page.screenshot({
+        path: info.outputPath('map-camera-' + width + '.png'),
+        animations: 'disabled',
+      });
+      await page.getByTestId('compact-terrain').tap();
+      await checkToolRow(page, 'compact-terrain');
+      await expect(tools.getByTestId('projection-tabletop')).toBeHidden();
+      await expect(tools.getByTestId('zoom-in-btn')).toBeHidden();
+      await page.screenshot({
+        path: info.outputPath('map-layers-' + width + '.png'),
+        animations: 'disabled',
+      });
+      const layer = tools.getByRole('button', { name: 'Cover', exact: true });
+      const wasOn = await layer.getAttribute('aria-pressed');
+      await layer.tap();
+      await expect(layer).toHaveAttribute(
+        'aria-pressed',
+        String(wasOn !== 'true'),
+      );
+      await layer.tap();
+      await expect(layer).toHaveAttribute('aria-pressed', wasOn!);
+      const target = page.getByTestId('compact-targeting');
+      await target.tap();
+      await checkToolRow(page, 'compact-targeting');
+      await expect(layer).toBeHidden();
+      await expect(tools.getByTestId('overlay-toggle-los')).toBeVisible();
+      await target.tap();
+      await expect(target).toBeFocused();
+      await expect(tools).toBeHidden();
+      expect(await field.boundingBox()).toEqual(full);
+      expect
+        .soft(await view.getAttribute('viewBox'), 'Map closed at ' + width)
+        .toBe(camera);
+      expect(await draft(page)).toEqual(before);
+      // Only a wide window keeps Pass on the board beside Orders.
+      const pass = page
+        .getByTestId('compact-pass')
+        .getByRole('button', { name: 'Pass Activation', exact: true });
+      if (wide) {
+        await expect(pass).toBeInViewport({ ratio: 1 });
+        await pass.tap({ trial: true });
+      } else await expect(pass).toHaveCount(0);
     }
-    const left = page.getByTestId('projection-rotate-left');
-    const right = page.getByTestId('projection-rotate-right');
-    for (const turn of [left, right]) {
-      await expectTouchSquare(turn);
-      expect((await turn.boundingBox())!.y).toBeGreaterThan(height - 60);
-    }
-    const l = (await left.boundingBox())!,
-      r = (await right.boundingBox())!;
-    expect((l.x + r.x + r.width) / 2).toBeCloseTo(width / 2, 0);
-    await expect(tools.getByTestId('overlay-toggle-cover')).toBeHidden();
-    await page.screenshot({
-      path: info.outputPath('map-camera-' + width + '.png'),
-      animations: 'disabled',
-    });
-    await page.getByTestId('compact-terrain').tap();
-    await checkToolRow(page, 'compact-terrain');
-    await expect(tools.getByTestId('projection-tabletop')).toBeHidden();
-    await expect(tools.getByTestId('zoom-in-btn')).toBeHidden();
-    await page.screenshot({
-      path: info.outputPath('map-layers-' + width + '.png'),
-      animations: 'disabled',
-    });
-    const layer = tools.getByRole('button', { name: 'Cover', exact: true });
-    const wasOn = await layer.getAttribute('aria-pressed');
-    await layer.tap();
-    await expect(layer).toHaveAttribute(
-      'aria-pressed',
-      String(wasOn !== 'true'),
-    );
-    await layer.tap();
-    await expect(layer).toHaveAttribute('aria-pressed', wasOn!);
-    const target = page.getByTestId('compact-targeting');
-    await target.tap();
-    await checkToolRow(page, 'compact-targeting');
-    await expect(layer).toBeHidden();
-    await expect(tools.getByTestId('overlay-toggle-los')).toBeVisible();
-    await target.tap();
-    await expect(target).toBeFocused();
-    await expect(tools).toBeHidden();
-    expect(await field.boundingBox()).toEqual(full);
-    expect
-      .soft(await view.getAttribute('viewBox'), 'Map closed at ' + width)
-      .toBe(camera);
-    expect(await draft(page)).toEqual(before);
-    // Only a wide window keeps Pass on the board beside Orders.
-    const pass = page
-      .getByTestId('compact-pass')
-      .getByRole('button', { name: 'Pass activation', exact: true });
-    if (wide) {
-      await expect(pass).toBeInViewport({ ratio: 1 });
-      await pass.tap({ trial: true });
-    } else await expect(pass).toHaveCount(0);
-  }
-});
+  });
+}
 
 test('opening the other battle overlays leaves the same playable field and staged move @game', async ({
   page,
@@ -1180,9 +1248,11 @@ test('opening the other battle overlays leaves the same playable field and stage
       orders(page),
     ];
     if (width === 900) buttons.push(page.getByTestId('compact-unit'));
+    // A resize may reframe the camera, so let it settle before reading it. After
+    // that each closed overlay must leave it as it was.
+    await buttons[0].tap({ trial: true });
+    const camera = await viewport.getAttribute('viewBox');
     for (const trigger of buttons) {
-      await trigger.tap({ trial: true });
-      const camera = await viewport.getAttribute('viewBox');
       await trigger.tap();
       await expect(panel(page)).toBeInViewport({ ratio: 1 });
       const key = await panel(page).getAttribute('data-battle-panel');
@@ -1191,9 +1261,14 @@ test('opening the other battle overlays leaves the same playable field and stage
         path: info.outputPath('floating-' + name + '.png'),
         animations: 'disabled',
       });
-      expect(await map.boundingBox(), name).toEqual({ x: 0, y: 0, ...size });
-      expect.soft(await viewport.getAttribute('viewBox'), name).toBe(camera);
-      const box = (await panel(page).boundingBox())!;
+      const [field, view, bounds] = await Promise.all([
+        map.boundingBox(),
+        viewport.getAttribute('viewBox'),
+        panel(page).boundingBox(),
+      ]);
+      expect(field, name).toEqual({ x: 0, y: 0, ...size });
+      expect.soft(view, name).toBe(camera);
+      const box = bounds!;
       expect
         .soft(
           box.width * box.height,
@@ -1237,6 +1312,157 @@ test('opening the other battle overlays leaves the same playable field and stage
       expect(await draft(page)).toEqual(staged);
     }
   }
+});
+
+test('the battle menu opens the game master tools and they lead back @game', async ({
+  page,
+}, info) => {
+  await startMobile(page);
+  await page.getByTestId('compact-menu').tap();
+  await page.getByRole('link', { name: 'Game Master Tools' }).tap();
+  await expect(page).toHaveURL(/[?&]mode=gm/);
+  // In view at once, and no order of the unit among them.
+  for (const id of ['advance-phase', 'set-damage'])
+    await expect(page.getByTestId('command-btn-gm.' + id)).toBeInViewport({
+      ratio: 1,
+    });
+  await expect(page.getByTestId('movement-lock-in-btn')).toHaveCount(0);
+  // The map is clear at once, also of what the unit's own orders draw.
+  for (const id of ['movement-bands', 'firing-arc-overlay', 'map-paint-key'])
+    await expect(page.getByTestId(id)).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('tools-open.png') });
+  const close = page.getByRole('link', { name: 'Close Game Master Tools' });
+  await expect(close).toBeInViewport({ ratio: 1 });
+  // A tap picks the unit to correct; the tools stay open and name it.
+  const enemy = await page.evaluate(
+    () =>
+      window
+        .__ZUSTAND_STORES__!.gameplay.getState()
+        .session!.units.find(
+          (u) => u.side === 'opponent' && u.ammoConstruction?.length,
+        )!,
+  );
+  await page.getByTestId('unit-token-' + enemy.id).tap();
+  await expect(panel(page)).toBeVisible();
+  await expect(panel(page).getByRole('heading').locator('..')).toContainText(
+    enemy.name,
+  );
+  await page.setViewportSize(viewport(390, 844));
+  await page.getByTestId('command-btn-gm.set-damage').tap();
+  const confirm = page.getByTestId('gm-intervention-confirmation');
+  const armor = confirm.getByLabel('Armor');
+  await expect(confirm).toBeFocused();
+  await expect(armor).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath('set-damage-390.png') });
+  const damaged = () =>
+    page.evaluate((id) => {
+      const { session, ui } = window.__ZUSTAND_STORES__!.gameplay.getState();
+      const { armor } = session!.currentState.units[id];
+      return { left: armor.left_arm, picked: ui.selectedUnitId === id };
+    }, enemy.id);
+  await confirm.getByLabel('Location').selectOption({ label: 'Left Arm' });
+  await armor.fill('3');
+  await page.getByTestId('gm-intervention-approve').tap();
+  await expect.poll(damaged).toEqual({ left: 3, picked: false });
+  // The position takes numbers and needs no tap on the map.
+  const placed = () =>
+    page.evaluate((id) => {
+      const { position, facing } =
+        window.__ZUSTAND_STORES__!.gameplay.getState().session!.currentState
+          .units[id];
+      return { ...position, facing };
+    }, enemy.id);
+  const from = await placed();
+  const to = { q: from.q, r: from.r + 1, facing: (from.facing + 1) % 6 };
+  await page.getByTestId('command-btn-gm.set-position-facing').tap();
+  await expect(confirm).toBeFocused();
+  await expect(confirm.getByLabel('Hex r')).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath('set-position-390.png') });
+  await confirm.getByLabel('Hex r').fill(String(to.r));
+  await confirm.getByLabel('Facing').selectOption(String(to.facing));
+  await page.getByTestId('gm-intervention-approve').tap();
+  await expect.poll(placed).toEqual(to);
+  // One approval sets the heat and the rounds of a bin.
+  await page.getByTestId('command-btn-gm.set-heat-ammo').tap();
+  await expect(confirm).toBeFocused();
+  await confirm.getByLabel('Heat').fill('6');
+  await confirm.getByLabel('Rounds').fill('1');
+  await expect(page.getByTestId('gm-intervention-public-effect')).toContainText(
+    /Heat 6 · Ammo .*: 1 round$/,
+  );
+  await page.screenshot({ path: info.outputPath('set-heat-ammo-390.png') });
+  await page.getByTestId('gm-intervention-approve').tap();
+  await expect
+    .poll(() =>
+      page.evaluate((id) => {
+        const { heat, ammoState } =
+          window.__ZUSTAND_STORES__!.gameplay.getState().session!.currentState
+            .units[id];
+        return [
+          heat,
+          Object.values(ammoState ?? {}).some((b) => b.remainingRounds === 1),
+        ];
+      }, enemy.id),
+    )
+    .toEqual([6, true]);
+  await close.tap();
+  await expect(page).not.toHaveURL(/mode=gm/);
+  // The unit whose turn it is has the player's orders again.
+  await expect(page.getByTestId('compact-orders')).toHaveAttribute(
+    'data-move-step',
+    /./,
+  );
+  await page.getByTestId('compact-menu').tap();
+  await expect(
+    page.getByRole('link', { name: 'Game Master Tools' }),
+  ).toBeVisible();
+});
+
+test('widening the window under the game master tools loses neither the selection nor the drafted move @game', async ({
+  page,
+}, info) => {
+  await startMobile(page);
+  await plotGroundRoute(page, 'touch');
+  const staged = await draft(page);
+  await page.getByTestId('compact-menu').tap();
+  await page.getByRole('link', { name: 'Game Master Tools' }).tap();
+  await expect(page.getByTestId('command-btn-gm.set-damage')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('tools-over-draft.png') });
+  const selected = () =>
+    page.evaluate(
+      () => window.__ZUSTAND_STORES__!.gameplay.getState().ui.selectedUnitId,
+    );
+  const active = await selected();
+  const enemy = await page.evaluate(
+    () =>
+      window
+        .__ZUSTAND_STORES__!.gameplay.getState()
+        .session!.units.find((u) => u.side === 'opponent')!,
+  );
+  await page.getByTestId('unit-token-' + enemy.id).tap();
+  const title = panel(page).getByRole('heading').locator('..');
+  await expect(title).toContainText(enemy.name);
+  const close = page.getByRole('link', { name: 'Close Game Master Tools' });
+  // A turned phone goes on with the picked unit.
+  await page.setViewportSize({ width: 720, height: 320 });
+  await expect(title).toContainText(enemy.name);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // The wide battle keeps its map and shows the same tools for the same unit.
+  await expect(page.getByTestId('desktop-battle')).toBeVisible();
+  await expect(title).toContainText(enemy.name);
+  await expect(page.getByTestId('command-btn-gm.set-damage')).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(page.getByTestId('movement-lock-in-btn')).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('tools-wide.png') });
+  await close.click();
+  await expect(page).not.toHaveURL(/mode=gm/);
+  await expect.poll(selected).toBe(active);
+  expect(await draft(page)).toEqual(staged);
+  await page.setViewportSize(viewport(320, 720));
+  await expect(page.getByTestId('movement-bands')).toBeVisible();
+  expect(await selected()).toBe(active);
+  expect(await draft(page)).toEqual(staged);
 });
 
 test('short viewports retain camera controls, guarded exit and navigation @game', async ({
@@ -1398,6 +1624,32 @@ async function checkTurnOrder(page: Page) {
   await expect(status).toBeFocused();
 }
 
+/**
+ * Resizes the page of a fullscreen window. `setViewportSize` also resizes the
+ * window, which Chromium refuses while it is fullscreen. This changes only the
+ * page's own size, as a rotated tablet or a moved screen edge does.
+ */
+async function resizeFullscreen(
+  page: Page,
+  size: { width: number; height: number },
+) {
+  const session = await page.context().newCDPSession(page);
+  await session.send('Emulation.setDeviceMetricsOverride', {
+    ...size,
+    screenWidth: size.width,
+    screenHeight: size.height,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() => ({ width: innerWidth, height: innerHeight })),
+    )
+    .toEqual(size);
+  // The layout checks read the size from here.
+  page.viewportSize = () => size;
+}
+
 test('browser fullscreen survives wide and narrow layout changes until the player exits @game', async ({
   page,
 }) => {
@@ -1418,7 +1670,8 @@ test('browser fullscreen survives wide and narrow layout changes until the playe
 
   // A windowed computer can cross the wide breakpoint as it fills the screen.
   const board = await page.getByTestId('hex-map-container').elementHandle();
-  await page.setViewportSize(viewport(1440, 900));
+  const windowSize = page.viewportSize;
+  await resizeFullscreen(page, viewport(1440, 900));
   await expect(page.getByTestId('desktop-battle')).toBeVisible();
   await expect(panel(page)).toHaveAttribute('data-battle-panel', 'menu');
   await expect(menu).toHaveAttribute('aria-expanded', 'true');
@@ -1470,7 +1723,7 @@ test('browser fullscreen survives wide and narrow layout changes until the playe
   expect(await board!.evaluate((n) => n.isConnected)).toBe(true);
 
   // Only a resize leaves the wide root; fullscreen and the draft carry across.
-  await page.setViewportSize(viewport(390, 844));
+  await resizeFullscreen(page, viewport(390, 844));
   await checkMap(page);
   await expect(page.getByTestId('desktop-battle')).toHaveCount(0);
   expect(await board!.evaluate((node) => node.isConnected)).toBe(true);
@@ -1488,6 +1741,7 @@ test('browser fullscreen survives wide and narrow layout changes until the playe
   await page.getByTestId('compact-menu').tap();
   await checkMap(page);
   expect(await draft(page)).toEqual(staged);
+  page.viewportSize = windowSize;
   await page.setViewportSize(viewport(1440, 900));
   await checkWide(page);
   expect(await fullscreen()).toBe(false);
@@ -1952,7 +2206,7 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
   expect
     .soft((await mark.locator('text').boundingBox())!.height)
     .toBeGreaterThanOrEqual(11);
-  const next = page.getByRole('button', { name: 'Next shot', exact: true });
+  const next = page.getByRole('button', { name: 'Next Shot', exact: true });
   await page.setViewportSize(viewport(720, 320));
   if (await next.isVisible()) {
     const avoid = await next.boundingBox();
@@ -1977,6 +2231,137 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
   await review.tap();
   await expect(mark).toBeHidden();
   await expect(review).toBeFocused();
+});
+
+test('the game master corrects a shot on a phone and a wide screen @game', async ({
+  page,
+}, info) => {
+  await page.setViewportSize(viewport(390, 844));
+  await readyToFire(page);
+  const covered = page
+    .getByTestId('compact-targets')
+    .getByRole('button', { name: /Awesome/i });
+  const target = (await covered.getAttribute('data-target-unit'))!;
+  await page
+    .getByTestId('unit-token-' + target)
+    .getByTestId('tabletop-mech-model')
+    .tap();
+  const toggle = page
+    .getByTestId('attack-intent-composer')
+    .locator('[data-testid^="weapon-toggle-"][data-current]');
+  const weapon = (await toggle.getAttribute('data-testid'))!.slice(
+    'weapon-toggle-'.length,
+  );
+  await toggle.tap();
+  const { actor } = await draft(page);
+  await page.getByTestId('volley-fire-button').tap();
+  await page.getByTestId('volley-hold-fire-button').tap();
+  await finishTurns(page, 'hold');
+  await expect(advance(page)).toContainText('Lock Shooting');
+  await advance(page).tap();
+  await expect(
+    page.getByRole('button', { name: /Review \d+ shots?/i }),
+  ).toBeVisible();
+  // The game master rules the shot the other way on a phone and, on a wide
+  // screen, back to what the dice gave.
+  const shot = () =>
+    page.evaluate(
+      ({ actor, weapon, target }) => {
+        const { events, currentState } =
+          window.__ZUSTAND_STORES__!.gameplay.getState().session!;
+        const { armor, structure } = currentState.units[target];
+        return {
+          rolled: events.find(
+            (e) =>
+              e.type === 'attack_resolved' &&
+              (e.payload as { weaponId?: string }).weaponId === weapon &&
+              e.actorId === actor,
+          ) as unknown as {
+            sequence: number;
+            payload: { hit: boolean; location?: string; damage?: number };
+          },
+          rulings: events
+            .filter((e) => e.type === 'gm_correction_applied')
+            .map((e) => (e.payload as { hit?: boolean }).hit),
+          // A rear torso shares the structure of its front.
+          left: [
+            ...Object.values(armor),
+            ...Object.entries(structure)
+              .filter(([at]) => !at.endsWith('_rear'))
+              .map(([, value]) => value),
+          ].reduce((sum, value) => sum + value, 0),
+        };
+      },
+      { actor, weapon, target },
+    );
+  const { rolled: volley, left } = await shot();
+  const { hit, damage = 10 } = volley.payload;
+  const location = volley.payload.location ?? 'center_torso';
+  const confirm = page.getByTestId('gm-intervention-confirmation');
+  const ruleShot = async (landed: boolean, picture: string) => {
+    await page.getByTestId('command-btn-gm.correct-attack').click();
+    await expect(confirm).toBeFocused();
+    await expect(confirm.getByLabel('Attack', { exact: true })).toBeInViewport({
+      ratio: 1,
+    });
+    await page.screenshot({ path: info.outputPath(picture + '-opened.png') });
+    await confirm
+      .getByLabel('Attack', { exact: true })
+      .selectOption(String(volley.sequence));
+    await confirm.getByLabel('Result').selectOption(landed ? 'hit' : 'miss');
+    if (landed) {
+      await confirm.getByLabel('Location').selectOption(location);
+      await confirm.getByLabel('Points Lost').fill(String(damage));
+    }
+    await expect(page.getByTestId('gm-attack-changes')).toContainText('→');
+    const approve = page.getByTestId('gm-intervention-approve');
+    await approve.scrollIntoViewIfNeeded();
+    await expect(approve).toBeInViewport({ ratio: 1 });
+    expect
+      .soft(
+        await confirm.evaluate((form) => form.scrollWidth - form.clientWidth),
+        'the form fits its width',
+      )
+      .toBeLessThanOrEqual(1);
+    await page.screenshot({ path: info.outputPath(picture + '.png') });
+    await approve.click();
+  };
+  await page.setViewportSize(viewport(390, 844));
+  await page.getByTestId('compact-menu').tap();
+  await page.getByRole('link', { name: 'Game Master Tools' }).tap();
+  await ruleShot(!hit, 'correct-attack-390');
+  await expect.poll(shot).toMatchObject({
+    rulings: [!hit],
+    left: hit ? left + damage : left - damage,
+  });
+  await page.setViewportSize(viewport(1440, 900));
+  await ruleShot(hit, 'correct-attack-1440');
+  // The roll itself stays in the log, and the unit is as the dice left it.
+  await expect
+    .poll(shot)
+    .toEqual({ rolled: volley, rulings: [!hit, hit], left });
+  await page.getByRole('link', { name: 'Close Game Master Tools' }).click();
+  // The log tells both rulings on either screen, each with its icon.
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ]) {
+    await page.setViewportSize(viewport(width, height));
+    await page.getByTestId('compact-menu').click();
+    await page.getByTestId('event-log-toggle').click();
+    const rows = page
+      .getByTestId('event-log-drawer')
+      .getByRole('listitem')
+      .filter({ hasText: '(GM)' });
+    await expect(rows).toHaveCount(2);
+    for (const row of await rows.all())
+      await expect(row.locator('svg').first()).toBeVisible();
+    await rows.first().scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: info.outputPath(`correct-attack-log-${width}.png`),
+    });
+    await page.keyboard.press('Escape');
+  }
 });
 
 test('aims a staged weapon from the ranked list, locks its torso and edits split fire on the board @game', async ({
@@ -2765,7 +3150,7 @@ test('a tablet inspection stays open across the breakpoint without changing the 
   // Pass stays on the board at this width and leaves it on the tablet.
   const pass = page
     .getByTestId('compact-pass')
-    .getByRole('button', { name: 'Pass activation', exact: true });
+    .getByRole('button', { name: 'Pass Activation', exact: true });
   await expect(pass).toBeInViewport({ ratio: 1 });
   await pass.tap({ trial: true });
   expect(await draft(page)).toEqual(staged);
@@ -2809,7 +3194,9 @@ test('empty hex taps and rotation preserve the melee target and a single confirm
   await target.tap();
   await expect(target).toBeChecked();
   const option = panel(page)
-    .locator('[data-testid^="physical-attack-preview-toggle-"]:enabled')
+    .locator(
+      '[data-testid^="physical-attack-preview-toggle-"]:enabled:not([data-testid$="-bothArms"])',
+    )
     .first();
   await option.tap();
   const preview = panel(page).getByTestId('physical-attack-preview');

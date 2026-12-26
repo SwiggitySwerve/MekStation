@@ -5,11 +5,18 @@
 //
 // - engine, play, server, web: whose tests to run. A change runs the tests of
 //   its own package and of every package that may import it.
-// - suites: corpus, combat or miniatures, which share one job.
+// - suites: play, corpus, combat or miniatures, which share one job.
+// - browser: code or e2e, what the E2E shards need to have anything to run.
+// - simulation: desktop, packaging, compilers, or the simulation code that the
+//   Simulation Checks and Linux Pack job times (SIMULATION).
 // - code, desktop, e2e, packaging: path globs (packaging also reads the
 //   committed list of files server.js imports outside src/ and public/).
 // - compilers: the root package.json, package-lock.json or any tsconfig*.json.
 //   It follows these paths even when a global change turns every other gate on.
+// - mac: desktop/ and electron-builder.yml. Mac runners are few and slow to get,
+//   and 841 runs up to December 2026 found no fault that only the Mac build
+//   showed, so Desktop Packs checks everything else once a day. It follows
+//   these paths even when a global change turns every other gate on.
 // - equipment, combat, corpus, miniatures: a changed file triggers the gate
 //   when it is in the import closure of that check's entry files, or matches
 //   one of the check's data rules (files the check reads at runtime, not by
@@ -72,6 +79,7 @@ export const TESTS_ON = true;
 export const GATES = [
   ...TEST_PACKAGES,
   'suites',
+  'browser',
   'code',
   'combat',
   'compilers',
@@ -79,8 +87,10 @@ export const GATES = [
   'desktop',
   'e2e',
   'equipment',
+  'mac',
   'miniatures',
   'packaging',
+  'simulation',
 ];
 
 // Rules here and below name product source as `src/`, in whichever package it
@@ -127,11 +137,11 @@ export const DESKTOP = [
   /^\.github\/actions\//,
 ];
 
+const MAC = [/^desktop\//, /^electron-builder\.yml$/];
+
 // Inputs of the Linux installer step that PR Checks runs only for them: the
-// tar.gz archive, its artifact name and the installer byte census. Every PR
-// still builds `electron-builder --linux dir` (config, asar, afterPack, native
-// modules, server closure), so `src/` and `public/` are left out on purpose:
-// the unpacked build already proves them. The files `server.js` imports
+// tar.gz archive, its artifact name and the installer byte census. `src/` and
+// `public/` are left out on purpose: main and the daily run pack them. The files `server.js` imports
 // outside `src/` and `public/` come from PACKAGING_SERVER_INPUTS in decide().
 const PACKAGING = [
   /^desktop\/(package(-lock)?\.json|tsconfig[^/]*\.json)$/,
@@ -146,6 +156,17 @@ const PACKAGING = [
   /^scripts\/ci\/(package-contents\.mjs)$/,
   /^\.github\/actions\/setup-node-and-install\//,
   /^\.github\/workflows\/pr-checks\.yml$/,
+];
+
+// The simulation runner and the tests that the Simulation Checks job times.
+// Other engine changes leave that job to main and the daily run.
+const SIMULATION = [
+  /^src\/simulation\//,
+  /^src\/lib\/multiplayer\/server\/__tests__\/(fogOfWar|campaignHostIntentServerTime|MatchStoreStress)\.test\.ts$/,
+  /^src\/components\/gameplay\/__tests__\/perfBudgets\.test\.tsx$/,
+  /^src\/lib\/replay-library\/__tests__\/storedBvRepair\.cost\.test\.ts$/,
+  /^config\/jest\/perf-sensitive\.js$/,
+  /^scripts\/qc\/validate-combat-simulation-coverage\.mjs$/,
 ];
 
 // Files outside the packages that no engine, play or server test reads, apart
@@ -386,6 +407,7 @@ function readPackagingServerInputs(root) {
 /** Gate decisions for a list of changed repo-relative paths. */
 export function decide(root, changed) {
   const compilers = changed.some((file) => matchesAny(file, COMPILERS));
+  const mac = changed.some((file) => matchesAny(file, MAC));
   const global = changed.filter((file) => matchesAny(file, GLOBAL));
   if (global.length > 0) {
     const all = allGates(
@@ -393,6 +415,7 @@ export function decide(root, changed) {
       `global input changed: ${global.slice(0, 5).join(', ')}`,
     );
     all.gates.compilers = compilers;
+    all.gates.mac = mac;
     return all;
   }
   const code = changed.some((file) => matchesAny(file, CODE));
@@ -404,6 +427,7 @@ export function decide(root, changed) {
     ),
     code,
     compilers,
+    mac,
     desktop: code && changed.some((file) => matchesAny(file, DESKTOP)),
     e2e: changed.some((file) => matchesAny(file, E2E)),
     packaging: changed.some(
@@ -417,7 +441,13 @@ export function decide(root, changed) {
       (file) => closure.has(file) || matchesAny(file, gate.data),
     );
   }
-  gates.suites = gates.corpus || gates.combat || gates.miniatures;
+  gates.suites = gates.play || gates.corpus || gates.combat || gates.miniatures;
+  gates.browser = gates.code || gates.e2e;
+  gates.simulation =
+    gates.desktop ||
+    gates.packaging ||
+    gates.compilers ||
+    changed.some((file) => matchesAny(file, SIMULATION));
   return { gates, reason: `${changed.length} changed file(s)` };
 }
 

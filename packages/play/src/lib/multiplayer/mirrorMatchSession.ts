@@ -2,11 +2,11 @@
  * Mirror Match Session — client-side mirror of a server-authoritative
  * networked match.
  *
- * Per `complete-multiplayer-game-surface` D2: the networked game surface
+ * The networked game surface
  * drives the tactical map from a client mirror `IGameSession` built
  * solely by applying the server's broadcast `IGameEvent` stream. The
  * mirror is **read-only** to the UI — no local engine resolution ever
- * runs against it (D3). This module is the small set of pure helpers
+ * runs against it. This module is the small set of pure helpers
  * the React layer uses to build and advance that mirror.
  *
  * Unlike a P2P guest, which is fed by y-webrtc and builds its session
@@ -17,7 +17,7 @@
  * the same `hydrateGameSessionFromEvents` reducer the replay viewer
  * uses. One reducer, one source of truth (D2 / DP1).
  *
- * Fog tolerance (D5): the server omits or partially-redacts events for
+ * Fog tolerance: the server omits or partially-redacts events for
  * a fog-on match. `hydrateGameSessionFromEvents` + `appendEvent` walk
  * whatever events arrived in `sequence` order and never assume a
  * contiguous range, so an omitted event simply leaves the affected unit
@@ -27,6 +27,7 @@
 
 import {
   gateReplaySurfaceHistory,
+  type CheckedRecords,
   type IReplaySurfaceBlockedEvent,
   type IReplaySurfaceReport,
 } from '@/lib/events/replay/ReplaySurfaceGate';
@@ -44,9 +45,13 @@ import {
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 import { itemAt } from '@/utils/indexed';
 
-// =============================================================================
+import {
+  fogMirrorSession,
+  readFogStream,
+  type IFogViewStream,
+} from './fogMirrorSession';
+
 // Event coercion
-// =============================================================================
 
 /**
  * Coerce a raw broadcast payload into an `IGameEvent` if it structurally
@@ -86,15 +91,12 @@ export function orderGameEvents(raw: readonly unknown[]): IGameEvent[] {
   return events;
 }
 
-// =============================================================================
 // Mirror builder
-// =============================================================================
 
 /**
  * Build the client mirror `IGameSession` from the accumulated server
  * event stream. Returns `null` until the seed `GameCreated` event has
- * arrived — the surface renders a "loading match…" state in that window
- * (D2 / task 3.3).
+ * arrived — the surface renders a "loading match…" state in that window.
  *
  * The build is a pure, idempotent re-derivation: callers pass the full
  * ordered event log every time and get back a fresh immutable session.
@@ -108,7 +110,7 @@ export function buildMirrorSession(
   rawEvents: readonly unknown[],
 ): IGameSession | null {
   const gated = buildMirrorSessionGated(rawEvents);
-  return gated.kind === 'session' ? gated.session : null;
+  return 'session' in gated ? gated.session : null;
 }
 
 export type MirrorSessionGateResult =
@@ -123,14 +125,33 @@ export type MirrorSessionGateResult =
       readonly session: IGameSession;
       readonly events: readonly IGameEvent[];
       readonly report: IReplaySurfaceReport;
+    }
+  | {
+      /** A fogged battle: what this player knows, not a history to replay. */
+      readonly kind: 'view';
+      readonly session: IGameSession;
+      readonly events: readonly IGameEvent[];
     };
 
+/** A battle that arrives as a view is shown as the server composed it. */
+function fogMirrorResult(stream: IFogViewStream): MirrorSessionGateResult {
+  const session = fogMirrorSession(stream);
+  return session
+    ? { kind: 'view', session, events: session.events }
+    : { kind: 'pending' };
+}
+
 /**
- * Live catch-up through the registered replay pipeline (replay-safety
- * PR 19B): the ordered broadcast/replay stream is gated as
- * `match-broadcast` object-backed history - legacy attribution over
- * each event's JSON image, composed baseline schemas, provenance,
- * census projection - BEFORE the mirror hydrates. A blocked gate
+ * The events this page has checked: a new one arrives several times per order,
+ * and the log before it is the same objects.
+ */
+const CHECKED: CheckedRecords = new WeakMap();
+
+/**
+ * Live catch-up through the registered replay pipeline: the ordered
+ * broadcast/replay stream is gated as `match-broadcast` object-backed history -
+ * legacy attribution over each event's JSON image, composed baseline schemas,
+ * provenance, census projection - BEFORE the mirror hydrates. A blocked gate
  * publishes NO partial mirror (the surface keeps its non-session
  * state and receives the typed evidence); an accepted gate hydrates
  * the GATED envelopes, and the report carries the same identity septet
@@ -143,6 +164,9 @@ export function buildMirrorSessionGated(
   const ordered = orderGameEvents(rawEvents);
   const [seed] = ordered;
   if (!seed) return { kind: 'pending' };
+  const fogged = readFogStream(ordered);
+  if (fogged?.kind === 'view') return fogMirrorResult(fogged);
+  if (fogged) return buildMirrorSessionGated(fogged.record);
   // The seed event MUST be `GameCreated` for `hydrateGameSessionFromEvents`
   // to recover the config + unit roster. A fog-on stream can omit
   // mid-match events but never the public `GameCreated` seed, so the
@@ -154,6 +178,7 @@ export function buildMirrorSessionGated(
     streamId,
     formatId: 'match-broadcast',
     formatVersion: 1,
+    checked: CHECKED,
   });
   if (gated.kind === 'blocked')
     return {
@@ -194,15 +219,4 @@ export function buildMirrorSessionGated(
     events: gated.events,
     report: gated.report,
   };
-}
-
-/**
- * The set of `IGameEvent`s the mirror has applied, derived from the same
- * accumulated stream. Exposed so the surface can feed `HexMapDisplay`
- * the exact event list the mirror was built from (animations, effects,
- * and the event-log panel all key off it). Returns `[]` before the seed
- * event arrives.
- */
-export function mirrorEvents(rawEvents: readonly unknown[]): IGameEvent[] {
-  return orderGameEvents(rawEvents);
 }

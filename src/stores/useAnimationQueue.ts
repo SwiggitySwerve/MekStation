@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { useShallow } from 'zustand/react/shallow';
 
 import type {
   Facing,
@@ -123,6 +124,21 @@ export const useAnimationQueue = create<AnimationQueueState>((set, get) => ({
   },
 }));
 
+/**
+ * The moves that run (`active`) or wait (`queue`), for a screen that renders
+ * when one starts or ends. The list stays the same while only shots come and
+ * go, so a shot does not render that screen.
+ */
+export function useMovementAnimations(
+  list: 'active' | 'queue',
+): readonly TacticalAnimation[] {
+  return useAnimationQueue(
+    useShallow((state) =>
+      state[list].filter((animation) => animation.kind !== 'effect'),
+    ),
+  );
+}
+
 function promoteQueuedAnimations(
   queue: readonly TacticalAnimation[],
   active: readonly TacticalAnimation[],
@@ -233,6 +249,14 @@ function cloneAnimation(animation: TacticalAnimation): TacticalAnimation {
       ? { onComplete: animation.onComplete }
       : {}),
   };
+}
+
+/**
+ * Queue id of the tween for one movement event. The live board and the store's
+ * commit path share it, so a player commit is never queued twice.
+ */
+export function movementAnimationIdFor(eventId: string): string {
+  return `movement-${eventId}`;
 }
 
 /** Is any queued or running animation one a phase advance must wait for? */

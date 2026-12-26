@@ -10492,58 +10492,5 @@
       }
     ],
     "default": "hornet-hnt-171"
-  },
-  {
-    "referenceId": "vindicator-vnd-1r",
-    "source": {
-      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
-      "title": "Vindicator (original design)",
-      "author": "MekStation",
-      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-      "note": "Original model built in code for MekStation."
-    },
-    "treatment": {
-      "waist": 57.98,
-      "forward": "+y",
-      "pivot": [3.157, -3.134],
-      "arms": [21, 46],
-      "cockpit": [0, 2, 90.4, 6, -3.5],
-      "panels": [
-        ["frame", 0, 10.6, -1.84, 0.65, 53.48, 70.1],
-        ["frame", 7.9, 8.75, -8.62, 7.44, 64.69, 68.48],
-        ["frame", 7.38, 14.11, 6.69, 7.99, 74.29, 95.78],
-        ["frame", 2.76, 3.01, -13.23, -6.57, 77.06, 98.57],
-        ["frame", 0, 30.69, -10.7, -9.55, 53.77, 65.87],
-        ["frame", 0, 0.83, -2.05, 1.75, 84.28, 88.33],
-        ["frame", 0.03, 1.45, 9.46, 11.19, 84.62, 88.58],
-        ["frame", 7.54, 11.04, -10.02, 2.17, 91.14, 94.57],
-        ["frame", 3.66, 4.68, -7.1, -5.79, 97.68, 98.89],
-        ["frame", 10.84, 16.04, -1.99, 0.14, 28.21, 79.42],
-        ["frame", 22.41, 22.71, -1.19, -0.92, 78.74, 79.25],
-        ["frame", 25.57, 28.62, -6.22, -4.85, 62.52, 64.52],
-        ["frame", 14.72, 26.28, -0.42, 1.35, 22.82, 59.97],
-        ["frame", 29.96, 30.96, -8.9, -4.7, 53.5, 54.5],
-        ["frame", 9.97, 11.56, 1.22, 2.28, 53.1, 54.15],
-        ["frame", 10.06, 32.02, 8.03, 9.36, 45.31, 59.89],
-        ["frame", 9.77, 12.75, -15.28, 16.68, 23.19, 25.83],
-        ["frame", 8.28, 12.61, 15.8, 23.82, 34.07, 38.73],
-        ["frame", 8.98, 13.3, -18.22, 19.34, 8.5, 9.5],
-        ["frame", 13.02, 14.14, -9.9, -8.83, 21.34, 22.58],
-        ["frame", 16.13, 17.21, -1.69, -0.67, 32.32, 33.37],
-        ["eye", 0, 0.62, 5.33, 6.89, 89.55, 90.73],
-        ["frame", 0, 0.04, 11.13, 11.19, 84.89, 84.95]
-      ],
-      "paintShells": true,
-      "fusedArms": [6.3, 61.05]
-    },
-    "models": [
-      {
-        "id": "vindicator-original",
-        "name": "Original",
-        "original": "Vindicator-VND-1R.stl",
-        "sha256": "b7c74d5a40420c52729aa7e325804aaf286b915e7cf34baaa4158e754723f239"
-      }
-    ],
-    "default": "vindicator-original"
   }
 ]

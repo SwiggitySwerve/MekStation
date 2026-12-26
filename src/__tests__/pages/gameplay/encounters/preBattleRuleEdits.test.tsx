@@ -10,6 +10,7 @@ import {
   type IForceReference,
   type IUpdateEncounterInput,
 } from '@/types/encounter';
+import { ForceStatus, ForceType, type IForce } from '@/types/force';
 
 jest.mock('next/router', () => ({
   useRouter: () => ({
@@ -32,6 +33,7 @@ const force = (forceId: string): IForceReference => ({
 
 const realFetch = global.fetch;
 let stored: IEncounter;
+let storedForces: IForce[];
 /** Lets the oldest waiting save through. */
 let waiting: (() => void)[];
 
@@ -40,6 +42,7 @@ const answer = (body: unknown) =>
 
 beforeEach(() => {
   waiting = [];
+  storedForces = [];
   stored = {
     id: 'enc-1',
     name: 'Night Raid',
@@ -66,7 +69,7 @@ beforeEach(() => {
     }
     return String(url) === '/api/encounters'
       ? answer({ encounters: [stored] })
-      : answer({ forces: [], pilots: [], units: [] });
+      : answer({ forces: storedForces, pilots: [], units: [] });
   }) as typeof fetch;
 });
 afterEach(() => {
@@ -114,4 +117,55 @@ it('keeps quick typing and map choices while the saves run', async () => {
     terrain: TerrainPreset.Rough,
   });
   expect(screen.getByTestId('play-manually-btn')).toBeEnabled();
+});
+
+it('keeps one battle worker ready through the edits and closes it with the page', async () => {
+  storedForces = ['Lance A', 'Lance B'].map((id) => ({
+    id,
+    name: id,
+    forceType: ForceType.Lance,
+    status: ForceStatus.Active,
+    childIds: [],
+    assignments: [],
+    stats: {
+      totalBV: 0,
+      totalTonnage: 0,
+      assignedPilots: 0,
+      assignedUnits: 0,
+      emptySlots: 0,
+      averageSkill: null,
+    },
+    createdAt: stored.createdAt,
+    updatedAt: stored.updatedAt,
+  }));
+  const started = jest.fn();
+  const terminate = jest.fn();
+  Object.defineProperty(globalThis, 'Worker', {
+    configurable: true,
+    value: class {
+      terminate = terminate;
+      constructor() {
+        started();
+      }
+    },
+  });
+  try {
+    const page = render(<PreBattlePage />);
+    const limit = await screen.findByTestId('turn-limit-input');
+    await screen.findByTestId('auto-resolve-btn');
+    expect(started).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      fireEvent.change(limit, { target: { value: '15' } });
+    });
+    await saveNext();
+    await screen.findByTestId('auto-resolve-btn');
+    expect(started).toHaveBeenCalledTimes(1);
+    expect(terminate).not.toHaveBeenCalled();
+
+    page.unmount();
+    expect(terminate).toHaveBeenCalledTimes(1);
+  } finally {
+    Reflect.deleteProperty(globalThis, 'Worker');
+  }
 });

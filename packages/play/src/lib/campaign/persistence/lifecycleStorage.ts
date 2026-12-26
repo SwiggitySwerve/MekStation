@@ -23,11 +23,19 @@
  */
 import type { StateStorage } from 'zustand/middleware';
 
-import { bodyHoldsInertContract } from '@/lib/campaign/persistence/lifecycleReaderGate';
+import {
+  bodyHoldsInertContract,
+  textMayHoldInertContract,
+} from '@/lib/campaign/persistence/lifecycleReaderGate';
 
 /** The active campaign and its lifecycle slot use the same storage key. */
 export const CAMPAIGN_STORE_PERSIST_NAME = 'campaign-store';
 export const LIFECYCLE_SLOT_SUFFIX = '.lifecycle';
+
+export interface ILifecycleStorage extends StateStorage {
+  /** Whether `value` is what `name` stores and reads back, with no slot in play. */
+  readonly holds: (name: string, value: string) => boolean;
+}
 
 interface ISlot {
   readonly stamp: number;
@@ -49,10 +57,7 @@ export interface IOutdatedTabNotice {
   readonly campaignName: string | null;
 }
 
-// ---------------------------------------------------------------------------
 // The notice the user sees when an outdated tab's changes were not kept.
-// ---------------------------------------------------------------------------
-
 let notices: readonly IOutdatedTabNotice[] = [];
 const noticeListeners = new Set<() => void>();
 
@@ -92,10 +97,6 @@ function noteOutdatedTab(campaignId: string, name: string | null): void {
   }
   publishNotices([...notices, { campaignId, campaignName: name }]);
 }
-
-// ---------------------------------------------------------------------------
-// Parsing helpers
-// ---------------------------------------------------------------------------
 
 function parseEnvelope(raw: string | null): Envelope | null {
   if (raw === null) return null;
@@ -205,15 +206,14 @@ function slotKeyOf(name: string): string {
   return `${name}${LIFECYCLE_SLOT_SUFFIX}`;
 }
 
-// ---------------------------------------------------------------------------
-// The storage
-// ---------------------------------------------------------------------------
-
 export function createLifecycleAwareStorage(
   inner: StateStorage,
   now: () => number = Date.now,
-): StateStorage {
+): ILifecycleStorage {
   return {
+    holds: (name, value) =>
+      inner.getItem(name) === value && inner.getItem(slotKeyOf(name)) === null,
+
     getItem: (name) => {
       const raw = inner.getItem(name) as string | null;
       if (!isProtectedKey(name)) return raw;
@@ -243,9 +243,8 @@ export function createLifecycleAwareStorage(
     setItem: (name, value) => {
       if (!isProtectedKey(name)) return inner.setItem(name, value);
       const slotRaw = inner.getItem(slotKeyOf(name)) as string | null;
-      // Fast path: nothing above the reader level can be in a value that never
-      // names a rules version, and no slot means there is nothing to release.
-      if (slotRaw === null && !value.includes('"lifecycleRulesVersion"')) {
+      // Fast path: nothing to hold back, and no slot means nothing to release.
+      if (slotRaw === null && !textMayHoldInertContract(value)) {
         return inner.setItem(name, value);
       }
       const envelope = parseEnvelope(value);

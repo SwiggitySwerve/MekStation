@@ -9,18 +9,14 @@ import { UnitCategory } from '@/types/validation/UnitValidationInterfaces';
 
 import {
   initializeUnitValidationRules,
-  getValidationRuleStats,
   resetUnitValidationRules,
   areRulesInitialized,
 } from '../initializeUnitValidation';
-import { AEROSPACE_CATEGORY_RULES } from '../rules/aerospace/AerospaceCategoryRules';
 import { BATTLEMECH_RULES } from '../rules/battlemech/BattleMechRules';
 import { EQUIPMENT_UNIT_TYPE_RULES } from '../rules/equipment/EquipmentUnitTypeRules';
 import { MECH_CATEGORY_RULES } from '../rules/mech/MechCategoryRules';
-import { PERSONNEL_CATEGORY_RULES } from '../rules/personnel/PersonnelCategoryRules';
 // Import rule sets to verify counts
 import { UNIVERSAL_VALIDATION_RULES } from '../rules/universal/UniversalValidationRules';
-import { VEHICLE_CATEGORY_RULES } from '../rules/vehicle/VehicleCategoryRules';
 import { getUnitValidationRegistry } from '../UnitValidationRegistry';
 
 // =============================================================================
@@ -71,18 +67,6 @@ describe('Unit Validation Initialization', () => {
       expect(areRulesInitialized()).toBe(true);
     });
 
-    it('should be idempotent - multiple calls should not re-register rules', () => {
-      initializeUnitValidationRules();
-      const firstStats = getValidationRuleStats();
-
-      initializeUnitValidationRules();
-      const secondStats = getValidationRuleStats();
-
-      expect(secondStats.total).toBe(firstStats.total);
-      expect(secondStats.universal).toBe(firstStats.universal);
-      expect(secondStats.mech).toBe(firstStats.mech);
-    });
-
     it('should register universal rules', () => {
       initializeUnitValidationRules();
       const registry = getUnitValidationRegistry();
@@ -101,36 +85,6 @@ describe('Unit Validation Initialization', () => {
 
       expect(mechRules.length).toBeGreaterThanOrEqual(
         MECH_CATEGORY_RULES.length,
-      );
-    });
-
-    it('should register vehicle category rules', () => {
-      initializeUnitValidationRules();
-      const registry = getUnitValidationRegistry();
-      const vehicleRules = registry.getCategoryRules(UnitCategory.VEHICLE);
-
-      expect(vehicleRules.length).toBeGreaterThanOrEqual(
-        VEHICLE_CATEGORY_RULES.length,
-      );
-    });
-
-    it('should register aerospace category rules', () => {
-      initializeUnitValidationRules();
-      const registry = getUnitValidationRegistry();
-      const aerospaceRules = registry.getCategoryRules(UnitCategory.AEROSPACE);
-
-      expect(aerospaceRules.length).toBeGreaterThanOrEqual(
-        AEROSPACE_CATEGORY_RULES.length,
-      );
-    });
-
-    it('should register personnel category rules', () => {
-      initializeUnitValidationRules();
-      const registry = getUnitValidationRegistry();
-      const personnelRules = registry.getCategoryRules(UnitCategory.PERSONNEL);
-
-      expect(personnelRules.length).toBeGreaterThanOrEqual(
-        PERSONNEL_CATEGORY_RULES.length,
       );
     });
 
@@ -165,57 +119,6 @@ describe('Unit Validation Initialization', () => {
         universalRules.some((r) => r.id === equipRule.id),
       );
       expect(hasEquipmentRules).toBe(true);
-    });
-  });
-
-  // =============================================================================
-  // getValidationRuleStats Tests
-  // =============================================================================
-
-  describe('getValidationRuleStats', () => {
-    it('should return stats matching imported rule arrays', () => {
-      const stats = getValidationRuleStats();
-
-      expect(stats.universal).toBe(UNIVERSAL_VALIDATION_RULES.length);
-      expect(stats.mech).toBe(MECH_CATEGORY_RULES.length);
-      expect(stats.battlemech).toBe(BATTLEMECH_RULES.length);
-      expect(stats.vehicle).toBe(VEHICLE_CATEGORY_RULES.length);
-      expect(stats.aerospace).toBe(AEROSPACE_CATEGORY_RULES.length);
-      expect(stats.personnel).toBe(PERSONNEL_CATEGORY_RULES.length);
-      expect(stats.equipment).toBe(EQUIPMENT_UNIT_TYPE_RULES.length);
-    });
-
-    it('should calculate correct total', () => {
-      const stats = getValidationRuleStats();
-
-      const expectedTotal =
-        UNIVERSAL_VALIDATION_RULES.length +
-        MECH_CATEGORY_RULES.length +
-        BATTLEMECH_RULES.length +
-        VEHICLE_CATEGORY_RULES.length +
-        AEROSPACE_CATEGORY_RULES.length +
-        PERSONNEL_CATEGORY_RULES.length +
-        EQUIPMENT_UNIT_TYPE_RULES.length;
-
-      expect(stats.total).toBe(expectedTotal);
-    });
-
-    it('should return same stats before and after initialization', () => {
-      const beforeStats = getValidationRuleStats();
-      initializeUnitValidationRules();
-      const afterStats = getValidationRuleStats();
-
-      // Stats are based on imported arrays, not registry state
-      expect(afterStats.universal).toBe(beforeStats.universal);
-      expect(afterStats.mech).toBe(beforeStats.mech);
-      expect(afterStats.total).toBe(beforeStats.total);
-    });
-
-    it('should count at least one universal rule', () => {
-      const stats = getValidationRuleStats();
-
-      expect(stats.universal).toBeGreaterThan(0);
-      expect(stats.total).toBeGreaterThan(0);
     });
   });
 
@@ -314,52 +217,6 @@ describe('Unit Validation Initialization', () => {
       expect(vehicleRules.length).toBeGreaterThan(0);
     });
 
-    it('should make rules available for infantry validation after initialization', () => {
-      initializeUnitValidationRules();
-      const registry = getUnitValidationRegistry();
-
-      const infantryRules = registry.getRulesForUnitType(UnitType.INFANTRY);
-      expect(infantryRules.length).toBeGreaterThan(0);
-    });
-
-    it('should make rules available for battle armor validation after initialization', () => {
-      initializeUnitValidationRules();
-      const registry = getUnitValidationRegistry();
-
-      const battleArmorRules = registry.getRulesForUnitType(
-        UnitType.BATTLE_ARMOR,
-      );
-      expect(battleArmorRules.length).toBeGreaterThan(0);
-    });
-
-    it('should include all personnel rules for infantry', () => {
-      initializeUnitValidationRules();
-      const registry = getUnitValidationRegistry();
-
-      const infantryRules = registry.getRulesForUnitType(UnitType.INFANTRY);
-      const personnelRuleIds = PERSONNEL_CATEGORY_RULES.map((r) => r.id);
-
-      for (const ruleId of personnelRuleIds) {
-        const hasRule = infantryRules.some((r) => r.id === ruleId);
-        expect(hasRule).toBe(true);
-      }
-    });
-
-    it('should include all personnel rules for battle armor', () => {
-      initializeUnitValidationRules();
-      const registry = getUnitValidationRegistry();
-
-      const battleArmorRules = registry.getRulesForUnitType(
-        UnitType.BATTLE_ARMOR,
-      );
-      const personnelRuleIds = PERSONNEL_CATEGORY_RULES.map((r) => r.id);
-
-      for (const ruleId of personnelRuleIds) {
-        const hasRule = battleArmorRules.some((r) => r.id === ruleId);
-        expect(hasRule).toBe(true);
-      }
-    });
-
     it('should allow looking up specific rules by ID after initialization', () => {
       initializeUnitValidationRules();
       const registry = getUnitValidationRegistry();
@@ -370,14 +227,6 @@ describe('Unit Validation Initialization', () => {
         const rule = registry.getRule(firstUniversalRuleId);
         expect(rule).toBeDefined();
         expect(rule?.id).toBe(firstUniversalRuleId);
-      }
-
-      // Look up a known personnel rule
-      if (PERSONNEL_CATEGORY_RULES.length > 0) {
-        const firstPersonnelRuleId = PERSONNEL_CATEGORY_RULES[0].id;
-        const rule = registry.getRule(firstPersonnelRuleId);
-        expect(rule).toBeDefined();
-        expect(rule?.id).toBe(firstPersonnelRuleId);
       }
     });
 
@@ -447,19 +296,6 @@ describe('Unit Validation Initialization', () => {
       const secondRuleIds = secondRules.map((r) => r.id).sort();
 
       expect(secondRuleIds).toEqual(firstRuleIds);
-    });
-
-    it('should work correctly with registry singleton', () => {
-      const registry1 = getUnitValidationRegistry();
-      initializeUnitValidationRules();
-      const registry2 = getUnitValidationRegistry();
-
-      // Both should reference the same instance
-      expect(registry1).toBe(registry2);
-
-      // Rules should be visible through both references
-      expect(registry1.getUniversalRules().length).toBeGreaterThan(0);
-      expect(registry2.getUniversalRules().length).toBeGreaterThan(0);
     });
   });
 });

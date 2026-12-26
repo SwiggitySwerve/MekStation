@@ -2,7 +2,11 @@ import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
-import { BattleMenu as Menu, type IBattleMenuProps } from '../BattleMenu';
+import {
+  BattleFullscreenButton,
+  BattleMenu as Menu,
+  type IBattleMenuProps,
+} from '../BattleMenu';
 import { useBattleFullscreen } from '../useBattleFullscreen';
 
 function BattleMenu(props: Omit<IBattleMenuProps, 'fullscreen'>) {
@@ -10,10 +14,16 @@ function BattleMenu(props: Omit<IBattleMenuProps, 'fullscreen'>) {
   return <Menu fullscreen={fullscreen} {...props} />;
 }
 
+function FullscreenButton() {
+  const fullscreen = useBattleFullscreen('battle');
+  return <BattleFullscreenButton fullscreen={fullscreen} />;
+}
+
 const mockPush = jest.fn();
 jest.mock('next/router', () => ({
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => ({ push: mockPush, ...mockRoute }),
 }));
+let mockRoute: { pathname?: string; query?: Record<string, string> } = {};
 
 type RequestFullscreen = (options?: FullscreenOptions) => Promise<void>;
 
@@ -96,6 +106,7 @@ function removeFullscreen(): void {
 
 afterEach(() => {
   mockPush.mockReset();
+  mockRoute = {};
   Object.defineProperty(document.documentElement, 'requestFullscreen', {
     configurable: true,
     value: originalRequest,
@@ -111,18 +122,6 @@ afterEach(() => {
 });
 
 describe('BattleMenu', () => {
-  it('lays out reachable 44px targets in a 240px scrollable column', () => {
-    installFullscreen();
-    render(<BattleMenu onHelp={jest.fn()} />);
-
-    const menu = screen.getByRole('group', { name: 'Battle menu' });
-    expect(menu).toHaveClass('w-60', 'overflow-y-auto', 'max-h-full');
-    for (const button of screen.getAllByRole('button')) {
-      expect(button).toHaveClass('min-h-11');
-      expect(button).toHaveAttribute('type', 'button');
-    }
-  });
-
   it('opens help', () => {
     const onHelp = jest.fn();
     render(<BattleMenu onHelp={onHelp} />);
@@ -135,7 +134,7 @@ describe('BattleMenu', () => {
   describe('fullscreen', () => {
     it('is offered only where the document can go fullscreen', () => {
       removeFullscreen();
-      render(<BattleMenu onHelp={jest.fn()} />);
+      render(<FullscreenButton />);
 
       expect(
         screen.queryByRole('button', { name: /fullscreen/i }),
@@ -144,7 +143,7 @@ describe('BattleMenu', () => {
 
     it('is not offered when fullscreen is disabled for the document', () => {
       installFullscreen({ enabled: false });
-      render(<BattleMenu onHelp={jest.fn()} />);
+      render(<FullscreenButton />);
 
       expect(
         screen.queryByRole('button', { name: /fullscreen/i }),
@@ -153,7 +152,7 @@ describe('BattleMenu', () => {
 
     it('enters from the click gesture and exits again', async () => {
       const harness = installFullscreen();
-      render(<BattleMenu onHelp={jest.fn()} />);
+      render(<FullscreenButton />);
       const toggle = screen.getByRole('button', { name: 'Enter fullscreen' });
       expect(toggle).toHaveAttribute('aria-pressed', 'false');
 
@@ -178,7 +177,7 @@ describe('BattleMenu', () => {
 
     it('follows fullscreen changes made outside the menu, such as Escape', () => {
       const harness = installFullscreen();
-      render(<BattleMenu onHelp={jest.fn()} />);
+      render(<FullscreenButton />);
 
       act(() => harness.setElement(document.documentElement));
       expect(
@@ -193,7 +192,7 @@ describe('BattleMenu', () => {
 
     it('reports a refused request and keeps the battle usable', async () => {
       installFullscreen({ reject: true });
-      render(<BattleMenu onHelp={jest.fn()} />);
+      render(<FullscreenButton />);
 
       await act(async () => {
         fireEvent.click(
@@ -246,12 +245,12 @@ describe('BattleMenu', () => {
     });
     it('releases fullscreen on unmount only when this battle requested it', async () => {
       const harness = installFullscreen();
-      const first = render(<BattleMenu onHelp={jest.fn()} />);
+      const first = render(<FullscreenButton />);
       act(() => harness.setElement(document.documentElement));
       first.unmount();
       expect(harness.exit).not.toHaveBeenCalled();
       harness.setElement(null);
-      const second = render(<BattleMenu onHelp={jest.fn()} />);
+      const second = render(<FullscreenButton />);
       await act(async () => {
         fireEvent.click(
           screen.getByRole('button', { name: 'Enter fullscreen' }),
@@ -272,7 +271,7 @@ describe('BattleMenu', () => {
         const harness = installFullscreen();
         const pending = deferred();
         harness.request.mockImplementationOnce(() => pending.promise);
-        const view = render(<BattleMenu onHelp={jest.fn()} />);
+        const view = render(<FullscreenButton />);
         fireEvent.click(
           screen.getByRole('button', { name: 'Enter fullscreen' }),
         );
@@ -300,7 +299,7 @@ describe('BattleMenu', () => {
       const harness = installFullscreen();
       const pending = deferred();
       harness.request.mockImplementationOnce(() => pending.promise);
-      const view = render(<BattleMenu onHelp={jest.fn()} />);
+      const view = render(<FullscreenButton />);
       fireEvent.click(screen.getByRole('button', { name: 'Enter fullscreen' }));
       view.unmount();
 
@@ -316,6 +315,38 @@ describe('BattleMenu', () => {
       expect(document.fullscreenElement).toBe(video);
       video.remove();
     });
+    it('links to the game master tools of the same local battle, and back', () => {
+      mockRoute = {
+        pathname: '/gameplay/games/[id]',
+        query: { id: 'battle-1', campaignId: 'c-1' },
+      };
+      const view = render(<BattleMenu onHelp={jest.fn()} />);
+      expect(
+        screen.getByRole('link', { name: 'Game Master Tools' }),
+      ).toHaveAttribute(
+        'href',
+        '/gameplay/games/battle-1?campaignId=c-1&mode=gm',
+      );
+
+      mockRoute = {
+        pathname: '/gameplay/games/[id]',
+        query: { id: 'battle-1', campaignId: 'c-1', gm: '1' },
+      };
+      view.rerender(<BattleMenu onHelp={jest.fn()} />);
+      expect(
+        screen.getByRole('link', { name: 'Close Game Master Tools' }),
+      ).toHaveAttribute('href', '/gameplay/games/battle-1?campaignId=c-1');
+    });
+
+    it.each([
+      ['a spectated battle', { id: 'battle-1', spectator: 'true' }],
+      ['a battle shared with a peer', { id: 'p2p-ABC234-1' }],
+    ])('offers no game master tools in %s', (_name, query) => {
+      mockRoute = { pathname: '/gameplay/games/[id]', query };
+      render(<BattleMenu onHelp={jest.fn()} />);
+      expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    });
+
     it('asks for confirmation before leaving and promises nothing is saved', () => {
       render(<BattleMenu onHelp={jest.fn()} />);
 

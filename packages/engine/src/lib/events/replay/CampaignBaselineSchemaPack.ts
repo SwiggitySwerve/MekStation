@@ -1,5 +1,5 @@
 /**
- * Campaign baseline schema pack (replay-safety PR 3).
+ * Campaign baseline schema pack.
  *
  * Strict concrete v1 payload schemas for every `CampaignEventType`
  * variants, registered at baseline v1 with no transitions. The nested
@@ -19,9 +19,12 @@ import { z } from 'zod';
 
 import type { CampaignEventType } from '@/types/campaign/CampaignSync';
 
+import { BATTLE_RESULTS } from '@/types/gameplay/BattleResult';
 import { campaignHouseRulesSchema } from '@/types/gameplay/HouseRules';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
+
+import { baselinePack } from './baselinePack';
 
 const campaignRosterUnit = z
   .object({
@@ -120,6 +123,7 @@ const CAMPAIGN_BASELINE_PAYLOAD_SCHEMAS = {
   BattleResultRecorded: z
     .object({
       battleId: z.string(),
+      result: z.enum(BATTLE_RESULTS).optional(),
       contractPay: z.number().finite(),
       pilots: z.array(
         z
@@ -193,24 +197,4 @@ function campaignSchemaId(eventType: CampaignEventType): string {
  * `ReplaySchemaRegistry`.
  */
 export const CAMPAIGN_BASELINE_SCHEMA_PACK: readonly IReplayEventSchemaRegistration[] =
-  Object.freeze(
-    (
-      Object.entries(CAMPAIGN_BASELINE_PAYLOAD_SCHEMAS) as readonly [
-        CampaignEventType,
-        z.ZodType,
-      ][]
-    ).map(([eventType, schema]) =>
-      Object.freeze({
-        eventType,
-        targetSchemaVersion: 1,
-        schemas: [
-          {
-            schemaVersion: 1,
-            schemaId: campaignSchemaId(eventType),
-            parse: (payload: unknown) => schema.parse(payload),
-          },
-        ],
-        transitions: [],
-      }),
-    ),
-  );
+  baselinePack(CAMPAIGN_BASELINE_PAYLOAD_SCHEMAS, campaignSchemaId);

@@ -1,3 +1,4 @@
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IForce } from '@/types/campaign/Force';
 import type { IContract } from '@/types/campaign/Mission';
@@ -5,6 +6,7 @@ import type { IContract } from '@/types/campaign/Mission';
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import {
+  alliesLost,
   refusalCounts,
   refusedBattles,
 } from '@/lib/campaign/contracts/contractBattles';
@@ -14,14 +16,22 @@ import {
   battleSetup,
   formatScenarioType,
 } from '@/lib/campaign/encounter/buildEncounterFromScenario';
+import { bringsAirSupport } from '@/lib/campaign/encounter/enemyAirSupport';
+import { RENTALS } from '@/lib/campaign/facilities/rentals';
+import { employerKeepsClanSalvage } from '@/lib/campaign/salvage/clanSalvageClause';
 import { resolveSalvagePercent } from '@/lib/campaign/salvage/salvageEngine.allocation';
+import { INTERDICTION } from '@/lib/quick-game/quickGameScenarios';
 import { hasContractLifecycleRule } from '@/types/campaign/ContractLifecycleRules';
 import { Money } from '@/types/campaign/Money';
+import { calculateTotalPayout } from '@/types/campaign/PaymentTerms';
 import {
   AtBMoraleLevel,
   CombatRole,
 } from '@/types/campaign/scenario/scenarioTypes';
-import { TerrainPreset, VictoryConditionType } from '@/types/encounter';
+import { VictoryConditionType } from '@/types/encounter';
+import { titleWords } from '@/utils/formatting/titleWords';
+import { convoyTrucksIn } from '@/utils/gameplay/convoy/convoy';
+import { missionGoal } from '@/utils/gameplay/objectives/battleMissionText';
 
 export function formatContractSalvageShare(salvagePercent: number): string {
   if (salvagePercent <= 0) {
@@ -31,24 +41,58 @@ export function formatContractSalvageShare(salvagePercent: number): string {
   return `${Math.round(salvagePercent)}%`;
 }
 
-/** The salvage share the salvage engine will use for this contract. */
-export function contractSalvageShare(contract: IContract): string {
-  const share = formatContractSalvageShare(resolveSalvagePercent(contract));
-  return contract.salvageRights === 'Exchange' && share !== 'None'
-    ? `${share} in Cash`
-    : share;
+/** What a contract pays in all, its base pay included, by how it ends. */
+export function contractPayTotals({
+  paymentTerms,
+}: Pick<IContract, 'paymentTerms'>): readonly {
+  readonly label: string;
+  readonly value: string;
+}[] {
+  return (
+    [
+      ['Total if Won', 'success'],
+      ['Total if Partial', 'partial'],
+      ['Total if Lost', 'failure'],
+    ] as const
+  ).map(([label, outcome]) => ({
+    label,
+    value: calculateTotalPayout(paymentTerms, outcome).rounded().format(),
+  }));
 }
 
-/** The negotiated terms the pay and salvage lines do not show. */
-export function contractTermFacts({
-  terms,
-}: IContract): readonly { readonly label: string; readonly value: string }[] {
-  if (!terms) return [];
+/** The salvage share the salvage engine will use for this contract today. */
+export function contractSalvageShare(
+  contract: IContract,
+  campaign?: Pick<ICampaign, 'options' | 'currentDate'>,
+): string {
+  const share = formatContractSalvageShare(resolveSalvagePercent(contract));
+  const inCash =
+    contract.salvageRights === 'Exchange' ||
+    (campaign && employerKeepsClanSalvage(campaign, contract));
+  return inCash && share !== 'None' ? `${share} in Cash` : share;
+}
+
+/** What the contract rents, as one line. */
+function rentedFacts({ rentedFacilities }: IContract) {
+  const value = RENTALS.filter(({ kind }) => rentedFacilities?.[kind])
+    .map(({ kind, label }) => `${rentedFacilities?.[kind]} × ${label}`)
+    .join(', ');
+  return value ? [{ label: 'Rented', value }] : [];
+}
+
+/** The rentals and negotiated terms the pay and salvage lines do not show. */
+export function contractTermFacts(
+  contract: IContract,
+): readonly { readonly label: string; readonly value: string }[] {
+  const { terms } = contract;
+  const rented = rentedFacts(contract);
+  if (!terms) return rented;
   const { support, transport, command } = terms.agreed;
   return [
     { label: 'Repair Support', value: describeTerm('support', support, terms) },
     { label: 'Transport', value: describeTerm('transport', transport, terms) },
     { label: 'Command Rights', value: describeTerm('command', command) },
+    ...rented,
   ];
 }
 
@@ -75,43 +119,62 @@ export const FORCE_ROLES: readonly {
 
 function battleGoalLabel(battle: IContractBattle): string {
   return battleSetup(battle)
-    .victoryConditions.map(({ type, threshold, turnLimit }) =>
+    .victoryConditions.map(({ type, threshold, turnLimit, mission }) =>
       type === VictoryConditionType.TurnLimit
         ? `${turnLimit} Turns`
         : type === VictoryConditionType.Cripple
           ? `Cripple ${threshold}%`
-          : 'Destroy All',
+          : mission?.kind === 'convoy'
+            ? INTERDICTION.summary
+            : mission
+              ? missionGoal({ units: {} }, mission, 'player').label
+              : 'Destroy All',
     )
     .join(' · ');
 }
 
-const TERRAIN_LABEL: Partial<Record<TerrainPreset, string>> = {
-  [TerrainPreset.Clear]: 'Open Ground',
-  [TerrainPreset.LightWoods]: 'Light Woods',
-  [TerrainPreset.Rough]: 'Rough Ground',
-};
-
 /** What the player knows about an open battle before fighting it. */
 export function battleFacts(
   battle: IContractBattle,
-  forces: ReadonlyMap<string, Pick<IForce, 'name'>>,
+  campaign: Pick<ICampaign, 'coopSession'> & {
+    readonly options?: ICampaign['options'];
+    readonly forces: ReadonlyMap<string, Pick<IForce, 'name'>>;
+  },
+  /** The words for the ground, where it is not simply the battle's own. */
+  groundText = (own: string) => own,
 ): readonly { readonly label: string; readonly value: string }[] {
   const { terrain, conditions } = battleSetup(battle).mapConfig;
+  const allies = battle.allies ?? [];
   const role = FORCE_ROLES.find(({ value }) => value === battle.role)?.label;
   return [
     { label: 'Battle', value: formatScenarioType(battle.scenarioType) },
     {
       label: 'Met By',
-      value: [forces.get(battle.forceId)?.name, role]
+      value: [campaign.forces.get(battle.forceId)?.name, role]
         .filter(Boolean)
         .join(' · '),
     },
+    ...(allies.length > 0
+      ? [
+          {
+            label: 'Allies',
+            value: `${allies.map(({ name }) => name).join(' and ')}, played by the computer`,
+          },
+        ]
+      : []),
     {
       label: 'Enemy Strength',
-      value: `${battle.strengthPercent}% of the units you send`,
+      value: `${battle.strengthPercent}% of the units ${
+        campaign.coopSession
+          ? 'that start on the map'
+          : `you start with, never less than ${campaign.forces.get(battle.forceId)?.name ?? 'its own force'}`
+      }${convoyTrucksIn(battle).length > 0 ? ', and the trucks' : ''}`,
     },
+    ...(bringsAirSupport(battle, campaign.options)
+      ? [{ label: 'Enemy Aircraft', value: 'Fighters seen nearby' }]
+      : []),
     { label: 'Goal', value: battleGoalLabel(battle) },
-    { label: 'Ground', value: TERRAIN_LABEL[terrain] ?? terrain },
+    { label: 'Ground', value: groundText(titleWords(terrain)) },
     { label: 'Conditions', value: describeBattleConditions(conditions) },
     {
       label: 'If Refused',
@@ -119,7 +182,7 @@ export function battleFacts(
     },
     {
       label: 'Fight By',
-      value: formatCampaignDate(new Date(`${battle.dueOn}T00:00:00.000Z`)),
+      value: formatCampaignDate(battle.dueOn),
     },
   ];
 }
@@ -133,6 +196,7 @@ export function contractProgress(
     return [];
   const count = (result: string) =>
     lifecycle.results.filter((one) => one.result === result).length;
+  const lost = alliesLost(contract);
   const { settlement, installments } = lifecycle;
   const next = planInstallments(contract).find(
     ({ number, dueOn }) =>
@@ -152,6 +216,9 @@ export function contractProgress(
           },
         ]
       : []),
+    ...(lost > 0
+      ? [{ label: 'Employer’s Units Lost', value: String(lost) }]
+      : []),
     {
       label: 'Enemy Morale',
       value: MORALE_LABEL[contract.moraleLevel ?? AtBMoraleLevel.STALEMATE],
@@ -168,7 +235,7 @@ export function contractProgress(
           {
             label: 'Next Payment',
             value: next
-              ? `${Money.fromCents(next.amountCents).format()} on ${formatCampaignDate(new Date(next.dueOn))}`
+              ? `${Money.fromCents(next.amountCents).format()} on ${formatCampaignDate(next.dueOn)}`
               : 'The rest, when the contract ends',
           },
         ]),

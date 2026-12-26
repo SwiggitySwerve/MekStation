@@ -1,6 +1,6 @@
 /**
  * The room-code guest's mirror store, fed the frames the server sent, holds
- * the same campaign state as the guest's server-side replica.
+ * the same campaign state as a baseline the server composes afterwards.
  */
 
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
@@ -18,13 +18,9 @@ import {
   GUEST_ID,
   harness,
   registry,
-  replica,
   openRoomCodeGuestSession,
   closeRoomCodeGuestSession,
-  bindGuest,
   joinGuest,
-  joinEnvelope,
-  activeGuestGrantId,
   guestSnapshotState,
 } from '@/lib/multiplayer/server/__tests__/handleRoomCodeGuestJoin.test-helpers';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
@@ -39,7 +35,7 @@ describe('room-code guest grant path', () => {
     await closeRoomCodeGuestSession();
   });
 
-  it('resumes from the replica cursor and does not re-send history events', async () => {
+  it('rejoins at the current state and does not re-send history events', async () => {
     const entry = registry.get(MATCH_ID);
     expect(entry).not.toBeNull();
     await entry!.host.applyHostIntent({
@@ -50,25 +46,14 @@ describe('room-code guest grant path', () => {
     });
 
     const first = await joinGuest();
-    const grantId = activeGuestGrantId();
-    const storedBefore = await replica.storedEventCount(CAMPAIGN_ID, grantId);
-    expect(storedBefore).toBeGreaterThan(0);
     first.close();
-
-    const second = new MockWireSocket();
-    await bindGuest(second);
-    second.inbound(joinEnvelope());
-    await drain(function () {
-      return framesOf(second, 'CampaignSnapshot').length > 0;
-    });
+    const second = await joinGuest();
 
     const historyEvents = framesOf(second, 'CampaignEvent');
     expect(historyEvents).toHaveLength(0);
     const snapshot = guestSnapshotState(second);
     expect(snapshot.day).toBe(2);
     expect(snapshot.balance).toBe(1_000_000);
-    const storedAfter = await replica.storedEventCount(CAMPAIGN_ID, grantId);
-    expect(storedAfter).toBe(storedBefore);
 
     const beforeLive = second.sent.length;
     await entry!.host.applyHostIntent({
@@ -85,9 +70,7 @@ describe('room-code guest grant path', () => {
         return frame.event.type === 'CampaignDayAdvanced';
       }),
     ).toBe(true);
-    await expect(guestMirrorAgreesWithReplica(second, grantId)).resolves.toBe(
-      true,
-    );
+    await expect(mirrorAgreesWithFreshJoin(second)).resolves.toBe(true);
     expect(
       harness.grantStore.listGrants(CAMPAIGN_ID).filter(function (row) {
         return row.participantId === GUEST_ID && row.revokedAt === null;
@@ -95,7 +78,7 @@ describe('room-code guest grant path', () => {
     ).toHaveLength(1);
   });
 
-  it('keeps readReplicaState in agreement with the applied guest mirror', async () => {
+  it('keeps the applied guest mirror equal to a fresh baseline', async () => {
     const entry = registry.get(MATCH_ID);
     expect(entry).not.toBeNull();
     await entry!.host.applyHostIntent({
@@ -105,10 +88,7 @@ describe('room-code guest grant path', () => {
       payload: { days: 1 },
     });
     const socket = await joinGuest();
-    const grantId = activeGuestGrantId();
-    await expect(guestMirrorAgreesWithReplica(socket, grantId)).resolves.toBe(
-      true,
-    );
+    await expect(mirrorAgreesWithFreshJoin(socket)).resolves.toBe(true);
 
     const beforeLive = socket.sent.length;
     await entry!.host.applyHostIntent({
@@ -120,24 +100,21 @@ describe('room-code guest grant path', () => {
     await drain(function () {
       return socket.sent.length > beforeLive;
     });
-    await expect(guestMirrorAgreesWithReplica(socket, grantId)).resolves.toBe(
-      true,
-    );
+    await expect(mirrorAgreesWithFreshJoin(socket)).resolves.toBe(true);
   });
 });
 
 /**
- * Applies guest frames into the mirror store and compares to replica
- * state. Returns a promise so callers can await the replica read.
+ * Applies guest frames into the mirror store and compares it to the
+ * baseline another tab of the same guest is sent now.
  */
-async function guestMirrorAgreesWithReplica(
+async function mirrorAgreesWithFreshJoin(
   socket: MockWireSocket,
-  grantId: string,
 ): Promise<boolean> {
   applyFramesToMirror(socket);
-  const read = await replica.readReplicaState(CAMPAIGN_ID, grantId);
+  const fresh = await joinGuest();
   const mirror = useCampaignMirrorStore.getState().campaign;
-  return campaignJsonEquals(mirror, read.state);
+  return campaignJsonEquals(mirror, guestSnapshotState(fresh));
 }
 
 /** Seeds the mirror store from CampaignSnapshot / CampaignEvent frames. */

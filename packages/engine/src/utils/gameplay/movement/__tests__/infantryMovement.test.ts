@@ -4,11 +4,12 @@
  */
 import { describe, expect, it } from '@jest/globals';
 
+import type { IFullUnit } from '@/services/units/CanonicalUnitService';
+
 import {
   catalogUnit,
   movementOnlyUnit,
 } from '@/engine/adapters/__tests__/catalogTurnUnit.test-support';
-import { toMovementCapability } from '@/engine/GameEngine.helpers';
 import {
   Facing,
   MovementType,
@@ -17,6 +18,8 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { createDefaultInfantryState } from '@/unit-editor/infantryState';
+import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import {
   calculateMovementHeat,
@@ -27,6 +30,7 @@ import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValid
 import { canFall } from '@/utils/gameplay/movement/terrainPsrTriggers';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 import { calculateAttackerMovementModifier } from '@/utils/gameplay/toHit/movementModifiers';
+import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer.smallUnits';
 
 import {
   createHexGrid,
@@ -34,7 +38,7 @@ import {
 } from './battlemechMovementTerrain.test-helpers';
 
 const FOOT = 'infantry/clan-foot-infantry-ad-hoc-point.json';
-const NO_MP = 'infantry/assault-commando-ebon-magistrate-shock-troops.json';
+const NO_MP = 'infantry/ceremonial-platoon-mg-heavy.json';
 const JUMP = 'infantry/anti-mech-jump-infantry-third-ueda-infantry.json';
 const MOTORIZED = 'infantry/bandit-motorized-point-rifle.json';
 const TRACKED =
@@ -131,6 +135,31 @@ describe('a platoon with 0 MP', () => {
     expect(cost(NO_MP, [], 2)).toBe('no');
     expect(cost(NO_MP, [[TerrainType.Water, 1]])).toBe('no');
     expect(cost(NO_MP, [], 0, MovementType.Run)).toBe('no');
+  });
+
+  it('moves one hex when it comes from the editor', () => {
+    const design = serializeCustomSmallUnitState(
+      {
+        ...createDefaultInfantryState({ name: 'Probe A' }),
+        secondaryWeapon: 'Support Laser',
+        secondaryWeaponId: 'inf-support-laser',
+        secondaryWeaponCount: 2,
+      },
+      { id: 'custom-probe', chassis: 'Probe', variant: 'A', era: 'Dark Age' },
+    );
+    const adapted = movementOnlyUnit({ ...design } as unknown as IFullUnit);
+    const move = (to: IHexCoordinate) =>
+      validateCommittedMovement({
+        unit: { ...unitAtOrigin(), id: adapted.id, unitType: adapted.unitType },
+        capability: toMovementCapability(adapted),
+        grid: board([]),
+        to,
+        facing: Facing.Southeast,
+        movementType: MovementType.Walk,
+      });
+    expect(adapted.walkMP).toBe(0);
+    expect(move(EAST)).toMatchObject({ valid: true, mpCost: 1 });
+    expect(move(TWO_EAST).valid).toBe(false);
   });
 
   it('shows its one hex in the range overlay', () => {

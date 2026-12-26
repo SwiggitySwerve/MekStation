@@ -21,28 +21,31 @@ import type { DataColumn } from '@/components/ui/DataTable';
 import type { IGameSession } from '@/types/gameplay';
 
 import { SaveReplayButton } from '@/components/audit/replay/SaveReplayButton';
+import { BattleSidesProvider } from '@/components/gameplay/battleSidesContext';
 import { MvpDisplay } from '@/components/gameplay/MvpDisplay';
 import { BattleLosses } from '@/components/gameplay/post-battle/BattleLosses';
-import { battleResultBanner } from '@/components/gameplay/post-battle/battleResultBanner';
+import {
+  battleEndKind,
+  battleResultBanner,
+  freeForAllWinner,
+} from '@/components/gameplay/post-battle/battleResultBanner';
 import {
   PostBattleResultLinks,
   useIsActiveQuickGameMatch,
 } from '@/components/gameplay/post-battle/PostBattleResultLinks';
-import {
-  UNIT_RESULT_COLUMNS,
-  UNIT_RESULT_TABLE_CLASS,
-} from '@/components/gameplay/post-battle/unitResultColumns';
+import { UNIT_RESULT_COLUMNS } from '@/components/gameplay/post-battle/unitResultColumns';
 import { useNamedReport } from '@/components/gameplay/post-battle/useNamedReport';
 import {
   unitStatusKind,
   UNIT_STATUS_LABEL,
-  UNIT_STATUS_TONE,
 } from '@/components/gameplay/soloReview/unitStatusWording';
 import { CompletedVolley } from '@/components/gameplay/turnSequence/LocalTurnBar';
-import { Button, buttonClasses } from '@/components/ui/Button';
+import { buttonClasses } from '@/components/ui/Button';
 import { DataTable } from '@/components/ui/DataTable';
 import { LoadingState } from '@/components/ui/LoadingState';
+import { KindSign, UnitEndSign } from '@/components/ui/LogKind';
 import { PageError } from '@/components/ui/PageLayout';
+import { encounterHome } from '@/lib/encounters/encounterRouteIdentity';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameSide } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_QUERY } from '@/types/gameplay/ReplayFidelityVersion';
@@ -63,14 +66,12 @@ export interface VictoryScreenProps {
   readonly playerSide?: GameSide;
   /** Pilot name lookup keyed by unit id. */
   readonly pilotNames?: Record<string, string>;
-  /** Optional callback for the back button (defaults to a Link). */
-  readonly onBack?: () => void;
   /**
    * Per `wire-encounter-to-campaign-round-trip` Wave 5 (task 4.1): when
    * the session is part of a campaign (config.contractId set), surface
    * a "Continue to Review" CTA that navigates to the post-battle
    * review screen. The Phase 1 victory screen stays available for
-   * standalone matches via the existing "Back to Encounter Hub" CTA.
+   * standalone matches, with the link back to the encounters.
    */
   readonly reviewHref?: string | null;
   /**
@@ -91,7 +92,6 @@ export function VictoryScreen({
   session,
   playerSide = GameSide.Player,
   pilotNames = {},
-  onBack,
   reviewHref = null,
   showQuickGameResults = false,
 }: VictoryScreenProps): React.ReactElement {
@@ -106,6 +106,8 @@ export function VictoryScreen({
   } = battleResultBanner(report.winner, playerSide);
 
   const reasonText = battleEndLabel(report, outcome);
+  const winnerName = freeForAllWinner(report);
+  const home = encounterHome(session.config.campaignId);
 
   const unitColumns: DataColumn<IPostBattleReport['units'][number]>[] = [
     ...UNIT_RESULT_COLUMNS,
@@ -115,115 +117,113 @@ export function VictoryScreen({
       cell: (unit) => {
         const state = session.currentState.units[unit.unitId];
         const kind = state ? unitStatusKind(state) : 'operational';
-        return (
-          <span className={UNIT_STATUS_TONE[kind]}>
-            {UNIT_STATUS_LABEL[kind]}
-          </span>
-        );
+        return <UnitEndSign code={kind} word={UNIT_STATUS_LABEL[kind]} />;
       },
-      className: 'text-right font-medium',
+      className: '@min-[34rem]:text-right font-medium',
     },
   ];
 
   return (
-    <div
-      className="bg-surface-deep min-h-screen px-4 py-10 sm:px-6"
-      data-testid="victory-screen"
-    >
-      <div className="mx-auto max-w-5xl">
-        {/* Outcome banner */}
-        <div className="mb-8 text-center">
-          <h1
-            className={`text-6xl font-black tracking-tight ${outcomeColorClass}`}
-            data-testid="victory-outcome"
-            data-outcome={outcome}
-          >
-            {outcomeLabel}
-          </h1>
-          <p
-            className="text-text-theme-secondary mt-3 text-lg"
-            data-testid="victory-reason"
-          >
-            {reasonText}
-          </p>
-        </div>
-
-        {session.currentState.sequencedTurns && (
-          <div className="mb-4">
-            <CompletedVolley session={session} viewer={playerSide} />
+    <BattleSidesProvider units={session.units}>
+      <div
+        className="bg-surface-deep min-h-screen px-4 py-10 sm:px-6"
+        data-testid="victory-screen"
+      >
+        <div className="mx-auto max-w-5xl">
+          {/* Outcome banner */}
+          <div className="mb-8 text-center">
+            <h1
+              className={`text-6xl font-black tracking-tight ${outcomeColorClass}`}
+              data-testid="victory-outcome"
+              data-outcome={outcome}
+            >
+              {outcomeLabel}
+            </h1>
+            <p
+              className="text-text-theme-secondary mt-3 text-lg"
+              data-testid="victory-reason"
+            >
+              <KindSign
+                kind={battleEndKind(reasonText, report.reason, outcome)}
+                word=""
+              />
+              <span className="ml-1.5">{reasonText}</span>
+              {winnerName && (
+                <>
+                  {' '}
+                  &middot; {winnerName} <KindSign kind="victory" word="Wins" />
+                </>
+              )}
+            </p>
           </div>
-        )}
-        {/* MVP card */}
-        <div className="mb-8">
-          {/* A Quick Game has no pilot roster: name the MVP by its unit. */}
-          <MvpDisplay
-            report={report}
-            pilotNames={showQuickGameResults ? undefined : pilotNames}
-          />
-        </div>
 
-        {/* Per-unit summary table */}
-        <div
-          className="bg-surface-base border-border-theme-subtle overflow-hidden rounded-lg border"
-          data-testid="victory-unit-summary"
-        >
-          <DataTable
-            label="Unit results"
-            className={UNIT_RESULT_TABLE_CLASS}
-            columns={unitColumns}
-            rows={report.units}
-            rowKey={(unit) => unit.unitId}
-            rowProps={(unit) => ({
-              'data-testid': `victory-unit-row-${unit.unitId}`,
-            })}
-          />
-        </div>
+          {session.currentState.sequencedTurns && (
+            <div className="mb-4">
+              <CompletedVolley session={session} viewer={playerSide} />
+            </div>
+          )}
+          {/* MVP card */}
+          <div className="mb-8">
+            {/* A Quick Game has no pilot roster: name the MVP by its unit. */}
+            <MvpDisplay
+              report={report}
+              pilotNames={showQuickGameResults ? undefined : pilotNames}
+            />
+          </div>
 
-        <BattleLosses report={report} className="mt-6" />
+          {/* Per-unit summary table */}
+          <div
+            className="bg-surface-base border-border-theme-subtle overflow-hidden rounded-lg border"
+            data-testid="victory-unit-summary"
+          >
+            <DataTable
+              label="Unit Results"
+              blocks
+              columns={unitColumns}
+              rows={report.units}
+              rowKey={(unit) => unit.unitId}
+              rowProps={(unit) => ({
+                'data-testid': `victory-unit-row-${unit.unitId}`,
+              })}
+            />
+          </div>
 
-        {/* Wave 5: when this match is part of a campaign, surface a
+          <BattleLosses report={report} className="mt-6" />
+
+          {/* Wave 5: when this match is part of a campaign, surface a
             primary "Continue to Review" CTA — the player flows into the
             post-battle review page where the outcome is applied to the
-            campaign and the contract closes out. The encounter-hub link
+            campaign and the contract closes out. The link back
             stays available as a secondary action. */}
-        <div className="mt-10 flex flex-col items-center gap-3">
-          {reviewHref ? (
+          <div className="mt-10 flex flex-col items-center gap-3">
+            {reviewHref ? (
+              <Link
+                prefetch={false}
+                href={reviewHref}
+                className={buttonClasses('primary')}
+                data-testid="victory-continue-to-review"
+              >
+                Continue to Review
+              </Link>
+            ) : null}
             <Link
               prefetch={false}
-              href={reviewHref}
-              className={buttonClasses('primary')}
-              data-testid="victory-continue-to-review"
-            >
-              Continue to Review
-            </Link>
-          ) : null}
-          {onBack ? (
-            <Button
-              variant={reviewHref ? 'secondary' : 'primary'}
-              onClick={onBack}
-              data-testid="victory-back"
-            >
-              Back to Encounter Hub
-            </Button>
-          ) : (
-            <Link
-              prefetch={false}
-              href="/gameplay/encounters"
+              href={home.backLink}
               className={buttonClasses(reviewHref ? 'secondary' : 'primary')}
               data-testid="victory-back"
             >
-              Back to Encounter Hub
+              {home.backLabel}
             </Link>
-          )}
-          <SaveReplayButton gameId={session.id} events={session.events} />
-          <PostBattleResultLinks
-            matchId={session.id}
-            showQuickGameResults={showQuickGameResults}
-            testIdPrefix="victory"
-          />
+            <SaveReplayButton gameId={session.id} events={session.events} />
+            <PostBattleResultLinks
+              matchId={session.id}
+              showQuickGameResults={showQuickGameResults}
+              testIdPrefix="victory"
+            />
+          </div>
         </div>
       </div>
-    </div>
+    </BattleSidesProvider>
   );
 }
 

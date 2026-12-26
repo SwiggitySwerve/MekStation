@@ -98,7 +98,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3020,
+      "introductionYear": 3015,
       "special": ["Variable weight"],
       "extinctionYear": 3069
     },
@@ -192,7 +192,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3068,
+      "introductionYear": 3061,
       "special": ["Variable weight"]
     },
     {
@@ -220,8 +220,9 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3085,
-      "special": ["Variable weight"]
+      "introductionYear": 3067,
+      "special": ["Variable weight"],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "vtoljetbooster",
@@ -259,7 +260,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 2100,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": ["VTOL", "Support Vehicle"]
     },
     {
       "id": "tracks",
@@ -286,7 +288,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": null },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3135,
+      "introductionYear": 3125,
       "special": ["Variable weight", "Variable critical slots"]
     },
     {
@@ -302,7 +304,17 @@
       "battleValue": 0,
       "introductionYear": 3072,
       "clanIntroductionYear": 3074,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter"
+      ]
     },
     {
       "id": "ablative-standard",
@@ -316,7 +328,8 @@
       "costCBills": 1000,
       "battleValue": 0,
       "introductionYear": 2100,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "ablative-concealed",
@@ -330,7 +343,8 @@
       "costCBills": 1500,
       "battleValue": 0,
       "introductionYear": 2385,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "ablative-flak-standard",
@@ -344,7 +358,8 @@
       "costCBills": 800,
       "battleValue": 0,
       "introductionYear": 2295,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "ablative-flak-concealed",
@@ -358,7 +373,8 @@
       "costCBills": 1400,
       "battleValue": 0,
       "introductionYear": 2385,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "ballistic-plate-standard",
@@ -372,7 +388,8 @@
       "costCBills": 1600,
       "battleValue": 0,
       "introductionYear": 2300,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "ballistic-plate-concealed",
@@ -385,8 +402,9 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 2880,
       "battleValue": 0,
-      "introductionYear": 2820,
-      "special": []
+      "introductionYear": 2805,
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "clothing-fatigues-civilian-non-armored",
@@ -402,7 +420,8 @@
       "introductionYear": 1950,
       "special": [],
       "extinctionYear": 1950,
-      "reintroductionYear": 1950
+      "reintroductionYear": 1950,
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "clothing-leather-synthetic-hide",
@@ -418,7 +437,8 @@
       "introductionYear": 1950,
       "special": [],
       "extinctionYear": 1950,
-      "reintroductionYear": 1950
+      "reintroductionYear": 1950,
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "clothing-light-e-g-summer-wear-none",
@@ -434,7 +454,8 @@
       "introductionYear": 1950,
       "special": [],
       "extinctionYear": 1950,
-      "reintroductionYear": 1950
+      "reintroductionYear": 1950,
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "engineering-suit",
@@ -448,7 +469,8 @@
       "costCBills": 7500,
       "battleValue": 0,
       "introductionYear": 2335,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "environment-suit-light",
@@ -462,7 +484,8 @@
       "costCBills": 200,
       "battleValue": 0,
       "introductionYear": 2100,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "environment-suit-hostile",
@@ -476,7 +499,8 @@
       "costCBills": 10000,
       "battleValue": 0,
       "introductionYear": 2100,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "environment-suit-marine",
@@ -490,7 +514,8 @@
       "costCBills": 15000,
       "battleValue": 0,
       "introductionYear": 2310,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "flak-standard",
@@ -504,7 +529,8 @@
       "costCBills": 150,
       "battleValue": 0,
       "introductionYear": 2100,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "flak-concealed",
@@ -518,7 +544,8 @@
       "costCBills": 225,
       "battleValue": 0,
       "introductionYear": 2100,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "heat-suit",
@@ -532,7 +559,8 @@
       "costCBills": 100,
       "battleValue": 0,
       "introductionYear": 2345,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "mechwarrior-combat-suit",
@@ -546,7 +574,8 @@
       "costCBills": 20000,
       "battleValue": 0,
       "introductionYear": 2685,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "mechwarrior-cooling-suit",
@@ -562,7 +591,8 @@
       "introductionYear": 2475,
       "special": [],
       "extinctionYear": 2850,
-      "reintroductionYear": 3050
+      "reintroductionYear": 3050,
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "mechwarrior-cooling-vest-only",
@@ -576,7 +606,8 @@
       "costCBills": 200,
       "battleValue": 0,
       "introductionYear": 2435,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "myomer-suit",
@@ -589,8 +620,9 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 5800,
       "battleValue": 0,
-      "introductionYear": 3047,
-      "special": []
+      "introductionYear": 3040,
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "myomer-vest",
@@ -603,8 +635,9 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 1800,
       "battleValue": 0,
-      "introductionYear": 3045,
-      "special": []
+      "introductionYear": 3039,
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "neo-chainmail",
@@ -617,8 +650,9 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 920,
       "battleValue": 0,
-      "introductionYear": 3065,
-      "special": []
+      "introductionYear": 3057,
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "parka",
@@ -634,7 +668,8 @@
       "introductionYear": 1950,
       "special": [],
       "extinctionYear": 1950,
-      "reintroductionYear": 1950
+      "reintroductionYear": 1950,
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "snowsuit",
@@ -650,7 +685,8 @@
       "introductionYear": 1950,
       "special": [],
       "extinctionYear": 1950,
-      "reintroductionYear": 1950
+      "reintroductionYear": 1950,
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "spacesuit",
@@ -666,7 +702,8 @@
       "introductionYear": 2100,
       "special": [],
       "extinctionYear": 2100,
-      "reintroductionYear": 2100
+      "reintroductionYear": 2100,
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "spacesuit-combat",
@@ -682,7 +719,8 @@
       "introductionYear": 2100,
       "special": [],
       "extinctionYear": 2200,
-      "reintroductionYear": 2100
+      "reintroductionYear": 2100,
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "capellan-confederation-armor-kit-3050",
@@ -695,8 +733,9 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 450,
       "battleValue": 0,
-      "introductionYear": 3050,
-      "special": []
+      "introductionYear": 3045,
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "clan-armor-kit-all",
@@ -710,7 +749,8 @@
       "costCBills": 5560,
       "battleValue": 0,
       "introductionYear": 2845,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "comstar-infantry-kit",
@@ -723,8 +763,9 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 4280,
       "battleValue": 0,
-      "introductionYear": 2830,
-      "special": []
+      "introductionYear": 2825,
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "draconis-combine-infantry-kit",
@@ -737,8 +778,9 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 360,
       "battleValue": 0,
-      "introductionYear": 2625,
-      "special": []
+      "introductionYear": 2620,
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "federated-suns-infantry-kit",
@@ -751,9 +793,10 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 750,
       "battleValue": 0,
-      "introductionYear": 2330,
+      "introductionYear": 2325,
       "special": [],
-      "extinctionYear": 3035
+      "extinctionYear": 3035,
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "fed-suns-fed-commonwealth-infantry-kit-3030-3066",
@@ -766,9 +809,10 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 1040,
       "battleValue": 0,
-      "introductionYear": 3030,
+      "introductionYear": 3025,
       "special": [],
-      "extinctionYear": 3070
+      "extinctionYear": 3070,
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "fed-suns-infantry-kit-3067",
@@ -781,8 +825,9 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 2080,
       "battleValue": 0,
-      "introductionYear": 3067,
-      "special": []
+      "introductionYear": 3065,
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "free-rasalhague-republic-infantry-kit",
@@ -795,8 +840,9 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 360,
       "battleValue": 0,
-      "introductionYear": 3040,
-      "special": []
+      "introductionYear": 3035,
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "free-worlds-league-infantry-kit",
@@ -809,9 +855,10 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 950,
       "battleValue": 0,
-      "introductionYear": 2290,
+      "introductionYear": 2280,
       "special": [],
-      "extinctionYear": 3050
+      "extinctionYear": 3050,
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "free-worlds-league-infantry-kit-3035",
@@ -824,8 +871,9 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 1830,
       "battleValue": 0,
-      "introductionYear": 3035,
-      "special": []
+      "introductionYear": 3030,
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "lyran-commonwealth-infantry-kit",
@@ -838,9 +886,10 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 650,
       "battleValue": 0,
-      "introductionYear": 2425,
+      "introductionYear": 2420,
       "special": [],
-      "extinctionYear": 3067
+      "extinctionYear": 3067,
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "lyran-alliance-lyran-commonwealth-3060-infantry-kit",
@@ -853,8 +902,9 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 730,
       "battleValue": 0,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3058,
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "magistracy-of-canopus-infantry-kit",
@@ -867,8 +917,9 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 400,
       "battleValue": 0,
-      "introductionYear": 2610,
-      "special": []
+      "introductionYear": 2600,
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "marian-hegemony-infantry-kit",
@@ -881,8 +932,9 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 1580,
       "battleValue": 0,
-      "introductionYear": 3049,
-      "special": []
+      "introductionYear": 3045,
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "sldf-infantry-kit",
@@ -896,7 +948,8 @@
       "costCBills": 5000,
       "battleValue": 0,
       "introductionYear": 2565,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "taurian-concordat-calderon-infantry-kit",
@@ -909,8 +962,9 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 370,
       "battleValue": 0,
-      "introductionYear": 3047,
-      "special": []
+      "introductionYear": 3045,
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "word-of-blake-infantry-kit",
@@ -923,9 +977,10 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 4300,
       "battleValue": 0,
-      "introductionYear": 3055,
+      "introductionYear": 3053,
       "special": [],
-      "extinctionYear": 3081
+      "extinctionYear": 3081,
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "generic-infantry-kit",
@@ -939,7 +994,8 @@
       "costCBills": 330,
       "battleValue": 0,
       "introductionYear": 2100,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "vintage-bulletproof-vest",
@@ -978,10 +1034,11 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 50000,
       "battleValue": 0,
-      "introductionYear": 2800,
+      "introductionYear": 2780,
       "special": [],
       "extinctionYear": 2845,
-      "reintroductionYear": 3045
+      "reintroductionYear": 3045,
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "sneak-suit-camo",
@@ -995,7 +1052,8 @@
       "costCBills": 7000,
       "battleValue": 0,
       "introductionYear": 2425,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "sneak-suit-ir",
@@ -1009,7 +1067,8 @@
       "costCBills": 7000,
       "battleValue": 0,
       "introductionYear": 2425,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "sneak-suit-ecm",
@@ -1023,7 +1082,8 @@
       "costCBills": 7000,
       "battleValue": 0,
       "introductionYear": 2425,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "sneak-suit-camo-ir",
@@ -1037,7 +1097,8 @@
       "costCBills": 21000,
       "battleValue": 0,
       "introductionYear": 2440,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "sneak-suit-camo-ecm",
@@ -1051,7 +1112,8 @@
       "costCBills": 21000,
       "battleValue": 0,
       "introductionYear": 2440,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "sneak-suit-ir-ecm",
@@ -1065,7 +1127,8 @@
       "costCBills": 21000,
       "battleValue": 0,
       "introductionYear": 2440,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "sneak-suit-camo-ir-ecm",
@@ -1079,7 +1142,8 @@
       "costCBills": 28000,
       "battleValue": 0,
       "introductionYear": 2460,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "armoredmotivesystem",
@@ -1097,7 +1161,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 3071,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": ["Vehicle", "VTOL", "Support Vehicle"]
     },
     {
       "id": "chain-whip",
@@ -1110,15 +1175,16 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 2 },
       "costCBills": 120000,
       "battleValue": 5.175,
-      "introductionYear": 3084,
-      "special": []
+      "introductionYear": 3071,
+      "special": [],
+      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
     {
       "id": "claw",
       "name": "Claw",
       "category": "Miscellaneous",
       "techBase": "BOTH",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "weight": 0,
       "criticalSlots": 0,
       "vehicleSlots": { "tank": 1, "supportVehicle": null },
@@ -1126,7 +1192,8 @@
       "battleValue": 0,
       "introductionYear": 3045,
       "clanIntroductionYear": 3090,
-      "special": ["Variable weight", "Variable critical slots"]
+      "special": ["Variable weight", "Variable critical slots"],
+      "allowedUnitTypes": ["BattleMech", "IndustrialMech"]
     },
     {
       "id": "flail",
@@ -1153,7 +1220,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": null },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3022,
+      "introductionYear": 3010,
       "special": ["Variable weight", "Variable critical slots"]
     },
     {
@@ -1195,7 +1262,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": null },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2420,
+      "introductionYear": 2395,
       "special": ["Variable weight", "Variable critical slots"]
     },
     {
@@ -1209,8 +1276,9 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 3 },
       "costCBills": 50000,
       "battleValue": 50,
-      "introductionYear": 3079,
-      "special": []
+      "introductionYear": 3067,
+      "special": [],
+      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
     {
       "id": "mediumshield",
@@ -1223,8 +1291,9 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 5 },
       "costCBills": 100000,
       "battleValue": 135,
-      "introductionYear": 3079,
-      "special": []
+      "introductionYear": 3067,
+      "special": [],
+      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
     {
       "id": "largeshield",
@@ -1237,8 +1306,9 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 7 },
       "costCBills": 300000,
       "battleValue": 263,
-      "introductionYear": 3079,
-      "special": []
+      "introductionYear": 3067,
+      "special": [],
+      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
     {
       "id": "spikes",
@@ -1251,8 +1321,9 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 0,
       "battleValue": 4,
-      "introductionYear": 3082,
-      "special": []
+      "introductionYear": 3051,
+      "special": [],
+      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
     {
       "id": "sword",
@@ -1265,7 +1336,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": null },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3058,
+      "introductionYear": 3045,
       "special": ["Variable weight", "Variable critical slots"]
     },
     {
@@ -1293,8 +1364,9 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 150000,
       "battleValue": 12,
-      "introductionYear": 3091,
-      "special": []
+      "introductionYear": 3065,
+      "special": [],
+      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
     {
       "id": "mediumvibroblade",
@@ -1307,8 +1379,9 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 2 },
       "costCBills": 400000,
       "battleValue": 17,
-      "introductionYear": 3091,
-      "special": []
+      "introductionYear": 3065,
+      "special": [],
+      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
     {
       "id": "largevibroblade",
@@ -1321,8 +1394,9 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 4 },
       "costCBills": 750000,
       "battleValue": 24,
-      "introductionYear": 3091,
-      "special": []
+      "introductionYear": 3065,
+      "special": [],
+      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
     {
       "id": "tree-club",
@@ -1377,10 +1451,20 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 50000,
       "battleValue": 0,
-      "introductionYear": 2476,
+      "introductionYear": 2452,
       "special": [],
       "extinctionYear": 2840,
-      "reintroductionYear": 3036
+      "reintroductionYear": 3036,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter"
+      ]
     },
     {
       "id": "case-p-prototype",
@@ -1393,9 +1477,19 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 150000,
       "battleValue": 0,
-      "introductionYear": 2452,
+      "introductionYear": 2447,
       "special": [],
-      "extinctionYear": 2476
+      "extinctionYear": 2476,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter"
+      ]
     },
     {
       "id": "caseii",
@@ -1409,7 +1503,14 @@
       "costCBills": 175000,
       "battleValue": 0,
       "introductionYear": 3064,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Aerospace",
+        "Conventional Fighter"
+      ]
     },
     {
       "id": "antipersonnelpod",
@@ -1428,7 +1529,15 @@
       "battleValue": 1,
       "introductionYear": 3055,
       "clanIntroductionYear": 2840,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "tankcockpitcommandconsole",
@@ -1444,7 +1553,8 @@
       "introductionYear": 2620,
       "special": [],
       "extinctionYear": 2850,
-      "reintroductionYear": 3030
+      "reintroductionYear": 3030,
+      "allowedUnitTypes": ["Vehicle", "VTOL", "Support Vehicle"]
     },
     {
       "id": "mass",
@@ -1459,7 +1569,8 @@
       "battleValue": 9,
       "introductionYear": 3048,
       "clanIntroductionYear": 3062,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
     {
       "id": "babattlemechniu",
@@ -1472,8 +1583,9 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 250000,
       "battleValue": 0,
-      "introductionYear": 3055,
-      "special": []
+      "introductionYear": 3052,
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "dronecarriercontrolsystem",
@@ -1487,7 +1599,17 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 2100,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": [
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "droneoperatingsystem",
@@ -1501,7 +1623,17 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 2100,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter"
+      ]
     },
     {
       "id": "remotedronecommandconsole",
@@ -1514,8 +1646,22 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 50000,
       "battleValue": 0,
-      "introductionYear": 3140,
-      "special": []
+      "introductionYear": 3120,
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "smartroboticcontrolsystem",
@@ -1529,7 +1675,22 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 2100,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "improvedsmartroboticcontrolsystem",
@@ -1543,7 +1704,21 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 2100,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "shieldedaerosrcs",
@@ -1585,7 +1760,14 @@
       "introductionYear": 2755,
       "special": ["Variable weight"],
       "extinctionYear": 2780,
-      "reintroductionYear": 3077
+      "reintroductionYear": 3077,
+      "allowedUnitTypes": [
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "Space Station"
+      ]
     },
     {
       "id": "improvedshieldedaerosrcs",
@@ -1627,7 +1809,14 @@
       "introductionYear": 2755,
       "special": ["Variable weight"],
       "extinctionYear": 2780,
-      "reintroductionYear": 3077
+      "reintroductionYear": 3077,
+      "allowedUnitTypes": [
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "Space Station"
+      ]
     },
     {
       "id": "eliteshieldedaerosrcs",
@@ -1669,7 +1858,14 @@
       "introductionYear": 2755,
       "special": ["Variable weight"],
       "extinctionYear": 2780,
-      "reintroductionYear": 3077
+      "reintroductionYear": 3077,
+      "allowedUnitTypes": [
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "Space Station"
+      ]
     },
     {
       "id": "caspardronecontrolsystem",
@@ -1684,7 +1880,13 @@
       "battleValue": 0,
       "introductionYear": 2695,
       "special": ["Variable weight"],
-      "extinctionYear": 2780
+      "extinctionYear": 2780,
+      "allowedUnitTypes": [
+        "Small Craft",
+        "DropShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "improvedcaspardronecontrolsystem",
@@ -1699,7 +1901,13 @@
       "battleValue": 0,
       "introductionYear": 2695,
       "special": ["Variable weight"],
-      "extinctionYear": 2780
+      "extinctionYear": 2780,
+      "allowedUnitTypes": [
+        "Small Craft",
+        "DropShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "caspariidronecontrolsystem",
@@ -1715,7 +1923,13 @@
       "introductionYear": 3064,
       "special": ["Variable weight"],
       "extinctionYear": 3078,
-      "reintroductionYear": 3082
+      "reintroductionYear": 3082,
+      "allowedUnitTypes": [
+        "Small Craft",
+        "DropShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "improvedcaspariidronecontrolsystem",
@@ -1731,7 +1945,13 @@
       "introductionYear": 3064,
       "special": ["Variable weight"],
       "extinctionYear": 3078,
-      "reintroductionYear": 3082
+      "reintroductionYear": 3082,
+      "allowedUnitTypes": [
+        "Small Craft",
+        "DropShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "autotacticalanalysiscomputer",
@@ -1747,7 +1967,8 @@
       "introductionYear": 2695,
       "clanIntroductionYear": 2705,
       "special": ["Variable weight"],
-      "extinctionYear": 2780
+      "extinctionYear": 2780,
+      "allowedUnitTypes": ["DropShip", "WarShip", "Space Station"]
     },
     {
       "id": "directtacticalanalysissystem",
@@ -1760,10 +1981,11 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3072,
+      "introductionYear": 3067,
       "special": ["Variable weight"],
       "extinctionYear": 3078,
-      "reintroductionYear": 3082
+      "reintroductionYear": 3082,
+      "allowedUnitTypes": ["DropShip", "WarShip", "Space Station"]
     },
     {
       "id": "sdsselfdestructsystem",
@@ -1778,7 +2000,13 @@
       "battleValue": 0,
       "introductionYear": 2695,
       "special": ["Variable weight"],
-      "extinctionYear": 2780
+      "extinctionYear": 2780,
+      "allowedUnitTypes": [
+        "Small Craft",
+        "DropShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "sdsjammersystem",
@@ -1793,7 +2021,8 @@
       "battleValue": 0,
       "introductionYear": 2776,
       "special": [],
-      "extinctionYear": 2780
+      "extinctionYear": 2780,
+      "allowedUnitTypes": ["WarShip"]
     },
     {
       "id": "combatvehicleescapepod",
@@ -1807,7 +2036,8 @@
       "costCBills": 10000,
       "battleValue": 0,
       "introductionYear": 3038,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Vehicle", "VTOL"]
     },
     {
       "id": "ejection-seat-industrialmech",
@@ -1821,7 +2051,8 @@
       "costCBills": 25000,
       "battleValue": 0,
       "introductionYear": 2425,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
     {
       "id": "ejection-seat-support-vehicle",
@@ -1835,7 +2066,8 @@
       "costCBills": 25000,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Support Vehicle"]
     },
     {
       "id": "escape-pod-maritime",
@@ -1861,7 +2093,8 @@
       "costCBills": 5000,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Support Vehicle"]
     },
     {
       "id": "lifeboat-maritime",
@@ -1887,7 +2120,8 @@
       "costCBills": 5000,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Vehicle", "VTOL", "Support Vehicle"]
     },
     {
       "id": "lifeboat-atmospheric",
@@ -1927,7 +2161,8 @@
       "costCBills": 6000,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Support Vehicle"]
     },
     {
       "id": "reconcamera",
@@ -1941,7 +2176,19 @@
       "costCBills": 10000,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft"
+      ]
     },
     {
       "id": "remotesensordispenser",
@@ -1955,7 +2202,19 @@
       "costCBills": 51000,
       "battleValue": 0,
       "introductionYear": 2586,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip"
+      ]
     },
     {
       "id": "prototyperemotesensordispenser",
@@ -1968,9 +2227,21 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 60000,
       "battleValue": 0,
-      "introductionYear": 2586,
+      "introductionYear": 2581,
       "special": [],
-      "extinctionYear": 2590
+      "extinctionYear": 2590,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip"
+      ]
     },
     {
       "id": "lookdownradar",
@@ -2008,7 +2279,18 @@
       "costCBills": 400000,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "infraredimager",
@@ -2046,7 +2328,18 @@
       "costCBills": 250000,
       "battleValue": 0,
       "introductionYear": 2100,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "hypersprectralimager",
@@ -2059,8 +2352,19 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 2 },
       "costCBills": 550000,
       "battleValue": 0,
-      "introductionYear": 3055,
-      "special": []
+      "introductionYear": 3040,
+      "special": [],
+      "allowedUnitTypes": [
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "highresimager",
@@ -2098,7 +2402,18 @@
       "costCBills": 150000,
       "battleValue": 0,
       "introductionYear": 2100,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "basic-fire-control",
@@ -2112,7 +2427,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": ["Support Vehicle"]
     },
     {
       "id": "advanced-fire-control",
@@ -2126,7 +2442,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 2100,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": ["Support Vehicle"]
     },
     {
       "id": "artemisiv",
@@ -2139,10 +2456,25 @@
       "vehicleSlots": { "tank": 0, "supportVehicle": 1 },
       "costCBills": 100000,
       "battleValue": 0,
-      "introductionYear": 2598,
+      "introductionYear": 2592,
       "special": [],
       "extinctionYear": 2855,
-      "reintroductionYear": 3035
+      "reintroductionYear": 3035,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "artemisivproto",
@@ -2155,10 +2487,25 @@
       "vehicleSlots": { "tank": 0, "supportVehicle": 1 },
       "costCBills": 100000,
       "battleValue": 0,
-      "introductionYear": 2592,
+      "introductionYear": 2587,
       "special": [],
       "extinctionYear": 2612,
-      "reintroductionYear": 3035
+      "reintroductionYear": 3035,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "artemisv",
@@ -2172,7 +2519,22 @@
       "costCBills": 250000,
       "battleValue": 0,
       "introductionYear": 3061,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "apollo",
@@ -2185,8 +2547,23 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 125000,
       "battleValue": 0,
-      "introductionYear": 3071,
-      "special": []
+      "introductionYear": 3060,
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "sprayer-mech",
@@ -2200,7 +2577,8 @@
       "costCBills": 1000,
       "battleValue": 0,
       "introductionYear": 2300,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
     {
       "id": "sprayer-vehicular",
@@ -2214,7 +2592,8 @@
       "costCBills": 1000,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Vehicle", "VTOL", "Support Vehicle"]
     },
     {
       "id": "1-compact-heat-sink",
@@ -2227,7 +2606,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 3000,
       "battleValue": 0,
-      "introductionYear": 3079,
+      "introductionYear": 3058,
       "special": []
     },
     {
@@ -2241,7 +2620,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 6000,
       "battleValue": 0,
-      "introductionYear": 3079,
+      "introductionYear": 3058,
       "special": []
     },
     {
@@ -2255,7 +2634,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 3 },
       "costCBills": 18000,
       "battleValue": 0,
-      "introductionYear": 2559,
+      "introductionYear": 2554,
       "special": [],
       "extinctionYear": 2567
     },
@@ -2270,7 +2649,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 3 },
       "costCBills": 30000,
       "battleValue": 0,
-      "introductionYear": 3022,
+      "introductionYear": 3017,
       "special": [],
       "extinctionYear": 3040
     },
@@ -2285,8 +2664,15 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 3 },
       "costCBills": 250000,
       "battleValue": 0,
-      "introductionYear": 3122,
-      "special": []
+      "introductionYear": 3090,
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Aerospace",
+        "Conventional Fighter"
+      ]
     },
     {
       "id": "backhoe",
@@ -2304,7 +2690,15 @@
       "costCBills": 50000,
       "battleValue": 8,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "bridge-layer-light",
@@ -2322,7 +2716,15 @@
       "costCBills": 40000,
       "battleValue": 5,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "bridge-layer-medium",
@@ -2340,7 +2742,15 @@
       "costCBills": 75000,
       "battleValue": 10,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "bridge-layer-heavy",
@@ -2358,7 +2768,15 @@
       "costCBills": 100000,
       "battleValue": 20,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "bulldozer",
@@ -2394,7 +2812,8 @@
       "costCBills": 50000,
       "battleValue": 10,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Vehicle", "VTOL", "Support Vehicle"]
     },
     {
       "id": "chainsaw",
@@ -2426,7 +2845,15 @@
       "costCBills": 100000,
       "battleValue": 7,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "combine",
@@ -2462,7 +2889,15 @@
       "costCBills": 75000,
       "battleValue": 5,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "dual-saw",
@@ -2494,7 +2929,15 @@
       "costCBills": 100000,
       "battleValue": 9,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "buzzsaw",
@@ -2508,7 +2951,8 @@
       "costCBills": 100000,
       "battleValue": 67,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
     {
       "id": "dumper-front",
@@ -2522,7 +2966,15 @@
       "costCBills": 5000,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "dumper-rear",
@@ -2536,7 +2988,15 @@
       "costCBills": 5000,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "dumper-right",
@@ -2550,7 +3010,15 @@
       "costCBills": 5000,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "dumper-left",
@@ -2564,7 +3032,15 @@
       "costCBills": 5000,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "fluid-suction-system-light-mech",
@@ -2578,7 +3054,8 @@
       "costCBills": 1000,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
     {
       "id": "fluid-suction-system-light-vehicle",
@@ -2592,7 +3069,8 @@
       "costCBills": 1000,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Vehicle", "VTOL", "Support Vehicle"]
     },
     {
       "id": "fluid-suction-system-standard",
@@ -2606,7 +3084,8 @@
       "costCBills": 25000,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": ["Vehicle", "VTOL", "Support Vehicle"]
     },
     {
       "id": "heavy-duty-pile-driver",
@@ -2624,7 +3103,15 @@
       "costCBills": 100000,
       "battleValue": 5,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "ladder",
@@ -2638,7 +3125,15 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "lift-hoist-arresting-hoist",
@@ -2652,7 +3147,15 @@
       "costCBills": 50000,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "manipulator-non-mech-non-battlearmor",
@@ -2666,7 +3169,8 @@
       "costCBills": 7500,
       "battleValue": 0,
       "introductionYear": 2100,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Vehicle", "VTOL", "Support Vehicle"]
     },
     {
       "id": "mining-drill",
@@ -2698,7 +3202,15 @@
       "costCBills": 10000,
       "battleValue": 6,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "refueling-drogue",
@@ -2736,7 +3248,14 @@
       "costCBills": 25000,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft"
+      ]
     },
     {
       "id": "rock-cutter",
@@ -2754,7 +3273,15 @@
       "costCBills": 100000,
       "battleValue": 6,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "salvage-arm",
@@ -2768,7 +3295,8 @@
       "costCBills": 50000,
       "battleValue": 0,
       "introductionYear": 2395,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
     {
       "id": "spot-welder",
@@ -2786,7 +3314,15 @@
       "costCBills": 75000,
       "battleValue": 5,
       "introductionYear": 2307,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "wrecking-ball",
@@ -2818,7 +3354,8 @@
       "costCBills": 1000000,
       "battleValue": 0,
       "introductionYear": 2100,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Space Station"]
     },
     {
       "id": "lightsail",
@@ -2858,7 +3395,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 2100,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": ["Support Vehicle"]
     },
     {
       "id": "smallnavalcommscannersuite",
@@ -2898,7 +3436,15 @@
       "costCBills": 50000000,
       "battleValue": 0,
       "introductionYear": 2100,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "Support Vehicle",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "largenavalcommscannersuite",
@@ -2912,7 +3458,8 @@
       "costCBills": 250000000,
       "battleValue": 0,
       "introductionYear": 2100,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["DropShip", "JumpShip", "WarShip", "Space Station"]
     },
     {
       "id": "nc3",
@@ -2926,7 +3473,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 3065,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": ["DropShip", "JumpShip", "WarShip", "Space Station"]
     },
     {
       "id": "navaltugadaptor",
@@ -2940,7 +3488,8 @@
       "costCBills": 100000,
       "battleValue": 0,
       "introductionYear": 2100,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": ["Small Craft", "DropShip", "WarShip"]
     },
     {
       "id": "pcmt",
@@ -2968,7 +3517,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 2515,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": ["JumpShip", "WarShip"]
     },
     {
       "id": "laserinsulator",
@@ -2984,7 +3534,17 @@
       "introductionYear": 2575,
       "special": [],
       "extinctionYear": 2820,
-      "reintroductionYear": 3073
+      "reintroductionYear": 3073,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter"
+      ]
     },
     {
       "id": "mine",
@@ -2998,7 +3558,8 @@
       "costCBills": 0,
       "battleValue": 4,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "vehicularminedispenser",
@@ -3012,7 +3573,18 @@
       "costCBills": 20000,
       "battleValue": 8,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft"
+      ]
     },
     {
       "id": "spaceminedispenser",
@@ -3052,7 +3624,17 @@
       "costCBills": 15000,
       "battleValue": 200,
       "introductionYear": 2100,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "minesweeper",
@@ -3070,7 +3652,8 @@
       "costCBills": 40000,
       "battleValue": 30,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Vehicle", "VTOL", "Support Vehicle"]
     },
     {
       "id": "blue-shield-particle-field-damper",
@@ -3084,7 +3667,17 @@
       "costCBills": 1000000,
       "battleValue": 0,
       "introductionYear": 3053,
-      "special": ["Variable critical slots"]
+      "special": ["Variable critical slots"],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter"
+      ]
     },
     {
       "id": "boobytrap",
@@ -3098,7 +3691,22 @@
       "costCBills": 100000,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "cargo",
@@ -3126,7 +3734,17 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": ["Variable weight", "Variable critical slots"]
+      "special": ["Variable weight", "Variable critical slots"],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter"
+      ]
     },
     {
       "id": "cargo-container-10-tons",
@@ -3140,7 +3758,22 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": ["Variable critical slots"]
+      "special": ["Variable critical slots"],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "chaffpod",
@@ -3154,7 +3787,19 @@
       "costCBills": 2000,
       "battleValue": 19,
       "introductionYear": 3069,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip"
+      ]
     },
     {
       "id": "chameleon-light-polarization-shield",
@@ -3184,7 +3829,8 @@
       "costCBills": 500000,
       "battleValue": 0,
       "introductionYear": 2695,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
     {
       "id": "fieldkitchen",
@@ -3198,7 +3844,16 @@
       "costCBills": 25000,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "extended-fuel-tank",
@@ -3228,7 +3883,15 @@
       "battleValue": 0,
       "introductionYear": 3067,
       "clanIntroductionYear": 3059,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "harjel-repair-systems-harjel-ii",
@@ -3241,8 +3904,9 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 240000,
       "battleValue": -1,
-      "introductionYear": 3120,
-      "special": []
+      "introductionYear": 3115,
+      "special": [],
+      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
     {
       "id": "harjel-repair-systems-harjel-iii",
@@ -3255,8 +3919,9 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 2 },
       "costCBills": 360000,
       "battleValue": -2,
-      "introductionYear": 3137,
-      "special": []
+      "introductionYear": 3132,
+      "special": [],
+      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
     {
       "id": "mobilefieldbase",
@@ -3270,7 +3935,16 @@
       "costCBills": 150000,
       "battleValue": 0,
       "introductionYear": 2535,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "mash-equipment",
@@ -3288,7 +3962,17 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": [
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "mek-null-signature-system",
@@ -3301,7 +3985,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 7 },
       "costCBills": 1400000,
       "battleValue": 0,
-      "introductionYear": 2630,
+      "introductionYear": 2610,
       "special": [],
       "extinctionYear": 2790,
       "reintroductionYear": 3110
@@ -3318,7 +4002,15 @@
       "costCBills": 7500,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "hhsearchlight",
@@ -3332,7 +4024,20 @@
       "costCBills": 500,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "Battle Armor",
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "DropShip"
+      ]
     },
     {
       "id": "searchlight",
@@ -3346,7 +4051,20 @@
       "costCBills": 2000,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "Battle Armor",
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "DropShip"
+      ]
     },
     {
       "id": "veedropchutestd",
@@ -3378,7 +4096,8 @@
       "costCBills": 1000,
       "battleValue": 0,
       "introductionYear": 2343,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Vehicle", "VTOL", "Support Vehicle"]
     },
     {
       "id": "veedropchutecamo",
@@ -3410,7 +4129,8 @@
       "costCBills": 3000,
       "battleValue": 0,
       "introductionYear": 2343,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Vehicle", "VTOL", "Support Vehicle"]
     },
     {
       "id": "veedropchutestealth",
@@ -3442,7 +4162,8 @@
       "costCBills": 5000,
       "battleValue": 0,
       "introductionYear": 2343,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Vehicle", "VTOL", "Support Vehicle"]
     },
     {
       "id": "veedropchutereuse",
@@ -3474,7 +4195,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 2343,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Vehicle", "VTOL", "Support Vehicle"]
     },
     {
       "id": "mek-void-signature-system",
@@ -3487,7 +4209,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 7 },
       "costCBills": 2000000,
       "battleValue": 0,
-      "introductionYear": 3085,
+      "introductionYear": 3070,
       "special": []
     },
     {
@@ -3526,7 +4248,8 @@
       "costCBills": 50000,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["VTOL", "Support Vehicle"]
     },
     {
       "id": "protomagneticclamp",
@@ -3553,8 +4276,9 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 50000,
       "battleValue": 0,
-      "introductionYear": 3077,
-      "special": []
+      "introductionYear": 3067,
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "protomech-quad-melee-system",
@@ -3567,8 +4291,9 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 70000,
       "battleValue": 0,
-      "introductionYear": 3072,
-      "special": []
+      "introductionYear": 3061,
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "mobilehpg",
@@ -3582,7 +4307,14 @@
       "costCBills": 1000000000,
       "battleValue": 0,
       "introductionYear": 2640,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "Support Vehicle",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "groundmobilehpg",
@@ -3596,7 +4328,20 @@
       "costCBills": 4000000000,
       "battleValue": 0,
       "introductionYear": 2735,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "riscemergencycoolantsystem",
@@ -3610,7 +4355,8 @@
       "costCBills": 460000,
       "battleValue": 0,
       "introductionYear": 3136,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
     {
       "id": "risclaserpulsemodule",
@@ -3624,7 +4370,23 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 3137,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "risc-super-cooled-myomer",
@@ -3652,7 +4414,16 @@
       "costCBills": 990000,
       "battleValue": 284,
       "introductionYear": 3136,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "risc-viral-jammer-homing",
@@ -3666,7 +4437,16 @@
       "costCBills": 990000,
       "battleValue": 284,
       "introductionYear": 3137,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "ppc-capacitor",
@@ -3681,7 +4461,22 @@
       "battleValue": 88,
       "introductionYear": 3060,
       "clanIntroductionYear": 3101,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "aes",
@@ -3708,7 +4503,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 12 },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3045,
+      "introductionYear": 3030,
       "special": []
     },
     {
@@ -3722,7 +4517,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 6 },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3028,
+      "introductionYear": 3023,
       "special": [],
       "extinctionYear": 3050
     },
@@ -3742,7 +4537,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 2295,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
     {
       "id": "flotationhull",
@@ -3886,7 +4682,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 2470,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Vehicle", "VTOL"]
     },
     {
       "id": "environmental-sealed-chassis",
@@ -3932,7 +4729,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Support Vehicle"]
     },
     {
       "id": "bicyclechassismod",
@@ -3946,7 +4744,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Support Vehicle"]
     },
     {
       "id": "convertiblechassismod",
@@ -3960,7 +4759,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Support Vehicle"]
     },
     {
       "id": "svdunebuggychassis",
@@ -3998,7 +4798,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 2470,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Support Vehicle"]
     },
     {
       "id": "environmental-sealing",
@@ -4030,7 +4831,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Support Vehicle"]
     },
     {
       "id": "hydrofoilchassismod",
@@ -4044,7 +4846,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Support Vehicle"]
     },
     {
       "id": "monocyclechassismod",
@@ -4058,7 +4861,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Support Vehicle"]
     },
     {
       "id": "offroadchassis",
@@ -4072,7 +4876,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Support Vehicle"]
     },
     {
       "id": "omnichassismod",
@@ -4087,7 +4892,8 @@
       "battleValue": 0,
       "introductionYear": 3052,
       "clanIntroductionYear": 2849,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Support Vehicle"]
     },
     {
       "id": "propchassismod",
@@ -4101,7 +4907,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Support Vehicle"]
     },
     {
       "id": "snowmobilechassis",
@@ -4115,7 +4922,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Support Vehicle"]
     },
     {
       "id": "stolchassismod",
@@ -4129,7 +4937,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Support Vehicle"]
     },
     {
       "id": "submersiblechassismod",
@@ -4143,7 +4952,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Support Vehicle"]
     },
     {
       "id": "sv-chassis-mod-tractor",
@@ -4157,7 +4967,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Support Vehicle"]
     },
     {
       "id": "trailer-hitch",
@@ -4217,7 +5028,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Support Vehicle"]
     },
     {
       "id": "vstolchassismod",
@@ -4231,7 +5043,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Support Vehicle"]
     },
     {
       "id": "shoulderturret",
@@ -4287,7 +5100,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": ["Vehicle", "VTOL", "Support Vehicle"]
     },
     {
       "id": "pintle-mount",
@@ -4305,7 +5119,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": ["Support Vehicle"]
     },
     {
       "id": "bacuttingtorch",
@@ -4319,7 +5134,8 @@
       "costCBills": 1000,
       "battleValue": 0,
       "introductionYear": 2100,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "baextendedlifesupport",
@@ -4333,7 +5149,8 @@
       "costCBills": 10000,
       "battleValue": 0,
       "introductionYear": 2707,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "bafueltank",
@@ -4362,7 +5179,8 @@
       "battleValue": 0,
       "introductionYear": 3050,
       "clanIntroductionYear": 2879,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "balasermicrophone",
@@ -4376,7 +5194,8 @@
       "costCBills": 750,
       "battleValue": 0,
       "introductionYear": 2100,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "parafoil",
@@ -4390,7 +5209,8 @@
       "costCBills": 3000,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "bapowerpack",
@@ -4404,7 +5224,8 @@
       "costCBills": 1000,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "basearchlight",
@@ -4418,7 +5239,8 @@
       "costCBills": 500,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "bashotgunmicrophone",
@@ -4432,7 +5254,8 @@
       "costCBills": 750,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "baspaceoperationsadaptation",
@@ -4447,7 +5270,8 @@
       "battleValue": 0,
       "introductionYear": 3011,
       "clanIntroductionYear": 2885,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "baarmoredglove",
@@ -4488,7 +5312,8 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 10000,
       "battleValue": 0,
-      "introductionYear": 2860,
+      "introductionYear": 3050,
+      "clanIntroductionYear": 2860,
       "special": []
     },
     {
@@ -4636,7 +5461,8 @@
       "battleValue": 0,
       "introductionYear": 3047,
       "clanIntroductionYear": 3061,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "jump-jet-ba",
@@ -4681,7 +5507,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3060,
+      "introductionYear": 3047,
       "special": []
     },
     {
@@ -4711,7 +5537,8 @@
       "battleValue": 0,
       "introductionYear": 3045,
       "clanIntroductionYear": 3062,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "magnetic-clamps-ba",
@@ -4724,7 +5551,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 2 },
       "costCBills": 2500,
       "battleValue": 1,
-      "introductionYear": 3062,
+      "introductionYear": 3052,
       "special": []
     },
     {
@@ -4766,8 +5593,9 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 50000,
       "battleValue": 0,
-      "introductionYear": 3053,
-      "special": []
+      "introductionYear": 3046,
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "badropchutestd",
@@ -4782,7 +5610,8 @@
       "battleValue": 0,
       "introductionYear": 3051,
       "clanIntroductionYear": 2869,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "badropchutecamo",
@@ -4797,7 +5626,8 @@
       "battleValue": 0,
       "introductionYear": 3051,
       "clanIntroductionYear": 2869,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "badropchutestealth",
@@ -4812,7 +5642,8 @@
       "battleValue": 0,
       "introductionYear": 3054,
       "clanIntroductionYear": 2873,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "badropchutereuse",
@@ -4868,7 +5699,8 @@
       "battleValue": 0,
       "introductionYear": 3073,
       "clanIntroductionYear": 3072,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "baminedispenser",
@@ -4881,8 +5713,9 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 2 },
       "costCBills": 20000,
       "battleValue": 8,
-      "introductionYear": 3062,
-      "special": []
+      "introductionYear": 3052,
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "mission-equipment-storage",
@@ -4896,7 +5729,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 2720,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "demolition-charge",
@@ -4910,7 +5744,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 2720,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "vibro-shovel",
@@ -4924,7 +5759,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 2720,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "infantry-bridge-kit",
@@ -4938,7 +5774,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 2720,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "heavy-armor",
@@ -4966,7 +5803,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 2720,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "bomb-bay",
@@ -4995,7 +5833,15 @@
       "costCBills": 6000,
       "battleValue": 5,
       "introductionYear": 3064,
-      "special": ["anti-infantry", "one-shot"]
+      "special": ["anti-infantry", "one-shot"],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "vehicular-mine-dispenser",
@@ -5054,7 +5900,17 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": ["industrial"]
+      "special": ["industrial"],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter"
+      ]
     },
     {
       "id": "lift-hoist",
@@ -5095,7 +5951,15 @@
       "costCBills": 200000,
       "battleValue": 64,
       "introductionYear": 3137,
-      "special": ["point-defense"]
+      "special": ["point-defense"],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "clan-caseii",
@@ -5110,6 +5974,13 @@
       "introductionYear": 3062,
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/MiscType.java#L4839-L4869: CLCASEII"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Aerospace",
+        "Conventional Fighter"
       ]
     }
   ]

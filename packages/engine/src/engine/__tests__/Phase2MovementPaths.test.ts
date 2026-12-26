@@ -404,16 +404,3 @@ describe('Phase 2.1 movement: every submission path gives the hand-worked MP, di
     });
   }
 });
-
-/**
- * Movement and replay: preserve old recordings and require explicit
- * distance on new events. Old events without the field still fold to
- * `mpUsed`, so the field, not the state, carries the fact through replay.
- */
-describe('Phase 2.1 movement: each new movement event records its distance', () => {
-  it.each(SUBMISSIONS)('%s, clear control', (submission) => {
-    const observed = submitExample(MOVEMENT_EXAMPLES[0], submission);
-
-    expect(observed.payload?.hexesMoved).toBe(MOVEMENT_EXAMPLES[0].hexesMoved);
-  });
-});

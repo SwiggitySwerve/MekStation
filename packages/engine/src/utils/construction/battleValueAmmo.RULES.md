@@ -59,6 +59,8 @@ canonical launcher inputs, including torpedo Meks.
   (`LongTomCannon.java:69-72`).
 - Vehicle flamers use their separate BV-5 catalog identity
   (`ISVehicleFlamer.java:77`, `BVCalculator.java:1199,1233`).
+- ProtoMek machine gun bins (`...-ammo-proto`) join the group of their gun's
+  weight class (`AmmoType.java:14333-14420`).
 - `getMachineGunArrayBVGroup` maps canonical array identities to their gun
   caliber and reuses the native group (`MekFileParser.java:928-944`).
 - Nail/rivet guns and their bins use `NAIL_RIVET_GUN:1`, separately from machine

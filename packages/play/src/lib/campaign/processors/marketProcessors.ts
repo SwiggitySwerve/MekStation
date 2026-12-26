@@ -2,21 +2,11 @@
  * Market Processors - Day pipeline processors for campaign market systems
  *
  * Three processors that integrate market generation into the day pipeline:
- * - unitMarketProcessor: Monthly unit market refresh (AtB style)
+ * - createUnitMarketProcessor: Monthly unit market refresh (AtB style)
  * - personnelMarketProcessor: Daily personnel market generation
  * - contractMarketProcessor: Monthly contract market refresh (AtB style)
  *
  * Each processor checks its corresponding campaign option before running.
- *
- * Per audit finding D-7 (2026-06-09, remediation W3.4): generated offers
- * are STORED on the campaign's command-extension fields (`unitMarket`,
- * `personnelMarket`, `contractMarket`) — the surfaces the command UI
- * pages read — instead of being discarded while the day report claimed a
- * refresh happened.
- *
- * Per audit finding D-10 (same wave): offer rolls draw from the
- * campaign's seeded daily streams (`createDailyRandom`) instead of raw
- * `Math.random`, so market refreshes are replayable.
  *
  * @module lib/campaign/processors/marketProcessors
  */
@@ -25,6 +15,8 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 
 import { generateAtBContracts } from '@/lib/campaign/contractMarket';
+import { campaignDay } from '@/lib/campaign/contracts/contractBattles';
+import { followUpsToKeep } from '@/lib/campaign/contracts/followUpContract';
 import { normalizeMarketOffers } from '@/lib/campaign/markets/offerLifecycle';
 import {
   PERSONNEL_MARKET_STREAM_ID,
@@ -37,6 +29,7 @@ import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { itemAt } from '@/utils/indexed';
 
 import type { ICampaignDayStores } from '../campaignDayStores';
+import type { IContractCrew } from '../contracts/contractBase';
 
 import {
   type IDayProcessor,
@@ -46,9 +39,22 @@ import {
   isFirstOfMonth,
 } from '../dayPipeline';
 
-// =============================================================================
-// Unit Market Processor
-// =============================================================================
+/** The company's people as the stores have them now. */
+export const crewOf = (
+  stores: Pick<ICampaignDayStores, 'roster' | 'vault'>,
+): IContractCrew => ({
+  entries: stores.roster.getState().pilots,
+  pilots: buildPilotLookup(stores.vault.getState().pilots),
+});
+
+/**
+ * Whether processing `date` draws new units, which needs the factions' tables
+ * (loadStarMap).
+ */
+export function refreshesUnitMarket(campaign: ICampaign, date: Date): boolean {
+  const method = campaign.options.unitMarketMethod;
+  return isFirstOfMonth(date) && !!method && method !== 'none';
+}
 
 /**
  * Refreshes the unit market on the first of each month.
@@ -57,20 +63,18 @@ import {
  * Only generates offers on the first day of the month using `isFirstOfMonth`.
  * The refresh REPLACES the previous pool (old offers expire at end of the
  * previous month by construction) and stores it on `campaign.unitMarket`.
+ * `crewNow` answers who the company's people are on the day.
  */
-export const unitMarketProcessor: IDayProcessor = {
+export const createUnitMarketProcessor = (
+  crewNow?: () => IContractCrew,
+): IDayProcessor => ({
   id: 'unit-market',
   phase: DayPhase.MARKETS,
   displayName: 'Unit Market Refresh',
 
   process(campaign: ICampaign, date: Date): IDayProcessorResult {
     campaign = normalizeMarketOffers(campaign, date);
-    const method = campaign.options.unitMarketMethod;
-    if (!method || method === 'none') {
-      return { events: [], campaign };
-    }
-
-    if (!isFirstOfMonth(date)) {
+    if (!refreshesUnitMarket(campaign, date)) {
       return { events: [], campaign };
     }
 
@@ -78,6 +82,7 @@ export const unitMarketProcessor: IDayProcessor = {
     const offers = generateUnitOffers(
       campaign,
       createDailyRandom(campaign, date, 'unit-market'),
+      crewNow?.(),
     );
     const events: IDayEvent[] = [
       {
@@ -102,11 +107,7 @@ export const unitMarketProcessor: IDayProcessor = {
     const updated: ICampaignWithCommand = { ...campaign, unitMarket: offers };
     return { events, campaign: updated };
   },
-};
-
-// =============================================================================
-// Personnel Market Processor
-// =============================================================================
+});
 
 /**
  * Generates daily personnel market offers.
@@ -114,7 +115,7 @@ export const unitMarketProcessor: IDayProcessor = {
  * Checks `campaign.options.personnelMarketStyle` — skips if 'disabled' or
  * undefined. Runs every day (personnel market refreshes daily). The day's
  * new candidates JOIN the existing pool on `campaign.personnelMarket`
- * (the surface the Personnel & Hiring page reads, CP2b design D2) after
+ * (the surface the Personnel & Hiring page reads) after
  * offers past their expiration date are pruned via `removeExpiredOffers`.
  */
 export const personnelMarketProcessor: IDayProcessor = {
@@ -160,20 +161,23 @@ export const personnelMarketProcessor: IDayProcessor = {
   },
 };
 
-// =============================================================================
-// Contract Market Processor
-// =============================================================================
-
 /**
  * Whether processing `date` draws new offers, which needs the star map
- * (loadStarMap).
+ * (loadStarMap). Offers drawn on that very day, when a campaign that starts on
+ * a first opened its market, are this month's.
  */
 export function refreshesContractMarket(
   campaign: ICampaign,
   date: Date,
 ): boolean {
   const method = campaign.options.contractMarketMethod;
-  return isFirstOfMonth(date) && !!method && method !== 'none';
+  const { contractMarket }: ICampaignWithCommand = campaign;
+  return (
+    isFirstOfMonth(date) &&
+    !!method &&
+    method !== 'none' &&
+    contractMarket?.drawnOn !== campaignDay(date)
+  );
 }
 
 /**
@@ -184,7 +188,8 @@ export function refreshesContractMarket(
  * `isFirstOfMonth`. The refresh REPLACES `campaign.contractMarket.offers`
  * and clears `declinedOfferIds` — per the `ICampaignContractMarket`
  * contract, declined offers stay hidden only "until the next
- * contractMarketProcessor refresh replaces the offers list".
+ * contractMarketProcessor refresh replaces the offers list". A follow-up made
+ * since the last refresh stays once more (`followUpsToKeep`).
  */
 export const createContractMarketProcessor = (
   stores?: Pick<ICampaignDayStores, 'roster' | 'vault'>,
@@ -219,10 +224,7 @@ export const createContractMarketProcessor = (
       undefined,
       createDailyRandom(campaign, date, 'contract-market'),
       undefined,
-      stores && {
-        entries: stores.roster.getState().pilots,
-        pilots: buildPilotLookup(stores.vault.getState().pilots),
-      },
+      stores && crewOf(stores),
     );
     const events: IDayEvent[] = [
       {
@@ -237,11 +239,12 @@ export const createContractMarketProcessor = (
     // declined ids reset so previously-hidden offers can reappear.
     const updated: ICampaignWithCommand = {
       ...campaign,
-      contractMarket: { offers: contracts, declinedOfferIds: [] },
+      contractMarket: {
+        offers: [...followUpsToKeep(campaign, date), ...contracts],
+        declinedOfferIds: [],
+        drawnOn: campaignDay(date),
+      },
     };
     return { events, campaign: updated };
   },
 });
-
-/** Without stores a campaign paid by payroll keeps the pay by kind of work. */
-export const contractMarketProcessor = createContractMarketProcessor();

@@ -1,5 +1,5 @@
 /**
- * Legacy source-format adapters (replay-safety PR 2).
+ * Legacy source-format adapters.
  *
  * A versionless legacy event may receive baseline schema v1 ONLY through one
  * of the named adapters below — never through a global implicit version
@@ -32,9 +32,9 @@ export interface ILegacySourceFormat {
 }
 
 /**
- * The complete inventory of currently readable versionless sources (task
- * 2.1). Anything absent from this table is an unknown source format and is
- * rejected — replay never assumes baseline v1 for it.
+ * The complete inventory of currently readable versionless sources. Anything
+ * absent from this table is an unknown source format and is rejected — replay
+ * never assumes baseline v1 for it.
  */
 export const LEGACY_SOURCE_FORMATS: readonly ILegacySourceFormat[] =
   Object.freeze([
@@ -59,7 +59,6 @@ export const LEGACY_SOURCE_FORMATS: readonly ILegacySourceFormat[] =
       description:
         'Versionless ICampaignEvent envelopes delivered over the co-op campaign-sync transport',
     }),
-    // Registered by replay-safety PR 19B (live catch-up integration).
     Object.freeze({
       formatId: 'match-broadcast',
       formatVersion: 1,
@@ -74,8 +73,7 @@ export type LegacySourceAttributionCode =
   | 'unknown-format-version'
   | 'binding-mismatch'
   | 'ambiguous-attribution'
-  | 'invalid-source-event'
-  | 'missing-event-version';
+  | 'invalid-source-event';
 
 export class LegacySourceAttributionError extends Error {
   public override readonly name = 'LegacySourceAttributionError';
@@ -322,23 +320,4 @@ function bindObjectRecord(
     bytes.byteLength,
     canonicalSnapshot,
   );
-}
-
-/**
- * Journal envelopes require an explicit event version — this is the typed
- * replacement for any "missing version means v1" fallback, which remains
- * prohibited (only the named adapters above may attribute baseline v1).
- */
-export function requireJournalEventVersion(envelope: {
-  readonly eventVersion?: unknown;
-}): number {
-  const version = envelope.eventVersion;
-  if (!Number.isSafeInteger(version) || (version as number) < 1)
-    attributionFailure(
-      'missing-event-version',
-      'journal-envelope',
-      0,
-      'Journal envelope has no explicit eventVersion; implicit version defaults are prohibited',
-    );
-  return version as number;
 }

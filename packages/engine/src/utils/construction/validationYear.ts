@@ -12,9 +12,6 @@
 /** Default verifier intro-year grace margin (`TestXMLOption.java:85-86,202-205`; `TestEntity.java:291-293,1473`). */
 export const INTRO_YEAR_MARGIN = 5;
 
-/** Default unset `TestEntity.gameYear` sentinel (`TestEntity.java:90,301-314`). */
-export const DEFAULT_VALIDATION_YEAR_SENTINEL = -1;
-
 /** Missing tech-advancement date sentinel (`ITechnology.java:53`). */
 export const DATE_NONE = -1;
 
@@ -48,7 +45,7 @@ export interface IValidationYearOptions {
 
 /** True iff `year` is a positive finite explicit year (`TestEntity.java:1613`: `gameYear > 0`). */
 export function isExplicitValidationYear(
-  year: number | undefined,
+  year: number | null | undefined,
 ): year is number {
   return typeof year === 'number' && Number.isFinite(year) && year > 0;
 }

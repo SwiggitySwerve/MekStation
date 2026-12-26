@@ -1,6 +1,6 @@
 /**
  * Valid per-variant payload fixtures for the combat ranged/indirect
- * baseline schema pack (replay-safety PR 6).
+ * baseline schema pack.
  *
  * `attack_resolved` ships BOTH stored forms: the public payload (with
  * the full Edge/ammo/cluster audit surface) and the fog-of-war REDACTED
@@ -200,6 +200,13 @@ export const VALID_COMBAT_RANGED_EVENT_PAYLOADS: Readonly<
     damage: 5,
     heat: 3,
     shotsFired: 1,
+  },
+  artillery_fired: {
+    attackerId: 'player-1-atlas-as7-d',
+    weaponId: 'weapon-arrow-iv-1',
+    weaponName: 'Arrow IV',
+    heat: 10,
+    landsTurn: 5,
   },
 });
 

@@ -2,7 +2,7 @@ import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfigu
 import type { TechBase } from '@/types/enums/TechBase';
 import type {
   ICarriedQuirks,
-  IUnitQuirkActions,
+  ICarriedQuirkActions,
 } from '@/types/unit/CarriedQuirks';
 import type { IUnitPublicationSource } from '@/types/unit/UnitPublication';
 import type {
@@ -44,9 +44,7 @@ import { generateUUID } from '@/utils/uuid';
 
 import type { IUnitSaveMetadata } from './unitSaveState';
 
-// =============================================================================
 // Vehicle Armor Allocation
-// =============================================================================
 
 /**
  * Vehicle armor allocation by location
@@ -105,11 +103,8 @@ export function createEmptyVTOLArmorAllocation(): IVTOLArmorAllocation {
 }
 
 // Compatibility export; construction owns installed-location arithmetic.
-export { getTotalVehicleArmor } from '@/utils/construction/vehicle/armor';
 
-// =============================================================================
 // Vehicle Mounted Equipment
-// =============================================================================
 
 /**
  * Create mounted equipment instance for vehicles
@@ -133,9 +128,7 @@ export function createVehicleMountedEquipment(
   };
 }
 
-// =============================================================================
 // Vehicle State Interface
-// =============================================================================
 
 /**
  * Complete state for a single vehicle
@@ -147,9 +140,7 @@ export interface VehicleState
     IUnitTechBaseIdentity,
     IUnitPublicationSource,
     ICarriedQuirks {
-  // =========================================================================
   // Identity
-  // =========================================================================
 
   /** Unique vehicle identifier */
   readonly id: string;
@@ -178,9 +169,7 @@ export interface VehicleState
   /** Tech base */
   readonly techBase: TechBase;
 
-  // =========================================================================
   // Unit Type & Configuration
-  // =========================================================================
 
   /** Unit type (Vehicle, VTOL, or Support Vehicle) */
   readonly unitType:
@@ -197,9 +186,7 @@ export interface VehicleState
   /** Source-declared absence of controls; omitted legacy saves mean standard controls. */
   hasNoControlSystems?: boolean;
 
-  // =========================================================================
   // Engine & Movement
-  // =========================================================================
 
   /** Engine type */
   engineType: VehicleEngineType;
@@ -224,9 +211,7 @@ export interface VehicleState
    */
   readonly jumpMP?: number;
 
-  // =========================================================================
   // Turret Configuration
-  // =========================================================================
 
   /** Primary turret configuration (or null if no turret) */
   turret: ITurretConfiguration | null;
@@ -234,9 +219,7 @@ export interface VehicleState
   /** Secondary turret (for dual-turret vehicles) */
   secondaryTurret: ITurretConfiguration | null;
 
-  // =========================================================================
   // Armor
-  // =========================================================================
 
   /** Armor type */
   armorType: ArmorTypeEnum;
@@ -258,9 +241,7 @@ export interface VehicleState
    */
   readonly sourceArmorLocations?: readonly string[];
 
-  // =========================================================================
   // Special Features
-  // =========================================================================
 
   /** Derived hull tier for the current chassis, motion and tonnage. */
   isSuperheavy: boolean;
@@ -280,9 +261,7 @@ export interface VehicleState
   /** Trailer identity; independent of the installed engine type. */
   isTrailer: boolean;
 
-  // =========================================================================
-  // Construction Fields (added by add-vehicle-construction)
-  // =========================================================================
+  // Construction Fields
 
   /** Internal structure type */
   structureType: VehicleStructureType;
@@ -321,16 +300,12 @@ export interface VehicleState
   /** Power amplifier weight (tons) — required on ICE/Fuel Cell vehicles with energy weapons */
   powerAmpWeight: number;
 
-  // =========================================================================
   // Equipment
-  // =========================================================================
 
   /** Mounted equipment on the vehicle */
   equipment: readonly IVehicleMountedEquipment[];
 
-  // =========================================================================
   // Metadata
-  // =========================================================================
 
   /** Has unsaved changes */
   isModified: boolean;
@@ -342,9 +317,7 @@ export interface VehicleState
   lastModifiedAt: number;
 }
 
-// =============================================================================
 // Vehicle Store Actions
-// =============================================================================
 
 /**
  * Actions available on a vehicle store
@@ -352,7 +325,7 @@ export interface VehicleState
 export interface VehicleActions
   extends
     UnitIdentityActions<VehicleState>,
-    IUnitQuirkActions,
+    ICarriedQuirkActions,
     StoreEquipmentActions<
       VehicleLocation | VTOLLocation,
       [isTurretMounted?: boolean],
@@ -424,9 +397,7 @@ export interface VehicleActions
  */
 export type VehicleStore = VehicleState & VehicleActions;
 
-// =============================================================================
 // Factory Helpers
-// =============================================================================
 
 /**
  * Options for creating a new vehicle
@@ -443,19 +414,12 @@ export interface CreateVehicleOptions extends IVehicleAllowanceSourceContext {
 }
 
 /**
- * Generate a unique vehicle ID
- */
-export function generateVehicleId(): string {
-  return generateUUID();
-}
-
-/**
  * Create default vehicle state
  */
 export function createDefaultVehicleState(
   options: CreateVehicleOptions,
 ): VehicleState {
-  const id = options.id ?? generateVehicleId();
+  const id = options.id ?? generateUUID();
   const now = Date.now();
   const unitType = options.unitType ?? UnitType.VEHICLE;
   const motionType =

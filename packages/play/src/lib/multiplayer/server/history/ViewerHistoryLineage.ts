@@ -8,7 +8,9 @@
  * the existing key allowlists and timelineDigest stay over audit rows
  * alone. A player still sees that a branch moved; they do not see the
  * GM-private reason, createdBy principal, or another viewer's
- * projection artifact.
+ * projection artifact. Nor do they see a revision: it counts the
+ * recorded events, so with an order their screen was not told of it
+ * would be higher than what they know.
  */
 
 import type { ActionAuditActorRole } from '@/lib/events/audit/IActionAuditRepository';
@@ -35,43 +37,38 @@ export interface IViewerLineageEffectiveHead {
   readonly generation: number;
 }
 
+/** Player head: the revision key is omitted, not null. */
+export type IPlayerLineageEffectiveHead = Omit<
+  IViewerLineageEffectiveHead,
+  'revision'
+>;
+
 export interface IViewerLineageTransitionBase {
   readonly fromBranchId: string;
   readonly toBranchId: string;
-  readonly baseRevision: number;
   readonly actorRole: ActionAuditActorRole;
   readonly supersededAt: string;
   readonly invalidatedArtifacts: readonly IViewerLineageArtifact[];
 }
 
 export interface IGmLineageTransition extends IViewerLineageTransitionBase {
+  readonly baseRevision: number;
   readonly reason: string;
   readonly createdBy: string;
 }
 
-/** Player transition: reason/createdBy keys are omitted, not null. */
+/** Player transition: the GM's own keys are omitted, not null. */
 export type IPlayerLineageTransition = IViewerLineageTransitionBase;
 
 export type IViewerLineageTransition =
   | IGmLineageTransition
   | IPlayerLineageTransition;
 
-/**
- * Narrow a lineage transition to the GM member.
- *
- * The player alias is structurally the base, so TypeScript collapses the
- * union and `reason` is not a property of the shared type. This guard
- * restores the GM member without putting `reason` on the base (that
- * would leak the key into the player shape).
- */
-export function isGmLineageTransition(
-  transition: IViewerLineageTransition,
-): transition is IGmLineageTransition {
-  return 'reason' in transition;
-}
-
 export interface IViewerHistoryLineage {
-  readonly effectiveHead: IViewerLineageEffectiveHead | null;
+  readonly effectiveHead:
+    | IViewerLineageEffectiveHead
+    | IPlayerLineageEffectiveHead
+    | null;
   readonly transitions: readonly IViewerLineageTransition[];
 }
 
@@ -124,7 +121,7 @@ export function projectViewerHistoryLineage(
   const byId = new Map(listed.map((branch) => [branch.branchId, branch]));
   const storedHead = stores.branches.readEffectiveHead(stream);
   return Object.freeze({
-    effectiveHead: projectEffectiveHead(stores, stream, storedHead),
+    effectiveHead: projectEffectiveHead(stores, stream, storedHead, viewer),
     transitions: Object.freeze(
       stores.branches
         .readSupersessions(stream)
@@ -137,13 +134,15 @@ export function projectViewerHistoryLineage(
  * Null when the stored effective head is null, before any journal read.
  * Otherwise the branch id and revision of the journal head
  * readEffectiveStreamHead answers, with the stored head's effective
- * generation: the body GET /api/matches/:id/head builds.
+ * generation: the body GET /api/matches/:id/head builds. A player gets it
+ * without the revision.
  */
 function projectEffectiveHead(
   stores: IViewerHistoryLineageStores,
   stream: IEventHistoryStreamRef,
   storedHead: IEventHistoryEffectiveHead | null,
-): IViewerLineageEffectiveHead | null {
+  { audience }: IViewerLineageViewer,
+): IViewerHistoryLineage['effectiveHead'] {
   // The store's null is the answer. Do not substitute genesis.
   if (storedHead === null) return null;
   // The journal tip on the effective branch, not the branch's base
@@ -151,7 +150,7 @@ function projectEffectiveHead(
   const journalHead = stores.readEffectiveStreamHead(stream);
   return Object.freeze({
     branchId: journalHead.branchId,
-    revision: journalHead.revision,
+    ...(audience === 'gm' ? { revision: journalHead.revision } : {}),
     generation: storedHead.effectiveGeneration,
   });
 }
@@ -175,7 +174,6 @@ function projectTransition(
   const shared: IViewerLineageTransitionBase = {
     fromBranchId: row.supersededBranchId,
     toBranchId: row.replacementBranchId,
-    baseRevision: replacement.baseRevision,
     actorRole: 'gm',
     supersededAt: row.recordedAt,
     invalidatedArtifacts: artifacts,
@@ -184,6 +182,7 @@ function projectTransition(
     return [
       Object.freeze({
         ...shared,
+        baseRevision: replacement.baseRevision,
         reason: row.reason,
         createdBy: replacement.createdBy,
       }),

@@ -8,15 +8,20 @@ import type {
   IMatchMeta,
   IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
-import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
-import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
+import {
+  loadRatedForces,
+  loadVehicleForces,
+  loadAircraftForces,
+} from '@/constants/scenario/rats/factionForces';
 import { samePinnedCustomVersions } from '@/lib/multiplayer/server/coopMissionCustomRevision';
 import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { UnsupportedBattleUnitError } from '@/types/unit/CombatUnitFamily';
 import { hashState } from '@/utils/events/hashUtils';
 
+import type { ICampaignHostRegistryEntry } from './CampaignHostRegistry';
 import type { IMatchHostBootstrap } from './ServerMatchHostBootstrap';
 
 import { getCampaignHostRegistry } from './CampaignHostRegistry';
@@ -29,12 +34,15 @@ import {
   validatePersistedCoopRoster,
 } from './coopMissionAdmission';
 import { sameCoopBoundDesigns } from './coopMissionAssignedDesign';
+import { readCurrentCoopMission } from './coopMissionOutcome';
+import { readCoopArrivalSpeeds } from './coopReinforcements';
 import { getDefaultMatchStore } from './getDefaultMatchStore';
 import { getMatchHostRegistry } from './MatchHostRegistry';
 import {
   buildMatchHostBootstrapFromMeta,
   MatchUnitReferenceError,
 } from './matchUnitBootstrap';
+import { namesOfPlayers } from './playerNames';
 import { buildHostSession } from './ServerMatchHostBootstrap';
 
 export function isCoopMissionBody(
@@ -55,64 +63,15 @@ async function readMission(
   }
 }
 
-/** Writes one proposal after its last async step; resolves the stored meta. */
-type CoopMissionWrite = (
-  store: IMatchStore,
-  proposed: IMatchMeta,
-  opening: readonly IGameEvent[],
-  readmit: () => void,
-) => Promise<IMatchMeta>;
-
-async function storedOrThrow(
-  store: IMatchStore,
-  matchId: string,
-  error: unknown,
-): Promise<IMatchMeta> {
-  const meta = await readMission(store, matchId);
-  if (!meta) throw error;
-  return meta;
-}
-
-/** The mission create's one write: async create, commit before yielding. */
-const createDirect: CoopMissionWrite = async (
-  store,
-  proposed,
-  opening,
-  readmit,
-) => {
-  let written: Promise<string> | undefined;
-  // Both supported stores commit before yielding. Hold the campaign write
-  // guard over the final read and that synchronous commit.
-  getSQLiteService()
-    .getDatabase()
-    .transaction(() => {
-      readmit();
-      written = store.createMatch(proposed, opening);
-    })
-    .immediate();
-  try {
-    await written;
-    return proposed;
-  } catch (error) {
-    return storedOrThrow(store, proposed.matchId, error);
-  }
-};
-
-/** The route's create of a co-op mission match. */
-export function createCoopMissionMatch(
-  body: CreateCoopMissionMatchBody,
+/**
+ * The live session of a mission its host launches, with the tables the enemy
+ * is drawn from loaded. Refuses everybody else.
+ */
+export async function openCoopMissionSession(
+  mission: CreateCoopMissionMatchBody['coopCampaign'],
   actorId: string,
-): Promise<IMatchMeta> {
-  return runCoopMissionCreate(body, actorId, createDirect);
-}
-
-async function runCoopMissionCreate(
-  body: CreateCoopMissionMatchBody,
-  actorId: string,
-  write: CoopMissionWrite,
-): Promise<IMatchMeta> {
+): Promise<ICampaignHostRegistryEntry> {
   getSQLiteService().initialize();
-  const mission = body.coopCampaign;
   requireCoopMissionMember(mission, actorId);
   const entry = await getCampaignHostRegistry().getOrCreate(mission.sessionId);
   if (
@@ -125,13 +84,25 @@ async function runCoopMissionCreate(
   if (actorId !== entry.hostPlayerId) {
     throw new CoopMissionRefusal(403, 'COOP_MISSION_HOST_REQUIRED');
   }
+  // Admission draws the enemy from the tables that come with the map, or from
+  // those of its rating, its vehicles and its aircraft.
+  await Promise.all([
+    loadStarMap(),
+    loadRatedForces(),
+    loadVehicleForces(),
+    loadAircraftForces(),
+  ]);
+  return entry;
+}
+
+/** The route's create of a co-op mission match. */
+export async function createCoopMissionMatch(
+  body: CreateCoopMissionMatchBody,
+  actorId: string,
+): Promise<IMatchMeta> {
+  const mission = body.coopCampaign;
+  const entry = await openCoopMissionSession(mission, actorId);
   const store = getDefaultMatchStore();
-  const matchId = coopMissionMatchId(
-    mission.campaignId,
-    mission.sessionId,
-    mission.missionId,
-    coopBattlesFought(mission),
-  );
   const config = { ...body.config, fogOfWar: body.config.fogOfWar ?? false };
   const created = await entry.host.runBatchExclusive(async () => {
     requireCoopMissionMember(mission, actorId);
@@ -149,12 +120,22 @@ async function runCoopMissionCreate(
           }),
         )
         .digest('hex');
-    let meta = await readMission(store, matchId);
+    const current = await readCurrentCoopMission(store, {
+      ...mission,
+      ...coopBattlesFought(mission),
+    });
+    const { matchId } = current;
+    let meta = current.match;
     if (!meta) {
-      const admitted = admitCoopMission(body, entry, actorId);
+      const speeds = await readCoopArrivalSpeeds(body);
+      const admitted = admitCoopMission(body, entry, actorId, speeds);
       const fingerprint = fingerprintFor(
         admitted.unitBootstrap,
         admitted.houseRules,
+      );
+      const names = await namesOfPlayers(admitted.playerIds);
+      const crews = Array.from(admitted.unitRecords).flatMap(
+        ([unitId, { crewIds }]) => (crewIds ? [[unitId, crewIds]] : []),
       );
       const now = new Date().toISOString();
       const proposed: IMatchMeta = {
@@ -189,9 +170,11 @@ async function runCoopMissionCreate(
               ),
             ).sort(),
           ),
+          playerNames: Object.fromEntries(names),
           ...(admitted.assignedCatalogUnits === undefined
             ? {}
             : { assignedCatalogUnits: admitted.assignedCatalogUnits }),
+          ...(crews.length > 0 && { crewIds: Object.fromEntries(crews) }),
         },
       };
       let bootstrap: IMatchHostBootstrap;
@@ -216,27 +199,41 @@ async function runCoopMissionCreate(
       }
       const { session } = buildHostSession(bootstrap);
       const opening = session.getSession().events;
-      // Re-admit after catalog IO, rechecking each copy's digest and record;
-      // each write commits synchronously after it.
-      meta = await write(store, proposed, opening, () => {
-        const readmitted = admitCoopMission(body, entry, actorId);
-        if (
-          fingerprintFor(readmitted.unitBootstrap, readmitted.houseRules) !==
-            fingerprint ||
-          !samePinnedCustomVersions(
-            readmitted.pinnedCustomVersions,
-            admitted.pinnedCustomVersions,
-          ) ||
-          !sameCoopBoundDesigns(
-            readmitted.assignedDesigns,
-            admitted.assignedDesigns,
-          ) ||
-          hashState([...readmitted.unitRecords]) !==
-            hashState([...admitted.unitRecords])
-        ) {
-          throw new CoopMissionRefusal(409, 'COOP_MISSION_STALE_HEAD');
-        }
-      });
+      let written: Promise<string> | undefined;
+      // Both supported stores commit before yielding. Hold the campaign write
+      // guard over the final read and that synchronous commit.
+      getSQLiteService()
+        .getDatabase()
+        .transaction(() => {
+          // Re-admit after catalog IO, rechecking each copy's digest and record.
+          const readmitted = admitCoopMission(body, entry, actorId, speeds);
+          if (
+            fingerprintFor(readmitted.unitBootstrap, readmitted.houseRules) !==
+              fingerprint ||
+            !samePinnedCustomVersions(
+              readmitted.pinnedCustomVersions,
+              admitted.pinnedCustomVersions,
+            ) ||
+            !sameCoopBoundDesigns(
+              readmitted.assignedDesigns,
+              admitted.assignedDesigns,
+            ) ||
+            hashState([...readmitted.unitRecords]) !==
+              hashState([...admitted.unitRecords])
+          ) {
+            throw new CoopMissionRefusal(409, 'COOP_MISSION_STALE_HEAD');
+          }
+          written = store.createMatch(proposed, opening);
+        })
+        .immediate();
+      try {
+        await written;
+        meta = proposed;
+      } catch (error) {
+        const stored = await readMission(store, matchId);
+        if (!stored) throw error;
+        meta = stored;
+      }
       if (meta === proposed)
         await store.seedJournalFromInitialEvents?.(matchId, opening);
     }
@@ -248,9 +245,13 @@ async function runCoopMissionCreate(
     ) {
       throw new CoopMissionRefusal(409, 'COOP_MISSION_IDENTITY_CONFLICT');
     }
+    // A battle the server is settling is launched already. Nobody opens it.
     if (
       meta.status === 'active' &&
-      !(await getMatchHostRegistry().getOrCreate(matchId))
+      !(await getMatchHostRegistry()
+        .getOrCreate(matchId)
+        .catch(() => null)) &&
+      !getMatchHostRegistry().isSettling(matchId)
     ) {
       throw new CoopMissionRefusal(409, 'COOP_MISSION_RECOVERY_REFUSED');
     }
@@ -270,5 +271,7 @@ async function runCoopMissionCreate(
     }
     throw error;
   }
+  // The mission's next battle has its own ground and arrivals.
+  entry.setHostChoices(mission.missionId, {});
   return created;
 }

@@ -10,8 +10,10 @@ interface CampaignRowProps {
   readonly children?: React.ReactNode;
   /** Badges and buttons at the right edge; below the text on a phone. */
   readonly actions?: React.ReactNode;
-  /** 4 for a row under an h3. */
-  readonly level?: 3 | 4;
+  /** Short actions stay beside the name on a phone too. */
+  readonly inline?: boolean;
+  /** One below the heading the row stands under. */
+  readonly level?: 3 | 4 | 5;
   readonly className?: string;
   /** Opens this entry: the title becomes a button and the whole row reacts. */
   readonly onSelect?: () => void;
@@ -25,20 +27,21 @@ export function CampaignRow({
   facts,
   children,
   actions,
+  inline = false,
   level = 3,
   className = '',
   onSelect,
   selected = false,
   'data-testid': testId,
 }: CampaignRowProps): React.ReactElement {
-  const Heading = `h${level}` as 'h3' | 'h4';
+  const Heading = `h${level}` as 'h3' | 'h4' | 'h5';
   return (
     <li
       data-testid={testId}
       onClick={onSelect}
       className={`bg-surface-raised/40 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg px-3 py-2 ${onSelect ? 'hover:bg-surface-raised cursor-pointer' : ''} ${selected ? 'ring-accent ring-2 ring-inset' : ''} ${className}`}
     >
-      <div className="min-w-0 flex-1 basis-60">
+      <div className={`min-w-0 flex-1 ${inline ? 'basis-24' : 'basis-60'}`}>
         <Heading className="text-text-theme-primary text-sm font-semibold [overflow-wrap:anywhere]">
           {onSelect ? (
             // The click reaches the row, which opens the entry once.

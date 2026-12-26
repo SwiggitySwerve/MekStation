@@ -24,7 +24,9 @@ import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
+import { MAX_BUFFERED_BYTES } from '../ServerMatchBroadcaster';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { headOf } from './viewerHead.test-helpers';
 
 const MATCH = 'm-viewer-unacked-bound';
 const GM = 'gm';
@@ -189,7 +191,31 @@ async function seatedHost() {
   expect(await host.admitSocket(sockGm, GM)).not.toBeNull();
   expect(await host.admitSocket(sockP1, P1)).not.toBeNull();
   expect(await host.admitSocket(sockP2, P2)).not.toBeNull();
-  return { host, sockGm, sockP1, sockP2 };
+  await host.handleSessionJoin(
+    sockGm,
+    GM,
+    undefined,
+    undefined,
+    undefined,
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
+  await host.handleSessionJoin(
+    sockP1,
+    P1,
+    undefined,
+    undefined,
+    undefined,
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
+  await host.handleSessionJoin(
+    sockP2,
+    P2,
+    undefined,
+    undefined,
+    undefined,
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
+  return { host, store, sockGm, sockP1, sockP2 };
 }
 
 /**
@@ -226,11 +252,24 @@ async function advance(host: ServerMatchHost, step: number): Promise<void> {
   );
 }
 
-async function ackHealthy(host: ServerMatchHost): Promise<void> {
+/** A client's ack names the stream it read: the generation on its wire. */
+type Seated = Awaited<ReturnType<typeof seatedHost>>;
+
+async function ackHealthy({ host, sockGm, sockP1 }: Seated): Promise<void> {
   const gmLast = host.viewerIssued(GM) - 1;
   const p1Last = host.viewerIssued(P1) - 1;
-  if (gmLast >= 0) await host.handleDeliveryAck(GM, gmLast);
-  if (p1Last >= 0) await host.handleDeliveryAck(P1, p1Last);
+  if (gmLast >= 0)
+    await host.handleDeliveryAck(
+      GM,
+      gmLast,
+      headOf(sockGm.sent).streamGeneration,
+    );
+  if (p1Last >= 0)
+    await host.handleDeliveryAck(
+      P1,
+      p1Last,
+      headOf(sockP1.sent).streamGeneration,
+    );
 }
 
 type IsolationDrive = {
@@ -247,7 +286,8 @@ type IsolationDrive = {
  * crossed — or the previous positive burst when the isolating step
  * assigns nothing because the cap was already reached.
  */
-async function isolateP2(host: ServerMatchHost): Promise<IsolationDrive> {
+async function isolateP2(seated: Seated): Promise<IsolationDrive> {
+  const { host } = seated;
   let step = 0;
   let lastBurst = 0;
   let lastPositiveBurst = 0;
@@ -261,7 +301,7 @@ async function isolateP2(host: ServerMatchHost): Promise<IsolationDrive> {
     if (host.viewerIsolated(P1) || host.viewerIsolated(GM)) {
       throw new Error('a healthy viewer was isolated by the bound');
     }
-    await ackHealthy(host);
+    await ackHealthy(seated);
     const burst = host.viewerIssued(P2) - issuedBefore;
     if (burst > 0) {
       lastPositiveBurst = burst;
@@ -284,8 +324,9 @@ async function isolateP2(host: ServerMatchHost): Promise<IsolationDrive> {
 
 describe('ServerMatchHost per-viewer unacked bound', () => {
   it("withholding Player 2's acks for MAX_VIEWER_UNACKED frames isolates Player 2 while Player 1's issued keeps growing", async () => {
-    const { host } = await seatedHost();
-    const { step, lastBurst } = await isolateP2(host);
+    const seated = await seatedHost();
+    const { host } = seated;
+    const { step, lastBurst } = await isolateP2(seated);
     expect(host.viewerIsolated(P2)).toBe(true);
     // Issued is not always exactly 64: admit refuses the overflowing
     // frame so it is not counted, and a multi-event AdvancePhase can
@@ -297,28 +338,19 @@ describe('ServerMatchHost per-viewer unacked bound', () => {
 
     await advance(host, step);
     await advance(host, step + 1);
-    await ackHealthy(host);
+    await ackHealthy(seated);
 
     expect(host.viewerIssued(P2)).toBe(isolatedIssued);
     expect(host.viewerIssued(P1)).toBeGreaterThan(isolatedIssued);
   });
 
   it('one ack from the isolated viewer resumes it from firstMissedAuthoritySequence, not from the live head', async () => {
-    const { host, sockP2 } = await seatedHost();
-    // A production socket joins before it can be resumed; the resume
-    // replays with the reader maximum recorded at that join.
-    await host.handleSessionJoin(
-      sockP2,
-      P2,
-      undefined,
-      undefined,
-      undefined,
-      REPLAY_FIDELITY_READER_MAX_VERSION,
-    );
-    const { step } = await isolateP2(host);
+    const seated = await seatedHost();
+    const { host, sockP2 } = seated;
+    const { step } = await isolateP2(seated);
     await advance(host, step);
     await advance(host, step + 1);
-    await ackHealthy(host);
+    await ackHealthy(seated);
 
     const lastHeld = host.viewerIssued(P2) - 1;
     // Returns number | null. typeof null === 'object', which is what
@@ -332,7 +364,11 @@ describe('ServerMatchHost per-viewer unacked bound', () => {
     expect(firstMissed).not.toBe(liveHead);
 
     const sentBefore = sockP2.sent.length;
-    await host.handleDeliveryAck(P2, lastHeld);
+    await host.handleDeliveryAck(
+      P2,
+      lastHeld,
+      headOf(sockP2.sent).streamGeneration,
+    );
     const replayStart = sockP2.sent.slice(sentBefore).find((raw) => {
       return (raw as { kind?: string }).kind === 'ReplayStart';
     }) as
@@ -353,26 +389,251 @@ describe('ServerMatchHost per-viewer unacked bound', () => {
       expect(missedTail.length).toBeGreaterThan(liveOnly.length);
       expect(missedTail[0]?.sequence).toBe(firstMissed);
       expect(missedTail[0]?.sequence).not.toBe(liveHead);
+      expect(replayStart?.totalEvents).toBe(missedTail.length);
     }
   });
 
-  it("the GM is never isolated by another viewer's backlog", async () => {
-    const { host } = await seatedHost();
-    const { step } = await isolateP2(host);
-    const gmAtIsolation = host.viewerIssued(GM);
-    const p2AtIsolation = host.viewerIssued(P2);
-    expect(host.viewerIsolated(P2)).toBe(true);
-    expect(host.viewerIsolated(GM)).toBe(false);
-    expect(host.viewerIsolated(P1)).toBe(false);
-
+  it('answers the receipts of one long replay with a single resume', async () => {
+    // P2 is on hold in a long match and reloads. Their client then
+    // acknowledges the replay event by event, without waiting for an answer.
+    const seated = await seatedHost();
+    const { host, sockP2 } = seated;
+    let { step } = await isolateP2(seated);
+    while (host.highestSeq() < MAX_VIEWER_UNACKED * 2 && step < 400) {
+      await advance(host, step);
+      await ackHealthy(seated);
+      step += 1;
+    }
+    host.detachSocket(sockP2);
+    const joined = makeSocket();
+    await host.handleSessionJoin(
+      joined,
+      P2,
+      undefined,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
+    const lastHeld = host.viewerIssued(P2) - 1;
+    expect(lastHeld).toBeGreaterThan(MAX_VIEWER_UNACKED + 1);
     await advance(host, step);
-    await ackHealthy(host);
-    expect(host.viewerIsolated(GM)).toBe(false);
-    expect(host.viewerIsolated(P1)).toBe(false);
-    expect(host.viewerIssued(GM)).toBeGreaterThan(gmAtIsolation);
-    // P2 stays frozen at whatever issued the isolating burst left;
-    // that is not always exactly MAX_VIEWER_UNACKED (refused frame
-    // is not assigned).
-    expect(host.viewerIssued(P2)).toBe(p2AtIsolation);
+    expect(host.viewerIsolated(P2)).toBe(true);
+
+    const generation = headOf(joined.sent).streamGeneration;
+    joined.sent.length = 0;
+    await Promise.all(
+      Array.from({ length: lastHeld + 1 }, (_, sequence) =>
+        host.handleDeliveryAck(P2, sequence, generation),
+      ),
+    );
+    expect(
+      (joined.sent as { kind?: string }[]).filter(
+        (frame) => frame.kind === 'ReplayStart',
+      ),
+    ).toHaveLength(1);
+  });
+
+  it.each([
+    ['at once', 0],
+    ['after the queue drained', MAX_BUFFERED_BYTES + 1],
+  ])(
+    'numbers the missed events before later ones when the hold ends %s',
+    async (_, buffered) => {
+      const seated = await seatedHost();
+      const { host, sockP2 } = seated;
+      const socket = sockP2 as typeof sockP2 & { bufferedAmount: number };
+      const generation = headOf(sockP2.sent).streamGeneration;
+      let { step } = await isolateP2(seated);
+      const held = host.viewerIssued(P2) - 1;
+      const next = async () => {
+        await advance(host, step);
+        await ackHealthy(seated);
+        step += 1;
+      };
+      await next();
+      socket.sent.length = 0;
+
+      // The receipts arrive while a command is running...
+      const running = next();
+      socket.bufferedAmount = buffered;
+      const received = host.handleDeliveryAck(P2, held, generation);
+      await Promise.all([running, received]);
+      await next();
+      // ...or before the queue has room; then a later one brings the rest.
+      socket.bufferedAmount = 0;
+      await host.handleDeliveryAck(P2, held, generation);
+      await next();
+
+      const events = host.getSessionForTests().events;
+      const position = new Map(
+        events.map(({ id, sequence }) => [id, sequence]),
+      );
+      const got = (
+        socket.sent as {
+          kind?: string;
+          event?: { id: string };
+          events?: { id: string }[];
+          deliverySequence?: number;
+          deliverySequences?: number[];
+        }[]
+      ).flatMap((frame) => {
+        if (frame.kind === 'Event')
+          return [{ id: frame.event!.id, number: frame.deliverySequence! }];
+        if (frame.kind !== 'ReplayChunk') return [];
+        return frame.events!.map(({ id }, index) => ({
+          id,
+          number: frame.deliverySequences![index]!,
+        }));
+      });
+      expect(got.map(({ number }) => number)).toEqual(
+        got.map((_item, index) => held + 1 + index),
+      );
+      const order = got.map(({ id }) => position.get(id)!);
+      expect(order).toEqual([...order].sort((a, b) => a - b));
+      expect(order.at(-1)).toBe(events.at(-1)!.sequence);
+      expect(host.viewerIsolated(P2)).toBe(false);
+    },
+  );
+
+  // The client confirms only what it had not confirmed before, so somebody
+  // who holds everything sends no receipt after a reconnect.
+  it.each(['a failed catch-up', 'a receipt cut short', 'lost receipts'])(
+    'sends live events again to a player who holds everything and reconnects after %s',
+    async (cause) => {
+      const seated = await seatedHost();
+      const { host, store, sockP2 } = seated;
+      const generation = headOf(sockP2.sent).streamGeneration;
+      const join = (socket: typeof sockP2, cursor?: number) =>
+        host.handleSessionJoin(
+          socket,
+          P2,
+          undefined,
+          undefined,
+          cursor,
+          REPLAY_FIDELITY_READER_MAX_VERSION,
+          cursor === undefined ? undefined : generation,
+        );
+      const { step } = await isolateP2(seated);
+      const newest = () => host.viewerIssued(P2) - 1;
+      if (cause === 'a failed catch-up') {
+        // It sends everything, then cannot read the lobby.
+        const read = store.getMatchMeta.bind(store);
+        const sent = sockP2.sent.length;
+        store.getMatchMeta = async (matchId) => {
+          const replayed = (
+            sockP2.sent.slice(sent) as { kind?: string }[]
+          ).some((frame) => frame.kind === 'ReplayEnd');
+          if (replayed) throw new Error('SQLITE_BUSY');
+          return read(matchId);
+        };
+        await host.handleDeliveryAck(P2, newest(), generation);
+        store.getMatchMeta = read;
+        expect(host.socketCount()).toBe(2);
+        host.detachSocket(sockP2);
+        await host.handleDeliveryAck(P2, newest(), generation);
+      } else {
+        host.detachSocket(sockP2);
+        const second = makeSocket();
+        await join(second, newest());
+        if (cause === 'a receipt cut short') {
+          const received = host.handleDeliveryAck(P2, newest(), generation);
+          host.detachSocket(second);
+          await received;
+        } else host.detachSocket(second);
+      }
+
+      const last = makeSocket();
+      const held = newest();
+      await join(last, held);
+      await advance(host, step + 1);
+      const live = (
+        last.sent as { kind?: string; deliverySequence?: number }[]
+      ).filter((frame) => frame.kind === 'Event');
+      expect(live.length).toBeGreaterThan(0);
+      expect(live.map((frame) => frame.deliverySequence)).toEqual(
+        live.map((_frame, index) => held + 1 + index),
+      );
+    },
+  );
+
+  it('catches up when 64 events came while a reload that brought nothing new was on its way', async () => {
+    const seated = await seatedHost();
+    const { host, sockP2 } = seated;
+    const generation = headOf(sockP2.sent).streamGeneration;
+    const confirmed = host.viewerIssued(P2) - 1;
+    await host.handleDeliveryAck(P2, confirmed, generation);
+    host.detachSocket(sockP2);
+    const reloaded = Object.assign(makeSocket(), { bufferedAmount: 0 });
+    await host.handleSessionJoin(
+      reloaded,
+      P2,
+      undefined,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
+    reloaded.bufferedAmount = MAX_BUFFERED_BYTES + 1;
+    for (let step = 0; host.viewerUnacked(P2) < MAX_VIEWER_UNACKED; step += 1) {
+      await advance(host, step);
+      await ackHealthy(seated);
+    }
+    reloaded.sent.length = 0;
+
+    // The only receipt this client will ever send for what it was given.
+    reloaded.bufferedAmount = 0;
+    await host.handleDeliveryAck(P2, confirmed, generation);
+    const got = (
+      reloaded.sent as { deliverySequences?: readonly number[] }[]
+    ).flatMap((frame) => frame.deliverySequences ?? []);
+    expect(got).toEqual(
+      Array.from(
+        { length: host.viewerIssued(P2) - 1 - confirmed },
+        (_, index) => confirmed + 1 + index,
+      ),
+    );
+    expect(got.length).toBeGreaterThanOrEqual(MAX_VIEWER_UNACKED);
+  });
+
+  it('sends another tab what it lacks before anything newer when the hold ends', async () => {
+    const seated = await seatedHost();
+    const { host, sockP2: first } = seated;
+    const generation = headOf(first.sent).streamGeneration;
+    const join = (socket: typeof first, cursor?: number) =>
+      host.handleSessionJoin(
+        socket,
+        P2,
+        undefined,
+        undefined,
+        cursor,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+        cursor === undefined ? undefined : generation,
+      );
+    const numbers = () =>
+      (
+        first.sent as {
+          deliverySequence?: number;
+          deliverySequences?: number[];
+        }[]
+      ).flatMap(
+        (frame) => frame.deliverySequences ?? frame.deliverySequence ?? [],
+      );
+    const { step } = await isolateP2(seated);
+    // A second tab loads the whole match and reconnects: that ends the hold,
+    // but the first tab still lacks what was held back.
+    const second = makeSocket();
+    await join(second);
+    host.detachSocket(second);
+    const newest = host.viewerIssued(P2) - 1;
+    const third = makeSocket();
+    await join(third, newest);
+    expect(host.viewerIsolated(P2)).toBe(false);
+    expect(Math.max(...numbers())).toBeLessThan(newest);
+
+    await advance(host, step + 1);
+    await host.handleDeliveryAck(P2, host.viewerIssued(P2) - 1, generation);
+    await advance(host, step + 2);
+    expect(numbers()).toEqual(
+      Array.from({ length: host.viewerIssued(P2) }, (_, number) => number),
+    );
   });
 });

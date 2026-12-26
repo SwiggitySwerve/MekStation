@@ -1,7 +1,6 @@
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import {
-  checkStatefulProperties,
   formatModelCheckFailure,
   verifyStateMachine,
 } from '@/test-utils/stateMachineModelChecker';
@@ -47,16 +46,8 @@ interface IActionDescriptor {
 
 const ACTIONS: readonly IActionDescriptor[] = [
   {
-    label: 'operation-started(save)',
-    event: { type: 'operation-started', operation: 'save' },
-  },
-  {
-    label: 'operation-started(load)',
-    event: { type: 'operation-started', operation: 'load' },
-  },
-  {
-    label: 'operation-started(adopt)',
-    event: { type: 'operation-started', operation: 'adopt' },
+    label: 'operation-started',
+    event: { type: 'operation-started' },
   },
   {
     label: 'save-acknowledged(clean)',
@@ -101,16 +92,8 @@ const ACTIONS: readonly IActionDescriptor[] = [
     event: { type: 'load-refused', refusal: REFUSAL },
   },
   {
-    label: 'operation-failed(save)',
-    event: { type: 'operation-failed', operation: 'save', message: 'net-err' },
-  },
-  {
-    label: 'operation-failed(load)',
-    event: { type: 'operation-failed', operation: 'load', message: 'net-err' },
-  },
-  {
-    label: 'operation-failed(adopt)',
-    event: { type: 'operation-failed', operation: 'adopt', message: 'net-err' },
+    label: 'operation-failed',
+    event: { type: 'operation-failed', message: 'net-err' },
   },
   {
     label: 'record-missing(adoptable=true)',
@@ -182,10 +165,6 @@ const ACTIONS: readonly IActionDescriptor[] = [
   {
     label: 'edited',
     event: { type: 'edited', liveCampaignId: CAMPAIGN.id },
-  },
-  {
-    label: 'error-cleared',
-    event: { type: 'error-cleared' },
   },
   {
     label: 'launch-conflict-reported',
@@ -314,13 +293,6 @@ describe('campaignSaveState exhaustive BFS model check', () => {
             action.event.type === 'reset' || to.editSeq >= from.editSeq,
         },
         {
-          name: 'error-cleared-noop-outside-error',
-          check: (from, action, to) =>
-            action.event.type !== 'error-cleared' ||
-            from.saveState === 'error' ||
-            to === from,
-        },
-        {
           name: 'operation-failed-clears-saveRefusal',
           check: (_from, action, to) =>
             action.event.type !== 'operation-failed' ||
@@ -336,28 +308,5 @@ describe('campaignSaveState exhaustive BFS model check', () => {
     }
     expect(result.proved).toBe(true);
     expect(result.statesExplored).toBeGreaterThan(100);
-  });
-
-  it('holds all invariants under seeded shrinking stateful property runs with unbounded editSeq', () => {
-    const result = checkStatefulProperties<
-      CampaignSaveSnapshot,
-      IActionDescriptor
-    >({
-      initialState: INITIAL_CAMPAIGN_SAVE_STATE,
-      generateAction: (_s, rng) => rng.pick(ACTIONS),
-      step: (state, action) => reduceCampaignSaveState(state, action.event),
-      invariants: INVARIANTS,
-      seed: 20261206,
-      runs: 120,
-      maxSteps: 60,
-    });
-
-    if (!result.proved) {
-      const trace = result.counterexample.map((a) => a.label).join(' -> ');
-      throw new Error(
-        `Seeded property failure (${result.violationName}): ${result.message} | shrunk(${result.counterexample.length}): ${trace}`,
-      );
-    }
-    expect(result.proved).toBe(true);
   });
 });

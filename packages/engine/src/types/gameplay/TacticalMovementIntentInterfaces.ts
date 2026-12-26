@@ -1,16 +1,13 @@
 /**
  * Tactical Movement Intent Interfaces
  *
- * Type surface for the intent-first movement flow (change
- * `tactical-movement-intent-composer`, design D5). The player composes a
+ * Type surface for the intent-first movement flow. The player composes a
  * movement turn as Intent Items — zero or more Posture Actions plus at most
  * one waypointed Locomotion Path — a Cost Ledger totals it live, Live
  * Intersection blocks unaffordable intent at the source, and the movement
  * mode is chosen last via an explicit Lock-In.
  *
- * Naming note: design D5 names the mode field's type `MovementMode`. No such
- * enum exists in the codebase — the canonical enum is `MovementType`
- * (walk/run/jump/…). We use `MovementType` here so budget options and the
+ * The mode is a `MovementType` (walk/run/jump/…), so budget options and the
  * committed declaration stay on the single existing movement-type authority.
  * Costs and rules come from `movement-system` code paths; there is NO
  * UI-local MP math in this module.
@@ -22,13 +19,13 @@ import type { Facing, IHexCoordinate, MovementType } from './HexGridInterfaces';
  * The Posture Actions a unit may compose before locomotion. Costs derive from
  * `movement-system` (stand-up / careful-stand / hull-down entry / go-prone),
  * never from a UI-local formula. `EVADE` is a posture with no destination and
- * no path MP (the run/evade budget is what the resolver charges) per the
- * `tactical-movement-intent-composer` design's Open Questions resolution.
+ * no path MP (the run/evade budget is what the resolver charges).
  */
 export type PostureActionType =
   | 'STAND_UP'
   | 'CAREFUL_STAND'
   | 'GO_PRONE'
+  | 'TURN_PRONE'
   | 'HULL_DOWN'
   | 'EVADE';
 
@@ -131,8 +128,8 @@ export interface IBudgetOption {
 /**
  * The stored movement-intent slice. Only `items` and `lockedMode` are stored;
  * `ledgerTotalMp` and `budgetOptions` are DERIVED via selectors from `items`
- * plus the live unit state (design D5: derived values are selectors, not
- * stored — single source of truth is `items` + unit state).
+ * plus the live unit state (derived values are selectors, not stored —
+ * single source of truth is `items` + unit state).
  */
 export interface IMovementIntentState {
   /** The composed Intent Items in composition order. */

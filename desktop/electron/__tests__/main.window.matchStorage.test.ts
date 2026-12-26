@@ -4,6 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 
 import type * as MainWindow from '../main.window';
+import type * as MainWindows from '../main.windows';
 
 const mockSpawn = jest.fn();
 const mockShowMessageBox = jest.fn(async (..._args: unknown[]) => ({
@@ -47,6 +48,8 @@ async function launchedServerEnv(): Promise<NodeJS.ProcessEnv> {
   jest.resetModules();
   const { createMainWindow } =
     jest.requireActual<typeof MainWindow>('../main.window');
+  const { AppWindows } =
+    jest.requireActual<typeof MainWindows>('../main.windows');
   const spawned = new Promise<NodeJS.ProcessEnv>((resolve) => {
     mockSpawn.mockImplementation(
       (_exe: string, _args: string[], options: { env: NodeJS.ProcessEnv }) => {
@@ -73,9 +76,8 @@ async function launchedServerEnv(): Promise<NodeJS.ProcessEnv> {
       },
     },
     getAppIcon: () => 'icon.png',
-    onClosed: jest.fn(),
+    windows: new AppWindows(jest.fn()),
     recentFilesService: null,
-    sendToRenderer: jest.fn(),
     settingsService: null,
     userDataPath,
   });
@@ -131,6 +133,20 @@ describe('packaged multiplayer match storage', () => {
     expect(env.MULTIPLAYER_DB_PATH).toBe(target);
     expect(fs.readFileSync(target, 'utf8')).toBe('old matches');
     expect(fs.readFileSync(`${target}-wal`, 'utf8')).toBe('latest turns');
+  });
+
+  it('keeps replays in user data and adopts those saved in the install folder before the server starts', async () => {
+    const recording = path.join('simulation-reports', 'quick', 'one.jsonl');
+    const old = path.join(installedData, '..', recording);
+    fs.mkdirSync(path.dirname(old), { recursive: true });
+    fs.writeFileSync(old, 'replay');
+
+    const env = await launchedServerEnv();
+
+    expect(env.REPLAY_LIBRARY_ROOT).toBe(userDataPath);
+    expect(fs.readFileSync(path.join(userDataPath, recording), 'utf8')).toBe(
+      'replay',
+    );
   });
 
   it('tells the player once where matches it did not adopt are kept', async () => {

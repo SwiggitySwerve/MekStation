@@ -5,14 +5,12 @@ import {
   getMechDiagnosticAmmoBVGroup,
   getNativeAmmoBVGroup,
   normalizeMechBVSourceName,
+  normalizeWeaponKey,
   resolveNativeAmmoBin,
 } from './battleValueAmmo';
 import { isNonExplosiveAmmo } from './battleValueExplosivePenalties';
 import { getAmmunitionEntry, resolveAmmoBV } from './equipmentBVResolver';
-import {
-  normalizeWeaponKey,
-  resolveAmmoByPattern,
-} from './validate-bv-ammo-resolution';
+import { resolveAmmoByPattern } from './validate-bv-ammo-resolution';
 
 export function processCritAmmoSlot(args: {
   r: CritScan;
@@ -20,9 +18,8 @@ export function processCritAmmoSlot(args: {
   lo: string;
   loc: string;
   ml: MechLocation | null;
-  unitTechBase: string;
 }): void {
-  const { r, clean, lo, loc, ml, unitTechBase } = args;
+  const { r, clean, lo, loc, ml } = args;
   // Legacy NARC facts retain raw source ids; supplemental facts use the shared
   // qualifier cleanup. Both retain the same real, usable, resolved-zero guard.
   const legacyNarc = ['NARC:1', 'INARC:1'].includes(
@@ -66,7 +63,7 @@ export function processCritAmmoSlot(args: {
       isHalfTonAmmo && !(record?.weight === 0.5 && record.battleValue === 0.5)
         ? 0.5
         : 1;
-    const pr = resolveAmmoByPattern(clean, unitTechBase);
+    const pr = resolveAmmoByPattern(clean);
     if (pr && pr.bv > 0) {
       r.ammo.push({
         id: clean,

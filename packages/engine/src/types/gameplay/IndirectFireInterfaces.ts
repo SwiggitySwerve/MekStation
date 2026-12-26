@@ -4,16 +4,9 @@
  * Type definitions for the indirect-fire combat pipeline: spotter election,
  * NARC/iNarc beacon overrides, semi-guided TAG, forward-observer SPA, and
  * the four event payload variants emitted during resolution.
- *
- * Extracted from CombatInterfaces.ts (PR-types-split — G9) to pre-empt the
- * 1000+ LOC threshold before Wave 9 aero-combat additions land.
  */
 
 import type { IHexCoordinate } from './HexGridInterfaces';
-
-// =============================================================================
-// Indirect Fire System
-// =============================================================================
 
 /**
  * Discriminator for how an indirect-fire resolution was established.
@@ -22,8 +15,14 @@ import type { IHexCoordinate } from './HexGridInterfaces';
  * - `'narc'`           — target NARC-marked by attacker's team (no LOS spotter needed)
  * - `'inarc'`          — target iNarc-marked by attacker's team
  * - `'semi-guided-tag'`— semi-guided LRM with current-turn TAG on target
+ * - `'blind'`          — a mortar that nobody spots for
  */
-export type IndirectFireBasis = 'los' | 'narc' | 'inarc' | 'semi-guided-tag';
+export type IndirectFireBasis =
+  | 'los'
+  | 'narc'
+  | 'inarc'
+  | 'semi-guided-tag'
+  | 'blind';
 
 /**
  * Fire mode toggle for per-weapon combat state.
@@ -69,7 +68,7 @@ export interface IIndirectFireResolution {
   /** Whether this resolves as an actual indirect attack (attacker has no LOS). */
   readonly isIndirect: boolean;
   /**
-   * Elected spotter unit ID. `null` when basis is 'narc'/'inarc'/'semi-guided-tag'
+   * Elected spotter unit ID. `null` when basis is 'narc'/'inarc'/'semi-guided-tag'/'blind'
    * or when isIndirect is false.
    */
   readonly spotterId: string | null;
@@ -110,10 +109,6 @@ export interface IIndirectFireResolution {
   /** Human-readable reason when permitted=false. */
   readonly reason?: string;
 }
-
-// =============================================================================
-// Indirect Fire Event Variants
-// =============================================================================
 
 /**
  * Shared payload fields carried by every indirect-fire event.

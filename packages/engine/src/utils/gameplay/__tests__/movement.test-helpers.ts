@@ -179,14 +179,6 @@ describe('movement', () => {
       // Audit 2026-06-09 C-2: jump MP is heat-immune (was pinned to 0 pre-fix).
       expect(getMaxMP(cap, MovementType.Jump, 10)).toBe(2);
     });
-
-    it('legacy callers (no heatPenalty arg) are unaffected', () => {
-      const cap = createMovementCapability(6, 4);
-      // Default heatPenalty = 0 → raw MP values
-      expect(getMaxMP(cap, MovementType.Walk)).toBe(6);
-      expect(getMaxMP(cap, MovementType.Run)).toBe(9);
-      expect(getMaxMP(cap, MovementType.Jump)).toBe(4);
-    });
   });
 
   // =========================================================================
@@ -295,28 +287,28 @@ describe('movement', () => {
     };
 
     it('should validate movement within range', () => {
-      const result = validateMovement(
+      const result = validateMovement({
         grid,
         position,
-        { q: 0, r: -2 },
-        Facing.North,
-        MovementType.Walk,
+        destination: { q: 0, r: -2 },
+        newFacing: Facing.North,
+        movementType: MovementType.Walk,
         capability,
-      );
+      });
 
       expect(result.valid).toBe(true);
       expect(result.mpCost).toBe(2);
     });
 
     it('should reject voluntary movement for stuck units', () => {
-      const result = validateMovement(
+      const result = validateMovement({
         grid,
-        { ...position, isStuck: true },
-        { q: 0, r: -1 },
-        Facing.North,
-        MovementType.Walk,
+        position: { ...position, isStuck: true },
+        destination: { q: 0, r: -1 },
+        newFacing: Facing.North,
+        movementType: MovementType.Walk,
         capability,
-      );
+      });
 
       expect(result.valid).toBe(false);
       expect(result.error).toContain('stuck');
@@ -324,28 +316,28 @@ describe('movement', () => {
     });
 
     it('should reject movement outside grid bounds', () => {
-      const result = validateMovement(
+      const result = validateMovement({
         grid,
         position,
-        { q: 10, r: 0 },
-        Facing.North,
-        MovementType.Walk,
+        destination: { q: 10, r: 0 },
+        newFacing: Facing.North,
+        movementType: MovementType.Walk,
         capability,
-      );
+      });
 
       expect(result.valid).toBe(false);
       expect(result.error).toContain('outside map bounds');
     });
 
     it('should reject movement beyond MP range', () => {
-      const result = validateMovement(
+      const result = validateMovement({
         grid,
         position,
-        { q: 5, r: 0 },
-        Facing.North,
-        MovementType.Walk,
+        destination: { q: 5, r: 0 },
+        newFacing: Facing.North,
+        movementType: MovementType.Walk,
         capability,
-      );
+      });
 
       expect(result.valid).toBe(false);
       expect(result.error).toContain('max range');
@@ -353,14 +345,14 @@ describe('movement', () => {
 
     it('should reject jump movement without jump jets', () => {
       const noJumpCap = createMovementCapability(4, 0);
-      const result = validateMovement(
+      const result = validateMovement({
         grid,
         position,
-        { q: 2, r: 0 },
-        Facing.North,
-        MovementType.Jump,
-        noJumpCap,
-      );
+        destination: { q: 2, r: 0 },
+        newFacing: Facing.North,
+        movementType: MovementType.Jump,
+        capability: noJumpCap,
+      });
 
       expect(result.valid).toBe(false);
       expect(result.error).toContain('cannot jump');
@@ -368,14 +360,14 @@ describe('movement', () => {
 
     it('should reject movement to occupied hex', () => {
       const gridWithUnit = placeUnit(grid, { q: 2, r: 0 }, 'blocker');
-      const result = validateMovement(
-        gridWithUnit,
+      const result = validateMovement({
+        grid: gridWithUnit,
         position,
-        { q: 2, r: 0 },
-        Facing.North,
-        MovementType.Walk,
+        destination: { q: 2, r: 0 },
+        newFacing: Facing.North,
+        movementType: MovementType.Walk,
         capability,
-      );
+      });
 
       expect(result.valid).toBe(false);
       expect(result.error).toContain('occupied');
@@ -395,30 +387,30 @@ describe('movement', () => {
       };
 
       // Distance 3 should fail at heat 15 (effective walk=2)
-      const fail = validateMovement(
-        hotGrid,
-        pos,
-        { q: 3, r: 0 },
-        Facing.North,
-        MovementType.Walk,
-        cap,
-        15, // currentHeat
-      );
+      const fail = validateMovement({
+        grid: hotGrid,
+        position: pos,
+        destination: { q: 3, r: 0 },
+        newFacing: Facing.North,
+        movementType: MovementType.Walk,
+        capability: cap,
+        currentHeat: 15, // currentHeat
+      });
       expect(fail.valid).toBe(false);
       expect(fail.error).toContain('max range');
       // Error should mention the reduced max, not the raw max
       expect(fail.error).toContain('2');
 
       // Straight-ahead distance 2 should still succeed.
-      const ok = validateMovement(
-        hotGrid,
-        pos,
-        { q: 0, r: -2 },
-        Facing.North,
-        MovementType.Walk,
-        cap,
-        15,
-      );
+      const ok = validateMovement({
+        grid: hotGrid,
+        position: pos,
+        destination: { q: 0, r: -2 },
+        newFacing: Facing.North,
+        movementType: MovementType.Walk,
+        capability: cap,
+        currentHeat: 15,
+      });
       expect(ok.valid).toBe(true);
     });
 
@@ -432,15 +424,15 @@ describe('movement', () => {
         prone: false,
       };
 
-      const ok = validateMovement(
-        cleanGrid,
-        pos,
-        { q: 0, r: -4 },
-        Facing.North,
-        MovementType.Walk,
-        cap,
-        0,
-      );
+      const ok = validateMovement({
+        grid: cleanGrid,
+        position: pos,
+        destination: { q: 0, r: -4 },
+        newFacing: Facing.North,
+        movementType: MovementType.Walk,
+        capability: cap,
+        currentHeat: 0,
+      });
       expect(ok.valid).toBe(true);
     });
 
@@ -456,15 +448,15 @@ describe('movement', () => {
         prone: false,
       };
 
-      const ok = validateMovement(
-        hotGrid,
-        pos,
-        { q: 3, r: 0 },
-        Facing.North,
-        MovementType.Jump,
-        cap,
-        15, // currentHeat → penalty 3, must NOT reduce jump MP
-      );
+      const ok = validateMovement({
+        grid: hotGrid,
+        position: pos,
+        destination: { q: 3, r: 0 },
+        newFacing: Facing.North,
+        movementType: MovementType.Jump,
+        capability: cap,
+        currentHeat: 15, // currentHeat → penalty 3, must NOT reduce jump MP
+      });
       expect(ok.valid).toBe(true);
     });
 
@@ -480,16 +472,16 @@ describe('movement', () => {
         prone: false,
       };
 
-      const ok = validateMovement(
-        hotGrid,
-        pos,
-        { q: 3, r: 0 },
-        Facing.North,
-        MovementType.Jump,
-        cap,
-        15, // currentHeat → penalty 3, must NOT reduce jump MP
-        DEFAULT_ENVIRONMENTAL_CONDITIONS, // gravity 1.0, wind none
-      );
+      const ok = validateMovement({
+        grid: hotGrid,
+        position: pos,
+        destination: { q: 3, r: 0 },
+        newFacing: Facing.North,
+        movementType: MovementType.Jump,
+        capability: cap,
+        currentHeat: 15,
+        environmentalConditions: DEFAULT_ENVIRONMENTAL_CONDITIONS, // gravity 1.0, wind none
+      });
       expect(ok.valid).toBe(true);
     });
 
@@ -510,14 +502,14 @@ describe('movement', () => {
         prone: false,
       };
 
-      const blocked = validateMovement(
-        jumpGrid,
-        pos,
-        { q: 2, r: 0 },
-        Facing.North,
-        MovementType.Jump,
-        cap,
-      );
+      const blocked = validateMovement({
+        grid: jumpGrid,
+        position: pos,
+        destination: { q: 2, r: 0 },
+        newFacing: Facing.North,
+        movementType: MovementType.Jump,
+        capability: cap,
+      });
       expect(blocked.valid).toBe(false);
       expect(blocked.error).toContain('Jump elevation rise');
     });
@@ -536,14 +528,14 @@ describe('movement', () => {
         prone: false,
       };
 
-      const blocked = validateMovement(
-        jumpGrid,
-        pos,
-        { q: 2, r: 0 },
-        Facing.North,
-        MovementType.Jump,
-        cap,
-      );
+      const blocked = validateMovement({
+        grid: jumpGrid,
+        position: pos,
+        destination: { q: 2, r: 0 },
+        newFacing: Facing.North,
+        movementType: MovementType.Jump,
+        capability: cap,
+      });
       expect(blocked.valid).toBe(false);
       expect(blocked.error).toContain('exceeds jump clearance');
     });
@@ -562,14 +554,14 @@ describe('movement', () => {
         prone: false,
       };
 
-      const ok = validateMovement(
-        jumpGrid,
-        pos,
-        { q: 2, r: 0 },
-        Facing.North,
-        MovementType.Jump,
-        cap,
-      );
+      const ok = validateMovement({
+        grid: jumpGrid,
+        position: pos,
+        destination: { q: 2, r: 0 },
+        newFacing: Facing.North,
+        movementType: MovementType.Jump,
+        capability: cap,
+      });
       expect(ok.valid).toBe(true);
       expect(ok.mpCost).toBe(2);
     });
@@ -585,14 +577,14 @@ describe('movement', () => {
         jumpMP: 0,
         movementMode: 'hover',
       };
-      const result = validateMovement(
+      const result = validateMovement({
         grid,
         position,
-        { q: 0, r: -2 },
-        Facing.North,
-        MovementType.Walk,
-        hoverCap,
-      );
+        destination: { q: 0, r: -2 },
+        newFacing: Facing.North,
+        movementType: MovementType.Walk,
+        capability: hoverCap,
+      });
 
       expect(result.valid).toBe(true);
       expect(result.heatGenerated).toBe(0);
@@ -607,14 +599,14 @@ describe('movement', () => {
         jumpMP: 6,
         partialWingJumpBonus: 2,
       };
-      const result = validateMovement(
+      const result = validateMovement({
         grid,
         position,
-        { q: 0, r: -5 },
-        Facing.North,
-        MovementType.Jump,
-        wingCap,
-      );
+        destination: { q: 0, r: -5 },
+        newFacing: Facing.North,
+        movementType: MovementType.Jump,
+        capability: wingCap,
+      });
 
       expect(result.valid).toBe(true);
       expect(result.heatGenerated).toBe(3);
@@ -641,14 +633,14 @@ describe('movement', () => {
         prone: false,
       };
 
-      const result = validateMovement(
-        waterGrid,
-        pos,
-        { q: 0, r: -1 },
-        Facing.North,
-        MovementType.Walk,
-        hoverCap,
-      );
+      const result = validateMovement({
+        grid: waterGrid,
+        position: pos,
+        destination: { q: 0, r: -1 },
+        newFacing: Facing.North,
+        movementType: MovementType.Walk,
+        capability: hoverCap,
+      });
 
       // Hover pays no water-depth surcharge: 1 MP, matching the projection.
       expect(result.valid).toBe(true);

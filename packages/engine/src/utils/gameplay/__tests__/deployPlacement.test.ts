@@ -11,13 +11,45 @@ import {
   type IGameUnit,
   type IHexCoordinate,
 } from '@/types/gameplay';
+import { battleRadiusSchema } from '@/types/gameplay/BattleLimits';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { battleRuleEnabled } from '../battleOpening';
 import { deployPlacementsFor, readBattleDeployment } from '../deployPlacement';
 import { createGameSession } from '../gameSessionCore';
 import { coordToKey, hexDistance } from '../hexMath';
+import { hiddenDeployRow } from '../hiddenDeployRow';
 import { groundedDropShipFootprint } from '../unitFootprint';
+import { DEFAULT_SENSOR_RANGE } from '../visibility';
+
+describe('the rows of a battle with hidden information', () => {
+  it('keeps the sides out of sensor range, each unit on its own hex', () => {
+    for (let radius = 1; radius <= battleRadiusSchema.maxValue!; radius += 1)
+      for (let perSide = 1; perSide <= 4; perSide += 1) {
+        // Half of a radius 1 map is two hexes.
+        if (radius === 1 && perSide > 2) continue;
+        const units = [GameSide.Player, GameSide.Opponent].flatMap((side) =>
+          Array.from({ length: perSide }, () => ({ side })),
+        );
+        const hexes = deployPlacementsFor(
+          units,
+          radius,
+          undefined,
+          hiddenDeployRow(radius),
+        ).map(({ position }) => position);
+
+        expect(new Set(hexes.map(coordToKey)).size).toBe(units.length);
+        for (const hex of hexes)
+          expect(hexDistance({ q: 0, r: 0 }, hex)).toBeLessThanOrEqual(radius);
+        if (2 * radius <= DEFAULT_SENSOR_RANGE) continue;
+        for (const player of hexes.slice(0, perSide))
+          for (const opponent of hexes.slice(perSide))
+            expect(hexDistance(player, opponent)).toBeGreaterThan(
+              DEFAULT_SENSOR_RANGE,
+            );
+      }
+  });
+});
 
 describe('deployPlacementsFor', () => {
   it('places three Player units at q=-2,-1,0 on r=5 facing North', () => {
@@ -216,8 +248,8 @@ describe('grounded DropShip deployment footprints (producer 4 sequenced turns)',
       readBattleDeployment(openingOf(launch(airborne, 8))).placements,
     ).toEqual(deployPlacementsFor(airborne, 8));
     expect(
-      readBattleDeployment(openingOf(launch(singles, 2))).placements,
-    ).toEqual(deployPlacementsFor(singles, 2));
+      readBattleDeployment(openingOf(launch(singles, 7))).placements,
+    ).toEqual(deployPlacementsFor(singles, 7));
   });
 
   it('fits narrow maps or refuses with the deployment-zone error', () => {

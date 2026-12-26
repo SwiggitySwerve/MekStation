@@ -3,24 +3,34 @@ import type {
   ICriticalHitResolvedPayload,
   IEnvironmentalConditions,
   IGameEvent,
+  IGameSession,
   IGameState,
+  IGameUnit,
   IHexGrid,
 } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import { GameEventType } from '@/types/gameplay';
-import { normalizeLocation } from '@/utils/gameplay/criticalHitResolution/manifest';
+import { getFrontCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
+import { rollOwedConsciousness } from '@/utils/gameplay/coreConsciousness';
 import { type D6Roller, roll2d6 } from '@/utils/gameplay/diceTypes';
 import { checkFlawedCooling } from '@/utils/gameplay/flawedCooling';
 import { applyEvent } from '@/utils/gameplay/gameState';
 import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
+import { searchForMines } from '@/utils/gameplay/minefields/probeSearch';
 import {
   hasQuirk,
   UNIT_QUIRK_IDS,
 } from '@/utils/gameplay/quirkModifiers/catalog';
+import { checkSearchlights } from '@/utils/gameplay/searchlightOrders';
 import { type IUnitFall, unitFallEvents } from '@/utils/gameplay/unitFall';
 import { entryAt } from '@/utils/indexed';
+
+import {
+  DEFAULT_GUNNERY,
+  DEFAULT_PILOTING,
+} from '../SimulationRunnerConstants';
 
 /** What the runner keeps beside its state and a fall needs to read. */
 export interface IRunnerFallContext {
@@ -95,7 +105,7 @@ export function applyRunnerCombatLog(
 function onTorsoSlots(event: IGameEvent): IGameEvent {
   if (event.type !== GameEventType.CriticalHitResolved) return event;
   const payload = event.payload as ICriticalHitResolvedPayload;
-  const location = normalizeLocation(payload.location as CombatLocation);
+  const location = getFrontCombatLocation(payload.location as CombatLocation);
   return { ...event, payload: { ...payload, location } };
 }
 
@@ -128,6 +138,31 @@ export function runnerCombatLog(
 }
 
 /**
+ * The runner's log as a session, for a rule that appends to one. The runner has
+ * no roster; its units carry their own skills.
+ */
+export function runnerSession(log: ICombatLog): IGameSession {
+  return {
+    ...log,
+    createdAt: '',
+    updatedAt: '',
+    units: Object.values(log.currentState.units).map(
+      (unit): IGameUnit => ({
+        id: unit.id,
+        name: unit.id,
+        side: unit.side,
+        unitRef: unit.id,
+        pilotRef: unit.id,
+        gunnery: unit.gunnery ?? DEFAULT_GUNNERY,
+        piloting: unit.piloting ?? DEFAULT_PILOTING,
+        unitType: unit.unitType as IGameUnit['unitType'],
+        tonnage: unit.tonnage,
+      }),
+    ),
+  };
+}
+
+/**
  * The rolls a phase's end calls for on a flawed cooling system, by the rule of
  * a player's battle. Only a 'Mech with the quirk draws dice. The runner asks
  * after movement, weapon fire and physical attacks, not after heat
@@ -147,5 +182,44 @@ export function checkRunnerCooling(
     checkFlawedCooling(log, () => roll2d6(d6Roller)).events.slice(
       log.events.length,
     ),
+  );
+}
+
+/** The rolls to stay conscious the end of a phase calls for, as in a player's battle. */
+export function rollRunnerConsciousness(
+  state: IGameState,
+  context: IRunnerFallContext,
+  d6Roller: D6Roller,
+): IGameState {
+  return applyRunnerCombatLog(state, context, Object.keys(state.units), (log) =>
+    rollOwedConsciousness(log, d6Roller).events.slice(log.events.length),
+  );
+}
+
+/**
+ * The rolls a phase's end calls for on the lights its hits reached, by the rule
+ * of a player's battle. `since` is where the hits not yet rolled for start.
+ */
+export function checkRunnerSearchlights(
+  state: IGameState,
+  context: IRunnerFallContext,
+  d6Roller: D6Roller,
+  since: number,
+): IGameState {
+  return applyRunnerCombatLog(state, context, Object.keys(state.units), (log) =>
+    checkSearchlights(log, () => roll2d6(d6Roller), since).events.slice(
+      log.events.length,
+    ),
+  );
+}
+
+/** The end of movement: active probes look for hidden mines, as in a player's battle. */
+export function searchRunnerMines(
+  state: IGameState,
+  context: IRunnerFallContext,
+  d6Roller: D6Roller,
+): IGameState {
+  return applyRunnerCombatLog(state, context, Object.keys(state.units), (log) =>
+    searchForMines(log, d6Roller).events.slice(log.events.length),
   );
 }

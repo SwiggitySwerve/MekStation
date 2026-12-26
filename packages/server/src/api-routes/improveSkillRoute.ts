@@ -1,17 +1,16 @@
 /**
  * The body of the two skill upgrade routes. The service owns the price and
  * takes the experience; `campaign` in the request asks for the price of a
- * campaign the pilot serves in instead of the general one.
+ * campaign the pilot serves in instead of the general one. A step that costs
+ * C-bills is no matter for this route: the save that pays for it takes the
+ * experience (`trainSavedPilots`).
  */
 
 import type { NextApiHandler } from 'next';
 
 import { z } from 'zod';
 
-import {
-  skillTrainingPrice,
-  skillTrainingRefusal,
-} from '@/lib/campaign/progression/skillTrainingCost';
+import { skillTrainingPrice } from '@/lib/campaign/progression/skillTrainingCost';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotService } from '@/services/pilots';
 
@@ -27,7 +26,6 @@ const requestSchema = z.object({
       xpCostMultiplier: z.number().nonnegative().finite().optional(),
       trainingCostsMoney: z.boolean().optional(),
       trainingCostMultiplier: z.number().nonnegative().finite().optional(),
-      funds: z.number().finite().optional(),
       traits: z
         .object({
           slowLearner: z.boolean().optional(),
@@ -66,19 +64,12 @@ export function improveSkillRoute(
     const service = getPilotService();
     const pilot = service.getPilot(id);
     if (!pilot) return refuse(404, `Pilot ${id} not found`);
-    // The campaign's money is held by the caller, which records this charge
-    // once the experience is taken.
-    const trainingCost = skillTrainingPrice(
-      skill,
-      pilot.skills[skill],
-      terms ?? {},
-    );
+    if (skillTrainingPrice(skill, pilot.skills[skill], terms ?? {}) > 0)
+      return refuse(400, 'This training costs C-bills. Pay for it first.');
     const { cost } =
       skill === 'gunnery'
         ? service.canImproveGunnery(pilot, terms)
         : service.canImprovePiloting(pilot, terms);
-    const shortOfFunds = skillTrainingRefusal(trainingCost, terms?.funds ?? 0);
-    if (shortOfFunds) return refuse(400, shortOfFunds);
     const result =
       skill === 'gunnery'
         ? service.improveGunnery(id, terms)
@@ -90,8 +81,8 @@ export function improveSkillRoute(
       success: true,
       [`new${name}`]: updated?.skills[skill],
       xpSpent: cost ?? 0,
-      ...(trainingCost > 0 && { trainingCost }),
       xpRemaining: updated?.career?.xp ?? 0,
+      pilot: updated ?? undefined,
     });
   };
 }

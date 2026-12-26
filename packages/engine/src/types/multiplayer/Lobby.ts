@@ -1,7 +1,7 @@
 /**
  * Multiplayer Lobby Primitives
  *
- * Wave 3b of Phase 4. Defines the seat-slot data model the server uses to
+ * Defines the seat-slot data model the server uses to
  * track which players (or AI bots) occupy which side/seat in a 2-8 player
  * match. The lobby state machine in
  * `packages/play/src/lib/multiplayer/server/lobby/lobbyStateMachine.ts` operates on
@@ -22,14 +22,9 @@ import { z } from 'zod';
 
 import { PlayerRefSchema, type IPlayerRef } from './Player';
 
-// =============================================================================
-// TeamLayout
-// =============================================================================
-
 /**
- * The complete enumeration of supported team layouts. Wave 3b ships every
- * planned variant; future expansion (e.g., `5v5`) would add a
- * literal here AND a matching entry in `LAYOUT_SPECS` below.
+ * The complete enumeration of supported team layouts. A new one (e.g.,
+ * `5v5`) needs a literal here AND a matching entry in `LAYOUT_SPECS` below.
  */
 export type TeamLayout =
   | '1v1'
@@ -59,19 +54,17 @@ export const TeamLayoutSchema = z.enum([
 ]);
 
 /**
- * The layouts a host can choose. A battle has two sides, so the free-for-all
- * ones are only read, for matches stored before they left the form.
+ * The layouts a host can choose. The larger free-for-all ones are only read,
+ * for matches stored before they left the form.
  */
 export const HOSTED_LAYOUTS = [
   '1v1',
   '2v2',
   '3v3',
   '4v4',
+  'ffa-3',
+  'ffa-4',
 ] as const satisfies readonly TeamLayout[];
-
-// =============================================================================
-// Side names
-// =============================================================================
 
 /**
  * NATO phonetic alphabet, first 8 entries — covers FFA-8 (max layout).
@@ -88,10 +81,6 @@ export const SIDE_NAMES: readonly string[] = [
   'Golf',
   'Hotel',
 ];
-
-// =============================================================================
-// Layout spec table
-// =============================================================================
 
 /**
  * Pure declarative table of layout -> {sides, seatsPerSide}. Centralised
@@ -115,6 +104,11 @@ const LAYOUT_SPECS: Readonly<
   'ffa-8': { sides: 8, seatsPerSide: 1 },
 };
 
+/** Whether the layout sets one side against one other. */
+export function hasTwoSides(layout: TeamLayout): boolean {
+  return seatLayoutSpec(layout).sides.length === 2;
+}
+
 /**
  * Resolve a layout to its side roster + per-side seat count. Throws on
  * unknown layouts — callers should rely on the `TeamLayoutSchema` to
@@ -134,17 +128,12 @@ export function seatLayoutSpec(layout: TeamLayout): {
   };
 }
 
-// =============================================================================
-// IMatchSeat
-// =============================================================================
-
 /**
  * The discriminant for a seat's role in a match.
  *
  *   - `human`     — a player-controlled seat that owns game units.
  *   - `ai`        — a bot-controlled seat that owns game units.
- *   - `spectator` — a non-playing observer seat (added by
- *     `add-matchmaking-and-spectator`, M3). A spectator owns no game
+ *   - `spectator` — a non-playing observer seat. A spectator owns no game
  *     units, is excluded from side assignment, never blocks the
  *     readiness gate, and does not count toward a layout's
  *     player-seat budget. It is occupied by an authenticated player id
@@ -188,10 +177,6 @@ export const MatchSeatSchema = z.object({
   aiProfile: z.string().min(1).optional(),
 });
 
-// =============================================================================
-// Spectator seats
-// =============================================================================
-
 /**
  * Sentinel `side` value for a `kind: 'spectator'` seat. Never collides
  * with the NATO-phonetic `SIDE_NAMES` so any consumer that switches on
@@ -221,19 +206,6 @@ export function isPlayingSeat(seat: Pick<IMatchSeat, 'kind'>): boolean {
 }
 
 /**
- * Count the playing (`human` + `ai`) seats in a seat array — the
- * layout's player-seat budget. Spectator seats are excluded, so a
- * `1v1` match with any number of spectators still reports `2`.
- */
-export function playingSeatCount(seats: readonly IMatchSeat[]): number {
-  return seats.reduce((n, seat) => (isPlayingSeat(seat) ? n + 1 : n), 0);
-}
-
-// =============================================================================
-// slotId helpers
-// =============================================================================
-
-/**
  * Build the canonical `slotId` for a `(side, seatNumber)` pair. Side is
  * lowercased so the wire format is stable regardless of how the side
  * name was capitalised at construction time.
@@ -241,10 +213,6 @@ export function playingSeatCount(seats: readonly IMatchSeat[]): number {
 export function buildSlotId(side: string, seatNumber: number): string {
   return `${side.toLowerCase()}-${seatNumber}`;
 }
-
-// =============================================================================
-// defaultSeats
-// =============================================================================
 
 /**
  * Build the initial empty seat array for a layout. All seats start as
@@ -295,13 +263,4 @@ export function defaultSeatsWithSpectatorHost(
   layout: TeamLayout,
 ): IMatchSeat[] {
   return [...defaultSeats(layout), emptySpectatorSeat(1)];
-}
-
-/**
- * Compute the total seat count for a layout. Used by the `MATCH_FULL`
- * gate when a sixth player tries to join a `2v2` and similar checks.
- */
-export function totalSeatCount(layout: TeamLayout): number {
-  const { sides, seatsPerSide } = seatLayoutSpec(layout);
-  return sides.length * seatsPerSide;
 }

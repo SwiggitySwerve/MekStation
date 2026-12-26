@@ -90,7 +90,6 @@ import { pairedTwinPlates } from './twinPlates';
 import { pairedVerticalArms } from './verticalArm';
 import { pairedVictor } from './victorArmFit';
 import { pairedVictorGauss } from './victorGauss';
-import { VINDICATOR } from './vindicatorCuts';
 import { pairedWristMachineGuns } from './wristMachineGuns';
 import { pairedWristOptics } from './wristOptics';
 import { pairedWristRacks } from './wristRacks';
@@ -98,7 +97,6 @@ import { pairedWristRacks } from './wristRacks';
 type Status = ReturnType<typeof rosterStatus>;
 
 interface IPrintInput {
-  readonly asset?: { readonly id: string };
   readonly stockId?: string;
   readonly studio: IStripResult['surfaces'];
   readonly board: IStripResult['surfaces'];
@@ -120,7 +118,6 @@ export interface IPairedPrint {
  * and nested assemblies can also supply a shared axis or an entire cut plan.
  * Keep those measurements tied to the surfaces from which they came. */
 function stripPrint({
-  asset,
   stockId,
   studio,
   board,
@@ -130,8 +127,7 @@ function stripPrint({
   status,
 }: IPrintInput) {
   const strip = (surfaces: IStripResult['surfaces']): IStripResult =>
-    // This body is built bare. Its gun housing resembles a barrel.
-    asset?.id === VINDICATOR || (identified && status.unarmed)
+    identified && status.unarmed
       ? { surfaces, removals: [], warnings: [] }
       : stripGalleryWeapons(surfaces, geometry, roster.loadout);
   const split = identified

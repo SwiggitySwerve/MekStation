@@ -134,22 +134,6 @@ describe.each(['memory', 'durable'])(
       expect(stored.every((event) => event.gameId === MATCH_ID)).toBe(true);
     });
 
-    it('supplies the host match id to an unbound opening that omits it', async () => {
-      await store.createMatch(hostedMeta());
-      const bootstrap = await buildMatchHostBootstrapFromMeta(hostedMeta());
-      const host = ServerMatchHost.create(
-        MATCH_ID,
-        store,
-        withoutMatchId(bootstrap),
-      );
-      hosts.push(host);
-      await host.whenOpeningSaved();
-
-      expect(host.getSessionForTests().id).toBe(MATCH_ID);
-      const stored = await store.getEvents(MATCH_ID, 0);
-      expect(stored.every((event) => event.gameId === MATCH_ID)).toBe(true);
-    });
-
     it.each([
       ['another match', 'phase5-other-match'],
       ['an empty id', ''],

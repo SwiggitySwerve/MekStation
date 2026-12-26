@@ -44,7 +44,7 @@ test.each(variants)(
       const pure = projectMechValidation(store.getState(), {
         totalStructuralWeight: result.current.weight.structuralWeight,
         equipmentRegistryReady: ready,
-        equipmentCatalog: getEquipmentLookupService().getAllEquipment(),
+        equipmentCatalog: getEquipmentLookupService().getDesignEquipment(),
       });
       expect(pure).toStrictEqual(result.current.input);
       expect(pure.armorType).toBe(state.armorType);

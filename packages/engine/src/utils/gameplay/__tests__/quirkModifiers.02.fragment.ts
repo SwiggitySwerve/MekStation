@@ -1,15 +1,11 @@
-import { RangeBracket, MovementType, PSRTrigger } from '@/types/gameplay';
-import { IAttackerState, ITargetState } from '@/types/gameplay';
+import { MovementType } from '@/types/gameplay';
+import { parseMtfWeaponQuirkLines } from '@/utils/serialization/weaponQuirkParsing';
 
 import {
   UNIT_QUIRK_IDS,
   WEAPON_QUIRK_IDS,
-  calculateTargetingQuirkModifier,
-  hasLowProfile,
-  calculatePilotingQuirkPSRModifier,
   getBattleFistPunchToHitModifier,
   hasNoArms,
-  isLowArmsRestricted,
   calculateInitiativeQuirkModifier,
   calculateSensorGhostsModifier,
   calculateMultiTracModifier,
@@ -20,16 +16,7 @@ import {
   calculateStableWeaponModifier,
   getWeaponCoolingHeatModifier,
   getWeaponQuirks,
-  parseWeaponQuirksFromMTF,
-  parseWeaponQuirksFromBLK,
-  calculateAttackerQuirkModifiers,
-  getQuirkCatalogSize,
-  getQuirksForPipeline,
-  getQuirksByCategory,
-  hasQuirk,
-  QUIRK_CATALOG,
 } from '../quirkModifiers';
-import { calculateToHit } from '../toHit';
 
 // =============================================================================
 // Targeting Quirks (Task 12.3)
@@ -72,16 +59,6 @@ describe('Physical Quirks', () => {
   it('No Arms: prevents punching', () => {
     expect(hasNoArms([UNIT_QUIRK_IDS.NO_ARMS])).toBe(true);
     expect(hasNoArms([])).toBe(false);
-  });
-
-  it('Low Arms: stays no-op until a source-backed combat resolver exists', () => {
-    expect(isLowArmsRestricted([UNIT_QUIRK_IDS.LOW_ARMS], 1)).toBe(false);
-    expect(isLowArmsRestricted([UNIT_QUIRK_IDS.LOW_ARMS], 0)).toBe(false);
-    expect(isLowArmsRestricted([UNIT_QUIRK_IDS.LOW_ARMS], -1)).toBe(false);
-  });
-
-  it('Low Arms: no restriction without quirk', () => {
-    expect(isLowArmsRestricted([], 1)).toBe(false);
   });
 });
 
@@ -316,7 +293,7 @@ describe('Weapon Quirk Parsing — MTF', () => {
       'weapon_quirk:inaccurate:PPC:RT',
       'quirk:command_mech',
     ];
-    const result = parseWeaponQuirksFromMTF(lines);
+    const result = parseMtfWeaponQuirkLines(lines);
     expect(result['Medium Laser']).toEqual(['accurate']);
     expect(result['PPC']).toEqual(['inaccurate']);
   });
@@ -326,19 +303,19 @@ describe('Weapon Quirk Parsing — MTF', () => {
       'weapon_quirk:accurate:Large Laser:RA',
       'weapon_quirk:stable_weapon:Large Laser:RA',
     ];
-    const result = parseWeaponQuirksFromMTF(lines);
+    const result = parseMtfWeaponQuirkLines(lines);
     expect(result['Large Laser']).toEqual(['accurate', 'stable_weapon']);
   });
 
   it('skips malformed lines', () => {
     const lines = ['weapon_quirk:', 'weapon_quirk:accurate', 'not_a_quirk'];
-    const result = parseWeaponQuirksFromMTF(lines);
+    const result = parseMtfWeaponQuirkLines(lines);
     expect(Object.keys(result)).toHaveLength(0);
   });
 
   it('returns empty object for no weapon quirks', () => {
     const lines = ['quirk:command_mech'];
-    const result = parseWeaponQuirksFromMTF(lines);
+    const result = parseMtfWeaponQuirkLines(lines);
     expect(Object.keys(result)).toHaveLength(0);
   });
 });

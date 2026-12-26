@@ -80,29 +80,20 @@ function saveCampaignNaming(pilotId: string): void {
     );
 }
 
+function setCount(
+  pilotId: string,
+  column: 'missions_completed' | 'total_kills',
+): void {
+  getSQLiteService()
+    .getDatabase()
+    .prepare(`UPDATE pilots SET ${column} = 1 WHERE id = ?`)
+    .run(pilotId);
+}
+
 /** Ways a pilot stops being a new pilot. */
 const PAST_CREATION: readonly (readonly [string, (id: string) => unknown])[] = [
-  [
-    'flew a mission',
-    (id) =>
-      getPilotRepository().recordMission(id, {
-        gameId: 'game-1',
-        missionName: 'Raid',
-        outcome: 'victory',
-        xpEarned: 0,
-        kills: 0,
-      }),
-  ],
-  [
-    'scored a kill',
-    (id) =>
-      getPilotRepository().recordKill(id, {
-        targetId: 'unit-1',
-        targetName: 'Locust',
-        weaponUsed: 'Medium Laser',
-        gameId: 'game-1',
-      }),
-  ],
+  ['flew a mission', (id) => setCount(id, 'missions_completed')],
+  ['scored a kill', (id) => setCount(id, 'total_kills')],
   [
     'has a campaign battle on record',
     (id) =>
@@ -216,17 +207,17 @@ describe('abilities no battle can run yet', () => {
     const id = await createThroughWizardRoute();
     getPilotRepository().addXp(id, 100);
 
-    const answer = await call('POST', id, { spaId: 'golden_goose' });
+    const answer = await call('POST', id, { spaId: 'hvy_lifter' });
 
     expect(answer.status).toBe(400);
     expect(answer.error).toBe(
-      'Golden Goose cannot be taken yet: the game has no bombing.',
+      'Heavy Lifter cannot be taken yet: the game has no lifting or carrying of objects.',
     );
     expect(stored(id)).toEqual({ xp: 100, abilities: [] });
   });
 
   it.each([
-    ['golden_goose', /no bombing/],
+    ['hvy_lifter', /no lifting/],
     ['marksman', /removed from the game/],
   ])('refuses a new pilot created with %s', async (abilityId, reason) => {
     const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
@@ -248,28 +239,12 @@ describe('abilities no battle can run yet', () => {
     expect(getPilotRepository().list()).toEqual([]);
   });
 
-  it('no longer sells through the old abilityId body', async () => {
-    const id = await createThroughWizardRoute();
-    getPilotRepository().addXp(id, 100);
-
-    const answer = await call('POST', id, { abilityId: 'marksman' });
-
-    expect(answer.status).toBe(400);
-    expect(stored(id)).toEqual({ xp: 100, abilities: [] });
-  });
-
   it('lets an owner keep and remove one during creation', async () => {
     const id = await createThroughWizardRoute();
-    getPilotRepository().addAbility(
-      id,
-      'golden_goose',
-      undefined,
-      undefined,
-      20,
-    );
-    expect(stored(id).abilities).toEqual(['golden_goose']);
+    getPilotRepository().addAbility(id, 'hvy_lifter', undefined, undefined, 20);
+    expect(stored(id).abilities).toEqual(['hvy_lifter']);
 
-    expect((await call('DELETE', id, { spaId: 'golden_goose' })).status).toBe(
+    expect((await call('DELETE', id, { spaId: 'hvy_lifter' })).status).toBe(
       200,
     );
     expect(stored(id)).toEqual({ xp: 20, abilities: [] });

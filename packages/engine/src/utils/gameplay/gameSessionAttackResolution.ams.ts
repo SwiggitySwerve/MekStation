@@ -7,14 +7,12 @@ import {
   type IGameSession,
   type ISelectedAMSWeaponMountData,
 } from '@/types/gameplay';
+import { usableBins } from '@/utils/gameplay/ammoTracking/usableBins';
 import { entryAt, itemAt } from '@/utils/indexed';
-
-import type { ILiveWeaponCandidate } from './attackLegality';
 
 import { consumeAmmo, isEnergyWeapon } from './ammoTracking';
 import {
   checkReactiveAMSDefenderEligibility,
-  checkReactiveAMSMountLegality,
   countPriorAMSUsesThisTurn,
   getEligibleReactiveAMSMounts,
   hasAlreadyInterceptedIncomingAttack,
@@ -22,7 +20,6 @@ import {
   hasAMSRemainingShotBudget,
   isAMSMount,
   resolveAMSAmmoWeaponType,
-  usableAMSAmmoState,
   type IReactiveAMSMountCandidate,
 } from './amsEligibility';
 import {
@@ -31,6 +28,10 @@ import {
   isSingleMissileWeapon,
   type IIncomingMissileHit,
 } from './amsEligibilityAssignment';
+import {
+  getLiveWeaponLegality,
+  type ILiveWeaponCandidate,
+} from './attackLegality';
 import {
   getDeclaredAttackLifecycle,
   isExplicitIndirectWeapon,
@@ -59,7 +60,7 @@ import { hasGunneryAptitude, rollSkillCheck } from './naturalAptitude';
 import { sessionCombatState } from './unitRosterTypes';
 import { weaponAttackGeometry } from './weaponAttackDistance';
 import { weaponMountCoversTargetArc } from './weaponMountArcs';
-import { incomingArcOnMount } from './weaponMountFiringArc';
+import { incomingArcOnMount, mountAsHeld } from './weaponMountFiringArc';
 import { weaponTypeFromMountId, weaponTypeText } from './weaponTypeText';
 
 function canSelectedAMSIntercept(input: {
@@ -94,7 +95,7 @@ function canSelectedAMSIntercept(input: {
   }
 
   if (
-    !checkReactiveAMSMountLegality(
+    !getLiveWeaponLegality(
       { weaponId: mount.weaponId, weaponName: mount.weaponName },
       targetState,
       { roster: input.targetRoster },
@@ -134,7 +135,11 @@ function canSelectedAMSIntercept(input: {
 
   if (
     !weaponMountCoversTargetArc(
-      mount,
+      mountAsHeld(
+        targetState.armsFlipped,
+        targetState.weaponLocationById?.[mount.weaponId],
+        mount,
+      ),
       incomingArcOnMount(
         targetState,
         mount,
@@ -146,7 +151,7 @@ function canSelectedAMSIntercept(input: {
     return { eligible: false };
   }
 
-  const usableAmmo = usableAMSAmmoState(targetState.ammoState, targetState);
+  const usableAmmo = usableBins(targetState.ammoState, targetState);
   if (
     !hasAMSAmmoAvailable(
       mount.weaponId,
@@ -284,7 +289,7 @@ export function assignPhaseAMS(
             resolveAMSAmmoWeaponType(
               id,
               name,
-              usableAMSAmmoState(target.ammoState, target),
+              usableBins(target.ammoState, target),
             ),
           mountingArc: mount.mountingArc,
           mountingArcs: mount.mountingArcs,
@@ -312,10 +317,6 @@ export function assignPhaseAMS(
   );
 }
 
-function diceRollToArray(roll: ReturnType<DiceRoller>): readonly number[] {
-  return [...roll.dice];
-}
-
 export function resolveSelectedAMSCluster(input: {
   readonly clusterModifier?: number;
   readonly streakLockBroken?: boolean;
@@ -324,6 +325,8 @@ export function resolveSelectedAMSCluster(input: {
   readonly weaponId: string;
   readonly weaponName: string;
   readonly damage: number;
+  /** The damage is an attack value of the air, not that of a rack. */
+  readonly attackValue?: boolean;
   /** Hexes to the target, for an Extended LRM's minimum range. */
   readonly range?: number;
   readonly attackerId: string;
@@ -390,6 +393,16 @@ export function resolveSelectedAMSCluster(input: {
       projectilesRemaining: roll <= 3 ? 0 : 1,
       roll: [roll],
     };
+  } else if (input.attackValue) {
+    // A point of damage for each pip (MissileWeaponHandler.java:923-931).
+    const roll = d6RollerFromDice(input.diceRoller)();
+    rackSize = Math.max(1, input.damage);
+    shot = {
+      resolution: 'attack-value',
+      incomingProjectiles: input.damage,
+      projectilesRemaining: Math.max(0, input.damage - roll),
+      roll: [roll],
+    };
   } else {
     const rack = missileRackSize(input.weaponId, input.weaponName, input.range);
     if (rack === undefined) return undefined;
@@ -402,9 +415,7 @@ export function resolveSelectedAMSCluster(input: {
       isStreakLauncher(input.weaponId, input.weaponName);
     const clusterDice: number[] = [];
     const parts = rollClusterParts(rackSize, () => {
-      const dice = streakClusterRoll
-        ? [11]
-        : diceRollToArray(input.diceRoller());
+      const dice = streakClusterRoll ? [11] : input.diceRoller().dice;
       clusterDice.push(...dice);
       return dice.reduce((sum, die) => sum + die, 0);
     });

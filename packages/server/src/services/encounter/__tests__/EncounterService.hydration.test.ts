@@ -22,12 +22,13 @@ import {
   type IEncounter,
   TerrainPreset,
 } from '@/types/encounter';
-import { type IForce, ForceType, ForceStatus } from '@/types/force';
+import {
+  type IForce,
+  ForcePosition,
+  ForceStatus,
+  ForceType,
+} from '@/types/force';
 import { logger } from '@/utils/logger';
-
-// =============================================================================
-// Mocks — must be hoisted before importing the service
-// =============================================================================
 
 const mockEncounters = new Map<string, IEncounter>();
 const mockForces = new Map<string, IForce>();
@@ -35,6 +36,7 @@ const mockForces = new Map<string, IForce>();
 jest.mock('@/services/forces/ForceRepository', () => ({
   getForceRepository: () => ({
     getForceById: (id: string) => mockForces.get(id) ?? null,
+    getForcesByIds: () => mockForces,
     getAllForces: () => Array.from(mockForces.values()),
   }),
 }));
@@ -43,8 +45,6 @@ jest.mock('@/services/encounter/EncounterRepository', () => ({
   getEncounterRepository: () => ({
     getEncounterById: (id: string) => mockEncounters.get(id) ?? null,
     getAllEncounters: () => Array.from(mockEncounters.values()),
-    getEncountersByStatus: (status: EncounterStatus) =>
-      Array.from(mockEncounters.values()).filter((e) => e.status === status),
     initialize: jest.fn(),
   }),
   EncounterRepository: class {},
@@ -59,10 +59,7 @@ import {
   getEncounterService,
   resetEncounterService,
 } from '@/services/encounter/EncounterService';
-
-// =============================================================================
-// Fixtures
-// =============================================================================
+import { calculateStats } from '@/services/forces/ForceRepository.helpers';
 
 function makeEncounter(overrides: Partial<IEncounter> = {}): IEncounter {
   return {
@@ -108,10 +105,6 @@ function makeForce(id: string, name: string): IForce {
   };
 }
 
-// =============================================================================
-// Suite
-// =============================================================================
-
 describe('EncounterService.hydrateEncounter — orphaned reference repair', () => {
   let warnSpy: jest.SpyInstance;
 
@@ -150,6 +143,45 @@ describe('EncounterService.hydrateEncounter — orphaned reference repair', () =
       unitCount: 4,
     });
     expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  // The enemy's size is worked out from these two numbers.
+  it('counts a unit that starts aboard another in Battle Value and size', () => {
+    const values = { platoon: 80, carrier: 250, mek: 1500 };
+    const assignments = Object.keys(values).map((unitId, index) => ({
+      id: `slot-${unitId}`,
+      pilotId: null,
+      unitId,
+      position: ForcePosition.Member,
+      slot: index + 1,
+    }));
+    mockForces.set('force-good', {
+      ...makeForce('force-good', 'Alpha Lance'),
+      assignments,
+      stats: calculateStats(assignments, {}, (unitId) => ({
+        bv: values[unitId as keyof typeof values],
+        tonnage: 10,
+      })),
+    });
+    const encounter = makeEncounter({
+      id: 'enc-aboard',
+      playerForce: {
+        forceId: 'force-good',
+        forceName: '',
+        totalBV: 0,
+        unitCount: 0,
+      },
+    });
+    const { mapConfig } = encounter;
+    for (const aboard of [undefined, { 'slot-platoon': 'slot-carrier' }]) {
+      mockEncounters.set('enc-aboard', {
+        ...encounter,
+        mapConfig: { ...mapConfig, ...(aboard && { aboard }) },
+      });
+      const read = getEncounterService().getEncounter('enc-aboard');
+      expect(read?.mapConfig.aboard).toEqual(aboard);
+      expect(read?.playerForce).toMatchObject({ totalBV: 1830, unitCount: 3 });
+    }
   });
 
   it('replaces an orphaned playerForce with null and warns once', () => {

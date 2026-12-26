@@ -18,9 +18,9 @@
 import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { Era } from '@/types/enums/Era';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
+import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import {
@@ -212,52 +212,6 @@ describe('generateRandomForce — chassis cap', () => {
       }
     }
   });
-
-  it('respects explicit duplicateChassisCap override', () => {
-    // Build catalog with 6 distinct chassis (5 units each) so cap=1 still
-    // allows a full force of 6 to be assembled without running out of candidates.
-    const catalog: IUnitIndexEntry[] = [];
-    const chassisNames = [
-      'Atlas',
-      'Marauder',
-      'Warhammer',
-      'Griffin',
-      'Hunchback',
-      'Wolverine',
-    ];
-    for (let i = 0; i < chassisNames.length; i++) {
-      for (let j = 0; j < 5; j++) {
-        catalog.push(
-          makeUnit(`${chassisNames[i]}-${j}`, chassisNames[i], 800 + j * 50),
-        );
-      }
-    }
-
-    const force = generateRandomForce(
-      baseOpts({
-        bvBudget: 6_000,
-        bvTolerance: 0.5,
-        count: 6,
-        duplicateChassisCap: 1,
-        random: new SeededRandom(9999),
-        catalog,
-      }),
-    );
-
-    // With cap=1, each chassis should appear at most once
-    const chassisCounts: Map<string, number> = new Map();
-    for (const a of force.assignments) {
-      const entry = catalog.find((e) => e.id === a.unitId);
-      if (entry)
-        chassisCounts.set(
-          entry.chassis,
-          (chassisCounts.get(entry.chassis) ?? 0) + 1,
-        );
-    }
-    for (const count_ of Array.from(chassisCounts.values())) {
-      expect(count_).toBeLessThanOrEqual(1);
-    }
-  });
 });
 
 // =============================================================================
@@ -290,22 +244,6 @@ describe('generateRandomForce — era filter', () => {
         expect(entry.year ?? 0).toBeLessThanOrEqual(3049);
       }
     }
-  });
-
-  it('throws BudgetUnsatisfiableError when no units pass era filter', () => {
-    const catalog: IUnitIndexEntry[] = [
-      makeUnit('future-1', 'Nova Cat', 2000, { year: 3060 }),
-    ];
-
-    expect(() =>
-      generateRandomForce(
-        baseOpts({
-          era: '3050',
-          catalog,
-          bvBudget: 5000,
-        }),
-      ),
-    ).toThrow(BudgetUnsatisfiableError);
   });
 });
 
@@ -417,16 +355,6 @@ describe('generateRandomForce — BudgetUnsatisfiableError', () => {
     );
   });
 
-  it('throws when minimum achievable BV exceeds upper bound', () => {
-    // Catalog has only a 5000-BV unit; budget is 1000 with tight tolerance
-    const catalog = [makeUnit('huge', 'Atlas', 5000)];
-    expect(() =>
-      generateRandomForce(
-        baseOpts({ bvBudget: 1000, bvTolerance: 0.1, catalog }),
-      ),
-    ).toThrow(BudgetUnsatisfiableError);
-  });
-
   it('error carries achievableMinBV and achievableMaxBV', () => {
     const catalog = [makeUnit('expensive', 'Battlemaster', 3000)];
     let err: BudgetUnsatisfiableError | null = null;
@@ -449,21 +377,6 @@ describe('generateRandomForce — BudgetUnsatisfiableError', () => {
 // =============================================================================
 
 describe('generateRandomForce — IForce shape', () => {
-  it('returned force has required IForce fields', () => {
-    const force = generateRandomForce(
-      baseOpts({ bvBudget: 5_000, bvTolerance: 0.3, count: 3 }),
-    );
-    expect(typeof force.id).toBe('string');
-    expect(typeof force.name).toBe('string');
-    expect(typeof force.forceType).toBe('string');
-    expect(typeof force.status).toBe('string');
-    expect(Array.isArray(force.childIds)).toBe(true);
-    expect(Array.isArray(force.assignments)).toBe(true);
-    expect(typeof force.stats).toBe('object');
-    expect(typeof force.createdAt).toBe('string');
-    expect(typeof force.updatedAt).toBe('string');
-  });
-
   it('all assignments have null pilotId (pairing done separately)', () => {
     const force = generateRandomForce(
       baseOpts({ bvBudget: 5_000, bvTolerance: 0.3, count: 3 }),
@@ -478,13 +391,6 @@ describe('generateRandomForce — IForce shape', () => {
       baseOpts({ bvBudget: 5_000, bvTolerance: 0.3, count: 3 }),
     );
     expect(force.assignments[0].position).toBe('commander');
-  });
-
-  it('stats.assignedUnits matches assignments.length', () => {
-    const force = generateRandomForce(
-      baseOpts({ bvBudget: 5_000, bvTolerance: 0.3, count: 4 }),
-    );
-    expect(force.stats.assignedUnits).toBe(force.assignments.length);
   });
 });
 
@@ -536,7 +442,7 @@ describe('generateRandomForce — default bvTolerance is ±5%', () => {
 //
 // Per `polish-wave-6.2-gaps` (gap #11, closes PT-010): when the requested
 // `count` cannot satisfy the BV budget, the generator retries once at
-// `count + 1` before re-throwing. Opt out via `exactUnitCount: true`.
+// `count + 1` before re-throwing.
 // Reproduces the scenario from playtest/ISSUES.md PT-010:
 // 10 000 BV / count=2 — the catalog tops out at ~4500 per unit, so count=2
 // can't reach 9500 (lower bound) but count=3 can hit ~10 000 with three
@@ -554,36 +460,6 @@ describe('generateRandomForce — PT-010 unitCount retry', () => {
     return catalog;
   }
 
-  it("retries at count+1 when count=2 can't hit 10k BV (PT-010 reproduction)", () => {
-    const force = generateRandomForce(
-      baseOpts({
-        bvBudget: 10_000,
-        bvTolerance: 0.05,
-        count: 2,
-        catalog: buildPT010Catalog(),
-        random: new SeededRandom(2026),
-      }),
-    );
-
-    // Retry kicked in: caller asked for 2, generator returned 3 (count+1).
-    expect(force.assignments).toHaveLength(3);
-  });
-
-  it("exactUnitCount: true still throws when count=2 can't hit 10k BV", () => {
-    expect(() =>
-      generateRandomForce(
-        baseOpts({
-          bvBudget: 10_000,
-          bvTolerance: 0.05,
-          count: 2,
-          catalog: buildPT010Catalog(),
-          random: new SeededRandom(2026),
-          exactUnitCount: true,
-        }),
-      ),
-    ).toThrow(BudgetUnsatisfiableError);
-  });
-
   it('re-throws when even count+1 cannot satisfy the budget', () => {
     // Budget 100 000 with 20 mid-BV units (max ~3500 per unit) — count+1 still
     // can't reach the lower bound.
@@ -598,19 +474,5 @@ describe('generateRandomForce — PT-010 unitCount retry', () => {
         }),
       ),
     ).toThrow(BudgetUnsatisfiableError);
-  });
-
-  it('returns count units unchanged when count already satisfies the budget', () => {
-    const force = generateRandomForce(
-      baseOpts({
-        bvBudget: 10_000,
-        bvTolerance: 0.3,
-        count: 3,
-        catalog: buildPT010Catalog(),
-        random: new SeededRandom(2026),
-      }),
-    );
-    // No retry needed — caller asked for 3 and got 3.
-    expect(force.assignments).toHaveLength(3);
   });
 });

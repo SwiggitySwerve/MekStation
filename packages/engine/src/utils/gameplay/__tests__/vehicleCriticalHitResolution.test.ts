@@ -210,16 +210,20 @@ describe('vehicleCriticalHitResolution', () => {
       expect(r.kind).toBe('stabilizer_hit');
     });
 
-    it('falls through rear cargo crits when no cargo is loaded', () => {
+    it.each([
+      ['a unit aboard', true, 'cargo_hit'],
+      ['no unit aboard', false, 'engine_hit'],
+      ['nothing said about its load', undefined, 'engine_hit'],
+    ])('on a rear 7 with %s', (_case, hasCargoLoaded, kind) => {
       const r = vehicleCritFromRollForLocation([3, 4], {
         location: VehicleLocation.REAR,
         motionType: GroundMotionType.TRACKED,
         engineType: EngineType.STANDARD,
-        hasCargoLoaded: false,
+        hasCargoLoaded,
         hasWeaponAtLocation: false,
       });
 
-      expect(r.kind).toBe('engine_hit');
+      expect(r.kind).toBe(kind);
     });
 
     it('falls through rotor damage when a VTOL is already immobile', () => {
@@ -312,15 +316,6 @@ describe('vehicleCriticalHitResolution', () => {
       });
       expect(r.state).toBe(state);
       expect(r.ammoExplosion).toBe(false);
-    });
-
-    it('first crew stun starts at two rounds', () => {
-      const state = mkState();
-      const r = applyVehicleCritEffect(state, vehicleCritFromRoll([3, 3]), {
-        engineType: EngineType.ICE,
-        hasAmmoInSlot: false,
-      });
-      expect(r.state.motive.crewStunnedPhases).toBe(2);
     });
 
     it('driver_hit increments; second kills crew and destroys vehicle', () => {

@@ -1,5 +1,4 @@
 import { act, renderHook } from '@testing-library/react';
-import { writeFileSync } from 'node:fs';
 import { createElement, type ReactNode } from 'react';
 
 import { validateUnit } from '@/services/validation/UnitValidationOrchestrator';
@@ -8,7 +7,6 @@ import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { Era, RulesLevel, TechBase } from '@/types/enums';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
-import { UnitCategory } from '@/types/validation/UnitValidationInterfaces';
 import {
   createDefaultUnitState,
   type UnitState,
@@ -30,7 +28,6 @@ jest.mock('@/services/validation/UnitValidationOrchestrator', () => {
   return { ...actual, validateUnit: jest.fn(actual.validateUnit) };
 });
 
-const receipts: unknown[] = [];
 const initial = createDefaultUnitState({
   id: 'cv1',
   name: 'CV1 Control',
@@ -52,13 +49,6 @@ function setup(patch: Partial<UnitState> = {}) {
 beforeEach(() => {
   mockReady = false;
   jest.mocked(validateUnit).mockClear();
-});
-afterAll(() => {
-  if (process.env.CV1_UI_RECEIPT)
-    writeFileSync(
-      process.env.CV1_UI_RECEIPT,
-      JSON.stringify(receipts, null, 2),
-    );
 });
 
 test.each([
@@ -110,10 +100,6 @@ test.each([
       skipRules: undefined,
       maxErrors: undefined,
       categories: undefined,
-      unitCategories: undefined,
-      strictMode: true,
-      includeWarnings: true,
-      includeInfos: true,
     });
     if (name === 'metadata defaults') expect(input.era).toBe(Era.DARK_AGE);
     if (name === 'optional metadata')
@@ -126,35 +112,23 @@ test.each([
       expect(input.allocatedWeight).toBe(name === 'bimodal LAM' ? 26.5 : 23.5);
     if (name === 'future armor') {
       // The control carries 120 points on a zero-ton armor budget. The
-      // independent capacity failure must survive the introduction check.
+      // independent capacity failure must survive the introduction warning.
       expect(result.current).toMatchObject({
         status: 'error',
         isValid: false,
-        errorCount: 2,
+        errorCount: 1,
       });
       expect(
         result.current.result?.results
           .filter((rule) => rule.errors.length > 0)
-          .map((rule) => rule.ruleId)
-          .sort(),
-      ).toEqual(['VAL-BM-011', 'VAL-BM-013']);
+          .map((rule) => rule.ruleId),
+      ).toEqual(['VAL-BM-013']);
+      expect(
+        result.current.result?.results.find(
+          (rule) => rule.ruleId === 'VAL-BM-011',
+        )?.warnings,
+      ).toHaveLength(1);
     }
-    const { result: validation, ...ui } = result.current;
-    receipts.push({
-      name,
-      input,
-      options,
-      ui,
-      diagnostics: validation?.results.map(
-        ({ ruleId, passed, errors, warnings, infos }) => ({
-          ruleId,
-          passed,
-          errors,
-          warnings,
-          infos,
-        }),
-      ),
-    });
   },
 );
 
@@ -194,10 +168,6 @@ test('forwards options and debounces edits while retaining the previous result',
       skipRules: ['VAL-UNIV-014'],
       maxErrors: 2,
       categories: [ValidationCategory.ERA],
-      unitCategories: [UnitCategory.MECH],
-      strictMode: false,
-      includeWarnings: false,
-      includeInfos: false,
       debounceMs: 100,
     };
     const { result } = renderHook(() => useUnitValidation(options), {
@@ -218,33 +188,9 @@ test('forwards options and debounces edits while retaining the previous result',
       3070,
     );
     expect(result.current.isValidating).toBe(false);
-    receipts.push({
-      name: 'debounce',
-      inputs: jest.mocked(validateUnit).mock.calls,
-      status: result.current.status,
-    });
   } finally {
     jest.useRealTimers();
   }
-});
-
-test('disabled validation keeps its loading/default UI without calling the validator', () => {
-  const { wrapper } = setup();
-  const { result } = renderHook(() => useUnitValidation({ disabled: true }), {
-    wrapper,
-  });
-  expect(validateUnit).not.toHaveBeenCalled();
-  expect(result.current).toEqual({
-    status: 'valid',
-    errorCount: 0,
-    warningCount: 0,
-    infoCount: 0,
-    isValid: true,
-    hasCriticalErrors: false,
-    result: null,
-    isLoading: true,
-    isValidating: false,
-  });
 });
 
 test('reports pending in the same render that the registry becomes ready', () => {

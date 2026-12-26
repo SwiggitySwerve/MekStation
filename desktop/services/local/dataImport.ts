@@ -8,7 +8,14 @@ import * as fs from 'fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import * as path from 'path';
 
-import { APP_FILE, assertIntact, SIDECAR } from './dataExport';
+import {
+  APP_FILE,
+  assertIntact,
+  REPLAY_FILE,
+  REPLAYS_DIR,
+  replayFiles,
+  SIDECAR,
+} from './dataExport';
 import {
   DAMAGED_ZIP,
   extractZipEntry,
@@ -28,6 +35,7 @@ export interface IStoredCounts {
   readonly forces: number;
   readonly encounters: number;
   readonly matches: number;
+  readonly replays: number;
 }
 
 export interface IDatabaseVersions {
@@ -40,8 +48,8 @@ export interface IDatabaseVersions {
 export interface IStagedImport {
   readonly appVersion: string;
   readonly exportedAt: string;
-  /** What the export holds as the page's browser storage. */
-  readonly browserData: string;
+  /** Bytes of the browser storage in the export; the page checks them. */
+  readonly browserDataSize: number;
   readonly counts: IStoredCounts;
 }
 
@@ -101,7 +109,6 @@ export async function stageImport(
       );
     }
     await readJson(path.join(staging, STAGED_SETTINGS));
-    await readJson(path.join(staging, STAGED_BROWSER_DATA));
 
     const files = path.join(staging, STAGED_FILES);
     for (const [, target] of targets) {
@@ -118,10 +125,8 @@ export async function stageImport(
     return {
       appVersion: String(info.appVersion),
       exportedAt: String(info.exportedAt),
-      browserData: await fs.readFile(
-        path.join(staging, STAGED_BROWSER_DATA),
-        'utf8',
-      ),
+      browserDataSize: (await fs.stat(path.join(staging, STAGED_BROWSER_DATA)))
+        .size,
       counts: await countStored(files),
     };
   } catch (error) {
@@ -176,7 +181,7 @@ function targetFor(name: string): string | null {
   const [area, ...parts] = name.split('/');
   const first = parts[0];
   const last = parts[parts.length - 1];
-  if (area !== 'files' || !first || !last) return null;
+  if (!first || !last) return null;
   // No empty, dot or dot-dot part, and nothing a file system reads otherwise
   // (a drive or stream, a trailing dot or space, a Windows device name).
   const unsafe = (part: string): boolean =>
@@ -184,7 +189,13 @@ function targetFor(name: string): string | null {
     /[\\:\x00-\x1f]|[. ]$/.test(part) ||
     /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(part);
   const relative = parts.join('/');
+  if (area === 'replays' && REPLAY_FILE.test(relative)) {
+    return parts.some(unsafe)
+      ? null
+      : path.join(STAGED_FILES, REPLAYS_DIR, ...parts);
+  }
   if (
+    area !== 'files' ||
     parts.some(unsafe) ||
     first.toLowerCase() === '.metadata' ||
     APP_FILE.test(relative.toLowerCase()) ||
@@ -298,7 +309,26 @@ export async function countStored(root: string): Promise<IStoredCounts> {
       (sum, file) => sum + count(file, 'mp_matches'),
       0,
     ),
+    replays: (await replayFiles(path.join(root, REPLAYS_DIR))).filter((name) =>
+      name.endsWith('.jsonl'),
+    ).length,
   };
+}
+
+/**
+ * Refuses while the disk has no room for the page data of a checked import,
+ * which the browser storage takes up a second time.
+ */
+export async function assertRoomForPageData(
+  staging: string,
+  freeBytes: (folder: string) => Promise<number> = diskFree,
+): Promise<void> {
+  const { size } = await fs.stat(path.join(staging, STAGED_BROWSER_DATA));
+  const free = await freeBytes(staging);
+  if (size <= free) return;
+  throw new Error(
+    `There is not enough free disk space. The import takes another ${megabytes(size)} and ${megabytes(free)} are free.`,
+  );
 }
 
 async function diskFree(folder: string): Promise<number> {

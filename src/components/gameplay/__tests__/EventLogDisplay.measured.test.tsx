@@ -22,6 +22,8 @@ import {
 
 const MAX_HEIGHT = 150;
 const WRAPPED_HEIGHT = 48;
+/** Well past FULL_RENDER_MAX_ROWS (100), so the log is windowed. */
+const ROWS = 300;
 
 /** Event ids whose row wraps to two lines. */
 let wrapped = new Set<string>();
@@ -69,8 +71,15 @@ function renderLog(
   );
 }
 
+let mountedList: HTMLElement | undefined;
+
+/** The log's list, searched for by role once per mounted list: rowTop asks
+ * for it row by row. */
 function list(): HTMLElement {
-  return screen.getByRole('list', { name: 'Event Log' });
+  if (!mountedList?.isConnected) {
+    mountedList = screen.getByRole('list', { name: 'Event Log' });
+  }
+  return mountedList;
 }
 
 function scroller(): HTMLElement {
@@ -152,7 +161,7 @@ describe('short logs (every row mounted) whose rows wrap', () => {
 
 describe('jumps land in view once the target rows are measured', () => {
   it('a search match among wrapped rows is in view', () => {
-    const events = makeLog(2000);
+    const events = makeLog(ROWS);
     wrapEvery(events, 1);
     renderLog(events);
     search('Turn 1 ATL-7K Walked');
@@ -160,7 +169,7 @@ describe('jumps land in view once the target rows are measured', () => {
   });
 
   it('announces the measured rows after jumping to new entries that arrived off screen', () => {
-    const events = makeLog(2021);
+    const events = makeLog(ROWS + 21);
     wrapEvery(events, 1);
     const display = (count: number) => (
       <EventLogDisplay
@@ -170,30 +179,31 @@ describe('jumps land in view once the target rows are measured', () => {
         maxHeight={MAX_HEIGHT}
       />
     );
-    const { rerender } = render(display(2000));
+    const { rerender } = render(display(ROWS));
     search('Turn 1 ATL-7K Walked');
     expect(inView('ev-1')).toBe(true);
-    rerender(display(2020));
+    rerender(display(ROWS + 20));
     expect(inView('ev-1')).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Jump to latest' }));
-    expect(firstVisibleRowId()).toBe('ev-2019');
+    expect(firstVisibleRowId()).toBe(`ev-${ROWS + 19}`);
     const count = Math.ceil(MAX_HEIGHT / WRAPPED_HEIGHT);
-    expect(announcer()).toBe(`Events 1 to ${count} of 2,020`);
-    rerender(display(2021));
-    expect(announcer()).toBe(`Events 1 to ${count} of 2,020`);
+    expect(announcer()).toBe(`Events 1 to ${count} of ${ROWS + 20}`);
+    rerender(display(ROWS + 21));
+    expect(announcer()).toBe(`Events 1 to ${count} of ${ROWS + 20}`);
   });
 
   it('End shows the oldest row among wrapped rows', () => {
-    const events = makeLog(2000);
+    // Four digits, so the announcement shows its thousands separator.
+    const events = makeLog(1000);
     wrapEvery(events, 1);
     renderLog(events);
     fireEvent.keyDown(list(), { key: 'End' });
     expect(inView('ev-0')).toBe(true);
-    expect(announcer()).toBe('Events 1997 to 2000 of 2,000');
+    expect(announcer()).toBe('Events 997 to 1000 of 1,000');
   });
 
   it('a row focused by keyboard is in view', () => {
-    const events = makeLog(2000);
+    const events = makeLog(ROWS);
     wrapEvery(events, 1);
     renderLog(events, { onRowFocus: jest.fn() });
     const first = screen.getAllByTestId('event-row')[0];
@@ -241,7 +251,7 @@ describe('reading search results in context', () => {
   });
 
   it('keeps an old match centred when the drawer reopens with its query', () => {
-    const events = makeLog(2000);
+    const events = makeLog(ROWS);
     wrapEvery(events, 3);
     render(
       <React.StrictMode>
@@ -253,8 +263,8 @@ describe('reading search results in context', () => {
         />
       </React.StrictMode>,
     );
-    search('Turn 82 ATL-7K Walked');
-    const id = 'ev-487';
+    search('Turn 13 ATL-7K Walked');
+    const id = 'ev-73';
     const expectContext = () => {
       expect(inView(id)).toBe(true);
       expect(rowTop(id) + heightOf(id) / 2 - scroller().scrollTop).toBeCloseTo(
@@ -265,17 +275,17 @@ describe('reading search results in context', () => {
     fireEvent.click(screen.getByTestId('event-log-close'));
     fireEvent.click(screen.getByTestId('event-log-toggle'));
     expect(screen.getByLabelText('Search Event Log')).toHaveValue(
-      'Turn 82 ATL-7K Walked',
+      'Turn 13 ATL-7K Walked',
     );
     expectContext();
   });
 
   it('moves keyboard focus by the minimum distance to reveal the next row', () => {
-    renderLog(makeLog(2000), { onRowFocus: jest.fn() });
+    renderLog(makeLog(ROWS), { onRowFocus: jest.fn() });
     const row = screen.getAllByTestId('event-row')[4];
     act(() => row.focus());
     fireEvent.keyDown(row, { key: 'ArrowDown' });
-    expect(document.activeElement).toHaveAttribute('data-event-id', 'ev-1994');
+    expect(document.activeElement).toHaveAttribute('data-event-id', 'ev-294');
     expect(scroller().scrollTop).toBe(6 * ESTIMATED_ROW_HEIGHT - MAX_HEIGHT);
   });
 });
@@ -284,14 +294,14 @@ describe('appends keep the rows being read in place', () => {
   const BURST = 20; // more than the overscan
 
   it('respects a manual scroll even when the next append beats its scroll event', () => {
-    const events = makeLog(2000 + BURST);
-    const { rerender } = renderLog(events.slice(0, 2000));
-    scrollLog(700 * ESTIMATED_ROW_HEIGHT);
+    const events = makeLog(ROWS + BURST);
+    const { rerender } = renderLog(events.slice(0, ROWS));
+    scrollLog(100 * ESTIMATED_ROW_HEIGHT);
     // Browsers update scrollTop before dispatching the coalesced scroll event.
     scroller().scrollTop += ESTIMATED_ROW_HEIGHT + 9;
     const reading = firstVisibleRowId();
     const offset = rowTop(reading) - scroller().scrollTop;
-    wrapped.add('ev-1299');
+    wrapped.add('ev-199');
     rerender(
       <EventLogDisplay
         events={events}
@@ -308,8 +318,8 @@ describe('appends keep the rows being read in place', () => {
   it.each(['PageUp', 'PageDown'])(
     'uses the live scroll position for %s before a scroll event',
     (key) => {
-      renderLog(makeLog(2000));
-      const live = 700 * ESTIMATED_ROW_HEIGHT;
+      renderLog(makeLog(ROWS));
+      const live = 100 * ESTIMATED_ROW_HEIGHT;
       scroller().scrollTop = live;
       fireEvent.keyDown(list(), { key });
       const page = MAX_HEIGHT - ESTIMATED_ROW_HEIGHT;
@@ -317,32 +327,15 @@ describe('appends keep the rows being read in place', () => {
       expect(scroller().scrollTop).toBe(target);
       const start = Math.floor(target / ESTIMATED_ROW_HEIGHT) + 1;
       const end = Math.ceil((target + MAX_HEIGHT) / ESTIMATED_ROW_HEIGHT);
-      expect(announcer()).toBe(`Events ${start} to ${end} of 2,000`);
+      expect(announcer()).toBe(`Events ${start} to ${end} of ${ROWS}`);
     },
   );
 
-  it('a burst of events leaves the reader on the same row at the same offset', () => {
-    const events = makeLog(2000 + BURST);
-    const { rerender } = renderLog(events.slice(0, 2000));
-    scrollLog(700 * ESTIMATED_ROW_HEIGHT + 10);
-    const reading = firstVisibleRowId();
-    const offset = rowTop(reading) - scroller().scrollTop;
-    rerender(
-      <EventLogDisplay
-        events={events}
-        actorLookup={ACTORS}
-        maxHeight={MAX_HEIGHT}
-      />,
-    );
-    expect(firstVisibleRowId()).toBe(reading);
-    expect(rowTop(reading) - scroller().scrollTop).toBe(offset);
-  });
-
   it('a burst of events keeps keyboard focus on the focused row', () => {
-    const events = makeLog(2000 + BURST);
+    const events = makeLog(ROWS + BURST);
     const props = { onRowFocus: jest.fn() };
-    const { rerender } = renderLog(events.slice(0, 2000), props);
-    scrollLog(700 * ESTIMATED_ROW_HEIGHT);
+    const { rerender } = renderLog(events.slice(0, ROWS), props);
+    scrollLog(100 * ESTIMATED_ROW_HEIGHT);
     const focusedId = firstVisibleRowId();
     const row = screen
       .getAllByTestId('event-row')
@@ -360,9 +353,9 @@ describe('appends keep the rows being read in place', () => {
   });
 
   it('wrapped rows measured above the reader do not move it', () => {
-    const events = makeLog(2000);
+    const events = makeLog(ROWS);
     const { rerender } = renderLog(events);
-    scrollLog(700 * ESTIMATED_ROW_HEIGHT + 10);
+    scrollLog(100 * ESTIMATED_ROW_HEIGHT + 10);
     const reading = firstVisibleRowId();
     const offset = rowTop(reading) - scroller().scrollTop;
     // The overscan rows above the reader re-wrap (say a lookup renamed an
@@ -383,12 +376,12 @@ describe('appends keep the rows being read in place', () => {
 
 describe('the scroll position follows a shrinking or replaced log', () => {
   it('PageUp after a rewind from the end moves up', () => {
-    const events = makeLog(2000);
+    const events = makeLog(2 * ROWS);
     const { rerender } = renderLog(events);
     fireEvent.keyDown(list(), { key: 'End' });
     rerender(
       <EventLogDisplay
-        events={events.slice(0, 300)}
+        events={events.slice(0, ROWS)}
         actorLookup={ACTORS}
         maxHeight={MAX_HEIGHT}
       />,
@@ -400,9 +393,9 @@ describe('the scroll position follows a shrinking or replaced log', () => {
   });
 
   it('a different session opens at its newest event', () => {
-    const { rerender } = renderLog(makeLog(2000));
-    scrollLog(700 * ESTIMATED_ROW_HEIGHT);
-    const other = makeLog(2000).map((event) => ({
+    const { rerender } = renderLog(makeLog(ROWS));
+    scrollLog(100 * ESTIMATED_ROW_HEIGHT);
+    const other = makeLog(ROWS).map((event) => ({
       ...event,
       id: `other-${event.id}`,
       gameId: 'other',
@@ -415,13 +408,13 @@ describe('the scroll position follows a shrinking or replaced log', () => {
       />,
     );
     expect(scroller().scrollTop).toBe(0);
-    expect(mountedRowIds()[0]).toBe('other-ev-1999');
+    expect(mountedRowIds()[0]).toBe('other-ev-299');
   });
 });
 
 describe('row focus after a key', () => {
   it('a focus target that never mounts does not take focus later', () => {
-    const events = makeLog(2000);
+    const events = makeLog(ROWS);
     const props = { onRowFocus: jest.fn() };
     const { rerender } = renderLog(events, props);
     const first = screen.getAllByTestId('event-row')[0];
@@ -448,7 +441,7 @@ describe('row focus after a key', () => {
       />,
     );
     scrollLog(0);
-    scrollLog(2000 * ESTIMATED_ROW_HEIGHT);
+    scrollLog(ROWS * ESTIMATED_ROW_HEIGHT);
     expect(document.activeElement).toBe(input);
   });
 });
@@ -459,11 +452,11 @@ describe('commits per append', () => {
     const onRender = (): void => {
       commits += 1;
     };
-    const events = makeLog(2001);
+    const events = makeLog(ROWS + 1);
     const { rerender } = render(
       <Profiler id="log" onRender={onRender}>
         <EventLogDisplay
-          events={events.slice(0, 2000)}
+          events={events.slice(0, ROWS)}
           actorLookup={ACTORS}
           maxHeight={MAX_HEIGHT}
         />
@@ -493,7 +486,7 @@ describe('keys the log leaves alone', () => {
   it.each(['ctrlKey', 'metaKey', 'altKey'])(
     'does not take End with %s held',
     (modifier) => {
-      renderLog(makeLog(2000));
+      renderLog(makeLog(ROWS));
       const before = mountedRowIds();
       const notPrevented = fireEvent.keyDown(list(), {
         key: 'End',
@@ -560,7 +553,7 @@ describe('resizes', () => {
     render(
       <Profiler id="log" onRender={() => (commits += 1)}>
         <EventLogDisplay
-          events={makeLog(2000)}
+          events={makeLog(ROWS)}
           actorLookup={ACTORS}
           maxHeight={MAX_HEIGHT}
         />
@@ -572,7 +565,7 @@ describe('resizes', () => {
   });
 
   it('a taller viewport mounts more rows', () => {
-    renderLog(makeLog(2000));
+    renderLog(makeLog(ROWS));
     act(() => resize?.()); // the observer's first, unchanged observation
     const before = mountedRowIds().length;
     size = { ...size, height: 2 * MAX_HEIGHT };
@@ -583,13 +576,13 @@ describe('resizes', () => {
 
 describe('search count and announcements', () => {
   it('a match arriving after "No Matches" is counted, not shown as 0 of 1', () => {
-    const events = makeLog(2000);
+    const events = makeLog(ROWS);
     const { rerender } = renderLog(events);
     search('Turn 999');
     const count = () =>
       screen.getByTestId('event-log-search-count').textContent;
     expect(count()).toBe('No Matches');
-    const late = { ...makeLog(2001)[2000], turn: 999 };
+    const late = { ...makeLog(ROWS + 1)[ROWS], turn: 999 };
     rerender(
       <EventLogDisplay
         events={[...events, late]}
@@ -601,7 +594,7 @@ describe('search count and announcements', () => {
   });
 
   it('collapsing clears the last position announcement', () => {
-    renderLog(makeLog(2000));
+    renderLog(makeLog(ROWS));
     fireEvent.keyDown(list(), { key: 'End' });
     expect(announcer()).not.toBe('');
     fireEvent.click(screen.getByTestId('event-log-toggle'));

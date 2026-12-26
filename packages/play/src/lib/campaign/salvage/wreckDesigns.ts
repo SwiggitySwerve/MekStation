@@ -10,10 +10,8 @@ import { isCustomCombatReference } from '@/services/units/customCombatDefinition
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { logger } from '@/utils/logger';
 
+import type { unitNewPrice } from '../maxState/unitNewPrice';
 import type { IUnitValueMetadata, SalvageNewPrices } from './salvageEngine';
-
-import { readUnitDesign } from '../maxState/unitMaxStateResolver';
-import { unitNewPrice } from '../maxState/unitNewPrice';
 
 type EnemyUnit = Pick<
   ICombatOutcome['unitDeltas'][number],
@@ -24,6 +22,14 @@ interface IWreckDesign {
   readonly meta: IUnitValueMetadata;
   readonly price: ReturnType<typeof unitNewPrice>;
 }
+
+/** A design's name in salvage: a 'Mech has a variant, a vehicle a model. */
+export const wreckName = (design: {
+  readonly chassis: string;
+  readonly variant?: string;
+  readonly model?: string;
+}): string =>
+  [design.chassis, design.variant ?? design.model].filter(Boolean).join(' ');
 
 const known = new Map<string, IWreckDesign>();
 
@@ -39,6 +45,11 @@ const enemies = (outcome: ICombatOutcome): readonly EnemyUnit[] =>
 
 async function load(unit: EnemyUnit): Promise<void> {
   try {
+    // Only a battle with enemies needs these, and pricing reads the catalog.
+    const [{ readUnitDesign }, { unitNewPrice }] = await Promise.all([
+      import('../maxState/readUnitDesign'),
+      import('../maxState/unitNewPrice'),
+    ]);
     const design = (await readUnitDesign(unit)) as {
       readonly chassis?: string;
       readonly variant?: string;
@@ -47,12 +58,11 @@ async function load(unit: EnemyUnit): Promise<void> {
       readonly techBase?: string;
       readonly unitType?: string;
     } | null;
-    if (!design?.chassis || !design.tonnage) return;
+    const { chassis } = design ?? {};
+    if (!design?.tonnage || !chassis) return;
     known.set(keyOf(unit), {
       meta: {
-        designation: [design.chassis, design.variant ?? design.model]
-          .filter(Boolean)
-          .join(' '),
+        designation: wreckName({ ...design, chassis }),
         tonnage: design.tonnage,
         techBase: design.techBase,
         unitType: design.unitType,

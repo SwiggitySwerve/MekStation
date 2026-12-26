@@ -24,6 +24,8 @@ const LITERAL_QUERY = /replayFidelityReaderMax=\d/;
 /** A template URL for a gated route: the id segment ends the path. */
 const GATED_ROUTE_URL =
   /`\/api\/(?:matches|replay-library\/(?:\$\{[^}]+\}|[a-z]+))\/\$\{[^}]+\}(?=[`?])[^`]*`/g;
+/** A delete reads no log, so the route asks it for no maximum. */
+const DELETE_AFTER = /^\s*,\s*\{\s*method: 'DELETE'/;
 /** Response matchers and route mocks compare a path; they send nothing. */
 const PATH_MATCHER_BEFORE = /(?:endsWith|includes|startsWith)\(\s*$|===\s*$/;
 
@@ -79,7 +81,7 @@ describe('stored-log reader maximum callers', () => {
           (match) =>
             !PATH_MATCHER_BEFORE.test(
               text.slice(Math.max(0, match.index - 40), match.index),
-            ),
+            ) && !DELETE_AFTER.test(text.slice(match.index + match[0].length)),
         )
         .map((match) => ({
           at: `${file}:${lineOf(text, match.index)}`,

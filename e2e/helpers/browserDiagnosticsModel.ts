@@ -63,11 +63,20 @@ export function shouldCaptureRequestFailure(
   );
 }
 
+/**
+ * A miniature picture that was not found. The pictures are in the separate
+ * model pack, which a test build does not have; the pages then show none.
+ */
+const isMissingPackPicture = (event: BrowserDiagnosticEvent): boolean =>
+  event.type === 'console' &&
+  event.text.includes('status of 404') &&
+  /\/miniatures\/[^/]+\.webp(\?|$)/.test(event.location.url ?? '');
+
 export function isFatalBrowserDiagnosticEvent(
   event: BrowserDiagnosticEvent,
 ): boolean {
   if (event.type !== 'requestfailed') {
-    return true;
+    return !isMissingPackPicture(event);
   }
 
   if (event.failureText !== 'net::ERR_ABORTED') {

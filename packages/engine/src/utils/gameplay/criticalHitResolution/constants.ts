@@ -6,17 +6,7 @@ export const ENGINE_HEAT_PER_HIT = 5;
  * heat-damage on every subsequent heat phase.
  */
 export const LIFE_SUPPORT_DESTRUCTION_THRESHOLD = 2;
-export const GYRO_PSR_MODIFIER_PER_HIT = 3;
-export const GYRO_CANNOT_STAND_THRESHOLD = 2;
 export const CANNOT_STAND_PENALTY = 999;
-export const LETHAL_PILOT_WOUNDS = 6;
-export const SHOULDER_TO_HIT_MODIFIER = 4;
 export const HIP_PSR_MODIFIER = 2;
 export const LEG_ACTUATOR_PSR_MODIFIER = 1;
 export const FOOT_PSR_MODIFIER = 1;
-export const UPPER_ARM_TO_HIT_MODIFIER = 1;
-export const LOWER_ARM_TO_HIT_MODIFIER = 1;
-export const HAND_TO_HIT_MODIFIER = 1;
-export const UPPER_LEG_TO_HIT_MODIFIER = 2;
-export const LOWER_LEG_TO_HIT_MODIFIER = 2;
-export const FOOT_TO_HIT_MODIFIER = 1;

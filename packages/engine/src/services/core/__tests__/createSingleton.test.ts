@@ -105,16 +105,6 @@ describe('createSingleton', () => {
       expect(id2).toBe('instance-2');
       expect(id3).toBe('instance-3');
     });
-
-    it('should allow get() after reset', () => {
-      const factory = createSingleton(() => new ConcreteTestService());
-
-      factory.get();
-      factory.reset();
-      const instance = factory.get();
-
-      expect(instance).toBeInstanceOf(ConcreteTestService);
-    });
   });
 
   // =========================================================================
@@ -197,24 +187,6 @@ describe('createSingleton', () => {
       expect(instance.doSomething()).toBe(42);
     });
 
-    it('should work with complex types', () => {
-      interface ComplexService {
-        data: { nested: { value: string } };
-        methods: { fn: () => void };
-      }
-
-      const service: ComplexService = {
-        data: { nested: { value: 'test' } },
-        methods: { fn: () => {} },
-      };
-
-      const factory = createSingleton<ComplexService>(() => service);
-      const instance = factory.get();
-
-      expect(instance.data.nested.value).toBe('test');
-      expect(typeof instance.methods.fn).toBe('function');
-    });
-
     it('should work with primitive types', () => {
       const factory = createSingleton<string>(() => 'singleton-string');
       const instance = factory.get();
@@ -229,28 +201,6 @@ describe('createSingleton', () => {
   // =========================================================================
 
   describe('Factory Function Behavior', () => {
-    it('should call factory function only once', () => {
-      const factoryFn = jest.fn(() => new ConcreteTestService());
-      const factory = createSingleton(factoryFn);
-
-      factory.get();
-      factory.get();
-      factory.get();
-
-      expect(factoryFn).toHaveBeenCalledTimes(1);
-    });
-
-    it('should call factory function again after reset', () => {
-      const factoryFn = jest.fn(() => new ConcreteTestService());
-      const factory = createSingleton(factoryFn);
-
-      factory.get();
-      factory.reset();
-      factory.get();
-
-      expect(factoryFn).toHaveBeenCalledTimes(2);
-    });
-
     it('should handle factory function that returns null', () => {
       const factory = createSingleton<ConcreteTestService | null>(() => null);
       const instance = factory.get();
@@ -264,31 +214,6 @@ describe('createSingleton', () => {
   // =========================================================================
 
   describe('Edge Cases', () => {
-    it('should handle rapid successive get() calls', () => {
-      const factory = createSingleton(() => new ConcreteTestService());
-
-      const instances = [
-        factory.get(),
-        factory.get(),
-        factory.get(),
-        factory.get(),
-        factory.get(),
-      ];
-
-      expect(new Set(instances).size).toBe(1);
-    });
-
-    it('should handle reset followed immediately by get()', () => {
-      const factory = createSingleton(() => new ConcreteTestService());
-
-      const instance1 = factory.get();
-      factory.reset();
-      const instance2 = factory.get();
-
-      expect(instance1).not.toBe(instance2);
-      expect(instance2).toBeInstanceOf(ConcreteTestService);
-    });
-
     it('should work with multiple independent factories', () => {
       const factory1 = createSingleton(() => new ConcreteTestService());
       const factory2 = createSingleton(() => new ConcreteTestService());

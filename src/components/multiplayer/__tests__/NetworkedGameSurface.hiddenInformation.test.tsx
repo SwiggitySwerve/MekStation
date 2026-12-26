@@ -1,0 +1,348 @@
+/** The hosted board of a battle that arrives as a view of what one knows. */
+import '@testing-library/jest-dom';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+
+import type { IGameEvent, IGameSession } from '@/types/gameplay';
+
+import {
+  framesFor,
+  hostedFogBattle,
+} from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
+import { foggedContactOf } from '@/lib/battle-session/fogView/foggedContact';
+import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
+import { useAnimationQueue } from '@/stores/useAnimationQueue';
+import { GameEventType, GameSide } from '@/types/gameplay';
+import { FOG_FRAME_TYPE, type FogAudience } from '@/types/gameplay/FogView';
+
+import type { INetworkedGameSurfaceProps } from '../NetworkedGameSurface';
+
+import { NetworkedGameSurface } from '../NetworkedGameSurface';
+
+const RECORD = hostedFogBattle('fog-match');
+const END = RECORD.findIndex(({ type }) => type === GameEventType.GameEnded);
+
+/** The frames of the whole battle: each one depends only on what came before. */
+const FRAMES = new Map<FogAudience, ReturnType<typeof framesFor>>();
+function battleFrames(audience: FogAudience): ReturnType<typeof framesFor> {
+  const frames = FRAMES.get(audience) ?? framesFor(audience, RECORD);
+  FRAMES.set(audience, frames);
+  return frames;
+}
+
+/**
+ * The battle on the device of `audience` after `steps` recorded events. The
+ * last one brings the full record, in which every event has its recorded id.
+ */
+function mirror(audience: FogAudience, steps: number): IGameSession {
+  const events = battleFrames(audience)
+    .slice(0, steps)
+    .flatMap((frame, sequence) =>
+      frame
+        ? [
+            {
+              ...RECORD[sequence]!,
+              sequence,
+              type: FOG_FRAME_TYPE,
+              payload:
+                sequence === END
+                  ? { ...frame, record: RECORD.slice(0, END + 1) }
+                  : frame,
+            } as unknown as IGameEvent,
+          ]
+        : [],
+    );
+  const result = buildMirrorSessionGated(events);
+  if (result.kind !== 'view' && result.kind !== 'session')
+    throw new Error(result.kind);
+  return result.session;
+}
+
+/** The first moment at which `is` holds for what the audience knows. */
+function firstWhen(
+  audience: FogAudience,
+  is: (session: IGameSession) => boolean,
+): IGameSession {
+  for (let steps = 2; steps < END; steps += 1) {
+    const session = mirror(audience, steps);
+    if (is(session)) return session;
+  }
+  throw new Error('It never happens in this battle.');
+}
+
+function board(session: IGameSession, audience: FogAudience) {
+  const spectator = audience === 'watcher';
+  return (
+    <NetworkedGameSurface
+      mirrorSession={session}
+      mirrorEvents={session.events}
+      seats={[]}
+      playerId={spectator ? 'watcher' : 'blue'}
+      verifiedLocalSide={spectator ? undefined : audience}
+      status="ready"
+      pausedInfo={null}
+      closedInfo={null}
+      intentError={null}
+      onClearIntentError={jest.fn()}
+      onSendGameIntent={jest.fn(() => true)}
+      fitViewport
+      spectator={spectator}
+    />
+  );
+}
+
+function show(session: IGameSession, audience: FogAudience) {
+  return render(board(session, audience));
+}
+
+const tokenIds = () =>
+  screen
+    .queryAllByTestId(/^unit-token-/)
+    .map((token) => token.getAttribute('data-testid')!.slice(11));
+
+describe('the board of a battle with hidden information', () => {
+  it('shows a watcher the shared board with only what both sides know', () => {
+    show(mirror('watcher', 3), 'watcher');
+    expect(screen.queryByTestId('unit-token-red-1')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('unit-token-blue-1')).not.toBeInTheDocument();
+    expect(screen.getByTestId('spectator-indicator')).toBeInTheDocument();
+  });
+
+  it('shows a watcher the units once both sides know them', () => {
+    const met = firstWhen(
+      'watcher',
+      ({ currentState }) => Object.keys(currentState.units).length > 1,
+    );
+    show(met, 'watcher');
+    expect(new Set(tokenIds())).toEqual(
+      new Set(Object.keys(met.currentState.units)),
+    );
+  });
+
+  it('gives a card, not a record sheet, until a unit is known exactly', () => {
+    const steps = new Map<string, ReturnType<typeof foggedContactOf>>();
+    for (let step = 2; step < END; step += 1) {
+      const { currentState } = mirror(GameSide.Player, step);
+      const contact = currentState.fogView!.contacts['red-1'];
+      if (!contact?.seen || steps.has(contact.detail)) continue;
+      steps.set(contact.detail, foggedContactOf(currentState, 'red-1'));
+    }
+    expect(steps.get('contact')).toEqual({
+      lastKnown: expect.anything(),
+      inSight: { identified: false, armorPercent: null },
+    });
+    expect(steps.get('identified')).toMatchObject({
+      inSight: { identified: true },
+    });
+    expect(steps.get('exact')).toBeNull();
+  });
+});
+
+describe('the page of a co-op mission with hidden information', () => {
+  /** The host in Command HQ holds the open record; a guest there does not. */
+  function showMission(
+    session: IGameSession,
+    over: Partial<INetworkedGameSurfaceProps> = {},
+  ) {
+    const reveal = jest.fn();
+    render(
+      <NetworkedGameSurface
+        mirrorSession={session}
+        mirrorEvents={session.events}
+        seats={[]}
+        playerId="gm"
+        hostPlayerId="gm"
+        status="ready"
+        pausedInfo={null}
+        closedInfo={null}
+        intentError={null}
+        onClearIntentError={jest.fn()}
+        onSendGameIntent={jest.fn(() => true)}
+        unitOwners={new Map([['blue-1', 'blue']])}
+        spectator
+        onRevealUnit={reveal}
+        {...over}
+      />,
+    );
+    return reveal;
+  }
+
+  it('lets the game master reveal an enemy to the company', () => {
+    const open = buildMirrorSessionGated(RECORD.slice(0, 3));
+    if (open.kind !== 'session') throw new Error(open.kind);
+    const reveal = showMission(open.session);
+    expect(screen.getByText('What Your Company Knows')).toBeInTheDocument();
+    expect(screen.getByText('What The Enemy Knows')).toBeInTheDocument();
+    const row = screen.getByTestId(`reveal-${GameSide.Player}-red-1`);
+    fireEvent.click(
+      within(row).getByRole('button', {
+        name: 'Rough Condition',
+        hidden: true,
+      }),
+    );
+    expect(reveal).toHaveBeenCalledWith('red-1', 'identified', GameSide.Player);
+  });
+
+  it('lets the game master correct a value', () => {
+    const open = buildMirrorSessionGated(RECORD.slice(0, 3));
+    if (open.kind !== 'session') throw new Error(open.kind);
+    showMission(open.session);
+    expect(screen.getByText('Correct a Value')).toBeInTheDocument();
+  });
+
+  it('warns the game master what the company will remember of a rewind', async () => {
+    const open = buildMirrorSessionGated(RECORD.slice(0, 3));
+    if (open.kind !== 'session') throw new Error(open.kind);
+    showMission(open.session, {
+      onPreviewRewind: jest.fn().mockResolvedValue({
+        kind: 'preview',
+        matchId: 'fog-match',
+        targetRevision: 2,
+        priorHead: { branchId: 'root', revision: 3, effectiveGeneration: 1 },
+        changedViewerIds: [],
+        entries: [],
+        learned: [
+          {
+            side: GameSide.Player,
+            units: [{ unitId: 'red-1', then: null, now: 'contact' }],
+            secrets: [],
+          },
+        ],
+      }),
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Rewind Battle…' }));
+    const warning = await screen.findByTestId('gm-rewind-learned');
+    expect(warning).toHaveTextContent('Your Company');
+    expect(warning).toHaveTextContent(/Found 1 unit: \w/);
+    expect(warning).not.toHaveTextContent(/red-1|Unidentified/);
+  });
+
+  it('offers no rewind to a host who plays a side', () => {
+    const own = mirror(GameSide.Player, 3);
+    showMission(own, {
+      spectator: false,
+      verifiedLocalSide: GameSide.Player,
+      onPreviewRewind: jest.fn(),
+    });
+    expect(screen.queryByText('Rewind Battle…')).toBeNull();
+  });
+
+  it('offers none of it to anybody who holds only a view', () => {
+    showMission(mirror('watcher', 3), { onPreviewRewind: jest.fn() });
+    expect(screen.queryByText('Rewind Battle…')).toBeNull();
+    expect(screen.queryByTestId('game-master-reveal')).toBeNull();
+    expect(screen.queryByText('Correct a Value')).toBeNull();
+  });
+});
+
+describe('the end of a battle with hidden information', () => {
+  let played: string[];
+  let unsubscribe: () => void;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    act(() => useAnimationQueue.getState().reset());
+    played = [];
+    unsubscribe = useAnimationQueue.subscribe((state, before) => {
+      for (const { id } of state.active)
+        if (!before.active.some((other) => other.id === id)) played.push(id);
+    });
+  });
+
+  afterEach(() => {
+    unsubscribe();
+    act(() => useAnimationQueue.getState().reset());
+    jest.useRealTimers();
+  });
+
+  const settle = () => act(() => void jest.advanceTimersByTime(10_000));
+  const flashes = () =>
+    document.querySelectorAll(
+      '[data-testid="damage-floater-entry"], [data-testid^="hit-location-flash-"], [data-testid="crit-hit-burst"], [data-testid="pilot-wound-pulse"], [data-testid="debris-cloud-burst"], [data-screen-shake-active]',
+    ).length;
+  const drawnShots = () =>
+    screen
+      .queryAllByTestId(/^attack-effect-(?!s-layer)/)
+      .map((shot) => shot.getAttribute('data-testid'));
+  const spoken = () =>
+    screen.getByTestId('battle-event-announcer').textContent ?? '';
+  /** The first shot of the volley that decides the battle. */
+  const VOLLEY =
+    1 +
+    RECORD.findLastIndex(({ type }) => type === GameEventType.AttacksRevealed);
+
+  /** The battle as the server tells it: one recorded event at a time. */
+  function openBeforeVolley(audience: FogAudience) {
+    const { rerender, unmount } = show(mirror(audience, VOLLEY), audience);
+    settle();
+    expect(played).toEqual([]);
+    const tell = (upTo: number, from = upTo) => {
+      for (let steps = from; steps <= upTo; steps += 1)
+        rerender(board(mirror(audience, steps), audience));
+    };
+    return { tell, unmount };
+  }
+
+  it.each([
+    ['the winner', GameSide.Opponent],
+    ['the loser', GameSide.Player],
+    ['a watcher', 'watcher'],
+  ] as const)('plays nothing again for %s', (_who, audience) => {
+    const { rerender } = show(mirror(audience, END), audience);
+    settle();
+    rerender(board(mirror(audience, END + 1), audience));
+    const said = spoken();
+    act(() => void jest.advanceTimersByTime(60));
+    const marks = flashes();
+    settle();
+    expect({ said, marks, played }).toEqual({ said: '', marks: 0, played: [] });
+  });
+
+  it.each([
+    ['the winner', GameSide.Opponent],
+    ['the loser', GameSide.Player],
+    ['a watcher', 'watcher'],
+  ] as const)(
+    'lets the last volley play on for %s when the end comes right behind it',
+    (_who, audience) => {
+      const { tell } = openBeforeVolley(audience);
+      tell(END, VOLLEY + 1);
+      act(() => void jest.advanceTimersByTime(60));
+      const shots = drawnShots();
+      const started = [...played];
+      const marks = flashes();
+      const said = spoken();
+      expect(started.length).toBeGreaterThan(0);
+      expect(marks).toBeGreaterThan(0);
+      expect(said).not.toBe('');
+
+      // The end shows every unit, so a shot at one that just fell out of view
+      // is seen again for the rest of its flight.
+      tell(END + 1);
+      expect(drawnShots()).toEqual(expect.arrayContaining(shots));
+      expect(flashes()).toBeGreaterThanOrEqual(marks);
+      expect(spoken()).toBe(said);
+      settle();
+      expect(played).toEqual(started);
+      expect(drawnShots()).toEqual([]);
+      expect(flashes()).toBe(0);
+    },
+  );
+
+  it('plays what arrives together with the end, and nothing older', () => {
+    const half = VOLLEY + 8;
+    const { tell } = openBeforeVolley(GameSide.Opponent);
+    tell(half, VOLLEY + 1);
+    const first = [...played];
+    expect(first.length).toBeGreaterThan(0);
+    tell(END + 1);
+    settle();
+    const rest = RECORD.slice(half, END).filter(
+      ({ type }) => type === GameEventType.AttackResolved,
+    );
+    expect(rest.length).toBeGreaterThan(0);
+    expect(played).toEqual([
+      ...first,
+      ...rest.map(({ id }) => `attack-effect:fog-match:${id}`),
+    ]);
+  });
+});

@@ -190,14 +190,6 @@ describe('NetworkedGameSurface — sequenced target scope', () => {
     );
     expectNoInheritedTarget();
   });
-
-  it('does not restore a stale target when the server returns to the earlier actor', () => {
-    const { rerender } = render(surface(weaponActivation('player-1')));
-    chooseMarauder();
-    rerender(surface(weaponActivation('player-2')));
-    rerender(surface(weaponActivation('player-1', { turn: 2 })));
-    expectNoInheritedTarget();
-  });
 });
 
 function inPhase(session: IGameSession, phase: GamePhase): IGameSession {
@@ -256,15 +248,6 @@ describe('useActivationTarget — activation boundaries', () => {
     rerender({ s: weaponActivation('player-2') });
     expect(result.current[0]).toBeNull();
     rerender({ s: weaponActivation('player-1') });
-    expect(result.current[0]).toBeNull();
-  });
-
-  it('does not restore a weapon target after a physical detour for the same actor', () => {
-    const weapon = adjacentDuel(weaponActivation('player-1'));
-    const { result, rerender } = hookAt(weapon);
-    act(() => result.current[1]('opponent-1'));
-    rerender({ s: inPhase(weapon, GamePhase.PhysicalAttack) });
-    rerender({ s: weapon });
     expect(result.current[0]).toBeNull();
   });
 

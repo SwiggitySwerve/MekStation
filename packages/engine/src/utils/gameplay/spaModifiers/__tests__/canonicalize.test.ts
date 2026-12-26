@@ -13,18 +13,13 @@ import {
   calculateBloodStalkerModifier,
   calculateDodgeManeuverModifier,
   calculateFrogmanPhysicalToHitModifier,
-  calculateJumpingJackModifier,
   calculateMeleeSpecialistModifier,
   calculateMultiTaskerModifier,
   calculateTerrainMasterDefensiveToHitModifier,
-  getClusterHitterBonus,
   getHotDogHeatTargetNumberModifier,
-  getIronManModifier,
-  getMeleeMasterDamageBonus,
   getMeleeSpecialistDamageBonus,
   getMountaineerRubblePSRModifier,
   getSomeLikeItHotHeatPenaltyReduction,
-  getTacticalGeniusBonus,
 } from '../abilityModifiers';
 import { hasSPA } from '../canonicalize';
 import {
@@ -33,10 +28,8 @@ import {
   hasSPA as catalogHasSPA,
 } from '../catalog';
 import {
-  calculateGunnerySpecialistModifier,
   calculateRangeMasterModifier,
   calculateSniperModifier,
-  calculateWeaponSpecialistModifier,
 } from '../weaponSpecialists';
 
 describe('hasSPA bridge', () => {
@@ -58,24 +51,6 @@ describe('hasSPA bridge', () => {
 });
 
 describe('combat modifiers accept canonical ids', () => {
-  it('Weapon Specialist fires on canonical id', () => {
-    const mod = calculateWeaponSpecialistModifier(
-      ['weapon_specialist'],
-      'large_laser',
-      'large_laser',
-    );
-    expect(mod?.value).toBe(-2);
-  });
-
-  it('Gunnery Specialist fires on canonical id', () => {
-    const mod = calculateGunnerySpecialistModifier(
-      ['specialist'],
-      'energy',
-      'energy',
-    );
-    expect(mod?.value).toBe(-1);
-  });
-
   it('Blood Stalker fires on canonical id', () => {
     const mod = calculateBloodStalkerModifier(
       ['blood_stalker'],
@@ -102,22 +77,6 @@ describe('combat modifiers accept canonical ids', () => {
 
   it('Multi-Tasker fires on canonical id', () => {
     const mod = calculateMultiTaskerModifier(['multi_tasker'], true);
-    expect(mod?.value).toBe(-1);
-  });
-
-  it('Jumping Jack fires on canonical id', () => {
-    const mod = calculateJumpingJackModifier(
-      ['jumping_jack'],
-      MovementType.Jump,
-    );
-    expect(mod?.value).toBe(-2);
-  });
-
-  it('Hopping Jack fires on canonical id', () => {
-    const mod = calculateJumpingJackModifier(
-      ['hopping_jack'],
-      MovementType.Jump,
-    );
     expect(mod?.value).toBe(-1);
   });
 
@@ -192,22 +151,6 @@ describe('combat modifiers accept canonical ids', () => {
 
   it('getMeleeSpecialistDamageBonus fires on canonical id', () => {
     expect(getMeleeSpecialistDamageBonus(['melee_specialist'])).toBe(1);
-  });
-
-  it('getMeleeMasterDamageBonus does not expose a canonical flat damage bonus', () => {
-    expect(getMeleeMasterDamageBonus(['melee_master'])).toBe(0);
-  });
-
-  it('getTacticalGeniusBonus does not expose a flat canonical bonus', () => {
-    expect(getTacticalGeniusBonus(['tactical_genius'])).toBe(0);
-  });
-
-  it('getIronManModifier does not expose consciousness relief on canonical id', () => {
-    expect(getIronManModifier(['iron_man'])).toBe(0);
-  });
-
-  it('getClusterHitterBonus fires on canonical id', () => {
-    expect(getClusterHitterBonus(['cluster_hitter'])).toBe(1);
   });
 
   it('getHotDogHeatTargetNumberModifier fires on canonical id', () => {

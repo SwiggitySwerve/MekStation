@@ -152,6 +152,22 @@ describe('Lock In turn rules for catalog movement', () => {
     });
   });
 
+  it('a field-artillery platoon turns one hexside and then enters the hex', () => {
+    const session = movementSession(THUMPER_ARTILLERY);
+    const { position, facing } = session.getState().units.p0;
+    const turned = ((facing + 1) % 6) as Facing;
+    const to = hexNeighbor(position, turned);
+    const before = session.getSession().events.length;
+
+    session.applyMovement('p0', to, turned, MovementType.Walk, [position, to]);
+
+    expect(session.getSession().events[before]).toMatchObject({
+      type: GameEventType.MovementDeclared,
+      payload: { mpUsed: 1 },
+    });
+    expect(session.getState().units.p0.position).toEqual(to);
+  });
+
   it.each([
     ['a Mek', MARAUDER],
     ['a tracked vehicle', TRACKED_VEHICLE],

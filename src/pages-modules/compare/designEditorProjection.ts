@@ -36,9 +36,13 @@ import { recordFamily } from './recordFamily';
 /**
  * The library save of `record` opened in its family's editor. Undefined when
  * the catalog is not ready or the editor cannot read the record, so the
- * caller compares it as recorded.
+ * caller compares it as recorded. A stock record (`isCanonical`) takes its
+ * ammunition and heat sinks from its slots.
  */
-export function projectEditorSave(record: Dict): Dict | undefined {
+export function projectEditorSave(
+  record: Dict,
+  isCanonical = false,
+): Dict | undefined {
   // Mount ids, rear flags and ammunition come from the catalog.
   if (!getEquipmentRegistry().isReady()) return undefined;
   const family = recordFamily(record);
@@ -59,7 +63,7 @@ export function projectEditorSave(record: Dict): Dict | undefined {
     if (store === 'battlemech') {
       const state = new UnitLoaderService().mapToUnitState(
         definition as IRawSerializedUnit,
-        false,
+        isCanonical,
       );
       return serializeCustomUnitState(state, {
         ...identity,

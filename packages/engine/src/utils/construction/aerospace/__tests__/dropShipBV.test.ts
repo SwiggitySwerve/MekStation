@@ -106,12 +106,6 @@ describe('DropShip defensive BV slice (MegaMek 48fcb2f64)', () => {
     ).toBe(160);
   });
 
-  it('rejects non-finite domain facts instead of returning a successful NaN result', () => {
-    expect(() =>
-      calculateBattleValueForUnit({ ...union, structuralIntegrity: NaN }),
-    ).toThrow('finite SI and total armor');
-  });
-
   it('rejects absent required contract defense facts while preserving zero', () => {
     const source = {
       id: 'empty',

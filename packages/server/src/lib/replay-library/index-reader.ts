@@ -4,14 +4,7 @@
  * with future `ReplaySource` variants — entries whose `replaySource` is not a
  * recognized enum value are skipped (with a debug log) so a newer build
  * writing a future variant cannot crash this reader.
- *
- * Per add-replay-library spec (Central Replay Index Reader requirement):
- *   - Skip + debug-log unknown variants
- *   - When the index file is missing, invoke the backfill scan and return
- *     its result. PR 2 ships the reader with a stub fallback (returns an
- *     empty array); PR 3 plugs the real `scanReplayDirectory` in.
- *
- * PR 2 is Node-only; PR 5 will introduce env-aware abstraction for browser builds.
+ * A missing index file runs the backfill scan instead.
  */
 
 import { promises as fs } from 'node:fs';
@@ -23,6 +16,7 @@ import { ReplaySource } from '@/types/gameplay';
 import { logger } from '@/utils/logger';
 
 import { lacksForces, lacksTurns, repairStoredManifest } from './index-writer';
+import { replayLibraryRoot } from './libraryRoot';
 
 /**
  * Backfill scan invoked when `replay-index.json` is missing. PR 3 wires the
@@ -58,17 +52,17 @@ export interface IReadReplayIndexOptions {
   readonly cwd?: string;
   /** Library listing opts in; persistence dedup reads must remain read-only. */
   readonly repairStored?: boolean;
-  /** Override the missing-file fallback (defaults to the empty-array stub). */
+  /** Override the missing-file fallback (defaults to the real backfill scan). */
   readonly backfillScan?: BackfillScan;
 }
 
 /**
  * Resolves the absolute path to `simulation-reports/replay-index.json` rooted
- * at the supplied `cwd` (or `process.cwd()` when omitted).
+ * at the supplied `cwd` (or `replayLibraryRoot()` when omitted).
  */
 function resolveIndexPath(cwd?: string): string {
   return path.resolve(
-    cwd ?? process.cwd(),
+    replayLibraryRoot(cwd),
     'simulation-reports',
     'replay-index.json',
   );
@@ -114,7 +108,7 @@ function hasRecognizedReplaySource(
 export async function readReplayIndex(
   options: IReadReplayIndexOptions = {},
 ): Promise<readonly IReplayManifestEntry[]> {
-  const cwd = options.cwd ?? process.cwd();
+  const cwd = replayLibraryRoot(options.cwd);
   const indexPath = resolveIndexPath(cwd);
   const backfillScan = options.backfillScan ?? defaultBackfillScan;
 

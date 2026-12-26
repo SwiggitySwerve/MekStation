@@ -5,7 +5,10 @@ import {
   COCKPIT_DEFINITIONS,
   getCockpitIntroductionYear,
 } from '@/types/construction/CockpitType';
-import { ENGINE_DEFINITIONS } from '@/types/construction/EngineType';
+import {
+  ENGINE_DEFINITIONS,
+  getMechEngineIntroductionYear,
+} from '@/types/construction/EngineType';
 import { GYRO_DEFINITIONS } from '@/types/construction/GyroType';
 import { INTERNAL_STRUCTURE_DEFINITIONS } from '@/types/construction/InternalStructureType';
 import { getEnhancementPrototypeYear } from '@/types/construction/MovementEnhancement';
@@ -130,15 +133,28 @@ function getMechComponentIntroductionDates(
     ),
     ARMOR_DEFINITIONS.find((e) => e.type === unit.armorType),
     GYRO_DEFINITIONS.find((e) => e.type === unit.gyroType),
-    ENGINE_DEFINITIONS.find((e) => e.type === unit.engineType),
   ]) {
     if (definition) components.push(definition);
+  }
+  const engine = ENGINE_DEFINITIONS.find((e) => e.type === unit.engineType);
+  if (engine) {
+    const rating = unit.engineRating ?? 0;
+    components.push({
+      name: rating > 0 ? `${engine.name} ${rating}` : engine.name,
+      introductionYear: getMechEngineIntroductionYear(
+        engine.type,
+        rating,
+        clan,
+        mixed,
+      ),
+    });
   }
   return components;
 }
 
 // MegaMek 48fcb2f64 TestEntity.java:1471-1622. The verifier's margin is
 // separate from the effective introduction dates owned by each definition.
+// MegaMek refuses the design; here a year only warns, so that it can be saved.
 export const BattleMechIntroductionYear: IUnitValidationRuleDefinition = {
   id: 'VAL-BM-011',
   name: 'Component Introduction Years',
@@ -176,9 +192,12 @@ export const BattleMechIntroductionYear: IUnitValidationRuleDefinition = {
       unit.originalBuildYear,
       effectiveValidationYear,
     );
-    const maxAllowedIntroYear =
-      Math.max(...validationYears) + INTRO_YEAR_MARGIN;
-    const errors = getMechComponentIntroductionDates(unit)
+    const latestYear = Math.max(...validationYears);
+    const compared =
+      effectiveValidationYear === undefined
+        ? 'this design is from'
+        : 'the check is for';
+    const warnings = getMechComponentIntroductionDates(unit)
       .filter(
         (e): e is { name: string; introductionYear: number } =>
           e.introductionYear !== undefined &&
@@ -191,15 +210,15 @@ export const BattleMechIntroductionYear: IUnitValidationRuleDefinition = {
       .map((e) =>
         createRuleError(
           this,
-          UnitValidationSeverity.ERROR,
-          `${e.name} has intro date of ${e.introductionYear}`,
+          UnitValidationSeverity.WARNING,
+          `${e.name} exists from ${e.introductionYear}, ${compared} ${latestYear}`,
           {
             field: 'introductionYear',
-            expected: `<= ${maxAllowedIntroYear}`,
+            expected: `<= ${latestYear + INTRO_YEAR_MARGIN}`,
             actual: String(e.introductionYear),
           },
         ),
       );
-    return createRuleResult(this, { errors });
+    return createRuleResult(this, { warnings });
   },
 };

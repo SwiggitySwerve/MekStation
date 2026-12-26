@@ -19,6 +19,7 @@ import type {
   LegacyCombatStateFlagReason,
 } from '@/types/campaign/LegacyCombatStateMigration';
 
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { Button, Notice } from '@/components/ui';
 import { legacyCombatStateFlagKey } from '@/types/campaign/LegacyCombatStateMigration';
 
@@ -90,20 +91,24 @@ export function LegacyCombatStateFlagsBanner({
               >
                 {describeFlag(flag, pendingQuarantineKeys, currentDeviceId)}
               </p>
-              <Button
-                variant="secondary"
-                onClick={() => onDismiss(flag)}
-                data-testid={`legacy-combat-state-flag-dismiss-${key}`}
-              >
-                Dismiss
-              </Button>
+              <HostOnly>
+                <Button
+                  variant="secondary"
+                  onClick={() => onDismiss(flag)}
+                  data-testid={`legacy-combat-state-flag-dismiss-${key}`}
+                >
+                  Dismiss
+                </Button>
+              </HostOnly>
             </li>
           );
         })}
       </ul>
-      <p className="text-text-theme-secondary mt-2 text-xs">
-        Check these units&apos; damage by hand.
-      </p>
+      <HostOnly>
+        <p className="text-text-theme-secondary mt-2 text-xs">
+          Check these units&apos; damage by hand.
+        </p>
+      </HostOnly>
     </Notice>
   );
 }

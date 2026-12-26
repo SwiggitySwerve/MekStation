@@ -121,7 +121,7 @@ export function ActiveContractCard({
         <Link
           prefetch={false}
           href={`/gameplay/campaigns/${campaignId}/missions`}
-          className="text-sky-400 hover:text-sky-200"
+          className="inline-flex items-center gap-1 text-sky-400 hover:text-sky-200 pointer-coarse:min-h-11"
         >
           View Missions <AppIcon name="arrow-right" size="inline" />
         </Link>
@@ -139,7 +139,9 @@ export function ActiveContractCard({
           word="Time Left"
           data-testid="active-contract-days-remaining"
         >
-          {plural(contract.daysRemaining, 'day')} remaining
+          {contract.startsInDays === undefined
+            ? `${plural(contract.daysRemaining, 'day')} remaining`
+            : `Starts in ${plural(contract.startsInDays, 'day')}`}
         </CampaignFact>
       </p>
       <div className="text-text-theme-secondary mt-2 text-xs">
@@ -170,19 +172,10 @@ export function FinancesCard({
   campaignId,
   summary,
 }: IFinancesCardProps): React.ReactElement {
+  const { perDay, total, runwayDays } = summary.dailyCost;
   const dailyCosts = [
-    { label: 'Salaries', id: 'salaries', amount: summary.dailySalariesAmount },
-    {
-      label: 'Maintenance',
-      id: 'maintenance',
-      amount: summary.dailyMaintenanceAmount,
-    },
-    {
-      label: 'Loan Repayment',
-      id: 'loan-repayment',
-      amount: summary.dailyLoanRepaymentAmount,
-    },
-    { label: 'Total', id: 'total', amount: summary.dailyTotalAmount },
+    ...perDay,
+    { id: 'total', label: 'Total', amount: total },
   ];
   return (
     <CampaignPanel
@@ -193,7 +186,7 @@ export function FinancesCard({
         <Link
           prefetch={false}
           href={`/gameplay/campaigns/${campaignId}/finances`}
-          className="text-sky-400 hover:text-sky-200"
+          className="inline-flex items-center gap-1 text-sky-400 hover:text-sky-200 pointer-coarse:min-h-11"
         >
           View Ledger <AppIcon name="arrow-right" size="inline" />
         </Link>
@@ -221,9 +214,9 @@ export function FinancesCard({
         className="text-text-theme-secondary mt-2 text-xs"
       >
         Runway:{' '}
-        {summary.runwayDays === Number.POSITIVE_INFINITY
+        {runwayDays === Number.POSITIVE_INFINITY
           ? '∞'
-          : plural(summary.runwayDays, 'day')}
+          : plural(runwayDays, 'day')}
       </p>
     </CampaignPanel>
   );

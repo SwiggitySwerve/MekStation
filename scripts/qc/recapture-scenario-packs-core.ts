@@ -30,6 +30,8 @@ import { execFileSync } from 'node:child_process';
  *          (run-generic predicates — a re-mint legitimately rolls a
  *          different contract/market, so amount-level equality would be
  *          dishonest).
+ *          The co-op campaigns, captured on the co-op mission anchor, are
+ *          compared the same way.
  *        - `anchor:` (anchor-captured / matchlog) packs: the anchor's
  *          seed-agnostic invariant set (mirrored canonical unitRef pair,
  *          distinct deployed ids, no manufactured terminal outcome) is
@@ -86,15 +88,9 @@ import type { TransactionType } from '../../packages/engine/src/types/campaign/e
 import {
   manifestVersion,
   SCENARIO_PACK_MANIFEST,
-  SCENARIO_PACK_QUARANTINES,
 } from '../../e2e/scenario-packs/manifest';
-import {
-  QUARANTINE_OPEN_WORK,
-  validateScenarioPackQuarantines,
-} from '../../e2e/scenario-packs/quarantine';
+import { signFor } from '../../packages/engine/src/lib/finances/transactionSign';
 import { type ComparableTransaction } from '../../packages/play/src/lib/campaign/fastForward/invariants/comparableRunState';
-import { signFor } from '../../packages/play/src/lib/campaign/fastForward/invariants/ledger';
-import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '../../packages/play/src/lib/campaign/persistence/campaignMigration';
 import { MATCH_LOG_DB_VERSION } from '../../packages/play/src/lib/p2p/matchLogStorageSchema';
 import {
   campaignPackSchema,
@@ -120,10 +116,6 @@ const MINT_SCRIPT_PATH = path.join(
   'qc',
   'mint-scenario-pack.mjs',
 );
-
-// Referenced only for the doc comment above / readers cross-checking the
-// production ceiling this file's schema re-validation rides on.
-void CURRENT_CAMPAIGN_SCHEMA_VERSION;
 
 // =============================================================================
 // File backup/restore — a local recapture run must not dirty the tree
@@ -245,6 +237,31 @@ function validatePayloadAgainstSchemaAndPins(
 
 type FlowCheckpointPredicate = (raw: unknown, label: string) => void;
 
+/** The shared campaign as one of its two players has it. */
+function assertCoopSession(mode: 'host' | 'guest'): FlowCheckpointPredicate {
+  return (raw, label) => {
+    const session = (
+      raw as {
+        body?: {
+          coopSession?: {
+            mode?: string;
+            roomCode?: string;
+            matchId?: string;
+            hostMatchId?: string;
+          };
+        };
+      }
+    ).body?.coopSession;
+    // The host's own match; the guest names the host's.
+    const matchId = mode === 'host' ? session?.matchId : session?.hostMatchId;
+    if (session?.mode !== mode || !session.roomCode || !matchId) {
+      throw new Error(
+        `${label}: expected body.coopSession of a ${mode} with a room code and a match, found ${JSON.stringify(session)}`,
+      );
+    }
+  };
+}
+
 const FLOW_CHECKPOINT_INVARIANTS: Readonly<
   Record<string, FlowCheckpointPredicate>
 > = {
@@ -282,6 +299,8 @@ const FLOW_CHECKPOINT_INVARIANTS: Readonly<
       );
     }
   },
+  'coop-host-review': assertCoopSession('host'),
+  'coop-guest-proposal': assertCoopSession('guest'),
 };
 
 function assertFlowCheckpointInvariant(
@@ -506,9 +525,6 @@ async function recapturePack(
       committedSizeBytes,
       issues,
       deps,
-      SCENARIO_PACK_QUARANTINES.find(
-        (quarantine) => quarantine.packId === entry.id,
-      ),
     );
     if (committedFailure) return committedFailure;
 
@@ -589,15 +605,6 @@ async function recapturePack(
 // =============================================================================
 
 async function main(): Promise<void> {
-  const openWork = fs.readFileSync(
-    path.join(REPO_ROOT, QUARANTINE_OPEN_WORK),
-    'utf8',
-  );
-  validateScenarioPackQuarantines(
-    SCENARIO_PACK_QUARANTINES,
-    openWork,
-    SCENARIO_PACK_MANIFEST.map((entry) => entry.id),
-  );
   const args = process.argv.slice(2);
   const jsonMode = args.includes('--json');
   const packFlagIndex = args.indexOf('--pack');
@@ -684,7 +691,7 @@ async function main(): Promise<void> {
         ? `committed=${formatKB(result.committedSizeBytes)} fresh=${formatKB(result.freshSizeBytes)}`
         : `committed=${formatKB(result.committedSizeBytes)}`;
     console.log(
-      `[recapture-scenario-packs] ${entry.id}: ${sizeReport} -> ${result.status}${result.quarantine ? ` (${result.quarantine.reason}; see ${QUARANTINE_OPEN_WORK})` : ''}`,
+      `[recapture-scenario-packs] ${entry.id}: ${sizeReport} -> ${result.status}`,
     );
     if (result.status === 'FAIL') {
       for (const issue of result.issues) console.error(`  - ${issue}`);
@@ -698,7 +705,7 @@ async function main(): Promise<void> {
     `${JSON.stringify({ results, summary }, null, 2)}\n`,
   );
   console.log(
-    `\n[recapture-scenario-packs] ${summary.passed} PASS, ${summary.failed} FAIL, ${summary.quarantined} QUARANTINED (${summary.total} registered). Non-quarantined baseline: ${summary.ok ? 'PASS' : 'FAIL'}.`,
+    `\n[recapture-scenario-packs] ${summary.passed} PASS, ${summary.failed} FAIL (${summary.total} registered).`,
   );
   if (jsonMode) {
     console.log(JSON.stringify({ results, summary }, null, 2));

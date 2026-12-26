@@ -11,7 +11,7 @@ import { REGARD_DELTAS } from '@/types/campaign/factionStanding/IFactionStanding
 
 import type { IDayEvent } from '../dayPipeline';
 
-import { CLAN_EMPLOYERS } from '../contracts/contractMarketConstants';
+import { isClanFaction } from '../../starmap/factionNames';
 import {
   adjustRegard,
   createDefaultStanding,
@@ -102,8 +102,7 @@ export function standingsAfterAccept(
     ...campaign.factionStandings,
     [targetId]: adjustRegard(
       campaign.factionStandings?.[targetId] ?? createDefaultStanding(targetId),
-      REGARD_DELTAS.ACCEPT_ENEMY_CONTRACT *
-        (CLAN_EMPLOYERS.includes(targetId) ? 0.5 : 1),
+      REGARD_DELTAS.ACCEPT_ENEMY_CONTRACT * (isClanFaction(targetId) ? 0.5 : 1),
       `Contract accepted: ${contract.name}`,
       date,
       (regardChangeMultiplier ?? 1) * durationFactor(contract),

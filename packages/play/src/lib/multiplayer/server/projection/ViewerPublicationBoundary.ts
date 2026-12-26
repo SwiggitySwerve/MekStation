@@ -1,6 +1,5 @@
 /**
- * Viewer publication boundary for live, replay, and SessionJoin frames
- * (authority-audit PR 8).
+ * Viewer publication boundary for live, replay, and SessionJoin frames.
  *
  * Pure guards: no IO, no Date, no store access. The host resolves the
  * branded viewer, then asks this module whether a frame may be sent.
@@ -18,12 +17,12 @@
  *
  * The parity law is about the AUDIENCE decision: it does not rewrite a
  * payload it decided a viewer may have. Removing server-only authority
- * fields is a separate law, and umbrella task 11.1 applies it here -
- * once, in `decideEvent` (events) and `guardReplayFrames` (envelopes),
- * which live, baseline, and replay all reach - via the projector
- * functions. Doing it per surface let them disagree. An event with
- * nothing to remove keeps its identity, so a frame the projector does
- * not touch is still the object the authority published.
+ * fields is a separate law, applied here - once, in `decideEvent`
+ * (events) and `guardReplayFrames` (envelopes), which live, baseline, and
+ * replay all reach - via the projector functions. Doing it per surface
+ * let them disagree. An event with nothing to remove keeps its identity,
+ * so a frame the projector does not touch is still the object the
+ * authority published.
  */
 
 import type { IGameEvent } from '@/types/gameplay';
@@ -33,7 +32,12 @@ import type {
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
-import { withoutDiceRecord } from '@/lib/battle-session/hiddenMinefields';
+import {
+  minefieldEventFor,
+  NO_SIDE,
+  withoutDiceRecord,
+} from '@/lib/battle-session/hiddenMinefields';
+import { withoutGhostTarget } from '@/utils/gameplay/ghostTargetState';
 
 import type { IAuthorizedViewer } from '../authorization/AuthorizedViewer';
 import type { IReplayStreamFrames } from '../reconnection/replayStream';
@@ -52,7 +56,8 @@ import {
   projectReplayStartForViewer,
 } from './ViewerFrameProjector';
 import {
-  VIEWER_PROJECTION_MESSAGES,
+  notAViewer,
+  projectionFailed,
   ViewerProjectionError,
 } from './ViewerProjectionTypes';
 
@@ -81,28 +86,6 @@ export type PublicationGuardResult<T> =
 export type ReplayFramesGuardResult =
   | { readonly kind: 'send'; readonly frames: IReplayStreamFrames }
   | IPublicationFailure;
-
-/**
- * Constant projection-failed refusal. Inner throw messages stay off
- * this object so JSON of the error cannot leak a payload fragment.
- */
-function projectionFailed(): ViewerProjectionError {
-  return new ViewerProjectionError(
-    'projection-failed',
-    VIEWER_PROJECTION_MESSAGES.projectionFailed,
-  );
-}
-
-/**
- * Constant not-a-viewer refusal. Brand check is mandatory at this
- * boundary; property reads on a structural clone are not authority.
- */
-function notAViewer(): ViewerProjectionError {
-  return new ViewerProjectionError(
-    'not-a-viewer',
-    VIEWER_PROJECTION_MESSAGES.notAViewer,
-  );
-}
 
 /**
  * Reads event type and payload from a wire event object.
@@ -140,12 +123,21 @@ function isVisibleToViewer(
     return isOwnerAudienceMatch(viewer, payload);
   }
   if (decision.kind === 'sealed-to-actor-until-revealed') {
-    return (
-      context?.isSealedChoiceRevealed?.(event, viewer) === true ||
-      context?.isActorOwnedByViewer?.(viewer, event) === true
-    );
+    return isOwnOrRevealed(viewer, event, context);
   }
   return true;
+}
+
+/** An order of the viewer's own, or one that has been opened to it. */
+function isOwnOrRevealed(
+  viewer: IAuthorizedViewer,
+  event: unknown,
+  context: IViewerAudienceRuntimeContext | undefined,
+): boolean {
+  return (
+    context?.isSealedChoiceRevealed?.(event, viewer) === true ||
+    context?.isActorOwnedByViewer?.(viewer, event) === true
+  );
 }
 
 /**
@@ -361,13 +353,23 @@ export class ViewerPublicationBoundary {
     if (projected.kind === 'failure') {
       return { kind: 'failure', error: projected.error };
     }
+    // A side's find of hidden mines reaches nobody else, not even as an event.
+    const known =
+      viewer.role === 'gm'
+        ? (projected.event as IGameEvent)
+        : minefieldEventFor(
+            projected.event as IGameEvent,
+            context?.mineReader?.(viewer) ?? NO_SIDE,
+          );
+    if (known === undefined) return { kind: 'omit' };
+    // The other side learns that a ghost target is chosen, not whom it is for.
+    const told = isOwnOrRevealed(viewer, event, context)
+      ? known
+      : withoutGhostTarget(known);
     if (context?.hidesMinefields !== true || viewer.role === 'gm') {
-      return { kind: 'send', value: projected.event };
+      return { kind: 'send', value: told };
     }
-    return {
-      kind: 'send',
-      value: withoutDiceRecord(projected.event as IGameEvent),
-    };
+    return { kind: 'send', value: withoutDiceRecord(told as IGameEvent) };
   }
 
   /**

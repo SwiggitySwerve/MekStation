@@ -18,7 +18,7 @@
 import type { ISmallCraft } from '@/types/unit/AerospaceInterfaces';
 
 import { exportAerospaceUnit } from '@/services/conversion/BlkExportAerospace';
-import { getBlkExportService } from '@/services/conversion/BlkExportService';
+import { getBlkExportService } from '@/services/conversion/BlkExportServiceCore';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { SmallCraftUnitHandler } from '@/services/units/handlers/SmallCraftUnitHandler';
 import { importBLKDefinition } from '@/services/units/importBLKDefinition';

@@ -283,19 +283,6 @@ async function outcomeRow(
   return measured;
 }
 
-/** A campaign created by the PUT route alone, whatever the flag makes it. */
-async function createThroughRouteOnly(campaignId: string) {
-  const created = await callId('PUT', campaignId, {
-    envelope: envelopeOf(disjointCampaign(campaignId), 0),
-    baseVersion: 0,
-  });
-  if (created.status !== 200) throw new Error(`create ${created.status}`);
-  return {
-    record: created.json as unknown as SerializedCampaign,
-    genesisBy: 'the PUT create alone',
-  };
-}
-
 describe('U35g: a co-op combat outcome survives the host whole-campaign save', () => {
   useTempCampaignDatabase('u35g-rows-');
 
@@ -312,33 +299,6 @@ describe('U35g: a co-op combat outcome survives the host whole-campaign save', (
     expect(m.journalAfterSave.salvagePool).toBe(50_000);
     expect(m.recordAfterSave).toMatchObject({ roster: RECORD_ROSTER });
     expect(m.journalAgreesWithHost).toBe(true);
-  });
-
-  it('(o1c) the host save carries the damage (readiness Destroyed, Damaged)', async () => {
-    const id = 'u35g-o1c';
-    const m = await outcomeRow(
-      'o1c',
-      id,
-      consequencesOf(id, 'battle-o1c', 0, 50_000, DESTROYED_AND_DAMAGED),
-      hostFold(['Destroyed', 'Damaged']),
-    );
-    expect(m.outcomeOk).toBe(true);
-    expect(m.journalAfterSave.roster).toEqual(JOURNAL_ROSTER);
-    expect(m.recordAfterSave).toMatchObject({ roster: RECORD_ROSTER });
-    expect(m.journalAgreesWithHost).toBe(true);
-  });
-
-  it('(o1s) the outcome on a campaign created by the PUT route alone', async () => {
-    const id = 'u35g-o1s';
-    const m = await outcomeRow(
-      'o1s',
-      id,
-      consequencesOf(id, 'battle-o1s', 0, 50_000, DESTROYED_AND_DAMAGED),
-      hostFold(['Ready', 'Ready']),
-      createThroughRouteOnly,
-    );
-    expect(m.outcomeOk).toBe(true);
-    expect(m.journalAfterSave.roster).toEqual(JOURNAL_ROSTER);
   });
 
   it('(d) a destroyed unit is kept as a status change in the journal, the host and the record', async () => {

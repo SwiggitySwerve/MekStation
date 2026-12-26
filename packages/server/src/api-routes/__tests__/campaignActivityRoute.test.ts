@@ -20,6 +20,7 @@ import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampai
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
 import handler from '@/api-routes/campaignActivityRoute';
+import { appendCampaignEvent } from '@/lib/campaign/sync/__tests__/appendCampaignEvent.test-helpers';
 import { JournalCampaignEventStore } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { bindCampaignSessionParticipant } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
@@ -81,7 +82,7 @@ describe('GET /api/campaigns/:id/activity', () => {
         () => new Date().toISOString(),
       ),
     );
-    await store.appendEvent(CAMPAIGN_ID, {
+    await appendCampaignEvent(store, CAMPAIGN_ID, {
       sequence: 0,
       campaignId: CAMPAIGN_ID,
       ts: '3025-03-02T00:00:00.000Z',
@@ -123,7 +124,9 @@ describe('GET /api/campaigns/:id/activity', () => {
     await handler(req, res);
 
     expect(result.statusCode).toBe(403);
-    expect(result.body).toMatchObject({ error: expect.any(String) });
+    expect(result.body).toEqual({
+      error: expect.stringMatching(/^Only the players .* read its shared log/),
+    });
   });
 
   it('will not answer a request that names no participant', async () => {

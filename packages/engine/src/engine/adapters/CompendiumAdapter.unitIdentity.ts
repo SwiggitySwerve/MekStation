@@ -1,7 +1,6 @@
 import {
   isLamUnitType,
   isMekFamilyUnitTypeKey,
-  isMekUnitType,
   isQuadMekStandUpUnitType,
   isQuadVeeUnitType,
   isTripodMekUnitType,
@@ -15,14 +14,6 @@ import {
   recordField,
   stringField,
 } from './CompendiumAdapter.fields';
-
-export {
-  isLamUnitType,
-  isMekUnitType,
-  isQuadMekStandUpUnitType,
-  isQuadVeeUnitType,
-  isTripodMekUnitType,
-};
 
 const UNIT_TYPE_IDENTITY_FIELDS = [
   'unitType',
@@ -123,16 +114,6 @@ export function mekChassisIdentityFromUnitData(
   return primaryType.length > 0 ? 'biped' : undefined;
 }
 
-/**
- * True only for inherent non-converting QuadMeks (`QuadMek`, not `QuadVee`,
- * not Quad ProtoMech, not Quad BattleArmor). QuadVees have a moving conversion
- * state (`CONV_MODE_MEK` / `CONV_MODE_VEHICLE`) guarded via `unitHeightProfile`
- * and runtime conversion state instead of an unguarded inherent `isQuad` flag.
- */
-export function isQuadMekUnitData(unitData: Record<string, unknown>): boolean {
-  return mekChassisIdentityFromUnitData(unitData) === 'quad';
-}
-
 export function isQuadVeeUnitData(unitData: Record<string, unknown>): boolean {
   return mekChassisIdentityFromUnitData(unitData) === 'quadvee';
 }
@@ -161,8 +142,10 @@ export function isDropshipUnitType(unitType: string): boolean {
   return unitType === 'dropship' || unitType === 'dropships';
 }
 
-export function isSuperHeavyRepresentedUnit(
+/** Marked superheavy, or heavier than `tonnageLimit`. */
+function isSuperHeavyAbove(
   unitData: Record<string, unknown>,
+  tonnageLimit: number,
 ): boolean {
   const tonnage = numberField(unitData, 'tonnage', 'mass');
   const weightClass = normalizedKey(
@@ -171,22 +154,20 @@ export function isSuperHeavyRepresentedUnit(
   return (
     booleanField(unitData, 'isSuperheavy', 'isSuperHeavy', 'superheavy') ||
     weightClass === 'superheavy' ||
-    (tonnage !== undefined && tonnage > 100)
+    (tonnage !== undefined && tonnage > tonnageLimit)
   );
+}
+
+export function isSuperHeavyRepresentedUnit(
+  unitData: Record<string, unknown>,
+): boolean {
+  return isSuperHeavyAbove(unitData, 100);
 }
 
 export function isSuperHeavyVtolRepresentedUnit(
   unitData: Record<string, unknown>,
 ): boolean {
-  const tonnage = numberField(unitData, 'tonnage', 'mass');
-  const weightClass = normalizedKey(
-    stringField(unitData, 'weightClass', 'weight_class'),
-  );
-  return (
-    booleanField(unitData, 'isSuperheavy', 'isSuperHeavy', 'superheavy') ||
-    weightClass === 'superheavy' ||
-    (tonnage !== undefined && tonnage > 30)
-  );
+  return isSuperHeavyAbove(unitData, 30);
 }
 
 export function isAirborneRepresentedUnit(

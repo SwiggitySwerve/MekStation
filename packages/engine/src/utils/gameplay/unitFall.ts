@@ -11,6 +11,7 @@ import type {
   IGameUnit,
   IHexGrid,
   IPendingPSR,
+  IPilotHitPayload,
   IUnitFellPayload,
   IUnitGameState,
   PSRTrigger,
@@ -25,16 +26,19 @@ import { entryAt, itemAt } from '@/utils/indexed';
 import type { D6Roller } from './diceTypes';
 
 import { dislodgeByFall } from './battlearmor/swarmDislodge';
+import { buildDefaultComponentDamageState } from './componentDamage';
 import {
   checkTACTrigger,
   processTAC,
   resolveCriticalHits,
 } from './criticalHitResolution';
+import { lostThisPhase } from './criticalHitResolution/phaseLosses';
 import {
   armorNegatedHit,
   hardenedCriticalModifier,
   PILOT_DEATH_WOUND_THRESHOLD,
   resolveDamage,
+  consciousnessOptions,
   resolvePilotConsciousnessCheck,
 } from './damage';
 import {
@@ -45,6 +49,7 @@ import {
   resolveFall,
   resolveFallPilotDamageAvoidance,
 } from './fallMechanics';
+import { firingArcToString } from './firingArc';
 import {
   createFacingChangedEvent,
   createPilotHitEvent,
@@ -61,15 +66,14 @@ import {
 import {
   appendUnitDestroyedEvent,
   buildDamageStateFromUnit,
-  buildDefaultComponentDamageState,
   emitCriticalEvents,
-  firingArcToString,
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
 import { physicalCriticalLocationEvents } from './gameSessionPhysicalCriticals';
 import { appendFallMines } from './minefields/sessionMines';
 import { fallWaterDepth } from './movement/fallDrop';
 import { calculatePSRModifiers } from './pilotingSkillRolls';
+import { type IRollGround } from './pilotingSkillRolls/ground';
 import { buildPsrUnitModifierInputs } from './pilotingSkillRolls/unitModifierInputs';
 import { effectiveSessionGrid } from './sessionTerrain';
 import { criticalSlotsNow } from './weaponExplosion';
@@ -108,27 +112,31 @@ interface IFallStep {
   readonly d6Roller: D6Roller;
 }
 
+interface IFallHitStep extends IFallStep {
+  readonly phase: GamePhase;
+  /** The log's length before the fall, whose own events are not stamped yet. */
+  readonly began: number;
+}
+
 /**
  * The piloting target of a check, for a fall that never rolled it: the skill
- * plus the unit's damage, quirks and the check's own modifier.
+ * plus the unit's damage, quirks, the ground and the check's own modifier.
  */
 export function pilotingTargetFor(
   unit: IUnitGameState,
   piloting: number,
   psr: IPendingPSR,
-  optionalRules?: readonly string[],
+  optionalRules: readonly string[] | undefined,
+  ground: IRollGround,
 ): number {
-  return calculatePSRModifiers(
+  return calculatePSRModifiers({
     psr,
-    unit.componentDamage ?? buildDefaultComponentDamageState(),
-    unit.pilotWounds,
-    {
-      ...buildPsrUnitModifierInputs(unit),
-      gyroType: unit.gyroType,
-      optionalRules,
-      pilotingSkill: piloting,
-    },
-  ).reduce((target, modifier) => target + modifier.value, piloting);
+    componentDamage: unit.componentDamage ?? buildDefaultComponentDamageState(),
+    pilotWounds: unit.pilotWounds,
+    ...buildPsrUnitModifierInputs(unit, ground),
+    optionalRules,
+    pilotingSkill: piloting,
+  }).reduce((target, modifier) => target + modifier.value, piloting);
 }
 
 /** What a unit weighs: its state, else the roster, else the fallback. */
@@ -243,7 +251,13 @@ export function unitFallEvents(
   for (const cluster of result.clusters) {
     if (entryAt(current.currentState.units, unitId).destroyed) break;
     current = appendFallCluster(
-      { session: current, unitId, d6Roller },
+      {
+        session: current,
+        unitId,
+        d6Roller,
+        phase,
+        began: session.events.length,
+      },
       cluster,
       result,
     );
@@ -261,9 +275,10 @@ export function unitFallEvents(
         coreSeatbeltFor(session.config.optionalRules, landed, session.units),
       ).pilotDamage;
   if (pilotDamage > 0) {
-    current = appendFallPilotDamage(
+    current = appendPilotDamage(
       { session: current, unitId, d6Roller },
       pilotDamage,
+      'fall',
     );
   }
   // TWGameManager.java:25160-25162.
@@ -312,7 +327,7 @@ function standingWaterDepth(
 
 /** One 5-point group: armor and structure, then each critical it earns. */
 function appendFallCluster(
-  step: IFallStep,
+  step: IFallHitStep,
   cluster: IFallDamageCluster,
   fall: IFallResult,
 ): ICombatLog {
@@ -328,7 +343,7 @@ function appendFallCluster(
   });
   const struck = entryAt(session.currentState.units, unitId);
   if (struck.destroyed) return session;
-  const damageState = buildDamageStateFromUnit(struck);
+  const damageState = buildDamageStateFromUnit(struck, phase);
   const damageResult = resolveDamage(
     { ...damageState, turn },
     cluster.location,
@@ -342,6 +357,7 @@ function appendFallCluster(
     previousDestroyedLocations: damageState.destroyedLocations,
     turn,
     targetId: unitId,
+    d6Roller,
   });
   current = emitPilotAndDestructionEvents({
     session: current,
@@ -376,6 +392,8 @@ function appendFallCluster(
           itemAt(damageResult.result.locationDamages, 0),
           damageState.armorTypeByLocation,
         ),
+        itemAt(damageResult.result.locationDamages, 0)
+          .location as CombatLocation,
       )
     : current;
 }
@@ -387,10 +405,11 @@ function appendFallCluster(
  * (TWGameManager.java:25158).
  */
 function appendFallCritical(
-  step: IFallStep,
+  step: IFallHitStep,
   location: CombatLocation,
   throughArmor: boolean,
   criticalHitModifier = 0,
+  struckLocation = location,
 ): ICombatLog {
   const { d6Roller, session, unitId } = step;
   const { turn } = session.currentState;
@@ -403,27 +422,29 @@ function appendFallCritical(
     optionalRules: session.config.optionalRules,
     pilotAbilities: unit.abilities,
     edgePointsRemaining: unit.edgePointsRemaining,
+    destroyedLocations: unit.destroyedLocations,
+    lostThisPhase: lostThisPhase(
+      session.events,
+      unitId,
+      turn,
+      step.phase,
+      step.began,
+    ),
     turn,
     unitId,
     criticalHitModifier,
+    target: unit,
+    struckLocation,
+    crewSeats: unit.crewSeats,
   };
   const result = throughArmor
-    ? processTAC(
-        unitId,
-        location,
-        manifest,
-        components,
-        d6Roller,
-        undefined,
-        edge,
-      )
+    ? processTAC(unitId, location, manifest, components, d6Roller, edge)
     : resolveCriticalHits(
         unitId,
         location,
         manifest,
         components,
         d6Roller,
-        undefined,
         undefined,
         edge,
       );
@@ -450,7 +471,12 @@ function appendFallCritical(
   });
 }
 
-function appendFallPilotDamage(step: IFallStep, wounds: number): ICombatLog {
+/** Wounds a pilot, who rolls to stay awake; the sixth wound ends the unit. */
+export function appendPilotDamage(
+  step: IFallStep,
+  wounds: number,
+  source: IPilotHitPayload['source'],
+): ICombatLog {
   const { d6Roller, session, unitId } = step;
   const { phase, turn } = session.currentState;
   const unit = entryAt(session.currentState.units, unitId);
@@ -461,12 +487,7 @@ function appendFallPilotDamage(step: IFallStep, wounds: number): ICombatLog {
     unit.abilities ?? [],
     d6Roller,
     unit.pilotToughness,
-    {
-      edgePointsRemaining: unit.edgePointsRemaining,
-      turn,
-      unitId,
-      pilotConscious: unit.pilotConscious,
-    },
+    consciousnessOptions(unit, turn, phase),
   );
   const killed = totalWounds >= PILOT_DEATH_WOUND_THRESHOLD;
   const current = appendEvent(
@@ -479,10 +500,12 @@ function appendFallPilotDamage(step: IFallStep, wounds: number): ICombatLog {
       unitId,
       wounds,
       totalWounds,
-      'fall',
+      source,
       check.consciousnessCheckRequired,
       !killed && unit.pilotConscious && (check.conscious ?? true),
       {
+        knockedOutRoles: check.knockedOutRoles,
+        pilotExtraHits: check.pilotExtraHits,
         edgeReroll: check.edgeReroll,
         edgeSuperseded: check.edgeSuperseded,
         edgeTrigger: check.edgeTrigger,

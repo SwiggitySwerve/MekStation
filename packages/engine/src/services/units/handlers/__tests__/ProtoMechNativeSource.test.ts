@@ -100,8 +100,10 @@ describe('native ProtoMek BLK source loading', () => {
       expect(createHash('sha256').update(fixture.content).digest('hex')).toBe(
         fixture.sha256,
       );
-      const dispatch = parser.parseByUnitType(fixture.content);
-      expect(dispatch.success && dispatch.result.kind).toBe('protomech');
+      const parsed = parser.parse(fixture.content);
+      expect(parsed.success && parsed.data.document.mappedUnitType).toBe(
+        UnitType.PROTOMECH,
+      );
       const unit = load(fixture.content);
       expect(unit).toMatchObject(fixture.expected);
       const validation = handler.validate(unit);
@@ -212,15 +214,6 @@ describe('native ProtoMek BLK source loading', () => {
     const plain = load(raw({ armor: values.join('\n') }));
     expect(unit.armorByLocation).toEqual(plain.armorByLocation);
     expect(unit.hasMainGun).toBe(values.length === 6);
-  });
-
-  it('rejects unrepresentable technology rather than changing its identity', () => {
-    const result = handler.parse(
-      document(raw({ type: 'Mixed (Clan Chassis)' })),
-    );
-    expect(result.success).toBe(false);
-    if (!result.success)
-      expect(result.error.errors.join(' ')).toContain('type');
   });
 
   it.each(['0', '99', 'junk', '1\n2'])(

@@ -21,13 +21,9 @@ TMM.
 
 The defensive calculator uses actual movement values. It compares running TMM
 plus the caller's bonus, positive jump TMM plus one and unmodified underwater
-TMM (`BVCalculator.java:651-687`). A jump can reach seven while the inverse
-lookup `getMinimumMPForTMM` caps unmatched values at 25 MP, the minimum of the
-last bracket. The calculator never converts a modifier back to MP.
+TMM (`BVCalculator.java:651-687`). A jump can reach seven. The calculator never converts a modifier back to MP.
 
-The public `calculateVehicleTMM` wrapper keeps effective MP and submarine
-overrides, the unconditional VTOL running bonus and the positive-only jump
-guard, including NaN rejection. The separate `calculateVehicleBVDefensiveTMM`,
+The separate `calculateVehicleBVDefensiveTMM`,
 used only by vehicle defense, uses flank MP, guards zero movement and adds one
 for moving VTOL/WiGE and two for represented uniform stealth. Within BV
 arithmetic, the submarine override applies only to offensive selection.

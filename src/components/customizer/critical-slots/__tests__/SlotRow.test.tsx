@@ -4,6 +4,7 @@ import React from 'react';
 
 import { SlotContent } from '@/components/customizer/critical-slots/criticalSlotTypes';
 import { SlotRow } from '@/components/customizer/critical-slots/SlotRow';
+import { EquipmentCategory } from '@/types/equipment';
 
 describe('SlotRow', () => {
   const defaultProps = {
@@ -30,23 +31,11 @@ describe('SlotRow', () => {
     );
   });
 
-  it('should render equipment slot', () => {
-    const slot: SlotContent = {
-      index: 0,
-      type: 'equipment',
-      name: 'Medium Laser',
-      equipmentId: 'equip-1',
-    };
-
-    render(<SlotRow {...defaultProps} slot={slot} />);
-
-    expect(screen.getByText('Medium Laser')).toBeInTheDocument();
-  });
-
   it('hides continuation content while retaining its complete accessible name and actions', async () => {
     const slot: SlotContent = {
       index: 2,
       type: 'equipment',
+      category: EquipmentCategory.ENERGY_WEAPON,
       name: 'Large Pulse Laser',
       equipmentId: 'equip-1',
       totalSlots: 2,
@@ -70,6 +59,51 @@ describe('SlotRow', () => {
     expect(defaultProps.onRemove).toHaveBeenCalledTimes(1);
   });
 
+  it('offers Unassign on the first slot of selected equipment, without selecting it again', async () => {
+    const slot: SlotContent = {
+      index: 2,
+      type: 'equipment',
+      category: EquipmentCategory.ENERGY_WEAPON,
+      name: 'Large Pulse Laser',
+      equipmentId: 'equip-1',
+      totalSlots: 2,
+      isFirstSlot: true,
+      isLastSlot: false,
+    };
+    const unassign = () =>
+      screen.queryByRole('button', { name: 'Unassign Large Pulse Laser' });
+    const { rerender } = render(<SlotRow {...defaultProps} slot={slot} />);
+    expect(unassign()).not.toBeInTheDocument();
+
+    rerender(<SlotRow {...defaultProps} slot={slot} isSelected />);
+    await userEvent.click(unassign()!);
+    expect(defaultProps.onRemove).toHaveBeenCalledTimes(1);
+    expect(defaultProps.onClick).not.toHaveBeenCalled();
+
+    unassign()!.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(defaultProps.onRemove).toHaveBeenCalledTimes(2);
+    expect(defaultProps.onClick).not.toHaveBeenCalled();
+
+    rerender(
+      <SlotRow
+        {...defaultProps}
+        slot={{ ...slot, index: 3, isFirstSlot: false, isLastSlot: true }}
+        isSelected
+      />,
+    );
+    expect(unassign()).not.toBeInTheDocument();
+    rerender(
+      <SlotRow
+        {...defaultProps}
+        slot={{ ...slot, isOmniPodMounted: false }}
+        isSelected
+        isOmni
+      />,
+    );
+    expect(unassign()).not.toBeInTheDocument();
+  });
+
   it('shows one equipment label and a muted slot count at the beginning of a merged block', () => {
     render(
       <SlotRow
@@ -77,6 +111,7 @@ describe('SlotRow', () => {
         slot={{
           index: 2,
           type: 'equipment',
+          category: EquipmentCategory.BALLISTIC_WEAPON,
           name: 'AC/20',
           equipmentId: 'ac20',
           totalSlots: 10,
@@ -99,7 +134,12 @@ describe('SlotRow', () => {
     render(
       <SlotRow
         {...defaultProps}
-        slot={{ index: 4, type: 'equipment', name: 'Heat Sink' }}
+        slot={{
+          index: 4,
+          type: 'equipment',
+          category: EquipmentCategory.MISC_EQUIPMENT,
+          name: 'Heat Sink',
+        }}
       />,
     );
     expect(screen.getByText('Heat Sink')).toHaveAttribute('title', 'Heat Sink');
@@ -123,6 +163,7 @@ describe('SlotRow', () => {
     const slot: SlotContent = {
       index: 0,
       type: 'equipment',
+      category: EquipmentCategory.ENERGY_WEAPON,
       name: 'Medium Laser',
       equipmentId: 'equip-1',
     };
@@ -154,6 +195,7 @@ describe('SlotRow', () => {
       const slot: SlotContent = {
         index: 0,
         type: 'equipment',
+        category: EquipmentCategory.ENERGY_WEAPON,
         name: 'ER Large Laser',
         equipmentId: 'equip-1',
         isOmniPodMounted: false,
@@ -171,6 +213,7 @@ describe('SlotRow', () => {
       const slot: SlotContent = {
         index: 0,
         type: 'equipment',
+        category: EquipmentCategory.ENERGY_WEAPON,
         name: 'ER Large Laser',
         equipmentId: 'equip-1',
         isOmniPodMounted: false,
@@ -191,6 +234,7 @@ describe('SlotRow', () => {
       const slot: SlotContent = {
         index: 0,
         type: 'equipment',
+        category: EquipmentCategory.ENERGY_WEAPON,
         name: 'Medium Laser',
         equipmentId: 'equip-1',
         isOmniPodMounted: true,
@@ -208,6 +252,7 @@ describe('SlotRow', () => {
       const slot: SlotContent = {
         index: 0,
         type: 'equipment',
+        category: EquipmentCategory.ENERGY_WEAPON,
         name: 'ER Large Laser',
         equipmentId: 'equip-1',
         isOmniPodMounted: false,
@@ -226,6 +271,7 @@ describe('SlotRow', () => {
       const slot: SlotContent = {
         index: 0,
         type: 'equipment',
+        category: EquipmentCategory.ENERGY_WEAPON,
         name: 'ER Large Laser',
         equipmentId: 'equip-1',
         isOmniPodMounted: false,
@@ -240,38 +286,11 @@ describe('SlotRow', () => {
       expect(defaultProps.onRemove).toHaveBeenCalledTimes(1);
     });
 
-    it('should display (Pod) postfix for pod-mounted equipment', () => {
-      const slot: SlotContent = {
-        index: 0,
-        type: 'equipment',
-        name: 'Medium Laser',
-        equipmentId: 'equip-1',
-        isOmniPodMounted: true,
-      };
-
-      render(<SlotRow {...defaultProps} slot={slot} isOmni={true} />);
-
-      expect(screen.getByText('Medium Laser (Pod)')).toBeInTheDocument();
-    });
-
-    it('should display (Fixed) postfix for fixed equipment', () => {
-      const slot: SlotContent = {
-        index: 0,
-        type: 'equipment',
-        name: 'ER Large Laser',
-        equipmentId: 'equip-1',
-        isOmniPodMounted: false,
-      };
-
-      render(<SlotRow {...defaultProps} slot={slot} isOmni={true} />);
-
-      expect(screen.getByText('ER Large Laser (Fixed)')).toBeInTheDocument();
-    });
-
     it('should not display postfix for non-OmniMech equipment', () => {
       const slot: SlotContent = {
         index: 0,
         type: 'equipment',
+        category: EquipmentCategory.ENERGY_WEAPON,
         name: 'Medium Laser',
         equipmentId: 'equip-1',
         isOmniPodMounted: true,

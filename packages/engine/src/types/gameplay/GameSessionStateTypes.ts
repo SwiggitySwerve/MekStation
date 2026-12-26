@@ -1,9 +1,12 @@
 /**
  * Derived game session state types
- * Extracted from GameSessionInterfaces.ts to keep focused type modules under the lint line cap.
  */
 
 import type { ActuatorType } from '@/types/construction/MechConfigurationSystem';
+import type {
+  IBattleMission,
+  MissionSide,
+} from '@/types/scenario/BattleMission';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 import type { IAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
 import type {
@@ -11,6 +14,7 @@ import type {
   IC3NetworkState,
 } from '@/utils/gameplay/c3Network';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
+import type { StructureTypeByLocation } from '@/utils/gameplay/damage/structureTypes';
 import type {
   IActiveProbeMount,
   IECMSuiteMount,
@@ -20,21 +24,37 @@ import type { IInfantryCombatState } from '@/utils/gameplay/infantry/state';
 import type { IProtoMechCombatState } from '@/utils/gameplay/protomech/state';
 import type { VariableRangeMode } from '@/utils/gameplay/quirkModifiers/types';
 
+import type {
+  CrewSeatStatus,
+  ICrewSeatSkills,
+  MechCrewType,
+  PerCrewSeat,
+} from '../pilot/MechCrewType';
 import type { SPAUnitType } from '../pilot/SPADesignation';
 import type { IBattleArmorCombatState } from './BattleArmorCombatInterfaces';
 import type { CombatLocation } from './CombatLocationTypes';
 import type { ICrewFatigueState } from './CrewFatigue';
 import type { IEnvironmentalConditions } from './EnvironmentalConditions';
-import type { IUnitDestroyedPayload } from './GameSessionAttackEvents';
+import type { IFogViewState } from './FogView';
+import type {
+  ImprovisedClubType,
+  IUnitDestroyedPayload,
+} from './GameSessionAttackEvents';
 import type {
   GamePhase,
+  DuelSide,
   GameSide,
   GameStatus,
   LockState,
   MoraleLevel,
+  SideRecord,
 } from './GameSessionCoreTypes';
 import type { IRepresentedGroundObjectState } from './GameSessionGroundObjectEvents';
-import type { IGameEvent } from './GameSessionStatusEvents';
+import type {
+  IGameEvent,
+  ITerrainChangedPayload,
+  MapEdge,
+} from './GameSessionStatusEvents';
 import type { IGameConfig, IGameUnit } from './GameSessionUnitTypes';
 import type {
   Facing,
@@ -98,7 +118,7 @@ export interface IComponentDamageState {
    */
   readonly emergencyCoolantSystemDamaged?: boolean;
   /**
-   * Mount keys whose first autocannon critical was ignored by PLAYTEST_3.
+   * Autocannons whose first critical only damaged them (Core, PLAYTEST_3).
    * A later critical against the same mounted AC resolves normally.
    */
   readonly playtestAutocannonFirstCrits?: readonly string[];
@@ -138,10 +158,17 @@ export interface IAmmoSlotState {
   readonly caseProtection?: 'none' | 'case' | 'case_ii';
   /** Ordered to be dumped, or dumping now; absent on any other bin. */
   readonly dump?: 'ordered' | 'dumping';
+  /**
+   * When a coolant pod is used (`coolantPods.ts`). Absent on one that waits
+   * until its unit runs too hot, and on every other bin.
+   */
+  readonly coolant?: 'dump' | 'efficient' | 'off';
   /** Whether this ammo is explosive (for CASE interactions) */
   readonly isExplosive: boolean;
   /** The one-shot weapon this round belongs to. No other weapon can use it. */
   readonly weaponId?: string;
+  /** The weapons ordered to draw from this bin first; absent on any other. */
+  readonly feeds?: readonly string[];
   /** The guidance its missiles take. Absent on every other round. */
   readonly munition?: import('./AmmoTypes').AmmoMunition;
 }
@@ -178,9 +205,13 @@ export interface IDestroyedArtemisFcsState {
 
 /** A finite system target (e.g. MASC), or an explicit impossible check.
  * Ordinary piloting checks omit both and derive their target at resolution. */
-export type IPSRTriggerTarget =
+export type IPSRTriggerTarget = (
   | { readonly fixedTargetNumber?: number; readonly automaticFailure?: never }
-  | { readonly automaticFailure: true; readonly fixedTargetNumber?: never };
+  | { readonly automaticFailure: true; readonly fixedTargetNumber?: never }
+) & {
+  /** This one check takes no ground, though others of its kind do. */
+  readonly noGround?: true;
+};
 
 /** How far a unit drops in a fall and what it lands in; both default to 0. */
 export interface IFallDrop {
@@ -201,14 +232,9 @@ export type IPendingPSR = {
   /** What triggered this PSR */
   readonly triggerSource: string;
   /**
-   * Per `structure-psr-reason-as-discriminated-code` (PR E): canonical
-   * `PSRTrigger` enum value carried alongside the human-readable
-   * `reason` string. Populated by every PSR factory in
-   * `packages/engine/src/utils/gameplay/pilotingSkillRolls/`. The downstream event
-   * builder (`createPSRTriggeredEvent`) threads this through to
-   * `IPSRTriggeredPayload.reasonCode` so consumers can filter / bucket
-   * PSRs by canonical code. OPTIONAL for back-compat with synthetic
-   * `IPendingPSR` fixtures predating PR E.
+   * Canonical `PSRTrigger` beside the human-readable `reason`, carried on to
+   * `IPSRTriggeredPayload.reasonCode` so consumers can filter PSRs by code.
+   * May be absent.
    */
   readonly reasonCode?: PSRTrigger;
   /**
@@ -216,11 +242,12 @@ export type IPendingPSR = {
    * or water. Without it the unit falls where it stands.
    */
   readonly fallDrop?: IFallDrop;
+  /**
+   * The leg an actuator hit was in, written only when the battle asks for one
+   * roll per leg and phase (`coreRules.ts`).
+   */
+  readonly actuatorLeg?: CombatLocation;
 } & IPSRTriggerTarget;
-
-// =============================================================================
-// Game State
-// =============================================================================
 
 /**
  * Current state of a unit in the game.
@@ -231,6 +258,56 @@ export type PpcCapacitorCharge =
   | 'charged'
   | 'discharging'
   | 'fired';
+
+/** One place for infantry in a vehicle. */
+export interface ITroopRoom {
+  readonly kind: 'compartment' | 'infantryBay' | 'battleArmorBay';
+  /** Tons; squads in a battle armor bay. */
+  readonly space: number;
+}
+
+/** What a platoon or squad takes up aboard, in tons. */
+export interface ITransportMass {
+  readonly perTrooper: number;
+  /** Counted whatever the losses: ammunition, mounts, a whole squad. */
+  readonly fixed: number;
+  /** Each field gun, counted while its crew lives. */
+  readonly guns?: readonly number[];
+  /** Space in an infantry bay, which has quarters for a whole platoon. */
+  readonly cubicle: number;
+}
+
+/** A place inside a carrier. */
+export interface IPlaceAboard {
+  readonly carrierId: string;
+  /** Index into the carrier's `troopRooms`. */
+  readonly room: number;
+  /** What it takes of that room, by its strength when it went in. */
+  readonly space: number;
+}
+
+/** A unit aboard another. */
+export interface IPassenger extends IPlaceAboard {
+  readonly unit: IUnitGameState;
+}
+
+/**
+ * What a taser or Electric Discharge armor still does to a unit. Every count is
+ * the turns left, this one included.
+ */
+export interface IUnitShock {
+  /** The reactor cannot start. */
+  readonly shutdownTurns?: number;
+  /** The taser of a squad did it: each Heat Phase the unit may roll it off. */
+  readonly mayRestart?: true;
+  /** `penalty` on shots and piloting rolls. */
+  readonly interferenceTurns?: number;
+  readonly penalty?: number;
+  /** The interference heats the unit as well. */
+  readonly heat?: true;
+  /** A squad feels its own taser. */
+  readonly feedbackTurns?: number;
+}
 
 export interface IUnitGameState {
   /** Unit ID */
@@ -262,18 +339,14 @@ export interface IUnitGameState {
    * Undefined for non-tripods to preserve legacy fixture/replay shapes.
    */
   readonly isTripod?: boolean;
+  /** A 'Mech's crew of several people; absent means one pilot. */
+  readonly crewType?: MechCrewType;
   /**
    * Whether the BattleMech has flipped its arms to the rear this turn.
    * Explicit true blocks source-backed push legality; undefined preserves
    * legacy fixtures without torso/arm posture state.
    */
   readonly armsFlipped?: boolean;
-  /**
-   * Whether this unit is currently transported as a passenger. Explicit true
-   * blocks source-backed physical targetability; undefined preserves legacy
-   * fixtures without transport state.
-   */
-  readonly isPassenger?: boolean;
   /**
    * Whether this unit is currently conducting a swarm attack against another
    * unit. Explicit true blocks source-backed physical targetability;
@@ -308,6 +381,8 @@ export interface IUnitGameState {
   readonly grappledThisRound?: boolean;
   readonly grappleSide?: 'left' | 'right' | 'both';
   readonly isChainWhipGrappled?: boolean;
+  /** The tree, girder or limb the unit picked up and still holds. */
+  readonly carriedClub?: ImprovisedClubType;
   /**
    * Target id of this unit's active displacement attack. Push legality uses
    * this to prove counter-push ownership when `isPushing` is true.
@@ -360,6 +435,8 @@ export interface IUnitGameState {
   readonly sprintedThisTurn?: boolean;
   /** It skidded this turn: attacks on it take +2 (Compute.java:3074). */
   readonly skiddedThisTurn?: boolean;
+  /** A QuadVee or LAM changed its mode this turn: its shots take +3. */
+  readonly convertedThisTurn?: boolean;
   /**
    * Whether this unit is loading or unloading cargo this turn. Explicit true
    * blocks source-backed physical attack declarations by this attacker;
@@ -389,6 +466,8 @@ export interface IUnitGameState {
    * front, by weapon id. It stays until the mount is turned again.
    */
   readonly mountFacings?: Readonly<Record<string, number>>;
+  /** Locations whose directional mount a hit jammed; it turns no more. */
+  readonly jammedMounts?: readonly string[];
   /**
    * Hexsides clockwise from the hull to a dual-turret vehicle's front turret.
    * It keeps this bearing until turned again (Tank.java:583-585).
@@ -424,13 +503,20 @@ export interface IUnitGameState {
   /** Hexes moved this turn */
   readonly hexesMovedThisTurn: number;
   /**
-   * Set while a unit whose move a fall ended may still move: the MP and hexes
-   * used. Cleared when its movement locks or the turn ends.
+   * Set while a unit whose move a fall or sideslip ended, or which set off a
+   * mine on the way, may still move: the MP and hexes used. Cleared when its movement locks or the turn ends.
    */
   readonly movingOnAfterFall?: {
     readonly mpSpent: number;
     readonly hexesMoved: number;
+    /** It set off a mine and is still up. */
+    readonly mine?: true;
+    /** It found hidden mines on its way. */
+    readonly probe?: true;
   };
+  /** Its cut-short move did not earn the road bonus, so no later one this turn
+   * gets it (`movement/roadBonus.ts`). */
+  readonly roadBonusLost?: true;
   /**
    * MP the unit's movement spent this turn and the turn before. Kept only for
    * a unit with the Poor Performance quirk.
@@ -450,18 +536,17 @@ export interface IUnitGameState {
    */
   readonly usedMechanicalJumpBoosterThisTurn?: boolean;
   /**
-   * Per `add-encounter-swarm-harness` Phase 1: pilot gunnery skill copied
-   * from the binding `IGameUnit` at session-creation time. Optional for
+   * Pilot gunnery skill copied from the binding `IGameUnit` at
+   * session-creation time. Optional for
    * backward compat with synthetic unit fixtures (`createMinimalUnitState`)
    * that do not seed pilot data — `toAIUnitState` falls back to
-   * `DEFAULT_GUNNERY` when absent. Pilot skills do not change mid-match,
-   * so this lives on the immutable per-unit state rather than being
-   * looked up against the pilot vault every AI tick.
+   * `DEFAULT_GUNNERY` when absent. It changes in a battle only when another
+   * of the crew takes the guns (`crewSkills`).
    */
   readonly gunnery?: number;
   /**
-   * Per `add-encounter-swarm-harness` Phase 1: pilot piloting skill copied
-   * from the binding `IGameUnit` at session-creation time. Same fallback
+   * Pilot piloting skill copied from the binding `IGameUnit` at
+   * session-creation time. Same fallback
    * semantics as `gunnery` — `DEFAULT_PILOTING` applies when absent.
    */
   readonly piloting?: number;
@@ -492,6 +577,15 @@ export interface IUnitGameState {
   readonly hasIndustrialTSM?: boolean;
   /** An IndustrialMech, whose sensors fail at the first hit. */
   readonly hasIndustrialStructure?: boolean;
+  /**
+   * An IndustrialMech on a combustion or fuel cell engine: standing up builds
+   * no heat (MegaMek 48fcb2f64 MovePathHandler.java:3040-3047).
+   */
+  readonly standsWithoutHeat?: boolean;
+  /** Locations with structure that takes more or less than the damage. */
+  readonly structureTypeByLocation?: StructureTypeByLocation;
+  /** What a FrankenMek's unlike legs add to every piloting roll. */
+  readonly unlikeLegsModifier?: number;
   /** MASC installed; activation is explicit per combat state/intent. */
   readonly hasMASC?: boolean;
   /** Supercharger installed; activation is explicit per combat state/intent. */
@@ -620,15 +714,22 @@ export interface IUnitGameState {
    */
   readonly ecmSuites?: readonly IECMSuiteMount[];
   readonly activeProbes?: readonly IActiveProbeMount[];
+  /** Mine dispensers built into the unit, with the loads each has left. */
+  readonly mineDispensers?: readonly IMineDispenser[];
+  /**
+   * This turn: ordered to lay mines after its move, or done laying them, which
+   * keeps it from firing.
+   */
+  readonly minelaying?: 'ordered' | 'laid';
   /** Armor remaining per location */
   readonly armor: Record<string, number>;
   /** Structure remaining per location */
   readonly structure: Record<string, number>;
   /**
-   * Per `add-bot-retreat-behavior` § 2 (Trigger A): starting internal-structure
-   * points per location, captured at session creation. Used by the retreat
-   * trigger to compute `sum(starting - current) / sum(starting)` — the
-   * spec-mandated points-of-internal-structure ratio (NOT the legacy
+   * Starting internal-structure points per location, captured at session
+   * creation. Used by the retreat trigger to compute
+   * `sum(starting - current) / sum(starting)` — the
+   * points-of-internal-structure ratio (NOT the legacy
    * count-of-destroyed-locations ratio).
    *
    * Optional for backward compat: when missing or empty, callers fall back
@@ -649,16 +750,26 @@ export interface IUnitGameState {
   readonly destroyedEquipment: readonly string[];
   /** Ammo remaining per weapon */
   readonly ammo: Record<string, number>;
-  /** Pilot wounds */
+  /** Hits of the pilot, or of everybody in a crew (`crewSeats.ts`). */
   readonly pilotWounds: number;
+  /** Hits a pilot with a named crew brought in, on top of `pilotWounds`. */
+  readonly pilotExtraHits?: number;
   /**
    * Source-backed RPG Toughness numeric crew value for consciousness checks.
    * Undefined preserves default behavior when the RPG Toughness option was not
    * enabled or hydrated.
    */
   readonly pilotToughness?: number;
-  /** Is pilot conscious? */
+  /** Is pilot conscious? Of a crew: is anyone? */
   readonly pilotConscious: boolean;
+  /** Each seat of `crewType`, once one is not active (`crewSeats.ts`). */
+  readonly crewSeats?: PerCrewSeat<CrewSeatStatus>;
+  /** From `IGameUnit`; `gunnery` and `piloting` are those of who does it now. */
+  readonly crewSkills?: PerCrewSeat<ICrewSeatSkills>;
+  /** The seat driving a command console with `crewSkills`, or that swapped. */
+  readonly seatAtControls?: number;
+  /** A command console's crew swaps when the turn ends, or has just done so. */
+  readonly crewSwap?: 'ordered' | 'done';
   /** Is unit destroyed? */
   readonly destroyed: boolean;
   /** Canonical destruction cause once destroyed. */
@@ -697,6 +808,17 @@ export interface IUnitGameState {
   readonly empInterferenceTurns?: number;
   /** Remaining EMP minefield shutdown duration in turns. */
   readonly empShutdownTurns?: number;
+  /** What a taser or Electric Discharge armor still does to it (`tasers.ts`). */
+  readonly shock?: IUnitShock;
+  /**
+   * iATM Improved Magnetic Pulse warheads that hit this turn and the turn
+   * before; on a battle armor squad, the troopers disabled
+   * (damage/improvedMagneticPulse.ts).
+   */
+  readonly impHits?: number;
+  readonly impHitsLastTurn?: number;
+  /** Not fusion powered: such a unit loses no MP and takes no pulse heat. */
+  readonly nonFusionEngine?: boolean;
   /** Ammo bin state tracking */
   readonly ammoState?: Record<string, IAmmoSlotState>;
   /**
@@ -717,6 +839,8 @@ export interface IUnitGameState {
    * keys mean the location has no CASE protection.
    */
   readonly caseProtection?: Readonly<Record<string, 'case' | 'case_ii'>>;
+  /** The seat fires when something explodes inside; see `ejection.ts`. */
+  readonly autoEject?: boolean;
   /** Undamaged armor by location, kept for CASE II units only. */
   readonly startingArmor?: Readonly<Record<string, number>>;
   /** Pending piloting skill rolls to resolve */
@@ -769,9 +893,19 @@ export interface IUnitGameState {
   >;
   /** Set only when the battle plays the Core leg damage house rule. */
   readonly coreLegDamage?: true;
+  /** Set only when the battle plays the Core rule for 'Mechs without legs. */
+  readonly coreLeglessImmobile?: true;
+  /** Set only when the battle plays the Core rule for clearing jams. */
+  readonly coreJamClearing?: true;
+  /** Set only when the battle plays the Core rule for autocannon criticals. */
+  readonly coreAutocannonHits?: true;
+  /** Set only when the battle plays the Core rule for flamers. */
+  readonly coreFlamers?: true;
+  /** Set only when the battle plays one consciousness roll a phase. */
+  readonly coreConsciousness?: true;
   /** The battle's gravity, unless it is 1 G. */
   readonly gravity?: number;
-  /** The battle's air and temperature, unless both are ordinary. */
+  /** The battle's air, wind and temperature, unless all are ordinary. */
   readonly airConditions?: Partial<IEnvironmentalConditions>;
   /** The gun Sandblaster was taken for; a pilot may be a specialist in another. */
   readonly designatedClusterWeaponType?: string;
@@ -781,6 +915,10 @@ export interface IUnitGameState {
   readonly cowlDamage?: number;
   /** Unit and weapon quirk ids available to attack/to-hit resolvers. */
   readonly unitQuirks?: readonly string[];
+  /** Set on the unit whose pilot leads the force and rolls its initiative. */
+  readonly commandsForce?: true;
+  /** Set on a Clan unit with Improved Sensors, which reach a hex farther. */
+  readonly clanSensors?: true;
   readonly weaponQuirks?: Readonly<Record<string, readonly string[]>>;
   /** Explicit source-backed HQ initiative bonus for force-level initiative. */
   readonly initiativeHQBonus?: number;
@@ -800,7 +938,19 @@ export interface IUnitGameState {
     readonly weaponId: string;
     readonly weaponName: string;
   }[];
-  /** The crew clears them this turn and does not attack. */
+  /** A demolition charge the troopers work on, and for how many turns. */
+  readonly layingCharges?: {
+    readonly hex: IHexCoordinate;
+    readonly turns: number;
+  };
+  /** The phase it was recorded to sit out (`IPhaseChangedPayload.sittingOut`). */
+  readonly sitsOutPhase?: GamePhase;
+  /**
+   * Infantry that came off a living host, or got off its carrier, this turn does
+   * nothing more in it (one mark in MegaMek too, Entity.java:10801, 10976).
+   */
+  readonly cameOffHost?: boolean;
+  /** The crew clears them this turn (`clearingTakesAttacks`). */
   readonly clearingJams?: boolean;
   /** Weapons that are jammed (UAC/RAC jam mechanic) */
   readonly jammedWeapons?: readonly string[];
@@ -812,7 +962,7 @@ export interface IUnitGameState {
   readonly pendingPods?: readonly {
     readonly marker: 'narc' | 'inarc';
     readonly teamId: string;
-    readonly podType?: 'homing' | 'ecm' | 'haywire' | 'nemesis';
+    readonly podType?: INarcPodType;
     readonly location?: string;
   }[];
   /** Where each team's Narc pods sit, for pods that leave with a location. */
@@ -822,27 +972,67 @@ export interface IUnitGameState {
   }[];
   /** Target is TAG-designated this turn */
   readonly tagDesignated?: boolean;
+  /** The sides whose TAG marks it this turn: see `isMarkedFor`. */
+  readonly taggedBy?: readonly GameSide[];
   /**
-   * Explicit represented illumination state for this target. Undefined means
-   * no searchlight/flare/fire illumination state has been hydrated into
-   * combat, so Light Specialist ranged relief must fail closed.
+   * Lit for this phase by another unit's searchlight. A unit with its own
+   * light on is lit too: read both through `isLit`.
    */
   readonly isIlluminated?: boolean;
+  /** A light mounted on a unit that is no 'Mech or vehicle; those carry one. */
+  readonly hasSearchlight?: boolean;
   /**
-   * Per `wire-bot-ai-helpers-and-capstone`: bot-controlled unit has
-   * committed to retreat. Set true by `RetreatTriggered` reducer; never
+   * Gear that opens ground to a vehicle (`vehicleTerrain.ts`). A fully
+   * amphibious one floats on water.
+   */
+  readonly terrainGear?: readonly ('bulldozer' | 'cycle' | 'amphibious')[];
+  /** Room for infantry inside the vehicle, in the order of its record. */
+  readonly troopRooms?: readonly ITroopRoom[];
+  /**
+   * How many units ride in it; absent for none. Counted from the state's
+   * `passengers` by their owner, `gameState/passengerState.ts`.
+   */
+  readonly passengersAboard?: number;
+  /** What a platoon or squad takes up aboard; absent: nobody can carry it. */
+  readonly transportMass?: ITransportMass;
+  /**
+   * Battle armor that closes its own holes, or a vehicle without sealing;
+   * recorded only in harmful air.
+   */
+  readonly airSeal?: 'harjel' | 'none';
+  /**
+   * The unit's searchlight, in a battle that opened with searchlights; absent
+   * in any other battle and on a unit that carries none.
+   */
+  readonly searchlight?: 'on' | 'off' | 'destroyed';
+  /**
+   * The ghost target named this turn for each piece of gear that makes them;
+   * null for none, or once rolled for (`ghostTargetOrders.ts`).
+   */
+  readonly ghostTargetOrders?: Readonly<Record<string, string | null>>;
+  /** Gear switched over to ghost targets (`ghostTargetSwitches`). */
+  readonly ghostTargetSwitches?: Readonly<Record<string, boolean>>;
+  /** The same as ordered, until the next turn starts. */
+  readonly pendingGhostTargetSwitches?: Readonly<Record<string, boolean>>;
+  /** Ghost targets that protect the unit this turn, 3 at most. */
+  readonly ghostTargetCover?: number;
+  /** Ghost targets that jam the unit's own fire this turn, 3 at most. */
+  readonly ghostTargetJamming?: number;
+  /**
+   * Bot-controlled unit has committed to retreat. Set true by
+   * `RetreatTriggered` reducer; never
    * cleared back to false in the same match (one-way latch).
    */
   readonly isRetreating?: boolean;
   /**
-   * Per `wire-bot-ai-helpers-and-capstone`: the concrete edge the unit
-   * is heading toward once retreating. Set once on `RetreatTriggered`
+   * The concrete edge the unit is heading toward once retreating. Set
+   * once on `RetreatTriggered`
    * and locked. `undefined` until retreat begins.
    */
-  readonly retreatTargetEdge?: 'north' | 'south' | 'east' | 'west';
+  readonly retreatTargetEdge?: MapEdge;
   /**
-   * Per `add-bot-retreat-behavior` § 7.4: set `true` by the
-   * `UnitRetreated` reducer once a retreating unit reaches its target
+   * Set `true` by the `UnitRetreated` reducer once a retreating unit
+   * reaches its target
    * map edge. Victory-check treats `hasRetreated` as "no longer
    * participating" (equivalent to destroyed for side-elimination
    * purposes) but keeps it distinct from `destroyed` so post-battle
@@ -856,8 +1046,8 @@ export interface IUnitGameState {
    */
   readonly hasEjected?: boolean;
   /**
-   * Per `add-combat-morale-and-withdrawal` (D4): set `true` by the
-   * `WithdrawalDeclared` reducer when a human player declares
+   * Set `true` by the `WithdrawalDeclared` reducer when a human player
+   * declares
    * withdrawal for this unit, or when the Forced Withdrawal rule
    * auto-withdraws it. Distinct from `isRetreating` (which is the
    * bot-only damage-trigger latch) so the two entry points stay
@@ -866,6 +1056,8 @@ export interface IUnitGameState {
    * latch); the player cannot cancel a declared withdrawal.
    */
   readonly isWithdrawing?: boolean;
+  /** The turn the unit ended crippled for the first time. */
+  readonly crippledInTurn?: number;
   /**
    * The player who commands this unit of a shared battle after the last
    * `UnitControlChanged` event. Absent until a first change; its owner
@@ -917,9 +1109,8 @@ export interface IUnitGameState {
    * Per-type combat-behavior envelope.
    *
    * Aerospace / protomech / infantry / BA units carry their per-type combat
-   * struct here so renderers and fog redaction read a single channel. Mech
-   * and vehicle units leave this `undefined` until the `kind: 'vehicle'`
-   * variant lands in PR9+.
+   * struct here so renderers and fog redaction read a single channel. 'Mech
+   * units leave this `undefined`.
    *
    * Producers: `createInitialUnitState` (initial seed); per-type reducers
    * (combat events update the inner `state` and replace the envelope).
@@ -938,10 +1129,7 @@ export interface IGameTerrainOverride {
   readonly hex: IHexCoordinate;
   readonly terrain: string;
   readonly elevation?: number;
-  readonly reason?:
-    | 'battlefield_wreckage'
-    | 'damageable_cover_hit'
-    | 'weapons_fire';
+  readonly reason?: ITerrainChangedPayload['reason'];
   readonly sourceEventId?: string;
   readonly sourceUnitId?: string;
   readonly optionalRule?: string;
@@ -959,6 +1147,12 @@ export type RepresentedMinefieldType =
   | 'active'
   | 'emp'
   | 'inferno';
+
+/** One mine dispenser: where it is mounted and the loads left in it. */
+export interface IMineDispenser {
+  readonly location: string;
+  readonly loads: number;
+}
 
 export interface IRepresentedMinefieldState {
   /** Omitted preserves legacy represented conventional mine fixtures. */
@@ -979,18 +1173,45 @@ export interface IRepresentedMinefieldState {
   readonly source?: 'scenario' | 'event' | 'test';
 }
 
+/** Demolition charges set in a building, for their side to set off. */
+export interface IDemolitionCharge {
+  readonly hex: IHexCoordinate;
+  readonly side: GameSide;
+  readonly damage: number;
+  /** Who set it this weapon phase, until that phase's losses are counted. */
+  readonly setBy?: { readonly unitId: string; readonly turns: number };
+  /** The unit that gave the order; it explodes at the end of the turn. */
+  readonly setOffBy?: string;
+}
+
 /**
  * Overall game state derived from events.
  */
 export interface IGameState {
   /** From the opening; see `IGameCreatedPayload.directResolution`. */
   readonly directResolution?: true;
+  /** From the opening; see `IGameCreatedPayload.wholeTorsoLoss`. */
+  readonly wholeTorsoLoss?: true;
+  /** From the opening; see `IGameCreatedPayload.meleeDamageOnce`. */
+  readonly meleeDamageOnce?: true;
+  /** From the opening; see `IGameCreatedPayload.minesMetOnTheWay`. */
+  readonly minesMetOnTheWay?: true;
+  /** From the opening; see `IGameCreatedPayload.movementHeatWaits`. */
+  readonly movementHeatWaits?: true;
   /** Derived only from the recorded live turn release. Absent for older battles. */
   readonly sequencedTurns?: true;
   /** Immutable projection of the opening choices, never an editable encounter option. */
   readonly rangedRules?: RangedRules;
   /** The house rule of the opening. Owner: `electronicWarfare/lineRule.ts`. */
   readonly ecmLineEndsOnly?: true;
+  /** House rules of the opening. Owner: `electronicWarfare/coreElectronics.ts`. */
+  readonly coreC3UnderEcm?: true;
+  readonly coreProbeSmoke?: true;
+  readonly coreProbeEcm?: true;
+  /** An optional rule of the opening. Owner: `electronicWarfare/probeWoodsRule.ts`. */
+  readonly probesSeeThroughWoods?: true;
+  /** An optional rule of the opening. Owner: `electronicWarfare/ghostTargets.ts`. */
+  readonly ghostTargets?: true;
   /**
    * Armor, structure and troopers each unit had at the opening, kept only when
    * damage decides the turn limit. Owner: `turnLimitOutcome.ts`.
@@ -1009,6 +1230,49 @@ export interface IGameState {
    * `objectives/retreatVictory.ts`.
    */
   readonly retreatVictory?: true;
+  /**
+   * Set when the opening records the custom objective. Owner:
+   * `objectives/customVictory.ts`.
+   */
+  readonly customVictory?: { readonly description?: string };
+  /** The custom objective result one side claims, until the other answers. */
+  readonly victoryProposal?: {
+    readonly by: DuelSide;
+    readonly winner: DuelSide | 'draw';
+  };
+  /**
+   * What the battle is fought over, from the opening. Absent: the enemy force.
+   * Owner: `objectives/battleMission.ts`.
+   */
+  readonly mission?: IBattleMission & {
+    readonly crippledAtStart: readonly string[];
+  };
+  /**
+   * Units still on their way, as they will arrive, the turn they are due and
+   * the hex their side chose for them. One that comes inside a vehicle has its
+   * place there instead of a hex.
+   * Absent when none is. Owner: `utils/gameplay/reinforcements.ts`.
+   */
+  readonly reinforcements?: Readonly<
+    Record<
+      string,
+      {
+        readonly turn: number;
+        readonly unit: IUnitGameState;
+        readonly hex?: IHexCoordinate;
+        readonly aboard?: IPlaceAboard;
+      }
+    >
+  >;
+  /**
+   * Units aboard another, as they went in; the position is the carrier's when
+   * it is needed. Absent when none is. Owner: `gameState/passengerState.ts`.
+   */
+  readonly passengers?: Readonly<Record<string, IPassenger>>;
+  /** Victory points so far, in a battle for control points. */
+  readonly victoryPoints?: Readonly<Record<MissionSide, number>>;
+  /** Only in a fogged battle's view on a player's device. */
+  readonly fogView?: IFogViewState;
   /** Game ID */
   readonly gameId: string;
   /** Current status */
@@ -1021,6 +1285,8 @@ export interface IGameState {
   readonly initiativeWinner?: GameSide;
   /** Side that moves first this turn */
   readonly firstMover?: GameSide;
+  /** Free-for-all battles only: every side, first to act first, this turn. */
+  readonly sideOrder?: readonly GameSide[];
   /** Index of next unit to act (for alternating phases) */
   readonly activationIndex: number;
   /** Per-unit states */
@@ -1029,8 +1295,13 @@ export interface IGameState {
   readonly c3State?: IC3NetworkState;
   /** Event-sourced terrain mutations keyed by canonical `"q,r"` hex. */
   readonly terrainOverrides?: Record<string, IGameTerrainOverride>;
+  /** Where the wind blows, once a fire has burned. */
+  readonly windDirection?: Facing;
   /** Represented battle-wide minefield damage keyed by canonical `"q,r"` hex. */
   readonly minefields?: Readonly<Record<string, IRepresentedMinefieldState>>;
+  readonly demolitionCharges?: readonly IDemolitionCharge[];
+  /** Lost arms and legs lying in each hex, keyed by `"q,r"`. */
+  readonly limbsInHex?: Readonly<Record<string, number>>;
   /** Represented carryable ground objects keyed by object id. */
   readonly groundObjects?: Readonly<
     Record<string, IRepresentedGroundObjectState>
@@ -1052,13 +1323,12 @@ export interface IGameState {
    */
   readonly objectives?: Record<string, IObjectiveMarker>;
   /**
-   * Per `add-combat-morale-and-withdrawal` (D1): in-battle per-side
-   * morale. Every side starts at `STEADY`; the `MoraleShifted` reducer
-   * mutates this in response to combat events. Reconstructed
-   * deterministically by replaying the event log. Independent of
-   * campaign-layer morale (`Contract Morale Tracking`) — D3.
+   * In-battle per-side morale. Every side starts at `STEADY`; the
+   * `MoraleShifted` reducer mutates this in response to combat events.
+   * Reconstructed deterministically by replaying the event log.
+   * Independent of campaign-layer morale.
    */
-  readonly battleMorale?: Record<GameSide, MoraleLevel>;
+  readonly battleMorale?: SideRecord<MoraleLevel>;
   /**
    * Optional battle-wide electromagnetic interference condition. Initiative
    * consumes this only where a source-backed rule names EMI explicitly.
@@ -1072,10 +1342,6 @@ export interface IGameState {
    */
   readonly c3Network?: IC3NetworkState;
 }
-
-// =============================================================================
-// Game Session
-// =============================================================================
 
 /**
  * Game session with events and derived state.
@@ -1102,7 +1368,7 @@ export interface IGameSession {
   /** Network guest peer id for P2P sessions; absent/null until joined */
   readonly guestPeerId?: string | null;
   /** Peer id that controls each side in networked sessions */
-  readonly sideOwners?: Readonly<Record<GameSide, string>> | null;
+  readonly sideOwners?: Readonly<SideRecord<string>> | null;
 }
 
 /**

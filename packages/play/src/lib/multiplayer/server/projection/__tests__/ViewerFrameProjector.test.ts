@@ -17,7 +17,6 @@ import {
   type IMembershipSource,
 } from '../../authorization/AuthorizedViewer';
 import {
-  AUTHORITY_ONLY_EVENT_FIELDS,
   projectEventForViewer,
   projectReplayEndForViewer,
   projectReplayStartForViewer,
@@ -178,12 +177,6 @@ describe('projectEventForViewer', () => {
       if (result.kind !== 'failure') continue;
       expect(result.error.code).toBe('projection-failed');
     }
-  });
-
-  it('declares at least one field, so the projector is not a no-op', () => {
-    // Guards the rows above from quietly becoming vacuous if the list is
-    // ever emptied rather than replaced.
-    expect(AUTHORITY_ONLY_EVENT_FIELDS.length).toBeGreaterThan(0);
   });
 });
 

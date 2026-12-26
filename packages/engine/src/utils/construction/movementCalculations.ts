@@ -6,19 +6,17 @@
 
 import { RulesLevel } from '../../types/enums/RulesLevel';
 import { TechBase } from '../../types/enums/TechBase';
+import { isStandardTSMName } from '../equipment/equipmentNameKeys';
 import {
   calculateMechRunMP,
   calculateMaxRunMPWithModifiers,
+  isHardenedArmor,
   type MovementModifiers,
 } from './mechMovement';
 import { roundSupportComponentWeight } from './vehicle/supportRounding';
 
 export { calculateMaxRunMPWithModifiers };
 export type { MovementModifiers };
-
-// calculateWalkMP is exported from engineCalculations.ts
-// Re-export it here for convenience
-export { calculateWalkMP } from './engineCalculations';
 
 /**
  * Calculate run MP from walk MP
@@ -34,39 +32,42 @@ export function calculateRunMP(walkMP: number, mechArmorType?: string): number {
     return 0;
   }
   return calculateMechRunMP(walkMP, {
-    hardenedArmor: mechArmorType?.toLowerCase() === 'hardened',
+    hardenedArmor: isHardenedArmor(mechArmorType),
   });
 }
 
-// =============================================================================
 // Movement Enhancement System
-// =============================================================================
 
-export const MOVEMENT_ENHANCEMENT_MODIFIERS: Record<string, MovementModifiers> =
-  {
-    masc: { runMultiplierBonus: 0.5, flatMPBonus: 0 },
-    supercharger: { runMultiplierBonus: 0.5, flatMPBonus: 0 },
-    tsm: { runMultiplierBonus: 0, flatMPBonus: 1 },
-    'triple strength myomer': { runMultiplierBonus: 0, flatMPBonus: 1 },
-  };
+export const MOVEMENT_ENHANCEMENT_MODIFIERS: Record<
+  'masc' | 'supercharger' | 'tsm',
+  MovementModifiers
+> = {
+  masc: { runMultiplierBonus: 0.5, flatMPBonus: 0 },
+  supercharger: { runMultiplierBonus: 0.5, flatMPBonus: 0 },
+  tsm: { runMultiplierBonus: 0, flatMPBonus: 1 },
+};
 
+/** Whether an equipment name is a mount of each enhancement above. */
+const MOUNTS_ENHANCEMENT: Record<
+  keyof typeof MOVEMENT_ENHANCEMENT_MODIFIERS,
+  (name: string) => boolean
+> = {
+  masc: (name) => name.toLowerCase().includes('masc'),
+  supercharger: (name) => name.toLowerCase().includes('supercharger'),
+  tsm: isStandardTSMName,
+};
+
+/** Sums the bonus of each enhancement the names mount, once however often listed. */
 export function getMovementModifiersFromEquipment(
   equipmentNames: string[],
 ): MovementModifiers {
   const result: MovementModifiers = { runMultiplierBonus: 0, flatMPBonus: 0 };
-  const matched = new Set<string>();
 
-  for (const name of equipmentNames) {
-    const nameNormalized = name.toLowerCase().replace(/-/g, ' ');
-    for (const [key, modifiers] of Object.entries(
-      MOVEMENT_ENHANCEMENT_MODIFIERS,
-    )) {
-      if (nameNormalized.includes(key) && !matched.has(key)) {
-        matched.add(key);
-        result.runMultiplierBonus += modifiers.runMultiplierBonus;
-        result.flatMPBonus += modifiers.flatMPBonus;
-      }
-    }
+  for (const key of ['masc', 'supercharger', 'tsm'] as const) {
+    if (!equipmentNames.some(MOUNTS_ENHANCEMENT[key])) continue;
+    result.runMultiplierBonus +=
+      MOVEMENT_ENHANCEMENT_MODIFIERS[key].runMultiplierBonus;
+    result.flatMPBonus += MOVEMENT_ENHANCEMENT_MODIFIERS[key].flatMPBonus;
   }
 
   return result;
@@ -78,6 +79,7 @@ export function getMovementModifiersFromEquipment(
 export enum JumpJetType {
   STANDARD = 'Standard',
   IMPROVED = 'Improved',
+  PROTOTYPE_IMPROVED = 'Prototype Improved',
   MECHANICAL = 'Mechanical Jump Boosters',
 }
 
@@ -97,6 +99,13 @@ export interface JumpJetDefinition {
   readonly introductionYear: number;
 }
 
+/** Tons of one standard jet by tonnage class (MiscType.java:867-890, 48fcb2f64). */
+const standardJetWeight = (tonnage: number): number => {
+  if (tonnage <= 55) return 0.5;
+  if (tonnage <= 85) return 1.0;
+  return 2.0;
+};
+
 /**
  * Jump jet definitions
  */
@@ -107,11 +116,7 @@ export const JUMP_JET_DEFINITIONS: readonly JumpJetDefinition[] = [
     techBase: TechBase.INNER_SPHERE,
     rulesLevel: RulesLevel.INTRODUCTORY,
     slotsPerJump: 1,
-    getWeight: (tonnage) => {
-      if (tonnage <= 55) return 0.5;
-      if (tonnage <= 85) return 1.0;
-      return 2.0;
-    },
+    getWeight: standardJetWeight,
     introductionYear: 2471,
   },
   {
@@ -120,12 +125,18 @@ export const JUMP_JET_DEFINITIONS: readonly JumpJetDefinition[] = [
     techBase: TechBase.INNER_SPHERE,
     rulesLevel: RulesLevel.STANDARD,
     slotsPerJump: 2,
-    getWeight: (tonnage) => {
-      if (tonnage <= 55) return 1.0;
-      if (tonnage <= 85) return 2.0;
-      return 4.0;
-    },
+    getWeight: (tonnage) => 2 * standardJetWeight(tonnage),
     introductionYear: 3069,
+  },
+  {
+    // MiscType.java:867-890,1954-1977 (48fcb2f64): the size of a standard jet.
+    type: JumpJetType.PROTOTYPE_IMPROVED,
+    name: 'Prototype Improved Jump Jet',
+    techBase: TechBase.INNER_SPHERE,
+    rulesLevel: RulesLevel.EXPERIMENTAL,
+    slotsPerJump: 1,
+    getWeight: standardJetWeight,
+    introductionYear: 3020,
   },
   {
     type: JumpJetType.MECHANICAL,
@@ -191,22 +202,22 @@ export function calculateJumpJetSlots(
   return jumpMP * definition.slotsPerJump;
 }
 
+/** Whether the jets may jump as far as the 'Mech runs, not only as it walks. */
+export const jumpsAsFarAsItRuns = (type: JumpJetType): boolean =>
+  type === JumpJetType.IMPROVED || type === JumpJetType.PROTOTYPE_IMPROVED;
+
 /**
- * Get maximum jump MP
+ * Get maximum jump MP (TestMek.java:140-154, 48fcb2f64)
  *
  * Standard: max = walkMP
- * Improved: max = runMP = ceil(walkMP × 1.5)
+ * Improved and prototype improved: max = runMP = ceil(walkMP × 1.5)
  *
  * @param walkMP - Walk movement points
  * @param jumpJetType - Type of jump jets
  * @returns Maximum jump MP
  */
 export function getMaxJumpMP(walkMP: number, jumpJetType: JumpJetType): number {
-  if (jumpJetType === JumpJetType.IMPROVED) {
-    // Improved jets can reach up to run MP
-    return calculateMechRunMP(walkMP);
-  }
-  return walkMP;
+  return jumpsAsFarAsItRuns(jumpJetType) ? calculateMechRunMP(walkMP) : walkMP;
 }
 
 /**
@@ -238,24 +249,4 @@ export function validateJumpConfiguration(
   }
 
   return { isValid: errors.length === 0, errors };
-}
-
-/**
- * @deprecated Use getMovementModifiersFromEquipment + calculateMaxRunMPWithModifiers instead
- */
-export function calculateEnhancedMaxRunMP(
-  walkMP: number,
-  enhancement: string | null | undefined,
-  hasBoth: boolean = false,
-): number | undefined {
-  if (!enhancement && !hasBoth) return undefined;
-
-  const equipmentNames = hasBoth
-    ? ['masc', 'supercharger']
-    : enhancement
-      ? [enhancement]
-      : [];
-
-  const modifiers = getMovementModifiersFromEquipment(equipmentNames);
-  return calculateMaxRunMPWithModifiers(walkMP, modifiers);
 }

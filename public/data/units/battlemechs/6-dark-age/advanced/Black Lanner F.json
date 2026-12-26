@@ -218,5 +218,7 @@
   },
   "mulId": 8185,
   "role": "Scout",
-  "source": "RG15"
+  "source": "RG15",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10
 }

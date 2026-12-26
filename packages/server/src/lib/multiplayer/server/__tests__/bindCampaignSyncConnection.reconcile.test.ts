@@ -56,12 +56,8 @@ async function makeRegistry(): Promise<CampaignHostRegistry> {
 /**
  * Drain the microtask queue between inbound frames.
  *
- * Raised from 32 when the host's write lock landed: serializing a door
- * costs a promise hop per acquisition, and one reconcile walks three
- * doors, so 32 no longer covered a full reconcile. Starving the flush
- * did not break the dedup - it let the SECOND frame start before the
- * first had recorded the battle, which is a fixed-count-flush artifact
- * rather than a behaviour change.
+ * Each acquisition of the host's write lock costs a promise hop, so the count
+ * must cover a whole reconcile.
  */
 async function flushAsyncHandlers(): Promise<void> {
   for (let i = 0; i < 200; i += 1) {
@@ -94,7 +90,7 @@ describe('bindCampaignSyncConnection ReconcileBattle routing', () => {
       matchId: 'campaign-sync-match-1',
       verifiedPlayerId: 'host-player-1',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
     await bindCampaignSyncConnection({
       socket: guestSocket,
@@ -102,7 +98,7 @@ describe('bindCampaignSyncConnection ReconcileBattle routing', () => {
       matchId: 'campaign-sync-match-1',
       verifiedPlayerId: 'guest-player-1',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
 
     hostSocket.inbound({
@@ -199,7 +195,7 @@ describe('bindCampaignSyncConnection ReconcileBattle routing', () => {
       matchId: 'campaign-sync-match-1',
       verifiedPlayerId: 'host-player-1',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
       artifactUse,
     });
 

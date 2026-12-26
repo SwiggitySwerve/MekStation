@@ -1,20 +1,14 @@
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 
-import { type BreakGrappleAttackInvalidReason } from './breakGrappleEligibility';
+import { hasOptionalRule } from '../optionalRuleKeys';
 import { type BrushOffAttackInvalidReason } from './brushOffEligibility';
 import { type GrappleAttackInvalidReason } from './grappleEligibility';
 import {
   type JumpJetAttackInvalidReason,
   type JumpJetAttackSelectedLeg,
 } from './jumpJetAttackEligibility';
-import { optionalRuleEnabled } from './restrictionChargeValidationHelpers';
 import { attackerLocationDestroyed } from './restrictionLimbValidationHelpers';
-import {
-  TACOPS_GRAPPLING_OPTIONS,
-  TACOPS_JUMP_JET_ATTACK_OPTIONS,
-  TACOPS_TRIP_ATTACK_OPTIONS,
-  explicitNonMekUnitType,
-} from './restrictionValidationShared';
+import { explicitNonMekUnitType } from './restrictionValidationShared';
 import { type ThrashAttackInvalidReason } from './thrashEligibility';
 import { type TripAttackInvalidReason } from './tripEligibility';
 import {
@@ -26,23 +20,45 @@ import {
 export function tripAttackEnabled(input: IPhysicalAttackInput): boolean {
   return (
     input.tacOpsTripAttackEnabled === true ||
-    optionalRuleEnabled(input.optionalRules, TACOPS_TRIP_ATTACK_OPTIONS)
+    hasOptionalRule(
+      input.optionalRules,
+      'tacopstripattack',
+      'advancedcombattacopstripattack',
+      'tacopstrip',
+    )
   );
 }
 
 /** TacOps jump-jet attack enabled via flag or optional-rule aliases. */
-export function jumpJetAttackEnabled(input: IPhysicalAttackInput): boolean {
+export function jumpJetAttackEnabled(
+  input: Pick<
+    IPhysicalAttackInput,
+    'optionalRules' | 'tacOpsJumpJetAttackEnabled'
+  >,
+): boolean {
   return (
     input.tacOpsJumpJetAttackEnabled === true ||
-    optionalRuleEnabled(input.optionalRules, TACOPS_JUMP_JET_ATTACK_OPTIONS)
+    hasOptionalRule(
+      input.optionalRules,
+      'tacopsjumpjetattack',
+      'advancedcombattacopsjumpjetattack',
+      'jumpjetattack',
+    )
   );
 }
 
 /** TacOps grappling enabled via flag or optional-rule aliases. */
-export function grapplingEnabled(input: IPhysicalAttackInput): boolean {
+export function grapplingEnabled(
+  input: Pick<IPhysicalAttackInput, 'optionalRules' | 'tacOpsGrapplingEnabled'>,
+): boolean {
   return (
     input.tacOpsGrapplingEnabled === true ||
-    optionalRuleEnabled(input.optionalRules, TACOPS_GRAPPLING_OPTIONS)
+    hasOptionalRule(
+      input.optionalRules,
+      'tacopsgrappling',
+      'advancedcombattacopsgrappling',
+      'grappling',
+    )
   );
 }
 
@@ -152,11 +168,4 @@ export function mapGrappleInvalidReason(
     default:
       return reasonCode;
   }
-}
-
-/** Maps break-grapple eligibility reason codes (pass-through). */
-export function mapBreakGrappleInvalidReason(
-  reasonCode: BreakGrappleAttackInvalidReason | undefined,
-): PhysicalAttackInvalidReason | undefined {
-  return reasonCode;
 }

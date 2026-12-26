@@ -9,6 +9,7 @@ import { atlasDishCuts } from './atlasDishCuts';
 import { clintHipCrownCuts } from './clintHipCrownCuts';
 import { cyclopsCuts } from './cyclopsCuts';
 import { dervishTorsoCuts } from './dervishTorsoCuts';
+import { griffinCuts } from './griffinCuts';
 import { jagermechTorsoCuts } from './jagermechTorsoCuts';
 import { jagermechWaistTrim } from './jagermechWaistTrim';
 import { jennerArmCuts } from './jennerArmCuts';
@@ -20,9 +21,11 @@ import { marauderJointCuts } from './marauderJointCuts';
 import { mediumArmCuts } from './mediumArmCuts';
 import { mediumLegCuts } from './mediumLegCuts';
 import { orionCuts } from './orionCuts';
+import { phoenixHawkCuts } from './phoenixHawkCuts';
 import { refinedHipCuts } from './refinedHipCuts';
 import { refinedShoulderCuts } from './refinedShoulderCuts';
-import { vindicatorArmSeats, vindicatorCuts } from './vindicatorCuts';
+import { valkyrieCuts } from './valkyrieCuts';
+import { vindicatorCuts } from './vindicatorCuts';
 import { waistTrimCuts } from './waistTrimCuts';
 import { warhammerLegCuts } from './warhammerLegCuts';
 import { warhammerShoulderCuts } from './warhammerShoulderCuts';
@@ -68,13 +71,16 @@ export function finalizeLimbCuts(
     orionCuts,
     jagermechTorsoCuts,
     jagermechWaistTrim,
+    griffinCuts,
+    phoenixHawkCuts,
+    valkyrieCuts,
+    vindicatorCuts,
     dervishTorsoCuts,
     cyclopsCuts,
-    vindicatorCuts,
   ])
     cuts = adjust(table.chassisId, surfaces, cuts);
   if (cuts === original) return { table, sectionIssues, adjustedCuts };
-  const final = vindicatorArmSeats({ ...table, sectionCuts: cuts });
+  const final = { ...table, sectionCuts: cuts };
   const changed = new Set(adjustedCuts);
   for (const cut of cuts) if (!original.includes(cut)) changed.add(cut.section);
   for (const cut of original) if (!cuts.includes(cut)) changed.add(cut.section);

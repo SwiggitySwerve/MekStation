@@ -4,23 +4,17 @@ import { type IBALegAttackSquadDef } from '@/utils/gameplay/battlearmor/baCombat
 import { createLegAttackResolvedEvent } from '@/utils/gameplay/gameEvents/battleArmor';
 import { appendEvent } from '@/utils/gameplay/gameSession';
 
-// =============================================================================
 // PR-L3 §3 — BA leg-attack action handler (Mek + Vehicle targets)
-// =============================================================================
 
 /**
  * Inputs for `applyInteractiveSessionLegAttack`. The action handler is
- * intentionally thin — it does NOT pick the rolled leg, does NOT compute
- * the firing arc, and does NOT apply damage to the target's armor. Those
- * concerns live in `resolveMekLegAttack` / `resolveVehicleLegAttack`
- * (in `packages/engine/src/utils/gameplay/battlearmor/legAttackResolver.ts`) and the
- * downstream damage pipeline that consumes the emitted
- * `LegAttackResolved` event.
+ * intentionally thin — it does NOT pick the rolled leg and does NOT apply
+ * damage to the target's armor: the caller passes the outcome in.
  *
  * Callers (the dispatch layer) MUST:
  *   1. confirm the attack is legal (squad in same hex as target, etc.),
  *   2. build `squadDef` with the squad's vibroclaw / myomer flags,
- *   3. supply the pre-resolved `ILegAttackResolution` from the resolver
+ *   3. supply the pre-resolved `ILegAttackResolution`
  *      (carries hit / damage / hitLocation / critModifier).
  */
 interface IApplyLegAttackInput {
@@ -30,8 +24,7 @@ interface IApplyLegAttackInput {
   /** Target Mek or Vehicle unit id. */
   readonly targetUnitId: string;
   /**
-   * Pre-resolved leg-attack outcome from `resolveMekLegAttack` /
-   * `resolveVehicleLegAttack`. The action handler stamps these fields
+   * Pre-resolved leg-attack outcome. The action handler stamps these fields
    * onto the emitted `LegAttackResolved` event.
    */
   readonly resolution: import('@/utils/gameplay/battlearmor/legAttackResolver').ILegAttackResolution;

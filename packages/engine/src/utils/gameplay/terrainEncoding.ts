@@ -22,8 +22,11 @@ export function hasFeatureMetadata(feature: ITerrainFeature): boolean {
     feature.buildingId !== undefined ||
     feature.fuelTankElevation !== undefined ||
     feature.fuelTankId !== undefined ||
+    feature.fuelTankMagnitude !== undefined ||
     feature.isOnFire !== undefined ||
     feature.isFrozen !== undefined ||
+    feature.justLit !== undefined ||
+    feature.smokeClouds !== undefined ||
     feature.cliffTopExits !== undefined
   );
 }
@@ -31,6 +34,8 @@ export function hasFeatureMetadata(feature: ITerrainFeature): boolean {
 function canUseSimpleTerrainString(feature: ITerrainFeature): boolean {
   if (hasFeatureMetadata(feature)) return false;
   if (feature.type === TerrainType.Clear) return feature.level <= 0;
+  // A bare `water` reads back as depth 1, so only that depth goes without JSON.
+  if (feature.type === TerrainType.Water) return feature.level === 1;
   return feature.level <= 1;
 }
 
@@ -45,6 +50,10 @@ export function terrainStringFromFeatures(
   return JSON.stringify(features);
 }
 
+/**
+ * Parse terrain features from a hex's terrain string.
+ * Handles both simple terrain type strings and JSON-encoded feature arrays.
+ */
 export function terrainFeaturesFromString(
   terrainString: string,
 ): readonly ITerrainFeature[] {

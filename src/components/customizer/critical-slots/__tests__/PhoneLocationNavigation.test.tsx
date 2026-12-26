@@ -1,9 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 
 import { MechLocation } from '@/types/construction';
+import { EquipmentCategory } from '@/types/equipment';
 
-import type { LocationData } from '../criticalSlotTypes';
-
+import { type LocationData, slotsToCritEntries } from '../criticalSlotTypes';
 import { PhoneLocationNavigation } from '../PhoneLocationNavigation';
 
 const locations = [MechLocation.RIGHT_ARM, MechLocation.RIGHT_TORSO];
@@ -22,7 +22,9 @@ const props = {
   getLocationData: (location: MechLocation): LocationData => ({
     location,
     slots: [{ index: 0, type: 'system', name: 'Shoulder' }],
-    entries: [],
+    entries: slotsToCritEntries([
+      { index: 0, type: 'system', name: 'Shoulder' },
+    ]),
     isSuperheavy: false,
   }),
   getAssignableSlots: () => [] as number[],
@@ -123,7 +125,9 @@ it('shows displayed used occupancy in a single tablist, counting paired entries 
     location: MechLocation.HEAD,
     isSuperheavy: false,
     slots: [{ index: 0, type: 'system', name: 'Life Support' }],
-    entries: [],
+    entries: slotsToCritEntries([
+      { index: 0, type: 'system', name: 'Life Support' },
+    ]),
   };
   const torso: LocationData = {
     location: MechLocation.CENTER_TORSO,
@@ -133,8 +137,18 @@ it('shows displayed used occupancy in a single tablist, counting paired entries 
       {
         index: 0,
         isDoubleSlot: true,
-        primary: { index: 0, type: 'equipment', name: 'Heat Sink' },
-        secondary: { index: 0, type: 'equipment', name: 'Heat Sink' },
+        primary: {
+          index: 0,
+          type: 'equipment',
+          category: EquipmentCategory.MISC_EQUIPMENT,
+          name: 'Heat Sink',
+        },
+        secondary: {
+          index: 0,
+          type: 'equipment',
+          category: EquipmentCategory.MISC_EQUIPMENT,
+          name: 'Heat Sink',
+        },
       },
     ],
   };
@@ -164,4 +178,40 @@ it('shows displayed used occupancy in a single tablist, counting paired entries 
   ).toBeVisible();
   fireEvent.click(headTab);
   expect(screen.getByText('Head grid')).toBeVisible();
+});
+
+it('stays on the location whose equipment was tapped, also when it is let go', () => {
+  const laser = {
+    index: 1,
+    type: 'equipment' as const,
+    category: EquipmentCategory.ENERGY_WEAPON,
+    name: 'Medium Laser',
+    equipmentId: 'laser',
+  };
+  const mounted = {
+    ...props,
+    getLocationData: (location: MechLocation): LocationData =>
+      location === MechLocation.RIGHT_TORSO
+        ? {
+            location,
+            slots: [laser],
+            entries: slotsToCritEntries([laser]),
+            isSuperheavy: false,
+          }
+        : props.getLocationData(location),
+    getAssignableSlots: (location: MechLocation) =>
+      location === MechLocation.RIGHT_ARM ? [1] : [],
+  };
+  const view = render(<PhoneLocationNavigation {...mounted} />);
+  fireEvent.click(screen.getByRole('tab', { name: /Right Torso/ }));
+
+  view.rerender(
+    <PhoneLocationNavigation {...mounted} selectedEquipmentId="laser" />,
+  );
+  expect(screen.getByText('Right Torso rows')).toBeVisible();
+
+  view.rerender(
+    <PhoneLocationNavigation {...mounted} selectedEquipmentId={null} />,
+  );
+  expect(screen.getByText('Right Torso rows')).toBeVisible();
 });

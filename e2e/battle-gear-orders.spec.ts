@@ -108,7 +108,12 @@ const gearOrders = (page: Page) =>
     .locator('[data-command-id^="facing."]');
 
 /** Press one order on the board and confirm it. */
-async function giveOrder(page: Page, info: TestInfo, label: string) {
+async function giveOrder(
+  page: Page,
+  info: TestInfo,
+  label: string,
+  confirm = `Confirm ${label}`,
+) {
   const order = gearOrders(page).and(
     page.getByRole('button', { name: label, exact: true }),
   );
@@ -117,13 +122,11 @@ async function giveOrder(page: Page, info: TestInfo, label: string) {
     await expect(order).toBeEnabled();
   });
   await order.click();
-  await page
-    .getByRole('button', { name: `Confirm ${label}`, exact: true })
-    .click();
+  await page.getByRole('button', { name: confirm, exact: true }).click();
 }
 
 /** Open one of the tools behind "More movement options". */
-async function openMovementTool(page: Page, name: 'Posture' | 'Unit actions') {
+async function openMovementTool(page: Page, name: 'Posture' | 'Unit Actions') {
   const panel = await openOrders(page);
   const more = panel.getByRole('button', { name: 'More movement options' });
   if (await more.isVisible()) await more.click();
@@ -139,7 +142,7 @@ const playerUnit = (page: Page) =>
     return session!.currentState.units[id];
   });
 
-test('a Centurion is offered its hatchet, and Dodge once its pilot is trained @game', async ({
+test('a Centurion is offered its hatchet, a punch with both arms, and Dodge once its pilot is trained @game', async ({
   page,
 }, info) => {
   await page.setViewportSize(DESKTOP);
@@ -159,6 +162,21 @@ test('a Centurion is offered its hatchet, and Dodge once its pilot is trained @g
     await expect(hatchet).toBeInViewport({ ratio: 1 });
     await expect(hatchet).toBeEnabled();
   });
+
+  await page
+    .getByTestId('physical-attack-preview-toggle-punch-bothArms')
+
+    .first()
+    .click();
+  const preview = page.getByTestId('physical-attack-preview');
+  await onBothScreens(page, info, 'both-arms', async () => {
+    await openOrders(page);
+    await expect(preview.getByTestId('physical-forecast-tn')).toHaveCount(2);
+    await preview
+      .getByTestId('physical-forecast-confirm-button')
+      .scrollIntoViewIfNeeded();
+  });
+  await preview.getByTestId('physical-forecast-back-button').click();
 
   const dodge = page.getByTestId('command-btn-facing.order.dodge');
   await expect(dodge).toHaveCount(0);
@@ -231,7 +249,10 @@ test('the words for a weapon without targets leave the map key free @game', asyn
     const words = page.getByText('No targets for AC/20');
     const box = (await words.boundingBox())!;
     const key = (await page.getByTestId('map-paint-key').boundingBox())!;
-    expect(box.x + box.width).toBeLessThanOrEqual(key.x);
+    // The key stands beside the words, or above them over a unit's own orders.
+    const beside = box.x + box.width <= key.x;
+    const above = key.y + key.height <= box.y;
+    expect(beside || above, 'The words cover the map key').toBe(true);
   });
 });
 
@@ -255,6 +276,21 @@ test('a Quasimodo switches its Blue Shield on @game', async ({
 }, info) => {
   await startMovement(page, 'quasimodo-qsm-3d', 'Quasimodo QSM-3D');
   await giveOrder(page, info, 'Blue Shield On');
+});
+
+test('the crew of a command console swaps seats @game', async ({
+  page,
+}, info) => {
+  await startMovement(page, 'atlas-as7-d-dc', 'Atlas AS7-D-DC');
+  await giveOrder(page, info, 'Swap Crew Seats');
+  await onBothScreens(page, info, 'crew-swap-ordered', async () => {
+    await expect(
+      gearOrders(page).and(
+        page.getByRole('button', { name: 'Keep Crew Seats' }),
+      ),
+    ).toBeInViewport({ ratio: 1 });
+  });
+  expect((await playerUnit(page)).crewSwap).toBe('ordered');
 });
 
 test('an Exterminator cannot aim its anti-missile system @game', async ({
@@ -291,7 +327,7 @@ test('a tank uses its supercharger and turns both its turrets @game', async ({
         .getByRole('button', { name: 'More movement options', exact: true })
         .click();
       await page
-        .getByRole('button', { name: 'Unit actions', exact: true })
+        .getByRole('button', { name: 'Unit Actions', exact: true })
         .click();
     }
     await expect(supercharger).toBeInViewport({ ratio: 1 });
@@ -380,7 +416,7 @@ test('a Hachiwara switches its vibroblade on and swings it @game', async ({
     'walk',
     field('hachiwara-hca-3t', 'Hachiwara HCA-3T'),
   );
-  await giveOrder(page, info, 'Vibroblade On (Right Arm)');
+  await giveOrder(page, info, 'Vibroblade On (Right Arm)', 'Turn On');
   await page.setViewportSize(DESKTOP);
   const key = (await page.getByTestId('map-paint-key').boundingBox())!;
   const chips = page.getByTestId('focused-movement-effects');
@@ -474,7 +510,7 @@ test('an Atlas dumps an ammunition bin from its unit actions @game', async ({
   const question = page.getByRole('group', { name: `${label}?` });
   const confirm = question.getByRole('button', { name: `Confirm ${label}` });
   await onBothScreens(page, info, 'dump', async () => {
-    await openMovementTool(page, 'Unit actions');
+    await openMovementTool(page, 'Unit Actions');
     await dump.scrollIntoViewIfNeeded();
     await expect(dump).toBeInViewport({ ratio: 1 });
   });
@@ -492,4 +528,157 @@ test('an Atlas dumps an ammunition bin from its unit actions @game', async ({
       ),
     )
     .toContain('ordered');
+});
+
+test('a Stuka turns, flies its orders and takes no ground moves @game', async ({
+  page,
+}, info) => {
+  await startMovement(page, 'aerospace:stuka-stu-k5', 'Stuka STU-K5');
+  const flight = page.getByRole('group', { name: 'Flight Orders' });
+  const fly = flight.getByRole('button', { name: 'Fly', exact: true });
+  await onBothScreens(page, info, 'flight', async () => {
+    await openOrders(page);
+    await expect(flight).toBeVisible();
+    await fly.scrollIntoViewIfNeeded();
+    await expect(fly).toBeInViewport({ ratio: 1 });
+    await expect(fly).toBeEnabled();
+    // The ground movement panel stays away.
+    await expect(page.getByText(/Commit Move/)).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Pass Activation', exact: true }),
+    ).toHaveCount(0);
+  });
+  await flight.getByRole('button', { name: 'Turn Left' }).click();
+  await flight.getByRole('button', { name: 'Increase Altitude' }).click();
+  await onBothScreens(page, info, 'flight-turned', async () => {
+    await openOrders(page);
+    await expect(
+      flight.getByRole('list', { name: 'Ordered Turns' }),
+    ).toBeVisible();
+    await expect(fly).toBeEnabled();
+  });
+  const before = await playerUnit(page);
+  await fly.click();
+  await expect
+    .poll(async () => (await playerUnit(page)).position)
+    .not.toEqual(before.position);
+  await onBothScreens(page, info, 'flown', async () => {});
+});
+
+test('a Stuka strafes the enemy under its path @game', async ({
+  page,
+}, info) => {
+  await startMovement(page, 'aerospace:stuka-stu-k5', 'Stuka STU-K5');
+  await openOrders(page);
+  const flight = page.getByRole('group', { name: 'Flight Orders' });
+  const lower = flight.getByRole('button', { name: 'Decrease Altitude' });
+  for (const altitude of [4, 3]) {
+    await lower.click();
+    await expect(flight.getByTestId('flight-summary')).toContainText(
+      `altitude ${altitude}`,
+    );
+  }
+  await flight.getByRole('button', { name: 'Fly', exact: true }).click();
+  await expect
+    .poll(async () => (await playerUnit(page)).lockState)
+    .not.toBe('pending');
+  await holdUntilShooting(page);
+
+  await page.setViewportSize(DESKTOP);
+  await page.getByRole('button', { name: 'Strafe', exact: true }).click();
+  const dialog = page.getByTestId('strafe-dialog');
+  await onBothScreens(page, info, 'strafe', async () => {
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText(/To hit \d+\+/)).toBeVisible();
+    await expect(dialog.getByTestId('strafe-fire')).toBeInViewport({
+      ratio: 1,
+    });
+  });
+  await dialog.getByTestId('strafe-fire').click();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window
+          .__ZUSTAND_STORES__!.gameplay.getState()
+          .interactiveSession!.getSession()
+          .events.some(
+            ({ type, payload }) =>
+              type === 'attack_declared' && 'strafing' in payload,
+          ),
+      ),
+    )
+    .toBe(true);
+});
+
+test('a Stuka takes bombs aboard and drops them out of a dive @game', async ({
+  page,
+}, info) => {
+  await startMovement(page, 'aerospace:stuka-stu-k5', 'Stuka STU-K5');
+  await openOrders(page);
+  const flight = page.getByRole('group', { name: 'Flight Orders' });
+  await flight.getByRole('button', { name: 'Increase HE Bombs' }).click();
+  await flight.getByRole('button', { name: 'Increase Cluster Bombs' }).click();
+  for (const type of ['Laser-Guided', 'Inferno', 'Thunder'])
+    await flight
+      .getByRole('button', { name: `Increase ${type} Bombs` })
+      .click();
+  const fly = flight.getByRole('button', { name: 'Fly', exact: true });
+  await onBothScreens(page, info, 'bombs-loaded', async () => {
+    await openOrders(page);
+    await fly.scrollIntoViewIfNeeded();
+    await expect(fly).toBeInViewport({ ratio: 1 });
+    await expect(flight.getByText(/5 of \d+ bomb points used/)).toBeVisible();
+  });
+  await fly.click();
+  await expect
+    .poll(async () => (await playerUnit(page)).lockState)
+    .not.toBe('pending');
+  await holdUntilShooting(page);
+
+  await page.setViewportSize(DESKTOP);
+  await page.getByRole('button', { name: 'Drop Bombs', exact: true }).click();
+  const dialog = page.getByTestId('bomb-dialog');
+  await onBothScreens(page, info, 'bombs', async () => {
+    await expect(dialog.getByText(/to hit \d+\+/)).toBeVisible();
+    await expect(dialog.getByTestId('bomb-drop')).toBeInViewport({ ratio: 1 });
+  });
+  await dialog.getByTestId('bomb-drop').click();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window
+          .__ZUSTAND_STORES__!.gameplay.getState()
+          .interactiveSession!.getSession()
+          .events.some(
+            ({ type, payload }) =>
+              type === 'hex_attack_declared' &&
+              'targetKind' in payload &&
+              payload.targetKind === 'dive-bomb',
+          ),
+      ),
+    )
+    .toBe(true);
+});
+
+test('a Stuka can fire the rocket pod it took aboard @game', async ({
+  page,
+}, info) => {
+  await startMovement(page, 'aerospace:stuka-stu-k5', 'Stuka STU-K5');
+  await openOrders(page);
+  const flight = page.getByRole('group', { name: 'Flight Orders' });
+  await flight
+    .getByRole('button', { name: 'Increase Rocket Launcher Pods' })
+    .click();
+  await flight.getByRole('button', { name: 'Fly', exact: true }).click();
+  await expect
+    .poll(async () => (await playerUnit(page)).lockState)
+    .not.toBe('pending');
+  await holdUntilShooting(page);
+  await onBothScreens(page, info, 'rocket-pod', async () => {
+    await openWeaponWheel(page);
+    await page.keyboard.press('End');
+    const pod = page.getByRole('button', { name: /^Rocket Launcher 10 Pod/ });
+    await expect(pod).toBeInViewport();
+    await expect(pod).toBeEnabled();
+  });
 });

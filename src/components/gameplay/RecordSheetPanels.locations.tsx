@@ -1,14 +1,11 @@
 import React from 'react';
 
-import { ArmorPipRail } from './ArmorPipRail';
-import { LOCATION_NAMES, getStatusColor } from './recordSheet.helpers';
 import {
-  LOCATION_GRID,
-  LOCATION_GRID_NO_REAR,
+  locationGrid,
   SHEET_DAMAGE_CHIP,
-  SHEET_NUMBER,
   SHEET_TONE,
 } from './RecordSheetPanels.styles';
+import { RemainingPoints } from './RemainingPoints';
 
 // =============================================================================
 // Location Status Row
@@ -16,29 +13,25 @@ import {
 
 interface LocationStatusRowProps {
   location: string;
-  /** Display label; defaults to the biped name for `location`. */
-  label?: string;
+  /** Display label for `location`. */
+  label: string;
   armor: number;
   maxArmor: number;
-  structure: number;
-  maxStructure: number;
+  /** Absent, with `maxStructure`, for a row that keeps armor alone. */
+  structure?: number;
+  maxStructure?: number;
   destroyed: boolean;
   rearArmor?: number;
   maxRearArmor?: number;
   /** The table has no rear column, so the row has no rear cell. */
   noRearColumn?: boolean;
   /**
-   * Per `add-damage-feedback-ui` task 2.4: monotonic count of
-   * `DamageApplied` events this unit has absorbed at this location.
-   * Each increment triggers a sequential animation — armor rail
-   * flashes first (0ms delay, 400ms flash), then the structure rail
-   * flashes when the armor flash completes (400ms delay, 400ms flash)
-   * so total animation time stays under the 900ms spec budget.
+   * Monotonic count of `DamageApplied` events this unit has absorbed at this
+   * location. Each increment flashes the armor numbers for 400ms, then the
+   * structure number for 400ms.
    *
-   * Per spec scenario "Unselected unit's damage does not animate" the
-   * parent (`RecordSheetDisplay`) only passes a non-zero count for
-   * the currently-selected unit — unselected units see no counter
-   * increment because the parent keys the projection by unitId.
+   * The parent (`RecordSheetDisplay`) counts only the events of the unit
+   * it shows, so damage to another unit does not animate.
    */
   damageHitCount?: number;
 }
@@ -56,13 +49,7 @@ export function LocationStatusRow({
   noRearColumn = false,
   damageHitCount = 0,
 }: LocationStatusRowProps): React.ReactElement {
-  const displayName = label ?? (LOCATION_NAMES[location] || location);
-  const armorColor = getStatusColor(armor, maxArmor);
-  const structureColor = getStatusColor(structure, maxStructure);
-  const rearArmorColor =
-    rearArmor !== undefined && maxRearArmor !== undefined
-      ? getStatusColor(rearArmor, maxRearArmor)
-      : '';
+  const hasStructure = structure !== undefined && maxStructure !== undefined;
 
   return (
     <div
@@ -71,13 +58,13 @@ export function LocationStatusRow({
       data-testid={`location-row-${location}`}
     >
       <div
-        className={`${noRearColumn ? LOCATION_GRID_NO_REAR : LOCATION_GRID} ${destroyed ? 'line-through opacity-60' : ''}`}
+        className={`${locationGrid(!noRearColumn, hasStructure)} ${destroyed ? 'line-through opacity-60' : ''}`}
       >
         <span
           role="rowheader"
           className={`flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-[13px] font-medium ${SHEET_TONE.text}`}
         >
-          <span className="min-w-0 break-words">{displayName}</span>
+          <span className="min-w-0 break-words">{label}</span>
           {destroyed && (
             <span
               className={`${SHEET_DAMAGE_CHIP} no-underline`}
@@ -89,18 +76,26 @@ export function LocationStatusRow({
         </span>
         <span
           role="cell"
-          className={`text-right text-[13px] ${SHEET_NUMBER} ${armorColor}`}
+          className="text-right text-[13px]"
           data-testid={`location-armor-${location}`}
         >
-          {armor}/{maxArmor}
+          <RemainingPoints
+            current={armor}
+            max={maxArmor}
+            flashCount={damageHitCount}
+          />
         </span>
         {rearArmor !== undefined && maxRearArmor !== undefined ? (
           <span
             role="cell"
-            className={`text-right text-[13px] ${SHEET_NUMBER} ${rearArmorColor}`}
+            className="text-right text-[13px]"
             data-testid={`location-armor-${location}_rear`}
           >
-            {rearArmor}/{maxRearArmor}
+            <RemainingPoints
+              current={rearArmor}
+              max={maxRearArmor}
+              flashCount={damageHitCount}
+            />
           </span>
         ) : noRearColumn ? null : (
           <span
@@ -111,67 +106,20 @@ export function LocationStatusRow({
             –
           </span>
         )}
-        <span
-          role="cell"
-          className={`text-right text-[13px] ${SHEET_NUMBER} ${structureColor}`}
-          data-testid={`location-structure-${location}`}
-        >
-          {structure}/{maxStructure}
-        </span>
-      </div>
-
-      {/*
-        Per § 5.1 the panel renders armor pips for every location so
-        players can see remaining protection at a glance without
-        parsing numbers. The pips repeat the row's cells, so they are
-        hidden from assistive technology and the cells carry the data.
-      */}
-      <div
-        aria-hidden="true"
-        className="mt-1 flex flex-col gap-0.5"
-        data-testid={`location-pips-${location}`}
-      >
-        {/*
-          Per task 2.4: armor rail flashes first on a DamageApplied
-          hit (0ms delay), then the structure rail flashes 400ms
-          later. Total animation time is 400ms (armor) + 400ms
-          (structure) = 800ms, inside the 900ms spec budget. The
-          rear-armor rail shares the armor flash window because
-          rear damage is still "armor" damage for animation purposes
-          (structure comes after all armor is depleted).
-        */}
-        <ArmorPipRail
-          label="AR"
-          current={armor}
-          max={maxArmor}
-          destroyed={destroyed}
-          kind="armor"
-          testId={`armor-pips-${location}`}
-          flashCount={damageHitCount}
-          flashDelayMs={0}
-        />
-        {rearArmor !== undefined && maxRearArmor !== undefined && (
-          <ArmorPipRail
-            label="RR"
-            current={rearArmor}
-            max={maxRearArmor}
-            destroyed={destroyed}
-            kind="armor"
-            testId={`armor-pips-${location}_rear`}
-            flashCount={damageHitCount}
-            flashDelayMs={0}
-          />
+        {hasStructure && (
+          <span
+            role="cell"
+            className="text-right text-[13px]"
+            data-testid={`location-structure-${location}`}
+          >
+            <RemainingPoints
+              current={structure}
+              max={maxStructure}
+              flashCount={damageHitCount}
+              flashDelayMs={400}
+            />
+          </span>
         )}
-        <ArmorPipRail
-          label="IS"
-          current={structure}
-          max={maxStructure}
-          destroyed={destroyed}
-          kind="structure"
-          testId={`structure-pips-${location}`}
-          flashCount={damageHitCount}
-          flashDelayMs={400}
-        />
       </div>
     </div>
   );

@@ -1,15 +1,24 @@
 import type {
+  IChargeOrder,
+  ICommandAmount,
   IGameSession,
   IWeaponJamOrder,
   MovementEnhancementActivationKind,
-  UnitOrder,
+  OfferedUnitOrder,
 } from '@/types/gameplay';
 
+import { chargesToSetOff } from '@/utils/gameplay/demolitionOrders';
 import { mayOrderMovementEnhancement } from '@/utils/gameplay/movement/movementBoosterState';
 import {
   mayOrderStealthArmorSwitch,
   orderedStealthArmorOn,
 } from '@/utils/gameplay/stealthArmorSwitch';
+import {
+  detonationForecast,
+  implantDamage,
+  type IDetonation,
+} from '@/utils/gameplay/suicideImplants';
+import { mayGiveUnitOrder } from '@/utils/gameplay/unitOrders';
 import { mayOrderWeaponJamCleared } from '@/utils/gameplay/vehicleWeaponJam';
 
 /** What the player reads on the orders for a unit's own systems. */
@@ -39,8 +48,8 @@ export function weaponJamOrdersFor(
     .map(({ id, name }) => ({ weaponId: id, name }));
 }
 
-export const UNIT_ORDER_TEXT: Readonly<
-  Record<UnitOrder, { readonly label: string; readonly detail: string }>
+const UNIT_ORDER_TEXT: Readonly<
+  Record<OfferedUnitOrder, { readonly label: string; readonly detail: string }>
 > = {
   ecm: { label: 'Switch to ECM', detail: 'Takes effect next turn.' },
   eccm: { label: 'Switch to ECCM', detail: 'Takes effect next turn.' },
@@ -49,6 +58,21 @@ export const UNIT_ORDER_TEXT: Readonly<
     detail: 'Takes effect next turn.',
   },
   'ecm-off': { label: 'Switch ECM Off', detail: 'Takes effect next turn.' },
+  'ghost-targets': {
+    label: 'Switch ECM to Ghost Targets',
+    detail:
+      'From next turn it makes a ghost target each turn, but no ECM field.',
+  },
+  'ecm-ghost': {
+    label: 'Switch to ECM & Ghost Targets',
+    detail:
+      'From next turn it makes a ghost target each turn, and its field is that of a standard ECM suite.',
+  },
+  'eccm-ghost': {
+    label: 'Switch to ECCM & Ghost Targets',
+    detail:
+      'From next turn it makes a ghost target each turn, and works as a standard suite on ECCM.',
+  },
   'target-long': {
     label: 'Target Long Range',
     detail: 'Next turn: -1 to hit at long range, +1 at short range.',
@@ -76,7 +100,140 @@ export const UNIT_ORDER_TEXT: Readonly<
     detail:
       'It may then walk or stand still, but not run or jump. It makes no attacks this turn and rolls to free each jammed Rotary autocannon.',
   },
+  detonate: {
+    label: 'Detonate Implants',
+    detail: "They go off before this turn's fire, and it cannot be undone.",
+  },
+  'lay-charges': {
+    label: 'Lay Charges',
+    detail:
+      'From next turn, each turn of work in this hex adds damage, for up to six turns. It cannot move or attack meanwhile.',
+  },
+  'set-charges': {
+    label: 'Set Charges',
+    detail:
+      'Ends the work. Your side can explode the charges in any later turn.',
+  },
+  'detonate-charges': {
+    label: 'Explode All Charges',
+    detail:
+      'All charges your side has set explode at the end of this turn. This unit can still attack.',
+  },
+  'lay-mines': {
+    label: 'Lay Mines Here',
+    detail:
+      'Lays mines of strength 10 in this hex and spends one load. It can still move, but not fire this turn.',
+  },
+  'lay-mines-after-move': {
+    label: 'Lay Mines After Move',
+    detail:
+      'Lays mines of strength 10 where its move ends, unless it falls. Battle armor must jump or fly there. It cannot fire this turn. Order it again to take it back.',
+  },
 };
+
+/** What the player reads on an order; clearing a jam may leave its attacks. */
+export function unitOrderText(
+  order: OfferedUnitOrder,
+  attacksWhileClearing: true | undefined,
+): { readonly label: string; readonly detail: string } {
+  const text = UNIT_ORDER_TEXT[order];
+  return order === 'clear-jam' && attacksWhileClearing
+    ? {
+        ...text,
+        detail:
+          'It may then walk or stand still, but not run or jump. It can still attack, and it rolls to free each jammed Rotary autocannon.',
+      }
+    : text;
+}
+
+/** What a crew's own implants do to its unit. */
+const CREW_DETONATION: Readonly<Record<'mek' | 'vehicle' | 'aero', string>> = {
+  mek: "The pilot dies and the 'Mech is out of the battle. Its head takes 1 damage to the structure and two rolls for critical hits.",
+  vehicle:
+    'The crew is killed and the vehicle is out of the battle. Every side takes 1 damage to the structure and two rolls for critical hits.',
+  aero: 'The pilot dies and the aircraft is out of the battle. Its nose takes 1 damage.',
+};
+
+function detonationText(
+  { structure, kind, troopers }: IDetonation,
+  others: readonly string[],
+  dying: number,
+): string {
+  if (kind === 'mek' || kind === 'vehicle' || kind === 'aero')
+    return `${CREW_DETONATION[kind]} No other unit is harmed.`;
+  const left = troopers - dying;
+  const own =
+    left === 0
+      ? `All ${troopers} troopers die and the unit is destroyed.`
+      : `${dying} of ${troopers} troopers ${dying === 1 ? 'dies' : 'die'}. The other ${left} make no attack this turn.`;
+  const damage = implantDamage(dying);
+  const blast =
+    others.length > 0 && damage > 0
+      ? `${damage} damage to ${others.join(', ')}.`
+      : 'No other unit is harmed.';
+  const wall =
+    structure && dying > 1
+      ? ` The ${structure.replace('-', ' ')} loses ${Math.floor(dying / 2)} CF.`
+      : '';
+  return `${own} ${blast}${wall}`;
+}
+
+/** How many may set off their implants now, and what each number does. */
+export function detonationAmountFor(
+  session: IGameSession | null,
+  unitId: string | null,
+): ICommandAmount | undefined {
+  if (!session || !unitId || !mayGiveUnitOrder(session, unitId, 'detonate'))
+    return undefined;
+  const forecast = detonationForecast(session, unitId);
+  const others = forecast.unitIds.map(
+    (id) => session.units.find((unit) => unit.id === id)?.name ?? id,
+  );
+  return {
+    label: 'Troopers',
+    max: forecast.troopers,
+    detail: (dying: number): string => detonationText(forecast, others, dying),
+  };
+}
+
+/** The question before one charge explodes; its sentence says which. */
+export const CHARGE_QUESTION = {
+  title: 'Explode This Charge?',
+  confirm: 'Explode',
+} as const;
+
+const STRUCTURE_NAME = {
+  building: 'Building',
+  bridge: 'Bridge',
+  'fuel-tank': 'Fuel Tank',
+};
+
+/**
+ * One order for each charge while the side has several; the order for all does
+ * for a single one. Equal charges in a hex share an order, which sets off one.
+ */
+export function chargeOrdersFor(
+  session: IGameSession | null,
+  unitId: string | null,
+): readonly IChargeOrder[] {
+  if (
+    !session ||
+    !unitId ||
+    !mayGiveUnitOrder(session, unitId, 'detonate-charges')
+  )
+    return [];
+  const charges = chargesToSetOff(session, session.currentState.units[unitId]);
+  if (charges.length < 2) return [];
+  const orders = charges.map(({ structure, hex, damage }) => ({
+    charge: { hex, damage },
+    label: `Explode Charge: ${STRUCTURE_NAME[structure]} ${hex.q},${hex.r}, ${damage} Damage`,
+    detail: `The ${STRUCTURE_NAME[structure].toLowerCase()} at ${hex.q},${hex.r} takes ${damage} damage at the end of this turn. The other charges stay. This unit can still attack.`,
+  }));
+  return orders.filter(
+    ({ label }, index) =>
+      orders.findIndex((order) => order.label === label) === index,
+  );
+}
 
 export const stealthArmorOrder = (order: 'on' | 'off') => ({
   label: order === 'on' ? 'Stealth Armor On' : 'Stealth Armor Off',

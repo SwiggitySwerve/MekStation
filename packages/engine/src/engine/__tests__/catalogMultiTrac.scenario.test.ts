@@ -52,7 +52,11 @@ const pilot = (id: string, side: GameSide): IGameUnit =>
  * The Secondary Target and Multi-Trac modifiers of a shot at a second Atlas,
  * one hex north-east of the attacker, after shooting the Atlas due north.
  */
-function secondShot(source: CatalogUnitFile, facing: Facing) {
+function secondShot(
+  source: CatalogUnitFile,
+  facing: Facing,
+  abilities: readonly string[] = [],
+) {
   const attacker = adapted(source, GameSide.Player, 'attacker');
   const foes = ['north', 'east'].map((id) =>
     adapted(unit('Atlas AS7-D'), GameSide.Opponent, id),
@@ -65,7 +69,7 @@ function secondShot(source: CatalogUnitFile, facing: Facing) {
     [attacker],
     foes,
     [
-      pilot('attacker', GameSide.Player),
+      { ...pilot('attacker', GameSide.Player), abilities },
       pilot('north', GameSide.Opponent),
       pilot('east', GameSide.Opponent),
     ],
@@ -116,6 +120,7 @@ function secondShot(source: CatalogUnitFile, facing: Facing) {
   return {
     penalty: value('Secondary Target'),
     multiTrac: value('Multi-Trac'),
+    multiTasker: value('Multi-Tasker'),
   };
 }
 
@@ -131,11 +136,25 @@ describe('Multi-Trac on a catalog unit in battle', () => {
       expect(secondShot({ ...lynx, quirks: [] }, facing)).toEqual({
         penalty,
         multiTrac: 0,
+        multiTasker: 0,
       });
       expect(secondShot(lynx, facing)).toEqual({
         penalty,
         multiTrac: -penalty,
+        multiTasker: 0,
       });
     },
   );
+
+  // No penalty is left for the ability to lower (Compute.java:2656, 2750).
+  it('leaves nothing for a Multi-Tasker pilot to lower', () => {
+    const shot = (source: CatalogUnitFile) =>
+      secondShot(source, Facing.North, ['multi_tasker']);
+    expect(shot({ ...lynx, quirks: [] })).toEqual({
+      penalty: 1,
+      multiTrac: 0,
+      multiTasker: -1,
+    });
+    expect(shot(lynx)).toEqual({ penalty: 1, multiTrac: -1, multiTasker: 0 });
+  });
 });

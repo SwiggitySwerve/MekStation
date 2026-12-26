@@ -2,10 +2,11 @@
  * The Campaign Options page: every option once, searched, filtered and reset
  * through the live store; a guest reads it and changes nothing.
  */
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
-import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaign, ICampaignOptions } from '@/types/campaign/Campaign';
 
+import { applyPreset, newCampaignOptions } from '@/lib/campaign/presetService';
 import CampaignOptionsPage from '@/pages/gameplay/campaigns/[id]/options';
 import {
   changeCampaignOption,
@@ -17,6 +18,8 @@ import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { CampaignPreset } from '@/types/campaign/CampaignPreset';
+import { CampaignType } from '@/types/campaign/CampaignType';
 import { createGuestCoopSession } from '@/types/campaign/CoopSession';
 import { CAMPAIGN_OPTION_SECTIONS } from '@/types/campaign/options/campaignOptionSectionList';
 import {
@@ -39,18 +42,30 @@ jest.mock('next/router', () => ({
 
 const live = (): ICampaign => campaignStore().getState().campaign!;
 const fields = () =>
-  allCampaignOptionSections(live().options).flatMap((s) => s.fields);
+  allCampaignOptionSections(live().options, newCampaignOptions(live())).flatMap(
+    (s) => s.fields,
+  );
 const changedIds = () =>
   fields()
     .filter((field) => !field.isDefault)
     .map((field) => field.id);
+
+const create = (preset: CampaignPreset) =>
+  campaignStore()
+    .getState()
+    .createCampaign(
+      'Options',
+      'mercenary',
+      applyPreset(preset, CampaignType.MERCENARY),
+      { preset },
+    );
 
 beforeEach(() => {
   window.localStorage.clear();
   useCampaignPersistenceStore.getState().reset();
   resetCampaignStore();
   useCampaignRosterStore.getState().reset();
-  campaignStore().getState().createCampaign('Options', 'mercenary');
+  create(CampaignPreset.CUSTOM);
 });
 
 afterEach(() => {
@@ -63,8 +78,8 @@ const OFFERED =
   `payForSalaries salaryMultiplier payForMaintenance maintenanceCostMultiplier
 combatMaintenanceCostMultiplier transitMaintenanceCostMultiplier maintenanceOnContract
 maintenanceOffContract maintenanceInTransit checkMaintenance maintenanceCycleDays
-useRoleBasedSalaries overheadPercent useFoodAndHousing useTaxes taxRate taxFrequency
-useLoanSystem defaultLoanRate payForSecondaryRole useShareSystem sharesPercent payForRepairs
+useRoleBasedSalaries overheadPercent payForFood payForHousing useTaxes taxRate taxFrequency
+useLoanSystem defaultLoanRate loanLimits payForSecondaryRole useShareSystem sharesPercent payForRepairs
 payForAmmunition acquisitionCostMultiplier mixedTechPartPriceMultiplier
 cancelledOrderRefundMultiplier repairCostMultiplier
 useAcquisitionSystem acquisitionTransitUnit planetAffectsParts clanPartsPenalty
@@ -78,10 +93,10 @@ usedPriceQualityC usedPriceQualityD usedPriceQualityE usedPriceQualityF
 damagedEquipmentMultiplier unrepairablePartsValueMultiplier scenarioXP killXPAward killsForXP
 vocationalXP vocationalXPTargetNumber vocationalXPCheckFrequency xpCostMultiplier
 healingRateMultiplier healingWaitingPeriod maxPatientsPerDoctor doctorsUseAdministration
-tougherHealing permanentInjuries taskXP nTasksXP adminXP adminXPPeriod missionFailXP
+tougherHealing useToughness useSupportEdge permanentInjuries taskXP nTasksXP adminXP adminXPPeriod missionFailXP
 missionSuccessXP missionOutstandingXP awardVeterancyAbilities useAgingEffects
 personnelMarketStyle useTurnover turnoverCheckFrequency turnoverFixedTargetNumber
-turnoverPayoutMultiplier turnoverCommanderImmune automaticAwards useHRStrain rankSystemCode
+turnoverPayoutMultiplier turnoverCommanderImmune automaticAwards useHRStrain useFactionModifiers useRecentPromotionModifier rankSystemCode
 maxUnitsPerLance allowMixedFormations enforceFormationRules playWithoutQuirks useAtBScenarios
 difficultyMultiplier useContractEvents usePrisonerEvents allowPilotCapture
 trackFactionStanding regardChangeMultiplier contractMarketMethod useRandomEvents
@@ -122,16 +137,70 @@ describe('the list of options', () => {
   it('finds nothing changed in a new campaign', () => {
     expect(changedIds()).toEqual([]);
   });
+
+  it('marks what an older campaign has otherwise, and keeps it until reset', () => {
+    // Made before the preset and this option were stored.
+    const { useRecentPromotionModifier: _, ...older } = live().options;
+    campaignStore()
+      .getState()
+      .updateCampaign({ options: older, activePreset: undefined });
+    const id = 'useRecentPromotionModifier';
+    expect(fields().find((field) => field.id === id)).toMatchObject({
+      value: true,
+      defaultValue: false,
+    });
+    expect(changedIds()).toEqual([id]);
+
+    // Another change writes nothing about it.
+    changeCampaignOption('scenarioXP', 7);
+    resetCampaignOptions(['scenarioXP']);
+    expect(live().options).not.toHaveProperty(id);
+
+    resetCampaignOptions([id]);
+    expect(live().options.useRecentPromotionModifier).toBe(false);
+    expect(changedIds()).toEqual([]);
+  });
+
+  // What the game does in a campaign that never saved the option.
+  it.each([
+    ['randomUnitQuality', false],
+    ['clanPartsPenalty', false],
+    ['taskXP', 0],
+    ['nTasksXP', 1],
+    ['adminXPPeriod', 1],
+    ['missionFailXP', 0],
+    ['missionSuccessXP', 0],
+    ['missionOutstandingXP', 0],
+  ])('shows and marks what a missing %s does', (id, value) => {
+    const { [id]: _, ...older } = live().options as unknown as Record<
+      string,
+      unknown
+    >;
+    campaignStore()
+      .getState()
+      .updateCampaign({ options: older as unknown as ICampaignOptions });
+    expect(fields().find((field) => field.id === id)).toMatchObject({ value });
+    expect(changedIds()).toEqual([id]);
+  });
+
+  it.each([CampaignPreset.STANDARD, CampaignPreset.CASUAL])(
+    'finds nothing changed in a new %s campaign',
+    (preset) => {
+      create(preset);
+      expect(changedIds()).toEqual([]);
+      // The same options are changes for a campaign without a preset.
+      campaignStore().getState().updateCampaign({ activePreset: undefined });
+      expect(changedIds()).not.toEqual([]);
+    },
+  );
 });
 
 describe('resetting through the store', () => {
-  it('refuses an unavailable option with its sentence, and a guest', () => {
-    const refused = {
+  it('refuses to change an unavailable option, an unknown one and a guest', () => {
+    expect(changeCampaignOption('taxRate', 5)).toEqual({
       applied: false,
       reason: 'Turn on Salaries By Role first.',
-    };
-    expect(changeCampaignOption('taxRate', 5)).toEqual(refused);
-    expect(resetCampaignOptions(['taxRate'])).toEqual(refused);
+    });
     expect(resetCampaignOptions(['nonsense'])).toMatchObject({
       applied: false,
     });
@@ -172,6 +241,8 @@ describe('the page', () => {
     for (const { title } of CAMPAIGN_OPTION_SECTIONS)
       fireEvent.change(jump, { target: { value: title } });
   };
+  const filters = () =>
+    fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
   const confirm = () =>
     fireEvent.click(screen.getByTestId('confirm-reset-btn'));
 
@@ -240,6 +311,8 @@ describe('the page', () => {
 
   it('filters by technology and by units or equipment', () => {
     render(<CampaignOptionsPage />);
+    expect(screen.queryByLabelText('Technology')).toBeNull();
+    filters();
     choose('Technology', 'clan');
     expect(row('clanAcquisitionPenalty')).toBeInTheDocument();
     expect(row('innerSphereAcquisitionPenalty')).toBeNull();
@@ -259,6 +332,12 @@ describe('the page', () => {
     expect(row('sellUnits')).toBeInTheDocument();
     expect(row('sellParts')).toBeNull();
     choose('Applies To', 'equipment');
+    // Folded, the button still says that a filter is set.
+    filters();
+    expect(screen.queryByLabelText('Applies To')).toBeNull();
+    expect(screen.getByRole('button', { name: /^Filters/ })).toHaveTextContent(
+      '1',
+    );
     expect(prices('Equipment')).toBeInTheDocument();
     expect(prices('Units')).toBeNull();
     expect(row('sellParts')).toBeInTheDocument();
@@ -275,8 +354,9 @@ describe('the page', () => {
       within(section('experience')).getByText('1 changed'),
     ).toBeInTheDocument();
     expect(within(section('healing')).queryByText(/changed/)).toBeNull();
+    filters();
     choose('Show', 'changed');
-    expect(row('scenarioXP')).toHaveTextContent('Changed. Default:');
+    expect(row('scenarioXP')).toHaveTextContent('Changed. New campaign:');
     expect(row('salaryMultiplier')).toBeInTheDocument();
     expect(row('payForSalaries')).toBeNull();
     expect(screen.queryByTestId('option-section-healing')).toBeNull();
@@ -300,6 +380,7 @@ describe('the page', () => {
     fireEvent.change(search, { target: { value: 'wounded pilot' } });
     expect(table()).toBeNull();
     fireEvent.change(search, { target: { value: '' } });
+    filters();
     choose('Show', 'changed');
     expect(table()).toBeNull();
   });
@@ -352,10 +433,61 @@ describe('the page', () => {
       });
     render(<CampaignOptionsPage />);
     fireEvent.click(screen.getByRole('button', { name: 'Reset All' }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent('Salary Multiplier2 → 1');
+    expect(dialog).toHaveTextContent('Group Prices1 set → None');
     confirm();
     expect(changedIds()).toEqual([]);
     expect(live().options.priceGroups).toBeUndefined();
-    expect(screen.getByRole('button', { name: 'Reset All' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Reset All' })).toBeNull();
+    expect(
+      screen.getByText('Every setting is as in a new Custom campaign.'),
+    ).toBeInTheDocument();
+  });
+
+  it('counts and resets the whole campaign, whatever the page shows', () => {
+    changeCampaignOption('salaryMultiplier', 2);
+    changeCampaignOption('scenarioXP', 7);
+    render(<CampaignOptionsPage />);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search options' }), {
+      target: { value: 'wounded pilot' },
+    });
+    filters();
+    choose('Applies To', 'units');
+    expect(row('salaryMultiplier')).toBeNull();
+    expect(
+      screen.getByText('2 changed, compared with a new Custom campaign.'),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset All' }));
+    expect(
+      within(screen.getByRole('dialog')).getAllByRole('checkbox'),
+    ).toHaveLength(2);
+    confirm();
+    expect(changedIds()).toEqual([]);
+  });
+
+  it('keeps an unticked setting, and everything after Cancel', () => {
+    changeCampaignOption('salaryMultiplier', 2);
+    changeCampaignOption('scenarioXP', 7);
+    const before = live().options;
+    render(<CampaignOptionsPage />);
+    const ask = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Reset All' }));
+      return within(screen.getByRole('dialog'));
+    };
+    fireEvent.click(ask().getByRole('button', { name: 'Cancel' }));
+    expect(live().options).toBe(before);
+    const lines = ask().getAllByRole('checkbox');
+    expect(lines).toHaveLength(2);
+    for (const line of lines) fireEvent.click(line);
+    expect(screen.getByTestId('confirm-reset-btn')).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Salary/ }));
+    expect(screen.getByTestId('confirm-reset-btn')).toHaveTextContent(
+      'Reset 1 Setting',
+    );
+    confirm();
+    expect(live().options.salaryMultiplier).toBe(1);
+    expect(live().options.scenarioXP).toBe(7);
   });
 
   it('clears the group prices with the Prices section', () => {
@@ -382,6 +514,34 @@ describe('the page', () => {
     expect(resetCampaignOptions([PRICE_GROUPS_RESET_ID])).toEqual({
       applied: true,
     });
+  });
+
+  it('asks for the backup of the own campaign, never as a guest', async () => {
+    const before = global.fetch;
+    const asked = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ backup: null }),
+    });
+    global.fetch = asked;
+    const backupRequests = () =>
+      asked.mock.calls.filter(([url]) => String(url).endsWith('/shared-log'));
+    try {
+      useCampaignPersistenceStore.setState({ dirty: false });
+      const own = render(<CampaignOptionsPage />);
+      await act(async () => undefined);
+      expect(backupRequests()).toHaveLength(1);
+      own.unmount();
+
+      campaignStore()
+        .getState()
+        .updateCampaign({ coopSession: createGuestCoopSession('s', 'ROOM') });
+      useCampaignPersistenceStore.setState({ dirty: false });
+      render(<CampaignOptionsPage />);
+      await act(async () => undefined);
+      expect(backupRequests()).toHaveLength(1);
+    } finally {
+      global.fetch = before;
+    }
   });
 
   it('lets a guest read everything and change nothing, and says why', () => {

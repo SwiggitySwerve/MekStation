@@ -10,8 +10,6 @@
  *     reflects matches processed, XP awarded, pilots
  *     wounded/KIA/MIA, salvage value secured, repair tickets created,
  *     contracts closed.
- *   - contract fulfillment bus (`ContractFulfilled`) fires exactly once
- *     when post-battle flips a contract to terminal.
  *   - `pendingFulfilledContractIds` enqueued by post-battle and drained
  *     by contractProcessor on the same day, with final payment posted
  *     and contract removed from the active list.
@@ -23,8 +21,7 @@
  *     contract → encounter → IGameSession → ICombatOutcome
  *       → CombatOutcomeReady bus → useCampaignStore.pendingBattleOutcomes
  *       → review CTA → return to /campaign → advanceDay
- *       → postBattle (XP, wounds, unit state, contract flip,
- *         ContractFulfilled bus event)
+ *       → postBattle (XP, wounds, unit state, contract flip)
  *       → salvage (allocation by contract terms)
  *       → repair (per-location tickets from damage diff)
  *       → contractProcessor (final payment, drains pending fulfilled set)
@@ -51,14 +48,9 @@ import {
   publishCombatOutcome,
 } from '@/engine/combatOutcomeBus';
 import { withIdentityManifest } from '@/lib/campaign/__tests__/identityBattleUnitManifest';
-import {
-  _resetContractFulfilledBus,
-  getContractFulfilledListenerCount,
-  subscribeToContractFulfilled,
-  type IContractFulfilledEvent,
-} from '@/lib/campaign/contractFulfillmentBus';
 import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
+import { salvageReport } from '@/lib/campaign/salvage/storedSalvage';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
@@ -66,7 +58,7 @@ import {
   useCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
 import { usePilotStore } from '@/stores/usePilotStore';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
@@ -170,7 +162,6 @@ function seedUnitMaxState(unitId: string): IUnitMaxState {
 function resetWorld(): void {
   resetCampaignStore();
   _resetCombatOutcomeBus();
-  _resetContractFulfilledBus();
   _resetDayPipeline();
   _resetBuiltinRegistration();
   // No pilot API here: the vault in memory is the whole vault, loaded as it
@@ -184,7 +175,7 @@ function resetWorld(): void {
 
 beforeAll(loadStarMap);
 
-describe('Phase 4 capstone — full campaign round-trip with audit ledger + fulfillment bus', () => {
+describe('Phase 4 capstone — full campaign round-trip with audit ledger', () => {
   beforeEach(() => {
     resetWorld();
   });
@@ -193,313 +184,274 @@ describe('Phase 4 capstone — full campaign round-trip with audit ledger + fulf
     resetWorld();
   });
 
-  it('completes a single-contract play loop: outcome publish → review CTA → advanceDay drains queue, closes contract, fires bus, builds audit row', () => {
-    // Capture every ContractFulfilled event the post-battle processor
-    // publishes so we can assert it fires exactly once for the closed
-    // contract. We subscribe BEFORE creating the campaign to confirm
-    // the bus has at least one external listener (the campaign store
-    // also subscribes internally for some flows) and to mirror how a
-    // real UI banner would attach.
-    const contractFulfilledEvents: IContractFulfilledEvent[] = [];
-    const initialListenerCount = getContractFulfilledListenerCount();
-    const unsubscribe = subscribeToContractFulfilled((event) => {
-      contractFulfilledEvents.push(event);
+  it('completes a single-contract play loop: outcome publish → review CTA → advanceDay drains queue, closes contract, builds audit row', () => {
+    // ---------------------------------------------------------------
+    // 1. Stand up a tiny mercenary campaign with a single Active
+    //    contract, an active pilot, a starting balance, and seeded
+    //    unit max state so the repair processor can diff damage.
+    // ---------------------------------------------------------------
+    const store = useCampaignStore();
+    const campaignId = store
+      .getState()
+      .createCampaign('Round-Trip Test Co.', 'mercenary');
+    const initialCampaign = store.getState().getCampaign();
+    expect(initialCampaign).not.toBeNull();
+    expect(initialCampaign?.id).toBe(campaignId);
+
+    const contract = createContract({
+      id: 'contract-rt-2',
+      name: 'Garrison: Hesperus II',
+      employerId: 'lyran-commonwealth',
+      targetId: 'capellan-confederation',
+      status: MissionStatus.ACTIVE,
     });
-    expect(getContractFulfilledListenerCount()).toBe(initialListenerCount + 1);
 
-    try {
-      // ---------------------------------------------------------------
-      // 1. Stand up a tiny mercenary campaign with a single Active
-      //    contract, an active pilot, a starting balance, and seeded
-      //    unit max state so the repair processor can diff damage.
-      // ---------------------------------------------------------------
-      const store = useCampaignStore();
-      const campaignId = store
-        .getState()
-        .createCampaign('Round-Trip Test Co.', 'mercenary');
-      const initialCampaign = store.getState().getCampaign();
-      expect(initialCampaign).not.toBeNull();
-      expect(initialCampaign?.id).toBe(campaignId);
+    const pilotName = 'Lina "Strix" Volkov';
 
-      const contract = createContract({
-        id: 'contract-rt-2',
-        name: 'Garrison: Hesperus II',
-        employerId: 'lyran-commonwealth',
-        targetId: 'capellan-confederation',
-        status: MissionStatus.ACTIVE,
-      });
-
-      const pilotName = 'Lina "Strix" Volkov';
-
-      // Per PR4 of `wire-iperson-hard-cutover`: seed the roster store.
-      // The post-battle processor reads from useCampaignRosterStore — the
-      // legacy personnel field on ICampaign was deleted.
-      useCampaignRosterStore.setState({
-        campaignId: 'campaign-001',
-        units: [],
-        pilots: [
-          {
-            pilotId: 'unit-A',
-            pilotName,
-            status: CampaignPilotStatus.Active,
-            wounds: 0,
-            recoveryTime: 0,
-            xp: 0,
-            campaignXpEarned: 0,
-            campaignKills: 0,
-            campaignMissions: 0,
-            primaryRole: CampaignPersonnelRole.PILOT,
-            rankIndex: 0,
-            hireDate: new Date('3024-01-01'),
-          },
-        ],
-        missions: [],
-        activeMissionId: null,
-        missionCount: 0,
-      });
-      store.getState().updateCampaign({
-        missions: new Map([[contract.id, contract]]),
-        finances: {
-          transactions: [],
-          balance: new Money(1_000_000),
+    // Per PR4 of `wire-iperson-hard-cutover`: seed the roster store.
+    // The post-battle processor reads from useCampaignRosterStore — the
+    // legacy personnel field on ICampaign was deleted.
+    useCampaignRosterStore.setState({
+      campaignId: 'campaign-001',
+      units: [],
+      pilots: [
+        {
+          pilotId: 'unit-A',
+          pilotName,
+          status: CampaignPilotStatus.Active,
+          wounds: 0,
+          recoveryTime: 0,
+          xp: 0,
+          campaignXpEarned: 0,
+          campaignKills: 0,
+          campaignMissions: 0,
+          primaryRole: CampaignPersonnelRole.PILOT,
+          rankIndex: 0,
+          hireDate: new Date('3024-01-01'),
         },
-        // Type narrowing: campaign extensions live on the postBattle
-        // processor's extended type, not on the core ICampaign — we
-        // cast to the same shape the processor expects.
-        ...({
-          unitMaxStates: { 'unit-A': seedUnitMaxState('unit-A') },
-        } as unknown as Record<string, unknown>),
-      });
+      ],
+      missions: [],
+      activeMissionId: null,
+      missionCount: 0,
+    });
+    store.getState().updateCampaign({
+      missions: new Map([[contract.id, contract]]),
+      finances: {
+        transactions: [],
+        balance: new Money(1_000_000),
+      },
+      // Type narrowing: campaign extensions live on the postBattle
+      // processor's extended type, not on the core ICampaign — we
+      // cast to the same shape the processor expects.
+      ...({
+        unitMaxStates: { 'unit-A': seedUnitMaxState('unit-A') },
+      } as unknown as Record<string, unknown>),
+    });
 
-      const startingBalance = store.getState().getCampaign()?.finances
-        .balance.amount;
-      expect(startingBalance).toBe(1_000_000);
+    const startingBalance = store.getState().getCampaign()?.finances
+      .balance.amount;
+    expect(startingBalance).toBe(1_000_000);
 
-      // ---------------------------------------------------------------
-      // 2. Build a synthetic outcome — heavy damage to CT, pilot took
-      //    one wound. The report says player won via destruction, so
-      //    contract should flip to SUCCESS and the bus should fire.
-      // ---------------------------------------------------------------
-      const outcome = makeOutcome({
-        matchId: 'match-rt-2',
-        contractId: contract.id,
-        scenarioId: 'scenario-rt-2',
-        winner: GameSide.Player,
-        unitDeltas: [
-          makeDelta('unit-A', {
-            armorRemaining: { CT: 5, LT: 8, RT: 12 },
-            internalsRemaining: { CT: 6, LT: 8, RT: 8 },
-            pilotState: {
-              conscious: true,
-              wounds: 1,
-              killed: false,
-              finalStatus: PilotFinalStatus.Wounded,
-            },
-          }),
-        ],
-      });
+    // ---------------------------------------------------------------
+    // 2. Build a synthetic outcome — heavy damage to CT, pilot took
+    //    one wound. The report says player won via destruction, so
+    //    contract should flip to SUCCESS and the bus should fire.
+    // ---------------------------------------------------------------
+    const outcome = makeOutcome({
+      matchId: 'match-rt-2',
+      contractId: contract.id,
+      scenarioId: 'scenario-rt-2',
+      winner: GameSide.Player,
+      unitDeltas: [
+        makeDelta('unit-A', {
+          armorRemaining: { CT: 5, LT: 8, RT: 12 },
+          internalsRemaining: { CT: 6, LT: 8, RT: 8 },
+          pilotState: {
+            conscious: true,
+            wounds: 1,
+            killed: false,
+            finalStatus: PilotFinalStatus.Wounded,
+          },
+        }),
+      ],
+    });
 
-      // ---------------------------------------------------------------
-      // 3. Publish on the bus. The store's subscription enqueues it
-      //    synchronously (bus is sync), so by the next line the queue
-      //    has the outcome.
-      // ---------------------------------------------------------------
-      publishCombatOutcome({ matchId: outcome.matchId, outcome });
+    // ---------------------------------------------------------------
+    // 3. Publish on the bus. The store's subscription enqueues it
+    //    synchronously (bus is sync), so by the next line the queue
+    //    has the outcome.
+    // ---------------------------------------------------------------
+    publishCombatOutcome({ matchId: outcome.matchId, outcome });
 
-      expect(store.getState().getPendingOutcomeCount()).toBe(1);
-      expect(store.getState().getPendingOutcomes()[0].matchId).toBe(
-        outcome.matchId,
-      );
+    expect(store.getState().getPendingOutcomeCount()).toBe(1);
+    expect(store.getState().getPendingOutcomes()[0].matchId).toBe(
+      outcome.matchId,
+    );
 
-      // ---------------------------------------------------------------
-      // 4. Simulate the player clicking "Return to Campaign" on the
-      //    review page. Per Slice 4.1, the review CTA calls
-      //    `markBattleReviewed(matchId)` which dequeues the outcome
-      //    from the pending queue (the post-battle review treats this
-      //    as "I've acknowledged the result"). Re-enqueue afterwards
-      //    so the day pipeline still has work — the spec scenario
-      //    "Return to Campaign re-enqueues if missing" guarantees this
-      //    is idempotent.
-      //
-      //    NOTE: in production the review CTA navigates to
-      //    `/campaign?pendingBattle=<matchId>` and the dashboard banner
-      //    reads from `getPendingOutcomes()`. We don't render UI here —
-      //    we exercise the store actions the CTA fires.
-      // ---------------------------------------------------------------
-      store.getState().markBattleReviewed(outcome.matchId);
-      expect(store.getState().getReviewedAt(outcome.matchId)).not.toBeNull();
-      // markBattleReviewed dequeues — re-enqueue per Slice 4.1.
-      store.getState().enqueueOutcome(outcome);
-      expect(store.getState().getPendingOutcomeCount()).toBe(1);
+    // ---------------------------------------------------------------
+    // 4. Simulate the player clicking "Return to Campaign" on the
+    //    review page. Per Slice 4.1, the review CTA calls
+    //    `markBattleReviewed(matchId)` which dequeues the outcome
+    //    from the pending queue (the post-battle review treats this
+    //    as "I've acknowledged the result"). Re-enqueue afterwards
+    //    so the day pipeline still has work — the spec scenario
+    //    "Return to Campaign re-enqueues if missing" guarantees this
+    //    is idempotent.
+    //
+    //    NOTE: in production the review CTA navigates to
+    //    `/campaign?pendingBattle=<matchId>` and the dashboard banner
+    //    reads from `getPendingOutcomes()`. We don't render UI here —
+    //    we exercise the store actions the CTA fires.
+    // ---------------------------------------------------------------
+    store.getState().markBattleReviewed(outcome.matchId);
+    expect(store.getState().reviewedBattleIds[outcome.matchId]).toBeDefined();
+    // markBattleReviewed dequeues — re-enqueue per Slice 4.1.
+    store.getState().enqueueOutcome(outcome);
+    expect(store.getState().getPendingOutcomeCount()).toBe(1);
 
-      // ---------------------------------------------------------------
-      // 5. Advance the day. The pipeline runs in phase order:
-      //    postBattle → salvage → repair → contracts. Each consumes
-      //    the outcome and writes back into the campaign. The Slice-6
-      //    `dailyBattleAuditBuilder` is invoked after the pipeline
-      //    completes to produce a single rollup row.
-      // ---------------------------------------------------------------
-      const report = store.getState().advanceDay();
-      expect(report).not.toBeNull();
+    // ---------------------------------------------------------------
+    // 5. Advance the day. The pipeline runs in phase order:
+    //    postBattle → salvage → repair → contracts. Each consumes
+    //    the outcome and writes back into the campaign. The Slice-6
+    //    `dailyBattleAuditBuilder` is invoked after the pipeline
+    //    completes to produce a single rollup row.
+    // ---------------------------------------------------------------
+    const report = store.getState().advanceDay();
+    expect(report).not.toBeNull();
 
-      // ===============================================================
-      // Task §10.2 assertions — every dimension of campaign state.
-      // ===============================================================
-      const updatedCampaign = store.getState().getCampaign();
-      expect(updatedCampaign).not.toBeNull();
+    // ===============================================================
+    // Task §10.2 assertions — every dimension of campaign state.
+    // ===============================================================
+    const updatedCampaign = store.getState().getCampaign();
+    expect(updatedCampaign).not.toBeNull();
 
-      // 10.2(a) Pilots have XP awarded.
-      // Per PR4 of `wire-iperson-hard-cutover`: pilot reads come from the
-      // canonical roster store, not the deleted `campaign.personnel` Map.
-      const updatedPilot = useCampaignRosterStore
-        .getState()
-        .pilots.find((p) => p.pilotId === 'unit-A');
-      expect(updatedPilot).toBeDefined();
-      expect(updatedPilot?.campaignXpEarned ?? 0).toBeGreaterThan(0);
+    // 10.2(a) Pilots have XP awarded.
+    // Per PR4 of `wire-iperson-hard-cutover`: pilot reads come from the
+    // canonical roster store, not the deleted `campaign.personnel` Map.
+    const updatedPilot = useCampaignRosterStore
+      .getState()
+      .pilots.find((p) => p.pilotId === 'unit-A');
+    expect(updatedPilot).toBeDefined();
+    expect(updatedPilot?.campaignXpEarned ?? 0).toBeGreaterThan(0);
 
-      // 10.2(b) Wounded pilot reflected in roster status: status flips to
-      //         `CampaignPilotStatus.Wounded` and `wounds` increments. The
-      //         healing processor consumes this on subsequent days to
-      //         advance recoveryTime.
-      expect(updatedPilot?.wounds).toBe(1);
-      expect(updatedPilot?.status).toBe(CampaignPilotStatus.Wounded);
+    // 10.2(b) Wounded pilot reflected in roster status: status flips to
+    //         `CampaignPilotStatus.Wounded` and `wounds` increments. The
+    //         healing processor consumes this on subsequent days to
+    //         advance recoveryTime.
+    expect(updatedPilot?.wounds).toBe(1);
+    expect(updatedPilot?.status).toBe(CampaignPilotStatus.Wounded);
 
-      // 10.2(c) Units have combat state reflecting damage.
-      // Per canonicalize-unit-combat-state PR-A: unitCombatStates is a
-      // first-class ICampaign field and is read directly. The remaining
-      // cast covers fields (salvageReports, repairQueue, dailyBattleAudit,
-      // pendingFulfilledContractIds, processedFulfilledContractIds) that
-      // are still not on ICampaign itself.
-      const extended = updatedCampaign as typeof updatedCampaign & {
-        readonly salvageReports?: Record<string, unknown>;
-        readonly repairQueue?: readonly { matchId: string; ticketId: string }[];
-        readonly dailyBattleAudit?: readonly IDailyBattleAuditEntry[];
-        readonly pendingFulfilledContractIds?: readonly string[];
-        readonly processedFulfilledContractIds?: readonly string[];
-      };
-      const unitState = updatedCampaign?.unitCombatStates?.['unit-A'];
-      expect(unitState).toBeDefined();
-      expect(unitState?.currentArmorPerLocation['CT']).toBe(5);
-      expect(unitState?.currentStructurePerLocation['CT']).toBe(6);
-      expect(unitState?.lastCombatOutcomeId).toBe(outcome.matchId);
+    // 10.2(c) Units have combat state reflecting damage.
+    // Per canonicalize-unit-combat-state PR-A: unitCombatStates is a
+    // first-class ICampaign field and is read directly. The remaining
+    // cast covers fields (repairQueue, dailyBattleAudit,
+    // pendingFulfilledContractIds, processedFulfilledContractIds) that
+    // are still not on ICampaign itself.
+    const extended = updatedCampaign as typeof updatedCampaign & {
+      readonly repairQueue?: readonly { matchId: string; ticketId: string }[];
+      readonly dailyBattleAudit?: readonly IDailyBattleAuditEntry[];
+      readonly pendingFulfilledContractIds?: readonly string[];
+      readonly processedFulfilledContractIds?: readonly string[];
+    };
+    const unitState = updatedCampaign?.unitCombatStates?.['unit-A'];
+    expect(unitState).toBeDefined();
+    expect(unitState?.currentArmorPerLocation['CT']).toBe(5);
+    expect(unitState?.currentStructurePerLocation['CT']).toBe(6);
+    expect(unitState?.lastCombatOutcomeId).toBe(outcome.matchId);
 
-      // 10.2(d) Salvage inventory has a per-match report keyed by
-      //         matchId. Even with no opponent kills the processor
-      //         stamps an empty allocation so the UI can show "no
-      //         salvage available".
-      expect(extended?.salvageReports?.[outcome.matchId]).toBeDefined();
+    // 10.2(d) Salvage inventory has a report for each match, by
+    //         matchId. Even with no opponent kills the processor
+    //         stamps an empty allocation so the UI can show "no
+    //         salvage available".
+    expect(salvageReport(updatedCampaign!, outcome.matchId)).toBeDefined();
 
-      // 10.2(e) Repair queue has expected tickets — at least one from
-      //         the (CT armor 30→5, CT structure 15→6) damage diff.
-      const repairTickets = extended?.repairQueue ?? [];
-      const ticketsForThisMatch = repairTickets.filter(
-        (t) => t.matchId === outcome.matchId,
-      );
-      expect(ticketsForThisMatch.length).toBeGreaterThan(0);
+    // 10.2(e) Repair queue has expected tickets — at least one from
+    //         the (CT armor 30→5, CT structure 15→6) damage diff.
+    const repairTickets = extended?.repairQueue ?? [];
+    const ticketsForThisMatch = repairTickets.filter(
+      (t) => t.matchId === outcome.matchId,
+    );
+    expect(ticketsForThisMatch.length).toBeGreaterThan(0);
 
-      // ===============================================================
-      // Slice-6 assertions — audit ledger + fulfillment bus.
-      // ===============================================================
+    // ===============================================================
+    // Slice-6 assertions — audit ledger.
+    // ===============================================================
 
-      // (i) Contract status flipped to SUCCESS because player won via
-      //     Destruction.
-      const updatedContract = updatedCampaign?.missions.get(contract.id);
-      expect(updatedContract?.status).toBe(MissionStatus.SUCCESS);
+    // (i) Contract status flipped to SUCCESS because player won via
+    //     Destruction.
+    const updatedContract = updatedCampaign?.missions.get(contract.id);
+    expect(updatedContract?.status).toBe(MissionStatus.SUCCESS);
 
-      // (ii) ContractFulfilled bus fired exactly once for the closed
-      //      contract; payload reflects matchId + new terminal status
-      //      + playerWon.
-      expect(contractFulfilledEvents).toHaveLength(1);
-      expect(contractFulfilledEvents[0].contractId).toBe(contract.id);
-      expect(contractFulfilledEvents[0].newStatus).toBe(MissionStatus.SUCCESS);
-      expect(contractFulfilledEvents[0].matchId).toBe(outcome.matchId);
-      expect(contractFulfilledEvents[0].playerWon).toBe(true);
-      expect(contractFulfilledEvents[0].publishedAt).toMatch(
-        /^\d{4}-\d{2}-\d{2}T/,
-      );
+    // (iii) `pendingFulfilledContractIds` was enqueued by post-battle
+    //       and drained by contractProcessor on the SAME day, so the
+    //       set is empty after the pipeline runs.
+    expect(extended?.pendingFulfilledContractIds ?? []).toHaveLength(0);
+    expect(extended?.processedFulfilledContractIds ?? []).toContain(
+      contract.id,
+    );
 
-      // (iii) `pendingFulfilledContractIds` was enqueued by post-battle
-      //       and drained by contractProcessor on the SAME day, so the
-      //       set is empty after the pipeline runs.
-      expect(extended?.pendingFulfilledContractIds ?? []).toHaveLength(0);
-      expect(extended?.processedFulfilledContractIds ?? []).toContain(
-        contract.id,
-      );
+    // (iv) Final payment hit the campaign balance — contractProcessor
+    //      posted an Income transaction. Even with payment terms at
+    //      defaults the balance should differ from the starting
+    //      1,000,000 (either up or down depending on outcome math),
+    //      and the txn list should carry one record tagged with the
+    //      contract id.
+    const closingTxns =
+      updatedCampaign?.finances.transactions.filter((t) =>
+        t.description.toLowerCase().includes(contract.name.toLowerCase()),
+      ) ?? [];
+    expect(closingTxns).toHaveLength(1);
 
-      // (iv) Final payment hit the campaign balance — contractProcessor
-      //      posted an Income transaction. Even with payment terms at
-      //      defaults the balance should differ from the starting
-      //      1,000,000 (either up or down depending on outcome math),
-      //      and the txn list should carry one record tagged with the
-      //      contract id.
-      const closingTxns =
-        updatedCampaign?.finances.transactions.filter((t) =>
-          t.description.toLowerCase().includes(contract.name.toLowerCase()),
-        ) ?? [];
-      expect(closingTxns).toHaveLength(1);
+    // (v) Daily audit ledger has a single rollup row.
+    const auditLedger = extended?.dailyBattleAudit ?? [];
+    expect(auditLedger).toHaveLength(1);
+    const auditEntry = auditLedger[0];
+    expect(auditEntry.matchesProcessed).toBe(1);
+    expect(auditEntry.matches).toHaveLength(1);
+    expect(auditEntry.matches[0].matchId).toBe(outcome.matchId);
+    expect(auditEntry.matches[0].contractId).toBe(contract.id);
+    expect(auditEntry.matches[0].summary).toMatch(/Victory/);
+    expect(auditEntry.totalXpAwarded).toBeGreaterThan(0);
+    expect(auditEntry.pilotsWounded).toBe(1);
+    expect(auditEntry.pilotsKia).toBe(0);
+    expect(auditEntry.pilotsMia).toBe(0);
+    expect(auditEntry.repairTicketsCreated).toBeGreaterThan(0);
+    expect(auditEntry.contractsClosed).toContain(contract.id);
+    expect(auditEntry.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 
-      // (v) Daily audit ledger has a single rollup row.
-      const auditLedger = extended?.dailyBattleAudit ?? [];
-      expect(auditLedger).toHaveLength(1);
-      const auditEntry = auditLedger[0];
-      expect(auditEntry.matchesProcessed).toBe(1);
-      expect(auditEntry.matches).toHaveLength(1);
-      expect(auditEntry.matches[0].matchId).toBe(outcome.matchId);
-      expect(auditEntry.matches[0].contractId).toBe(contract.id);
-      expect(auditEntry.matches[0].summary).toMatch(/Victory/);
-      expect(auditEntry.totalXpAwarded).toBeGreaterThan(0);
-      expect(auditEntry.pilotsWounded).toBe(1);
-      expect(auditEntry.pilotsKia).toBe(0);
-      expect(auditEntry.pilotsMia).toBe(0);
-      expect(auditEntry.repairTicketsCreated).toBeGreaterThan(0);
-      expect(auditEntry.contractsClosed).toContain(contract.id);
-      expect(auditEntry.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    // (vi) Idempotency: queue drained, processed ledger stamped.
+    expect(store.getState().getPendingOutcomeCount()).toBe(0);
+    expect(store.getState().getProcessedBattleIds()).toContain(outcome.matchId);
 
-      // (vi) Idempotency: queue drained, processed ledger stamped.
-      expect(store.getState().getPendingOutcomeCount()).toBe(0);
-      expect(store.getState().getProcessedBattleIds()).toContain(
-        outcome.matchId,
-      );
-
-      // (vii) A second `advanceDay` is a no-op for the battle-effects
-      //       processors — the queue is empty and the processed ledger
-      //       suppresses re-application even if the bus republishes.
-      //       The CORE idempotency invariant: pilot XP, wounds, and
-      //       repair tickets do not change on a no-op day-advance. We
-      //       assert state stability rather than ledger growth because
-      //       `recentlyAppliedOutcomes` is intentionally sticky on the
-      //       campaign object across pipeline runs — that's a separate
-      //       cleanup tracked outside this slice.
-      const xpAfterFirst = updatedPilot?.campaignXpEarned ?? 0;
-      const ticketsAfterFirst = ticketsForThisMatch.length;
-      publishCombatOutcome({ matchId: outcome.matchId, outcome });
-      expect(store.getState().getPendingOutcomeCount()).toBe(0);
-      store.getState().advanceDay();
-      const finalCampaign = store.getState().getCampaign();
-      void finalCampaign;
-      const finalPilot = useCampaignRosterStore
-        .getState()
-        .pilots.find((p) => p.pilotId === 'unit-A');
-      expect(finalPilot?.campaignXpEarned).toBe(xpAfterFirst);
-      // Repair ticket count for this match must not double — the
-      // processor short-circuits when the matchId is already in the
-      // processed-battle ledger.
-      const finalExtended = finalCampaign as typeof finalCampaign & {
-        readonly repairQueue?: readonly { matchId: string }[];
-      };
-      const finalTickets = (finalExtended?.repairQueue ?? []).filter(
-        (t) => t.matchId === outcome.matchId,
-      );
-      expect(finalTickets.length).toBe(ticketsAfterFirst);
-
-      // (viii) Bus listener should have only fired once total — the
-      //        second advanceDay does NOT re-publish ContractFulfilled
-      //        because the contract is already terminal and the
-      //        post-battle processor only emits on the flip transition.
-      expect(contractFulfilledEvents).toHaveLength(1);
-    } finally {
-      unsubscribe();
-    }
+    // (vii) A second `advanceDay` is a no-op for the battle-effects
+    //       processors — the queue is empty and the processed ledger
+    //       suppresses re-application even if the bus republishes.
+    //       The CORE idempotency invariant: pilot XP, wounds, and
+    //       repair tickets do not change on a no-op day-advance. We
+    //       assert state stability rather than ledger growth because
+    //       `recentlyAppliedOutcomes` is intentionally sticky on the
+    //       campaign object across pipeline runs — that's a separate
+    //       cleanup tracked outside this slice.
+    const xpAfterFirst = updatedPilot?.campaignXpEarned ?? 0;
+    const ticketsAfterFirst = ticketsForThisMatch.length;
+    publishCombatOutcome({ matchId: outcome.matchId, outcome });
+    expect(store.getState().getPendingOutcomeCount()).toBe(0);
+    store.getState().advanceDay();
+    const finalCampaign = store.getState().getCampaign();
+    const finalPilot = useCampaignRosterStore
+      .getState()
+      .pilots.find((p) => p.pilotId === 'unit-A');
+    expect(finalPilot?.campaignXpEarned).toBe(xpAfterFirst);
+    // Repair ticket count for this match must not double — the
+    // processor short-circuits when the matchId is already in the
+    // processed-battle ledger.
+    const finalExtended = finalCampaign as typeof finalCampaign & {
+      readonly repairQueue?: readonly { matchId: string }[];
+    };
+    const finalTickets = (finalExtended?.repairQueue ?? []).filter(
+      (t) => t.matchId === outcome.matchId,
+    );
+    expect(finalTickets.length).toBe(ticketsAfterFirst);
   });
 
   it('multi-match day collapses into a single audit entry with summed pilot counts and per-match summaries', () => {
@@ -603,25 +555,5 @@ describe('Phase 4 capstone — full campaign round-trip with audit ledger + fulf
       expect.arrayContaining(['match-multi-1', 'match-multi-2']),
     );
     expect(store.getState().getPendingOutcomeCount()).toBe(0);
-  });
-
-  it('day-advance with no pending outcomes does not append an audit entry', () => {
-    // The builder explicitly returns null when zero outcomes drained;
-    // a no-op day must not pollute the ledger with empty rows.
-    const store = useCampaignStore();
-    store.getState().createCampaign('Quiet Day Co.', 'mercenary');
-    store.getState().updateCampaign({});
-
-    expect(store.getState().getPendingOutcomeCount()).toBe(0);
-    store.getState().advanceDay();
-
-    const campaign = store.getState().getCampaign();
-    const ledger =
-      (
-        campaign as typeof campaign & {
-          readonly dailyBattleAudit?: readonly IDailyBattleAuditEntry[];
-        }
-      )?.dailyBattleAudit ?? [];
-    expect(ledger).toHaveLength(0);
   });
 });

@@ -5,28 +5,26 @@
  * fails badly is damaged (Maintenance.java:498-515).
  *
  * More than three points destroy a part: all the armor of a location, a whole
- * location of a 'Mech (MekLocation.java:431-465) or a VTOL's rotor
- * (TankLocation.java:363-368). The head, the cockpit and the rotor can go: the
- * unit then stays home until repaired (`whyUnitStaysHome`). These are kept at
- * one point of structure:
+ * location of a 'Mech (MekLocation.java:431-465), a vehicle's turret
+ * (Turret.java:156-173) or a VTOL's rotor (TankLocation.java:210-224). A unit
+ * that may not go out without it stays home until repaired
+ * (`whyUnitStaysHome`). These are kept at one point of structure:
  * - the center torso, without which a 'Mech can never be repaired
  *   (`beyondRepair.ts`);
- * - a side torso with one or two engine slots, whose loss would not by itself
- *   keep the 'Mech home;
- * - a vehicle's turret, whose loss does not keep it home, and its other
- *   locations, whose loss can never be repaired;
+ * - a vehicle's other locations, whose loss can never be repaired;
  * - every location of a 'Mech whose mounted items are not recorded.
  * Less damage never takes the last point of structure (Part.java:2001-2007).
  *
  * A damaged item or actuator counts as one critical hit and is out of use
  * until replaced, the same as one a battle broke. A system takes as many hits
  * as the check costs, on slots not hit yet (Part.java:1975-1979), and every
- * slot when destroyed (MekGyro.java:206-222). The engine takes at most three
- * hits, which keep the unit home until it is repaired (EnginePart.java:249-276,
+ * slot when destroyed (MekGyro.java:206-222). A 'Mech's engine takes at most
+ * three hits, which keep it home until it is repaired (EnginePart.java:249-276,
  * 279-352). All hits on one system are one record entry with one repair order.
  */
 import type { IMaintenanceDamage } from '@/types/campaign/quality/IUnitQuality';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
+import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
 
 import {
   createInitialCombatState,
@@ -34,15 +32,19 @@ import {
   type IDestroyedComponent,
   type IUnitCombatState,
   type IUnitMaxState,
-  type IUnitMountedPart,
 } from '@/types/campaign/UnitCombatState';
-import { VTOLLocation } from '@/types/construction/UnitLocation';
+import { TURRETS_AND_ROTOR } from '@/types/campaign/unitStaysHome';
+import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { ENGINE_DESTRUCTION_THRESHOLD } from '@/utils/gameplay/criticalHitResolution/constants';
 import { isTrooperLocation } from '@/utils/gameplay/infantry/smallUnitLocations';
 import { entryAt } from '@/utils/indexed';
 
 import { buildTicketsFromUnitState } from '../repair/repairQueueBuilder';
-import { WHOLE_SYSTEMS } from './maintenanceParts';
+import {
+  vehicleSystemsLeft,
+  WHOLE_SYSTEMS,
+  type ICheckedPart,
+} from './maintenanceParts';
 
 const DESTROYED = 4;
 
@@ -52,23 +54,25 @@ export interface IMaintenanceBreakage {
   readonly tickets: readonly IRepairTicket[];
 }
 
+/** Whether this hit took the item out of use. */
+export const isHitOn = (part: ICheckedPart, hit: CarriedCriticalHit): boolean =>
+  // A weapon's id names it. A battle records every vehicle hit at slot 0, so a
+  // slot alone says nothing about another weapon.
+  part.weaponId !== undefined && hit.weaponId !== undefined
+    ? hit.weaponId === part.weaponId
+    : hit.componentType === part.componentType &&
+      hit.location === part.location &&
+      hit.slotIndex >= part.slotIndex &&
+      hit.slotIndex < part.slotIndex + part.slotCount;
+
 /** Whether the record already lists this item as out of use. */
-function isBroken(
+export function isBroken(
   { destroyedComponents }: IUnitCombatState,
-  part: IUnitMountedPart,
+  part: ICheckedPart,
 ): boolean {
   return destroyedComponents.some((component) =>
     component.hits
-      ? component.hits.some((hit) =>
-          // A weapon's id names it. A battle records every vehicle hit at
-          // slot 0, so a slot alone says nothing about another weapon.
-          part.weaponId !== undefined && hit.weaponId !== undefined
-            ? hit.weaponId === part.weaponId
-            : hit.componentType === part.componentType &&
-              hit.location === part.location &&
-              hit.slotIndex >= part.slotIndex &&
-              hit.slotIndex < part.slotIndex + part.slotCount,
-        )
+      ? component.hits.some((hit) => isHitOn(part, hit))
       : // Older records name the item alone.
         component.name === part.componentName &&
         (component.location === part.location ||
@@ -76,13 +80,14 @@ function isBroken(
   );
 }
 
-const hitOn = (
-  { slotCount: _, ...part }: IUnitMountedPart,
+/** The hit that takes this part out of use. */
+export const hitOn = (
+  { slotCount: _, ...part }: ICheckedPart,
   effect = 'Maintenance damage',
-) => ({ ...part, effect, destroyed: true });
+): CarriedCriticalHit => ({ ...part, effect, destroyed: true });
 
 /** The slots of one record entry: an item's one, or a system's hit slots. */
-type Slots = readonly [IUnitMountedPart, ...IUnitMountedPart[]];
+type Slots = readonly [ICheckedPart, ...ICheckedPart[]];
 
 /** The record entry of an item, or of a system with all the slots hit. */
 function brokenBy(
@@ -109,7 +114,7 @@ interface ISystemDamage {
 
 /** Makes one check for each system that still has a slot to hit. */
 function brokenSystems(
-  parts: readonly IUnitMountedPart[],
+  parts: readonly ICheckedPart[],
   { destroyedComponents }: IUnitCombatState,
   gone: (location: string) => boolean,
   check: () => number,
@@ -124,19 +129,20 @@ function brokenSystems(
     // An older record names the system without its hits: nothing to add to.
     if (entries.some(({ hits }) => !hits)) return [];
     const taken = entries.flatMap(({ hits }) => hits ?? []);
-    const open = slots.filter(
+    const untouched = slots.filter(
       ({ location, slotIndex }) =>
-        !gone(location) &&
         !taken.some(
           (hit) => hit.location === location && hit.slotIndex === slotIndex,
         ),
     );
-    // Engine slots lost with their location count against the unit as well.
+    const open = untouched.filter(({ location }) => !gone(location));
+    // Engine slots lost with their location count against the unit as well,
+    // each once: a battle has most of them on record already.
     const room =
       system === 'engine'
         ? ENGINE_DESTRUCTION_THRESHOLD -
           taken.length -
-          slots.filter(({ location }) => gone(location)).length
+          (untouched.length - open.length)
         : open.length;
     if (open.length === 0 || room <= 0) return [];
     const cost = check();
@@ -167,16 +173,8 @@ export function breakParts(
   const state = before ?? whole;
   // Only a 'Mech has a center torso.
   const mech = Object.keys(limits.maxStructurePerLocation).some(isCenterTorso);
-  /** A place maintenance never destroys; see the module comment. */
-  const kept = (location: string): boolean => {
-    const engineSlots = (limits.mountedParts ?? []).filter(
-      (part) => part.componentType === 'engine' && part.location === location,
-    ).length;
-    return (
-      isCenterTorso(location) ||
-      (engineSlots > 0 && engineSlots < ENGINE_DESTRUCTION_THRESHOLD)
-    );
-  };
+  // Only a vehicle has a front.
+  const vehicle = VehicleLocation.FRONT in limits.maxStructurePerLocation;
   const gone = (location: string): boolean =>
     state.destroyedLocations.includes(location) ||
     state.currentStructurePerLocation[location] === 0;
@@ -197,15 +195,29 @@ export function breakParts(
       const cost = check();
       const lost =
         cost >= DESTROYED &&
-        (location === VTOLLocation.ROTOR ||
-          (mech && limits.mountedParts !== undefined && !kept(location)));
+        (TURRETS_AND_ROTOR.has(location) ||
+          (mech &&
+            limits.mountedParts !== undefined &&
+            !isCenterTorso(location)));
       const points = lost ? left : Math.min(cost, left - 1);
       return points > 0
         ? [{ kind: 'structure', location, points, ...(lost && { lost }) }]
         : [];
     },
   );
-  const parts = limits.mountedParts ?? [];
+  const parts: readonly ICheckedPart[] = [
+    ...(limits.mountedParts ?? []),
+    ...(vehicle
+      ? vehicleSystemsLeft(Object.keys(limits.maxStructurePerLocation), state)
+      : []),
+  ];
+  // A vehicle's hit does its work by the effect a battle gives it.
+  const effectOf = ({ componentType }: ICheckedPart): string | undefined =>
+    mech
+      ? undefined
+      : componentType === 'weapon'
+        ? 'weapon_destroyed'
+        : `${componentType}_hit`;
   const items = parts.filter(
     (part) =>
       !(WHOLE_SYSTEMS as readonly string[]).includes(part.componentType) &&
@@ -241,13 +253,10 @@ export function breakParts(
   // A system already on record takes the new hits into its entry, whose
   // repair order covers them.
   const components = [
-    // A vehicle's lost weapon is counted by the effect a battle gives it.
-    ...items.map((part) =>
-      brokenBy([part], matchId, mech ? undefined : 'weapon_destroyed'),
-    ),
+    ...items.map((part) => brokenBy([part], matchId, effectOf(part))),
     ...systems
       .filter(({ held }) => !held)
-      .map(({ slots }) => brokenBy(slots, matchId)),
+      .map(({ slots }) => brokenBy(slots, matchId, effectOf(slots[0]))),
   ];
   const hurt = (from: IUnitCombatState): IUnitCombatState => {
     const armorLeft = { ...from.currentArmorPerLocation };
@@ -275,7 +284,7 @@ export function breakParts(
                 ...component,
                 hits: [
                   ...(component.hits ?? []),
-                  ...more.slots.map((slot) => hitOn(slot)),
+                  ...more.slots.map((slot) => hitOn(slot, effectOf(slot))),
                 ],
               }
             : component;

@@ -91,34 +91,6 @@ describe('encounter route identity', () => {
     });
   });
 
-  it('resolves nothing on the server shape while the client shape recovers the id', () => {
-    // The SSR pass of a statically optimized dynamic page sees an empty
-    // query, the literal [id] asPath template, and no window — identity is
-    // unresolvable there, while the client's first render recovers it from
-    // window.location. This divergence is why SSR-rendered markup (the
-    // pre-battle loading branch's back link) must never embed the resolved
-    // identity: React 19 reports the href mismatch and refuses to patch it.
-    const serverShape = routerWith({}, '/gameplay/encounters/[id]');
-
-    expect(
-      encounterRouteIdentityFromRouter(serverShape, {
-        pathname: '',
-        search: '',
-      }),
-    ).toEqual({
-      encounterId: null,
-      campaignId: null,
-      missionId: null,
-    });
-
-    expect(
-      encounterRouteIdentityFromRouter(serverShape, {
-        pathname: '/gameplay/encounters/encounter-one',
-        search: '?campaignId=campaign-one',
-      }).encounterId,
-    ).toBe('encounter-one');
-  });
-
   it('recovers a force-selection side from the concrete browser URL', () => {
     expect(
       encounterForceSelectionSideFromRouter(
@@ -214,6 +186,12 @@ describe('encounter page links', () => {
       }),
     ).toBe('/gameplay/encounters/enc-1/pre-battle?campaignId=camp-1');
     expect(
+      buildEncounterDetailHref('enc-1', {
+        campaignId: ' campaign-1 ',
+        missionId: '[missionId]',
+      }),
+    ).toBe('/gameplay/encounters/enc-1?campaignId=campaign-1');
+    expect(
       buildEncounterQuickSimHref('enc-1', {
         campaignId: '[campaignId]',
         missionId: [],
@@ -222,17 +200,27 @@ describe('encounter page links', () => {
   });
 
   it('end the encounter trail at the encounter or at its child page', () => {
-    const trail = [
+    const start = [
       { label: 'Home', href: '/' },
       { label: 'Gameplay', href: '/gameplay' },
-      { label: 'Encounters', href: '/gameplay/encounters' },
     ];
-    expect(buildEncounterBreadcrumbs('Night Raid')).toEqual([
+    const trail = [
+      ...start,
+      { label: 'Campaigns', href: '/gameplay/campaigns' },
+      { label: 'Campaign', href: '/gameplay/campaigns/camp-1' },
+      { label: 'Missions', href: '/gameplay/campaigns/camp-1/missions' },
+    ];
+    expect(buildEncounterBreadcrumbs('Night Raid', null)).toEqual([
+      ...start,
+      { label: 'Encounters', href: '/gameplay/encounters' },
+      { label: 'Night Raid' },
+    ]);
+    expect(buildEncounterBreadcrumbs('Night Raid', 'camp-1')).toEqual([
       ...trail,
       { label: 'Night Raid' },
     ]);
     expect(
-      buildEncounterBreadcrumbs('Night Raid', {
+      buildEncounterBreadcrumbs('Night Raid', 'camp-1', {
         label: 'Pre-Battle',
         encounterHref: '/gameplay/encounters/enc-1?campaignId=camp-1',
       }),

@@ -23,6 +23,81 @@ const line = (type: GameEventType, payload: unknown) =>
   );
 
 it.each<[GameEventType, Record<string, unknown>, string]>([
+  [GameEventType.UnitBoarded, { unitId: 'a', carrierId: 'b' }, 'Got on Raven'],
+  [GameEventType.UnitGotOff, { unitId: 'a', carrierId: 'b' }, 'Got off Raven'],
+  [
+    GameEventType.UnitGotOff,
+    { unitId: 'a', carrierId: 'b', escapeRoll: 4 },
+    'Got out of the wreck of Raven (rolled 4)',
+  ],
+  [
+    GameEventType.EquipmentSwitched,
+    { unitId: 'a', weaponId: 'coolant-pod:dump', on: true },
+    'Atlas uses a coolant pod this turn',
+  ],
+  [
+    GameEventType.AmmoConsumed,
+    { unitId: 'a', weaponType: 'coolant-pod-registry', roundsConsumed: 1 },
+    'Used a coolant pod',
+  ],
+  [
+    GameEventType.EquipmentSwitched,
+    { unitId: 'a', weaponId: 'stalk:b', on: true },
+    'Atlas hunts Raven',
+  ],
+  [
+    GameEventType.EquipmentSwitched,
+    { unitId: 'a', weaponId: 'searchlight', on: false },
+    'Atlas switches its searchlight off',
+  ],
+  [
+    GameEventType.EquipmentSwitched,
+    { unitId: 'a', weaponId: 'light:b', on: true, litUnitIds: ['b'] },
+    'Atlas lights up Raven',
+  ],
+  [
+    GameEventType.EquipmentSwitched,
+    { weaponId: 'light:a', on: true, litUnitIds: ['a', 'b'] },
+    'An unseen unit lights up Atlas and Raven',
+  ],
+  [
+    GameEventType.EquipmentSwitched,
+    { unitId: 'a', on: true, weaponId: 'ghost:ecm:' },
+    'Atlas makes no ghost target',
+  ],
+  [
+    GameEventType.EquipmentSwitched,
+    { unitId: 'a', on: true, weaponId: 'ghost:ecm:?' },
+    'Atlas has chosen its ghost target',
+  ],
+  [
+    GameEventType.GhostTargetRolled,
+    {
+      unitId: 'a',
+      gear: 'ecm',
+      targetId: 'a',
+      protects: true,
+      targetNumber: 8,
+      roll: 9,
+      result: 'success',
+    },
+    'Atlas protects Atlas with a ghost target, +1 to hit, rolled 9 vs 8',
+  ],
+  [
+    GameEventType.GhostTargetRolled,
+    { targetId: 'a', protects: false, result: 'immune' },
+    'An unseen unit tries to jam Atlas with a ghost target: its probe sees through it',
+  ],
+  [
+    GameEventType.SearchlightChecked,
+    { unitId: 'a', location: 'left_torso', roll: 8, destroyed: true },
+    'Atlas: searchlight hit, rolled 8, and was destroyed',
+  ],
+  [
+    GameEventType.SearchlightChecked,
+    { unitId: 'a', location: 'left_torso', roll: 4, destroyed: false },
+    'Atlas: searchlight hit, rolled 4, and held',
+  ],
   [
     GameEventType.GmCorrectionApplied,
     { family: 'heat', unitId: 'a', heat: 12 },
@@ -52,6 +127,47 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
   ],
   [
     GameEventType.GmCorrectionApplied,
+    {
+      family: 'damage',
+      unitId: 'a',
+      location: 'left_leg',
+      armor: 0,
+      structure: 0,
+    },
+    'Left Leg destroyed (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'ammo',
+      unitId: 'a',
+      binId: 'left_torso-0-ac-20-ammo',
+      remainingRounds: 3,
+    },
+    'Ammo: AC/20, Left Torso: 3 rounds (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'ammo',
+      unitId: 'a',
+      binId: 'one-shot-srm-4-1',
+      remainingRounds: 1,
+    },
+    'Ammo: SRM 4: 1 round (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'ammo',
+      unitId: 'a',
+      binId: 'no-such-bin',
+      remainingRounds: 0,
+    },
+    'Ammo: 0 rounds (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
     { family: 'initiative', winner: 'player', firstMover: 'opponent' },
     'Initiative: Player won, Opponent moves first (GM)',
   ],
@@ -59,6 +175,153 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
     GameEventType.GmCorrectionApplied,
     { family: 'rescue', unitId: 'a' },
     'Rescued from the battlefield (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'attack',
+      unitId: 'a',
+      attackSequence: 4,
+      hit: true,
+      location: 'left_arm',
+      damage: 5,
+      changes: [],
+    },
+    'Attack: 5 points at Left Arm (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'attack',
+      unitId: 'a',
+      attackSequence: 4,
+      hit: true,
+      location: 'platoon',
+      damage: 1,
+      was: { hit: false },
+      changes: [],
+    },
+    'Attack: 1 trooper instead of Miss (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'attack',
+      unitId: 'a',
+      attackSequence: 4,
+      hit: false,
+      was: {
+        hit: true,
+        location: 'left_arm',
+        damage: 9,
+        groups: [
+          { location: 'left_arm', damage: 5 },
+          { location: 'head', damage: 4 },
+        ],
+      },
+      changes: [],
+    },
+    'Attack: Miss instead of 9 points at several locations (GM)',
+  ],
+  // Hidden information cut what the attack did.
+  [
+    GameEventType.GmCorrectionApplied,
+    { family: 'attack', unitId: 'a' },
+    'Attack corrected (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'attack',
+      unitId: 'a',
+      attackSequence: 4,
+      hit: false,
+      changes: [],
+    },
+    'Attack: Miss (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'equipment',
+      unitId: 'a',
+      hitSequence: 4,
+      location: 'left_arm',
+      componentName: 'Medium Laser',
+      componentDamage: {},
+      gear: {},
+      slots: [],
+    },
+    'Medium Laser, Left Arm: hit taken back (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    { family: 'heat', unitId: 'a' },
+    'Heat corrected (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    { family: 'damage', unitId: 'a' },
+    'Damage corrected (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    { family: 'damage', unitId: 'a', location: 'nose', armor: 5, structure: 4 },
+    'Nose: armor 5, structural integrity 4 (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'damage',
+      unitId: 'a',
+      location: 'platoon',
+      armor: 0,
+      structure: 12,
+    },
+    'Troopers: 12 (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'damage',
+      unitId: 'a',
+      location: 'trooper_2',
+      armor: 3,
+      structure: 1,
+    },
+    'Trooper 2: armor 3 (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'damage',
+      unitId: 'a',
+      location: 'trooper_2',
+      armor: 0,
+      structure: 0,
+    },
+    'Trooper 2 killed (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'damage',
+      unitId: 'a',
+      location: 'Main Gun',
+      armor: 0,
+      structure: 0,
+    },
+    'Main Gun destroyed (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    { family: 'ammo', unitId: 'a' },
+    'Ammo corrected (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    { family: 'equipment', unitId: 'a' },
+    'Critical hit taken back (GM)',
   ],
   [
     GameEventType.GmCorrectionApplied,
@@ -111,6 +374,17 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
     'Stood up (rolled 9, needed 5+)',
   ],
   [
+    GameEventType.UnitEjected,
+    {
+      unitId: 'a',
+      turn: 3,
+      reason: 'player_declared',
+      roll: 4,
+      targetNumber: 6,
+    },
+    'Pilot ejected (rolled 4, needed 6+)',
+  ],
+  [
     GameEventType.PilotWakeUpRolled,
     { unitId: 'a', roll: 6, targetNumber: 5, awake: true },
     'Pilot came to (rolled 6, needed 5+)',
@@ -119,6 +393,22 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
     GameEventType.PilotWakeUpRolled,
     { unitId: 'a', roll: 4, targetNumber: 5, awake: false },
     'Pilot still unconscious (rolled 4, needed 5+)',
+  ],
+  [
+    GameEventType.ConsciousnessRolled,
+    {
+      unitId: 'a',
+      roll: 6,
+      targetNumber: 5,
+      awake: true,
+      edgeSupersededRoll: 3,
+    },
+    'Pilot stayed conscious (rolled 6, needed 5+), Edge replaced a 3',
+  ],
+  [
+    GameEventType.ConsciousnessRolled,
+    { unitId: 'a', roll: 4, targetNumber: 5, awake: false, crewRole: 'Gunner' },
+    'Gunner knocked unconscious (rolled 4, needed 5+)',
   ],
   [
     GameEventType.ShutdownCheck,
@@ -207,3 +497,40 @@ it('does not say who laid or found a minefield', () => {
     expect(unitId).toBeUndefined();
   }
 });
+
+it.each([
+  ['remove', { damagePerLeg: 6 }, 'Shell cleared the minefield at 1,2'],
+  ['remove', { damagePerLeg: 6, hidden: true }, 'Minefield changed'],
+  [
+    'remove',
+    { damagePerLeg: 6, hidden: true, detectedBySides: ['player'] },
+    'Shell cleared the minefield at 1,2',
+  ],
+  // The field is thinner, not gone.
+  ['set', { damagePerLeg: 4 }, 'Minefield changed'],
+])('a shell changes the minefield: %s %j', (operation, minefield, expected) => {
+  const { text } = line(GameEventType.MinefieldChanged, {
+    operation,
+    reason: 'clearing',
+    hex: { q: 1, r: 2 },
+    minefield,
+  });
+  expect(text).toBe(expected);
+});
+
+it.each([
+  ['detect', { damagePerLeg: 0, hidden: true }],
+  // A battle from before a find was the finder's alone.
+  ['set', { damagePerLeg: 0, hidden: false, revealed: true }],
+])(
+  'says where an active probe found a minefield: %s',
+  (operation, minefield) => {
+    const { text } = line(GameEventType.MinefieldChanged, {
+      operation,
+      reason: 'detection',
+      hex: { q: 1, r: 2 },
+      minefield,
+    });
+    expect(text).toBe('Active probe found a minefield at 1,2');
+  },
+);

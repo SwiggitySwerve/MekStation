@@ -29,13 +29,6 @@ export interface IGmCampaignInterventionState extends ICampaign {
   readonly gmInterventionEvents?: readonly IGmCampaignProjectedEffect[];
 }
 
-export interface IGmCampaignInterventionConflictInput {
-  readonly code: string;
-  readonly message: string;
-  readonly affectedRefs?: readonly string[];
-  readonly requiresManualTakeover?: boolean;
-}
-
 export interface IGmCampaignSalvageAllocationCorrection {
   readonly family: 'salvage-allocation';
   readonly matchId: string;
@@ -55,9 +48,12 @@ export interface IGmCampaignRepairTicketCorrection {
 export interface IGmCampaignFundsTransactionCorrection {
   readonly family: 'funds-transaction';
   readonly transactionId: string;
+  /** Signed: added to the balance as it is, so only a type that adds may go with it. */
   readonly amountCents: number;
   readonly description: string;
-  readonly transactionType?: TransactionType;
+  readonly transactionType?:
+    | TransactionType.Income
+    | TransactionType.Miscellaneous;
   readonly date?: string;
 }
 
@@ -81,19 +77,34 @@ export interface IGmCampaignBaseUnitStateCorrection {
   readonly removeConfiguration?: boolean;
 }
 
+/**
+ * New values for a unit's condition between battles, by location or ammunition
+ * bin; what is left out stays. It is never stored: its effects are a
+ * 'base-unit-state' and the 'repair-ticket' ones that follow from it.
+ */
+export interface IGmCampaignUnitConditionCorrection {
+  readonly family: 'unit-condition';
+  readonly unitId: string;
+  readonly armor?: Readonly<Record<string, number>>;
+  readonly structure?: Readonly<Record<string, number>>;
+  readonly ammo?: Readonly<Record<string, number>>;
+  /** Makes a unit that cannot fight ready for battle. */
+  readonly setReady?: boolean;
+}
+
 export type GmCampaignInterventionCorrection =
   | IGmCampaignSalvageAllocationCorrection
   | IGmCampaignRepairTicketCorrection
   | IGmCampaignFundsTransactionCorrection
   | IGmCampaignInventoryLotCorrection
-  | IGmCampaignBaseUnitStateCorrection;
+  | IGmCampaignBaseUnitStateCorrection
+  | IGmCampaignUnitConditionCorrection;
 
 export interface IGmCampaignInterventionCommandPayload {
   readonly correction: GmCampaignInterventionCorrection;
   readonly privateMetadata: IGmPrivateMetadata;
   readonly publicSummary?: string;
   readonly visibleToPlayerIds?: readonly string[];
-  readonly conflicts?: readonly IGmCampaignInterventionConflictInput[];
 }
 
 export interface IGmCampaignProjectedTransaction {

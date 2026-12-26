@@ -38,6 +38,14 @@ export function weaponStatusToPlanningWeapon(status: IWeaponStatus): IWeapon {
     shortRange: status.ranges.short,
     mediumRange: status.ranges.medium,
     longRange: status.ranges.long,
+    ...(status.inFlight
+      ? {
+          extremeRange: status.ranges.extreme,
+          inFlight: true,
+          attackValues: status.attackValues,
+        }
+      : {}),
+    ...(status.underWater ? { underWater: status.underWater } : {}),
     damage: parseWeaponDamage(status),
     heat: status.heat,
     minRange: status.ranges.minimum ?? 0,

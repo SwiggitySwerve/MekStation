@@ -1,22 +1,52 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ISalvagePool } from '@/types/campaign/Salvage';
 import type {
   IGmCampaignInterventionCommandPayload,
+  IGmCampaignUnitConditionCorrection,
   IInterventionLedgerCommand,
 } from '@/types/interventions';
 
-import {
-  REPAIR_KIND_LABEL,
-  repairWorkLabel,
-  unitLocationDisplayLabel,
-} from '@/components/campaign/campaignStatusLabels';
+import { repairTicketLabel } from '@/lib/campaign/repair/repairLabels';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
+import {
+  type IUnitConditionValue,
+  unitConditionValues,
+} from '@/lib/campaign/repair/unitConditionCorrection';
+import { salvagePool } from '@/lib/campaign/salvage/storedSalvage';
 
 /** Corrections that act on one campaign record the GM picks. */
-export type GmRecordFixType = 'repair' | 'salvage' | 'unit-reload';
+export type GmRecordFixType = 'repair' | 'salvage' | 'unit-condition';
 
 export interface IGmFixTarget {
   readonly id: string;
+  /** The record's name, as the campaign log then says it. */
   readonly label: string;
+  /** What the list of choices adds to the name. */
+  readonly note?: string;
+  /** A unit's values with their limits, and whether it can fight. */
+  readonly condition?: {
+    readonly values: readonly IUnitConditionValue[];
+    readonly ready: boolean;
+  };
+}
+
+/** The new values the GM gave a unit. */
+export type GmUnitCondition = Omit<
+  IGmCampaignUnitConditionCorrection,
+  'family' | 'unitId'
+>;
+
+/** A battle by its contract and by what lies on its field. */
+function battleLabel(campaign: ICampaign, pool: ISalvagePool): string {
+  const contract = pool.contractId && campaign.missions.get(pool.contractId);
+  const finds = Array.from(
+    new Set(pool.candidates.map(({ designation }) => designation)),
+  );
+  const shown = finds.slice(0, 2).join(', ');
+  const more = finds.length > 2 ? ` and ${finds.length - 2} more` : '';
+  return [contract ? contract.name : 'Battle', shown + more]
+    .filter(Boolean)
+    .join(' - ');
 }
 
 /** The records each fix can act on: open repairs, unhandled salvage, units. */
@@ -31,26 +61,26 @@ export function gmFixTargets(
       .filter(isActiveRepairTicket)
       .map((ticket) => ({
         id: ticket.ticketId,
-        label: [
-          unitName(ticket.unitId),
-          repairWorkLabel(ticket, (kind) => REPAIR_KIND_LABEL[kind]),
-          ticket.location
-            ? unitLocationDisplayLabel(ticket.location)
-            : ticket.componentName,
-        ]
-          .filter(Boolean)
-          .join(' - '),
+        label: `${unitName(ticket.unitId)} - ${repairTicketLabel(ticket)}`,
       })),
     salvage: Object.entries(campaign.salvageAllocations ?? {})
       .filter(([, allocation]) => !allocation.processed)
-      .map(([matchId, { pool }]) => ({
+      .map(([matchId, allocation]) => ({
         id: matchId,
-        label: `Battle ${matchId} (${pool.candidates.length} ${pool.candidates.length === 1 ? 'item' : 'items'})`,
+        label: battleLabel(campaign, salvagePool(allocation)),
       })),
-    'unit-reload': Object.values(campaign.unitCombatStates ?? {}).map(
+    'unit-condition': Object.values(campaign.unitCombatStates ?? {}).map(
       (state) => ({
         id: state.unitId,
-        label: `${unitName(state.unitId)} (${state.combatReady ? 'Ready' : 'Not Ready'})`,
+        label: unitName(state.unitId),
+        note: state.combatReady ? 'Ready' : 'Not Ready',
+        condition: {
+          values: unitConditionValues(
+            state,
+            campaign.unitMaxStates?.[state.unitId],
+          ),
+          ready: state.combatReady,
+        },
       }),
     ),
   };
@@ -58,18 +88,19 @@ export function gmFixTargets(
 
 export const REPAIR_COMPLETION_ID = 'gm-ledger-repair-completion';
 export const SALVAGE_PROCESSED_ID = 'gm-ledger-salvage-processed';
-export const UNIT_RELOAD_RECONCILIATION_ID =
-  'gm-ledger-unit-reload-reconciliation';
+export const UNIT_CONDITION_ID = 'gm-ledger-unit-condition';
 
 export function buildRepairCompletionCommand({
   actorId,
   campaign,
   ticketId,
+  label,
   reason,
 }: {
   readonly actorId: string;
   readonly campaign: ICampaign;
   readonly ticketId: string;
+  readonly label: string;
   readonly reason: string;
 }): IInterventionLedgerCommand<IGmCampaignInterventionCommandPayload> {
   return {
@@ -90,7 +121,7 @@ export function buildRepairCompletionCommand({
         },
       },
       privateMetadata: { reason },
-      publicSummary: `Repair ticket ${ticketId} corrected by the GM.`,
+      publicSummary: `Repair of ${label} completed by the GM.`,
     },
   };
 }
@@ -99,11 +130,13 @@ export function buildSalvageProcessedCommand({
   actorId,
   campaign,
   matchId,
+  label,
   reason,
 }: {
   readonly actorId: string;
   readonly campaign: ICampaign;
   readonly matchId: string;
+  readonly label: string;
   readonly reason: string;
 }): IInterventionLedgerCommand<IGmCampaignInterventionCommandPayload> {
   return {
@@ -123,44 +156,36 @@ export function buildSalvageProcessedCommand({
         },
       },
       privateMetadata: { reason },
-      publicSummary: `Salvage allocation ${matchId} corrected by the GM.`,
+      publicSummary: `Salvage allocation ${label} corrected by the GM.`,
     },
   };
 }
 
-export function buildUnitReloadReconciliationCommand({
+export function buildUnitConditionCommand({
   actorId,
   campaign,
   unitId,
+  condition,
   reason,
-  now,
 }: {
   readonly actorId: string;
   readonly campaign: ICampaign;
   readonly unitId: string;
+  readonly condition: GmUnitCondition;
   readonly reason: string;
-  readonly now: () => string;
 }): IInterventionLedgerCommand<IGmCampaignInterventionCommandPayload> {
   return {
     domain: 'post-combat',
-    kind: 'reload',
+    kind: 'fix',
     actorId,
     targetRefs: [
       `campaign:${campaign.id}:unit:${unitId}`,
       `campaign:${campaign.id}:unitCombatStates:${unitId}`,
-      `campaign:${campaign.id}:unitConfigurations:${unitId}`,
+      `campaign:${campaign.id}:repairQueue`,
     ],
     payload: {
-      correction: {
-        family: 'base-unit-state',
-        unitId,
-        combatStatePatch: {
-          combatReady: true,
-          lastUpdated: now(),
-        },
-      },
+      correction: { family: 'unit-condition', unitId, ...condition },
       privateMetadata: { reason },
-      publicSummary: `Unit ${unitId} reload reconciliation recorded by the GM.`,
     },
   };
 }

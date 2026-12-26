@@ -1,12 +1,14 @@
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IUnitGameState } from '@/types/gameplay';
 import type { IWeaponFirepower } from '@/types/gameplay/GameSessionUnitTypes';
+import type { AerospaceArc } from '@/types/unit/AerospaceArcTypes';
 
 import { CockpitType } from '@/types/construction/CockpitType';
 import {
   SuperHeavyVehicleLocation,
   VehicleLocation,
 } from '@/types/construction/UnitLocation';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 /**
  * Whether a unit is crippled. The Cripple victory condition and Forced
  * Withdrawal both read this one rule.
@@ -57,6 +59,19 @@ function hasInternalDamage(unit: IUnitGameState, location: string): boolean {
   );
 }
 
+/**
+ * A raised shield, a chain whip grip and a charging capacitor all end: the
+ * weapons are not lost.
+ */
+function withoutPassingBlocks(unit: IUnitGameState): IUnitGameState {
+  return {
+    ...unit,
+    shieldModes: undefined,
+    isChainWhipGrappled: undefined,
+    ppcCapacitors: undefined,
+  };
+}
+
 const VIABLE_DAMAGE = 5;
 const VIABLE_LONG_RANGE = 6;
 
@@ -77,11 +92,13 @@ function countedDamage(weapon: IWeapon): number {
 
 /**
  * The facts a battle's opening records for this rule. `ammo` lists the weapons
- * that draw on ammunition (`ammoFromWeapons`).
+ * that draw on ammunition (`ammoFromWeapons`); `arcOf`, given for an aircraft,
+ * also records each gun's name and arc.
  */
 export function weaponFirepowerFromWeapons(
   weapons: readonly IWeapon[],
   ammo: Readonly<Record<string, number>>,
+  arcOf?: (weapon: IWeapon) => AerospaceArc,
 ): Readonly<Record<string, IWeaponFirepower>> | undefined {
   if (weapons.length === 0) return undefined;
   return Object.fromEntries(
@@ -93,6 +110,7 @@ export function weaponFirepowerFromWeapons(
         ...(ammo[weapon.id] !== undefined && {
           ammoType: weapon.ammoWeaponType ?? weapon.name,
         }),
+        ...(arcOf && { name: weapon.name, arc: arcOf(weapon) }),
       },
     ]),
   );
@@ -114,17 +132,16 @@ function weaponStatus(
     id,
     location: unit.weaponLocationById?.[id],
   }));
+  const bins = usableAmmo(unit) ?? {};
+  const asFought = withoutPassingBlocks(unit);
   return roster.map((weapon) => {
     const facts = entryAt(firepower, weapon.id);
-    const bins = unit.ammoState ?? {};
     // No bin at all is a gap in the unit's data (some mortars, fluid guns and
     // infantry missiles), not spent ammunition.
     const spent =
       facts.ammoType !== undefined &&
       hasBinFor(bins, [facts.ammoType], weapon.id) &&
       getTotalAmmo(bins, facts.ammoType, weapon.id) === 0;
-    // A shield that is up can be lowered again: its weapons are not lost.
-    const asFought = { ...unit, shieldModes: undefined };
     return {
       ...facts,
       works:
@@ -138,15 +155,14 @@ function hasLostEveryWeapon(unit: IUnitGameState): boolean {
   const weapons = Object.entries(unit.weaponLocationById ?? {}).map(
     ([id, location]) => ({ id, location }),
   );
+  const asFought = withoutPassingBlocks(unit);
   return (
     weapons.length > 0 &&
     weapons.every(
       (weapon) =>
-        !getLiveWeaponLegality(
-          weapon,
-          { ...unit, shieldModes: undefined },
-          { roster: weapons },
-        ).legal,
+        !getLiveWeaponLegality(weapon, asFought, {
+          roster: weapons,
+        }).legal,
     )
   );
 }
@@ -249,7 +265,23 @@ function isSquadCrippled({
   return troopers.filter(({ alive }) => alive).length < squadSize * 0.5;
 }
 
+/**
+ * The answer for each unit state already judged. A battle asks about the same
+ * state many times over; a unit state is never changed in place, so a changed
+ * unit is a new object and is judged again.
+ */
+const judged = new WeakMap<IUnitGameState, boolean>();
+
 export function isUnitCrippled(unit: IUnitGameState): boolean {
+  let crippled = judged.get(unit);
+  if (crippled === undefined) {
+    crippled = judgeCrippled(unit);
+    judged.set(unit, crippled);
+  }
+  return crippled;
+}
+
+function judgeCrippled(unit: IUnitGameState): boolean {
   const combat = unit.combatState;
   switch (combat?.kind) {
     case 'vehicle':
@@ -269,4 +301,19 @@ export function isUnitCrippled(unit: IUnitGameState): boolean {
     default:
       return isMechCrippled(unit);
   }
+}
+
+/**
+ * What a new turn notes of a unit that ended the last one crippled. The
+ * computer reads it to judge who fired while crippled (`engine/aiHonor.ts`).
+ */
+export function crippledLastTurn(
+  unit: IUnitGameState,
+  lastTurn: number,
+): Pick<IUnitGameState, 'crippledInTurn'> {
+  return unit.crippledInTurn === undefined &&
+    !unit.destroyed &&
+    isUnitCrippled(unit)
+    ? { crippledInTurn: lastTurn }
+    : {};
 }

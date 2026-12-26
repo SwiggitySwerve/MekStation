@@ -26,9 +26,8 @@ export function buildGmReferralCommands(): readonly ITacticalCommand[] {
     GmSetInitiativeCommand,
     GmSetLifecycleCommand,
     GmCorrectAttackCommand,
+    GmRestoreEquipmentCommand,
     GmSetObjectiveCommand,
-    GmReloadUnitCommand,
-    GmGrantResourceCommand,
   ];
 }
 
@@ -68,7 +67,7 @@ const GmSetDamageCommand: ITacticalCommand = {
 const GmSetHeatAmmoCommand: ITacticalCommand = {
   id: 'gm.set-heat-ammo',
   category: 'gm',
-  label: 'Set Heat (GM)',
+  label: 'Set Heat and Ammo (GM)',
   phaseConstraints: ALL_GAME_PHASES,
   requiresConfirmation: true,
   undoable: true,
@@ -105,8 +104,19 @@ const GmCorrectAttackCommand: ITacticalCommand = {
   phaseConstraints: ALL_GAME_PHASES,
   requiresConfirmation: true,
   undoable: true,
-  availability: activeUnitAvailability,
+  availability: alwaysAvailable,
   commit: commitGmPreviewIntent('gm.correct-attack'),
+};
+
+const GmRestoreEquipmentCommand: ITacticalCommand = {
+  id: 'gm.restore-equipment',
+  category: 'gm',
+  label: 'Take Back Critical Hit (GM)',
+  phaseConstraints: ALL_GAME_PHASES,
+  requiresConfirmation: true,
+  undoable: true,
+  availability: alwaysAvailable,
+  commit: commitGmPreviewIntent('gm.restore-equipment'),
 };
 
 const GmSetObjectiveCommand: ITacticalCommand = {
@@ -120,42 +130,11 @@ const GmSetObjectiveCommand: ITacticalCommand = {
   commit: commitGmPreviewIntent('gm.set-objective'),
 };
 
-const GmReloadUnitCommand: ITacticalCommand = {
-  id: 'gm.reload-unit',
-  category: 'gm',
-  label: 'Reload Unit (GM)',
-  phaseConstraints: ALL_GAME_PHASES,
-  requiresConfirmation: true,
-  undoable: true,
-  availability: selectedOrActiveUnitAvailability,
-  commit: commitGmPreviewIntent('gm.reload-unit'),
-};
-
-const GmGrantResourceCommand: ITacticalCommand = {
-  id: 'gm.grant-resource',
-  category: 'gm',
-  label: 'Grant Resource (GM)',
-  phaseConstraints: ALL_GAME_PHASES,
-  requiresConfirmation: false,
-  undoable: true,
-  availability: alwaysAvailable,
-  commit: commitGmPreviewIntent('gm.grant-resource'),
-};
-
 function selectedOrActiveUnitAvailability(
   ctx: Parameters<ITacticalCommand['availability']>[0],
 ): CommandAvailability {
   if (!ctx.selectedUnitId && !ctx.activeUnitId) {
     return { available: false, reason: 'Select a unit first.' };
-  }
-  return { available: true };
-}
-
-function activeUnitAvailability(
-  ctx: Parameters<ITacticalCommand['availability']>[0],
-): CommandAvailability {
-  if (!ctx.activeUnitId) {
-    return { available: false, reason: 'No unit is active.' };
   }
   return { available: true };
 }

@@ -97,17 +97,8 @@ const PHYSICAL_WEAPON_BV_RULES: Record<
   'vibroblade-small': () => 12,
 };
 
-function normalizePhysicalWeaponSlot(slotLower: string): string {
-  return slotLower.replace(/\s*\(omnipod\)/gi, '').trim();
-}
-
 function classifyVibroblade(slot: string): PhysicalWeaponType | null {
-  if (
-    !slot.includes('vibroblade') &&
-    slot !== 'islargevibroblade' &&
-    slot !== 'ismediumvibroblade' &&
-    slot !== 'issmallvibroblade'
-  ) {
+  if (!slot.includes('vibroblade')) {
     return null;
   }
 
@@ -119,7 +110,7 @@ function classifyVibroblade(slot: string): PhysicalWeaponType | null {
 export function classifyPhysicalWeapon(
   slotLower: string,
 ): PhysicalWeaponType | null {
-  const slot = normalizePhysicalWeaponSlot(slotLower);
+  const slot = slotLower.replace(/\s*\(omnipod\)/gi, '').trim();
   const exactMatch = EXACT_PHYSICAL_WEAPON_ALIASES.get(slot);
   if (exactMatch) return exactMatch;
   if (slot.startsWith('retractable blade')) return 'retractable-blade';

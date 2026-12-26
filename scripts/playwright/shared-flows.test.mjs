@@ -7,7 +7,6 @@ import { fileURLToPath } from 'node:url';
 
 import {
   CI_SUITES,
-  NIGHTLY_GREP_INVERT,
   PR_TASK_TIMEOUT_MS,
   prCensusArgs,
   prTaskArgs,
@@ -573,14 +572,6 @@ test('unmapped, test-only and docs-only changes select nothing', () => {
     });
 });
 
-test('an edited PR-tier spec selects itself, not its whole flow', () => {
-  assert.deepEqual(flowSpecsForChanges(map, ['e2e/customizer.spec.ts']), {
-    flows: [],
-    specs: ['e2e/customizer.spec.ts'],
-    dropped: [],
-  });
-});
-
 test('a change hitting every flow, nightly tier included, selects no nightly-only spec', () => {
   assert.ok(nightlyOnly.includes('e2e/campaign-unload-adoption.spec.ts'));
   assert.ok(
@@ -731,19 +722,25 @@ test('every PR-selectable spec has a recorded file weight that fits one PR task'
   }
 });
 
-test('a PR-selected spec with journal-armed rows runs without them', () => {
-  // Only Nightly's armed step sets the combat-journal fixture arm; unarmed,
-  // these rows time out (nightly-validation.yml).
-  const tags = NIGHTLY_GREP_INVERT.split('|');
-  const armed = [...prSelectable].filter((spec) => {
-    const text = fs.readFileSync(path.join(root, spec), 'utf8');
-    return tags.some((tag) => new RegExp(`test\\([^\\n]*${tag}\\b`).test(text));
-  });
-  assert.deepEqual(armed, ['e2e/gm-two-player-privacy.pack.spec.ts']);
-  const suites = suitesForDataSpecs(armed);
-  const invert = (args) =>
-    args[args.indexOf('--grep-invert') + 1] === NIGHTLY_GREP_INVERT;
-  assert.ok(invert(prCensusArgs(suites)), 'census');
-  for (const suite of suites)
-    assert.ok(invert(prTaskArgs(suite, 'list.txt')), suite.name);
+test('a PR-selected privacy pack runs every row, E2E-19 and E2E-25 included', () => {
+  const spec = 'e2e/gm-two-player-privacy.pack.spec.ts';
+  assert.ok(prSelectable.has(spec), 'selectable');
+  const text = fs.readFileSync(path.join(root, spec), 'utf8');
+  for (const tag of ['@E2E-19', '@E2E-25'])
+    assert.match(text, new RegExp(`test\\([^\\n]*${tag}\\b`));
+  const suites = suitesForDataSpecs([spec]);
+  const runsSpec = suites.filter(({ files }) =>
+    files.includes(spec.slice('e2e/'.length)),
+  );
+  assert.ok(runsSpec.length > 0, 'planned');
+  for (const args of [
+    prCensusArgs(suites),
+    ...runsSpec.map((suite) => prTaskArgs(suite, 'list.txt')),
+  ]) {
+    assert.ok(args.includes(spec));
+    assert.deepEqual(
+      args.filter((arg) => arg.startsWith('--grep')),
+      [],
+    );
+  }
 });

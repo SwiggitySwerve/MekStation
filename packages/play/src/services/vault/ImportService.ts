@@ -1,7 +1,7 @@
 /**
  * Import Service
  *
- * Handles importing bundles, conflict detection, and ID remapping.
+ * Handles importing bundles and conflict detection.
  */
 
 import type {
@@ -22,9 +22,7 @@ import {
   validateBundleMetadata,
 } from './BundleService';
 
-// =============================================================================
 // Import Processing
-// =============================================================================
 
 /**
  * Import a bundle from a string
@@ -68,8 +66,7 @@ export async function importBundle<T>(
   // Parse and verify
   const parsed = await parseAndVerifyBundle<T>(bundle);
 
-  // Check signature if required
-  if (options.verifySignature !== false && !parsed.signatureValid) {
+  if (!parsed.signatureValid) {
     return {
       success: false,
       error: { message: 'Bundle signature verification failed' },
@@ -172,9 +169,7 @@ export async function importBundle<T>(
   };
 }
 
-// =============================================================================
 // Conflict Detection
-// =============================================================================
 
 /**
  * Detect conflicts between bundle items and existing data
@@ -241,31 +236,7 @@ function getItemName(item: unknown): string {
   return 'Unknown';
 }
 
-// =============================================================================
-// ID Remapping
-// =============================================================================
-
-/**
- * Generate a new unique ID for an imported item
- */
-export function generateImportId(): string {
-  return `import-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-}
-
-/**
- * Remap IDs in an item, preserving references
- */
-export function remapItemIds<T extends { id: string }>(
-  item: T,
-  idMap: Map<string, string>,
-): T {
-  const newId = idMap.get(item.id) || generateImportId();
-  return { ...item, id: newId };
-}
-
-// =============================================================================
 // File Import Helpers
-// =============================================================================
 
 /**
  * Read a bundle from a File object

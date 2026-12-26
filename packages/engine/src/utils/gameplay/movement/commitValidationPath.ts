@@ -9,26 +9,28 @@ import type { IMovementInvalidPayload } from '@/types/gameplay/GameSessionMoveme
 
 import { MovementType } from '@/types/gameplay';
 
-import type { ILateralShiftUnitContext } from './costContext';
+import type {
+  ILateralShiftUnitContext,
+  IMovementCostContext,
+} from './costContext';
 import type { IGroundTurnRules } from './groundTurnRules';
 
 import { hexDistance, hexEquals } from '../hexMath';
 import { backwardCapability } from './backwardMove';
 import {
   getMovementStepCostBreakdown,
-  getPavementRoadBonusMP,
   movementCostContextForCapability,
   movementCostContextForStep,
 } from './calculations';
 import { calculateGroundPathTurningMpCost } from './eventPath';
-import { lateralShiftMpSurcharge } from './eventPathDecomposition';
+import { resolveSingleForwardLateralShiftSurcharge } from './lateralShift';
 import { movementModeForPath } from './mode';
 import {
   canEndMovementAt,
   canPassMovementHex,
   leavesMovementOrigin,
 } from './movementAccess';
-import { hexHasPavementRoadBonusSurface } from './pathfinding';
+import { hexHasPavementRoadBonusSurface, roadBonusOn } from './roadBonus';
 
 export type ISuppliedMovementPathValidation =
   | ISuppliedMovementPathAccepted
@@ -64,6 +66,7 @@ export function directTerrainBlockedStep(input: {
   readonly pilotAbilities?: readonly string[];
   readonly animalMimicGait?: boolean;
   readonly environmentalSpecialty?: string;
+  readonly vehicleTerrain?: IMovementCostContext['vehicleTerrain'];
 }): { readonly blockedReason: string; readonly mpCost: number } | null {
   if (input.movementType === MovementType.Jump) return null;
   if (hexDistance(input.from, input.to) !== 1) return null;
@@ -81,6 +84,7 @@ export function directTerrainBlockedStep(input: {
       pilotAbilities: input.pilotAbilities,
       animalMimicGait: input.animalMimicGait,
       environmentalSpecialty: input.environmentalSpecialty,
+      vehicleTerrain: input.vehicleTerrain,
     },
   );
   const step = getMovementStepCostBreakdown(
@@ -122,6 +126,7 @@ export function validateSuppliedMovementPath(input: {
   readonly pilotAbilities?: readonly string[];
   readonly animalMimicGait?: boolean;
   readonly environmentalSpecialty?: string;
+  readonly vehicleTerrain?: IMovementCostContext['vehicleTerrain'];
   /** Explicit typed unit/chassis facts for lateral shift legality. */
   readonly lateralShiftUnit?: ILateralShiftUnitContext;
   /** Path indexes entered backwards in a mixed move (`mixedMove.ts`). */
@@ -180,6 +185,7 @@ export function validateSuppliedMovementPath(input: {
     pilotAbilities: input.pilotAbilities,
     animalMimicGait: input.animalMimicGait,
     environmentalSpecialty: input.environmentalSpecialty,
+    vehicleTerrain: input.vehicleTerrain,
     lateralShiftUnit: input.lateralShiftUnit,
   };
   const costContext = movementCostContextForCapability(
@@ -193,7 +199,12 @@ export function validateSuppliedMovementPath(input: {
     backwardCapability(input.capability, input.optionalRules),
     costFacts,
   );
-  const pavementRoadBonusMP = getPavementRoadBonusMP(movementMode, costContext);
+  const pavementRoadBonusMP = roadBonusOn(
+    input.grid,
+    [first],
+    movementMode,
+    costContext,
+  );
   let isPavementRoadBonusPath = pavementRoadBonusMP > 0;
   let totalCost = input.standingCost;
   if (totalCost > input.maxCost) {
@@ -231,7 +242,7 @@ export function validateSuppliedMovementPath(input: {
 
     if (
       isPavementRoadBonusPath &&
-      !hexHasPavementRoadBonusSurface(input.grid, current, movementMode)
+      !hexHasPavementRoadBonusSurface(input.grid, current)
     ) {
       isPavementRoadBonusPath = false;
     }
@@ -277,7 +288,7 @@ export function validateSuppliedMovementPath(input: {
 
   const lateralSurcharge = backwardHexes.size
     ? null
-    : lateralShiftMpSurcharge({
+    : resolveSingleForwardLateralShiftSurcharge({
         from: input.from,
         to: input.to,
         fromFacing: input.fromFacing,

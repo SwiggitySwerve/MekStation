@@ -29,14 +29,7 @@ export enum AvailabilityRating {
 /**
  * Target Numbers for regular parts by availability rating
  *
- * Based on MekHQ Procurement.java:
- * - A: 3 (common)
- * - B: 4
- * - C: 6
- * - D: 8 (standard)
- * - E: 10
- * - F: 11
- * - X: 13 (extremely rare)
+ * Based on MekHQ Procurement.java.
  */
 export const REGULAR_PART_TN: Record<AvailabilityRating, number> = {
   [AvailabilityRating.A]: 3,
@@ -52,14 +45,7 @@ export const REGULAR_PART_TN: Record<AvailabilityRating, number> = {
  * Target Numbers for consumable parts (ammo, etc.) by availability rating
  *
  * Consumables are easier to acquire than regular parts.
- * Based on MekHQ Procurement.java:
- * - A: 2 (common)
- * - B: 3
- * - C: 4
- * - D: 6 (standard)
- * - E: 8
- * - F: 10
- * - X: 13 (extremely rare, same as regular)
+ * Based on MekHQ Procurement.java.
  */
 export const CONSUMABLE_TN: Record<AvailabilityRating, number> = {
   [AvailabilityRating.A]: 2,
@@ -103,11 +89,54 @@ export interface IAcquisitionRequest {
   /** Availability rating (A-X) */
   readonly availability: AvailabilityRating;
 
+  /**
+   * The part whose technology counts where `partId` does not say which it is:
+   * the armor, structure, gyro or cockpit of the unit that needs it. Absent on
+   * any other order and in older ones.
+   */
+  readonly ratedAs?: string;
+
+  /**
+   * How many one roll to find it gets, when it is sold in lots. Absent when the
+   * part itself says so.
+   */
+  readonly unitsPerRoll?: number;
+
   /** Whether this is a consumable (ammo, etc.) vs regular part */
   readonly isConsumable: boolean;
 
   /** C-bills paid when it was ordered. Absent on orders that were free. */
   readonly price?: number;
+
+  /**
+   * Tons of the unit an actuator was ordered for. Absent on other parts and in
+   * older orders.
+   */
+  readonly unitTonnage?: number;
+
+  /** The refit that ordered it and takes it when it arrives. */
+  readonly refitOrderId?: string;
+
+  /**
+   * That refit did not order it: it was on its way to stores, paid for by an
+   * order of its own, and goes there after all when the refit is cancelled.
+   */
+  readonly takenOver?: true;
+
+  /**
+   * Each unit is rolled for. Absent on an order of an older save, where one
+   * roll decides the whole order.
+   */
+  readonly rollPerItem?: boolean;
+
+  /**
+   * The campaign barred the part as extinct when this was ordered. Any other
+   * order is looked for even if the part is barred later: it was paid for.
+   */
+  readonly barredWhenOrdered?: true;
+
+  /** The order these units were found for, when they left it on their own. */
+  readonly splitFrom?: string;
 
   /** Current status in acquisition lifecycle */
   readonly status: AcquisitionStatus;
@@ -146,9 +175,6 @@ export interface IAcquisitionResult {
 
   /** Margin of success/failure (roll - TN, negative if failed) */
   readonly margin: number;
-
-  /** Days until delivery (0 if failed) */
-  readonly transitDays: number;
 
   /** Applied modifiers (planetary, clan parts, reputation, etc.) */
   readonly modifiers: readonly { name: string; value: number }[];

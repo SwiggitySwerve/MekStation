@@ -14,7 +14,7 @@ import { Money } from '@/types/campaign/Money';
  * Despite the historical `Guest` in the name this is role-agnostic and
  * is the ONE projection every viewer uses — including the GM/host's own
  * browser surface, which holds the all-scopes grant and is therefore
- * just another consumer of the stream it publishes (design D9: "same
+ * just another consumer of the stream it publishes ("same
  * mechanism, no special path"). The one thing only the host's copy keeps is
  * the work still owed for a day the ledger moved over: the host's browser
  * runs the day, a guest's never does.
@@ -99,7 +99,7 @@ function withoutConsumedOffers(
  * Both live surfaces — the guest's mirror and the GM/host's own fold —
  * call this rather than repeating the guard-then-project dance, so the
  * two roles cannot drift apart in WHEN they project any more than they
- * can in HOW (design D9).
+ * can in HOW.
  */
 export function projectAuthoritativeStateOntoCampaign(
   current: ICampaign | null | undefined,

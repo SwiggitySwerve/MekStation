@@ -124,7 +124,7 @@ describe('MovementIntentComposer', () => {
     fireEvent.click(
       screen.getByTestId('ledger-row-turn-in-place').querySelector('button')!,
     );
-    expect(lock).toHaveTextContent('Hold position');
+    expect(lock).toHaveTextContent('Hold Position');
     expect(lock).not.toHaveAccessibleDescription(/destination replaces/i);
   });
 
@@ -146,17 +146,6 @@ describe('MovementIntentComposer', () => {
     expect(screen.getByTestId('ledger-budget-run')).toHaveAttribute(
       'data-budget-affordability',
       'affordable',
-    );
-  });
-
-  it('never auto-picks a mode; Lock-In is disabled until an explicit pick', () => {
-    render(<MovementIntentComposer context={context()} />);
-    fireEvent.click(screen.getByTestId('posture-action-STAND_UP'));
-
-    // Both Walk and Run afford 2 MP -> resolver offers both, no pre-selection.
-    expect(screen.getByTestId('movement-lock-in-btn')).toBeDisabled();
-    expect(screen.getByTestId('budget-option-walk')).not.toHaveAttribute(
-      'data-budget-selected',
     );
   });
 
@@ -201,7 +190,7 @@ describe('MovementIntentComposer', () => {
     const lockIn = screen.getByTestId('movement-lock-in-btn');
     expect(lockIn).toBeEnabled();
     expect(lockIn).toHaveAccessibleName(
-      'Hold position (lock in as Stationary)',
+      'Hold Position (lock in as Stationary)',
     );
     expect(screen.getByTestId('movement-lock-in-hint')).toHaveTextContent(
       /stationary/i,

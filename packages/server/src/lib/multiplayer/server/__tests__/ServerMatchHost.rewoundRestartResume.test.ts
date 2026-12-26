@@ -13,6 +13,7 @@
  * unexplained.
  */
 
+import Database from 'better-sqlite3';
 import { readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -50,8 +51,10 @@ import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 
 import { CryptoDiceRoller } from '../CryptoDiceRoller';
 import { DurableMatchStore } from '../DurableMatchStore';
+import { readActivatedRewindPath } from '../history/activatedRewindPath';
 import { commitGmCombatRewind } from '../history/GmCombatRewindCommit';
 import { matchStreamRef } from '../history/GmCombatRewindPreview';
+import { splitsAnOrder } from '../history/gmRewindPoints';
 import { recoverActiveMatches } from '../MatchRecovery';
 import { proveRewoundEffectiveGeneration } from '../matchRewoundRollbackGeneration';
 import {
@@ -62,8 +65,14 @@ import {
   selectRecoveredMatchRollbackReader,
   ServerMatchHost,
 } from '../ServerMatchHost';
-import { readActivatedRewindPath } from '../ServerMatchHostRewindRebuild';
 import { createHostedTurnDriver } from './hostedRecoveryTurn.test-helpers';
+
+jest.mock('../history/gmRewindPoints', () => {
+  const actual = jest.requireActual<typeof import('../history/gmRewindPoints')>(
+    '../history/gmRewindPoints',
+  );
+  return { ...actual, splitsAnOrder: jest.fn(actual.splitsAnOrder) };
+});
 
 const MATCH_ID = 'phase5-rewound-restart';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -552,6 +561,45 @@ describe('a committed, applied hosted rewind after a cold restart', () => {
     expectServerRolls(resumed);
   }, 120000);
 
+  // Going back to an older build: one that opens this match file knows its
+  // version and the newest migration (an older one refuses both files, see
+  // `assertMatchDatabaseNotNewer` and `newerDatabaseError`), but opens new
+  // battles without a journal. The stored head decides, not that switch.
+  it('keeps the corrected history on a build that opens new battles without a journal', async () => {
+    const baseline = await uninterrupted();
+    await resetWorld();
+    const rewound = await rewoundLiveHost();
+    const superseded = () => {
+      const db = new Database(path.join(dir, 'matches.db'), { readonly: true });
+      const row = db
+        .prepare('SELECT COUNT(*) AS n FROM mp_match_events_superseded')
+        .get();
+      db.close();
+      return row;
+    };
+    const setAside = superseded();
+    expect(setAside).not.toEqual({ n: 0 });
+
+    _setCombatJournalAuthorityModeForTests('off');
+    const older = await coldRestart();
+    expect(older.isJournalAuthorityEnabled()).toBe(true);
+    dice.draws = rewound.drawsAtTarget;
+    const played = await nextAction(older);
+    expect(played.allEvents).toEqual(baseline.next.allEvents);
+
+    // Back on this build: the order given meanwhile stands on the same branch.
+    _setCombatJournalAuthorityModeForTests('enabled');
+    const newer = await coldRestart();
+    expect(unstamped(newer.getSessionForTests().events)).toEqual(
+      played.allEvents,
+    );
+    expect(await selectionOf(newer)).toMatchObject({
+      kind: 'journal-compatible',
+      head: { branchId: rewound.branchId, effectiveGeneration: 2 },
+    });
+    expect(superseded()).toEqual(setAside);
+  }, 120000);
+
   it('resumes a rewound match played on its branch, restarted, as uninterrupted play', async () => {
     const baseline = await uninterrupted();
     await resetWorld();
@@ -575,6 +623,9 @@ describe('a committed, applied hosted rewind after a cold restart', () => {
   }, 120000);
 
   it('keeps a cut inside a command batch blocked: no post-state digest names that head', async () => {
+    // The commit now refuses a target inside a command. The order check
+    // answers no once here, to store the rows such a rewind leaves behind.
+    jest.mocked(splitsAnOrder).mockReturnValueOnce(false);
     const rewound = await rewoundLiveHost(async (_host, receipt) => {
       // Version 4 movement passes and closes one event per command; the
       // order choice records the order and opens movement in one batch,
@@ -994,7 +1045,6 @@ describe('a committed, applied hosted rewind after a cold restart', () => {
       expect(await selectionOf(restarted)).toEqual({
         kind: 'blocked',
         reason: 'unsupported-effective-generation',
-        preserved: expect.anything(),
       });
       expect(restarted.isJournalAuthorityEnabled()).toBe(false);
       await expectRefused(restarted);

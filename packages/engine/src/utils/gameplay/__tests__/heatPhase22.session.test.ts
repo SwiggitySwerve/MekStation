@@ -15,6 +15,7 @@ import {
   type IGameUnit,
 } from '@/types/gameplay';
 
+import { buildDefaultCriticalSlotManifest } from '../criticalHitResolution';
 import { type DiceRoller } from '../diceTypes';
 import { createPilotHitEvent } from '../gameEvents';
 import {
@@ -141,13 +142,34 @@ describe('Phase 2.2 session heat: inactive crew', () => {
       0,
     );
   });
+});
 
-  it('a conscious pilot failing at heat 18 still queues the PSR (control)', () => {
-    const before = withHeat(heatPhaseSession(subject()), 18);
-    const after = resolveHeatPhase(before, rolls([5]));
-    expect(unitEvents(before, after, GameEventType.PSRTriggered)).toHaveLength(
-      1,
-    );
+describe('Phase 2.2 session heat: MaxTech critical damage', () => {
+  // HeatResolver.java:937-960: the hit goes to the unit's own equipment.
+  it('can hit the weapon the unit carries, and nothing already destroyed', () => {
+    const slot = (slotIndex: number, name: string, destroyed: boolean) => ({
+      slotIndex,
+      componentType: 'weapon' as const,
+      componentName: name,
+      weaponId: name,
+      destroyed,
+    });
+    const unit = subject({
+      criticalSlotManifest: {
+        ...buildDefaultCriticalSlotManifest(),
+        left_torso: [slot(0, 'Lost Laser', true), slot(1, 'PPC', false)],
+      },
+    });
+    const before = withHeat(heatPhaseSession(unit), 40);
+    const after = resolveHeatPhase(before, rolls([2]), {
+      maxTechHeatScale: true,
+      maxTechCriticalLocationRoller: () => 3,
+    });
+    expect(
+      unitEvents(before, after, GameEventType.CriticalHitResolved).map(
+        ({ payload }) => payload,
+      ),
+    ).toEqual([expect.objectContaining({ componentName: 'PPC' })]);
   });
 });
 

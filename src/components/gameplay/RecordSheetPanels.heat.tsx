@@ -7,25 +7,24 @@ import {
   getActiveHeatEffects,
 } from '@/constants/heat';
 
+import { HeatToCome } from './HeatToCome';
 import { SHEET_NUMBER, SHEET_TONE } from './RecordSheetPanels.styles';
 
 /**
- * Per `add-interactive-combat-core-ui` § 6.2: the heat bar labels the
- * four canonical to-hit threshold breakpoints (8 = +1, 13 = +2, 17 =
- * +3, 24 = +4) as inline tick marks so the player can see "how close
- * am I to the next penalty" at a glance. Values are pulled from
- * `HEAT_THRESHOLDS` so they stay in sync with the combat engine's
- * canonical table rather than drifting into a local literal.
+ * The heat bar labels the four canonical to-hit threshold breakpoints (8 = +1,
+ * 13 = +2, 17 = +3, 24 = +4) as inline tick marks so the player can see "how
+ * close am I to the next penalty" at a glance. Values are pulled from
+ * `HEAT_THRESHOLDS` so they stay in sync with the combat engine's canonical
+ * table rather than drifting into a local literal.
  */
 const HEAT_TICK_THRESHOLDS: ReadonlyArray<{
   readonly value: number;
-  readonly label: string;
   readonly modifier: string;
 }> = [
-  { value: HEAT_THRESHOLDS.TO_HIT_1, label: '8', modifier: '+1' },
-  { value: HEAT_THRESHOLDS.TO_HIT_2, label: '13', modifier: '+2' },
-  { value: HEAT_THRESHOLDS.TO_HIT_3, label: '17', modifier: '+3' },
-  { value: HEAT_THRESHOLDS.TO_HIT_4, label: '24', modifier: '+4' },
+  { value: HEAT_THRESHOLDS.TO_HIT_1, modifier: '+1' },
+  { value: HEAT_THRESHOLDS.TO_HIT_2, modifier: '+2' },
+  { value: HEAT_THRESHOLDS.TO_HIT_3, modifier: '+3' },
+  { value: HEAT_THRESHOLDS.TO_HIT_4, modifier: '+4' },
 ];
 
 // =============================================================================
@@ -34,20 +33,28 @@ const HEAT_TICK_THRESHOLDS: ReadonlyArray<{
 
 export function SimpleHeatDisplay({
   heat,
+  toCome = 0,
   heatSinks,
+  lifeSupportHits,
+  slowed,
 }: {
   heat: number;
+  /** Heat made this turn that the Heat phase still has to add. */
+  toCome?: number;
   heatSinks: number;
+  lifeSupportHits: number;
+  /** Whether heat slows this unit. */
+  slowed: boolean;
 }): React.ReactElement {
   const heatPercent = Math.min((heat / MAX_HEAT) * 100, 100);
-  const effects = getActiveHeatEffects(heat);
+  const effects = getActiveHeatEffects(heat, lifeSupportHits, slowed);
 
   return (
     <div className="px-3 pt-1 pb-2.5" data-testid="heat-display">
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           {/*
-            Relative wrapper so the § 6.2 threshold tick marks can be
+            Relative wrapper so the threshold tick marks can be
             absolute-positioned on top of the bar without disturbing
             the fill layout. The track is the accessible meter; the
             tick marks and labels below it are decorative scale.
@@ -101,7 +108,7 @@ export function SimpleHeatDisplay({
                     data-testid={`heat-tick-label-${tick.value}`}
                     data-threshold={tick.value}
                   >
-                    <span className="font-semibold">{tick.label}</span>
+                    <span className="font-semibold">{tick.value}</span>
                     <span className="ml-0.5 opacity-70">{tick.modifier}</span>
                   </span>
                 );
@@ -119,6 +126,11 @@ export function SimpleHeatDisplay({
             {heat}
           </span>
           <span className={`text-xs ${SHEET_TONE.muted}`}>/{MAX_HEAT}</span>
+          {toCome > 0 && (
+            <div className="mt-1">
+              <HeatToCome amount={toCome} className={SHEET_TONE.orange} />
+            </div>
+          )}
         </div>
       </div>
       <div

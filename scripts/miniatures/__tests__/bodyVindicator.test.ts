@@ -1,169 +1,232 @@
 /** @spec docs/miniature-weapon-mounts.md */
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import {
+  MechPartGroup as G,
+  MechPartMaterial as M,
+} from '@/components/gameplay/tabletop/mechKitParts';
 
-import { insideOf } from '../bodies/attach';
-import { buildBody } from '../bodies/build';
-import { areaOf, bounds, check } from '../bodies/measure';
-import { cross, sub, unit, type Mesh, type Vec3 } from '../bodies/mesh';
-import { encodeStl, readTriangles } from '../bodies/stlFile';
+import { attachedGroups } from '../bodies/attach';
+import { bounds, type IBounds } from '../bodies/measure';
+import { add, dot, mul, toIndexed, unit, type Vec3 } from '../bodies/mesh';
 import { vindicator } from '../bodies/vindicator';
+import list from '../bodies/vindicator/parts.json';
+import { rayHits } from '../gallery/rayHits';
+import { describeBody, describeSoundBody } from './bodyFiles.test-support';
 
-const parts = vindicator();
-const mesh = parts.flatMap((part) => part.mesh);
-const pinned =
-  'b7c74d5a40420c52729aa7e325804aaf286b915e7cf34baaa4158e754723f239';
+const names = vindicator.parts.map(([name]) => name);
+const painted = (material: M) =>
+  names.filter((name) => vindicator.finish(name).material === material);
 
-const meshOf = (name: string): Mesh => {
-  const found = parts.filter((part) => part.name === name);
-  expect(found.map((part) => part.name)).toEqual([name]);
-  return found[0].mesh;
-};
-const middle = (of: Mesh): Vec3 => {
-  const { lo, hi } = bounds(of);
-  return [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
-};
-const normal = ([a, b, c]: Mesh[number]): Vec3 =>
-  unit(cross(sub(b, a), sub(c, a)));
-/** Area of the faces turned within the given angle of straight ahead. */
-const ahead = (of: Mesh, degrees: number): number =>
-  areaOf(of.filter((t) => normal(t)[1] > Math.cos((degrees * Math.PI) / 180)));
-/** Corners and points along the edges of every triangle. */
-const samples = (of: Mesh): Vec3[] =>
-  of.flatMap((t) =>
-    t.flatMap((a, i) =>
-      [0, 0.25, 0.5, 0.75].map((k): Vec3 => {
-        const b = t[(i + 1) % 3];
-        return [0, 1, 2].map((j) => a[j] + (b[j] - a[j]) * k) as Vec3;
-      }),
-    ),
-  );
-
-describe('Vindicator body', () => {
-  it('has every section, each part once and no weapon', () => {
-    const names = parts.map(({ name }) => name);
-    expect(new Set(names).size).toBe(names.length);
-    expect([...new Set(names.map((name) => name.slice(0, 3)))].sort()).toEqual([
-      'ct-',
-      'hd-',
-      'la-',
-      'll-',
-      'lt-',
-      'ra-',
-      'rl-',
-      'rt-',
-    ]);
-    expect(names.filter((name) => /WEAPON/i.test(name))).toEqual([]);
-  });
-
-  it('keeps right parts on the right and left parts on the left', () => {
-    for (const { name, mesh: of } of parts) {
-      const side = /^r[tal]-/.test(name) ? 1 : /^l[tal]-/.test(name) ? -1 : 0;
-      if (side) expect([name, middle(of)[0] * side > 0]).toEqual([name, true]);
-    }
-  });
-
-  it('carries each one-sided part on its own side', () => {
-    const at = (name: string) => middle(meshOf(name))[0];
-    // Chest panel, gun housing and block on the right.
-    expect(at('ct-chest-panel')).toBeGreaterThan(1);
-    expect(at('ra-housing')).toBeGreaterThan(20);
-    expect(at('ra-breech')).toBeGreaterThan(20);
-    // Lens pod, belly panel, hatch, door, gun case and hand on the left.
-    expect(at('hd-pod')).toBeLessThan(-6);
-    expect(at('hd-pod-bracket')).toBeLessThan(-6);
-    expect(at('hd-lens-housing')).toBeLessThan(-6);
-    expect(at('ct-belly-panel')).toBeLessThan(-2);
-    expect(at('lt-hatch')).toBeLessThan(-8);
-    expect(at('lt-door')).toBeLessThan(at('lt-hatch') - 4);
-    expect(at('la-case')).toBeLessThan(-30);
-    const hands = parts.filter(({ name }) => name.includes('hand-'));
-    expect(hands.length).toBeGreaterThan(4);
-    for (const { name } of hands) expect(name).toMatch(/^la-/);
-  });
-
-  it('ends the right arm in an open eight-sided face for the main weapon', () => {
-    const plate = meshOf('ra-muzzle-face');
-    const face = bounds(plate);
-    expect(ahead(plate, 1)).toBeGreaterThan(60);
-    const front = plate.flat().filter((p) => p[1] > face.hi[1] - 1e-6);
+describe('Vindicator parts', () => {
+  it('has a visor, a lens, one fist and no weapon', () => {
+    expect(names).toHaveLength(379);
+    expect(painted(M.Eye).sort()).toEqual(['hd-glass-pod', 'hd-glass-visor']);
     expect(
-      new Set(front.map((p) => `${p[0].toFixed(3)},${p[2].toFixed(3)}`)).size,
-    ).toBe(8);
-    const inFront = parts.filter(({ name, mesh: of }) => {
-      const b = bounds(of);
-      return (
-        name !== 'ra-muzzle-ring' &&
-        b.hi[1] > face.hi[1] + 0.01 &&
-        [0, 2].every((k) => b.lo[k] < face.hi[k] && b.hi[k] > face.lo[k])
-      );
-    });
-    expect(inFront.map(({ name }) => name)).toEqual([]);
+      names.filter((name) => /-(finger|hand|thumb)(-|$)/.test(name)).sort(),
+    ).toEqual([
+      'la-finger-0',
+      'la-finger-1',
+      'la-finger-2',
+      'la-finger-3',
+      'la-hand',
+      'la-hand-plate',
+      'la-hand-side-0',
+      'la-hand-side-1',
+      'la-hand-side-2',
+      'la-thumb',
+      'la-thumb-tip',
+    ]);
+    expect(
+      names.filter((name) => /weapon|launcher|gun|barrel|ppc/i.test(name)),
+    ).toEqual([]);
   });
 
-  it('has flat faces turned ahead for the other weapons', () => {
-    for (const [name, area] of [
-      ['lt-hatch', 30],
-      ['rt-chest', 40],
-      ['ct-chest', 90],
-      ['la-case-face', 14],
-      ['rl-thigh-front', 30],
-      ['ll-thigh-front', 30],
-      ['rl-shin', 25],
-      ['ll-shin', 25],
-    ] as const)
-      expect([name, ahead(meshOf(name), 33) > area]).toEqual([name, true]);
-  });
-
-  it('lets nothing that is attached to the head pass through the glass', () => {
-    const glass = parts.filter(({ name }) => name.includes('glass'));
-    expect(glass.map(({ name }) => name)).toEqual(['hd-glass-visor']);
-    const inGlass = insideOf(glass[0].mesh);
-    const glassPoints = samples(glass[0].mesh);
-    const attached = parts.filter(({ name }) =>
-      /^hd-(pod|lens|aerial|clip|frame-(lens|pod|aerial|port))/.test(name),
+  it('paints joints, hoses, pistons, aerials and the exhaust dark, and leaves the plates armor', () => {
+    expect(painted(M.Frame)).toHaveLength(40);
+    expect(painted(M.Frame)).toEqual(
+      expect.arrayContaining([
+        'hd-frame-aerial-l',
+        'hd-frame-inner',
+        'ct-frame-hose',
+        'ct-frame-jet',
+        'ct-frame-strut',
+        'ct-frame-waist',
+        'rt-frame-socket',
+        'la-frame-wrist',
+        'ra-frame-housing',
+        'll-frame-thigh-piston-in',
+        'll-frame-calf-up',
+        'rl-frame-knee',
+      ]),
     );
-    expect(attached.length).toBeGreaterThan(12);
-    const through = attached.filter(({ mesh: of }) => {
-      const inPart = insideOf(of);
-      return samples(of).some(inGlass) || glassPoints.some(inPart);
-    });
-    expect(through.map(({ name }) => name)).toEqual([]);
-  });
-
-  it('stands 100 tall on both soles, right foot ahead, hips turned left', () => {
-    const { lo, hi } = bounds(mesh);
-    expect(lo[2]).toBeCloseTo(0, 3);
-    expect(hi[2]).toBeCloseTo(100, 2);
-    for (const name of ['rl-sole', 'll-sole']) {
-      const flat = meshOf(name).filter((t) =>
-        t.every((p) => Math.abs(p[2]) < 1e-6),
-      );
-      expect(areaOf(flat)).toBeGreaterThan(150);
-    }
-    const lead = middle(meshOf('rl-sole'))[1] - middle(meshOf('ll-sole'))[1];
-    expect(lead).toBeGreaterThan(30);
-    expect(lead).toBeLessThan(40);
-    // The line through both hip joints, against the shoulder line.
-    const [r, l] = ['rl-frame-hip', 'll-frame-hip'].map((name) =>
-      middle(meshOf(name)),
+    expect(painted(M.Weapon)).toEqual([]);
+    expect(painted(M.Armor)).toEqual(
+      expect.arrayContaining([
+        'hd-back-lip',
+        'hd-jaw-plate',
+        'hd-shell',
+        'ct-jet',
+        'ct-pack',
+        'lt-door',
+        'lt-hatch',
+        'la-hand',
+        'ra-housing-ring',
+        'll-foot',
+        'rl-hip-window',
+      ]),
     );
-    const turn = (Math.atan2(r[1] - l[1], r[0] - l[0]) * 180) / Math.PI;
-    expect(turn).toBeCloseTo(9, 1);
   });
 
-  // The builder also refuses open or repeated parts and loose pieces.
-  it('writes the pinned geometry from the registered builder without a print', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'body-'));
-    try {
-      const file = join(dir, 'Vindicator.stl');
-      expect(JSON.parse(buildBody('vindicator', file)).sha256).toBe(pinned);
-      const bytes = readFileSync(file);
-      expect(bytes.equals(encodeStl(mesh).bytes)).toBe(true);
-      expect(check(readTriangles(bytes)).open).toBe(0);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
+  it('turns the chest and the round waist above the pelvis', () => {
+    expect(
+      names
+        .filter(
+          (name) =>
+            name.startsWith('ct-') && vindicator.finish(name).group === G.Lower,
+        )
+        .sort(),
+    ).toEqual([
+      'ct-frame-axle',
+      'ct-frame-hose',
+      'ct-frame-strut',
+      'ct-groin',
+      'ct-groin-bar-l',
+      'ct-groin-bar-r',
+      'ct-groin-clip',
+      'ct-groin-notch',
+      'ct-groin-plate',
+      'ct-hose-collar',
+      'ct-rear-block',
+      'ct-rear-ground',
+      'ct-rear-lug-l',
+      'ct-rear-lug-r',
+      'ct-rear-plate',
+      'ct-tail',
+    ]);
+    for (const name of names.filter((n) => !n.startsWith('ct-')))
+      expect([name, vindicator.finish(name).group]).toEqual([
+        name,
+        /^[lr]l-/.test(name) ? G.Lower : G.Upper,
+      ]);
+  });
+});
+
+describeSoundBody('vindicator', list);
+
+describeBody('vindicator', ({ parts }) => {
+  const matching = (pattern: RegExp) =>
+    parts.filter((p) => pattern.test(p.name));
+  const box = (pattern: RegExp): IBounds => {
+    const found = matching(pattern);
+    if (!found.length) throw Error('Missing part ' + pattern);
+    return bounds(found.flatMap((p) => p.mesh));
+  };
+  const middle = ({ lo, hi }: IBounds): Vec3 => [
+    (lo[0] + hi[0]) / 2,
+    (lo[1] + hi[1]) / 2,
+    (lo[2] + hi[2]) / 2,
+  ];
+  /** The parts that a ray meets, nearest first, and how far away. */
+  const hits = (from: Vec3, ray: Vec3) =>
+    parts
+      .flatMap(({ name, mesh }) => {
+        const surface = {
+          group: G.Upper,
+          material: M.Armor,
+          normals: new Float32Array(),
+          ...toIndexed(mesh),
+        };
+        return rayHits([surface], from, ray).map((far) => ({ name, far }));
+      })
+      .sort((a, b) => a.far - b.far);
+
+  it('stands on both flat feet with the right one in front', () => {
+    for (const leg of ['ll', 'rl'])
+      for (const part of ['foot', 'heel'])
+        expect(box(RegExp(`^${leg}-${part}$`)).lo[2]).toBeLessThan(0.05);
+    expect(box(/^rl-heel$/).lo[1]).toBeGreaterThan(box(/^ll-toe-/).hi[1]);
+  });
+
+  it('keeps every part on its own side', () => {
+    const wrong = parts.filter(({ name, mesh }) => {
+      const side =
+        /^r[atl]-/.test(name) || /^(ct|hd)-.*-r$/.test(name)
+          ? 1
+          : /^l[atl]-/.test(name) || /^(ct|hd)-.*-l$/.test(name)
+            ? -1
+            : 0;
+      return side !== 0 && side * middle(bounds(mesh))[0] <= 0;
+    });
+    // The left foot is turned outward, so its inner heel passes the middle.
+    expect(wrong.map((p) => p.name)).toEqual(['ll-heel-side-in']);
+  });
+
+  it('raises the right thigh and trails the left leg', () => {
+    expect(box(/^rl-knee-shield$/).lo[2]).toBeGreaterThan(
+      box(/^ll-knee-shield$/).lo[2] + 5,
+    );
+    expect(box(/^ll-heel$/).hi[1]).toBeLessThan(box(/^ct-groin$/).lo[1]);
+  });
+
+  it('hangs the left fist lower than the level right housing', () => {
+    const fist = box(/^la-(finger|hand|thumb)/),
+      housing = box(/^ra-housing/);
+    expect(middle(fist)[2]).toBeLessThan(housing.lo[2]);
+    expect(housing.hi[1]).toBeGreaterThan(box(/^ra-elbow$/).hi[1] + 5);
+  });
+
+  it('lets only their frames touch the visor and the lens', () => {
+    const touching = (pane: string) => {
+      const glass = matching(RegExp(`^${pane}$`))[0].mesh;
+      const alone = attachedGroups(glass).length;
+      return parts
+        .filter(
+          ({ name, mesh }) =>
+            name !== pane &&
+            attachedGroups([...glass, ...mesh]).length <
+              alone + attachedGroups(mesh).length,
+        )
+        .map((p) => p.name)
+        .sort();
+    };
+    expect(touching('hd-glass-visor')).toEqual([
+      'hd-eye',
+      'hd-frame-inner',
+      'hd-jaw',
+    ]);
+    expect(touching('hd-glass-pod')).toEqual(['hd-pod', 'hd-pod-drum']);
+  });
+
+  it('leaves the lens and the arm housing open to the front', () => {
+    // Looking back along the axis of each opening, its floor comes first.
+    for (const [opening, floor] of [
+      ['hd-pod', 'hd-glass-pod'],
+      ['ra-housing-ring', 'ra-frame-housing'],
+    ]) {
+      const [x, , z] = middle(box(RegExp(`^${opening}$`)));
+      expect([opening, hits([x, 100, z], [0, -1, 0])[0].name]).toEqual([
+        opening,
+        floor,
+      ]);
     }
+  });
+
+  it('leaves the launcher bay 1 deep and open along its face', () => {
+    const outward = unit([-0.401, 0.91, 0.108]),
+      hatch = matching(/^lt-hatch$/)[0].mesh;
+    // The raised frame is the outermost part of the hatch.
+    const rim = Math.max(...hatch.flat().map((p) => dot(p, outward)));
+    const start = add(middle(bounds(hatch)), mul(outward, 30));
+    const [first] = hits(start, mul(outward, -1));
+    expect(first.name).toBe('lt-hatch');
+    expect(first.far - (dot(start, outward) - rim)).toBeGreaterThan(1);
+  });
+
+  it('opens the exhaust down and to the rear, with nothing behind it', () => {
+    const mouth: Vec3 = [0, -22.34, 66.41],
+      outward = unit([0, -0.695, -0.719]);
+    // From 30 away the first thing is the dark floor of the slot, .5 inside.
+    const [first] = hits(add(mouth, mul(outward, 30)), mul(outward, -1));
+    expect(first.name).toBe('ct-frame-jet');
+    expect(first.far).toBeGreaterThan(30.5);
   });
 });

@@ -13,6 +13,7 @@ import { parseUnitReference } from '@/types/unit/UnitIndex';
 import {
   battleArmorSnapshot,
   infantrySnapshot,
+  protoMechSnapshot,
 } from './CustomCombatSnapshot.smallUnits';
 import { UnitContract } from './generated/unit.zod';
 
@@ -110,8 +111,8 @@ export const customCombatSnapshotSchema = mech
   .extend({
     unitType: z.literal('BattleMech'),
     // Each configuration fights as its catalog units do. A LAM also records
-    // its type (below). QuadVees are not accepted.
-    configuration: z.enum(['Biped', 'Quad', 'Tripod']),
+    // its type (below).
+    configuration: z.enum(['Biped', 'Quad', 'Tripod', 'QuadVee']),
     equipment: mech.shape.equipment.element.extend(recordedFacing).array(),
     // The generated engine enum is shared with vehicles; NONE and STEAM
     // (BLKFile.java:88,90) are vehicle-only and refused on a BattleMech.
@@ -245,6 +246,7 @@ const snapshotSchemas = [
   aerospaceSnapshot,
   infantrySnapshot,
   battleArmorSnapshot,
+  protoMechSnapshot,
 ] as const;
 export const recordedCustomCombatSnapshotSchema = z.union(snapshotSchemas);
 // Saved BattleMechs may carry boolean false for the optional RISC heat sink
@@ -288,6 +290,7 @@ const librarySchemas = [
   savedAerospace,
   infantrySnapshot,
   battleArmorSnapshot,
+  protoMechSnapshot,
 ];
 export type CustomCombatSnapshot = z.infer<
   typeof recordedCustomCombatSnapshotSchema
@@ -338,6 +341,9 @@ function stripLibrarySnapshotFields({
   return withoutRiscFalse;
 }
 
+// Built once: Zod compiles every new schema again on its first use.
+const strippedLibrarySchemas = librarySchemas.map((schema) => schema.strip());
+
 /** Strip unknown/library keys, then accept only the strict recorded snapshot. */
 export function projectCustomCombatSnapshot(
   payload: unknown,
@@ -349,8 +355,8 @@ export function projectCustomCombatSnapshot(
     !mech.shape.schemaVersion.safeParse(payload.schemaVersion).success
   )
     return null;
-  for (const schema of librarySchemas) {
-    const projected = schema.strip().safeParse(payload);
+  for (const schema of strippedLibrarySchemas) {
+    const projected = schema.safeParse(payload);
     if (!projected.success) continue;
     const candidate = stripLibrarySnapshotFields(
       projected.data as Record<string, unknown>,

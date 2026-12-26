@@ -10,11 +10,20 @@ import type {
 
 import { RECORDED_BATTLE_RELEASE } from '@/types/gameplay/ReplayFidelityVersion';
 import { readBattleOpening } from '@/utils/gameplay/battleOpening';
+import { withBattleCoreUnitRules } from '@/utils/gameplay/coreUnitRules';
+import { seedCoreElectronics } from '@/utils/gameplay/electronicWarfare/coreElectronics';
+import { seedGhostTargetsRule } from '@/utils/gameplay/electronicWarfare/ghostTargets';
 import { seedEcmLineRule } from '@/utils/gameplay/electronicWarfare/lineRule';
-import { withBattleCoreLegDamage } from '@/utils/gameplay/movement/runtimeLegDamage';
+import { seedProbeWoodsRule } from '@/utils/gameplay/electronicWarfare/probeWoodsRule';
 import { seedCrippleVictory } from '@/utils/gameplay/objectives/crippleVictory';
-import { seedRetreatVictory } from '@/utils/gameplay/objectives/retreatVictory';
+import { seedRetreatVictory } from '@/utils/gameplay/objectives/retreatCondition';
 import { withBattleConditions } from '@/utils/gameplay/pilotingSkillRolls/weatherModifiers';
+import {
+  searchlightOpening,
+  withSearchlights,
+} from '@/utils/gameplay/searchlights';
+import { badAirOpening } from '@/utils/gameplay/thinAir';
+import { seedTorsoLoss, TORSO_LOSS_OPENING } from '@/utils/gameplay/torsoLoss';
 import { seedTurnLimitByDamage } from '@/utils/gameplay/turnLimitOutcome';
 
 import type { ISimulationConfig } from '../core/types';
@@ -44,11 +53,15 @@ export function createRunnerOpening({
   const opening = readBattleOpening({
     config: simulationBattleConfig(config, producerSeed),
     units,
+    ...searchlightOpening(config),
+    ...badAirOpening(config),
+    ...TORSO_LOSS_OPENING,
+    minesMetOnTheWay: true,
     replayFidelityVersion: RECORDED_BATTLE_RELEASE.writer,
     // This log has no PhaseChanged or lock events; the fold must be told.
     directResolution: true,
     ...(seededHexTerrain ? { hexTerrain: seededHexTerrain } : {}),
-    // Per `add-scenario-objective-engine`: stamp the placed
+    // Stamp the placed
     // objective markers so the event log fully replays
     // objective state. Omitted for markerless runs.
     ...(initialState.objectives !== undefined &&
@@ -63,10 +76,13 @@ export function createRunnerOpening({
   // Play on the verified recorded values, as the GameCreated fold does.
   const state = {
     ...initialState,
-    units: withBattleCoreLegDamage(
+    ...seedTorsoLoss(opening),
+    minesMetOnTheWay: true as const,
+    units: withBattleCoreUnitRules(
       withBattleConditions(
-        initialState.units,
+        withSearchlights(initialState.units, opening),
         opening.config.environmentalConditions,
+        opening.badAirGetsIn,
       ),
       opening.config.optionalRules,
     ),
@@ -75,6 +91,9 @@ export function createRunnerOpening({
     ...seedRetreatVictory(opening.config.victoryConditions),
     ...seedTurnLimitByDamage(opening.config.optionalRules, initialState.units),
     ...seedEcmLineRule(opening.config.optionalRules),
+    ...seedCoreElectronics(opening.config.optionalRules),
+    ...seedProbeWoodsRule(opening.config.optionalRules),
+    ...seedGhostTargetsRule(opening.config.optionalRules),
   };
   return { opening, state };
 }

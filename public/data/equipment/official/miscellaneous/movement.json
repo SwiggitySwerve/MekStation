@@ -19,7 +19,15 @@
       "special": ["Double running speed for one turn", "Risk of leg damage"],
       "variableEquipmentId": "masc-is",
       "extinctionYear": 2795,
-      "reintroductionYear": 3035
+      "reintroductionYear": 3035,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "clan-masc",
@@ -34,7 +42,8 @@
       "battleValue": 0,
       "introductionYear": 2827,
       "special": ["Double running speed for one turn", "Risk of leg damage"],
-      "variableEquipmentId": "masc-clan"
+      "variableEquipmentId": "masc-clan",
+      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
     {
       "id": "supercharger",
@@ -53,7 +62,15 @@
       "battleValue": 0,
       "introductionYear": 2100,
       "special": ["+1 running MP", "Risk of engine damage"],
-      "variableEquipmentId": "supercharger"
+      "variableEquipmentId": "supercharger",
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     }
   ]
 }

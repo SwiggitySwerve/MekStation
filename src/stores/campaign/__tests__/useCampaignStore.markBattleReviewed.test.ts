@@ -38,17 +38,6 @@ function makeOutcome(matchId: string): ICombatOutcome {
 }
 
 describe('useCampaignStore.markBattleReviewed', () => {
-  it('removes the matched outcome from the pending queue', () => {
-    const store = createCampaignStore();
-    store.getState().enqueueOutcome(makeOutcome('match-1'));
-    expect(store.getState().getPendingOutcomeCount()).toBe(1);
-
-    store.getState().markBattleReviewed('match-1');
-
-    expect(store.getState().getPendingOutcomeCount()).toBe(0);
-    expect(store.getState().reviewReady('match-1')).toBe(false);
-  });
-
   it('records an epoch-ms reviewedAt timestamp for the matchId', () => {
     const store = createCampaignStore();
     store.getState().enqueueOutcome(makeOutcome('match-1'));
@@ -57,15 +46,10 @@ describe('useCampaignStore.markBattleReviewed', () => {
     store.getState().markBattleReviewed('match-1');
     const after = Date.now();
 
-    const reviewedAt = store.getState().getReviewedAt('match-1');
-    expect(reviewedAt).not.toBeNull();
+    const reviewedAt = store.getState().reviewedBattleIds['match-1'];
+    expect(reviewedAt).toBeDefined();
     expect(reviewedAt as number).toBeGreaterThanOrEqual(before);
     expect(reviewedAt as number).toBeLessThanOrEqual(after);
-  });
-
-  it('returns null reviewedAt for an unreviewed matchId', () => {
-    const store = createCampaignStore();
-    expect(store.getState().getReviewedAt('match-x')).toBeNull();
   });
 
   it('leaves other pending outcomes untouched', () => {
@@ -77,7 +61,7 @@ describe('useCampaignStore.markBattleReviewed', () => {
 
     expect(store.getState().getPendingOutcomeCount()).toBe(1);
     expect(store.getState().reviewReady('match-2')).toBe(true);
-    expect(store.getState().getReviewedAt('match-2')).toBeNull();
+    expect(store.getState().reviewedBattleIds['match-2']).toBeUndefined();
   });
 
   it('is a no-op for an unknown matchId (no entry in queue)', () => {
@@ -87,7 +71,7 @@ describe('useCampaignStore.markBattleReviewed', () => {
     store.getState().markBattleReviewed('match-x');
 
     expect(store.getState().getPendingOutcomeCount()).toBe(1);
-    expect(store.getState().getReviewedAt('match-x')).not.toBeNull();
+    expect(store.getState().reviewedBattleIds['match-x']).toBeDefined();
   });
 
   it('is a no-op for an empty matchId', () => {
@@ -97,6 +81,6 @@ describe('useCampaignStore.markBattleReviewed', () => {
     store.getState().markBattleReviewed('');
 
     expect(store.getState().getPendingOutcomeCount()).toBe(1);
-    expect(store.getState().getReviewedAt('')).toBeNull();
+    expect(store.getState().reviewedBattleIds['']).toBeUndefined();
   });
 });

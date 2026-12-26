@@ -125,7 +125,6 @@ function validateAsarArtifact(appAsarPath) {
     'dist/electron/main.js',
     'dist/electron/main.window.js',
     'dist/electron/main.ipc.js',
-    'dist/electron/pathSandbox.js',
     'dist/electron/preload.js',
     'dist/electron/securityPolicy.js',
   ];
@@ -142,7 +141,6 @@ function validateAsarArtifact(appAsarPath) {
 
   const mainWindow = readAsarText(appAsarPath, 'dist/electron/main.window.js');
   const mainIpc = readAsarText(appAsarPath, 'dist/electron/main.ipc.js');
-  const pathSandbox = readAsarText(appAsarPath, 'dist/electron/pathSandbox.js');
   const preload = readAsarText(appAsarPath, 'dist/electron/preload.js');
   const securityPolicy = readAsarText(
     appAsarPath,
@@ -197,13 +195,23 @@ function validateAsarArtifact(appAsarPath) {
     'setWindowOpenHandler',
     'Main window denies popup windows after evaluating safe external URLs.',
   );
-  assertContains(
+  // The one web address outside https is a friend's computer at home: a private
+  // network address with a one-time pass (HOME_DOOR_LINK).
+  addResult(
     results,
     artifact,
     'navigation:external-opener-limited',
-    mainWindow,
-    "parsed.protocol === 'https:' || parsed.protocol === 'mailto:'",
-    'External opening is limited to https and mailto schemes.',
+    /return \(protocol === 'https:' \|\|\s*protocol === 'mailto:' \|\|\s*HOME_DOOR_LINK\.test\(href\)\);/.test(
+      mainWindow,
+    ) &&
+      mainWindow.includes(
+        String.raw`HOME_DOOR_LINK = /^http:\/\/(10\.\d+|172\.(1[6-9]|2\d|3[01])|192\.168)\.\d+\.\d+:\d{4,5}\/door\/enter\?pass=[\w-]+$/;`,
+      ) &&
+      /if \(isAllowedExternalUrl\(url\)\) \{\s*void electron_1\.shell\.openExternal\(url\);/.test(
+        mainWindow,
+      ) &&
+      mainWindow.split('openExternal').length === 2,
+    'External opening is limited to https, mailto and the home game link.',
   );
   assertContains(
     results,
@@ -221,9 +229,10 @@ function validateAsarArtifact(appAsarPath) {
     "HOSTNAME: '127.0.0.1'",
     'Packaged Next server binds to loopback.',
   );
-  // The window may load only the built-in loading page, the development origin
-  // (`appOrigin`) and `startUrl`, which must come from the compiled constant:
-  // the default and the value passed in.
+  // A window may load only the built-in loading page, the development origin
+  // (`appOrigin`), `startUrl` and, in a further window, `url`. The last two
+  // must come from the compiled constant: by default, as the value passed in, or
+  // as an address checked to start with it.
   const loadedUrls = [...mainWindow.matchAll(/\.loadURL\(([^)]*)\)/g)].map(
     ([, argument]) => argument,
   );
@@ -236,9 +245,18 @@ function validateAsarArtifact(appAsarPath) {
       /startUrl: restoring\s*\? `\$\{exports\.PACKAGED_APP_ORIGIN\}\$\{RESTORE_PATH\}`\s*: exports\.PACKAGED_APP_ORIGIN,/.test(
         mainWindow,
       ) &&
+      mainWindow.includes('url = originOf(context.config)') &&
+      /return developmentMode \? '[^']*' : exports\.PACKAGED_APP_ORIGIN;/.test(
+        mainWindow,
+      ) &&
+      /if \(url\.startsWith\(`\$\{appOrigin\}\/`\)\) \{\s*void openAppWindow\(context, url\);/.test(
+        mainWindow,
+      ) &&
+      // Its declaration and that one checked call.
+      mainWindow.split('openAppWindow(').length === 3 &&
       loadedUrls.includes('startUrl') &&
       loadedUrls.every((url) =>
-        ['LOADING_PAGE_URL', 'appOrigin', 'startUrl'].includes(url),
+        ['LOADING_PAGE_URL', 'appOrigin', 'startUrl', 'url'].includes(url),
       ),
     'Packaged renderer loads the loopback app URL.',
   );
@@ -300,22 +318,17 @@ function validateAsarArtifact(appAsarPath) {
     'Preload bundle does not import child_process directly.',
   );
 
-  assertContains(
-    results,
-    artifact,
-    'ipc:read-file-sandboxed',
-    mainIpc,
-    "ipcMain.handle('read-file'",
-    'IPC read-file handler exists in packaged main process.',
-  );
-  assertContains(
-    results,
-    artifact,
-    'ipc:write-file-sandboxed',
-    mainIpc,
-    "ipcMain.handle('write-file'",
-    'IPC write-file handler exists in packaged main process.',
-  );
+  // The page gets no channel that reads or writes a file it names.
+  for (const channel of ['read-file', 'write-file']) {
+    assertNotContains(
+      results,
+      artifact,
+      `ipc:no-${channel}`,
+      mainIpc,
+      `'${channel}'`,
+      `Packaged main process has no ${channel} handler.`,
+    );
+  }
   assertContains(
     results,
     artifact,
@@ -324,39 +337,6 @@ function validateAsarArtifact(appAsarPath) {
     "ipcMain.handle('export-data'",
     'IPC export-data handler exists in packaged main process.',
   );
-  assertContains(
-    results,
-    artifact,
-    'ipc:uses-path-sandbox',
-    mainIpc,
-    'resolveWithinSandbox',
-    'File IPC handlers call the path sandbox.',
-  );
-  assertContains(
-    results,
-    artifact,
-    'sandbox:realpath-containment',
-    pathSandbox,
-    'fs.realpath',
-    'Path sandbox resolves real paths before containment decisions.',
-  );
-  assertContains(
-    results,
-    artifact,
-    'sandbox:relative-containment',
-    pathSandbox,
-    'path.relative',
-    'Path sandbox validates resolved paths with relative containment.',
-  );
-  assertContains(
-    results,
-    artifact,
-    'sandbox:outside-error',
-    pathSandbox,
-    'Path outside sandbox root',
-    'Path sandbox returns the shared outside-root error.',
-  );
-
   assertContains(
     results,
     artifact,

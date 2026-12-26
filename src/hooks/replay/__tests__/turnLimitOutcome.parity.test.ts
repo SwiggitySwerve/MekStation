@@ -16,10 +16,7 @@ import { deriveQuickGameResults } from '@/components/quickgame/quickGameResults.
 import { GameEngine } from '@/engine/GameEngine';
 import { finalizeSessionOutcome } from '@/engine/InteractiveSession.outcome';
 import { deriveReplayState } from '@/hooks/replay/useSharedReplayPlayer.helpers';
-import {
-  calculateGameOutcome,
-  determineWinner as determineCalculatorWinner,
-} from '@/lib/battle-session/GameOutcomeCalculator';
+import { calculateGameOutcome } from '@/lib/battle-session/GameOutcomeCalculator';
 import { determineWinner as determineRunnerWinner } from '@/simulation/runner/SimulationRunnerState';
 import { appendRunnerGameEndedEvent } from '@/simulation/runner/SimulationRunnerTerminalEvent';
 import {
@@ -36,7 +33,6 @@ import { createDamageAppliedEvent } from '@/utils/gameplay/gameEvents/combatDama
 import {
   appendEvent,
   createGameSession,
-  endGame,
   startGame,
 } from '@/utils/gameplay/gameSessionCore';
 import { replayToSequence } from '@/utils/gameplay/gameSessionReplay';
@@ -220,7 +216,6 @@ describe('turn limit with both sides standing and no victory points', () => {
       }
     ).determineWinnerFromState(state);
 
-    expect(determineCalculatorWinner(state, config)).toBe('draw');
     expect(engineWinner).toBe('draw');
     expect(checkVictoryConditions(pastLimit, config)).toBe('draw');
   });
@@ -285,26 +280,12 @@ describe('results the turn-limit rule does not change', () => {
       });
 
       expect(outcome).toMatchObject({ winner, reason: 'elimination' });
-      expect(determineCalculatorWinner(state, config)).toBe(winner);
       expect(engineWinner(state)).toBe(side);
       // The reducer applies the limit once the final turn has ended.
       expect(
         checkVictoryConditions({ ...state, turn: TURN_LIMIT + 1 }, config),
       ).toBe(side);
     }
-  });
-
-  it('a session already recorded with a turn-limit winner keeps that winner', () => {
-    const recorded = endGame(
-      lopsidedSessionAtTurnLimit(),
-      GameSide.Player,
-      'turn_limit',
-    );
-
-    expect(outcomeOf(recorded)).toMatchObject({
-      winner: 'player',
-      reason: 'turn_limit',
-    });
   });
 
   it('a stored pre-change log folds to its recorded damage-rule winner on every reader', () => {

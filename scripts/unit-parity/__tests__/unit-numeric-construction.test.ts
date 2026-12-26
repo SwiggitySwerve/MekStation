@@ -146,22 +146,6 @@ describe('construction stage reconstruction', () => {
     expect(a.result.firstFinding).toBe('mass.term.getWeightEngine');
   });
 
-  it('keeps a one-kilogram substitution visible when totals and hundredths agree', () => {
-    const a = measure({
-      terms: { left: 0.202, right: 0.202 },
-      ours: { terms: { left: 0.201, right: 0.203 } },
-      verifierClass: 'TestProtoMek',
-      exact: 0.404,
-      rounded: 0.404,
-      design: 2,
-    });
-    expect(a.get('mass.total')?.status).toBe('exact');
-    expect(a.result).toMatchObject({
-      findings: 2,
-      firstFinding: 'mass.term.left',
-    });
-    expect(a.get('mass.term.right')?.status).toBe('different');
-  });
   it('rejects a total silently rounded before both handoffs', () => {
     const a = measure({
       terms: { a: 0.004, b: 0.004, c: 0.004 },

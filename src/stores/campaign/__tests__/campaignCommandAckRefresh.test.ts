@@ -20,9 +20,6 @@
 
 import type { StoreApi } from 'zustand';
 
-import { createStore } from 'zustand/vanilla';
-
-import type { ICampaignCacheKey } from '@/lib/campaign/persistence/campaignCacheKey';
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { AssignedDesignResult } from '@/types/campaign/AssignedDesign';
 import type { ICampaign, IMission } from '@/types/campaign/Campaign';
@@ -34,13 +31,16 @@ import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnve
 import { MissionStatus } from '@/types/campaign/enums';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import { registerCampaignStoreAccessor } from '../campaignStoreAccessor';
 import {
   AUTO_SAVE_DEBOUNCE_MS,
   useCampaignPersistenceStore,
   __resetCampaignPersistenceCoordinationForTests,
 } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
+import {
+  registerStubCampaignStore,
+  type StubCampaignStore,
+} from './stubCampaignStore.test-helpers';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
@@ -83,41 +83,15 @@ const STAMPED_FENCE = { rootPublicRevision: 6 } as const;
  * file. If either one ever became the cache key's revision or the
  * compare-and-swap token, the rows below would catch it by value.
  */
-const RECEIPT_REVISION = 4;
-const PUBLIC_HEAD = 9;
 
 // --- Live-campaign seam ---
 
-interface MockCampaignStore {
-  campaign: ICampaign | null;
-  rehydratedCampaignId: string | null;
-  cachedCampaignKey: ICampaignCacheKey | null;
-  setCachedCampaignKey: (key: ICampaignCacheKey | null) => void;
-  updateCampaign: (updates: Partial<ICampaign>) => void;
-  switchCampaign: (campaign: ICampaign) => void;
-}
-
-type MockAccessor = Parameters<typeof registerCampaignStoreAccessor>[0];
-
-let campaignStore: StoreApi<MockCampaignStore>;
+let campaignStore: StoreApi<StubCampaignStore>;
 
 function registerLiveCampaign(campaign: ICampaign): void {
-  campaignStore = createStore<MockCampaignStore>((set, get) => ({
-    campaign,
-    rehydratedCampaignId: null,
+  campaignStore = registerStubCampaignStore(campaign, {
     cachedCampaignKey: { instanceId: HOST_INSTANCE_ID, revision: BASE_VERSION },
-    setCachedCampaignKey: (key) => set({ cachedCampaignKey: key }),
-    updateCampaign: (updates) => {
-      const current = get().campaign;
-      set({
-        campaign: current ? { ...current, ...updates } : (updates as ICampaign),
-      });
-    },
-    switchCampaign: (next) => set({ campaign: next }),
-  }));
-  registerCampaignStoreAccessor(
-    () => campaignStore as unknown as ReturnType<MockAccessor>,
-  );
+  });
 }
 
 function liveCampaign(): ICampaign | null {
@@ -289,16 +263,12 @@ function recordAfterAcceptance(campaign: ICampaign): SerializedCampaign {
 }
 
 /**
- * The committed body `/api/campaigns/[id]/commands` answers with. The two
- * revisions ride along exactly as the route emits them and are never read
- * as a row version.
+ * The committed body `/api/campaigns/[id]/commands` answers with.
  */
 function committedAck(campaignId: string) {
   return {
     kind: 'committed' as const,
     state: { campaignId },
-    receiptRevision: RECEIPT_REVISION,
-    publicHead: PUBLIC_HEAD,
   };
 }
 
@@ -516,7 +486,7 @@ describe('the client record is refreshed after a committed command is acknowledg
     expect(liveCampaign()).toBe(held);
   });
 
-  it('keys the refreshed cache by the row version, not by either journal number', async () => {
+  it('keys the refreshed cache by the row version', async () => {
     await refresh(campaign.id);
     await drainMicrotasks();
 
@@ -525,13 +495,10 @@ describe('the client record is refreshed after a committed command is acknowledg
       instanceId: HOST_INSTANCE_ID,
       revision: BASE_VERSION + 1,
     });
-    // The same number the compare-and-swap uses, and neither of the two
-    // the acknowledgement carried.
+    // The same number the compare-and-swap uses.
     expect(key?.revision).toBe(
       useCampaignPersistenceStore.getState().baseVersion,
     );
-    expect(key?.revision).not.toBe(RECEIPT_REVISION);
-    expect(key?.revision).not.toBe(PUBLIC_HEAD);
   });
 });
 

@@ -1,8 +1,6 @@
 import type { UnitTypeCategory, OpForSkillLevel } from './ScenarioEnums';
 
-// =============================================================================
 // OpFor Configuration Interface
-// =============================================================================
 
 /**
  * Unit type mix configuration.
@@ -51,12 +49,6 @@ export interface IOpForGeneratorConfig {
   readonly faction: string;
   /** Era for era-appropriate units */
   readonly era: string;
-  /**
-   * Year for temporal filtering of units.
-   * When specified, only units available in this year will be selected.
-   * Uses introductionYear and extinctionYear from unit data.
-   */
-  readonly year?: number;
   /** Unit type mix ratios */
   readonly unitTypeMix: IUnitTypeMix;
   /** Base skill level */
@@ -67,12 +59,6 @@ export interface IOpForGeneratorConfig {
   readonly minLanceSize: number;
   /** Maximum lance size */
   readonly maxLanceSize: number;
-  /** BV floor (stop if below this) */
-  readonly bvFloor: number;
-  /** BV ceiling (stop if above this) */
-  readonly bvCeiling: number;
-  /** Allow combined arms? */
-  readonly allowCombinedArms: boolean;
   /** Weight class restrictions */
   readonly weightClassRestrictions?: readonly string[];
   /** Excluded unit chassis */

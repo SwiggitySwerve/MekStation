@@ -1,7 +1,7 @@
 /**
  * Unified `unitStateToToken` projection adapter.
  *
- * Per `wire-combat-behavior-dispatch` (Council #1 PR7), this is the single
+ * This is the single
  * shared call-site that converts `IUnitGameState` into `IUnitToken` for
  * tactical-map and spectator-view rendering. It narrows on
  * `IUnitGameState.combatState.kind` and projects per-type fields
@@ -29,6 +29,7 @@ import { TokenUnitType, VehicleMotionType } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { getSurvivingTroopers as baSurvivingTroopers } from '@/utils/gameplay/battlearmor/state';
+import { chainWhipPartnerId } from '@/utils/gameplay/chainWhipHold';
 import {
   frontTurretFacingOf,
   hasAvailableTurret,
@@ -36,6 +37,7 @@ import {
 } from '@/utils/gameplay/vehicleFiringArc';
 import {
   attackerArcContextFromUnitState,
+  onlyMainGunTurns,
   resolveAttackerTorsoFacing,
 } from '@/utils/gameplay/weaponMountFiringArc';
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
@@ -99,12 +101,6 @@ function normalizeLookupKey(value: string | undefined): string | undefined {
   if (!value) return undefined;
   const normalized = value.toLowerCase().replace(/[^a-z0-9]/g, '');
   return normalized.length > 0 ? normalized : undefined;
-}
-
-function vehicleMotionTypeFromGroundMotion(
-  motionType: GroundMotionType,
-): VehicleMotionType {
-  return VEHICLE_MOTION_TYPE_BY_GROUND_MOTION[motionType];
 }
 
 function fallbackVehicleMotionType(
@@ -242,6 +238,23 @@ export function vehicleTurretFacings(
   };
 }
 
+/**
+ * Where a unit's torso points, only while it is turned away from the legs. A
+ * vehicle has none: its turrets are `vehicleTurretFacings`.
+ */
+export function turnedTorsoFacing(
+  unitId: string,
+  state: IUnitGameState,
+  unitType: string | undefined,
+): Pick<IUnitTokenBase, 'secondaryFacing'> {
+  if (state.combatState?.kind === 'vehicle') return {};
+  const facing = ((Math.trunc(state.facing) % 6) + 6) % 6;
+  const secondaryFacing = resolveAttackerTorsoFacing(
+    attackerArcContextFromUnitState(unitId, state, { unitType }),
+  );
+  return secondaryFacing === facing ? {} : { secondaryFacing };
+}
+
 function vehicleAltitudeFromState(
   motionType: GroundMotionType,
   altitude: number | undefined,
@@ -287,6 +300,7 @@ export interface IUnitTokenInfo {
   /** The design alone when the full label also identifies a pilot. */
   readonly designName?: string;
   readonly side: GameSide;
+  readonly playedBy?: 'computer';
   readonly unitType?: string;
   /** Session unit tonnage, used when the state carries none. */
   readonly tonnage?: number;
@@ -328,39 +342,36 @@ export function unitStateToToken(
   // mutating chassis `facing` (so token renderers keep body orientation intact
   // and combat projections resolve torso/arm vs leg arcs from one owner).
   // Hidden contacts and observed-facing fog snapshots never leak live twist.
-  const normalizedBaseFacing = ((Math.trunc(state.facing) % 6) + 6) % 6;
-  // A vehicle's turrets are drawn by its own token, from the same owner.
-  const effectiveTorsoFacing =
-    !isHidden &&
-    fog.facing === undefined &&
-    state.combatState?.kind !== 'vehicle'
-      ? resolveAttackerTorsoFacing(
-          attackerArcContextFromUnitState(unitId, state, {
-            unitType: unitInfo.unitType,
-          }),
-        )
-      : normalizedBaseFacing;
+  const torso =
+    isHidden || fog.facing !== undefined
+      ? {}
+      : turnedTorsoFacing(unitId, state, unitInfo.unitType);
 
   // The shared base used by every variant. Typed as `IUnitTokenBase` so it
   // doesn't carry a `unitType` discriminator yet — each branch tags it below.
   const base: IUnitTokenBase = {
     unitId,
     name: unitInfo.name,
+    ...(unitInfo.designName ? { designName: unitInfo.designName } : {}),
     side: unitInfo.side,
+    ...(unitInfo.playedBy && { playedBy: unitInfo.playedBy }),
     position: state.position,
     facing: state.facing,
-    ...(effectiveTorsoFacing !== normalizedBaseFacing
-      ? { secondaryFacing: effectiveTorsoFacing }
-      : {}),
+    ...torso,
     ...(state.mountFacings && !isHidden
       ? { mountFacings: state.mountFacings }
+      : {}),
+    ...(state.armsFlipped && !isHidden ? { armsFlipped: true } : {}),
+    ...(chainWhipPartnerId(state) !== undefined && !isHidden
+      ? { chainWhipGripped: true }
       : {}),
     isSelected: flags.isSelected ?? false,
     isValidTarget: flags.isValidTarget ?? false,
     isActiveTarget: flags.isActiveTarget ?? false,
     isSecondaryTarget: flags.isSecondaryTarget ?? false,
     attackInfeasibleReason: flags.attackInfeasibleReason,
-    isDestroyed: state.destroyed,
+    // An abandoned unit is a wreck; one out of sight does not give that away.
+    isDestroyed: state.destroyed || (state.hasEjected === true && !isHidden),
     ...(flags.isActiveUnit ? { isActiveUnit: true } : {}),
     // Posture is visible information; a hidden contact keeps none.
     ...(state.prone && !isHidden ? { isProne: true } : {}),
@@ -405,15 +416,20 @@ export function unitStateToToken(
       return {
         ...base,
         unitType: TokenUnitType.Vehicle,
-        vehicleMotionType: vehicleMotionTypeFromGroundMotion(
-          cs.state.motionType,
-        ),
+        vehicleMotionType:
+          VEHICLE_MOTION_TYPE_BY_GROUND_MOTION[cs.state.motionType],
         altitude: vehicleAltitudeFromState(
           cs.state.motionType,
           cs.state.altitude,
         ),
-        // An observed-facing snapshot does not leak where a turret points now.
-        ...(fog.facing === undefined ? vehicleTurretFacings(state) : {}),
+        // An observed-facing snapshot does not leak where a turret points now,
+        // nor who got on or off since.
+        ...(fog.facing === undefined && {
+          ...vehicleTurretFacings(state),
+          ...(state.passengersAboard && {
+            passengersAboard: state.passengersAboard,
+          }),
+        }),
       };
     case 'platoon':
       return {
@@ -438,6 +454,7 @@ export function unitStateToToken(
         protoCount: cs.state.destroyed ? 0 : 1,
         isGlider: cs.state.chassisType === ProtoChassis.GLIDER,
         hasMainGun: cs.state.hasMainGun,
+        ...(onlyMainGunTurns(state) ? { onlyMainGunTurns: true } : {}),
       };
   }
 }

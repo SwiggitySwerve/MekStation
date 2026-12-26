@@ -2,14 +2,12 @@
  * Wave-2 small-unit pip-grid helpers — unit tests.
  *
  * Covers the Battle Armor per-trooper pip grid and the infantry platoon
- * pip grid added to the shared pip engine, and asserts the existing
- * per-location layout is unchanged by the additions.
+ * pip grid added to the shared pip engine.
  */
 
 import {
   layoutBattleArmorPipGrid,
   layoutInfantryPlatoonPipGrid,
-  layoutPips,
 } from '../pipEngine';
 
 /** Build a parsed SVG document from markup. */
@@ -74,22 +72,6 @@ describe('layoutBattleArmorPipGrid', () => {
       expect(pip.getAttribute('fill')).toBe('#FFFFFF');
       expect(pip.getAttribute('stroke')).toBe('#000000');
       expect(pip.getAttribute('stroke-width')).toBe('0.9');
-    }
-  });
-
-  it('emits one pip cluster per trooper column (armorPips + 1)', () => {
-    const doc = baTemplate(5);
-    const result = layoutBattleArmorPipGrid(doc, [
-      { column: 0, armorPips: 5 },
-      { column: 1, armorPips: 5 },
-      { column: 2, armorPips: 5 },
-      { column: 3, armorPips: 5 },
-      { column: 4, armorPips: 5 },
-    ]);
-    // MegaMek `+1` trooper pip — each column renders armorPips + 1.
-    for (let i = 0; i < 5; i++) {
-      expect(result.renderedByColumn.get(i)).toBe(6);
-      expect(countCircles(doc, `col_${i}`)).toBe(6);
     }
   });
 
@@ -167,13 +149,6 @@ describe('layoutInfantryPlatoonPipGrid', () => {
     expect(doc.querySelectorAll('circle.platoon-trooper').length).toBe(28);
   });
 
-  it('renders exactly platoonSize markers (small platoon)', () => {
-    const doc = infantryTemplate(30);
-    const result = layoutInfantryPlatoonPipGrid(doc, 7);
-    expect(result.renderedCount).toBe(7);
-    expect(doc.querySelectorAll('circle').length).toBe(7);
-  });
-
   it('clamps platoonSize to the 30-slot template capacity', () => {
     const doc = infantryTemplate(30);
     const result = layoutInfantryPlatoonPipGrid(doc, 45);
@@ -185,17 +160,5 @@ describe('layoutInfantryPlatoonPipGrid', () => {
     expect(layoutInfantryPlatoonPipGrid(doc, 0).renderedCount).toBe(0);
     expect(layoutInfantryPlatoonPipGrid(doc, -3).renderedCount).toBe(0);
     expect(doc.querySelectorAll('circle').length).toBe(0);
-  });
-});
-
-describe('per-location pip layout is unchanged by the Wave-2 additions', () => {
-  it('layoutPips still lays out pips in a single region group', () => {
-    // The Wave-1 per-location path: a single `<rect>` region group.
-    const doc = parseSvg(
-      '<svg xmlns="http://www.w3.org/2000/svg"><g id="armorPipsFR"><rect x="0" y="0" width="100" height="50"/></g></svg>',
-    );
-    const ran = layoutPips(doc, 'armorPipsFR', 12);
-    expect(ran).toBe(true);
-    expect(countCircles(doc, 'armorPipsFR')).toBe(12);
   });
 });

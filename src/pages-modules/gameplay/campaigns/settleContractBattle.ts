@@ -1,6 +1,6 @@
 /**
- * Settles a contract battle without playing it: the Mission Launch page's
- * default deployment from the force assigned to the battle, then the
+ * Settles a contract battle without playing it: units of the force assigned to
+ * the battle, chosen under the Mission Launch page's rules, then the
  * pre-battle page's auto-resolve launch.
  */
 import type { IPreBattleLaunchOptions } from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
@@ -8,7 +8,15 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
+import {
+  earlierLaunches,
+  reinforcementTerms,
+} from '@/lib/campaign/encounter/missionArrivals';
 import { buildPreBattleLaunchLinkage } from '@/lib/campaign/encounter/preBattleLaunchLinkage';
+import {
+  harmfulBattleAir,
+  readAirRefusals,
+} from '@/lib/campaign/readiness/airReadiness';
 import { readLaunchAssignedDesigns } from '@/lib/campaign/readiness/assignedDesignAdmission';
 import { fetchCanonicalCatalogSnapshot } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import {
@@ -18,6 +26,7 @@ import {
 import { readReadinessAuthority } from '@/lib/campaign/readiness/useReadinessAuthority';
 import { fetchEncounterPreview } from '@/services/encounter/encounterRulePreview';
 import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGameSession';
+import { commandRoster } from '@/stores/campaign/campaignForceActions';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { useEncounterStore } from '@/stores/useEncounterStore';
@@ -25,74 +34,113 @@ import { useForceStore } from '@/stores/useForceStore';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 
-import { prepareSoloMissionEncounter } from './missionLaunchPage.launch';
+import { prepareSoloMissionEncounter } from './missionLaunchPage.solo';
+import { settlementRefusal } from './rosterUnitSelection';
 
-/** Who of the battle's assigned force the launch page would send by default. */
-async function assignedDeployment(
+/**
+ * The launch page's readiness of the battle's force for one selection of its
+ * units; without a selection, the page's default one.
+ */
+export type SettlementRoster = (
+  selectedRosterUnitIds?: readonly string[],
+) => IMissionReadinessProjection;
+
+/**
+ * Reads what the readiness of the battle's assigned force depends on, and of
+ * the units an earlier launch sent to it that can still come.
+ */
+export async function readSettlementRoster(
   campaign: ICampaign,
   missionId: string,
   battle: IContractBattle,
-): Promise<IMissionReadinessProjection> {
+): Promise<SettlementRoster> {
+  // Who commands, and so when a late unit arrives, depends on their skills.
+  await usePilotStore.getState().loadPilots();
   const force = campaign.forces.get(battle.forceId);
   const { units, pilots } = useCampaignRosterStore.getState();
-  const assigned = units.filter((unit) => force?.unitIds.includes(unit.unitId));
-  const [catalog, assignedDesigns, authority] = await Promise.all([
+  const own = battle.interceptedFrom?.unitIds ?? force?.unitIds ?? [];
+  const sent = Object.values(battle.reinforcements ?? {}).flatMap(
+    ({ unitIds }) => unitIds,
+  );
+  const terms = reinforcementTerms(
+    campaign,
+    missionId,
+    battle,
+    commandRoster(),
+  );
+  const { unreachable, committed } = earlierLaunches(
+    terms,
+    battle,
+    new Set([...own, ...sent]),
+  );
+  const assigned = units.filter(
+    ({ unitId }) =>
+      own.includes(unitId) ||
+      (terms && sent.includes(unitId) && !unreachable.has(unitId)),
+  );
+  const [catalog, assignedDesigns, authority, airRefusals] = await Promise.all([
     fetchCanonicalCatalogSnapshot(),
     readLaunchAssignedDesigns(campaign.id, assigned),
     readReadinessAuthority(campaign.id),
+    readAirRefusals(assigned, harmfulBattleAir(battle)),
   ]);
-  const projection = buildMissionReadinessProjection({
-    campaignId: campaign.id,
-    mission: campaign.missions.get(missionId),
-    units: assigned,
-    pilots,
-    campaign,
-    authority,
-    catalog,
-    assignedDesigns,
-    repairBay: selectRepairBay(campaign),
-  });
-  if (projection.selectedUnits.length === 0) {
-    const reasons = projection.units.flatMap((unit) =>
-      unit.reasons
-        .filter((reason) => reason.severity === 'blocker')
-        .map((reason) => reason.message),
-    );
-    throw new Error(
-      [`Nobody in ${force?.name ?? 'the assigned force'} can deploy.`]
-        .concat(reasons)
-        .join(' '),
-    );
-  }
-  if (!projection.canLaunch)
-    throw new Error(
-      projection.unresolvedBlockers.map((reason) => reason.message).join(' '),
-    );
-  return projection;
+  return (selectedRosterUnitIds) =>
+    buildMissionReadinessProjection({
+      campaignId: campaign.id,
+      mission: campaign.missions.get(missionId),
+      today: campaign.currentDate,
+      units: assigned,
+      pilots,
+      campaign,
+      authority,
+      catalog,
+      assignedDesigns,
+      airRefusals,
+      repairBay: selectRepairBay(campaign),
+      selectedRosterUnitIds,
+      present: terms?.present,
+      unreachable,
+      committed,
+    });
 }
 
 export type SettlementLaunch = Omit<IPreBattleLaunchOptions, 'showToast'>;
 
 /**
- * Opens the battle's encounter and gathers what the pre-battle page would
- * launch it with. Throws when nobody can be sent or the launch is refused.
+ * Opens the battle's encounter with the chosen units and gathers what the
+ * pre-battle page would launch it with. The units are read again here: one that
+ * can no longer go refuses the whole selection, and so does the launch.
  */
 export async function prepareContractBattleSettlement({
   campaign,
   missionId,
   battle,
+  selectedRosterUnitIds,
   router,
 }: {
   readonly campaign: ICampaign;
   readonly missionId: string;
   readonly battle: IContractBattle;
+  readonly selectedRosterUnitIds: readonly string[];
   readonly router: IPreBattleLaunchOptions['router'];
 }): Promise<SettlementLaunch> {
+  const roster = await readSettlementRoster(campaign, missionId, battle);
+  const readinessProjection = roster(selectedRosterUnitIds);
+  const refusal = settlementRefusal(
+    readinessProjection,
+    campaign.forces.get(battle.forceId)?.name,
+  );
+  if (refusal) throw new Error(refusal);
+  const going = new Set(readinessProjection.selectedRosterUnitIds);
+  if (selectedRosterUnitIds.some((unitId) => !going.has(unitId)))
+    throw new Error(
+      'The units that can go have changed. Check the list and settle again.',
+    );
   const encounterId = await prepareSoloMissionEncounter({
     campaign,
     missionKey: missionId,
     battleKey: battle.id,
-    readinessProjection: await assignedDeployment(campaign, missionId, battle),
+    readinessProjection,
     store: getCampaignStore(),
   });
   await Promise.all([

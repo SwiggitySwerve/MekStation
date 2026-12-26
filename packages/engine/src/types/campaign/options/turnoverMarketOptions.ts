@@ -26,6 +26,50 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
     step: 1,
     defaultValue: defaults.fatigueRate ?? 1,
   },
+  fatigueLeaveThreshold: {
+    key: 'fatigueLeaveThreshold',
+    group: OptionGroupId.Personnel,
+    label: 'Automatic Leave Threshold',
+    description:
+      'Someone this tired goes on leave and returns once recovered. 0 turns it off.',
+    type: 'number',
+    min: 0,
+    max: 30,
+    step: 1,
+    defaultValue: defaults.fatigueLeaveThreshold ?? 0,
+  },
+  fatigueUndeploymentThreshold: {
+    key: 'fatigueUndeploymentThreshold',
+    group: OptionGroupId.Personnel,
+    label: 'Automatic Stand-Down Threshold',
+    description:
+      'On Mondays, a force with at least half its units crewed by someone this tired is offered no new battle that week. 0 turns it off.',
+    type: 'number',
+    min: 0,
+    max: 30,
+    step: 1,
+    defaultValue: defaults.fatigueUndeploymentThreshold ?? 0,
+  },
+  fieldKitchenCapacity: {
+    key: 'fieldKitchenCapacity',
+    group: OptionGroupId.Personnel,
+    label: 'Field Kitchen Capacity',
+    description:
+      'People one field kitchen feeds. On contract and planetside, everyone recovers 1 more point a week when the kitchens feed them all.',
+    type: 'number',
+    min: 1,
+    max: 1000,
+    step: 1,
+    defaultValue: defaults.fieldKitchenCapacity ?? 150,
+  },
+  fieldKitchenIgnoreNonCombatants: {
+    key: 'fieldKitchenIgnoreNonCombatants',
+    group: OptionGroupId.Personnel,
+    label: 'Kitchens Ignore Non-Combatants',
+    description: 'Support staff do not count against field kitchen capacity.',
+    type: 'boolean',
+    defaultValue: defaults.fieldKitchenIgnoreNonCombatants ?? true,
+  },
   useTurnover: {
     key: 'useTurnover',
     group: OptionGroupId.Turnover,
@@ -85,6 +129,24 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
     type: 'boolean',
     defaultValue: defaults.useHRStrain,
   },
+  useFactionModifiers: {
+    key: 'useFactionModifiers',
+    group: OptionGroupId.Turnover,
+    label: 'Faction Reasons',
+    description:
+      'Where people come from, a war with their faction, and life in a pirate band change how many leave.',
+    type: 'boolean',
+    defaultValue: defaults.useFactionModifiers,
+  },
+  useRecentPromotionModifier: {
+    key: 'useRecentPromotionModifier',
+    group: OptionGroupId.Turnover,
+    label: 'Recent Promotion',
+    description:
+      'In the six months after a promotion a person is less likely to leave.',
+    type: 'boolean',
+    defaultValue: defaults.useRecentPromotionModifier,
+  },
   trackFactionStanding: {
     key: 'trackFactionStanding',
     group: OptionGroupId.FactionStanding,
@@ -104,6 +166,24 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
     max: 10,
     step: 0.1,
     defaultValue: defaults.regardChangeMultiplier,
+  },
+  standingClosesSystems: {
+    key: 'standingClosesSystems',
+    group: OptionGroupId.FactionStanding,
+    label: 'Standing Closes Systems',
+    description:
+      'Journeys go around the systems of a faction that outlawed the company or is at war with its own. A contract can still be reached.',
+    type: 'boolean',
+    defaultValue: defaults.standingClosesSystems,
+  },
+  standingCommandCircuit: {
+    key: 'standingCommandCircuit',
+    group: OptionGroupId.FactionStanding,
+    label: 'Standing Command Circuits',
+    description:
+      'An employer that thinks highly of the company lends a command circuit until the contract starts, so JumpShips recharge much faster.',
+    type: 'boolean',
+    defaultValue: defaults.standingCommandCircuit,
   },
   autoAwardConfig: {
     key: 'autoAwardConfig',

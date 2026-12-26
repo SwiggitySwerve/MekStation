@@ -11,19 +11,6 @@ import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCal
 import { calculateInfantryBV, getInfantryPilotMultiplier } from '../infantryBV';
 import { baseInput } from './infantryBV.test.helpers';
 
-describe('Infantry BV Dispatch', () => {
-  it('calculateInfantryBV returns IInfantryBVBreakdown shape', () => {
-    const result = calculateInfantryBV(baseInput());
-    expect(result).toHaveProperty('perTrooper');
-    expect(result).toHaveProperty('motiveMultiplier');
-    expect(result).toHaveProperty('antiMechMultiplier');
-    expect(result).toHaveProperty('fieldGunBV');
-    expect(result).toHaveProperty('platoonBV');
-    expect(result).toHaveProperty('pilotMultiplier');
-    expect(result).toHaveProperty('final');
-  });
-});
-
 describe('Infantry Pilot Multiplier', () => {
   it('defaults to 4/5 gunnery/piloting (= 1.0 baseline)', () => {
     expect(getInfantryPilotMultiplier(undefined, undefined)).toBe(1.0);

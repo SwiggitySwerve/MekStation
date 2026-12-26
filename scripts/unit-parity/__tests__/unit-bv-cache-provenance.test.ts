@@ -10,6 +10,14 @@ import {
   writeSourceManifest,
 } from '../unit-bv-source-manifest';
 
+jest.mock('../../ci/import-closure.cjs', () =>
+  jest
+    .requireActual<typeof import('./importClosureOnce.test-helpers')>(
+      './importClosureOnce.test-helpers',
+    )
+    .importClosureOnce(),
+);
+
 let root: string;
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'bv-cache-receipt-'));

@@ -3,13 +3,7 @@
  */
 
 import { ForceRole, FormationLevel } from '../enums';
-import {
-  type IForce,
-  getAllParents,
-  getAllSubForces,
-  getAllUnits,
-  getFullName,
-} from '../Force';
+import { type IForce, getAllSubForces } from '../Force';
 
 describe('getAllSubForces', () => {
   it('should return empty array for force with no children', () => {
@@ -268,51 +262,5 @@ describe('getAllSubForces', () => {
     expect(subForces).toHaveLength(5);
     expect(subForces[0].id).toBe('force-1');
     expect(subForces[4].id).toBe('force-5');
-  });
-
-  it('should handle wide tree (many siblings)', () => {
-    const battalion: IForce = {
-      id: 'battalion-1',
-      name: '1st Battalion',
-      parentForceId: undefined,
-      subForceIds: [
-        'company-1',
-        'company-2',
-        'company-3',
-        'company-4',
-        'company-5',
-      ],
-      unitIds: [],
-      forceType: ForceRole.STANDARD,
-      formationLevel: FormationLevel.BATTALION,
-      commanderId: undefined,
-      createdAt: '2026-01-26T10:00:00Z',
-      updatedAt: '2026-01-26T10:00:00Z',
-    };
-
-    const companies: IForce[] = [];
-    for (let i = 1; i <= 5; i++) {
-      companies.push({
-        id: `company-${i}`,
-        name: `${i}${i === 1 ? 'st' : i === 2 ? 'nd' : i === 3 ? 'rd' : 'th'} Company`,
-        parentForceId: 'battalion-1',
-        subForceIds: [],
-        unitIds: [],
-        forceType: ForceRole.STANDARD,
-        formationLevel: FormationLevel.COMPANY,
-        commanderId: undefined,
-        createdAt: '2026-01-26T10:00:00Z',
-        updatedAt: '2026-01-26T10:00:00Z',
-      });
-    }
-
-    const forceMap = new Map<string, IForce>([
-      [battalion.id, battalion],
-      ...companies.map((c) => [c.id, c] as [string, IForce]),
-    ]);
-
-    const subForces = getAllSubForces(battalion, forceMap);
-
-    expect(subForces).toHaveLength(5);
   });
 });

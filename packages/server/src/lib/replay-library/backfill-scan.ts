@@ -7,17 +7,14 @@ import type {
   IReplayManifestEntry,
   ISwarmReplayManifestEntry,
 } from '@/lib/replay-library/types';
-import type {
-  GameEventType,
-  IGameEndedPayload,
-  IGameEvent,
-} from '@/types/gameplay';
+import type { IGameEndedPayload, IGameEvent } from '@/types/gameplay';
 
 import {
   replayTurnCount,
   replayBvTotal,
 } from '@/lib/replay-library/eventMetadata';
-import { GameSide, ReplaySource } from '@/types/gameplay';
+import { GameEventType, GameSide, ReplaySource } from '@/types/gameplay';
+import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import { logger } from '@/utils/logger';
 
 import type { IDerivedBaseFields, IFileSummary } from './backfill-scan.types';
@@ -28,14 +25,14 @@ import {
   buildQuickEntry,
   buildSwarmEntry,
 } from './backfill-scan.builders';
-export type { IDerivedBaseFields, IFileSummary } from './backfill-scan.types';
+import { replayLibraryRoot } from './libraryRoot';
 export interface IScanReplayDirectoryOptions {
   readonly cwd?: string;
 }
 export async function scanReplayDirectory(
   options: IScanReplayDirectoryOptions = {},
 ): Promise<readonly IReplayManifestEntry[]> {
-  const cwd = options.cwd ?? process.cwd();
+  const cwd = replayLibraryRoot(options.cwd);
   const reportsRoot = path.resolve(cwd, 'simulation-reports');
   try {
     await fs.access(reportsRoot);
@@ -107,9 +104,9 @@ async function buildPartitionEntry(
   const baseFields = await deriveBaseFields(filePath, summary, relativePath);
   switch (source) {
     case ReplaySource.Swarm:
-      return buildSwarmEntry(gameId, baseFields, summary);
+      return buildSwarmEntry(gameId, baseFields);
     case ReplaySource.Quick:
-      return buildQuickEntry(gameId, baseFields, summary);
+      return buildQuickEntry(gameId, baseFields);
     case ReplaySource.Encounter:
       return buildEncounterEntry(gameId, baseFields, summary);
     case ReplaySource.PvP:
@@ -204,25 +201,26 @@ async function streamFileSummary(filePath: string): Promise<IFileSummary> {
   const rl = createInterface({ input: stream, crlfDelay: Infinity });
   let gameCreated: IGameEvent | null = null;
   let gameEnded: IGameEvent | null = null;
-  const lines: string[] = [];
+  const events: IGameEvent[] = [];
   for await (const line of rl) {
     const trimmed = line.trim();
     if (!trimmed) continue;
-    lines.push(trimmed);
     let parsed: IGameEvent;
     try {
       parsed = JSON.parse(trimmed) as IGameEvent;
     } catch {
       continue;
     }
-    if (!gameCreated && parsed.type === ('game_created' as GameEventType)) {
+    if (!gameCreated && parsed.type === GameEventType.GameCreated) {
       gameCreated = parsed;
     }
-    if (parsed.type === ('game_ended' as GameEventType)) {
+    if (parsed.type === GameEventType.GameEnded) {
       gameEnded = parsed;
     }
+    if (typeof parsed === 'object' && !Array.isArray(parsed))
+      events.push(parsed);
   }
-  return { gameCreated, gameEnded, lines };
+  return { gameCreated, gameEnded, events };
 }
 async function deriveBaseFields(
   filePath: string,
@@ -239,30 +237,14 @@ async function deriveBaseFields(
     }
   }
   const winner = resolveWinner(summary.gameEnded);
-  const turns = resolveTurns(summary);
+  const turns = replayTurnCount(summary.events);
   const bvTotal = computeBvTotal(summary.gameCreated, relativePath);
   return { path: relativePath, createdAt, turns, winner, bvTotal };
 }
 function resolveWinner(gameEnded: IGameEvent | null): GameSide | null {
   if (!gameEnded) return null;
   const payload = gameEnded.payload as IGameEndedPayload;
-  if (payload.winner === 'draw') return null;
-  if (payload.winner === GameSide.Player) return GameSide.Player;
-  if (payload.winner === GameSide.Opponent) return GameSide.Opponent;
-  return null;
-}
-function resolveTurns(summary: IFileSummary): number {
-  const events: IGameEvent[] = [];
-  for (const line of summary.lines) {
-    try {
-      const event: unknown = JSON.parse(line);
-      if (event && typeof event === 'object' && !Array.isArray(event))
-        events.push(event as IGameEvent);
-    } catch {
-      continue;
-    }
-  }
-  return replayTurnCount(events);
+  return ALL_GAME_SIDES.find((side) => side === payload.winner) ?? null;
 }
 function computeBvTotal(
   gameCreated: IGameEvent | null,

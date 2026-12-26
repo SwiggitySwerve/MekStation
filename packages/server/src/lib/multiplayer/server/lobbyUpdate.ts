@@ -2,13 +2,17 @@ import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
 
+import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 import { changedRuleLabels } from '@/constants/scenario/battleSetupRules';
 import { unitsOfSeats } from '@/lib/multiplayer/server/sideAssignments';
 import { nowIso } from '@/types/multiplayer/Protocol';
+import { hiddenInformationSummary } from '@/utils/gameplay/hiddenInformation';
 import { minefieldSummary } from '@/utils/gameplay/minefields/minefieldSetting';
 import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
+import { terrainSummary } from '@/utils/gameplay/terrainSummary';
 
 import { disconnectedSlots } from './lobby/lobbyPresence';
+import { pickedSlots, picksUnitsInLobby } from './lobby/sealedPicks';
 
 /**
  * What the host set up, for the lobby. The goal and the units come from the
@@ -16,16 +20,30 @@ import { disconnectedSlots } from './lobby/lobbyPresence';
  * fog of war no unit is named.
  */
 function matchSetup(
-  { config, seats }: IMatchMeta,
+  meta: IMatchMeta,
   { currentState, units }: IGameSession,
 ): ILobbyUpdated['match'] {
+  const { config, seats } = meta;
   return {
     mapRadius: config.mapRadius,
+    // A loaded board is too large to send with every change of the lobby.
+    ...(!config.board && {
+      terrain: config.terrain,
+      mapNumber: config.mapNumber,
+      ...(config.mission?.kind === 'convoy' && { mission: config.mission }),
+    }),
     goal: battleGoal(currentState, config.turnLimit).label,
     rules: [
+      terrainSummary(config),
+      config.customObjective || undefined,
       ...changedRuleLabels(config.optionalRules),
       minefieldSummary(config.minefields),
+      config.environmentalConditions &&
+        describeBattleConditions(config.environmentalConditions),
+      hiddenInformationSummary(config),
     ].filter((label) => label !== undefined),
+    ...(config.fogOfWar && { hiddenInformation: true as const }),
+    ...(picksUnitsInLobby(meta) && { pickedSlots: pickedSlots(meta) }),
     units: config.fogOfWar
       ? {}
       : Object.fromEntries(
@@ -56,6 +74,7 @@ export function lobbyUpdate(
     seats: [...(meta.seats ?? [])],
     status: meta.status,
     hostPlayerId: meta.hostPlayerId,
+    ...(meta.firstHost && { firstHostPlayerId: meta.firstHost.playerId }),
     ...(meta.status === 'lobby' && { match: matchSetup(meta, session) }),
     ...(lost.length > 0 && { disconnectedSlots: lost }),
   };

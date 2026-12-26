@@ -25,6 +25,7 @@ export function appendNeuralFeedbackEvents<Log extends ICombatLog>(input: {
   readonly phase?: GamePhase;
 }): Log {
   let session = input.session;
+  if (session.currentState.units[input.targetId]?.hasEjected) return session;
   for (const feedback of [
     ...(input.damageResult.neuralFeedbackPilotDamage ?? []),
     input.damageResult.eiFeedbackPilotDamage,
@@ -48,6 +49,8 @@ export function appendNeuralFeedbackEvents<Log extends ICombatLog>(input: {
         feedback.consciousnessCheckRequired,
         feedback.conscious && pilot?.pilotConscious,
         {
+          knockedOutRoles: feedback.knockedOutRoles,
+          pilotExtraHits: feedback.pilotExtraHits,
           edgeReroll: feedback.edgeReroll,
           edgeSuperseded: feedback.edgeSuperseded,
           edgeTrigger: feedback.edgeTrigger,
@@ -82,6 +85,8 @@ export function withBufferedFeedback(input: {
       // With the wounds an ammunition explosion added since the hit landed.
       pilotWounds: state.pilotWounds + now.pilotWounds - before.pilotWounds,
       pilotConscious: state.pilotConscious && now.pilotConscious !== false,
+      crewSeats: now.crewSeats ?? state.crewSeats,
+      pilotExtraHits: now.pilotExtraHits,
       // Both sides may have spent Edge; the smaller count is what is left.
       edgePointsRemaining: edge.length ? Math.min(...edge) : undefined,
     },

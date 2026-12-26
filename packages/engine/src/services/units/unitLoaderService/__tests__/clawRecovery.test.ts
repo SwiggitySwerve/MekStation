@@ -4,18 +4,9 @@ import { join } from 'node:path';
 import { getEquipmentCalculatorService } from '@/services/equipment/EquipmentCalculatorService';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import {
-  getVariableEquipmentFormulas,
-  getVariableEquipmentIds,
-  hasVariableEquipmentFormulas,
-} from '@/services/equipment/variableEquipmentFormulas';
+import { VARIABLE_EQUIPMENT_FORMULAS } from '@/services/equipment/variableEquipmentFormulas';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EquipmentCategory } from '@/types/equipment';
-import {
-  calculatePhysicalWeaponSlots,
-  calculatePhysicalWeaponWeight,
-  PhysicalWeaponType,
-} from '@/types/equipment/PhysicalWeaponTypes';
 
 import cudgel from '../../../../../../../public/data/units/battlemechs/4-clan-invasion/experimental/Cudgel CDG-1B.json';
 import { UnitLoaderService } from '../unitLoader';
@@ -52,12 +43,6 @@ it.each([
         costCBills: tonnage * 200,
       });
     }
-    expect(
-      calculatePhysicalWeaponWeight(PhysicalWeaponType.CLAWS, tonnage),
-    ).toBe(criticalSlots);
-    expect(
-      calculatePhysicalWeaponSlots(PhysicalWeaponType.CLAWS, tonnage),
-    ).toBe(criticalSlots);
   },
 );
 
@@ -80,10 +65,9 @@ it('exposes the native sizing identity without replacing API IDs or duplicating 
       .getAllEquipment()
       .filter((item) => item.id === 'claw'),
   ).toEqual([]);
-  expect(getVariableEquipmentIds()).toContain('claw');
-  expect(hasVariableEquipmentFormulas('claw')).toBe(true);
-  expect(getVariableEquipmentFormulas('claw')).toBe(
-    getVariableEquipmentFormulas('claws'),
+  expect(Object.keys(VARIABLE_EQUIPMENT_FORMULAS)).toContain('claw');
+  expect(VARIABLE_EQUIPMENT_FORMULAS['claw']).toBe(
+    VARIABLE_EQUIPMENT_FORMULAS['claws'],
   );
 });
 

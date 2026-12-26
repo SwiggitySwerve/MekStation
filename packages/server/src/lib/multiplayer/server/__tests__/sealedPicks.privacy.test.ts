@@ -1,0 +1,667 @@
+/**
+ * A match with hidden information, from its creation to the first turn, over
+ * the real routes, the real socket binding and a real database. Everything a
+ * host who plays, a guest, a watcher and a stranger can read is searched for
+ * what the others chose.
+ */
+import type { NextApiHandler, NextApiRequest, NextApiResponse } from 'next';
+
+import { EventEmitter } from 'node:events';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import type {
+  IIntentPayload,
+  IOwnPicks,
+  IServerMessage,
+} from '@/types/multiplayer/Protocol';
+import type { IUnitPick } from '@/types/multiplayer/UnitPick';
+
+import { rulesFingerprint } from '@/constants/appVersion';
+import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
+import exportRoute from '@/pages/api/matches/[id]/export';
+import headRoute from '@/pages/api/matches/[id]/head';
+import previewRoute from '@/pages/api/matches/[id]/private-preview';
+import timelineRoute from '@/pages/api/matches/[id]/timeline';
+import historyRoute from '@/pages/api/multiplayer/history';
+import historyMatchRoute from '@/pages/api/multiplayer/history/[id]';
+import inviteRoute from '@/pages/api/multiplayer/invites/[roomCode]';
+import lobbiesRoute from '@/pages/api/multiplayer/lobbies';
+import matchesRoute from '@/pages/api/multiplayer/matches';
+import matchRoute from '@/pages/api/multiplayer/matches/[id]';
+import battlesRoute from '@/pages/api/multiplayer/matches/[id]/battles';
+import damageRoute from '@/pages/api/multiplayer/matches/[id]/damage';
+import participantsRoute from '@/pages/api/multiplayer/matches/[id]/participants';
+import spectateRoute from '@/pages/api/multiplayer/matches/[id]/spectate';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
+import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
+import { nowIso } from '@/types/multiplayer/Protocol';
+
+import { bindMultiplayerSocketConnection } from '../bindMultiplayerSocketConnection';
+import { DurableMatchStore } from '../DurableMatchStore';
+import {
+  _resetDefaultMatchStore,
+  _setDefaultMatchStoreForTests,
+  getDefaultMatchStore,
+} from '../getDefaultMatchStore';
+import {
+  _resetMatchHostRegistry,
+  bootstrapMultiplayerServer,
+  getMatchHostRegistry,
+} from '../MatchHostRegistry';
+import { MAX_BUFFERED_BYTES } from '../ServerMatchBroadcaster';
+import { headOf, type IViewerHead } from './viewerHead.test-helpers';
+
+jest.mock('@/lib/multiplayer/server/auth', () => ({
+  authenticateRequest: async (req: {
+    readonly headers: Readonly<Record<string, string>>;
+  }) => ({
+    ok: true,
+    playerId: req.headers['x-player'],
+    publicKey: 'key',
+    token: {},
+  }),
+}));
+
+const HOST = 'pid_host';
+const GUEST = 'pid_guest';
+const WATCHER = 'pid_watcher';
+const STRANGER = 'pid_stranger';
+
+const WARHAMMER: IUnitPick = {
+  unitRef: 'warhammer-whm-6r',
+  pilotRef: 'Ada Quill',
+  gunnery: 3,
+  piloting: 4,
+};
+const GRIFFIN: IUnitPick = {
+  unitRef: 'griffin-grf-1n',
+  pilotRef: 'Bo Farrow',
+  gunnery: 2,
+  piloting: 6,
+};
+const HOSTS_CHOICE = /warhammer|whm-6r|ada quill/i;
+const GUESTS_CHOICE = /griffin|grf-1n|bo farrow/i;
+
+class Device extends EventEmitter {
+  readyState = 1;
+  bufferedAmount = 0;
+  readonly sent: string[] = [];
+  send(text: string): void {
+    this.sent.push(text);
+  }
+  close(): void {
+    this.readyState = 3;
+    this.emit('close');
+  }
+  messages<K extends IServerMessage['kind']>(kind: K) {
+    return this.sent
+      .map((text) => JSON.parse(text) as IServerMessage)
+      .filter(
+        (message): message is Extract<IServerMessage, { kind: K }> =>
+          message.kind === kind,
+      );
+  }
+}
+
+let directory: string;
+let matchId: string;
+let roomCode: string;
+let order = 0;
+
+const reopen = () =>
+  _setDefaultMatchStoreForTests(
+    new DurableMatchStore({ path: path.join(directory, 'matches.db') }),
+  );
+
+/** The server stops and another one starts on the same database. */
+async function restart(): Promise<void> {
+  _resetMatchHostRegistryKeepingMatches();
+  _resetDefaultMatchStore();
+  reopen();
+  await bootstrapMultiplayerServer();
+}
+
+/** A stopped process closes no match, so the hosts are only forgotten. */
+function _resetMatchHostRegistryKeepingMatches(): void {
+  const slot = Symbol.for('mekstation.multiplayer.matchHostRegistry');
+  delete (globalThis as Record<symbol, unknown>)[slot];
+}
+
+beforeEach(() => {
+  directory = mkdtempSync(path.join(tmpdir(), 'sealed-picks-'));
+  _resetRateLimitBucketsForTests();
+  // The unit catalog is fetched; serve it from the repository.
+  jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const { pathname } = new URL(String(input), 'http://localhost');
+    const text = readFileSync(
+      path.join(process.cwd(), 'public', decodeURIComponent(pathname)),
+      'utf8',
+    );
+    return {
+      ok: true,
+      status: 200,
+      json: async () => JSON.parse(text) as unknown,
+    } as Response;
+  });
+  reopen();
+});
+
+afterEach(() => {
+  _resetMatchHostRegistry();
+  _resetDefaultMatchStore();
+  jest.restoreAllMocks();
+  rmSync(directory, { recursive: true, force: true });
+});
+
+async function ask(
+  route: NextApiHandler,
+  playerId: string,
+  request: Partial<NextApiRequest> = {},
+): Promise<{ readonly status: number; readonly text: string }> {
+  let status = 200;
+  let text = '';
+  const res = {
+    setHeader: () => res,
+    getHeader: () => undefined,
+    removeHeader: () => undefined,
+    writeHead: (code: number) => {
+      status = code;
+      return res;
+    },
+    status: (code: number) => {
+      status = code;
+      return res;
+    },
+    json: (body: unknown) => {
+      text += JSON.stringify(body);
+      return res;
+    },
+    send: (body: unknown) => {
+      text += String(body);
+      return res;
+    },
+    write: (body: unknown) => {
+      text += String(body);
+      return true;
+    },
+    end: (body?: unknown) => {
+      text += body === undefined ? '' : String(body);
+      return res;
+    },
+    on: () => res,
+    once: () => res,
+  } as unknown as NextApiResponse;
+  await route(
+    {
+      method: 'GET',
+      query: { id: matchId, roomCode },
+      headers: { host: 'test.local', 'x-player': playerId },
+      socket: { remoteAddress: '127.0.0.1' },
+      ...request,
+    } as unknown as NextApiRequest,
+    res,
+  );
+  return { status, text };
+}
+
+const create = (body: object) =>
+  ask(matchesRoute, HOST, {
+    method: 'POST',
+    body: {
+      config: { mapRadius: 8, turnLimit: 20, fogOfWar: true },
+      layout: '1v1',
+      displayName: 'Hana',
+      ...body,
+    },
+  });
+
+async function createLobby(body: object = {}): Promise<string> {
+  const { status, text } = await create(body);
+  expect(status).toBe(201);
+  ({ matchId, roomCode } = JSON.parse(text) as {
+    matchId: string;
+    roomCode: string;
+  });
+  return text;
+}
+
+async function connect(playerId: string): Promise<Device> {
+  const device = new Device();
+  await bindMultiplayerSocketConnection({
+    socket: device as never,
+    matchId,
+    verifiedPlayerId: playerId,
+    logger: { error: jest.fn(), warn: jest.fn(), log: jest.fn() },
+  });
+  device.emit(
+    'message',
+    JSON.stringify({
+      kind: 'SessionJoin',
+      matchId,
+      ts: nowIso(),
+      playerId,
+      token: 'checked-at-the-door',
+      replayFidelityReaderMaxVersion: REPLAY_FIDELITY_READER_MAX_VERSION,
+      rulesFingerprint: rulesFingerprint(),
+    }),
+  );
+  await settled(() => device.messages('ReplayEnd').length > 0);
+  await settled(() => device.messages('LobbyUpdated').length > 0);
+  return device;
+}
+
+async function settled(done: () => boolean): Promise<void> {
+  for (let tries = 0; !done(); tries += 1) {
+    if (tries > 2_000) throw new Error('The server did not answer');
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+}
+
+/** Sends an order as the page does and returns the refusal, if any. */
+async function send(
+  device: Device,
+  playerId: string,
+  intent: IIntentPayload,
+  expectedHead?: IViewerHead,
+): Promise<string | undefined> {
+  const intentId = `order-${(order += 1)}`;
+  device.emit(
+    'message',
+    JSON.stringify({
+      kind: 'Intent',
+      matchId,
+      ts: nowIso(),
+      playerId,
+      intentId,
+      intent,
+      expectedHead,
+    }),
+  );
+  const answer = () =>
+    device.sent
+      .map((text) => JSON.parse(text) as Record<string, unknown>)
+      .find((message) => message.intentId === intentId);
+  await settled(() => answer() !== undefined);
+  // The answer may be followed by a private message or a new stream.
+  await getMatchHostRegistry().get(matchId)?.sendReplay(new Device(), 1e9);
+  const { kind, reason } = answer()!;
+  return kind === 'Error' ? String(reason) : undefined;
+}
+
+const pick = (
+  device: Device,
+  playerId: string,
+  slotId: string,
+  unit: IUnitPick,
+) => send(device, playerId, { kind: 'PickUnit', slotId, unit });
+
+const ready = (device: Device, playerId: string, slotId: string) =>
+  send(device, playerId, { kind: 'SetReady', slotId, ready: true });
+
+const READ_ROUTES: Readonly<Record<string, NextApiHandler>> = {
+  match: matchRoute,
+  invite: inviteRoute,
+  battles: battlesRoute,
+  damage: damageRoute,
+  participants: participantsRoute,
+  history: historyRoute,
+  historyMatch: historyMatchRoute,
+  export: exportRoute,
+  head: headRoute,
+  timeline: timelineRoute,
+  preview: previewRoute,
+};
+
+/** Every answer the server gives `playerId` about this match and the others. */
+async function everythingReadBy(playerId: string): Promise<string> {
+  const answers: string[] = [];
+  for (const [name, route] of Object.entries(READ_ROUTES)) {
+    const { status, text } = await ask(route, playerId);
+    answers.push(`${name} ${status} ${text}`);
+  }
+  const { text } = await ask(lobbiesRoute, playerId, {
+    query: { include: 'spectatable' },
+  });
+  return [...answers, `lobbies ${text}`].join('\n');
+}
+
+const lastOwnPicks = (device: Device): IOwnPicks | undefined =>
+  device.messages('OwnPicks').at(-1);
+
+describe('before contact', () => {
+  it('tells nobody what another player chose, from the lobby to the battle', async () => {
+    const created = await createLobby();
+    expect(created).not.toMatch(/atlas|marauder|unitBootstrap/i);
+
+    const host = await connect(HOST);
+    const guest = await connect(GUEST);
+    await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+
+    expect(await pick(host, HOST, 'alpha-1', WARHAMMER)).toBeUndefined();
+    expect(await pick(guest, GUEST, 'bravo-1', GRIFFIN)).toBeUndefined();
+    // Each device of a player is told their own choice, and that alone.
+    expect(lastOwnPicks(host)).toMatchObject({ own: WARHAMMER, computers: {} });
+    expect(lastOwnPicks(guest)).toMatchObject({ own: GRIFFIN, computers: {} });
+    // That the other one chose is no secret.
+    expect(host.messages('LobbyUpdated').at(-1)?.match?.pickedSlots).toEqual([
+      'alpha-1',
+      'bravo-1',
+    ]);
+
+    const secondDevice = await connect(HOST);
+    expect(lastOwnPicks(secondDevice)).toMatchObject({ own: WARHAMMER });
+
+    for (const playerId of [HOST, GUEST, STRANGER]) {
+      const read = await everythingReadBy(playerId);
+      expect(read).toContain('match ');
+      expect(read).not.toMatch(HOSTS_CHOICE);
+      expect(read).not.toMatch(GUESTS_CHOICE);
+    }
+
+    await ready(host, HOST, 'alpha-1');
+    await ready(guest, GUEST, 'bravo-1');
+    expect(await send(host, HOST, { kind: 'LaunchMatch' })).toBeUndefined();
+    await settled(
+      () =>
+        guest.messages('Event').length + guest.messages('ReplayChunk').length >
+        0,
+    );
+
+    await ask(spectateRoute, WATCHER, { method: 'POST' });
+    const watcher = await connect(WATCHER);
+    const again = await connect(HOST);
+
+    // The battle opened with what each side chose, and each side sees its own.
+    const { unitBootstrap, sealedPicks } =
+      await getDefaultMatchStore().getMatchMeta(matchId);
+    expect(sealedPicks).toBeUndefined();
+    expect(unitBootstrap).toEqual([
+      expect.objectContaining({ ...WARHAMMER, unitId: 'player-1' }),
+      expect.objectContaining({ ...GRIFFIN, unitId: 'opponent-1' }),
+    ]);
+    for (const device of [host, secondDevice, again]) {
+      expect(device.sent.join('\n')).toMatch(HOSTS_CHOICE);
+      expect(device.sent.join('\n')).not.toMatch(GUESTS_CHOICE);
+    }
+    expect(guest.sent.join('\n')).toMatch(GUESTS_CHOICE);
+    expect(guest.sent.join('\n')).not.toMatch(HOSTS_CHOICE);
+    expect(watcher.sent.join('\n')).not.toMatch(HOSTS_CHOICE);
+    expect(watcher.sent.join('\n')).not.toMatch(GUESTS_CHOICE);
+
+    expect(await everythingReadBy(HOST)).not.toMatch(GUESTS_CHOICE);
+    expect(await everythingReadBy(GUEST)).not.toMatch(HOSTS_CHOICE);
+    for (const playerId of [WATCHER, STRANGER]) {
+      const read = await everythingReadBy(playerId);
+      expect(read).not.toMatch(HOSTS_CHOICE);
+      expect(read).not.toMatch(GUESTS_CHOICE);
+    }
+  });
+
+  it('names no design when a chosen unit is refused', async () => {
+    await createLobby();
+    const host = await connect(HOST);
+    const guest = await connect(GUEST);
+    await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+
+    const refused = await pick(guest, GUEST, 'bravo-1', {
+      unitRef: 'no-such-mech',
+    });
+    expect(refused).toBe(
+      'This unit is not in the catalog. Choose another one.',
+    );
+    expect(host.sent.join('\n')).not.toContain('no-such-mech');
+    expect(host.messages('Error')).toEqual([]);
+
+    // A saved design that is gone by the launch.
+    const store = getDefaultMatchStore();
+    await store.updateMatchMeta(matchId, {
+      sealedPicks: [
+        { playerId: HOST, unit: WARHAMMER },
+        { playerId: GUEST, unit: { unitRef: 'custom:gone-design' } },
+      ],
+    });
+    await ready(host, HOST, 'alpha-1');
+    await ready(guest, GUEST, 'bravo-1');
+    const launch = await send(host, HOST, { kind: 'LaunchMatch' });
+    expect(launch).toBe(
+      'The unit of Bravo 1 can no longer be used. That player must choose another one.',
+    );
+    expect((await store.getMatchMeta(matchId)).status).toBe('lobby');
+    expect(await store.getEvents(matchId, 0)).toEqual([]);
+  });
+});
+
+/** The events a page holds after what it was sent, by delivery number. */
+function heldBy(device: Device): ReadonlyMap<number, unknown> {
+  const held = new Map<number, unknown>();
+  const hold = (event: unknown, number?: number) => {
+    expect(held.has(number!)).toBe(false);
+    held.set(number!, event);
+  };
+  for (const text of device.sent) {
+    const message = JSON.parse(text) as IServerMessage;
+    if (message.kind === 'ReplayStart' && message.replacesStream) held.clear();
+    if (message.kind === 'Event') hold(message.event, message.deliverySequence);
+    if (message.kind === 'ReplayChunk')
+      message.events.forEach((event, index) =>
+        hold(event, message.deliverySequences?.[index]),
+      );
+  }
+  return held;
+}
+
+const headOfPage = (device: Device) =>
+  headOf(device.sent.map((text) => JSON.parse(text) as unknown));
+
+describe('a slow connection at the launch', () => {
+  beforeEach(() => {
+    resetSQLiteService();
+    getSQLiteService({ path: path.join(directory, 'app.db') }).initialize();
+  });
+  afterEach(resetSQLiteService);
+
+  /** What a page holds is what one opened now is sent, in the same order. */
+  async function expectWhole(device: Device, playerId: string) {
+    const fresh = heldBy(await connect(playerId));
+    const inOrder = (events: ReadonlyMap<number, unknown>) =>
+      Array.from(events.keys())
+        .sort((a, b) => a - b)
+        .map((number) => events.get(number));
+    expect(inOrder(heldBy(device))).toEqual(inOrder(fresh));
+  }
+
+  it('gives the guest the battle once there is room, and no choice of the host', async () => {
+    await createLobby();
+    const host = await connect(HOST);
+    const guest = await connect(GUEST);
+    await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+    await pick(host, HOST, 'alpha-1', WARHAMMER);
+    await pick(guest, GUEST, 'bravo-1', GRIFFIN);
+    await ready(host, HOST, 'alpha-1');
+    await ready(guest, GUEST, 'bravo-1');
+
+    guest.bufferedAmount = MAX_BUFFERED_BYTES + 1;
+    expect(await send(host, HOST, { kind: 'LaunchMatch' })).toBeUndefined();
+    const opening = heldBy(guest).size;
+    // The roll for initiative.
+    expect(
+      await send(host, HOST, { kind: 'AdvancePhase' }, headOfPage(host)),
+    ).toBeUndefined();
+    expect(heldBy(host).size).toBeGreaterThan(opening);
+    expect(heldBy(guest).size).toBe(opening);
+
+    guest.bufferedAmount = 0;
+    // The page confirms what it holds.
+    guest.emit(
+      'message',
+      JSON.stringify({
+        kind: 'DeliveryAck',
+        matchId,
+        ts: nowIso(),
+        deliverySequence: opening - 1,
+        streamGeneration: headOfPage(guest).streamGeneration,
+      }),
+    );
+    await settled(() => heldBy(guest).size > opening);
+    await settled(
+      () => guest.messages('LobbyUpdated').at(-1)?.status === 'active',
+    );
+    expect(guest.sent.join('\n')).not.toMatch(HOSTS_CHOICE);
+    await expectWhole(guest, GUEST);
+    await expectWhole(host, HOST);
+  });
+});
+
+describe('who chooses', () => {
+  it('takes a unit only for the own seat, and Ready only with one', async () => {
+    await createLobby();
+    const host = await connect(HOST);
+    const guest = await connect(GUEST);
+    await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+
+    expect(await ready(host, HOST, 'alpha-1')).toBe('Choose your unit first.');
+    for (const [device, playerId, slotId] of [
+      [host, HOST, 'bravo-1'],
+      [guest, GUEST, 'alpha-1'],
+    ] as const)
+      expect(await pick(device, playerId, slotId, WARHAMMER)).toBe(
+        'You cannot choose the unit of this seat.',
+      );
+    // A player keeps their choice in another seat; whoever takes the old one
+    // does not get it.
+    await pick(guest, GUEST, 'bravo-1', GRIFFIN);
+    await send(host, HOST, { kind: 'LeaveSeat', slotId: 'alpha-1' });
+    await send(host, HOST, {
+      kind: 'ReassignSeat',
+      slotId: 'bravo-1',
+      toSide: 'Alpha',
+      toSeat: 1,
+    });
+    await send(host, HOST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+    expect(host.messages('LobbyUpdated').at(-1)?.match?.pickedSlots).toEqual([
+      'alpha-1',
+    ]);
+    expect(host.sent.join('\n')).not.toMatch(GUESTS_CHOICE);
+  });
+
+  it('refuses a request that brings the units along', async () => {
+    const { status, text } = await create({
+      unitBootstrap: [
+        { unitId: 'a', unitRef: 'atlas-as7-d', side: 'player' },
+        { unitId: 'b', unitRef: 'marauder-mad-3r', side: 'opponent' },
+      ],
+    });
+    expect(status).toBe(400);
+    expect(text).toContain('chooses their own unit in the lobby');
+  });
+
+  it('draws for the computer when its enemy hosts and plays', async () => {
+    // Every Battle Value of the catalog takes half a minute to work out; a
+    // built server has them stored. Here the weight stands in.
+    const catalog = getNodeCanonicalUnitService();
+    jest.spyOn(catalog, 'getIndexWithBV').mockImplementation(async (options) =>
+      (await catalog.getIndex(options)).map((entry) => ({
+        ...entry,
+        bv: entry.tonnage,
+      })),
+    );
+    await createLobby();
+    const host = await connect(HOST);
+    // Chosen without a seat, then a seat taken: the host may not know it.
+    await send(host, HOST, { kind: 'LeaveSeat', slotId: 'alpha-1' });
+    await send(host, HOST, { kind: 'SetAiSlot', slotId: 'bravo-1' });
+    expect(await pick(host, HOST, 'bravo-1', GRIFFIN)).toBeUndefined();
+    expect(lastOwnPicks(host)?.computers).toEqual({ 'bravo-1': GRIFFIN });
+    await send(host, HOST, { kind: 'OccupySeat', slotId: 'alpha-1' });
+    expect(await pick(host, HOST, 'bravo-1', GRIFFIN)).toBe(
+      'You cannot choose the unit of this seat.',
+    );
+    await pick(host, HOST, 'alpha-1', WARHAMMER);
+    await ready(host, HOST, 'alpha-1');
+    expect(await send(host, HOST, { kind: 'LaunchMatch' })).toBeUndefined();
+
+    const enemy = (await getDefaultMatchStore().getMatchMeta(matchId))
+      .unitBootstrap?.[1];
+    expect(enemy).toMatchObject({ unitId: 'opponent-1', side: 'opponent' });
+    expect(enemy?.pilotRef).not.toBe(GRIFFIN.pilotRef);
+    const drawn = await catalog.getById(enemy!.unitRef);
+    expect(drawn?.tonnage).toBe(70);
+    expect(host.sent.join('\n')).not.toContain(drawn!.chassis);
+    expect(host.sent.join('\n')).not.toContain(enemy!.unitRef);
+    expect(await everythingReadBy(HOST)).not.toContain(enemy!.unitRef);
+  });
+
+  it('lets a host without a seat choose for the computer', async () => {
+    await createLobby();
+    const host = await connect(HOST);
+    const guest = await connect(GUEST);
+    await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+    await pick(guest, GUEST, 'bravo-1', GRIFFIN);
+    await ready(guest, GUEST, 'bravo-1');
+    await send(host, HOST, { kind: 'LeaveSeat', slotId: 'alpha-1' });
+    await send(host, HOST, { kind: 'SetAiSlot', slotId: 'alpha-1' });
+    await pick(host, HOST, 'alpha-1', WARHAMMER);
+    // Until the launch a host without a seat may still take one.
+    expect(host.sent.join('\n')).not.toMatch(GUESTS_CHOICE);
+    expect(await everythingReadBy(HOST)).not.toMatch(GUESTS_CHOICE);
+
+    expect(await send(host, HOST, { kind: 'LaunchMatch' })).toBeUndefined();
+    await settled(() => GUESTS_CHOICE.test(host.sent.join('\n')));
+    expect(guest.sent.join('\n')).not.toMatch(HOSTS_CHOICE);
+    expect(await everythingReadBy(GUEST)).not.toMatch(HOSTS_CHOICE);
+  });
+});
+
+describe('a restarted server', () => {
+  it('keeps the choices of an open lobby', async () => {
+    await createLobby();
+    const host = await connect(HOST);
+    await pick(host, HOST, 'alpha-1', WARHAMMER);
+    await restart();
+
+    const back = await connect(HOST);
+    const guest = await connect(GUEST);
+    expect(lastOwnPicks(back)).toMatchObject({ own: WARHAMMER });
+    await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+    await pick(guest, GUEST, 'bravo-1', GRIFFIN);
+    await ready(back, HOST, 'alpha-1');
+    await ready(guest, GUEST, 'bravo-1');
+    expect(await send(back, HOST, { kind: 'LaunchMatch' })).toBeUndefined();
+
+    await restart();
+    const resumed = await connect(HOST);
+    expect(resumed.sent.join('\n')).toMatch(HOSTS_CHOICE);
+    expect(resumed.sent.join('\n')).not.toMatch(GUESTS_CHOICE);
+  });
+
+  it('opens a launched battle whose opening was never stored', async () => {
+    await createLobby();
+    const host = await connect(HOST);
+    const guest = await connect(GUEST);
+    await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+    await pick(host, HOST, 'alpha-1', WARHAMMER);
+    await pick(guest, GUEST, 'bravo-1', GRIFFIN);
+    await ready(host, HOST, 'alpha-1');
+    await ready(guest, GUEST, 'bravo-1');
+    // The process stops between the launch and the first event.
+    const store = getDefaultMatchStore();
+    jest.spyOn(store, 'appendEvent').mockRejectedValue(new Error('stopped'));
+    void send(host, HOST, { kind: 'LaunchMatch' }).catch(() => undefined);
+    await settled(() => host.messages('Close').length > 0);
+    expect((await store.getMatchMeta(matchId)).status).toBe('active');
+
+    await restart();
+    const back = await connect(HOST);
+    expect(back.sent.join('\n')).toMatch(HOSTS_CHOICE);
+    expect(back.sent.join('\n')).not.toMatch(GUESTS_CHOICE);
+    expect(
+      (await getDefaultMatchStore().getEvents(matchId, 0)).length,
+    ).toBeGreaterThan(1);
+  });
+});

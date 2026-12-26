@@ -1,8 +1,9 @@
 import type { IHexGrid } from '@/types/gameplay';
-import type { FiringArc } from '@/types/gameplay';
 
+import { spheroidGunBlockedReason } from '@/utils/gameplay/aerospace/spheroidGuns';
 import { hasAmmoForAI } from '@/utils/gameplay/ammoTracking/weapons';
-import { determineArc } from '@/utils/gameplay/firingArcs';
+import { microBombTargetBlockedReason } from '@/utils/gameplay/battlearmor/microBombs';
+import { popUpMineTargetBlockedReason } from '@/utils/gameplay/battlearmor/popUpMines';
 import {
   hullDownLegWeaponBlockedReason,
   hullDownVehicleFrontWeaponBlockedReason,
@@ -23,12 +24,11 @@ import {
 import { weaponPassesRepresentedWaterAttackRules } from '@/utils/gameplay/underwaterAttacks';
 import { getVehicleWeaponArcs } from '@/utils/gameplay/vehicleFiringArc';
 import { weaponAttackGeometry } from '@/utils/gameplay/weaponAttackDistance';
-import { weaponMountCoversTargetArc } from '@/utils/gameplay/weaponMountArcs';
 import {
   type IAttackerArcContext,
   type IWeaponMountFacingProfile,
-  resolveAttackerTorsoFacing,
   weaponMountCanFireAtHex,
+  armsHeld,
 } from '@/utils/gameplay/weaponMountFiringArc';
 
 import type { IAIUnitState, IWeapon } from './types';
@@ -50,9 +50,12 @@ export function attackerArcContextFromAIUnit(
     secondaryFacing: attacker.secondaryFacing,
     frontTurretFacing: attacker.frontTurretFacing,
     torsoTwist: attacker.torsoTwist,
+    ...(attacker.mountFacings ? { mountFacings: attacker.mountFacings } : {}),
+    ...armsHeld(attacker),
     prone: attacker.prone === true,
     unitType: attacker.unitType,
     combatStateKind: attacker.combatStateKind,
+    onlyMainGunTurns: attacker.onlyMainGunTurns,
   };
 }
 
@@ -86,59 +89,6 @@ function effectiveAIMountArcProfile(
 }
 
 /**
- * Per `improve-bot-basic-combat-competence` task 3.2: the arc the
- * target hex lies in relative to the attacker's effective torso/primary facing
- * (delegated to `weaponMountFiringArc.resolveAttackerTorsoFacing` so prone
- * Mechs, vehicles/non-Mechs, and `secondaryFacing` are handled by the single
- * shared owner without double-stacking torso twist).
- *
- * NOTE: `calculateFiringArc` (in `firingArc.ts`) computes the arc
- * the ATTACKER is in relative to the TARGET's facing (used for hit
- * location). We need the dual — what arc the TARGET is in relative
- * to the ATTACKER — so we use `determineArc` with the attacker as
- * the "observer" directly.
- */
-export function targetArcFromAttacker(
-  attacker: IAIUnitState,
-  target: IAIUnitState,
-): FiringArc {
-  const attackerFacing = resolveAttackerTorsoFacing(
-    attackerArcContextFromAIUnit(attacker),
-  );
-
-  return determineArc(
-    {
-      unitId: attacker.unitId,
-      coord: attacker.position,
-      facing: attackerFacing,
-      prone: attacker.prone === true,
-    },
-    target.position,
-  ).arc;
-}
-
-/**
- * Per `improve-bot-basic-combat-competence` task 3.2: true when a
- * weapon's mounted arc coverage includes the target's relative arc
- * from the attacker.
- *
- * Audit C-8 (2026-06-09): routed through the shared
- * `weaponMountCoversTargetArc` helper so multi-arc mounts (arm-mounted
- * mech weapons hydrate `mountingArcs` [Front, Left/Right] per MegaMek
- * `Mek.getWeaponArc`; vehicle sponsons/turrets do the same) union their
- * arcs instead of being read as singular-only. Semantics for legacy
- * shapes are unchanged: a weapon with NO arc metadata is treated as
- * OMNIDIRECTIONAL (the filter does not exclude it), and singular
- * `mountingArc` weapons cover exactly that one arc.
- */
-export function weaponCanCoverArc(
-  weapon: IWeapon,
-  targetArc: FiringArc,
-): boolean {
-  return weaponMountCoversTargetArc(weapon, targetArc);
-}
-
-/**
  * Pure per-mount shot-planning legality gate used by `AttackAI.selectWeapons`.
  *
  * Delegates every check to its single shared gameplay owner without inventing
@@ -165,9 +115,14 @@ export function createWeaponPlanningLegalityCheck(
   const sensors = attacker.estimatedShotContext?.attackerState ?? attacker;
   const restricted = hasDestroyedProtoSensors(sensors);
   const { distance, targetFootprint } = geometry;
+  // The projection carries the kind of unit only here for all but aircraft.
+  const targetUnit = target.estimatedShotContext?.unit ?? target;
 
   return (weapon: IWeapon): boolean => {
     if (target.nativeDamageUnavailable) return false;
+    if (popUpMineTargetBlockedReason(targetUnit, weapon)) return false;
+    // The computer never drops it, as in MegaMek.
+    if (microBombTargetBlockedReason(weapon)) return false;
     if (
       restricted &&
       protoSensorRangeBlocked(
@@ -194,6 +149,7 @@ export function createWeaponPlanningLegalityCheck(
     }
 
     if (
+      spheroidGunBlockedReason(attacker, target, weapon) !== undefined ||
       hullDownLegWeaponBlockedReason(attacker.hullDown, weapon) !== undefined
     ) {
       return false;
@@ -221,6 +177,8 @@ export function createWeaponPlanningLegalityCheck(
         grid,
         attackerPosition: attacker.position,
         targetPosition: target.position,
+        attacker: attacker.estimatedShotContext?.unit,
+        target: target.estimatedShotContext?.unit,
         weapon,
       })
     ) {
@@ -261,7 +219,7 @@ export function orderWeaponsByEfficiency(
   return ranked.map((r) => r.weapon);
 }
 
-export function bracketRankFor(weapon: IWeapon, distance: number): number {
+function bracketRankFor(weapon: IWeapon, distance: number): number {
   if (distance <= weapon.shortRange) return 0;
   if (distance <= weapon.mediumRange) return 1;
   if (distance <= weapon.longRange) return 2;
@@ -346,7 +304,7 @@ export function selectPlannableWeapons(
 }
 
 /**
- * Per task 5: apply the heat budget to a sorted weapon list.
+ * Apply the heat budget to a sorted weapon list.
  *
  * Heat projection, which must match how the resolver counts heat:
  *
@@ -356,9 +314,9 @@ export function selectPlannableWeapons(
  * (`heatBudgetBeforeSinks`).
  *
  * While projected > threshold, drop the LOWEST damage-per-heat
- * weapon (tail of the sorted list — preserves ordering invariant
- * from `orderWeaponsByEfficiency`) and recompute. Returns the
- * trimmed list.
+ * weapon that makes heat (preserves ordering invariant from
+ * `orderWeaponsByEfficiency`) and recompute. A weapon without heat stays,
+ * since dropping it lowers nothing. Returns the trimmed list.
  */
 export function applyHeatBudget(
   weapons: readonly IWeapon[],
@@ -372,14 +330,14 @@ export function applyHeatBudget(
 
   const efficiency = (w: IWeapon) => w.damage / Math.max(1, w.heat);
 
-  while (projected() > safeHeatThreshold && result.length > 0) {
+  while (projected() > safeHeatThreshold && result.some((w) => w.heat > 0)) {
     // Find the weapon with lowest efficiency in the result list.
     // This drops from the TAIL of the sorted list — preserving the
-    // descending-efficiency invariant from `orderWeaponsByEfficiency`
-    // (task 5.3: removal comes from the tail of the sorted list).
+    // descending-efficiency invariant from `orderWeaponsByEfficiency`.
     let worstIdx = 0;
     let worst: IWeapon | undefined;
     for (const [i, weapon] of result.entries()) {
+      if (weapon.heat <= 0) continue;
       if (!worst || efficiency(weapon) < efficiency(worst)) {
         worstIdx = i;
         worst = weapon;

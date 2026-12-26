@@ -4,7 +4,11 @@ import type {
   AvailableLocation,
   LoadoutEquipmentItem,
 } from '@/components/customizer/equipment/GlobalLoadoutTray';
-import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+import type {
+  ICriticalSlotPart,
+  IMountedEquipmentInstance,
+} from '@/types/equipment/MountedEquipment';
+import type { KeptCell } from '@/utils/construction/slotOperations';
 import type { ArmActuatorConfig } from '@/utils/construction/slotOperations/topology';
 
 import { MechLocation } from '@/types/construction';
@@ -14,6 +18,7 @@ import { MechConfiguration } from '@/types/construction/MechConfigurationSystem'
 import { EquipmentCategory } from '@/types/equipment';
 import { JUMP_JETS } from '@/types/equipment/MiscEquipmentTypes';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import {
   PlacementBlock,
   singleLocationOptions,
@@ -37,6 +42,8 @@ interface UseUnitEditorLoadoutOptions {
   gyroType: GyroType;
   cockpitType?: string;
   armActuators?: ArmActuatorConfig;
+  /** Source cells the editor only reads; nothing is placed on them. */
+  keptCells?: readonly KeptCell[];
   removeEquipment: (instanceId: string) => void;
   clearAllEquipment: () => void;
   clearEquipmentLocation: (instanceId: string) => void;
@@ -44,6 +51,8 @@ interface UseUnitEditorLoadoutOptions {
     instanceId: string,
     location: MechLocation,
     slots: readonly number[],
+    splitSlots?: ICriticalSlotPart,
+    spreadSlots?: readonly ICriticalSlotPart[],
   ) => void;
 }
 
@@ -93,6 +102,9 @@ function toLoadoutEquipmentItem(
         : undefined,
     isAllocated,
     location: item.location,
+    otherLocations: getSlotParts(item)
+      .slice(1)
+      .map((part) => part.location),
     isRemovable: item.isRemovable,
     isOmniPodMounted: item.isOmniPodMounted,
     targetingComputerCompatible: countsTowardTargetingComputer(
@@ -117,6 +129,7 @@ export function useUnitEditorLoadout({
   clearAllEquipment,
   clearEquipmentLocation,
   updateEquipmentLocation,
+  keptCells,
 }: UseUnitEditorLoadoutOptions): UseUnitEditorLoadoutResult {
   const [selectedEquipmentId, setSelectedEquipmentId] = useState<string | null>(
     null,
@@ -200,6 +213,7 @@ export function useUnitEditorLoadout({
           (candidate) => candidate.instanceId !== instanceId,
         ),
         isOmni,
+        keptCells,
       }).map((option) => ({
         ...option,
         label: option.location,
@@ -220,6 +234,7 @@ export function useUnitEditorLoadout({
       armActuators,
       cockpitType,
       isOmni,
+      keptCells,
     ],
   );
 
@@ -237,7 +252,13 @@ export function useUnitEditorLoadout({
         (candidate) => candidate.location === location,
       );
       if (!option?.assignment) return;
-      updateEquipmentLocation(instanceId, location, option.assignment.slots);
+      updateEquipmentLocation(
+        instanceId,
+        location,
+        option.assignment.slots,
+        undefined,
+        option.assignment.spreadSlots,
+      );
       setSelectedEquipmentId(null);
     },
     [getAvailableLocationsForEquipment, updateEquipmentLocation],

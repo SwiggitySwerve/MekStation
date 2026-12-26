@@ -87,10 +87,10 @@ afterEach(() => {
   _setCombatJournalAuthorityModeForTests(null);
 });
 
-it.each(['off', 'shadow', 'enabled'] as const)(
+it.each(['off', 'enabled'] as const)(
   'a refused dice-consuming command cannot change the next accepted rolls (%s)',
   async (mode) => {
-    _setCombatJournalAuthorityModeForTests(mode === 'enabled' ? 'off' : mode);
+    _setCombatJournalAuthorityModeForTests('off');
     jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
     const control = await fixture(`clean-${mode}`, mode === 'enabled');
     const subject = await fixture(`refused-${mode}`, mode === 'enabled');
@@ -151,10 +151,6 @@ it.each(['off', 'shadow', 'enabled'] as const)(
       expect(actualRolls).toEqual(
         rolls(await control.store.getEvents(`clean-${mode}`)),
       );
-      if (mode === 'shadow')
-        expect(subject.host.getLastShadowComparison()).toMatchObject({
-          equal: true,
-        });
     } finally {
       await subject.host.closeMatch();
       await control.host.closeMatch();
@@ -198,14 +194,5 @@ it('reconstruction from committed seeded draws is independent of refused draws',
   capture.installFresh();
   expect(Array.from({ length: 8 }, () => capture.d6())).toEqual(
     Array.from({ length: 8 }, () => reconstructed.d6()),
-  );
-  // A rewind replaces the collaborator; discarded refused entropy cannot cross it.
-  const rewound = new ServerMatchHostCapture(
-    new SeededDiceRoller(new SeededRandom(SEED)),
-  );
-  const clean = new SeededDiceRoller(new SeededRandom(SEED));
-  rewound.installFresh();
-  expect(Array.from({ length: 8 }, () => rewound.d6())).toEqual(
-    Array.from({ length: 8 }, () => clean.d6()),
   );
 });

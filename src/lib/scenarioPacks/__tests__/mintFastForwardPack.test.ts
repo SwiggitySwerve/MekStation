@@ -150,6 +150,15 @@ function assertGenesisProjection(campaign: ICampaign): void {
   ).not.toThrow();
 }
 
+/**
+ * Lets waiting timers run. jsdom keeps the old and the new text of every
+ * localStorage write in a timer, and each write here is a whole campaign of up
+ * to 3 MB. The days below never let a timer run, so without this the texts pile
+ * up to 2 GB.
+ */
+const letTimersRun = (): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, 0));
+
 function primeWorld(): void {
   resetWorld();
   // These suites reuse one campaign id. Resetting store singletons does
@@ -160,6 +169,28 @@ function primeWorld(): void {
   adaptUnitMock.mockImplementation(async (unitRef, options) =>
     makeAdaptedUnit(unitRef, options?.side ?? GameSide.Player),
   );
+}
+
+/**
+ * The fixture with an enemy of 'Mechs only. Every enemy here fights with a
+ * 'Mech's sheet (`makeAdaptedUnit`), so a vehicle would be one in name only.
+ */
+function buildMechFixture(
+  ...input: Parameters<typeof buildFastForwardFixture>
+): ReturnType<typeof buildFastForwardFixture> {
+  const fixture = buildFastForwardFixture(...input);
+  const { campaign } = fixture;
+  return {
+    ...fixture,
+    campaign: {
+      ...campaign,
+      options: {
+        ...campaign.options,
+        enemyMixedLances: 0,
+        enemyVehicleLances: 0,
+      },
+    },
+  };
 }
 
 // =============================================================================
@@ -178,7 +209,7 @@ function buildPaidEconomyFixtureCampaign(): {
   readonly campaign: ICampaign;
   readonly contractId: string;
 } {
-  const fixture = buildFastForwardFixture({
+  const fixture = buildMechFixture({
     useRoleBasedSalaries: false,
     combatTeamCount: 1,
   });
@@ -283,7 +314,7 @@ interface MaintenanceDrainResult {
 async function fightAndDrainMaintenanceFixture(
   combatTeamCount: number,
 ): Promise<MaintenanceDrainResult> {
-  const fixture = buildFastForwardFixture({
+  const fixture = buildMechFixture({
     useRoleBasedSalaries: false,
     combatTeamCount,
   });
@@ -304,6 +335,7 @@ async function fightAndDrainMaintenanceFixture(
   );
 
   async function advanceOneDayAndBridge(): Promise<void> {
+    await letTimersRun();
     const outcome = await store.getState().advanceDay();
     if (!outcome) {
       throw new Error(
@@ -538,6 +570,55 @@ function snapshotComparableRunState(
   });
 }
 
+/**
+ * One mint per fixture for every test that only reads it: the battles take
+ * seconds, and the "two mints" tests prove that another mint is the same. It
+ * starts from a primed world. Each call puts back the roster and pilots the mint left, and fails when an earlier
+ * test changed the minted campaign.
+ */
+function mintedOnce<T extends { readonly campaign: ICampaign }>(
+  mint: () => Promise<T>,
+): () => Promise<T> {
+  let kept: { result: T; image: string; restoreStores: () => void } | undefined;
+  const imageOf = ({ campaign }: T) =>
+    JSON.stringify(buildSerializedCampaign(campaign, 'image', 0).body);
+  return async () => {
+    if (!kept) {
+      primeWorld();
+      const result = await mint();
+      const roster = useCampaignRosterStore.getState();
+      const pilots = usePilotStore.getState();
+      kept = {
+        result,
+        image: imageOf(result),
+        restoreStores: () => {
+          useCampaignRosterStore.setState(roster, true);
+          usePilotStore.setState(pilots, true);
+        },
+      };
+    }
+    kept.restoreStores();
+    expect(imageOf(kept.result)).toBe(kept.image);
+    return kept.result;
+  };
+}
+
+const economyMint = mintedOnce(runEconomyFastForward);
+
+/** Results the shared maintenance mint still had waiting when it was done. */
+let maintenancePendingOutcomes: number;
+// The pilot vault starts unloaded: resetWorld leaves the pilot store alone, so
+// an earlier run's vault state used to leak in and decide whether the drain
+// could apply.
+const maintenanceMint = mintedOnce(async () => {
+  usePilotStore.setState({ pilots: [], vaultLoaded: false, error: null });
+  const result = await runMaintenanceFastForward();
+  maintenancePendingOutcomes = useCampaignStore()
+    .getState()
+    .getPendingOutcomeCount();
+  return result;
+});
+
 /** Asserts a canonicalized payload's campaign-id-family fields are byte-identical between two mints — the pure/deterministic half of design D11's "true id-templates" property. */
 function assertIdenticalCanonicalIdGraph(
   a: CampaignPackPayload,
@@ -590,7 +671,7 @@ describe('mint-from-fast-forward — economy fixture (task 5.1/5.2 acceptance)',
   });
 
   it('mints a payload that round-trips campaignPackSchema and carries no cross-store references', async () => {
-    const result = await runEconomyFastForward();
+    const result = await economyMint();
     const { payload } = dumpAndCanonicalizeFastForwardCampaign(
       result.campaign,
       { packId: ECONOMY_PACK_ID },
@@ -613,14 +694,17 @@ describe('mint-from-fast-forward — economy fixture (task 5.1/5.2 acceptance)',
     ).toBe(true);
   });
 
-  it('two mints of the identical fixture agree on the seam invariant set and carry an identical canonical id graph', async () => {
-    const runA = await runEconomyFastForward();
+  // The second mint follows an eight-team maintenance mint under the same
+  // campaign id, so one battle also proves that none of its forces carry over.
+  it('two mints of the identical fixture agree on the seam invariant set and carry an identical canonical id graph, also after maintenance forces under the same campaign id', async () => {
+    const runA = await economyMint();
     const snapshotA = snapshotComparableRunState(runA);
     const { payload: payloadA } = dumpAndCanonicalizeFastForwardCampaign(
       runA.campaign,
       { packId: ECONOMY_PACK_ID },
     );
 
+    await maintenanceMint();
     primeWorld();
 
     const runB = await runEconomyFastForward();
@@ -629,6 +713,8 @@ describe('mint-from-fast-forward — economy fixture (task 5.1/5.2 acceptance)',
       runB.campaign,
       { packId: ECONOMY_PACK_ID },
     );
+    expect(payloadB.body.forces).toHaveLength(1);
+    assertGenesisProjection(runB.campaign);
 
     assertRunStatesEqual(snapshotA, snapshotB, {
       labelA: 'economy mint 1',
@@ -643,29 +729,6 @@ describe('mint-from-fast-forward — economy fixture (task 5.1/5.2 acceptance)',
   });
 });
 
-describe('fast-forward minter isolation', () => {
-  beforeEach(primeWorld);
-  afterEach(() => {
-    resetWorld();
-    adaptUnitMock.mockReset();
-  });
-
-  it('does not carry maintenance forces into a later economy mint with the same campaign id', async () => {
-    await runMaintenanceFastForward();
-    primeWorld();
-    const result = await runEconomyFastForward();
-    const { payload } = dumpAndCanonicalizeFastForwardCampaign(
-      result.campaign,
-      {
-        packId: ECONOMY_PACK_ID,
-      },
-    );
-
-    expect(payload.body.forces).toHaveLength(1);
-    assertGenesisProjection(result.campaign);
-  });
-});
-
 describe('mint-from-fast-forward — maintenance fixture (task 5.1/5.3 acceptance)', () => {
   beforeEach(() => primeWorld());
   afterEach(() => {
@@ -673,23 +736,21 @@ describe('mint-from-fast-forward — maintenance fixture (task 5.1/5.3 acceptanc
     adaptUnitMock.mockReset();
   });
 
-  // resetWorld leaves the pilot store alone, so an earlier economy run's
-  // vault state used to leak in and decide whether this drain could apply.
   it('drains every battle outcome from a pilot vault that starts unloaded, whatever ran before', async () => {
-    usePilotStore.setState({ pilots: [], vaultLoaded: false, error: null });
+    const { campaign, battleOutcomes } = await maintenanceMint();
 
-    const { afterDrain, captured } = await fightAndDrainMaintenanceFixture(8);
-
-    expect(captured.length).toBeGreaterThan(0);
-    expect(useCampaignStore().getState().getPendingOutcomeCount()).toBe(0);
+    expect(battleOutcomes.length).toBeGreaterThan(0);
+    expect(maintenancePendingOutcomes).toBe(0);
     expect(
-      (afterDrain as { readonly processedBattleIds?: readonly string[] })
+      (campaign as { readonly processedBattleIds?: readonly string[] })
         .processedBattleIds,
-    ).toEqual(expect.arrayContaining(captured.map((c) => c.outcome.matchId)));
+    ).toEqual(
+      expect.arrayContaining(battleOutcomes.map((b) => b.outcome.matchId)),
+    );
   });
 
   it('mints a payload that round-trips campaignPackSchema, carries no cross-store references, and queues untouched (parts-needed) tickets', async () => {
-    const result = await runMaintenanceFastForward();
+    const result = await maintenanceMint();
     const { payload } = dumpAndCanonicalizeFastForwardCampaign(
       result.campaign,
       { packId: MAINTENANCE_PACK_ID },
@@ -711,7 +772,7 @@ describe('mint-from-fast-forward — maintenance fixture (task 5.1/5.3 acceptanc
   });
 
   it('two mints of the identical fixture agree on the seam invariant set and carry an identical canonical id graph', async () => {
-    const runA = await runMaintenanceFastForward();
+    const runA = await maintenanceMint();
     const snapshotA = snapshotComparableRunState(runA);
     const { payload: payloadA } = dumpAndCanonicalizeFastForwardCampaign(
       runA.campaign,
@@ -737,7 +798,7 @@ describe('mint-from-fast-forward — maintenance fixture (task 5.1/5.3 acceptanc
   });
 
   it('a minted pack leaves visible partial work only after one production day (design D8)', async () => {
-    const result = await runMaintenanceFastForward();
+    const result = await maintenanceMint();
     const { payload } = dumpAndCanonicalizeFastForwardCampaign(
       result.campaign,
       { packId: MAINTENANCE_PACK_ID },
@@ -853,12 +914,12 @@ describe('a minted pack carries no retained-outcome history, and loses nothing d
    * day 5, so the morale logic has something to do after the load), and
    * record morale each day.
    */
-  function advanceAndTrace(
+  async function advanceAndTrace(
     campaign: ICampaign,
     roster: { readonly units: unknown; readonly pilots: unknown },
     originalMatchIds: ReadonlySet<string>,
     days: number,
-  ): IDayTrace[] {
+  ): Promise<IDayTrace[]> {
     useCampaignRosterStore.setState({
       units: roster.units,
       pilots: roster.pilots,
@@ -867,6 +928,7 @@ describe('a minted pack carries no retained-outcome history, and loses nothing d
     store.getState().switchCampaign(campaign);
     const trace: IDayTrace[] = [];
     for (let day = 1; day <= days; day++) {
+      await letTimersRun();
       if (day === 5) {
         store.getState().enqueueOutcome(playerWin('equivalence-win'));
       }
@@ -896,7 +958,7 @@ describe('a minted pack carries no retained-outcome history, and loses nothing d
   }
 
   it('omits the key (the form the pack schema already treats as absent) and keeps the ledgers', async () => {
-    const result = await runMaintenanceFastForward();
+    const result = await maintenanceMint();
     const raw = buildSerializedCampaign(
       result.campaign,
       'strip-form',
@@ -931,7 +993,7 @@ describe('a minted pack carries no retained-outcome history, and loses nothing d
   });
 
   it('gives the same moraleState and transitions every day for 33 days as the unstripped campaign, across the 31-day boundary', async () => {
-    const result = await runMaintenanceFastForward();
+    const result = await maintenanceMint();
     const roster = {
       units: useCampaignRosterStore.getState().units,
       pilots: useCampaignRosterStore.getState().pilots,
@@ -945,7 +1007,7 @@ describe('a minted pack carries no retained-outcome history, and loses nothing d
     );
 
     // Unstripped: the live in-memory campaign, advanced through the production pipeline.
-    const unstripped = advanceAndTrace(
+    const unstripped = await advanceAndTrace(
       result.campaign,
       roster,
       originalIds,
@@ -954,7 +1016,7 @@ describe('a minted pack carries no retained-outcome history, and loses nothing d
 
     // Stripped: the minted pack, loaded as the loader does, advanced the same way.
     primeWorld();
-    const stripped = advanceAndTrace(
+    const stripped = await advanceAndTrace(
       deserializeCampaignBody(payload.body as never),
       roster,
       originalIds,
@@ -976,7 +1038,7 @@ describe('a minted pack carries no retained-outcome history, and loses nothing d
   });
 
   it('cannot apply an outcome twice when its record was stripped: the door, the processor and the repair builder still refuse', async () => {
-    const result = await runMaintenanceFastForward();
+    const result = await maintenanceMint();
     const roster = {
       units: useCampaignRosterStore.getState().units,
       pilots: useCampaignRosterStore.getState().pilots,

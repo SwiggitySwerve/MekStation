@@ -9,15 +9,22 @@ import { plural } from '@/utils/formatting/plural';
 
 export function SavedDesignPicker({
   loadSavedDesignIndex,
+  excluded = [],
   onAdd,
+  latestYear = Infinity,
 }: {
   loadSavedDesignIndex: () => Promise<readonly unknown[]>;
+  /** Designs already picked, which the list leaves out. */
+  excluded?: readonly string[];
   onAdd: (
     name: string,
     tonnage: number,
     unitRef: string,
     sourceVersion: number | undefined,
+    year: number | undefined,
   ) => void;
+  /** Designs built after this year are not listed. */
+  latestYear?: number;
 }): React.ReactElement {
   const [tick, setTick] = useState(0);
   const [state, setState] = useState<{
@@ -45,17 +52,24 @@ export function SavedDesignPicker({
       live = false;
     };
   }, [tick, loadSavedDesignIndex]);
-  const { status, options, rejected } = state;
+  const { status, rejected } = state;
+  const options = state.options.filter(({ year = 0 }) => year <= latestYear);
+  const later = state.options.length - options.length;
+  const open = options.filter((option) => !excluded.includes(option.id));
   const statusMessage =
     status === 'loading'
       ? 'Loading saved designs'
       : status === 'error'
         ? 'Saved designs unavailable'
         : options.length === 0
-          ? 'No saved designs'
-          : rejected > 0
-            ? `${plural(rejected, 'saved design')} unavailable`
-            : `${plural(options.length, 'saved design')} ready`;
+          ? later > 0
+            ? `No saved designs built by ${latestYear}`
+            : 'No saved designs'
+          : open.length === 0
+            ? 'Every saved design is already picked'
+            : rejected > 0
+              ? `${plural(rejected, 'saved design')} unavailable`
+              : `${plural(open.length, 'saved design')} ready`;
   return (
     <div className="mb-4">
       <h3 className="text-text-theme-primary mb-2 text-sm font-medium">
@@ -67,15 +81,15 @@ export function SavedDesignPicker({
       {status === 'error' ? (
         <Button
           variant="secondary"
-          aria-label="Retry saved designs"
+          aria-label="Try Again: Saved Designs"
           onClick={() => setTick((value) => value + 1)}
         >
-          Retry
+          Try Again
         </Button>
       ) : null}
-      {status === 'ready' && options.length > 0 ? (
+      {status === 'ready' && open.length > 0 ? (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {options.map((option) => (
+          {open.map((option) => (
             <button
               key={option.id}
               type="button"
@@ -87,6 +101,7 @@ export function SavedDesignPicker({
                   option.tonnage,
                   option.id,
                   option.currentVersion,
+                  option.year,
                 )
               }
               className="border-border-theme-subtle bg-surface-deep hover:border-accent/50 flex items-center gap-3 rounded-lg border p-3 text-left"

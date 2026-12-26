@@ -30,6 +30,8 @@ interface ISoloOperations {
   readonly screen: SoloScreen | undefined;
   readonly busy: boolean;
   readonly error: string;
+  /** The server does not know this browser as the campaign's owner. */
+  readonly signedOut: boolean;
   reload(): void;
   submit(command: SoloChange): Promise<boolean>;
 }
@@ -47,6 +49,7 @@ export function useSoloOperations({
 }: ISoloScreenProps): ISoloOperations {
   const [screen, setScreen] = useState<SoloScreen>();
   const [error, setError] = useState('');
+  const [signedOut, setSignedOut] = useState(false);
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
   const pending = useRef(false);
@@ -58,6 +61,7 @@ export function useSoloOperations({
     active.current = controller;
     pending.current = false;
     setError('');
+    setSignedOut(false);
     const opening = launch.current;
     launch.current = undefined;
     if (
@@ -76,7 +80,11 @@ export function useSoloOperations({
             if (!controller.signal.aborted) setScreen(view);
           },
           (err) => {
-            if (!controller.signal.aborted) setError(failed(err));
+            if (controller.signal.aborted) return;
+            setError(failed(err));
+            setSignedOut(
+              err instanceof SoloRequestError && err.code === 'OWNER_REQUIRED',
+            );
           },
         )
         .finally(() => {
@@ -160,5 +168,12 @@ export function useSoloOperations({
       ? !matchId && screen.desk.campaignId === campaignId
       : screen.battle.session.id === matchId &&
         screen.battle.session.config.campaignId === campaignId);
-  return { screen: matches ? screen : undefined, busy, error, reload, submit };
+  return {
+    screen: matches ? screen : undefined,
+    busy,
+    error,
+    signedOut,
+    reload,
+    submit,
+  };
 }

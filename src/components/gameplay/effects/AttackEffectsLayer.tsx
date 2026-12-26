@@ -1,9 +1,17 @@
-import React, { useCallback, useMemo } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import type { IGameEvent, IUnitToken } from '@/types/gameplay';
 
 import {
   useWitnessedEvents,
+  viewerKnownTokenPosition,
   visibleUnitIds,
 } from '@/components/gameplay/fogVisibility';
 import { useTabletopProjection } from '@/components/gameplay/HexMapDisplay/TabletopContext';
@@ -12,7 +20,6 @@ import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { resolveAttackEventEffect } from '@/utils/effects/weaponEffectMap';
 
 import {
-  isAttackVisibleToViewer,
   projectileBreakdown,
   queuedEffectDurationMs,
   renderAttackEvent,
@@ -27,53 +34,65 @@ export interface AttackEffectsLayerProps {
   readonly events: readonly IGameEvent[];
   readonly tokens: readonly IUnitToken[];
   readonly mapId: string;
-  readonly testId?: string;
 }
 
 export function AttackEffectsLayer({
   events,
   tokens,
   mapId,
-  testId = 'attack-effects-layer',
 }: AttackEffectsLayerProps): React.ReactElement {
   const reducedMotion = usePrefersReducedMotion();
   // Tabletop endpoints sit on the lifted centre; legacy modes keep hexToPixel.
   const hexCenter = useTabletopProjection()?.center;
   const enqueueAnimation = useAnimationQueue((state) => state.enqueue);
   const completeAnimation = useAnimationQueue((state) => state.complete);
+  // Fog: each end stands where the viewer knows it, so an attack whose end goes
+  // out of sight ends at the marked last hex and never follows the unit.
   const tokenById = useMemo(() => {
     const byId = new Map<string, IUnitToken>();
-    for (const token of tokens) byId.set(token.unitId, token);
+    for (const token of tokens) {
+      const position = viewerKnownTokenPosition(token);
+      if (position) byId.set(token.unitId, { ...token, position });
+    }
     return byId;
   }, [tokens]);
 
-  // Fog: draw an attack only if the viewer could see both ends when it
-  // arrived, so an unseen unit's live hex is never drawn.
+  // Fog: draw an attack only if the viewer saw each end when it arrived or just
+  // before. The shot that takes out the last unit in sight of the attacker
+  // arrives with nobody left to see it.
   const viewerUnitIds = useMemo(() => visibleUnitIds(tokens), [tokens]);
+  const priorViewerUnitIds = useRef<ReadonlySet<string>>(new Set());
   const isWitnessed = useCallback(
     (event: IGameEvent) => {
       const entry = toSupportedAttackEvent(event);
-      return (
-        entry === null || isAttackVisibleToViewer(entry.payload, viewerUnitIds)
+      if (entry === null) return true;
+      const { attackerId, targetId } = entry.payload;
+      return [attackerId, targetId].every(
+        (id) =>
+          tokenById.has(id) &&
+          (viewerUnitIds.has(id) || priorViewerUnitIds.current.has(id)),
       );
     },
-    [viewerUnitIds],
+    [tokenById, viewerUnitIds],
   );
   const witnessedEvents = useWitnessedEvents(events, isWitnessed) ?? events;
-  // ...and only while both ends are still visible: geometry reads each end's
-  // current token hex on every render, so an attack whose end drops into fog
-  // mid-animation stops drawing instead of following that unit's live hex.
+  useLayoutEffect(() => {
+    priorViewerUnitIds.current = viewerUnitIds;
+  }, [viewerUnitIds]);
+  // ...and only while the map marks both ends.
   const effectEvents = useMemo(() => {
     const visible = new Map<IGameEvent, SupportedAttackEvent>();
     for (const event of witnessedEvents) {
       const entry = toSupportedAttackEvent(event);
-      if (entry && isAttackVisibleToViewer(entry.payload, viewerUnitIds)) {
+      if (entry && resolveGeometry(entry.payload, tokenById, hexCenter)) {
         visible.set(event, entry);
       }
     }
     return visible;
-  }, [witnessedEvents, viewerUnitIds]);
+  }, [witnessedEvents, tokenById, hexCenter]);
 
+  // An attack is drawn only while it plays.
+  const [playing, setPlaying] = useState<ReadonlySet<string>>(new Set());
   const startAttack = useCallback(
     (event: IGameEvent, schedule: ScheduleEffect) => {
       const entry = effectEvents.get(event);
@@ -102,7 +121,16 @@ export function AttackEffectsLayer({
         eventSequence: entry.event.sequence,
       });
 
-      const complete = () => completeAnimation(animationId);
+      setPlaying((ids) => new Set(ids).add(event.id));
+
+      const complete = () => {
+        completeAnimation(animationId);
+        setPlaying((ids) => {
+          const rest = new Set(ids);
+          rest.delete(event.id);
+          return rest;
+        });
+      };
       schedule(complete, durationMs);
       return complete;
     },
@@ -116,25 +144,40 @@ export function AttackEffectsLayer({
       tokenById,
     ],
   );
+  // A shot whose end drops off the map is over: drawn again when the end comes
+  // back, it would start from the beginning.
+  useEffect(() => {
+    const inSight = new Set(
+      Array.from(effectEvents.values(), ({ event }) => event.id),
+    );
+    // Asked first: setting even the same state would draw the page once more.
+    if (Array.from(playing).every((id) => inSight.has(id))) return;
+    setPlaying(
+      (ids) => new Set(Array.from(ids).filter((id) => inSight.has(id))),
+    );
+  }, [effectEvents, playing]);
   useEventEffects(mapId, events, startAttack);
 
   return (
     <g
       pointerEvents="none"
       style={{ pointerEvents: 'none' }}
-      data-testid={testId}
+      data-testid="attack-effects-layer"
       data-map-id={mapId}
     >
       <AttackEffectStyles />
       <AttackEffectDefs />
-      {Array.from(effectEvents.values(), (entry) =>
-        renderAttackEvent(
-          entry,
-          tokenById,
-          reducedMotion,
-          resolveAttackEventEffect(entry.event),
-          hexCenter,
-        ),
+      {Array.from(
+        effectEvents.values(),
+        (entry) =>
+          playing.has(entry.event.id) &&
+          renderAttackEvent(
+            entry,
+            tokenById,
+            reducedMotion,
+            resolveAttackEventEffect(entry.event),
+            hexCenter,
+          ),
       )}
     </g>
   );

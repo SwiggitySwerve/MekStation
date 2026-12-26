@@ -562,57 +562,16 @@ describe('ForceRepository.helpers.server bounded deterministic BV memoization', 
     expect(mockCalculateUnitBV).toHaveBeenCalledTimes(5);
   });
 
-  it('enforces bounded eviction on assigned BV memoization without unbounded growth', () => {
-    const db = getSQLiteService().getDatabase();
-    const baseInf = getNodeCanonicalUnitService().getByIdSync(
-      'infantry:aa-jump-infantry-292nd-league-regulars',
-    )!;
+  it('keeps no more values than its limit and drops the one unread longest', () => {
+    const cache = new ForceUnitBVCache(3);
+    for (const n of [1, 2, 3]) cache.setDesignBV('design', `{"n":${n}}`, n);
+    expect(cache.getDesignBV('design', '{"n":1}')).toBe(1);
 
-    // Insert 140 distinct validated payloads (> 128 bounded assigned-cache limit) and resolve all of them.
-    const count = 140;
-    for (let i = 0; i < count; i++) {
-      const id = `custom-evict-${i}`;
-      const payload = {
-        ...baseInf,
-        id,
-        chassis: `Evict Infantry ${i}`,
-      };
-      writeCampaignUnitConstruction(db, {
-        campaignId: 'camp-evict',
-        unitId: `roster-${i}`,
-        unitRef: `infantry:${id}`,
-        unitSource: 'canonical',
-        data: JSON.stringify(payload),
-      });
-    }
+    cache.setDesignBV('design', '{"n":4}', 4);
 
-    for (let i = 0; i < count; i++) {
-      expect(
-        resolveNodeCanonicalUnitStats(`infantry:custom-evict-${i}`, {
-          campaignId: 'camp-evict',
-          rosterUnitId: `roster-${i}`,
-        }),
-      ).toEqual({ bv: 98, tonnage: 0 });
-    }
-    expect(mockCalculateUnitBV).toHaveBeenCalledTimes(count);
-
-    // Most recent entry must still be cached (0 additional BV calls).
     expect(
-      resolveNodeCanonicalUnitStats(`infantry:custom-evict-${count - 1}`, {
-        campaignId: 'camp-evict',
-        rosterUnitId: `roster-${count - 1}`,
-      }),
-    ).toEqual({ bv: 98, tonnage: 0 });
-    expect(mockCalculateUnitBV).toHaveBeenCalledTimes(count);
-
-    // Earliest entry (0) must have been evicted -> triggers 1 fresh BV computation.
-    expect(
-      resolveNodeCanonicalUnitStats('infantry:custom-evict-0', {
-        campaignId: 'camp-evict',
-        rosterUnitId: 'roster-0',
-      }),
-    ).toEqual({ bv: 98, tonnage: 0 });
-    expect(mockCalculateUnitBV).toHaveBeenCalledTimes(count + 1);
+      [1, 2, 3, 4].map((n) => cache.getDesignBV('design', `{"n":${n}}`)),
+    ).toEqual([1, undefined, 3, 4]);
   });
 
   it('invalidates cached BV on in-place entry mutation, delete/clear, mutable nameMappings, and lower alias map mutations on disposable catalogs', () => {
@@ -771,9 +730,7 @@ describe('ForceRepository.helpers.server bounded deterministic BV memoization', 
     const mapSetSpy = jest.spyOn(Map.prototype, 'set');
     const cache = new ForceUnitBVCache();
 
-    expect(
-      cache.getAssignedBV('scope-cold-ammo', '{"id":"x"}'),
-    ).toBeUndefined();
+    expect(cache.getDesignBV('scope-cold-ammo', '{"id":"x"}')).toBeUndefined();
     expect(mapSetSpy).not.toHaveBeenCalled();
     expect(getAmmunitionCatalogCache()).toBeNull();
   });
@@ -812,7 +769,7 @@ describe('ForceRepository.helpers.server bounded deterministic BV memoization', 
     expect(indexFindSpy).not.toHaveBeenCalled();
   });
 
-  it('guards against stale entryIndex reads when getIndexSync() returns a replaced array, supports custom mocks without getIndexEntrySync, and preserves duplicate first-win semantics', () => {
+  it('guards against stale entryIndex reads when getIndexSync() returns a replaced array, and preserves duplicate first-win semantics', () => {
     const realAtlas = getNodeCanonicalUnitService().getByIdSync('atlas-as7-d')!;
     const catalog = getNodeCanonicalUnitService();
 
@@ -840,20 +797,7 @@ describe('ForceRepository.helpers.server bounded deterministic BV memoization', 
       tonnage: 77,
     });
 
-    // 3. Partial custom mock catalog that only implements getIndexSync + getByIdSync must fall back cleanly.
-    const partialMock = {
-      getIndexSync: jest.fn(() => [{ ...liveAtlasEntry, tonnage: 84 }]),
-      getByIdSync: jest.fn(() => realAtlas),
-    };
-    catalogOverride = partialMock as unknown as NodeCanonicalUnitService;
-    expect(resolveNodeCanonicalUnitStats('atlas-as7-d')).toEqual({
-      bv: 1897,
-      tonnage: 84,
-    });
-    expect(partialMock.getIndexSync).toHaveBeenCalledTimes(1);
-    expect(partialMock.getByIdSync).toHaveBeenCalledTimes(1);
-
-    // 4. Duplicate IDs in on-disk index.json must preserve first-win semantics and live index tonnage.
+    // 3. Duplicate IDs in on-disk index.json must preserve first-win semantics and live index tonnage.
     const dupBaseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mek-dup-entry-'));
     tempDirs.push(dupBaseDir);
     const familyDir = path.join(

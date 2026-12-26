@@ -1,6 +1,5 @@
 /**
- * Legacy campaign adoption (design-campaign-authority-and-sync task 1.4;
- * design D8; OD-mvp-hard-cutover).
+ * Legacy campaign adoption.
  *
  * Real campaigns already live in browsers. When such a copy first meets a
  * server that has never heard of it, adoption makes this server its source
@@ -10,12 +9,8 @@
  * journal-native cutover marker, so an adopted campaign resolves to journal
  * authority as soon as the adoption returns.
  *
- * Under OD-mvp-hard-cutover this replaces the earlier import into
- * `shadowing` under the `migration` principal, which recorded the imported
- * revision and digest and kept snapshot authority until an operator parity
- * run advanced the marker. That machinery only protected pre-cutover data.
- * The journal-native marker records no imported baseline, so D10's
- * snapshot rollback does not apply to an adopted campaign.
+ * The journal-native marker records no imported baseline, so D10's snapshot
+ * rollback does not apply to an adopted campaign.
  *
  * `campaignAdoptionOffer` decides whether the browser offers adoption.
  */

@@ -4,6 +4,7 @@ import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 
 import { isOnOrInStructure } from '../combatAirborne';
+import { squadAltitude } from '../movement/squadFlight';
 
 const LAM_CONVERSION_MODE_BY_NUMBER = {
   0: 'mek',
@@ -21,6 +22,16 @@ const LAM_CONVERSION_MODE_BY_STRING = {
   tracked: 'vehicle',
   wheeled: 'vehicle',
 } as const;
+
+/** Battle armor whose magnetic claws hold on harder. */
+export function hasMagneticClaws(
+  unit: Pick<IUnitGameState, 'combatState'> | undefined,
+): boolean {
+  return (
+    unit?.combatState?.kind === 'squad' &&
+    unit.combatState.state.hasMagneticClaws === true
+  );
+}
 
 export function isVehicleCrewStunned(
   unit: Pick<IUnitGameState, 'combatState'> | undefined,
@@ -64,6 +75,9 @@ export function recordedAltitude(unit: FlyingUnit): number | undefined {
     case 'proto':
     case 'vehicle':
       return unit.combatState.state.altitude;
+    case 'squad':
+    case 'platoon':
+      return squadAltitude(unit);
     default:
       return unit.lamAirMekAltitude;
   }
@@ -76,6 +90,8 @@ export function fliesAsVtolOrWige(
 ): boolean {
   // An AirMek off the ground is a WiGE (LandAirMek.java:608), as is a glider.
   if ((unit.lamAirMekAltitude ?? 0) > 0) return true;
+  // A squad or platoon with a recorded altitude is a VTOL one.
+  if (squadAltitude(unit) !== undefined) return true;
   const combat = unit.combatState;
   if (
     combat?.kind === 'proto' &&

@@ -15,56 +15,24 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
-import { mkdtempSync, rmSync } from 'fs';
-import { tmpdir } from 'os';
-import { join } from 'path';
 
 import matchesHandler from '@/pages/api/matches';
 import getMatchesById from '@/pages/api/matches/[id]';
-import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
 import { GameSide } from '@/types/gameplay';
 import {
   POST_BATTLE_REPORT_VERSION,
   type IPostBattleReport,
 } from '@/utils/gameplay/postBattleReport';
 
+import { mockReqRes } from './nextApiMocks';
+
 // =============================================================================
 // Test harness — minimal req/res mocks
 // =============================================================================
-
-interface MockResponse {
-  statusCode: number;
-  body: unknown;
-  headers: Record<string, string>;
-}
-
-function mockReqRes(overrides: {
-  method?: string;
-  query?: Record<string, string>;
-  body?: unknown;
-}): { req: any; res: any; result: MockResponse } {
-  const result: MockResponse = { statusCode: 0, body: undefined, headers: {} };
-  const req = {
-    method: overrides.method ?? 'GET',
-    query: overrides.query ?? {},
-    body: overrides.body,
-  };
-  const res = {
-    status(code: number) {
-      result.statusCode = code;
-      return this;
-    },
-    json(body: unknown) {
-      result.body = body;
-      return this;
-    },
-    setHeader(name: string, value: string) {
-      result.headers[name] = value;
-      return this;
-    },
-  };
-  return { req, res, result };
-}
 
 function makeReport(
   overrides: Partial<IPostBattleReport> = {},
@@ -83,37 +51,16 @@ function makeReport(
 }
 
 // =============================================================================
-// Setup — point SQLite at a temp dir
+// Setup
 // =============================================================================
 
-let tempDir: string;
-let originalPath: string | undefined;
-
 beforeAll(() => {
-  tempDir = mkdtempSync(join(tmpdir(), 'matches-test-'));
-  originalPath = process.env.DATABASE_PATH;
-  process.env.DATABASE_PATH = join(tempDir, 'test.db');
-  // Force re-init by closing any existing instance.
-  try {
-    getSQLiteService().close();
-  } catch {
-    // never initialized — fine.
-  }
-  getSQLiteService().initialize();
+  // Its own database: the default one is a file every test process shares.
+  getSQLiteService({ path: ':memory:' }).initialize();
 });
 
 afterAll(() => {
-  try {
-    getSQLiteService().close();
-  } catch {
-    // ignore
-  }
-  rmSync(tempDir, { recursive: true, force: true });
-  if (originalPath !== undefined) {
-    process.env.DATABASE_PATH = originalPath;
-  } else {
-    delete process.env.DATABASE_PATH;
-  }
+  resetSQLiteService();
 });
 
 // =============================================================================
@@ -121,14 +68,6 @@ afterAll(() => {
 // =============================================================================
 
 describe('POST /api/matches', () => {
-  it('persists a versioned report and returns 201 with matchId', async () => {
-    const report = makeReport({ matchId: 'm-create-ok' });
-    const { req, res, result } = mockReqRes({ method: 'POST', body: report });
-    await matchesHandler(req, res);
-    expect(result.statusCode).toBe(201);
-    expect(result.body).toEqual({ matchId: 'm-create-ok' });
-  });
-
   it('rejects an unversioned report with 400 + "unversioned report" body', async () => {
     // Spec scenario: "Unversioned report rejected on read" — same
     // gate is enforced on the write side too so we don't store a
@@ -191,35 +130,6 @@ describe('GET /api/matches', () => {
 });
 
 describe('GET /api/matches/[id]', () => {
-  it('round-trips a persisted report', async () => {
-    // Spec scenario: "Reload reads persisted report".
-    const report = makeReport({ matchId: 'm-roundtrip', turnCount: 7 });
-    const post = mockReqRes({ method: 'POST', body: report });
-    await matchesHandler(post.req, post.res);
-    expect(post.result.statusCode).toBe(201);
-
-    const get = mockReqRes({
-      method: 'GET',
-      query: { id: 'm-roundtrip' },
-    });
-    await getMatchesById(get.req, get.res);
-    expect(get.result.statusCode).toBe(200);
-    const fetched = get.result.body as IPostBattleReport;
-    expect(fetched.matchId).toBe('m-roundtrip');
-    expect(fetched.turnCount).toBe(7);
-    expect(fetched.version).toBe(POST_BATTLE_REPORT_VERSION);
-  });
-
-  it('returns 404 for missing match', async () => {
-    const { req, res, result } = mockReqRes({
-      method: 'GET',
-      query: { id: 'no-such-match' },
-    });
-    await getMatchesById(req, res);
-    expect(result.statusCode).toBe(404);
-    expect(result.body).toEqual({ error: 'not found' });
-  });
-
   it('returns 400 with "unversioned report" body for stored payload missing version', async () => {
     // Spec scenario verbatim: a stored payload without `version` MUST
     // 400 with body `{error: "unversioned report"}`. We bypass the

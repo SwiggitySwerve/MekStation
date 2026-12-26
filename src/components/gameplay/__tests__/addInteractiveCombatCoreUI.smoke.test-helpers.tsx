@@ -11,7 +11,6 @@
  */
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import React from 'react';
 import '@testing-library/jest-dom';
 import type { PhysicalAttackIntent } from '@/components/gameplay/PhysicalAttackPanel';
 import type { IGmTacticalInterventionSurface } from '@/components/gameplay/TacticalActionDock';
@@ -27,7 +26,10 @@ import {
   createDemoUnitSpas,
   createDemoWeapons,
 } from '@/__fixtures__/gameplay';
-import { GameplayLayout } from '@/components/gameplay/GameplayLayout';
+import {
+  GameplayLayout,
+  type GameplayLayoutProps,
+} from '@/components/gameplay/GameplayLayout';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
 import {
@@ -39,7 +41,6 @@ import {
   type IGameEvent,
   type IGameSession,
   type IHexGrid,
-  type IMovementRangeHex,
   type IWeaponStatus,
 } from '@/types/gameplay';
 
@@ -61,12 +62,7 @@ function renderLayout(
     validTargetIds?: readonly string[];
     unitWeapons?: Record<string, readonly IWeaponStatus[]>;
     interactiveSession?: InteractiveSession;
-    movementRange?: readonly IMovementRangeHex[];
-    hoveredHex?: { readonly q: number; readonly r: number } | null;
-    hoverMovementInfo?: IMovementRangeHex;
-    highlightPath?: readonly { readonly q: number; readonly r: number }[];
-    hoverMpCost?: number;
-    hoverUnreachable?: boolean;
+    resolveMovementHover?: GameplayLayoutProps['resolveMovementHover'];
     shellMode?: ShellMode;
     gmIntervention?: IGmTacticalInterventionSurface;
   } = {},
@@ -95,12 +91,7 @@ function renderLayout(
         physicalAttackIntent={opts.physicalAttackIntent}
         validTargetIds={opts.validTargetIds}
         interactiveSession={opts.interactiveSession}
-        movementRange={opts.movementRange}
-        hoveredHex={opts.hoveredHex}
-        hoverMovementInfo={opts.hoverMovementInfo}
-        highlightPath={opts.highlightPath}
-        hoverMpCost={opts.hoverMpCost}
-        hoverUnreachable={opts.hoverUnreachable}
+        resolveMovementHover={opts.resolveMovementHover}
         shellMode={opts.shellMode}
         gmIntervention={opts.gmIntervention}
         playerSide={GameSide.Player}
@@ -167,12 +158,10 @@ function createWeaponPhaseSession(targetQ: number): IGameSession {
 // ---------------------------------------------------------------------------
 
 export {
-  Facing,
   GameEventType,
   GamePhase,
   GameSide,
   GameplayLayout,
-  React,
   act,
   createDemoHeatSinks,
   createDemoMaxArmor,
@@ -186,18 +175,9 @@ export {
   createSmallLaser,
   createWeaponPhaseSession,
   fireEvent,
-  render,
   renderLayout,
   screen,
   usePhysicalAttackPlanStore,
 };
 
-export type {
-  IDamageAppliedPayload,
-  IGameEvent,
-  IGameSession,
-  IHexGrid,
-  IWeaponStatus,
-  InteractiveSession,
-  PhysicalAttackIntent,
-};
+export type { IDamageAppliedPayload, IGameEvent, IGameSession };

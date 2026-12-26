@@ -13,7 +13,7 @@ const END64 = 0x06064b50;
 const LOCATOR64 = 0x07064b50;
 
 /**
- * List the central directory of a ZIP buffer. Returns { name, flags, mode,
+ * List the central directory of a ZIP buffer. Returns { name, flags,
  * size, read() }; read() inflates the member and throws unless its local
  * name, length and CRC match the directory.
  */
@@ -38,13 +38,11 @@ function readZip(archive) {
     const size = archive.readUInt32LE(at + 24);
     const length = archive.readUInt16LE(at + 28);
     const local = archive.readUInt32LE(at + 42);
-    const mode = archive.readUInt32LE(at + 38) >>> 16;
     const raw = archive.subarray(at + 46, at + 46 + length);
     const name = raw.toString('utf8');
     entries.push({
       name,
       flags,
-      mode,
       size,
       read() {
         if (archive.readUInt32LE(local) !== LOCAL)

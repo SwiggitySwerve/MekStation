@@ -2,8 +2,8 @@
  * WaypointLayer
  *
  * Per `tactical-movement-intent-composer` (tactical-map-interface delta, ADDED
- * requirement "Waypoint Composition Interaction", task 3.4): renders the
- * composed Locomotion Path as anchored legs with:
+ * requirement "Waypoint Composition Interaction", task 3.4): annotates the
+ * composed Locomotion Path (MovementTraces draws the path itself) with:
  *
  *  - a distinct marker at every Waypoint,
  *  - a Pivot Point indicator (with its facing-change MP) wherever travel
@@ -31,7 +31,10 @@
 
 import React from 'react';
 
-import type { ITabletopOverlayProjection } from '@/components/gameplay/HexMapDisplay/Overlays.tabletopAnchor';
+import type {
+  IOverlayPoint,
+  ITabletopOverlayProjection,
+} from '@/components/gameplay/HexMapDisplay/Overlays.tabletopAnchor';
 import type {
   Facing,
   IHexCoordinate,
@@ -62,6 +65,7 @@ import {
   legPriceChip,
   pivotPrice,
   showLegPrices,
+  routePriceShifts,
   LAST_WAYPOINT_RADIUS,
   type IWaypointPath,
   type IWaypointRouteTotal,
@@ -70,8 +74,6 @@ import {
 export interface WaypointLayerProps extends IWaypointPath {
   /** Pop the final leg (fired when the last waypoint marker is clicked). */
   readonly onPopLastWaypoint?: () => void;
-  /** MovementTraces already draws the accepted per-hex path on the live board. */
-  readonly showConnections?: boolean;
   /** Optional testid passthrough. */
   readonly testId?: string;
 }
@@ -222,7 +224,9 @@ function WaypointPrice({
   mode,
   projection,
   pivot = false,
+  shift,
 }: {
+  readonly shift: IOverlayPoint;
   readonly leg: ILocomotionLeg;
   readonly mode?: MovementType;
   readonly projection: ITabletopOverlayProjection | null;
@@ -245,29 +249,33 @@ function WaypointPrice({
   return (
     <g {...attributes} pointerEvents="none">
       <OverlayUpright projection={projection} anchor={anchor}>
-        {({ x, y }) => (
-          <>
-            <rect
-              x={x + rect.x}
-              y={y + rect.y}
-              width={rect.width}
-              height={rect.height}
-              rx={isLeg ? 9 : 4}
-              fill="#0f172a"
-              fillOpacity={isLeg ? 0.85 : 0.9}
-            />
-            <text
-              x={x}
-              y={y + (isLeg ? 3 : price.baseline)}
-              textAnchor="middle"
-              fontSize={isLeg ? 11 : price.fontSize}
-              fontWeight={600}
-              fill="#f8fafc"
-            >
-              {label}
-            </text>
-          </>
-        )}
+        {(origin) => {
+          const x = origin.x + shift.x;
+          const y = origin.y + shift.y;
+          return (
+            <>
+              <rect
+                x={x + rect.x}
+                y={y + rect.y}
+                width={rect.width}
+                height={rect.height}
+                rx={isLeg ? 9 : 4}
+                fill="#0f172a"
+                fillOpacity={isLeg ? 0.85 : 0.9}
+              />
+              <text
+                x={x}
+                y={y + (isLeg ? 3 : price.baseline)}
+                textAnchor="middle"
+                fontSize={isLeg ? 11 : price.fontSize}
+                fontWeight={600}
+                fill="#f8fafc"
+              >
+                {label}
+              </text>
+            </>
+          );
+        }}
       </OverlayUpright>
     </g>
   );
@@ -360,7 +368,6 @@ export function WaypointLayer({
   onPopLastWaypoint,
   routeTotal,
   totalInSummary,
-  showConnections = true,
   testId = 'waypoint-layer',
 }: WaypointLayerProps): React.ReactElement | null {
   const projection = useOverlayTabletopProjection();
@@ -368,29 +375,13 @@ export function WaypointLayer({
   const showCostChips = showLegPrices({ legs, zoom });
   const lastIndex = legs.length - 1;
   const showBadge = showTipBadge({ legs, zoom, routeTotal, totalInSummary });
+  const shifts = routePriceShifts(
+    { legs, zoom, routeTotal },
+    projection?.screen ?? hexToPixel,
+  );
 
   return (
     <g data-testid={testId} data-waypoint-count={legs.length}>
-      {/* Anchored leg polylines (composed path spine). */}
-      {showConnections &&
-        legs.map((leg, index) => {
-          const from = overlayHexCenter(projection, leg.from.hex);
-          const to = overlayHexCenter(projection, leg.to.hex);
-          return (
-            <line
-              key={`waypoint-leg-${index}`}
-              x1={from.x}
-              y1={from.y}
-              x2={to.x}
-              y2={to.y}
-              stroke="#2563eb"
-              strokeWidth={3}
-              strokeOpacity={0.7}
-              strokeLinecap="round"
-              pointerEvents="none"
-            />
-          );
-        })}
       {showBadge && (
         <TipBadge
           leg={legs[lastIndex]}
@@ -402,6 +393,7 @@ export function WaypointLayer({
         legs.map((leg, index) => (
           <WaypointPrice
             key={`leg-chip-${index}`}
+            shift={shifts[index].chip}
             mode={routeTotal?.mode}
             leg={leg}
             projection={projection}
@@ -411,6 +403,7 @@ export function WaypointLayer({
         <WaypointPrice
           pivot
           key={`leg-pivot-${index}`}
+          shift={shifts[index].pivot}
           mode={routeTotal?.mode}
           leg={leg}
           projection={projection}

@@ -1,7 +1,11 @@
 import {
+  completeContract,
   newContractRules,
   recordContractResult,
 } from '@/lib/campaign/contracts/contractCompletion';
+import { buildOutcomePaymentTerms } from '@/lib/campaign/contracts/contractPayment';
+import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
+import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract, type IContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
@@ -12,7 +16,9 @@ import {
 
 import {
   battleFacts,
+  contractPayTotals,
   contractProgress,
+  contractSalvageShare,
   formatContractSalvageShare,
 } from '../missionContractDisplay';
 
@@ -46,6 +52,46 @@ it('shows what a running contract has done and when it pays next', () => {
   ).toBe('Next Payment: The rest, when the contract ends');
 });
 
+it.each([
+  ['Total if Won', MissionStatus.SUCCESS, '1,296,000 C-bills'],
+  ['Total if Partial', MissionStatus.PARTIAL, '1,080,000 C-bills'],
+  ['Total if Lost', MissionStatus.FAILED, '648,000 C-bills'],
+] as const)(
+  'shows as %s what the end of the contract pays',
+  (label, verdict, total) => {
+    const contract: IContract = {
+      ...old,
+      status: MissionStatus.ACTIVE,
+      paymentTerms: buildOutcomePaymentTerms(new Money(432_000), 50),
+    };
+    expect(
+      contractPayTotals(contract).find((one) => one.label === label)?.value,
+    ).toBe(total);
+    const ended = completeContract(
+      { ...contract, ...newContractRules(contract) },
+      '3025-04-01T12:00:00.000Z',
+      verdict,
+      [],
+    );
+    if (ended.kind !== 'completed') throw new Error(ended.kind);
+    expect(ended.transaction?.amount.format()).toBe(total);
+  },
+);
+
+it('names the employer’s units lost once there are any', () => {
+  const lost = (...counts: (number | undefined)[]) =>
+    shown({
+      ...old,
+      ...newContractRules(old),
+      battles: counts.map(
+        (alliesLost, index) =>
+          ({ id: `b${index}`, matchId: `m${index}`, alliesLost }) as never,
+      ),
+    });
+  expect(lost(2, undefined, 1)).toContain('Employer’s Units Lost: 3');
+  expect(lost(undefined).join()).not.toContain('Units Lost');
+});
+
 it('tells the player what a battle will be fought in', () => {
   const facts = battleFacts(
     {
@@ -59,11 +105,61 @@ it('tells the player what a battle will be fought in', () => {
       offeredOn: '3025-01-03',
       dueOn: '3025-01-10',
     },
-    new Map(),
+    { forces: new Map() },
   );
   expect(facts).toContainEqual({
     label: 'Conditions',
     value: 'Moonless Night, Clear, Moderate Gale, 0.8 G',
+  });
+});
+
+it('warns of enemy aircraft before the player picks units', () => {
+  const labels = (enemyAirSupport: number) =>
+    battleFacts(
+      {
+        id: 'b',
+        forceId: 'f',
+        role: CombatRole.PATROL,
+        enemy: 'Liao',
+        scenarioType: 'probe',
+        conditions: {},
+        strengthPercent: 100,
+        offeredOn: '3025-01-03',
+        dueOn: '3025-01-10',
+      },
+      {
+        forces: new Map(),
+        options: { ...createDefaultCampaignOptions(), enemyAirSupport },
+      },
+    ).map(({ label }) => label);
+  expect(labels(100)).toContain('Enemy Aircraft');
+  expect(labels(0)).not.toContain('Enemy Aircraft');
+});
+
+it('says what stopping a convoy takes, and that the trucks come on top', () => {
+  const facts = battleFacts(
+    {
+      id: 'b',
+      forceId: 'f',
+      role: CombatRole.PATROL,
+      enemy: 'Liao',
+      scenarioType: 'convoy_interdiction',
+      isAttacker: true,
+      conditions: {},
+      strengthPercent: 100,
+      offeredOn: '3025-01-03',
+      dueOn: '3025-01-10',
+    },
+    { forces: new Map() },
+  );
+  expect(facts).toContainEqual({
+    label: 'Enemy Strength',
+    value:
+      '100% of the units you start with, never less than its own force, and the trucks',
+  });
+  expect(facts).toContainEqual({
+    label: 'Goal',
+    value: 'Destroy 3 of 4 trucks before they escape.',
   });
 });
 
@@ -75,8 +171,22 @@ describe('formatContractSalvageShare', () => {
   it('displays None only for zero salvage share', () => {
     expect(formatContractSalvageShare(0)).toBe('None');
   });
+});
 
-  it('displays the salvage percentage for non-zero shares', () => {
-    expect(formatContractSalvageShare(43)).toBe('43%');
-  });
+it('shows the share in cash when the employer keeps Clan salvage', () => {
+  const contract = {
+    ...old,
+    employerId: 'Davion',
+    targetId: 'Wolf',
+    salvageRights: 'Integrated',
+    salvagePercent: 40,
+  } as typeof old;
+  const share = (useClanSalvageClause: boolean, day = '3050-06-15') =>
+    contractSalvageShare(contract, {
+      options: { useClanSalvageClause },
+      currentDate: new Date(day),
+    } as never);
+  expect(share(true)).toBe('40% in Cash');
+  expect(share(false)).toBe('40%');
+  expect(share(true, '3053-01-01')).toBe('40%');
 });

@@ -6,12 +6,7 @@
  * Movement" and "Per-Lance Turn Plan" (the BotPlayer-consumes-the-plan half).
  */
 
-import type {
-  IHex,
-  IHexCoordinate,
-  IHexGrid,
-  IMovementCapability,
-} from '@/types/gameplay';
+import type { IHex, IHexCoordinate, IHexGrid } from '@/types/gameplay';
 
 import { Facing, MovementType } from '@/types/gameplay';
 
@@ -90,7 +85,7 @@ function makeMove(
   };
 }
 
-const ELITE_COORDINATION = getTierParameters('Elite').coordination!;
+const ELITE_COORDINATION = getTierParameters('Elite').coordination;
 
 // =============================================================================
 // Formation Cohesion Movement — scoreMove cohesion term
@@ -184,7 +179,7 @@ describe('scoreMove — formation cohesion term', () => {
     const attacker = unit({ unitId: 'mover', position: { q: 0, r: 0 } });
     // Veteran tier carries `lanceCoordination: false` — even with a centroid
     // and a far destination the cohesion term must be zero.
-    const veteranCoordination = getTierParameters('Veteran').coordination!;
+    const veteranCoordination = getTierParameters('Veteran').coordination;
 
     const withVeteran: IScoreMoveContext = {
       attacker,
@@ -213,7 +208,6 @@ describe('scoreMove — formation cohesion term', () => {
 
 describe('BotPlayer — lance-context integration', () => {
   const eliteBehavior: IBotBehavior = {
-    retreatThreshold: 0.3,
     retreatEdge: 'nearest',
     safeHeatThreshold: 13,
     tier: 'Elite',
@@ -322,44 +316,5 @@ describe('BotPlayer — lance-context integration', () => {
     }).not.toThrow();
     expect(event).not.toBeNull();
     expect(event!.payload.targetId).toBe('reachable');
-  });
-
-  it('omitting the lance context preserves per-unit movement behavior', () => {
-    const grid = makeGrid(12);
-    const capability: IMovementCapability = {
-      walkMP: 4,
-      runMP: 6,
-      jumpMP: 0,
-    };
-    const mover = unit({
-      unitId: 'mover',
-      position: { q: 0, r: 0 },
-      facing: Facing.South,
-    });
-    const enemy = unit({ unitId: 'enemy', position: { q: 0, r: 6 } });
-    const allUnits = [mover, enemy];
-
-    const botA = new BotPlayer(new SeededRandom(42), eliteBehavior);
-    const withoutContext = botA.playMovementPhase(
-      mover,
-      grid,
-      capability,
-      allUnits,
-    );
-
-    // A lance context whose centroid is the mover's own position and whose
-    // lancemates list is empty -> the cohesion term sees an in-radius
-    // destination set with no lone-advance escort change. Movement is still
-    // dominated by the LOS / closing terms. Run without it to confirm the
-    // optional parameter is genuinely optional and does not crash.
-    const botB = new BotPlayer(new SeededRandom(42), eliteBehavior);
-    const withoutContextAgain = botB.playMovementPhase(
-      mover,
-      grid,
-      capability,
-      allUnits,
-    );
-
-    expect(withoutContext).toEqual(withoutContextAgain);
   });
 });

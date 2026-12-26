@@ -39,14 +39,14 @@ import {
   type getVehicleArmorEditorFigures,
 } from '@/utils/construction/vehicle/editorArmor';
 import { getSupportNonBarArmorWeightPerPoint } from '@/utils/construction/vehicle/supportArmorBudget';
+import {
+  formatNativeUnitMass,
+  usesSmallSupportKilogramReadout,
+} from '@/utils/physical/unitMassFormatting';
 import { isValidWeight } from '@/utils/physical/weightUtils';
 
 import type { SelectOption } from '../tabs/SelectOptions';
 
-import {
-  formatNativeUnitMass,
-  usesSmallSupportKilogramReadout,
-} from '../shared/unitMassFormatting';
 import { ARMOR_TYPE_OPTIONS } from './VehicleArmorTab.constants';
 
 export type VehicleArmorEditorFigures = ReturnType<
@@ -67,7 +67,6 @@ export interface VehicleArmorTabStateInput {
 export interface VehicleArmorTabViewModel {
   readonly isSupport: boolean;
   readonly isSmallSupport: boolean;
-  readonly isPatchwork: boolean;
   readonly isUniformBar: boolean;
   readonly hasListedArmorOption: boolean;
   readonly barLabel: string;
@@ -302,7 +301,6 @@ export function buildVehicleArmorTabViewModel(
   const base = {
     isSupport,
     isSmallSupport,
-    isPatchwork,
     isUniformBar,
     hasListedArmorOption,
     barLabel,

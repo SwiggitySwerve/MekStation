@@ -11,6 +11,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import type { IEncounterOperationResult } from '@/services/encounter/EncounterRepository';
 import type { IEncounter, IUpdateEncounterInput } from '@/types/encounter';
 
+import { readableEncounters } from '@/api-routes/doorGuest';
 import {
   initializeApiDatabase,
   rejectMissingQueryString,
@@ -18,6 +19,7 @@ import {
   sendOperationFailure,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
+import { EDIT_ORDER_HEADER } from '@/services/encounter/encounterApiPath';
 import { getEncounterService } from '@/services/encounter/EncounterService';
 
 // =============================================================================
@@ -58,7 +60,7 @@ export default async function handler(
 
   switch (req.method) {
     case 'GET':
-      return handleGet(encounterService, id, res);
+      return handleGet(encounterService, id, req, res);
     case 'PATCH':
       return handlePatch(encounterService, id, req, res);
     case 'DELETE':
@@ -77,11 +79,12 @@ export default async function handler(
 function handleGet(
   encounterService: ReturnType<typeof getEncounterService>,
   id: string,
+  req: NextApiRequest,
   res: NextApiResponse<GetResponse | ApiErrorResponse>,
 ) {
   try {
     const encounter = encounterService.getEncounter(id);
-    if (!encounter) {
+    if (!encounter || !readableEncounters(req)(id)) {
       return res.status(404).json({ error: 'Encounter not found' });
     }
     return res.status(200).json({ encounter });
@@ -89,6 +92,34 @@ function handleGet(
     sendCaughtApiError(res, error, 'Failed to get encounter');
     return;
   }
+}
+
+/** The page that edited an encounter last, and its newest edit per setting. */
+const newestEdits = new Map<
+  string,
+  { readonly page: string; readonly sent: Map<string, number> }
+>();
+
+/**
+ * The settings of an edit, without those a newer edit of the same page has
+ * already set: what a page sends while it is left can overtake its last save.
+ */
+function withoutOvertakenSettings(
+  id: string,
+  order: string | string[] | undefined,
+  input: IUpdateEncounterInput,
+): IUpdateEncounterInput {
+  if (typeof order !== 'string') return input;
+  const [page = '', number] = order.split(' ');
+  const edit = Number(number);
+  const newest = newestEdits.get(id);
+  const sent = newest?.page === page ? newest.sent : new Map<string, number>();
+  newestEdits.set(id, { page, sent });
+  const current = Object.entries(input).filter(
+    ([setting]) => !((sent.get(setting) ?? 0) > edit),
+  );
+  for (const [setting] of current) sent.set(setting, edit);
+  return Object.fromEntries(current);
 }
 
 /**
@@ -101,8 +132,12 @@ function handlePatch(
   res: NextApiResponse<UpdateResponse | ApiErrorResponse>,
 ) {
   try {
-    const body = req.body as IUpdateEncounterInput;
-    const result = encounterService.updateEncounter(id, body);
+    const input = withoutOvertakenSettings(
+      id,
+      req.headers?.[EDIT_ORDER_HEADER],
+      req.body as IUpdateEncounterInput,
+    );
+    const result = encounterService.updateEncounter(id, input);
 
     if (result.success) {
       const encounter = encounterService.getEncounter(id);

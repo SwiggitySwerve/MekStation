@@ -33,7 +33,6 @@ import {
   PHYSICAL_WEAPON_DEFINITIONS,
   type IPhysicalWeapon,
 } from '@/types/equipment/PhysicalWeaponTypes';
-import { ALL_STANDARD_WEAPONS } from '@/utils/equipment/weapons/utilities';
 
 import ballisticOther from '../../../../../public/data/equipment/official/weapons/ballistic-other.json';
 import registryWeapons from '../../../../../public/data/equipment/official/weapons/java-registry.json';
@@ -61,7 +60,7 @@ export function getAllWeapons(): readonly IWeapon[] {
   const artillery = ARTILLERY_WEAPONS.flatMap((item) =>
     item.id === 'long-tom' ? longTomDefinitions.map(convertWeapon) : [item],
   );
-  return [...ALL_STANDARD_WEAPONS, ...artillery, ...CAPITAL_WEAPONS];
+  return [...artillery, ...CAPITAL_WEAPONS];
 }
 
 export function getAllAmmunition(): readonly IAmmunition[] {

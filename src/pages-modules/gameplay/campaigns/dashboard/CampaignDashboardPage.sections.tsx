@@ -5,6 +5,7 @@ import type { IMissionReadinessUnitProjection } from '@/lib/campaign/readiness/m
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignRow } from '@/components/campaign/CampaignRow';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { UnitReadinessReasons } from '@/components/campaign/missionLaunchReadinessPanel';
 import {
   computeDamagePercent,
@@ -12,8 +13,10 @@ import {
 } from '@/components/campaign/RosterStateCards';
 import { Badge, Button, EmptyState, PageLayout } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { KindSign } from '@/components/ui/LogKind';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { BATTLE_RESULT_LABEL } from '@/types/gameplay/BattleResult';
 
 import type {
   CampaignMissionHistoryItem,
@@ -60,6 +63,16 @@ interface CampaignHeaderContentProps {
   isAdvancing?: boolean;
 }
 
+/** On a phone the first button, Advance Day, says it for all three. */
+function AdvanceLabel({ by }: { by: 'Week' | 'Month' }): React.ReactElement {
+  return (
+    <span>
+      <span className="max-sm:sr-only">Advance </span>
+      {by}
+    </span>
+  );
+}
+
 export function CampaignHeaderContent({
   currentDate,
   onAdvanceDay,
@@ -68,10 +81,12 @@ export function CampaignHeaderContent({
   isAdvancing = false,
 }: CampaignHeaderContentProps): React.ReactElement {
   return (
-    <div className="flex flex-wrap items-center gap-4">
-      <div className="flex items-baseline gap-2 sm:block sm:text-right">
-        <p className="text-text-theme-secondary text-sm">Current Date</p>
-        <p className="text-text-theme-primary text-lg font-semibold">
+    <div className="flex flex-wrap items-center gap-4 max-sm:w-full max-sm:justify-between max-sm:gap-2">
+      <div className="sm:text-right">
+        <p className="text-text-theme-secondary text-sm max-sm:sr-only">
+          Current Date
+        </p>
+        <p className="text-text-theme-primary text-lg font-semibold max-sm:text-base">
           <time
             dateTime={currentDate.toISOString().slice(0, 10)}
             data-testid="day-advance-current-date"
@@ -80,32 +95,36 @@ export function CampaignHeaderContent({
           </time>
         </p>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          variant="secondary"
-          onClick={onAdvanceMonth}
-          disabled={isAdvancing}
-          data-testid="advance-month-btn"
-        >
-          Advance Month
-        </Button>
-        <Button
-          variant="secondary"
-          onClick={onAdvanceWeek}
-          disabled={isAdvancing}
-          data-testid="advance-week-btn"
-        >
-          Advance Week
-        </Button>
-        <Button
-          variant="primary"
-          onClick={onAdvanceDay}
-          disabled={isAdvancing}
-          data-testid="advance-day-btn"
-        >
-          Advance Day
-        </Button>
-      </div>
+      <HostOnly to="advance the day">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="secondary"
+            onClick={onAdvanceMonth}
+            disabled={isAdvancing}
+            className="max-sm:order-last"
+            data-testid="advance-month-btn"
+          >
+            <AdvanceLabel by="Month" />
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={onAdvanceWeek}
+            disabled={isAdvancing}
+            data-testid="advance-week-btn"
+          >
+            <AdvanceLabel by="Week" />
+          </Button>
+          <Button
+            variant="primary"
+            onClick={onAdvanceDay}
+            disabled={isAdvancing}
+            className="max-sm:order-first"
+            data-testid="advance-day-btn"
+          >
+            Advance Day
+          </Button>
+        </div>
+      </HostOnly>
     </div>
   );
 }
@@ -135,25 +154,29 @@ export function CampaignOperationsCard({
       title="Missions"
       note={`${finishedCount} mission${finishedCount === 1 ? '' : 's'} completed`}
       actions={
-        <Button
-          onClick={onGenerateMission}
-          disabled={isGenerateDisabled}
-          aria-describedby={readinessSummary ? reasonId : undefined}
-          data-testid="generate-mission-btn"
-        >
-          {isGenerating ? 'Generating...' : 'Generate Mission'}
-        </Button>
+        <HostOnly to="generate a mission">
+          <Button
+            onClick={onGenerateMission}
+            disabled={isGenerateDisabled}
+            aria-describedby={readinessSummary ? reasonId : undefined}
+            data-testid="generate-mission-btn"
+          >
+            {isGenerating ? 'Generating...' : 'Generate Mission'}
+          </Button>
+        </HostOnly>
       }
     >
-      {readinessSummary ? (
-        <p
-          id={reasonId}
-          className="text-text-theme-secondary text-sm"
-          data-testid="campaign-operations-readiness-summary"
-        >
-          {readinessSummary}
-        </p>
-      ) : null}
+      <HostOnly>
+        {readinessSummary ? (
+          <p
+            id={reasonId}
+            className="text-text-theme-secondary text-sm"
+            data-testid="campaign-operations-readiness-summary"
+          >
+            {readinessSummary}
+          </p>
+        ) : null}
+      </HostOnly>
       {missions.length > 0 && (
         <ul className="mt-3 space-y-2">
           {missions.map((mission) => (
@@ -166,11 +189,15 @@ export function CampaignOperationsCard({
                 <Badge
                   variant={getMissionResultBadge(mission.result)}
                   size="sm"
-                  className="capitalize"
                 >
-                  {mission.result === 'pending'
-                    ? 'In Progress'
-                    : mission.result}
+                  {mission.result === 'pending' ? (
+                    'In Progress'
+                  ) : (
+                    <KindSign
+                      kind={mission.result}
+                      word={BATTLE_RESULT_LABEL[mission.result]}
+                    />
+                  )}
                 </Badge>
               }
             />
@@ -188,7 +215,11 @@ interface CampaignRosterCardProps {
   readinessByUnitId?: ReadonlyMap<string, IMissionReadinessUnitProjection>;
 }
 
-/** The share of armor and structure this unit has lost, as on its roster card. */
+/**
+ * The share of armor and structure this unit has lost, as on its roster card:
+ * a bar, or a notice when the unit has a combat record and no maxima to
+ * measure it against.
+ */
 function DashboardRosterUnitDamageBar({
   unitId,
 }: {
@@ -200,10 +231,21 @@ function DashboardRosterUnitDamageBar({
   // write.
   const percent = useStore(storeApi, ({ campaign }) => {
     const record = campaign?.unitCombatStates[unitId];
+    if (!record) return 0;
     const limits = campaign?.unitMaxStates?.[unitId];
-    return record && limits ? computeDamagePercent(record, limits) : null;
+    return limits ? computeDamagePercent(record, limits) : null;
   });
-  if (!percent) return null;
+  if (percent === null) {
+    return (
+      <p
+        className="text-text-theme-muted mt-2 text-xs italic"
+        data-testid="roster-unit-damage-unavailable"
+      >
+        Maxima unavailable
+      </p>
+    );
+  }
+  if (percent === 0) return null;
   return (
     <div className="mt-2">
       <div className="bg-surface-raised h-1.5 overflow-hidden rounded-full">
@@ -247,7 +289,7 @@ export function CampaignRosterCard({
                 unitId={unit.unitId}
                 reasons={readinessByUnitId?.get(unit.unitId)?.reasons ?? []}
               />
-              {unit.readiness === 'Damaged' && (
+              {unit.readiness !== 'Destroyed' && (
                 <DashboardRosterUnitDamageBar unitId={unit.unitId} />
               )}
             </CampaignRow>

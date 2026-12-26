@@ -103,6 +103,33 @@ it('accepts only the closed AssignPilot proposal', () => {
 });
 
 describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
+  it('forgets a chosen force commander whose seat is given away', () => {
+    const { access, alphaPilot, reserve } = enroll(mode);
+    const chosen = () =>
+      readSoloSource(soloDatabase(), access)
+        .record.body.forces.filter(([, force]) =>
+          force.unitIds.includes('alpha'),
+        )
+        .map(([, force]) => force.commanderId);
+    const db = soloDatabase();
+    db.transaction(() => {
+      const source = readSoloSource(db, access);
+      saveSoloProgress(db, access, source, {
+        ...source.record.body,
+        forces: source.record.body.forces.map(([id, force]) => [
+          id,
+          force.unitIds.includes('alpha')
+            ? { ...force, commanderId: alphaPilot }
+            : force,
+        ]),
+      });
+    }).immediate();
+    expect(chosen()).toEqual([alphaPilot]);
+
+    assign(access, 'alpha', reserve);
+    expect(chosen()).toEqual([undefined]);
+  });
+
   it('seats a reserve after a settled battle, survives restart and deploys the new pilot next', async () => {
     const { access, alphaPilot, reserve, bravoPilot } = enroll(mode);
     const first = await fight(access, 'op-one');
@@ -456,6 +483,70 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     expect(
       soloOperationDesk(access).units.find((u) => u.unit.unitId === 'alpha'),
     ).toMatchObject({ unit: { pilotId: crew } });
+  });
+
+  it("takes a gunner into a small craft of an older save, but no 'Mech pilot", () => {
+    const access = freshAccess();
+    const input = twoUnitCompany();
+    enrollSoloWorkspace(
+      access,
+      {
+        ...input,
+        selectedUnits: [
+          {
+            id: 'alpha',
+            unitRef: 'aerospace:aquarius-escort',
+            name: 'Aquarius Escort',
+            tonnage: 200,
+          },
+          input.selectedUnits[1],
+        ],
+      },
+      mode,
+    );
+    const [, flier, gunner] = soloOperationDesk(access).pilots.map(
+      (p) => p.pilotId,
+    );
+    const rolesAs = (role: CampaignPersonnelRole) => {
+      const db = soloDatabase();
+      db.transaction(() => {
+        const source = readSoloSource(db, access);
+        const { body } = source.record;
+        const roster = body.rosterProjection!;
+        saveSoloProgress(db, access, source, {
+          ...body,
+          // The older shape: seats not kept with the limits.
+          unitMaxStates: Object.fromEntries(
+            Object.entries(body.unitMaxStates!).map(([id, limits]) => {
+              const { vesselCrew: _seats, ...older } = limits;
+              return [id, older];
+            }),
+          ),
+          rosterProjection: {
+            ...roster,
+            pilots: roster.pilots.map((p) =>
+              p.pilotId === gunner ? { ...p, primaryRole: role } : p,
+            ),
+          },
+        });
+      }).immediate();
+    };
+    const alpha = () =>
+      soloOperationDesk(access).units.find((u) => u.unit.unitId === 'alpha');
+    rolesAs(CampaignPersonnelRole.PILOT);
+    restart();
+    expect(alpha()).toMatchObject({
+      vesselCrew: { pilots: 3, gunners: 2, crew: 0 },
+    });
+    expect(() => assign(access, 'alpha', gunner)).toThrow(
+      /needs the trade Vessel Pilot or Vessel Gunner/,
+    );
+    rolesAs(CampaignPersonnelRole.VESSEL_GUNNER);
+    assign(access, 'alpha', gunner);
+    restart();
+    expect(alpha()).toMatchObject({
+      unit: { pilotId: flier, crewIds: [gunner] },
+    });
   });
 
   it('lets the surviving pilot of a destroyed unit take over another one, and no other seated pilot', async () => {

@@ -31,7 +31,7 @@ export function StarmapFactionLegend({
           <button
             type="button"
             onClick={() => onToggle(false)}
-            className="text-text-theme-primary mb-2 flex w-full items-center justify-between gap-4 font-semibold"
+            className="text-text-theme-primary mb-2 flex w-full items-center justify-between gap-4 font-semibold pointer-coarse:min-h-11"
             data-testid="starmap-legend-toggle"
             aria-expanded="true"
           >
@@ -54,7 +54,7 @@ export function StarmapFactionLegend({
         <button
           type="button"
           onClick={() => onToggle(true)}
-          className="border-border-theme/80 bg-surface-deep/90 text-text-theme-primary hover:bg-surface-base rounded border px-3 py-1.5 font-semibold shadow-lg transition-colors"
+          className="border-border-theme/80 bg-surface-deep/90 text-text-theme-primary hover:bg-surface-base rounded border px-3 py-1.5 font-semibold shadow-lg transition-colors pointer-coarse:min-h-11"
           data-testid="starmap-legend-toggle"
           aria-expanded="false"
         >

@@ -3,14 +3,16 @@
  * count, and a snapshot built for one grant is refused for another.
  */
 
+import {
+  SNAPSHOT_CUT_PAST_HEAD_REASON,
+  SNAPSHOT_GRANT_MISMATCH_REASON,
+} from '@/lib/campaign/delivery/campaignGrantSnapshotTypes';
 import { canonicalizeCampaignJson } from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
 import { leakScan } from '@/lib/multiplayer/server/__tests__/campaignGrantChannel.test-helpers';
 import { CampaignGrantSnapshotSchema } from '@/types/multiplayer/Protocol';
 
 import { createGmGrantScopes } from '../../grants/campaignGrantGuards';
 import {
-  SNAPSHOT_CUT_PAST_HEAD_REASON,
-  SNAPSHOT_GRANT_MISMATCH_REASON,
   buildScopedCampaignSnapshot,
   serveScopedCampaignSnapshot,
 } from '../buildScopedCampaignSnapshot';
@@ -85,8 +87,6 @@ describe('scoped snapshot privacy', () => {
     expect(builtA.kind).toBe('snapshot');
     expect(builtB.kind).toBe('snapshot');
     if (builtA.kind !== 'snapshot' || builtB.kind !== 'snapshot') return;
-
-    const serializedA = JSON.stringify(builtA.snapshot);
     // `revision` is this surface's own extra: a snapshot must not carry
     // one, while the streams other callers scan legitimately do.
     const markers = [
@@ -96,7 +96,6 @@ describe('scoped snapshot privacy', () => {
     ];
     expect(leakScan(builtA.snapshot, markers, ['revision'])).toEqual([]);
     expect(leakScan(builtB.snapshot, markers, ['revision'])).toEqual([]);
-    expect(serializedA).not.toContain(SNAPSHOT_WITHHELD_GM);
 
     const comparableA = {
       asOfDeliverySequence: builtA.snapshot.asOfDeliverySequence,

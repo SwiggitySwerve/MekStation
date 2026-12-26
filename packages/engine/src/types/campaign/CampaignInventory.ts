@@ -1,32 +1,17 @@
 /**
- * Campaign Inventory — frozen post-battle inventory schema
- *
- * `ICampaignInventory` is the single campaign-attached structure the
- * post-battle bay UI (CP2a — `add-campaign-bay-ui`) renders. It
- * aggregates the three post-battle "bays" — repair, salvage, and
- * medical — plus a roll-up summary.
- *
- * ─────────────────────────────────────────────────────────────────────
- * SCHEMA FROZEN.
- *
- * Every type in this module is FROZEN. CP2a (`add-campaign-bay-ui`)
- * RENDERS this structure and MUST NOT alter the schema. A genuine
- * schema gap is its own change, never a silent edit here.
+ * Campaign Inventory — the post-battle repair, salvage and medical bays,
+ * plus a roll-up summary.
  *
  * `IRepairBayItem` is a projection of `IRepairTicket`.
  * `ISalvageBayItem` is a projection of `ISalvageCandidate`.
  * `IMedicalBayItem` is a projection of the campaign-roster pilot
  * injury state (`ICampaignRosterEntry`).
- * ─────────────────────────────────────────────────────────────────────
  *
  * @module types/campaign/CampaignInventory
  */
 
 /**
  * One repair-bay line item.
- *
- * SCHEMA FROZEN — see module header. CP2a renders this;
- * any schema-change request is a separate change.
  *
  * Projection of `IRepairTicket`:
  *   - `ticketId`     ← `IRepairTicket.ticketId`
@@ -44,9 +29,9 @@ export interface IRepairBayItem {
   readonly unitId: string;
   /** Kind of repair work. */
   readonly kind: 'armor' | 'structure' | 'component' | 'ammo' | 'heat-recovery';
-  /** Mech location, or null for location-less tickets (e.g. ammo bins). */
+  /** Where the work is; null for a one-shot round and for cooling down. */
   readonly location: string | null;
-  /** The damaged part, on component work. */
+  /** The damaged part, or the ammunition a bin takes. */
   readonly componentName?: string;
   /** Troopers to replace, on the lost strength of a platoon or squad. */
   readonly replacements?: number;
@@ -62,8 +47,6 @@ export interface IRepairBayItem {
 
 /**
  * One salvage-bay line item.
- *
- * SCHEMA FROZEN — see module header.
  *
  * Projection of `ISalvageCandidate`:
  *   - `partId`        ← `ISalvageCandidate.partId` ?? `ISalvageCandidate.unitId`
@@ -91,8 +74,6 @@ export interface ISalvageBayItem {
 /**
  * One medical-bay line item.
  *
- * SCHEMA FROZEN — see module header.
- *
  * Projection of the campaign-roster pilot injury state
  * (`ICampaignRosterEntry`):
  *   - `pilotId`     ← `ICampaignRosterEntry.pilotId`
@@ -116,8 +97,6 @@ export interface IMedicalBayItem {
 
 /**
  * Roll-up summary across the three bays.
- *
- * SCHEMA FROZEN — see module header.
  */
 export interface IInventorySummary {
   /** Count of repair tickets in the repair bay. */
@@ -131,11 +110,7 @@ export interface IInventorySummary {
 }
 
 /**
- * Frozen post-battle inventory aggregate, attached to a campaign.
- *
- * SCHEMA FROZEN — see module header. This is the
- * contract `add-campaign-bay-ui` (CP2a) depends on. CP2a renders
- * this structure and MUST NOT alter the schema.
+ * Post-battle inventory aggregate, attached to a campaign.
  *
  * The inventory is a *derived projection*: `projectCampaignInventory`
  * recomputes it each day from the campaign's repair tickets, salvage

@@ -18,15 +18,20 @@ export function applyCriticalHitEffect(
   componentDamage: IComponentDamageState,
   options: ICriticalEffectOptions = {},
 ): ICriticalHitApplicationResult {
+  const { goneWithLimb } = options;
   const events: CriticalHitEvent[] = [];
   const effectResolution = resolveCriticalSlotEffect({
-    slot,
+    slot: goneWithLimb ? { ...slot, explosionDamage: undefined } : slot,
     unitId,
     location,
     componentDamage: { ...componentDamage },
     events,
-    effectOptions: options,
+    effectOptions: goneWithLimb
+      ? { ...options, secondaryEffects: false }
+      : options,
   });
+  // Only actuators add events of their own in a limb: the rolls they ask for.
+  if (goneWithLimb) events.length = 0;
 
   const [componentName, pairedName] =
     slot.pairedAmmoBinId !== undefined
@@ -56,6 +61,7 @@ export function applyCriticalHitEffect(
         : {}),
       effect: describeEffect(effectResolution.effect),
       destroyed: effectResolution.destroyed,
+      ...(goneWithLimb ? { missing: true } : {}),
       ...(effectResolution.breached === true ? { breached: true } : {}),
     },
   };
@@ -89,9 +95,3 @@ export function applyCriticalHitEffect(
       : {}),
   };
 }
-
-export {
-  getActuatorToHitModifier,
-  actuatorPreventsAttack,
-  actuatorHalvesDamage,
-} from './actuatorEffects';

@@ -9,18 +9,24 @@
  * reconnecting. Each change is a `UnitControlChanged` event, so a restarted
  * server and a replay both know who commanded what.
  *
- * In a hosted match a side whose last player is gone still concedes, and a
- * seat given to the computer is the computer's for good.
+ * In a hosted match a side whose last player is gone still concedes; with
+ * more than one other side left they fight on without it. When nobody else
+ * plays, the battle waits for the player instead: there is no one to win it.
+ * A seat given to the
+ * computer is the computer's for good, which is recorded in the same way.
  */
 import { createHash } from 'node:crypto';
 
+import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 import type {
+  GameSide,
   IGameSession,
   IUnitControlChangedPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
+import { battleSidesOfSeats } from '@/lib/multiplayer/server/sideAssignments';
 import {
   fieldCommands,
   matchUnitOwners,
@@ -28,8 +34,14 @@ import {
   type ICommandedUnit,
   type UnitOwners,
 } from '@/lib/multiplayer/unitCommand';
-import { GameStatus } from '@/types/gameplay/GameSessionInterfaces';
+import {
+  COMPUTER_CONTROLLER,
+  GameStatus,
+} from '@/types/gameplay/GameSessionInterfaces';
+import { isPlayingSeat, type IMatchSeat } from '@/types/multiplayer/Lobby';
+import { sidesStanding } from '@/utils/gameplay/battleSides';
 import { createUnitControlChangedEvent } from '@/utils/gameplay/gameEvents/unitControl';
+import { battleUnits } from '@/utils/gameplay/gameState/reinforcementState';
 import { logger } from '@/utils/logger';
 
 import type { IServerMatchHostIntentContext } from './ServerMatchHostIntent';
@@ -41,11 +53,31 @@ import { commitJournalAuthorityCommand } from './ServerMatchHostJournalAuthority
 /** Intent ids with this prefix belong to the server; clients may not use it. */
 export const UNIT_CONTROL_INTENT_PREFIX = 'coop-control:';
 
+interface ISeatOnSide {
+  readonly slotId: string;
+  readonly side: string | undefined;
+}
+
+/** The seats of every player, each with the side it fights on. */
+function seatsOfPlayers(
+  seats: readonly IMatchSeat[],
+  units: readonly { readonly side: string }[],
+): ReadonlyMap<string, readonly ISeatOnSide[]> {
+  const battleSides = battleSidesOfSeats(seats.filter(isPlayingSeat), units);
+  const held = new Map<string, ISeatOnSide[]>();
+  for (const { kind, occupant, slotId, side } of seats) {
+    if (kind !== 'human' || !occupant) continue;
+    const seat = { slotId, side: battleSides.get(side) };
+    held.set(occupant.playerId, [...(held.get(occupant.playerId) ?? []), seat]);
+  }
+  return held;
+}
+
 interface ICrew {
   readonly hostPlayerId: string;
   readonly owners: UnitOwners;
-  /** Seat of each player; null in a co-op mission, which has no seats. */
-  readonly slots: ReadonlyMap<string, string> | null;
+  /** Each player's seats; null in a co-op mission, which has none. */
+  readonly slots: ReadonlyMap<string, readonly ISeatOnSide[]> | null;
 }
 
 interface IUnitControlSituation {
@@ -122,6 +154,8 @@ export class ServerMatchHostUnitControl {
   /** Only a mission's crew is final; seats and the host can still change. */
   private loaded = false;
   private readonly lost = new Set<string>();
+  /** Players who connected since this server opened the match. */
+  private readonly seen = new Set<string>();
   /** The phase the last settlement saw; a later phase hands units back. */
   private settledPhase: string | null = null;
 
@@ -141,13 +175,7 @@ export class ServerMatchHostUnitControl {
               owners,
               slots: meta.coopMission
                 ? null
-                : new Map(
-                    (meta.seats ?? []).flatMap(({ kind, occupant, slotId }) =>
-                      kind === 'human' && occupant
-                        ? [[occupant.playerId, slotId]]
-                        : [],
-                    ),
-                  ),
+                : seatsOfPlayers(meta.seats ?? [], this.host.session().units),
             }
           : null;
       this.loaded = meta.coopMission !== undefined;
@@ -156,10 +184,13 @@ export class ServerMatchHostUnitControl {
     }
   }
 
+  /** Those still on their way as well: the host may choose where they arrive. */
+  private units() {
+    return battleUnits(this.host.session().currentState);
+  }
+
   private commands(): readonly ICommandedUnit[] {
-    return this.crew
-      ? fieldCommands(this.crew.owners, this.host.session().currentState.units)
-      : [];
+    return this.crew ? fieldCommands(this.crew.owners, this.units()) : [];
   }
 
   private commanders(): readonly string[] {
@@ -168,7 +199,7 @@ export class ServerMatchHostUnitControl {
 
   /** Whoever brought units to the side, whether or not they still fight. */
   private playersOf = (side: string): readonly string[] => {
-    const { units } = this.host.session().currentState;
+    const units = this.units();
     return Array.from(
       new Set(
         Array.from(this.crew?.owners ?? []).flatMap(([unitId, owner]) =>
@@ -178,43 +209,105 @@ export class ServerMatchHostUnitControl {
     );
   };
 
-  /** Others who brought units to a side on which the player did. */
-  private teammatesOf(playerId: string): readonly string[] {
-    const { units } = this.host.session().currentState;
-    const own = Array.from(this.crew?.owners ?? []).find(
-      ([, owner]) => owner === playerId,
+  /** The sides the player brought units to. */
+  private sidesOf(playerId: string): readonly GameSide[] {
+    const units = this.units();
+    return Array.from(
+      new Set(
+        Array.from(this.crew?.owners ?? []).flatMap(([unitId, owner]) => {
+          const side = owner === playerId ? units[unitId]?.side : undefined;
+          return side ? [side] : [];
+        }),
+      ),
     );
-    const side = own && units[own[0]]?.side;
-    return side
-      ? this.playersOf(side).filter((other) => other !== playerId)
-      : [];
   }
 
   /**
-   * The player is not waited for any longer. False when their units stay
-   * without a commander for good, so that the side has to concede: never in
-   * a mission, and in a hosted match when `mayReturn` holds for no teammate.
+   * The player is not waited for any longer. Returns the sides whose units
+   * stay without a commander for good, so that they have to concede: none in
+   * a mission or when nobody else plays, and in a hosted match those where
+   * `mayReturn` holds for no teammate. Null when the crew is unknown.
    */
   noteLost(
     playerId: string,
     mayReturn: (playerId: string) => boolean,
-  ): boolean {
-    if (!this.crew) return false;
+  ): readonly GameSide[] | null {
+    if (!this.crew) return null;
     const connected = this.host.connectedSince();
-    if (
-      this.crew.slots !== null &&
-      !connected.has(playerId) &&
-      !this.teammatesOf(playerId).some(
-        (other) => connected.has(other) || mayReturn(other),
-      )
-    )
-      return false;
-    if (!connected.has(playerId)) this.lost.add(playerId);
-    return true;
+    if (connected.has(playerId)) return [];
+    const others = this.commanders().filter((other) => other !== playerId);
+    const sides = this.sidesOf(playerId);
+    const alone =
+      this.crew.slots === null || others.length === 0
+        ? []
+        : sides.filter(
+            (side) =>
+              !this.playersOf(side).some(
+                (other) =>
+                  other !== playerId &&
+                  (connected.has(other) || mayReturn(other)),
+              ),
+          );
+    if (alone.length < sides.length) this.lost.add(playerId);
+    return alone;
+  }
+
+  /**
+   * The computer has a seat of the player for the rest of the battle. Returns
+   * the step that writes it into the battle for each unit of that seat. The
+   * seats already decide who plays the unit, so a failed write loses only the
+   * line in the log.
+   */
+  noteSeatReplaced = async (playerId: string): Promise<() => Promise<void>> => {
+    const owned = this.commands().filter(({ owner }) => owner === playerId);
+    this.noteLost(playerId, () => true);
+    await this.load();
+    const units = owned.filter(
+      ({ unitId }) => this.crew?.owners.get(unitId) !== playerId,
+    );
+    return async () => {
+      const ctx = this.host.context();
+      if (units.length === 0 || !this.mayChange(ctx)) return;
+      try {
+        await this.commitChanges(
+          ctx,
+          units.map(({ unitId }) => ({
+            unitId,
+            ownerPlayerId: playerId,
+            controllerPlayerId: COMPUTER_CONTROLLER,
+            reason: 'given-to-computer',
+          })),
+        );
+      } catch (cause) {
+        logger.error('[ServerMatchHostUnitControl] change not stored', cause);
+      }
+    };
+  };
+
+  private mayChange(ctx: IServerMatchHostIntentContext): boolean {
+    return (
+      !ctx.closed &&
+      !ctx.rollbackBlockReason &&
+      this.host.session().currentState.status === GameStatus.Active
+    );
   }
 
   noteReturned(playerId: string): void {
     this.lost.delete(playerId);
+    this.seen.add(playerId);
+  }
+
+  /** Whether the player connected since this server opened the match. */
+  hasBeenHere(playerId: string): boolean {
+    return this.seen.has(playerId);
+  }
+
+  /**
+   * No reconnect time runs for the player: a teammate stands in where there
+   * is one, and otherwise the battle waits until they return.
+   */
+  waitWithoutTime(playerId: string): void {
+    this.lost.add(playerId);
   }
 
   /** A player with no unit left on the field does not hold up the battle. */
@@ -229,6 +322,14 @@ export class ServerMatchHostUnitControl {
     return this.commanders().every((playerId) => connected.has(playerId));
   }
 
+  /**
+   * Whether every player is out of the battle, so that only the computer still
+   * has units in it.
+   */
+  onlyComputersFight(): boolean {
+    return this.crew !== null && this.commanders().length === 0;
+  }
+
   /** Commanders whose time ran out and for whom nobody can stand in yet. */
   unattended(): readonly string[] {
     const connected = this.host.connectedSince();
@@ -237,9 +338,17 @@ export class ServerMatchHostUnitControl {
     );
   }
 
+  /** The player's seats on one side of the battle. */
+  private slotsOn(side: string, playerId: string): readonly string[] {
+    return (this.crew?.slots?.get(playerId) ?? []).flatMap((seat) =>
+      seat.side === side ? [seat.slotId] : [],
+    );
+  }
+
   /**
-   * The seats of `unattended`, as a pause names them. A stand-in who lost
-   * their own seat to the computer is named by the seat of the unit's owner.
+   * The seats of `unattended` on the side of each unit that waits, as a pause
+   * names them. A stand-in who has no seat there any more is named by the seat
+   * of the unit's owner.
    */
   unattendedSlots(): readonly string[] {
     const unattended = this.unattended();
@@ -247,36 +356,35 @@ export class ServerMatchHostUnitControl {
       new Set(
         this.commands()
           .filter(({ commander }) => unattended.includes(commander))
-          .map(
-            ({ commander, owner }) =>
-              this.crew?.slots?.get(commander) ??
-              this.crew?.slots?.get(owner) ??
-              missionSlotId(commander),
-          ),
+          .flatMap(({ commander, owner, side }) => {
+            const own = this.slotsOn(side, commander);
+            if (own.length > 0) return own;
+            const owners = this.slotsOn(side, owner);
+            return owners.length > 0 ? owners : [missionSlotId(commander)];
+          }),
       ),
     );
   }
 
   /**
-   * Commanders who are away and have no reconnect time running yet. In a
-   * hosted match only those a connected teammate could stand in for: the
-   * battle waits for the others, because their time would end in defeat.
-   * After a restart all of them, once any seated player is connected: each
-   * is awaited as one who just lost the connection.
+   * Commanders who are away and not given up on; the caller skips those
+   * whose reconnect time runs already. In a hosted match nobody, until a
+   * seated player is connected; from then on every one of them, whether or
+   * not they ever opened the battle. In a mission only those who did
+   * (`hasOpened`): the others are waited for without a reconnect time.
    */
-  unannouncedAbsentees(restarted: boolean): readonly string[] {
+  unannouncedAbsentees(
+    hasOpened: (playerId: string) => boolean,
+  ): readonly string[] {
     const connected = this.host.connectedSince();
     const slots = this.crew?.slots;
-    const opened =
-      restarted &&
-      Array.from(slots?.keys() ?? []).some((id) => connected.has(id));
+    if (slots && !Array.from(slots.keys()).some((id) => connected.has(id)))
+      return [];
     return this.commanders().filter(
       (playerId) =>
         !this.lost.has(playerId) &&
         !connected.has(playerId) &&
-        (!slots ||
-          opened ||
-          this.teammatesOf(playerId).some((other) => connected.has(other))),
+        (Boolean(slots) || hasOpened(playerId)),
     );
   }
 
@@ -294,19 +402,30 @@ export class ServerMatchHostUnitControl {
     );
   }
 
+  /**
+   * Whether two or more sides fight on without these. False when their
+   * concession ends the battle.
+   */
+  fightsOnWithout(sides: readonly GameSide[]): boolean {
+    const standing = sidesStanding(this.host.session().currentState);
+    return standing.filter((side) => !sides.includes(side)).length > 1;
+  }
+
+  /** Commits that a side gives up. Runs inside the match queue. */
+  async concede(side: GameSide): Promise<void> {
+    const ctx = this.host.context();
+    const { currentState } = this.host.session();
+    if (ctx.closed || currentState.status !== GameStatus.Active) return;
+    if (!sidesStanding(currentState).includes(side)) return;
+    await this.commit(ctx, side, (scratch) => scratch.concede(side));
+  }
+
   /** Commit every control change due now. Runs inside the match queue. */
   async settle(): Promise<readonly IServerMessage[]> {
     await this.load();
     const ctx = this.host.context();
-    const session = this.host.session();
-    const { status, turn, phase } = session.currentState;
-    if (
-      !this.crew ||
-      ctx.closed ||
-      ctx.rollbackBlockReason ||
-      status !== GameStatus.Active
-    )
-      return [];
+    if (!this.crew || !this.mayChange(ctx)) return [];
+    const { turn, phase } = this.host.session().currentState;
     const reached = `${turn}|${phase}`;
     const changes = planUnitControl({
       hostPlayerId: this.crew.hostPlayerId,
@@ -321,7 +440,7 @@ export class ServerMatchHostUnitControl {
       return [];
     }
     try {
-      const messages = await this.commit(ctx, changes);
+      const messages = await this.commitChanges(ctx, changes);
       if (!messages.some((message) => message.kind === 'Error'))
         this.settledPhase = reached;
       return messages;
@@ -332,12 +451,34 @@ export class ServerMatchHostUnitControl {
     }
   }
 
-  private async commit(
+  private commitChanges(
     ctx: IServerMatchHostIntentContext,
     changes: readonly IUnitControlChangedPayload[],
   ): Promise<readonly IServerMessage[]> {
+    return this.commit(ctx, changes, (scratch) => {
+      for (const change of changes) {
+        const { id, events, currentState } = scratch.getSession();
+        scratch.appendEvent(
+          createUnitControlChangedEvent({
+            ...change,
+            gameId: id,
+            sequence: events.length,
+            turn: currentState.turn,
+            phase: currentState.phase,
+          }),
+        );
+      }
+    });
+  }
+
+  private async commit(
+    ctx: IServerMatchHostIntentContext,
+    /** What the command is about; names it together with the head. */
+    subject: GameSide | readonly IUnitControlChangedPayload[],
+    decide: (scratch: InteractiveSession) => void,
+  ): Promise<readonly IServerMessage[]> {
     const digest = createHash('sha256')
-      .update(JSON.stringify([ctx.matchId, ...acceptedHead(ctx), changes]))
+      .update(JSON.stringify([ctx.matchId, ...acceptedHead(ctx), subject]))
       .digest('hex');
     const result = await commitJournalAuthorityCommand(
       ctx,
@@ -345,25 +486,7 @@ export class ServerMatchHostUnitControl {
         playerId: 'server:coop-control',
         intentId: `${UNIT_CONTROL_INTENT_PREFIX}${digest}`,
       },
-      (deps) =>
-        decideCommandBatch(
-          ctx.session,
-          (scratch) => {
-            for (const change of changes) {
-              const { id, events, currentState } = scratch.getSession();
-              scratch.appendEvent(
-                createUnitControlChangedEvent({
-                  ...change,
-                  gameId: id,
-                  sequence: events.length,
-                  turn: currentState.turn,
-                  phase: currentState.phase,
-                }),
-              );
-            }
-          },
-          deps,
-        ),
+      (deps) => decideCommandBatch(ctx.session, decide, deps),
     );
     return result.messages;
   }

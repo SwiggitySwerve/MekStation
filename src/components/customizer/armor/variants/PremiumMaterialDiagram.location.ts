@@ -1,16 +1,12 @@
 import type { LocationArmorData } from '@/types/construction/LocationArmorData';
-import type { MechConfigType } from '@/types/construction/MechConfigType';
 
 import { MechLocation } from '@/types/construction';
-import {
-  getArmorStatusColor,
-  getTorsoFrontStatusColor,
-  getTorsoRearStatusColor,
-} from '@/utils/armor/armorColors';
+import { getLocationAbbreviation } from '@/types/construction/MechConfigurationSystem';
 
 import type { ResolvedPosition } from '../shared/layout';
 
-import { getLocationLabel, hasTorsoRear } from '../shared/MechSilhouette';
+import { getArmorFaceStatus } from '../shared/armorFaceStatus';
+import { hasTorsoRear } from '../shared/MechSilhouette';
 
 interface BuildPremiumLocationModelArgs {
   location: MechLocation;
@@ -18,7 +14,6 @@ interface BuildPremiumLocationModelArgs {
   data?: LocationArmorData;
   isSelected: boolean;
   isHovered: boolean;
-  configType: MechConfigType;
 }
 
 interface ArmorValues {
@@ -56,9 +51,6 @@ export interface PremiumLocationModel extends ArmorValues {
   frontLabelY: number;
   frontLabelFontSize: string;
   frontBadgeSize: number;
-  showFrontDots: boolean;
-  frontDotCount: number;
-  frontDotSize: number;
   cornerRivetPoints: CornerRivetPoint[];
   rearBadgeSize: number;
 }
@@ -70,43 +62,6 @@ function getArmorValues(data?: LocationArmorData): ArmorValues {
     rear: data?.rear ?? 0,
     rearMax: data?.rearMaximum ?? 1,
   };
-}
-
-function getFilledPercent(current: number, maximum: number): number {
-  return maximum > 0
-    ? Math.min(100, Math.max(0, (current / maximum) * 100))
-    : 0;
-}
-
-function getFrontExpectedMax(showRear: boolean, frontMax: number): number {
-  return showRear ? Math.round(frontMax * 0.75) : frontMax;
-}
-
-function getRearExpectedMax(showRear: boolean, frontMax: number): number {
-  return showRear ? Math.round(frontMax * 0.25) : 1;
-}
-
-function getFrontColor(
-  showRear: boolean,
-  isSelected: boolean,
-  front: number,
-  frontMax: number,
-): string {
-  if (isSelected) {
-    return '#3b82f6';
-  }
-
-  return showRear
-    ? getTorsoFrontStatusColor(front, frontMax)
-    : getArmorStatusColor(front, frontMax);
-}
-
-function getRearColor(
-  isSelected: boolean,
-  rear: number,
-  frontMax: number,
-): string {
-  return isSelected ? '#2563eb' : getTorsoRearStatusColor(rear, frontMax);
 }
 
 function getFrontLabelY(
@@ -145,13 +100,6 @@ function getFrontBadgeSize(
   return position.width < 50 ? 20 : 28;
 }
 
-function getFrontDotSize(
-  position: ResolvedPosition,
-  showRear: boolean,
-): number {
-  return showRear || position.width < 50 ? 3 : 4;
-}
-
 function getCornerRivetPoints(
   position: ResolvedPosition,
   frontSectionHeight: number,
@@ -178,9 +126,8 @@ export function buildPremiumLocationModel({
   data,
   isSelected,
   isHovered,
-  configType,
 }: BuildPremiumLocationModelArgs): PremiumLocationModel {
-  const label = getLocationLabel(location, configType);
+  const label = getLocationAbbreviation(location);
   const showRear = hasTorsoRear(location);
   const isHead = location === MechLocation.HEAD;
   const armorValues = getArmorValues(data);
@@ -188,8 +135,12 @@ export function buildPremiumLocationModel({
   const frontSectionHeight = showRear ? position.height * 0.6 : position.height;
   const rearSectionHeight = showRear ? position.height * 0.4 : 0;
   const dividerY = position.y + frontSectionHeight;
-  const expectedFrontMax = getFrontExpectedMax(showRear, armorValues.frontMax);
-  const expectedRearMax = getRearExpectedMax(showRear, armorValues.frontMax);
+  const status = getArmorFaceStatus({
+    current: armorValues.front,
+    maximum: armorValues.frontMax,
+    rear: armorValues.rear,
+    showRear,
+  });
 
   return {
     ...armorValues,
@@ -201,15 +152,10 @@ export function buildPremiumLocationModel({
     isHovered,
     frontLabel: showRear ? `${label}-F` : label,
     rearLabel: 'R',
-    frontPercent: getFilledPercent(armorValues.front, expectedFrontMax),
-    rearPercent: getFilledPercent(armorValues.rear, expectedRearMax),
-    frontColor: getFrontColor(
-      showRear,
-      isSelected,
-      armorValues.front,
-      armorValues.frontMax,
-    ),
-    rearColor: getRearColor(isSelected, armorValues.rear, armorValues.frontMax),
+    frontPercent: status.frontPercent,
+    rearPercent: status.rearPercent,
+    frontColor: isSelected ? '#3b82f6' : status.frontColor,
+    rearColor: isSelected ? '#2563eb' : status.rearColor,
     liftOffset: isHovered ? -2 : 0,
     frontSectionHeight,
     rearSectionHeight,
@@ -220,9 +166,6 @@ export function buildPremiumLocationModel({
     frontLabelY: getFrontLabelY(position, isHead, showRear),
     frontLabelFontSize: getFrontLabelFontSize(isHead, showRear),
     frontBadgeSize: getFrontBadgeSize(position, isHead, showRear),
-    showFrontDots: !isHead,
-    frontDotCount: showRear ? 4 : 5,
-    frontDotSize: getFrontDotSize(position, showRear),
     cornerRivetPoints: getCornerRivetPoints(
       position,
       frontSectionHeight,

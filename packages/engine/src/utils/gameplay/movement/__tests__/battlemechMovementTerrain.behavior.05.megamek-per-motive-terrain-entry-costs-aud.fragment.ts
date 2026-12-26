@@ -1,39 +1,18 @@
 import { describe, expect, it } from '@jest/globals';
 
+import type { MovementTravelMode } from '@/types/gameplay';
+
 import type {
   IHexCoordinate,
   IHexGrid,
-  UnitMovementType,
 } from './battlemechMovementTerrain.test-helpers';
 
 import {
-  Facing,
-  MovementType,
-  TERRAIN_PROPERTIES,
   TerrainType,
-  assertMovementStepConservation,
-  calculateAttackerMovementModifier,
-  calculateManeuveringAceBipedLateralShiftCost,
-  calculateManeuveringAceQuadLateralStepCost,
-  calculateMovementHeat,
-  calculateTMM,
-  canStand,
   coordToKey,
   createHexGrid,
-  decomposeMovementSteps,
-  deriveMovementRangeHexForDestination,
-  deriveReachableHexes,
-  findPath,
   getHexMovementCost,
-  getStandingCost,
-  getValidDestinations,
-  maneuveringAceLateralShiftDirection,
-  positionAtOrigin,
-  setHex,
-  standardMove,
   terrainStringFromFeatures,
-  unitAtOrigin,
-  validateMovement,
 } from './battlemechMovementTerrain.test-helpers';
 
 describe('MegaMek per-motive terrain entry costs (audit 2026-06-09 C-3/C-4)', () => {
@@ -53,7 +32,10 @@ describe('MegaMek per-motive terrain entry costs (audit 2026-06-09 C-3/C-4)', ()
     return { ...grid, hexes };
   }
 
-  function costFor(terrainTag: string, movementType: UnitMovementType): number {
+  function costFor(
+    terrainTag: string,
+    movementType: MovementTravelMode,
+  ): number {
     let grid = createHexGrid({ radius: 3 });
     grid = setHexTag(grid, { q: 1, r: 0 }, terrainTag);
     return getHexMovementCost(grid, { q: 1, r: 0 }, movementType, {

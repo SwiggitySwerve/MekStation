@@ -74,18 +74,4 @@ describe('raw-BLK battle armor import opens in the editor', () => {
       );
     },
   );
-
-  it('covers no manipulator, asymmetric arms and a single arm', () => {
-    const pairs = fixtures.fixtures.map((source) => [
-      source.javaLeftManipulatorName,
-      source.javaRightManipulatorName,
-    ]);
-    expect(pairs).toEqual(
-      expect.arrayContaining([
-        ['None', 'None'],
-        ['BAHeavyBattleClaw', 'BABasicManipulator'],
-        ['BABattleClaw', 'None'],
-      ]),
-    );
-  });
 });

@@ -153,58 +153,6 @@ describe('useEncounterStore — rawForceIds slot', () => {
   });
 });
 
-describe('encounter store lifecycle transport', () => {
-  const session = () =>
-    createGameSession(
-      {
-        mapRadius: 6,
-        turnLimit: 10,
-        victoryConditions: [],
-        optionalRules: [],
-        encounterId: 'enc-1',
-      },
-      [],
-    );
-  it.each(['linkSession', 'completeSession'] as const)(
-    'reloads server state after %s',
-    async (operation) => {
-      const game = session();
-      mockFetchResponse({ success: true });
-      const expected = {
-        ...makeEncounter('enc-1', 'Local'),
-        status:
-          operation === 'linkSession'
-            ? EncounterStatus.Launched
-            : EncounterStatus.Completed,
-        gameSessionId: game.id,
-      };
-      mockFetchResponse({ encounters: [expected] });
-      expect(await useEncounterStore.getState()[operation](game)).toBe(true);
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        1,
-        '/api/encounters/enc-1/session',
-        expect.objectContaining({
-          method: operation === 'linkSession' ? 'POST' : 'PATCH',
-        }),
-      );
-      expect(useEncounterStore.getState().encounters).toEqual([expected]);
-    },
-  );
-  it('keeps server state and surfaces a rejected link', async () => {
-    mockFetchResponse(
-      { success: false, error: 'Already launched' },
-      false,
-      400,
-    );
-    expect(await useEncounterStore.getState().linkSession(session())).toBe(
-      false,
-    );
-    expect(useEncounterStore.getState().error).toBe('Already launched');
-    expect(useEncounterStore.getState().encounters).toEqual([]);
-    expect(mockFetch).toHaveBeenCalledTimes(1);
-  });
-});
-
 describe('encounter request identity', () => {
   const id = 'enc/1 #a?b%';
   it.each([
@@ -226,13 +174,7 @@ describe('encounter request identity', () => {
       '/opponent-force',
       (s: EncounterStore) => s.clearOpponentForce(id),
     ],
-    [
-      'PUT',
-      '/template',
-      (s: EncounterStore) => s.applyTemplate(id, ScenarioTemplateType.Duel),
-    ],
     ['GET', '/validate', (s: EncounterStore) => s.validateEncounter(id)],
-    ['POST', '/launch', (s: EncounterStore) => s.launchEncounter(id)],
     ['POST', '/clone', (s: EncounterStore) => s.cloneEncounter(id, 'Copy')],
   ] as const)(
     'keeps the entire id in one segment for %s %s',
@@ -309,21 +251,9 @@ describe('encounter mutation refresh outcomes', () => {
       failure: false,
     },
     {
-      name: 'applyTemplate',
-      run: (s) => s.applyTemplate(encounter.id, ScenarioTemplateType.Duel),
-      success: true,
-      failure: false,
-    },
-    {
       name: 'seedSampleEncounters',
       run: (s) => s.seedSampleEncounters(),
       success: ['new-id'],
-      failure: null,
-    },
-    {
-      name: 'launchEncounter',
-      run: (s) => s.launchEncounter(encounter.id),
-      success: 'session-id',
       failure: null,
     },
     {
@@ -331,18 +261,6 @@ describe('encounter mutation refresh outcomes', () => {
       run: (s) => s.cloneEncounter(encounter.id, 'Clone'),
       success: 'new-id',
       failure: null,
-    },
-    {
-      name: 'linkSession',
-      run: (s) => s.linkSession(session),
-      success: true,
-      failure: false,
-    },
-    {
-      name: 'completeSession',
-      run: (s) => s.completeSession(session),
-      success: true,
-      failure: false,
     },
   ];
 
@@ -388,8 +306,7 @@ describe('encounter mutation refresh outcomes', () => {
           ids: ['new-id'],
           gameSessionId: 'session-id',
         });
-        const detail =
-          fault === 'http' ? 'Failed to load encounters' : 'Reload unavailable';
+        const detail = 'Reload unavailable';
         if (fault === 'http') {
           mockFetchResponse({}, false, 503);
         } else if (fault === 'network') {
@@ -405,7 +322,7 @@ describe('encounter mutation refresh outcomes', () => {
         const state = useEncounterStore.getState();
         // This wording also covers creation: the server write must not be repeated.
         expect(state.error).toBe(
-          `Encounter saved, but the list could not be refreshed. Reload to see it. ${detail}`,
+          'Encounter saved, but the list could not be refreshed. Reload to see it.',
         );
         expect(result).toBe(failure);
         expect(state.isLoading).toBe(false);
@@ -443,9 +360,36 @@ describe('encounter mutation refresh outcomes', () => {
       useEncounterStore.getState().loadEncounters(),
     ).resolves.toBeUndefined();
     expect(useEncounterStore.getState().error).toBe(
-      'Failed to load encounters',
+      'The encounters could not be loaded. Check that MekStation is running, then try again.',
     );
     expect(useEncounterStore.getState().isLoading).toBe(false);
     expect(useEncounterStore.getState().encounters).toEqual([encounter]);
+  });
+});
+
+it('keeps the newer list when an older request answers last', async () => {
+  const answers: ((name: string) => void)[] = [];
+  mockFetch.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        answers.push((name) =>
+          resolve({
+            ok: true,
+            json: async () => ({ encounters: [makeEncounter('enc-1', name)] }),
+          } as Response),
+        );
+      }),
+  );
+  const { loadEncounters } = useEncounterStore.getState();
+  const older = loadEncounters();
+  const newer = loadEncounters();
+  answers[1]('Newer');
+  await newer;
+  answers[0]('Older');
+  await older;
+
+  expect(useEncounterStore.getState()).toMatchObject({
+    encounters: [{ name: 'Newer' }],
+    isLoading: false,
   });
 });

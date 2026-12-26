@@ -5,13 +5,12 @@
  * pulling in React, which keeps the type surface clean.
  */
 
-import type { ReactNode } from 'react';
-
 import type { IPhaseQueueProjection } from '@/hooks/gameplay';
 import type {
   GamePhase,
   GameSide,
   MoraleLevel,
+  SideRecord,
 } from '@/types/gameplay/GameSessionCoreTypes';
 import type { IUnitGameState } from '@/types/gameplay/GameSessionStateTypes';
 import type { IGameUnit } from '@/types/gameplay/GameSessionUnitTypes';
@@ -46,9 +45,8 @@ export interface IRailUnit {
   readonly shortName?: string;
   readonly side: GameSide | null;
   readonly status: UnitRailStatus;
-  /** True when this is the currently-active unit (same as status === 'active'
-   *  but explicit for clarity in template expressions). */
-  readonly isActive: boolean;
+  /** The computer plays it for its side. */
+  readonly playedBy?: 'computer';
   /** Prone units still act (stand attempt); the token flags the posture. */
   readonly prone?: boolean;
 }
@@ -57,7 +55,6 @@ export interface PhaseAdvanceControlProps {
   readonly label: string;
   readonly disabled: boolean;
   readonly disabledReason?: string;
-  readonly blockerReasons: readonly string[];
   /**
    * Keyboard shortcut that already triggers this command (e.g. `Enter`).
    * Shown as a hint and exposed as `aria-keyshortcuts` only when supplied,
@@ -89,8 +86,12 @@ export interface TacticalTurnRailProps {
   readonly phase: GamePhase;
   readonly stageLabel?: string;
   readonly phaseHelp?: string;
-  /** What decides the battle (`battleGoal`). */
-  readonly goal?: { readonly label: string; readonly detail: string };
+  /** What decides the battle, and how a mission stands (`shownBattleGoal`). */
+  readonly goal?: {
+    readonly label: string;
+    readonly detail: string;
+    readonly standing?: string;
+  };
   readonly passControl?: {
     readonly unitName: string;
     readonly disabled: boolean;
@@ -118,11 +119,6 @@ export interface TacticalTurnRailProps {
   };
   readonly phaseAdvanceControl?: PhaseAdvanceControlProps;
   /** In-battle morale per side; rendered compactly beside the force groups. */
-  readonly battleMorale?: Readonly<Record<GameSide, MoraleLevel>>;
-  /**
-   * Host wrapper for the morale readout, used to mount it in the named
-   * `morale-band` ShellSlot while it renders inside the rail.
-   */
-  readonly wrapMorale?: (morale: ReactNode) => ReactNode;
+  readonly battleMorale?: Readonly<SideRecord<MoraleLevel>>;
   readonly className?: string;
 }

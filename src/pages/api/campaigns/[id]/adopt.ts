@@ -1,6 +1,5 @@
 /**
- * /api/campaigns/[id]/adopt — legacy browser-copy adoption (task 1.4, D8;
- * OD-mvp-hard-cutover).
+ * /api/campaigns/[id]/adopt — legacy browser-copy adoption.
  *
  * POST takes the browser's serialized campaign and makes this server its
  * source instance. While journal authority is on, the adoption first
@@ -27,6 +26,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
+import { isCampaignEnvelope } from '@/api-routes/campaignEnvelope';
 import { refuseCampaignLifecycle } from '@/api-routes/campaignLifecycleGate';
 import { SOLO_WORKSPACE_REFUSAL } from '@/api-routes/legacySoloWorkspaceGuard';
 import {
@@ -68,27 +68,12 @@ interface AdoptBody {
   readonly envelope: SerializedCampaign;
 }
 
-/**
- * Narrow guard for the POST body. Matches the item route's depth: the
- * fields this handler itself depends on are checked, the deep envelope
- * shape is the client builder's contract.
- */
+/** Narrow guard for the POST body. */
 function isValidAdoptBody(value: unknown): value is AdoptBody {
   if (typeof value !== 'object' || value === null) {
     return false;
   }
-  const envelope = (value as Partial<AdoptBody>).envelope as
-    | Partial<SerializedCampaign>
-    | undefined;
-  if (!envelope || typeof envelope !== 'object') {
-    return false;
-  }
-  return (
-    typeof envelope.campaignId === 'string' &&
-    typeof envelope.schemaVersion === 'number' &&
-    typeof envelope.body === 'object' &&
-    envelope.body !== null
-  );
+  return isCampaignEnvelope((value as Partial<AdoptBody>).envelope);
 }
 
 /** A whole campaign, as in `/api/campaigns/[id]`. */
@@ -133,7 +118,7 @@ export default async function handler(
     }
     const existing = readCampaign(id);
     // Before the 409 below, which returns the stored record as `current`: a
-    // reader that cannot process its contracts must not receive it (S1b).
+    // reader that cannot process its contracts must not receive it.
     if (
       refuseCampaignLifecycle(req, res, {
         operation: 'write',

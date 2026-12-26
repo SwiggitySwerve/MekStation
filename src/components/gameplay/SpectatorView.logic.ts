@@ -1,15 +1,14 @@
 import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
 
-import { hexTerrainFromGrid } from '@/engine/GameEngine.helpers';
+import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import {
   GameSide,
   type IGameSession,
   type IHexTerrain,
   type IUnitToken,
 } from '@/types/gameplay';
+import { hexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
 import { buildUnitInfoLookup as lookupRoster } from '@/utils/gameplay/viewerVisibility';
-
-import { unitStateToToken } from './SpectatorViewPanels';
 
 export type SpectatorSpeed = 1 | 2 | 4;
 

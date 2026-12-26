@@ -12,9 +12,10 @@
  */
 import type { IEncounter } from '@/types/encounter';
 import type { IGeneratedScenario } from '@/types/scenario';
+import type { Era } from '@/types/temporal/Era';
 
 import { generatedEncounterMap } from '@/components/gameplay/generatedEncounterMap';
-import { type Faction, FACTION_NAMES } from '@/constants/scenario/rats';
+import { enemyFactionName } from '@/constants/scenario/rats';
 import {
   type ApiFailurePayload,
   apiJsonHeaders,
@@ -88,8 +89,8 @@ export async function applyGeneratedScenario(
   encounter: Pick<IEncounter, 'id' | 'name' | 'opponentForce'>,
   { opFor, mapPreset }: IGeneratedScenario,
 ): Promise<void> {
-  const { faction } = opFor.metadata;
-  const factionName = FACTION_NAMES[faction as Faction] ?? faction;
+  const { faction, era } = opFor.metadata;
+  const factionName = enemyFactionName(faction, era as Era);
 
   /** Newest first, so the force goes before the pilots assigned to it. */
   const created: string[] = [];
@@ -106,7 +107,7 @@ export async function applyGeneratedScenario(
       units.push({ unitRef: sourceUnitId, pilotRef });
     }
 
-    opponentForceId = await createAssignedForceWithUnits({
+    ({ forceId: opponentForceId } = await createAssignedForceWithUnits({
       name: `${factionName} - ${encounter.name}`,
       forceType: FORCE_SIZES.find(
         (type) => getDefaultSlotCount(type) >= units.length,
@@ -114,7 +115,7 @@ export async function applyGeneratedScenario(
       units,
       fetchImpl: fetch,
       onCreated: (forceId) => created.unshift(`/api/forces/${forceId}`),
-    });
+    }));
     await send(
       'PATCH',
       encounterPath(encounter.id),

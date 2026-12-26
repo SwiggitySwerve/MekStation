@@ -170,13 +170,17 @@ describe('event log replays objective state', () => {
   it('reconstructs controlSide and holdProgress by replaying the log', () => {
     const objectives = { '0,0': marker({ holdTurnsRequired: 3 }) };
     // Seed event carries the placed markers.
-    const created = createGameCreatedEvent(
-      'g',
-      { mapRadius: 5, turnLimit: 10, victoryConditions: [], optionalRules: [] },
-      [],
-      undefined,
+    const created = createGameCreatedEvent({
+      gameId: 'g',
+      config: {
+        mapRadius: 5,
+        turnLimit: 10,
+        victoryConditions: [],
+        optionalRules: [],
+      },
+      units: [],
       objectives,
-    );
+    });
 
     // Run three turns of the control pass with a player unit holding
     // the hex, threading the objective map turn-to-turn.
@@ -214,29 +218,33 @@ describe('event log replays objective state', () => {
 
   it('seeds the objective map from the GameCreated event', () => {
     const objectives = { '0,0': marker() };
-    const created = createGameCreatedEvent(
-      'g',
-      { mapRadius: 5, turnLimit: 10, victoryConditions: [], optionalRules: [] },
-      [],
-      undefined,
+    const created = createGameCreatedEvent({
+      gameId: 'g',
+      config: {
+        mapRadius: 5,
+        turnLimit: 10,
+        victoryConditions: [],
+        optionalRules: [],
+      },
+      units: [],
       objectives,
-    );
+    });
     const replayed = deriveState('g', [created]);
     expect(replayed.objectives).toBeDefined();
     expect(replayed.objectives!['0,0'].id).toBe('objective-1');
   });
 
   it('leaves objectives undefined for a markerless GameCreated event', () => {
-    const created = createGameCreatedEvent(
-      'g',
-      {
+    const created = createGameCreatedEvent({
+      gameId: 'g',
+      config: {
         mapRadius: 5,
         turnLimit: 10,
         victoryConditions: [],
         optionalRules: [],
       },
-      [],
-    );
+      units: [],
+    });
     const replayed = deriveState('g', [created]);
     expect(replayed.objectives).toBeUndefined();
   });

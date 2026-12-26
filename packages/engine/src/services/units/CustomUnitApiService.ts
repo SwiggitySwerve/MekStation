@@ -2,21 +2,22 @@
  * Custom Unit API Service
  *
  * Client-side service for interacting with the custom units REST API.
- * Provides CRUD operations, version management, and canonical unit protection.
+ * Provides CRUD operations and version management.
  */
 
 import {
   type ICustomUnitIndexEntry,
   type IVersionMetadata,
   type ISerializedUnitEnvelope,
+  type IUnitExportGroup,
   type ICloneNameSuggestion,
   type IUnitOperationResult,
   UnitErrorCode,
 } from '@/types/persistence/UnitPersistence';
+import { loadJson, readJson, sendRequest } from '@/utils/loadJson';
 
 import type { IFullUnit } from './CanonicalUnitService';
 
-import { getCanonicalUnitService } from './CanonicalUnitService';
 import {
   parseCustomUnitDetailsResponse,
   parseUnitImportResponse,
@@ -83,52 +84,6 @@ export interface IVersionWithData {
 }
 
 /**
- * Custom Unit API Service interface
- */
-export interface ICustomUnitApiService {
-  // CRUD
-  list(): Promise<readonly ICustomUnitIndexEntry[]>;
-  getById(id: string): Promise<IFullUnit | null>;
-  create(
-    unit: IFullUnit,
-    chassis: string,
-    variant: string,
-    notes?: string,
-  ): Promise<ISaveResult>;
-  save(
-    id: string,
-    unit: IFullUnit,
-    notes?: string,
-    baseVersion?: number,
-  ): Promise<ISaveResult>;
-  delete(id: string): Promise<IUnitOperationResult>;
-
-  // Canonical protection
-  isCanonical(chassis: string, variant: string): Promise<boolean>;
-  suggestCloneName(
-    chassis: string,
-    variant: string,
-  ): Promise<ICloneNameSuggestion>;
-  checkSaveAllowed(unit: IFullUnit, originalId?: string): Promise<ISaveResult>;
-
-  // Version management
-  getVersionHistory(id: string): Promise<readonly IVersionMetadata[]>;
-  getVersion(id: string, version: number): Promise<IVersionWithData | null>;
-  revert(
-    id: string,
-    targetVersion: number,
-    notes?: string,
-    baseVersion?: number,
-  ): Promise<IUnitOperationResult>;
-
-  // Export/Import
-  exportUnit(id: string): Promise<ISerializedUnitEnvelope | null>;
-  importUnit(
-    data: ISerializedUnitEnvelope | Record<string, unknown>,
-  ): Promise<ISaveResult>;
-}
-
-/**
  * API base URL
  */
 const API_BASE = '/api/units';
@@ -136,18 +91,15 @@ const API_BASE = '/api/units';
 /**
  * Custom Unit API Service implementation
  */
-export class CustomUnitApiService implements ICustomUnitApiService {
+export class CustomUnitApiService {
   /**
    * List all custom units
    */
   list = async (): Promise<readonly ICustomUnitIndexEntry[]> => {
-    const response = await fetch(`${API_BASE}/custom`);
-
-    if (!response.ok) {
-      throw new Error(`Failed to list units: ${response.statusText}`);
-    }
-
-    const data = (await response.json()) as IUnitListResponse;
+    const data = await loadJson<IUnitListResponse>(
+      'Your saved designs could not be loaded',
+      `${API_BASE}/custom`,
+    );
     return data.units;
   };
 
@@ -155,7 +107,9 @@ export class CustomUnitApiService implements ICustomUnitApiService {
    * Get a custom unit by ID
    */
   getById = async (id: string): Promise<IFullUnit | null> => {
-    const response = await fetch(
+    const failed = 'The saved design could not be loaded';
+    const response = await sendRequest(
+      failed,
       `${API_BASE}/custom/${encodeURIComponent(id)}`,
     );
 
@@ -163,11 +117,9 @@ export class CustomUnitApiService implements ICustomUnitApiService {
       return null;
     }
 
-    if (!response.ok) {
-      throw new Error(`Failed to get unit: ${response.statusText}`);
-    }
-
-    const data = parseCustomUnitDetailsResponse(await response.json());
+    const data = parseCustomUnitDetailsResponse(
+      await readJson(failed, response),
+    );
     if (data.id !== id) {
       throw new Error(
         'The library returned a different saved design. Reload the page and try again.',
@@ -303,19 +255,6 @@ export class CustomUnitApiService implements ICustomUnitApiService {
   };
 
   /**
-   * Check if a chassis/variant combination is a canonical unit
-   */
-  isCanonical = async (chassis: string, variant: string): Promise<boolean> => {
-    const index = await getCanonicalUnitService().getIndex();
-    const normalizedName = `${chassis} ${variant}`.toLowerCase();
-
-    return index.some(
-      (entry) =>
-        `${entry.chassis} ${entry.variant}`.toLowerCase() === normalizedName,
-    );
-  };
-
-  /**
    * Get a suggested clone name
    */
   suggestCloneName = async (
@@ -341,50 +280,21 @@ export class CustomUnitApiService implements ICustomUnitApiService {
   };
 
   /**
-   * Check if saving is allowed and get rename suggestion if needed
-   */
-  checkSaveAllowed = async (
-    unit: IFullUnit,
-    originalId?: string,
-  ): Promise<ISaveResult> => {
-    const chassis = unit.chassis;
-    const variant = unit.variant;
-
-    // If this is an existing custom unit, saving is always allowed
-    if (originalId?.startsWith('custom-')) {
-      return { success: true };
-    }
-
-    // Check if it's a canonical unit
-    const isCanon = await this.isCanonical(chassis, variant);
-    if (isCanon) {
-      const suggestion = await this.suggestCloneName(chassis, variant);
-      return {
-        success: false,
-        error: 'Cannot overwrite canonical unit',
-        requiresRename: true,
-        suggestedName: suggestion,
-      };
-    }
-
-    return { success: true };
-  };
-
-  /**
    * Get version history for a unit
    */
   getVersionHistory = async (
     id: string,
   ): Promise<readonly IVersionMetadata[]> => {
-    const response = await fetch(
+    const failed = 'The saved versions could not be loaded';
+    const response = await sendRequest(
+      failed,
       `${API_BASE}/custom/${encodeURIComponent(id)}/versions`,
     );
 
-    if (!response.ok) {
-      throw new Error(`Failed to get version history: ${response.statusText}`);
-    }
-
-    const data = (await response.json()) as { versions: IVersionMetadata[] };
+    const data = await readJson<{ versions: IVersionMetadata[] }>(
+      failed,
+      response,
+    );
     return data.versions;
   };
 
@@ -395,7 +305,9 @@ export class CustomUnitApiService implements ICustomUnitApiService {
     id: string,
     version: number,
   ): Promise<IVersionWithData | null> => {
-    const response = await fetch(
+    const failed = 'The saved version could not be loaded';
+    const response = await sendRequest(
+      failed,
       `${API_BASE}/custom/${encodeURIComponent(id)}/versions/${version}`,
     );
 
@@ -403,17 +315,13 @@ export class CustomUnitApiService implements ICustomUnitApiService {
       return null;
     }
 
-    if (!response.ok) {
-      throw new Error(`Failed to get version: ${response.statusText}`);
-    }
-
-    const data = (await response.json()) as {
+    const data = await readJson<{
       version: number;
       savedAt: string;
       notes: string | null;
       revertSource: number | null;
       parsedData: IFullUnit;
-    };
+    }>(failed, response);
 
     return {
       version: data.version,
@@ -473,23 +381,20 @@ export class CustomUnitApiService implements ICustomUnitApiService {
     };
   };
 
-  /**
-   * Export a unit as JSON envelope
-   */
-  exportUnit = async (id: string): Promise<ISerializedUnitEnvelope | null> => {
-    const response = await fetch(
-      `${API_BASE}/custom/${encodeURIComponent(id)}/export`,
+  /** Read up to MAX_EXPORT_GROUP designs for an export; see IUnitExportGroup. */
+  exportUnits = async (
+    ids: readonly string[],
+  ): Promise<IUnitExportGroup['designs']> => {
+    const { designs } = await loadJson<IUnitExportGroup>(
+      'The designs could not be exported',
+      `${API_BASE}/custom/export`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids }),
+      },
     );
-
-    if (response.status === 404) {
-      return null;
-    }
-
-    if (!response.ok) {
-      throw new Error(`Failed to export unit: ${response.statusText}`);
-    }
-
-    return response.json() as Promise<ISerializedUnitEnvelope>;
+    return designs;
   };
 
   /**

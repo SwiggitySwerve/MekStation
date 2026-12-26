@@ -6,7 +6,6 @@ import {
   EdgeName,
   PartDefinition,
   ResolvedAnchor,
-  ResolvedEdge,
   ResolvedPosition,
 } from './LayoutTypes';
 
@@ -82,41 +81,7 @@ export function calculateAnchorPosition(
     ay += anchor.offset.y;
   }
 
-  const result: ResolvedAnchor = { x: ax, y: ay };
-  if (anchor.facing) {
-    result.facing =
-      anchor.facing === 'inward' || anchor.facing === 'outward'
-        ? 'right'
-        : anchor.facing;
-  }
-
-  return result;
-}
-
-export function calculateEdges(
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-): Record<EdgeName, ResolvedEdge> {
-  return {
-    top: {
-      start: { x, y },
-      end: { x: x + width, y },
-    },
-    bottom: {
-      start: { x, y: y + height },
-      end: { x: x + width, y: y + height },
-    },
-    left: {
-      start: { x, y },
-      end: { x, y: y + height },
-    },
-    right: {
-      start: { x: x + width, y },
-      end: { x: x + width, y: y + height },
-    },
-  };
+  return { x: ax, y: ay };
 }
 
 export function calculateAllAnchors(

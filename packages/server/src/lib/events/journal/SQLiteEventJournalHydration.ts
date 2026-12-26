@@ -109,24 +109,14 @@ export function loadSQLiteEventRelationsBatch(
       offset,
       offset + EVENT_JOURNAL_MAX_PAGE_SIZE,
     );
-    const causeRows =
-      chunk.length === 1
-        ? (db
-            .prepare(
-              `SELECT event_id AS eventId, causation_event_id AS id FROM event_journal_causations WHERE event_id = ? ORDER BY causation_event_id`,
-            )
-            .all(chunk[0]) as Array<{
-            readonly eventId: unknown;
-            readonly id: unknown;
-          }>)
-        : (db
-            .prepare(
-              `SELECT event_id AS eventId, causation_event_id AS id FROM event_journal_causations WHERE event_id IN (${chunk.map(() => '?').join(',')}) ORDER BY event_id, causation_event_id`,
-            )
-            .all(...chunk) as Array<{
-            readonly eventId: unknown;
-            readonly id: unknown;
-          }>);
+    const causeRows = db
+      .prepare(
+        `SELECT event_id AS eventId, causation_event_id AS id FROM event_journal_causations WHERE event_id IN (${chunk.map(() => '?').join(',')}) ORDER BY event_id, causation_event_id`,
+      )
+      .all(...chunk) as Array<{
+      readonly eventId: unknown;
+      readonly id: unknown;
+    }>;
 
     for (const cause of causeRows) {
       if (typeof cause.eventId !== 'string') continue;
@@ -138,28 +128,16 @@ export function loadSQLiteEventRelationsBatch(
       list.push(cause.id);
     }
 
-    const refRows =
-      chunk.length === 1
-        ? (db
-            .prepare(
-              `SELECT event_id AS eventId, entity_type AS entityType, entity_id AS entityId, role FROM event_journal_entity_refs WHERE event_id = ? ORDER BY entity_type, entity_id, role`,
-            )
-            .all(chunk[0]) as Array<{
-            readonly eventId: unknown;
-            readonly entityType: unknown;
-            readonly entityId: unknown;
-            readonly role: unknown;
-          }>)
-        : (db
-            .prepare(
-              `SELECT event_id AS eventId, entity_type AS entityType, entity_id AS entityId, role FROM event_journal_entity_refs WHERE event_id IN (${chunk.map(() => '?').join(',')}) ORDER BY event_id, entity_type, entity_id, role`,
-            )
-            .all(...chunk) as Array<{
-            readonly eventId: unknown;
-            readonly entityType: unknown;
-            readonly entityId: unknown;
-            readonly role: unknown;
-          }>);
+    const refRows = db
+      .prepare(
+        `SELECT event_id AS eventId, entity_type AS entityType, entity_id AS entityId, role FROM event_journal_entity_refs WHERE event_id IN (${chunk.map(() => '?').join(',')}) ORDER BY event_id, entity_type, entity_id, role`,
+      )
+      .all(...chunk) as Array<{
+      readonly eventId: unknown;
+      readonly entityType: unknown;
+      readonly entityId: unknown;
+      readonly role: unknown;
+    }>;
 
     for (const ref of refRows) {
       if (typeof ref.eventId !== 'string') continue;

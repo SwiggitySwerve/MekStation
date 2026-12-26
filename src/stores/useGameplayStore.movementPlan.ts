@@ -1,5 +1,7 @@
 import type { IPlannedMovement } from '@/lib/battle-session/planning/plannedOrders';
+import type { ExtraMoveOrder } from '@/types/gameplay/CargoOrder';
 import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay/GameSessionMovementEvents';
+import type { IAircraftOrders } from '@/utils/gameplay/aerospace/flightState';
 
 import { getPrefersReducedMotion } from '@/hooks/useReducedMotion';
 import {
@@ -17,7 +19,7 @@ import { movementAsMade } from '@/utils/gameplay/movement/movementAsMade';
 
 import type { GetFn, SetFn } from './useGameplayStore.combatFlowTypes';
 
-import { useAnimationQueue } from './useAnimationQueue';
+import { movementAnimationIdFor, useAnimationQueue } from './useAnimationQueue';
 import { InteractivePhase } from './useGameplayStore.helpers';
 import { allowIntentInPhase } from './useGameplayStore.phaseGuard';
 
@@ -45,7 +47,7 @@ export function clearPlannedMovementLogic(set: SetFn): void {
 export function commitPlannedMovementLogic(
   get: GetFn,
   set: SetFn,
-  order?: { readonly shakeOffSwarm: true },
+  order?: ExtraMoveOrder,
 ): boolean {
   const { interactiveSession, plannedMovement, session, ui } = get();
   if (!interactiveSession || !plannedMovement || !ui.selectedUnitId) {
@@ -82,6 +84,7 @@ export function commitPlannedMovementLogic(
     {
       backward: plannedMovement.backward,
       backwardHexes: plannedMovement.backwardHexes,
+      stayProne: plannedMovement.stayProne,
       ...order,
     },
   );
@@ -99,6 +102,70 @@ export function commitPlannedMovementLogic(
     fallbackMode: plannedMovement.movementType,
   });
 
+  set({
+    session: nextSession,
+    interactivePhase: InteractivePhase.SelectUnit,
+    plannedMovement: null,
+    validMovementHexes: [],
+    ui: { ...get().ui, selectedUnitId: null },
+  });
+  return true;
+}
+
+/**
+ * Fly an aircraft by its orders, or pass its move (`orders` null), which flies
+ * it straight on. A recorded flight is animated and clears the selection.
+ *
+ * Returns false when nothing was done or the orders were refused; the session
+ * then keeps the engine's refusal and the caller keeps the draft.
+ */
+export function commitFlightLogic(
+  get: GetFn,
+  set: SetFn,
+  unitId: string,
+  orders: IAircraftOrders | null,
+): boolean {
+  const { interactiveSession, session } = get();
+  if (!interactiveSession) return false;
+  const currentPhase =
+    session?.currentState.phase ?? interactiveSession.getState().phase;
+  if (
+    !allowIntentInPhase({
+      currentPhase,
+      requiredPhase: GamePhase.Movement,
+      intent: 'movement',
+    })
+  ) {
+    return false;
+  }
+  const beforeSession = interactiveSession.getSession();
+  const unit = beforeSession.currentState.units[unitId];
+  if (!unit) return false;
+
+  if (orders) interactiveSession.fly(unitId, orders);
+  else interactiveSession.passActivation(unitId);
+
+  const nextSession = interactiveSession.getSession();
+  const flew = nextSession.events
+    .slice(beforeSession.events.length)
+    .some(
+      (event) =>
+        event.type === GameEventType.MovementDeclared &&
+        (event.payload as IMovementDeclaredPayload).unitId === unitId,
+    );
+  if (orders && !flew) {
+    set({ session: nextSession });
+    return false;
+  }
+  if (flew) {
+    enqueueCommittedMovementAnimation({
+      session: nextSession,
+      unitId,
+      initialFacing: unit.facing,
+      fallbackPath: [],
+      fallbackMode: MovementType.Walk,
+    });
+  }
   set({
     session: nextSession,
     interactivePhase: InteractivePhase.SelectUnit,
@@ -301,7 +368,7 @@ export function goProneActiveUnitLogic(get: GetFn, set: SetFn): void {
 
 /**
  * Commit a runtime movement-state change for the selected unit without
- * locking movement. Conversion and infantry mount/dismount controls use this
+ * locking movement. Conversion and altitude controls use this
  * to force the same replayable state event consumed by movement projection and
  * commit validation, then keep the unit selected so the map immediately
  * recomputes the overlay in the new mode.
@@ -331,13 +398,12 @@ export function applyRuntimeMovementStateForSelectedUnitLogic(
 
   interactiveSession.applyRuntimeMovementState(unitId, patch);
   const nextSession = interactiveSession.getSession();
-  const validMoves = interactiveSession.getAvailableActions(unitId).validMoves;
 
   set({
     session: nextSession,
     interactivePhase: InteractivePhase.SelectMovement,
     plannedMovement: null,
-    validMovementHexes: validMoves,
+    validMovementHexes: [],
     ui: { ...get().ui, selectedUnitId: unitId },
   });
 }
@@ -363,7 +429,7 @@ function enqueueCommittedMovementAnimation(args: {
   if (!mode || path.length <= 1) return;
 
   useAnimationQueue.getState().enqueue({
-    id: `movement-${movementEvent.id}`,
+    id: movementAnimationIdFor(movementEvent.id),
     mapId: args.session.id,
     unitId: args.unitId,
     kind: 'movement',

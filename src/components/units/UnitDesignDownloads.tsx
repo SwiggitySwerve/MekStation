@@ -23,7 +23,6 @@ import { downloadTextFile } from '@/utils/downloadTextFile';
 
 export interface IUnitDesignDownloadsProps {
   readonly unit: IUnitDesignExportSource;
-  readonly className?: string;
 }
 
 type DownloadState =
@@ -53,7 +52,6 @@ async function prepareDownload(
 
 export function UnitDesignDownloads({
   unit,
-  className,
 }: IUnitDesignDownloadsProps): React.ReactElement {
   const [state, setState] = useState<DownloadState>(IDLE);
   const reviewId = useId();
@@ -79,7 +77,7 @@ export function UnitDesignDownloads({
   if (!format) {
     return (
       <p
-        className={`text-text-theme-secondary text-xs ${className ?? ''}`}
+        className="text-text-theme-secondary text-xs"
         data-testid="unit-design-download-unavailable"
       >
         {getUnitDesignExportUnavailableReason(unit)}
@@ -132,7 +130,7 @@ export function UnitDesignDownloads({
 
   return (
     <div
-      className={`flex max-w-full min-w-0 flex-col items-start gap-2 text-xs [overflow-wrap:anywhere] ${className ?? ''}`}
+      className="flex max-w-full min-w-0 flex-col items-start gap-2 text-xs [overflow-wrap:anywhere]"
       data-testid="unit-design-downloads"
     >
       <Button

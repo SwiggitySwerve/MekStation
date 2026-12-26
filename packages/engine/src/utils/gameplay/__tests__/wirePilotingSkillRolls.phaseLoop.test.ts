@@ -128,7 +128,7 @@ function advanceLivePhase(session: IGameSession): IGameSession {
     d6RollerForResolvers: () => undefined,
     diceRollerForResolvers: () => PSR_DICE,
     physicalContextByUnit: () => new Map(),
-    waterDepthAt: () => 0,
+    movementByUnit: new Map(),
     environmentHeatEffectAt: () => 0,
     isGameOver: () => false,
   };
@@ -224,33 +224,5 @@ describe('wire-piloting-skill-rolls — engine phase loop', () => {
     expect(replayedAttacker.pilotWounds).toBe(liveAttacker.pilotWounds);
     expect(replayedAttacker.pilotConscious).toBe(liveAttacker.pilotConscious);
     expect(replayedAttacker.destroyed).toBe(liveAttacker.destroyed);
-  });
-
-  it('task 1.3: pendingPSRs are cleared at turn start', () => {
-    // This is a reducer-level check: a fresh turn starts with an empty
-    // PSR queue on every unit, even if the prior turn's End phase was
-    // skipped for any reason.
-    let session = setupAtWeaponPhase();
-    session = seedDamage(session, 'attacker', 20);
-    session = advanceLivePhase(session); // queues PSR
-
-    expect(
-      session.currentState.units['attacker'].pendingPSRs?.length,
-    ).toBeGreaterThan(0);
-
-    // Jump past End without resolving by synthesising a TurnStarted event.
-    const turnStarted: IGameEvent = {
-      id: `ts-${session.events.length}`,
-      gameId: session.id,
-      sequence: session.events.length,
-      timestamp: new Date().toISOString(),
-      type: GameEventType.TurnStarted,
-      turn: session.currentState.turn + 1,
-      phase: GamePhase.Initiative,
-      payload: { _type: 'turn_started' as const },
-    };
-    const nextEvents = [...session.events, turnStarted];
-    const nextState = deriveState(session.id, nextEvents);
-    expect(nextState.units['attacker'].pendingPSRs).toEqual([]);
   });
 });

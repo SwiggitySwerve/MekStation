@@ -11,7 +11,6 @@ import type {
   ConventionalFighterEngineType,
 } from '@/types/unit/AerospaceInterfaces';
 import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import type { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 
 import {
   decodeBlkConventionalEngine,
@@ -24,10 +23,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { calculateAerospaceBVFromUnit } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 
-import {
-  AbstractUnitTypeHandler,
-  createFailureResult,
-} from './AbstractUnitTypeHandler';
+import { AbstractUnitTypeHandler } from './AbstractUnitTypeHandler';
 import {
   countBombBays,
   parseAerospaceBasics,
@@ -45,9 +41,7 @@ import {
   serializeConfigurationWithRulesLevel,
 } from './unitHandlerShared';
 
-// ============================================================================
 // Conventional Fighter Unit Handler
-// ============================================================================
 
 /**
  * Handler for conventional fighter units
@@ -170,17 +164,6 @@ export class ConventionalFighterUnitHandler extends AbstractUnitTypeHandler<ICon
   }
 
   /**
-   * Deserialize from standard format
-   */
-  deserialize(
-    _serialized: ISerializedUnit,
-  ): IUnitParseResult<IConventionalFighter> {
-    return createFailureResult([
-      'Conventional Fighter deserialization not yet implemented',
-    ]);
-  }
-
-  /**
    * Validate conventional fighter-specific rules
    */
   protected validateTypeSpecificRules(
@@ -239,15 +222,4 @@ export class ConventionalFighterUnitHandler extends AbstractUnitTypeHandler<ICon
   protected calculateTypeSpecificBV(unit: IConventionalFighter): number {
     return calculateAerospaceBVFromUnit(unit).final;
   }
-}
-
-// ============================================================================
-// Registration Helper
-// ============================================================================
-
-/**
- * Create Conventional Fighter handler instance
- */
-export function createConventionalFighterHandler(): ConventionalFighterUnitHandler {
-  return new ConventionalFighterUnitHandler();
 }

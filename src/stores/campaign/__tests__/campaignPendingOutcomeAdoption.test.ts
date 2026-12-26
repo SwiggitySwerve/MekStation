@@ -11,7 +11,7 @@ import { sourceCampaignAuthority } from '@/lib/campaign/authority/campaignAuthor
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { CAMPAIGN_ROSTER_STORE_NAME } from '@/services/persistence/browserStoreNames';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
 import {
@@ -706,16 +706,91 @@ describe('pending battle outcomes through a new document', () => {
     expect(puts).toEqual([]);
   });
 
-  it('explicitly taking the server version discards the held outcome without a later PUT', async () => {
-    store.getState().enqueueOutcome(outcome());
-    remote = { ...remote, version: 5 };
-    reload();
-    await persistence().loadCampaign(remote.campaignId);
-    expect(persistence().saveState).toBe('conflict');
-    await expect(persistence().resolveConflictTakeServer()).resolves.toBe(true);
-    expect(store.getState().pendingBattleOutcomes).toEqual([]);
-    expect(store.getState().pendingWrite).toBeNull();
-    await jest.advanceTimersByTimeAsync(10_000);
-    expect(puts).toEqual([]);
+  describe('taking the server version', () => {
+    const waiting = () =>
+      store.getState().pendingBattleOutcomes.map(({ matchId }) => matchId);
+    const counted = () =>
+      remote.body.processedBattleIds?.filter((id) => id === 'lost-battle');
+
+    function saveElsewhere(
+      body: Partial<SerializedCampaign['body']> = {},
+    ): void {
+      remote = {
+        ...remote,
+        version: 5,
+        body: { ...remote.body, name: 'From Elsewhere', ...body },
+      };
+    }
+
+    /** Another device saved; this browser reloads and shows the conflict. */
+    async function meetNewerRecord(
+      body?: Partial<SerializedCampaign['body']>,
+    ): Promise<void> {
+      saveElsewhere(body);
+      reload();
+      await persistence().loadCampaign(remote.campaignId);
+      expect(persistence().saveState).toBe('conflict');
+      puts = [];
+    }
+
+    async function applyOnce(): Promise<void> {
+      expect(
+        await store.getState().retryOutcomeApplication('lost-battle'),
+      ).toBe(true);
+      await debounce();
+      expect(waiting()).toEqual([]);
+      expect(remote.body.name).toBe('From Elsewhere');
+      expect(remote.body.pendingBattleOutcomes).toEqual([]);
+      expect(counted()).toEqual(['lost-battle']);
+    }
+
+    it('keeps a result waiting that only this browser had', async () => {
+      store.getState().enqueueOutcome(outcome());
+      await meetNewerRecord();
+
+      await expect(persistence().resolveConflictTakeServer()).resolves.toBe(
+        true,
+      );
+      await debounce();
+
+      expect(store.getState().campaign?.name).toBe('From Elsewhere');
+      expect(waiting()).toEqual(['lost-battle']);
+      expect(
+        remote.body.pendingBattleOutcomes?.map(({ matchId }) => matchId),
+      ).toEqual(['lost-battle']);
+      await applyOnce();
+    });
+
+    it('lets a battle wait again that counted only here', async () => {
+      saveElsewhere();
+      store.getState().enqueueOutcome(outcome());
+      expect(
+        await store.getState().retryOutcomeApplication('lost-battle'),
+      ).toBe(true);
+      await debounce();
+      expect(store.getState().processedBattleIds).toContain('lost-battle');
+      expect(persistence().saveState).toBe('conflict');
+
+      await persistence().resolveConflictTakeServer();
+      await debounce();
+
+      expect(waiting()).toEqual(['lost-battle']);
+      expect(store.getState().processedBattleIds).not.toContain('lost-battle');
+      await applyOnce();
+    });
+
+    it('does not offer a battle again that the server counts', async () => {
+      store.getState().enqueueOutcome(outcome());
+      await meetNewerRecord({
+        processedBattleIds: ['already-processed', 'lost-battle'],
+      });
+
+      await persistence().resolveConflictTakeServer();
+      await jest.advanceTimersByTimeAsync(10_000);
+
+      expect(waiting()).toEqual([]);
+      expect(store.getState().pendingWrite).toBeNull();
+      expect(puts).toEqual([]);
+    });
   });
 });

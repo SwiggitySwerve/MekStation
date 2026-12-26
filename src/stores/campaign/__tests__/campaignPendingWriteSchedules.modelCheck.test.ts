@@ -365,11 +365,7 @@ class ScheduleWorld {
       campaign:
         state.campaign === null
           ? null
-          : readBrowserCopy(
-              wire(writeBrowserCopy(state.campaign)),
-              new Map(),
-              new Map(),
-            ),
+          : readBrowserCopy(wire(writeBrowserCopy(state.campaign))),
       pendingWrite: parsePendingWrite(wire(state.pendingWrite)),
       cachedCampaignKey: wire(state.cachedCampaignKey),
       rehydratedCampaignId: state.campaign?.id ?? null,
@@ -754,7 +750,7 @@ describe('pending-write schedules over the real persistence store', () => {
       { stage: 'retry', sameBody: true, laterEdit: false },
       { stage: 'retry', sameBody: false, laterEdit: true },
     ])(
-      'holds a second writer’s row and the local edit ($stage, same body $sameBody, later edit $laterEdit)',
+      'keeps a second writer’s row and the local edit ($stage, same body $sameBody, later edit $laterEdit)',
       async ({ stage, sameBody, laterEdit }) => {
         const world = await startRun(FAULTS, new Map());
         world.edit();
@@ -785,57 +781,38 @@ describe('pending-write schedules over the real persistence store', () => {
         world.check();
         await FAULTS.recover(world);
         expect(world.violations).toEqual([]);
-        expect(world.outcome()).toBe('held');
         expect(world.serverRow).toEqual(wire(other));
-        expect(world.claim()?.baseVersion).toBe(BASE_VERSION);
-      },
-    );
-
-    it.each<{ readonly schedule: readonly AcknowledgedStep[] }>([
-      // The recovery's edit before the first read, on an unclaimed copy.
-      { schedule: [] },
-      // A clean acknowledgement, then the recovery's pre-read edit.
-      { schedule: ['edit', 'debounce', 'put-ack'] },
-      // An acknowledgement that arrives after a later edit.
-      { schedule: ['edit', 'debounce', 'edit', 'put-ack'] },
-      // A reload while the write is in flight; the write never lands.
-      { schedule: ['edit', 'debounce', 'reload', 'read'] },
-    ])(
-      'acknowledged: $schedule ends saved with no violation',
-      async ({ schedule }) => {
-        const result = await runSchedule(ACKNOWLEDGED, schedule, new Map());
-
-        expect(result.violations).toEqual([]);
-        expect(result.outcome).toBe('saved');
-      },
-    );
-
-    it.each<{
-      readonly schedule: readonly FaultStep[];
-      readonly expected: Outcome;
-    }>([
-      // A flush landed, an edit followed, and the read-back proved the flush.
-      {
-        schedule: ['pagehide-lands', 'edit', 'pageshow-read'],
-        expected: 'saved',
-      },
-      // The write landed but its answer was lost: the marker proves it is ours.
-      { schedule: ['debounce', 'put-late'], expected: 'saved' },
-      // A flush raced the in-flight save and landed first.
-      {
-        schedule: ['debounce', 'pagehide-lands', 'put-ack'],
-        expected: 'saved',
-      },
-    ])(
-      'faults: $schedule ends $expected with no violation',
-      async ({ schedule, expected }) => {
-        const result = await runSchedule(FAULTS, schedule, new Map());
-
-        expect(result.violations).toEqual([]);
-        expect(result.outcome).toBe(expected);
+        // A refused save whose very content the row already holds is saved.
+        const alreadyThere = stage === 'retry' && sameBody && !laterEdit;
+        expect(world.outcome()).toBe(alreadyThere ? 'saved' : 'held');
+        expect(world.claim()?.baseVersion).toBe(
+          alreadyThere ? undefined : BASE_VERSION,
+        );
       },
     );
   });
+
+  // No reload: the refusal itself has to recognise our own row.
+  it.each([false, true])(
+    'saves on when a write is refused by our own unanswered one (edit between %s)',
+    async (edited) => {
+      const world = await startRun(FAULTS, new Map());
+      world.edit();
+      await world.debounce();
+      await world.deliverWrite('late');
+      if (edited) world.edit();
+      await world.debounce();
+      await world.deliverWrite('ack');
+      world.check();
+      expect(persistence().saveState).not.toBe('conflict');
+      await world.settleSaves();
+
+      expect(world.violations).toEqual([]);
+      expect(world.outcome()).toBe('saved');
+      // Without an edit the row already holds it all: nothing to write again.
+      expect(world.serverVersion).toBe(BASE_VERSION + (edited ? 2 : 1));
+    },
+  );
 
   it(
     'every fault-free schedule of up to 4 steps ends saved, never conflicted, with no edit unclaimed',
@@ -870,7 +847,7 @@ describe('pending-write schedules over the real persistence store', () => {
       expect(result.failures).toEqual([]);
       // 11 steps, every length 0..3: 1 + 11 + 121 + 1331.
       expect(result.runs).toBe(1464);
-      expect(result.outcomes).toEqual({ saved: 1461, held: 3, stuck: 0 });
+      expect(result.outcomes).toEqual({ saved: 1464, held: 0, stuck: 0 });
       expect(
         unseen(result.witness, [
           'answer-behind-later-edit',

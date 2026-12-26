@@ -36,7 +36,7 @@ export interface IDetectorConfig {
  * ISimulationRunResult so downstream analysis can reconstruct which pilot/mech
  * combination produced a given outcome.
  *
- * @design D7 — participants payload; Phase 4 captures at force-construction time
+ * Participants payload, captured at force-construction time.
  */
 export interface IParticipant {
   /** Logical side ("player" | "opfor" | any custom label) */
@@ -58,9 +58,9 @@ export interface IParticipant {
 /**
  * Extended simulation result with violations, key moments, and anomalies.
  *
- * Schema versioning (D7):
+ * Schema versioning:
  *   schemaVersion 1 — legacy result, no participants field
- *   schemaVersion 2 — includes participants[] (Phase 4+ swarm harness)
+ *   schemaVersion 2 — includes participants[] (swarm harness)
  */
 export interface ISimulationRunResult extends ISimulationResult {
   /** Invariant violations detected during simulation */
@@ -83,16 +83,12 @@ export interface ISimulationRunResult extends ISimulationResult {
    */
   readonly participants?: readonly IParticipant[];
   /**
-   * Engine-layer match terminal state (closed snake_case enum). Authored
-   * under `add-combat-fidelity-suite` Phase 0.5 ("Closed-set hygiene").
+   * Engine-layer match terminal state (closed snake_case enum).
    * Distinct from the existing `winner: 'player' | 'opponent' | 'draw' | null`
    * field on `ISimulationResult`. Both coexist; see `matchTerminalState.ts`
    * for the full taxonomy and conservation invariants.
    *
-   * Optional during P0.5 to keep backward compat with existing
-   * consumers; runner populations land alongside this type addition.
-   * Follow-on PRs (P1+) MAY tighten this to required after the catalog
-   * hydration wave.
+   * Optional to keep backward compat with existing consumers.
    */
   readonly matchTerminalState?: MatchTerminalState;
 }

@@ -7,12 +7,14 @@ const TERRAIN_PSR_TRIGGERS = new Set<PSRTrigger>([
   PSRTrigger.EnteringRubble,
   PSRTrigger.RunningRoughTerrain,
   PSRTrigger.MovingOnIce,
+  PSRTrigger.LandingOnIce,
   PSRTrigger.EnteringWater,
   PSRTrigger.ExitingWater,
   PSRTrigger.Skidding,
   PSRTrigger.SwampBogDown,
   PSRTrigger.BuildingCollapse,
   PSRTrigger.BackwardLevelChange,
+  PSRTrigger.EnteringBuilding,
 ]);
 
 export function getPSRTrigger(psr: IPendingPSR): PSRTrigger {

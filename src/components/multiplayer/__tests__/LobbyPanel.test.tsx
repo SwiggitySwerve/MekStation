@@ -12,7 +12,9 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
 
 import { reassignSeat } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
+import { TerrainPreset } from '@/types/encounter';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
+import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
 
 import { LobbyMenu } from '../LobbyMenu';
 import { LobbyPanel } from '../LobbyPanel';
@@ -74,6 +76,56 @@ function renderLobby(
   return { onIntent, onLeave };
 }
 
+describe('a match with hidden information', () => {
+  const hidden = {
+    mapRadius: 8,
+    goal: 'Destroy All',
+    rules: [],
+    units: {},
+    hiddenInformation: true as const,
+  };
+  const ready = duel(
+    { kind: 'ai', occupant: null, ready: true },
+    { occupant: guest, ready: true },
+  );
+
+  it('tells a host with a seat how to run the battle instead', () => {
+    renderLobby('host', duel({}), hidden);
+    expect(screen.getByText(/leave your seat/)).toBeInTheDocument();
+  });
+
+  it('tells a host without a seat that they run the battle', () => {
+    renderLobby('host', ready, hidden);
+    expect(screen.getByText(/You have no seat/)).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Everybody is ready. You run the battle as game master.',
+    );
+    expect(screen.getByRole('button', { name: 'Launch Match' })).toBeEnabled();
+  });
+
+  it('says nothing of it to a guest, or in an open match', () => {
+    renderLobby('guest', ready, hidden);
+    expect(screen.queryByText(/game master/)).not.toBeInTheDocument();
+    renderLobby('host', duel({}));
+    expect(screen.queryByText(/game master/)).not.toBeInTheDocument();
+  });
+});
+
+it('readies and leaves every seat of a host whose friends sit beside them', () => {
+  const { onIntent } = renderLobby(
+    'host',
+    duel({}, { occupant: { playerId: 'host', displayName: 'Hana' } }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Ready' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Leave Seats' }));
+  expect(onIntent.mock.calls.map(([intent]) => intent)).toEqual([
+    { kind: 'SetReady', slotId: 'alpha-1', ready: true },
+    { kind: 'SetReady', slotId: 'bravo-1', ready: true },
+    { kind: 'LeaveSeat', slotId: 'alpha-1' },
+    { kind: 'LeaveSeat', slotId: 'bravo-1' },
+  ]);
+});
+
 const openMenu = (seat: string): HTMLElement => {
   fireEvent.click(screen.getByRole('button', { name: `Manage ${seat}` }));
   return screen.getByRole('menu');
@@ -86,6 +138,25 @@ const labels = (menu: HTMLElement): (string | null)[] =>
 
 const ready = { ready: true };
 const status = (): HTMLElement => screen.getByRole('status');
+
+describe('a player who gave no name', () => {
+  const unnamed = { playerId: 'pid_7Qx', displayName: 'pid_7Qx' };
+
+  it('is called Player on the seat, never by the id', () => {
+    renderLobby('host', duel({ ready: true }, { occupant: unnamed }));
+    expect(screen.getByText('Player')).toBeInTheDocument();
+    expect(status()).toHaveTextContent(/^Waiting for Player to get ready\.$/);
+    expect(document.body).not.toHaveTextContent('pid_7Qx');
+  });
+
+  it('is called Player as the host a guest waits for', () => {
+    renderLobby(
+      'guest',
+      duel({ occupant: unnamed, ...ready }, { occupant: guest, ...ready }),
+    );
+    expect(document.body).not.toHaveTextContent('pid_7Qx');
+  });
+});
 
 describe('the one line beside the buttons', () => {
   it('tells the host what to do', () => {
@@ -147,14 +218,38 @@ describe('the match everybody is about to play', () => {
     expect(open).not.toHaveTextContent('Atlas');
   });
 
+  it.each(['host', 'guest'])('shows its map to the %s', (player) => {
+    const ground = { terrain: TerrainPreset.HeavyWoods, mapNumber: 7 };
+    renderLobby(player, seats, { ...match, ...ground });
+    const shown = screen
+      .getAllByTestId(/^hex-/)
+      .map((hex) => hex.dataset.terrain);
+    const fought = createEncounterGrid({ radius: 8, ...ground });
+    expect(shown).toEqual(
+      Array.from(fought.hexes.values(), ({ terrain }) => terrain),
+    );
+    // Only the setup page draws another one.
+    expect(screen.queryByRole('button', { name: 'New Map' })).toBeNull();
+  });
+
+  it('shows open ground only where a convoy has a road on it', () => {
+    renderLobby('guest', seats, match);
+    expect(screen.queryAllByTestId(/^hex-/)).toHaveLength(0);
+    renderLobby('guest', seats, {
+      ...match,
+      mission: { kind: 'convoy', attacker: 'player' },
+    });
+    expect(screen.getByText('Road')).toBeInTheDocument();
+  });
+
   it('counts the seats of a match that tells no more', () => {
     renderLobby('host');
     expect(setup()).toBe('2 vs 2 · 3 of 4 Seats Filled');
   });
 
-  it('shows an old free-for-all as the battle it is', () => {
+  it('says that a free-for-all is everyone alone', () => {
     renderLobby('host', defaultSeats('ffa-4'));
-    expect(setup()).toMatch(/^1 vs 3 · /);
+    expect(setup()).toMatch(/^1 vs 1 vs 1 vs 1 · /);
   });
 });
 

@@ -3,14 +3,15 @@
  * offered only while allowed, asked about first, and given to the battle.
  */
 import '@testing-library/jest-dom';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 
 import { useGameplayStore } from '@/stores/useGameplayStore';
-import { GamePhase, GameSide } from '@/types/gameplay';
+import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
+import { livingTroopers } from '@/utils/gameplay/infantry/smallUnitLocations';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import { TacticalActionDock } from '../TacticalActionDock';
@@ -18,6 +19,8 @@ import { GameplayLayout } from './addInteractiveCombatCoreUI.smoke.test-helpers'
 import {
   ACTOR,
   actor,
+  chargedBattle,
+  implantBattle,
   jamTurret,
   stealthBattle,
   tankBattle,
@@ -114,6 +117,23 @@ describe.each(['dock', 'board'] as const)('on the %s', (surface) => {
     expect(screen.queryByRole('button', JAM)).toBeNull();
   });
 
+  it('gives the question the room of the orders only while it is asked', async () => {
+    const battle = tankBattle();
+    jamTurret(battle);
+    open(battle);
+    const root = document.querySelector('[data-battle-root]');
+    const asking = () => root?.hasAttribute('data-asking') ?? false;
+    expect(asking()).toBe(false);
+    for (const answer of ['Cancel', 'Confirm Clear Turret Jam']) {
+      await userEvent.click(screen.getByRole('button', JAM));
+      expect(asking()).toBe(surface === 'board');
+      await userEvent.click(
+        within(question()).getByRole('button', { name: answer }),
+      );
+      expect(asking()).toBe(false);
+    }
+  });
+
   it('switches stealth armor off, and then offers to switch it on', async () => {
     const battle = stealthBattle();
     open(battle);
@@ -157,6 +177,101 @@ describe.each(['dock', 'board'] as const)('on the %s', (surface) => {
         'ECM Suite: ECM, ECCM from next turn',
       );
     }
+  });
+
+  it('sets off as many implants as the player says, and tells what that does', async () => {
+    const battle = implantBattle('platoon');
+    const men = livingTroopers(actor(battle).structure);
+    open(battle);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Detonate Implants' }),
+    );
+    expect(question()).toHaveTextContent(
+      `All ${men} troopers die and the unit is destroyed.`,
+    );
+    const number = within(question()).getByRole('spinbutton', {
+      name: 'Troopers',
+    });
+    await userEvent.clear(number);
+    await userEvent.type(number, '3');
+    expect(question()).toHaveTextContent(
+      `3 of ${men} troopers die. The other ${men - 3} make no attack this turn. No other unit is harmed.`,
+    );
+    await userEvent.click(
+      within(question()).getByRole('button', {
+        name: 'Confirm Detonate Implants',
+      }),
+    );
+    const [order] = battle
+      .getSession()
+      .events.filter(({ type }) => type === GameEventType.UnitOrderGiven);
+    expect(order?.payload).toMatchObject({
+      unitId: ACTOR,
+      order: 'detonate',
+      troopers: 3,
+    });
+  });
+
+  it('tells a crew that it dies, and asks for no number', async () => {
+    open(implantBattle('mek'));
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Detonate Implants' }),
+    );
+    expect(question()).toHaveTextContent(
+      "The pilot dies and the 'Mech is out of the battle.",
+    );
+    expect(within(question()).queryByRole('spinbutton')).toBeNull();
+  });
+
+  it('sets off one charge of several, and names each', async () => {
+    const battle = chargedBattle([1, 2]);
+    const [small, large] = battle.getState().demolitionCharges!;
+    const { q, r } = small.hex;
+    const label = (damage: number) =>
+      `Explode Charge: Building ${q},${r}, ${damage} Damage`;
+    open(battle);
+    expect(
+      screen.getByRole('button', { name: 'Explode All Charges' }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: label(small.damage) }),
+    ).toBeVisible();
+    await userEvent.click(
+      screen.getByRole('button', { name: label(large.damage) }),
+    );
+    expect(question()).toHaveTextContent(
+      `The building at ${q},${r} takes ${large.damage} damage at the end of this turn. The other charges stay.`,
+    );
+    await userEvent.click(
+      within(question()).getByRole('button', {
+        name: 'Explode',
+      }),
+    );
+    expect(battle.getState().demolitionCharges).toEqual([
+      small,
+      { ...large, setOffBy: ACTOR },
+    ]);
+    // The order for all does for the one that is left.
+    expect(
+      screen.queryByRole('button', { name: /^Explode Charge/ }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Explode All Charges' }),
+    ).toBeVisible();
+  });
+
+  it('scrolls the charges from the fourth on', () => {
+    const list = () =>
+      screen.queryByRole('group', { name: 'Demolition Charges' });
+    open(chargedBattle([1, 2, 3]));
+    expect(list()).toBeNull();
+    cleanup();
+    open(chargedBattle([1, 2, 3, 4]));
+    if (surface === 'board')
+      expect(
+        within(list()!).getAllByRole('button', { name: /^Explode Charge:/ }),
+      ).toHaveLength(4);
+    else expect(list()).toBeNull();
   });
 
   it('offers neither to a tank whose turret turns freely', () => {

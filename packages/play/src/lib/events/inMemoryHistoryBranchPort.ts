@@ -18,7 +18,11 @@ import type {
 import {
   EventHistoryBranchError,
   PRODUCTION_BRANCH_CREATION_SEAM,
+  assertBranchCreationPermitted,
+  assertBranchFound,
+  assertEffectiveHeadFound,
   assertLegalBranchStatusTransition,
+  assertResolvableParent,
   assertValidBranchRecord,
 } from '@/lib/events/journal/EventHistoryBranchContract';
 
@@ -57,12 +61,7 @@ export class InMemoryHistoryBranchPort implements IEventHistoryBranchPort {
     branchId: string,
   ): IEventHistoryBranch {
     const branch = this.readBranch(stream, branchId);
-    if (branch === null) {
-      throw new EventHistoryBranchError(
-        'unknown-branch',
-        `Branch '${branchId}' does not exist in stream ${stream.streamType}/${stream.streamId}`,
-      );
-    }
+    assertBranchFound(branch, stream, branchId);
     return branch;
   }
 
@@ -76,24 +75,14 @@ export class InMemoryHistoryBranchPort implements IEventHistoryBranchPort {
     stream: IEventHistoryStreamRef,
   ): IEventHistoryEffectiveHead {
     const head = this.readEffectiveHead(stream);
-    if (head === null) {
-      throw new EventHistoryBranchError(
-        'no-effective-branch',
-        `Stream ${stream.streamType}/${stream.streamId} has no effective branch`,
-      );
-    }
+    assertEffectiveHeadFound(head, stream);
     return head;
   }
 
   public createBranch(branch: IEventHistoryBranch): void {
-    if (!this.seam.allowsBranchCreation) {
-      throw new EventHistoryBranchError(
-        'branch-creation-disabled',
-        'Branch creation is disabled; production streams stay genesis-only',
-      );
-    }
+    assertBranchCreationPermitted(this.seam);
     assertValidBranchRecord(branch);
-    this.assertResolvableParent(branch);
+    assertResolvableParent(branch, (stream, id) => this.readBranch(stream, id));
     if (branch.status === 'effective') this.assertNoEffectiveBranch(branch);
     const key = branchKey(branch, branch.branchId);
     if (this.branches.has(key)) {
@@ -120,17 +109,6 @@ export class InMemoryHistoryBranchPort implements IEventHistoryBranchPort {
     if (to === 'effective') this.installHead(next, new Date().toISOString());
     if (current.status === 'effective' && to !== 'effective') {
       this.heads.delete(streamKey(stream));
-    }
-  }
-
-  private assertResolvableParent(branch: IEventHistoryBranch): void {
-    if (branch.parentBranchId === null) return;
-    const parent = this.readBranch(branch, branch.parentBranchId);
-    if (parent === null || parent.ancestorDepth !== branch.ancestorDepth - 1) {
-      throw new EventHistoryBranchError(
-        'invalid-ancestry',
-        `Branch '${branch.branchId}' names a parent '${branch.parentBranchId}' that does not resolve in this stream one depth above it`,
-      );
     }
   }
 

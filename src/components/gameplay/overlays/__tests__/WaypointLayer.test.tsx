@@ -16,6 +16,7 @@ import { Facing, MovementType } from '@/types/gameplay';
 import type { MapInteractionState } from '../../HexMapDisplay/useMapInteraction';
 
 import { MapHeadingPlates } from '../../HexMapDisplay/HexMapDisplay.tabletop';
+import { hexToPixel } from '../../HexMapDisplay/renderHelpers';
 import {
   BoardProjectionProvider,
   TabletopScaleContext,
@@ -47,18 +48,73 @@ describe('WaypointLayer (3.4)', () => {
     expect(queryByTestId('waypoint-layer')).toBeNull();
   });
 
-  it('renders a per-leg cost chip for each leg at playable zoom', () => {
-    const legs = [leg(1, 0, 4), leg(2, 0, 2, 0, 1, 0)];
-    const { getByTestId } = renderLayer(<WaypointLayer legs={legs} zoom={1} />);
-    // Chip on the forest waypoint (4 MP) and the second leg (2 MP).
-    expect(getByTestId('leg-cost-chip-1-0')).toHaveAttribute(
-      'data-leg-mp',
-      '4',
-    );
-    expect(getByTestId('leg-cost-chip-2-0')).toHaveAttribute(
-      'data-leg-mp',
-      '2',
-    );
+  describe('prices of a route that crosses itself', () => {
+    const flat = {
+      center: hexToPixel,
+      screen: hexToPixel,
+      rotationStep: 0 as const,
+      upright: '',
+    };
+    // Flat mode draws every price box at its board position.
+    const priceBoxes = (container: HTMLElement) =>
+      Array.from(
+        container.querySelectorAll(
+          '[data-testid^="leg-cost-chip"] rect, [data-testid^="pivot-indicator"] rect',
+        ),
+        (rect) => {
+          const px = (name: string) => Number(rect.getAttribute(name));
+          return {
+            x: px('x'),
+            y: px('y'),
+            width: px('width'),
+            height: px('height'),
+          };
+        },
+      );
+    const there = leg(1, 0, 2, 3);
+    const back = leg(0, 0, 2, 3, 1, 0);
+
+    it.each([
+      ['there and back', [there, back]],
+      ['three times over one hex pair', [there, back, there]],
+      ['past its own turn price', [leg(1, 0, 2, 1), leg(2, -1, 2, 0, 1, 0)]],
+    ])('keeps every price readable on a route %s', (_name, legs) => {
+      const { container } = renderLayer(<WaypointLayer legs={legs} zoom={1} />);
+      const boxes = priceBoxes(container);
+      expect(boxes.length).toBeGreaterThan(legs.length);
+      expect(
+        boxes.flatMap((a, i) =>
+          boxes.slice(i + 1).filter((b) => rectsOverlap(a, b)),
+        ),
+      ).toEqual([]);
+      // Name plates reserve the boxes where they are drawn.
+      const reserved = waypointKeepouts({ legs, zoom: 1 }, flat, 1);
+      for (const box of boxes) {
+        expect(reserved).toContainEqual({
+          x: expect.closeTo(box.x),
+          y: expect.closeTo(box.y),
+          width: box.width,
+          height: box.height,
+        });
+      }
+    });
+
+    it('leaves earlier prices in place when the route grows by a leg', () => {
+      const prices = (count: number) => {
+        const { container, unmount } = renderLayer(
+          <WaypointLayer
+            legs={[there, back, there].slice(0, count)}
+            zoom={1}
+          />,
+        );
+        const boxes = priceBoxes(container);
+        unmount();
+        return boxes;
+      };
+      const before = prices(2);
+      const after = prices(3);
+      for (const box of before) expect(after).toContainEqual(box);
+    });
   });
 
   it('gates the cost chips below medium zoom', () => {
@@ -69,13 +125,6 @@ describe('WaypointLayer (3.4)', () => {
     expect(queryByTestId('leg-cost-chip-1-0')).toBeNull();
     // Markers still render regardless of zoom.
     expect(queryByTestId('waypoint-marker-1-0')).not.toBeNull();
-  });
-
-  it('renders a pivot indicator with facing-change MP where travel direction changes', () => {
-    const legs = [leg(1, 0, 4, 2)];
-    const { getByTestId } = renderLayer(<WaypointLayer legs={legs} zoom={1} />);
-    const pivot = getByTestId('pivot-indicator-1-0');
-    expect(pivot).toHaveAttribute('data-pivot-facing-change', '2');
   });
 
   it('omits the pivot indicator when there is no facing change', () => {
@@ -167,17 +216,6 @@ describe('WaypointLayer (3.4)', () => {
         />,
       );
       expect(queryByTestId('leg-cost-chip-1-0')).toBeNull();
-    });
-
-    it('keeps leg chips on multi-leg routes with a total', () => {
-      const { getByTestId } = renderLayer(
-        <WaypointLayer
-          legs={[leg(1, 0, 2), leg(2, 0, 1, 0, 1, 0)]}
-          zoom={1}
-          routeTotal={{ mode: MovementType.Run, mp: 3 }}
-        />,
-      );
-      expect(getByTestId('leg-cost-chip-2-0')).toHaveTextContent('Leg 1 MP');
     });
 
     it.each([0.6, 1, 1.4])(
@@ -469,31 +507,6 @@ describe('WaypointLayer (3.4)', () => {
         ).toBeGreaterThanOrEqual(4);
       },
     );
-
-    it('keeps the last marker clickable with a total present', () => {
-      const onPop = jest.fn();
-      const { getByTestId } = renderLayer(
-        <WaypointLayer
-          legs={legs}
-          zoom={1}
-          onPopLastWaypoint={onPop}
-          routeTotal={{ mode: MovementType.Run, mp: 3 }}
-        />,
-      );
-      fireEvent.click(getByTestId('waypoint-marker-1-0'));
-      expect(onPop).toHaveBeenCalledTimes(1);
-    });
-
-    it('invents no total without a route', () => {
-      const { queryByTestId } = renderLayer(
-        <WaypointLayer
-          legs={[]}
-          zoom={1}
-          routeTotal={{ mode: MovementType.Run, mp: 1 }}
-        />,
-      );
-      expect(queryByTestId('waypoint-route-total')).toBeNull();
-    });
   });
 
   describe('jump prices a ground-routed dogleg by hex distance', () => {

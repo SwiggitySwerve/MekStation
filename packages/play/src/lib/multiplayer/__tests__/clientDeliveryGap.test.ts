@@ -81,29 +81,10 @@ describe('client delivery-gap detection', () => {
     const joins = sentByClient.filter((m) => m.kind === 'SessionJoin');
     expect(joins.length).toBe(joinsBefore + 1);
     // It asks from what it HAS - the delivery cursor, the only resume
-    // key since slice B retired the authority high-water from the wire.
+    // key since slice B retired the authority high-water from the wire. A
+    // cursor past the hole would leave the lost frame out of the replay.
     expect(joins[joins.length - 1].deliveryCursor).toBe(1);
     expect(joins[joins.length - 1].lastSeq).toBeUndefined();
-  });
-
-  it('quotes a delivery cursor from BEFORE the hole', () => {
-    // THE POINT OF THE WHOLE RECOVERY. `deliveryCursor` is the cursor
-    // the server actually resumes from - it translates it through that
-    // viewer's delivery record and only falls back to `lastSeq` when the
-    // record is gone. So a cursor that has already advanced PAST the
-    // hole asks for the tail after the loss, and the lost frame is
-    // excluded from the very replay fetched to recover it.
-    //
-    // That is max-high-water reproduced on the new number: the cursor
-    // moved to the highest thing seen, so the hole became unaskable.
-    const { sockets, sentByClient } = openReadyClient();
-    sockets.last().inject(eventFrame(0, 100));
-    sockets.last().inject(eventFrame(1, 101));
-
-    // Delivery 2 is lost.
-    sockets.last().inject(eventFrame(3, 102));
-
-    expect(lastJoin(sentByClient).deliveryCursor).toBe(1);
   });
 
   it('advances the cursor across a long contiguous run', () => {
@@ -390,10 +371,9 @@ describe('client delivery cursor across a reconnect', () => {
   });
 
   it('quotes the cursor from before a hole the socket died on', () => {
-    // The server does NOT renumber a reconnecting viewer's stream -
-    // `ViewerDeliveryCursors.forget` is teardown-only and has no
-    // production caller - so the pre-drop cursor still indexes the
-    // record the server will resume against. Dropping it on reconnect
+    // The server does not renumber a viewer's stream because they
+    // reconnect, so the pre-drop cursor still indexes the record the
+    // server will resume against. Dropping it on reconnect
     // would send a `SessionJoin` carrying no delivery cursor at all,
     // the server would fall back to `lastSeq`, and the hole that was
     // open when the socket died would become permanently unaskable:

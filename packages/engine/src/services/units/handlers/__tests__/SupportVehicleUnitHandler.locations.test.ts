@@ -12,7 +12,7 @@ import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { getSupportVehicleMaxTotalArmor } from '@/utils/construction/vehicle/armor';
+import { getSupportVehicleMaxTotalArmor } from '@/utils/construction/vehicle/armorLimits';
 
 import { SupportVehicleUnitHandler } from '../SupportVehicleUnitHandler';
 import fixtures from './fixtures/support-handler-locations.pinned-sources.json';

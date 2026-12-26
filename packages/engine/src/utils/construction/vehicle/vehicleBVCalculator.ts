@@ -9,14 +9,6 @@ import { vehicleBVTerms } from './bvTrace';
 import { calculateVehicleDefensiveBV } from './vehicleBVDefensive';
 import { calculateVehicleOffensiveBV } from './vehicleBVOffensive';
 
-// =============================================================================
-// Pilot skill table (vehicle crew — same matrix as mech pilots)
-// =============================================================================
-
-// =============================================================================
-// Unified Calculator
-// =============================================================================
-
 /**
  * Compute the full vehicle BV breakdown.
  */

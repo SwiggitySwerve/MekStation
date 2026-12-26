@@ -102,7 +102,7 @@ function expectNothingSealed(
 
 /** The server's count of frames issued to this viewer, as a cursor. */
 function issuedCursor(playerId: string): number {
-  return current().host.viewerDeliveryIssuedForTests(playerId) - 1;
+  return current().host.viewerIssued(playerId) - 1;
 }
 
 /**

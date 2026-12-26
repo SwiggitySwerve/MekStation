@@ -625,18 +625,3 @@ export function computeVehicleMountedWeightFigures(
     mounts,
   };
 }
-
-/** Preserve the existing weight result shape for validation and status consumers. */
-export function computeVehicleMountedWeightBreakdown(
-  state: VehicleMountedWeightState,
-  resolve: EquipmentResolver,
-): VehicleMountedWeightBreakdown {
-  const {
-    rawWeaponHeat: _heat,
-    primarySummary: _primary,
-    secondarySummary: _secondary,
-    mounts: _mounts,
-    ...weights
-  } = computeVehicleMountedWeightFigures(state, resolve);
-  return weights;
-}

@@ -1,20 +1,8 @@
 /**
- * S7-a2 of `adopt-combat-journal-cutover-and-gm-rewind` (task 1.7
- * preparation): a match's journal stream is seeded on the CREATE path,
- * so a head exists before any command batch commits.
- *
- * THE GAP THIS CLOSES. `ServerMatchHost.create` persists the engine's
- * opening events (`GameCreated` + `GameStarted`) through
- * `store.appendEvent`, which is not the batch boundary the mirror hooks
- * — so the journal stayed empty until the first COMMAND batch, and that
- * batch then declared a revision derived from a match log that had
- * already run two events ahead of the head. S6's own receipt names the
- * consequence as an ordering constraint (`riskFlaggedForTheOwner`
- * S6-R1, `evidence/r4-s6-journal-head-revision-local-20260915.json`):
- * at mode 'enabled' the consult answers the head UNCONDITIONALLY, so
- * without seeding the first enabled process would build every match's
- * journal history from wherever the mirror happened to be, with no
- * record that a prefix is missing. Seeding must precede any flip.
+ * A match's journal stream is seeded when the match is created, so a head
+ * exists before any command batch commits. In `enabled` mode a commit reads
+ * the head, so without the seed the journal would miss its opening events
+ * and nothing would record that.
  *
  * The final row arranges a legacy log without journal rows or a seed
  * receipt. The derived-head reader reports its absence without inventing
@@ -37,9 +25,9 @@ import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventH
 import { journalHeadRevisionForNextMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
 import { MATCH_BASELINE_BRANCH_ID } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import {
-  _resetProcessShadowStatsForTests,
+  _resetJournalMirrorFailuresForTests,
   _setCombatJournalAuthorityModeForTests,
-  getProcessShadowMismatchCount,
+  getJournalMirrorFailureCount,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import {
   getSQLiteService,
@@ -176,7 +164,7 @@ beforeEach(async () => {
   resetSQLiteService();
   resetUnitRepository();
   getSQLiteService({ path: campaignPath }).initialize();
-  _resetProcessShadowStatsForTests();
+  _resetJournalMirrorFailuresForTests();
   unitRef = persistCustomUnit();
   store = new DurableMatchStore({
     path: path.join(sqliteDir, 'multiplayer-matches.db'),
@@ -187,7 +175,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   _setCombatJournalAuthorityModeForTests(null);
-  _resetProcessShadowStatsForTests();
+  _resetJournalMirrorFailuresForTests();
   store?.close();
   store = undefined;
   resetUnitRepository();
@@ -197,7 +185,7 @@ afterEach(async () => {
 
 describe('the create path seeds the match journal stream', () => {
   it('leaves the journal head equal to the store-derived head', async () => {
-    await createHost('shadow');
+    await createHost('enabled');
 
     expect(await storeDerivedHeadRevision()).toBe(OPENING_EVENT_COUNT);
     expect(head()).toMatchObject({
@@ -209,7 +197,7 @@ describe('the create path seeds the match journal stream', () => {
       `create:${MATCH_ID}:1`,
     ]);
     // A successful seed records no mirror-failure diagnostic.
-    expect(getProcessShadowMismatchCount()).toBe(0);
+    expect(getJournalMirrorFailureCount()).toBe(0);
   });
 
   it('lets the enabled consult accept the first commit with no missing prefix', async () => {
@@ -237,7 +225,7 @@ describe('the create path seeds the match journal stream', () => {
       'cmd-first:0',
     ]);
     expect(head().revision).toBe(OPENING_EVENT_COUNT + 1);
-    expect(getProcessShadowMismatchCount()).toBe(0);
+    expect(getJournalMirrorFailureCount()).toBe(0);
   });
 
   it('seeds nothing at all while the cutover mode is off', async () => {
@@ -255,7 +243,7 @@ describe('the create path seeds the match journal stream', () => {
     // appended one at a time through `appendEvent`, never through the
     // batch boundary the mirror hooks. This is the shape every match
     // already in a deployed database has.
-    _setCombatJournalAuthorityModeForTests('shadow');
+    _setCombatJournalAuthorityModeForTests('enabled');
     for (let sequence = 0; sequence < OPENING_EVENT_COUNT; sequence += 1) {
       await store!.appendEvent(MATCH_ID, {
         id: `legacy-${sequence}`,

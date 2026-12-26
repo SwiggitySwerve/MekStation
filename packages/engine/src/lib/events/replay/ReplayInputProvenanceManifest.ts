@@ -1,5 +1,5 @@
 /**
- * Deterministic replay input provenance manifest (replay-safety PR 12).
+ * Deterministic replay input provenance manifest.
  *
  * Exhaustive declaration, for EVERY canonical replay discriminant (9
  * campaign + 82 combat, keyed by runtime values with compile-time
@@ -115,8 +115,11 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
   [GameEventType.C3NetworkChosen]: NONE,
   [GameEventType.EquipmentSwitched]: NONE,
   [GameEventType.BlueShieldChecked]: NONE,
+  [GameEventType.SearchlightChecked]: NONE,
+  [GameEventType.GhostTargetRolled]: NONE,
   [GameEventType.RadicalHeatSinksChecked]: NONE,
   [GameEventType.CoolingFlawChecked]: NONE,
+  [GameEventType.AircraftCrashed]: NONE,
   [GameEventType.FacingChanged]: NONE,
 
   // Combat ranged / indirect.
@@ -132,6 +135,10 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
   }),
   [GameEventType.HexAttackDeclared]: provenance({
     catalogRules: ['weaponAttacks'],
+  }),
+  [GameEventType.ArtilleryFired]: provenance({
+    time: ['landsTurn'],
+    catalogRules: ['heat'],
   }),
   [GameEventType.HexAttackResolved]: provenance({
     randomness: ['roll', 'hit', 'damage'],
@@ -161,6 +168,10 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
     randomness: ['roll', 'awake'],
     catalogRules: ['targetNumber'],
   }),
+  [GameEventType.ConsciousnessRolled]: provenance({
+    randomness: ['roll', 'awake'],
+    catalogRules: ['targetNumber'],
+  }),
   // Union payload - see the header's union-payload notes.
   [GameEventType.UnitDestroyed]: NONE,
   [GameEventType.AmmoExplosion]: provenance({ catalogRules: ['damage'] }),
@@ -169,6 +180,8 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
     randomness: ['slotIndex'],
   }),
   [GameEventType.LocationDestroyed]: NONE,
+  // Its roll is absent when bare armor settled the breach, so not required.
+  [GameEventType.LocationBreached]: NONE,
   [GameEventType.TransferDamage]: NONE,
   [GameEventType.ComponentDestroyed]: NONE,
 
@@ -232,18 +245,30 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
     randomness: ['roll', 'modifiedRoll'],
     catalogRules: ['modifier'],
   }),
+  [GameEventType.UnitShocked]: provenance({
+    // The rest is there only for some effects.
+    randomness: ['roll'],
+  }),
   [GameEventType.RetreatTriggered]: NONE,
+  [GameEventType.ArrivalHexChosen]: NONE,
+  [GameEventType.UnitArrived]: provenance({ time: ['turn'] }),
+  [GameEventType.UnitBoarded]: provenance({ time: ['turn'] }),
+  [GameEventType.UnitGotOff]: provenance({ time: ['turn'] }),
   [GameEventType.UnitRetreated]: provenance({ time: ['turn'] }),
   [GameEventType.UnitEjected]: provenance({ time: ['turn'] }),
   [GameEventType.ObjectiveCaptured]: provenance({ time: ['turn'] }),
   [GameEventType.ObjectiveLost]: provenance({ time: ['turn'] }),
   [GameEventType.ObjectiveProgress]: provenance({ time: ['turn'] }),
+  [GameEventType.VictoryPointsScored]: provenance({ time: ['turn'] }),
+  // A claim is a choice, not a roll, rule or clock.
+  [GameEventType.VictoryProposalChanged]: NONE,
   [GameEventType.MoraleShifted]: provenance({ time: ['turn'] }),
   [GameEventType.WithdrawalDeclared]: provenance({ time: ['turn'] }),
   [GameEventType.ForcedWithdrawalTriggered]: provenance({ time: ['turn'] }),
 
   // Combat co-op unit control.
   [GameEventType.UnitControlChanged]: NONE,
+  [GameEventType.UnitRevealed]: NONE,
 
   // A game master's values are choices, not rolls, rules or clocks.
   [GameEventType.GmCorrectionApplied]: NONE,

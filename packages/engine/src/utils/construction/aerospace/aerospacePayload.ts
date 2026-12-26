@@ -54,7 +54,6 @@ import {
   getAerospaceVerifierFamily,
   resolveAerospaceChassisFamily,
 } from './sourceFamily';
-export { resolveAerospaceChassisFamily as resolveAerospacePayloadFamily } from './sourceFamily';
 
 /**
  * Pure typed aerospace/capital BLK mounted payload lookup and additive mass
@@ -244,7 +243,7 @@ export function computeAerospacePayload(
       if (mass.addedIsCase) addedIsCaseInLocation = true;
       const { kind, weight } = mass;
 
-      const eqCategory = toEquipmentCategory(entry.category, false);
+      const eqCategory = toEquipmentCategory(entry.category);
       const usesSlot =
         kind !== 'excluded' && usesAerospaceWeaponSlot(entry, family);
       const weaponSlots = !usesSlot

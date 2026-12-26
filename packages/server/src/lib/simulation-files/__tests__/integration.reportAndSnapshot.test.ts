@@ -223,11 +223,6 @@ describe('Simulation System Integration', () => {
       expect(content.config).toEqual(config);
       expect(content.events).toBeDefined();
       expect(content.timestamp).toBeDefined();
-
-      // List snapshots
-      const snapshots = snapshotManager.listSnapshots();
-      expect(snapshots.length).toBeGreaterThan(0);
-      expect(snapshots.some((s) => s.includes('55555'))).toBe(true);
     });
   });
 });

@@ -1,5 +1,5 @@
 import type { ISharedItem } from '@/services/vault/sharedItems';
-import type { PermissionLevel, ShareableContentType } from '@/types/vault';
+import type { ShareableContentType } from '@/types/vault';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 
@@ -45,21 +45,6 @@ export function getTypeDisplay(type: ShareableContentType | 'folder'): {
         label: 'Item',
         color: 'text-text-theme-secondary',
       };
-  }
-}
-
-export function getLevelVariant(
-  level: PermissionLevel,
-): 'emerald' | 'amber' | 'violet' {
-  switch (level) {
-    case 'read':
-      return 'emerald';
-    case 'write':
-      return 'amber';
-    case 'admin':
-      return 'violet';
-    default:
-      return 'emerald';
   }
 }
 

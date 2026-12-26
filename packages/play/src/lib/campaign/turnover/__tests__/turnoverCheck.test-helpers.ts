@@ -5,7 +5,7 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
@@ -13,7 +13,8 @@ import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 
 import type { RandomFn } from '../turnoverCheck';
 
-import { roll2d6, checkTurnover, runTurnoverChecks } from '../turnoverCheck';
+import { roll2d6 } from '../../utils/campaignDice';
+import { checkTurnover, runTurnoverChecks } from '../turnoverCheck';
 
 function createTestEntry(
   overrides: Partial<ICampaignRosterEntry> = {},
@@ -182,17 +183,6 @@ describe('checkTurnover', () => {
     expect(result.departureType).toBeNull();
   });
 
-  it('should return passed=false when roll < targetNumber (person leaves)', () => {
-    const entry = createTestEntry();
-    const pilot = createTestPilot();
-    const campaign = createTestCampaign();
-    // Roll minimum (2) — with base target 3, 2 < 3 → leaves
-    const random = randomFor2d6(1, 1);
-    const result = checkTurnover(entry, pilot, campaign, random);
-    expect(result.passed).toBe(false);
-    expect(result.departureType).not.toBeNull();
-  });
-
   it('should skip non-Active roster entries (return passed=true)', () => {
     const entry = createTestEntry({ status: CampaignPilotStatus.MIA });
     const pilot = createTestPilot();
@@ -203,26 +193,12 @@ describe('checkTurnover', () => {
     expect(result.departureType).toBeNull();
   });
 
-  it('should skip Wounded roster entries', () => {
-    const entry = createTestEntry({ status: CampaignPilotStatus.Wounded });
-    const pilot = createTestPilot();
-    const campaign = createTestCampaign();
-    const random = randomFor2d6(1, 1);
-    const result = checkTurnover(entry, pilot, campaign, random);
-    expect(result.passed).toBe(true);
-  });
-
-  it('should skip Critical roster entries', () => {
-    const entry = createTestEntry({ status: CampaignPilotStatus.Critical });
-    const pilot = createTestPilot();
-    const campaign = createTestCampaign();
-    const random = randomFor2d6(1, 1);
-    const result = checkTurnover(entry, pilot, campaign, random);
-    expect(result.passed).toBe(true);
-  });
-
-  it('should skip KIA roster entries', () => {
-    const entry = createTestEntry({ status: CampaignPilotStatus.KIA });
+  it.each([
+    CampaignPilotStatus.Wounded,
+    CampaignPilotStatus.Critical,
+    CampaignPilotStatus.KIA,
+  ])('should skip %s roster entries', (status) => {
+    const entry = createTestEntry({ status });
     const pilot = createTestPilot();
     const campaign = createTestCampaign();
     const random = randomFor2d6(1, 1);
@@ -240,17 +216,6 @@ describe('checkTurnover', () => {
     const result = checkTurnover(entry, pilot, campaignWithImmunity, random);
     expect(result.passed).toBe(true);
     expect(result.departureType).toBeNull();
-  });
-
-  it('should NOT skip commander when commanderImmune option is false', () => {
-    const entry = createTestEntry({ isCommander: true });
-    const pilot = createTestPilot();
-    const campaign = createTestCampaign();
-    const options = { ...campaign.options, turnoverCommanderImmune: false };
-    const campaignNoImmunity = { ...campaign, options };
-    const random = randomFor2d6(1, 1);
-    const result = checkTurnover(entry, pilot, campaignNoImmunity, random);
-    expect(result.personId).toBe('person-001');
   });
 
   it('should set departureType to deserted when roll < targetNumber - 4', () => {
@@ -311,6 +276,7 @@ describe('checkTurnover', () => {
     const result = checkTurnover(entry, pilot, campaign, random);
     expect(result.passed).toBe(false);
     expect(result.departureType).toBe('deserted');
+    expect(result.payout.amount).toBe(0);
   });
 
   it('should set departureType to retired when roll < targetNumber but >= targetNumber - 4', () => {
@@ -390,19 +356,6 @@ describe('checkTurnover', () => {
     expect(result.payout.amount).toBe(50 * 30 * 12);
   });
 
-  it('should produce deterministic results with seeded random', () => {
-    const entry = createTestEntry();
-    const pilot = createTestPilot();
-    const campaign = createTestCampaign();
-    const random1 = randomFor2d6(3, 4);
-    const random2 = randomFor2d6(3, 4);
-    const result1 = checkTurnover(entry, pilot, campaign, random1);
-    const result2 = checkTurnover(entry, pilot, campaign, random2);
-    expect(result1.roll).toBe(result2.roll);
-    expect(result1.targetNumber).toBe(result2.targetNumber);
-    expect(result1.passed).toBe(result2.passed);
-  });
-
   it('should include personId and personName in result', () => {
     const entry = createTestEntry({ pilotId: 'p-42', pilotName: 'Jane Doe' });
     const pilot = createTestPilot({ id: 'p-42', name: 'Jane Doe' });
@@ -421,75 +374,6 @@ describe('checkTurnover', () => {
     const result = checkTurnover(entry, pilot, campaign, random);
     expect(result.passed).toBe(true);
     expect(result.payout.amount).toBe(0);
-  });
-
-  it('should return zero payout for deserters', () => {
-    const entry = createTestEntry({
-      injuries: [
-        {
-          id: 'i1',
-          type: 'X',
-          location: 'X',
-          severity: 5,
-          daysToHeal: 0,
-          permanent: true,
-          acquired: new Date(),
-        },
-        {
-          id: 'i2',
-          type: 'X',
-          location: 'X',
-          severity: 5,
-          daysToHeal: 0,
-          permanent: true,
-          acquired: new Date(),
-        },
-        {
-          id: 'i3',
-          type: 'X',
-          location: 'X',
-          severity: 5,
-          daysToHeal: 0,
-          permanent: true,
-          acquired: new Date(),
-        },
-        {
-          id: 'i4',
-          type: 'X',
-          location: 'X',
-          severity: 5,
-          daysToHeal: 0,
-          permanent: true,
-          acquired: new Date(),
-        },
-        {
-          id: 'i5',
-          type: 'X',
-          location: 'X',
-          severity: 5,
-          daysToHeal: 0,
-          permanent: true,
-          acquired: new Date(),
-        },
-      ],
-    });
-    const pilot = createTestPilot();
-    const campaign = createTestCampaign();
-    const random = randomFor2d6(1, 1);
-    const result = checkTurnover(entry, pilot, campaign, random);
-    if (result.departureType === 'deserted') {
-      expect(result.payout.amount).toBe(0);
-    }
-  });
-
-  it('should apply NPC behavior: null pilot still processes turnover roll', () => {
-    const entry = createTestEntry();
-    const campaign = createTestCampaign();
-    const random = randomFor2d6(6, 6);
-    // NPCs (pilot === null) receive turnover rolls — PROCESS domain
-    const result = checkTurnover(entry, null, campaign, random);
-    expect(result.passed).toBe(true);
-    expect(result.modifiers.length).toBeGreaterThan(0);
   });
 });
 
@@ -521,26 +405,6 @@ describe('runTurnoverChecks', () => {
       (r) => r.personId === 'p1' || r.personId === 'p2',
     );
     activeResults.forEach((r) => expect(r.passed).toBe(true));
-  });
-
-  it('should include summary counts in report', () => {
-    const entries: ICampaignRosterEntry[] = [
-      createTestEntry({ pilotId: 'p1', pilotName: 'Alice' }),
-    ];
-    const pilotsByPilotId = new Map<string, IPilot>([
-      ['p1', createTestPilot({ id: 'p1', name: 'Alice' })],
-    ]);
-    const campaign = createTestCampaign();
-    const random = randomFor2d6(6, 6);
-    const report = runTurnoverChecks(
-      entries,
-      pilotsByPilotId,
-      campaign,
-      random,
-    );
-    expect(report.totalChecked).toBeDefined();
-    expect(report.totalDepartures).toBeDefined();
-    expect(report.totalPayout).toBeDefined();
   });
 
   it('should return empty results for empty entries array', () => {

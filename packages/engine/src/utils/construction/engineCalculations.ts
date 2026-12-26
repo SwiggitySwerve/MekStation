@@ -7,13 +7,10 @@
 import {
   EngineType,
   getEngineDefinition,
-  getEngineSideTorsoSlots,
   isFusionEngineType,
   type VehicleEngineType,
 } from '../../types/construction/EngineType';
-import { roundToHalfTon, ceilToHalfTon } from '../physical/weightUtils';
-
-export { getEngineSideTorsoSlots };
+import { ceilToHalfTon } from '../physical/weightUtils';
 
 /**
  * Standard engine weight table - engine weights by rating
@@ -151,24 +148,10 @@ export function validateEngineRating(rating: number): {
  * Calculate base engine weight from rating (Standard Fusion)
  *
  * @param rating - Engine rating (10-500, multiple of 5)
- * @returns Base engine weight in tons
+ * @returns Base engine weight in tons, 0 for a rating the table does not have
  */
 export function getBaseEngineWeight(rating: number): number {
-  const validation = validateEngineRating(rating);
-  if (!validation.isValid) {
-    return 0;
-  }
-
-  // Use table lookup for accuracy
-  const tableWeight = ENGINE_WEIGHT_TABLE[rating];
-  if (tableWeight !== undefined) {
-    return tableWeight;
-  }
-
-  // Fallback formula for values not in table
-  // Weight = (rating / 100)² × 5, rounded to 0.5 tons
-  const calculatedWeight = Math.pow(rating / 100, 2) * 5;
-  return roundToHalfTon(calculatedWeight);
+  return ENGINE_WEIGHT_TABLE[rating] ?? 0;
 }
 
 /**
@@ -281,22 +264,6 @@ export function getEngineCTSlots(
 }
 
 /**
- * Get total slots required for engine (CT + both side torsos)
- *
- * @param rating - Engine rating
- * @param engineType - Type of engine
- * @returns Total slot count
- */
-export function getTotalEngineSlots(
-  rating: number,
-  engineType: EngineType,
-): number {
-  const ctSlots = getEngineCTSlots(rating, engineType);
-  const sideTorsoSlots = getEngineSideTorsoSlots(engineType);
-  return ctSlots + sideTorsoSlots * 2;
-}
-
-/**
  * Calculate number of integral (free) heat sinks
  *
  * count = floor(rating / 25)
@@ -336,50 +303,4 @@ export function getWeightFreeEngineHeatSinks(
   if (engineType === EngineType.FISSION) return 5;
   if (engineType === EngineType.FUEL_CELL) return 1;
   return 0;
-}
-
-/**
- * Check if an engine rating is valid for a tonnage
- *
- * @param rating - Engine rating
- * @param tonnage - Unit tonnage
- * @returns Validation result
- */
-export function validateEngineForTonnage(
-  rating: number,
-  tonnage: number,
-): { isValid: boolean; errors: string[] } {
-  const errors: string[] = [];
-
-  const ratingValidation = validateEngineRating(rating);
-  if (!ratingValidation.isValid) {
-    errors.push(...ratingValidation.errors);
-  }
-
-  const walkMP = calculateWalkMP(rating, tonnage);
-  if (walkMP < 1) {
-    errors.push('Engine rating too low for this tonnage (walk MP < 1)');
-  }
-  if (walkMP > 20) {
-    errors.push('Engine rating too high for this tonnage (walk MP > 20)');
-  }
-
-  return { isValid: errors.length === 0, errors };
-}
-
-/**
- * Check if engine type is fusion-powered
- */
-export function isFusionEngine(engineType: EngineType): boolean {
-  const definition = getEngineDefinition(engineType);
-  return definition?.isFusion ?? false;
-}
-
-/**
- * Get all valid engine ratings
- */
-export function getAllValidEngineRatings(): number[] {
-  return Object.keys(ENGINE_WEIGHT_TABLE)
-    .map(Number)
-    .sort((a, b) => a - b);
 }

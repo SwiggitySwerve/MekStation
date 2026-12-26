@@ -1,35 +1,11 @@
-import { RangeBracket, MovementType, PSRTrigger } from '@/types/gameplay';
-import { IAttackerState, ITargetState } from '@/types/gameplay';
+import { RangeBracket, PSRTrigger } from '@/types/gameplay';
 
 import {
   UNIT_QUIRK_IDS,
-  WEAPON_QUIRK_IDS,
   calculateTargetingQuirkModifier,
   hasLowProfile,
   calculatePilotingQuirkPSRModifier,
-  getBattleFistPunchToHitModifier,
-  hasNoArms,
-  isLowArmsRestricted,
-  calculateInitiativeQuirkModifier,
-  calculateSensorGhostsModifier,
-  calculateMultiTracModifier,
-  getRuggedMaintenanceMultiplier,
-  getAntiMekActuatorTargetModifier,
-  calculateAccurateWeaponModifier,
-  calculateInaccurateWeaponModifier,
-  calculateStableWeaponModifier,
-  getWeaponCoolingHeatModifier,
-  getWeaponQuirks,
-  parseWeaponQuirksFromMTF,
-  parseWeaponQuirksFromBLK,
-  calculateAttackerQuirkModifiers,
-  getQuirkCatalogSize,
-  getQuirksForPipeline,
-  getQuirksByCategory,
-  hasQuirk,
-  QUIRK_CATALOG,
 } from '../quirkModifiers';
-import { calculateToHit } from '../toHit';
 
 // =============================================================================
 // Targeting Quirks (Task 12.3)
@@ -209,13 +185,13 @@ describe('Piloting Quirks', () => {
     );
     expect(skilledPilotMod).toBe(0);
 
-    const legDamageMod = calculatePilotingQuirkPSRModifier(
+    const kickedMod = calculatePilotingQuirkPSRModifier(
       [UNIT_QUIRK_IDS.EASY_TO_PILOT],
       false,
-      PSRTrigger.LegDamage,
+      PSRTrigger.Kicked,
       5,
     );
-    expect(legDamageMod).toBe(0);
+    expect(kickedMod).toBe(0);
 
     const missingSkillMod = calculatePilotingQuirkPSRModifier(
       [UNIT_QUIRK_IDS.EASY_TO_PILOT],
@@ -269,7 +245,3 @@ describe('Piloting Quirks', () => {
     expect(damageMod).toBe(0);
   });
 });
-
-// =============================================================================
-// Physical Quirks (Task 12.6)
-// =============================================================================

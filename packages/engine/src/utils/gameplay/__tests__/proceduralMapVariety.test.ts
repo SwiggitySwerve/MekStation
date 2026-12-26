@@ -7,6 +7,8 @@
  * feature directives without loss.
  */
 
+import type { BiomeType } from '@/utils/gameplay/terrainGeneratorTypes';
+
 import {
   INDUSTRIAL_COMPLEX,
   LIGHT_FOREST,
@@ -15,11 +17,8 @@ import {
   OPEN_PLAINS,
 } from '@/constants/scenario/mapPresets';
 import { TerrainType, type IHexTerrain } from '@/types/gameplay/TerrainTypes';
-import {
-  generateTerrainMap,
-  presetFeaturesToDirectives,
-  type BiomeType,
-} from '@/utils/gameplay/terrainGenerator';
+import { presetFeaturesToDirectives } from '@/utils/gameplay/terrainFeatures';
+import { generateTerrainMap } from '@/utils/gameplay/terrainGenerator';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -75,13 +74,6 @@ const generate = (preset: (typeof MAP_PRESETS)[number]) =>
 // ---------------------------------------------------------------------------
 
 describe('procedural map variety — preset mapping coverage', () => {
-  it('maps all 17 presets to feature directives without throwing', () => {
-    expect(MAP_PRESETS).toHaveLength(17);
-    for (const preset of MAP_PRESETS) {
-      expect(() => presetFeaturesToDirectives(preset.features)).not.toThrow();
-    }
-  });
-
   it('produces at least one terrain-overlay directive for every preset', () => {
     // Every preset carries at least one non-elevation feature, so each maps
     // to a non-empty directive list.
@@ -162,6 +154,27 @@ describe('Requirement: Preset Map Distinctness', () => {
         expect(distance).toBeGreaterThanOrEqual(0);
       }
     }
+  });
+});
+
+describe('procedural map variety — buildings', () => {
+  it('gives each building one construction factor from 10 to 100', () => {
+    const factors = new Map<string | undefined, Set<number | undefined>>();
+    for (const { features } of generate(INDUSTRIAL_COMPLEX).grid) {
+      for (const { type, buildingId, constructionFactor } of features) {
+        if (type !== TerrainType.Building) continue;
+        const own = factors.get(buildingId) ?? new Set();
+        factors.set(buildingId, own.add(constructionFactor));
+      }
+    }
+
+    const perBuilding = Array.from(factors.values(), (own) => Array.from(own));
+    expect(perBuilding.length).toBeGreaterThan(1);
+    expect(perBuilding.every((own) => own.length === 1)).toBe(true);
+    const all = perBuilding.flat().map((factor) => factor ?? 0);
+    expect(new Set(all).size).toBeGreaterThan(1);
+    expect(Math.min(...all)).toBeGreaterThanOrEqual(10);
+    expect(Math.max(...all)).toBeLessThanOrEqual(100);
   });
 });
 

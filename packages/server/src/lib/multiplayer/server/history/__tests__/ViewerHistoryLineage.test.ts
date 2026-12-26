@@ -24,10 +24,7 @@ import { _branchCreationSeamForTests } from '@/lib/events/journal/EventHistoryBr
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
-import {
-  isGmLineageTransition,
-  projectViewerHistoryLineage,
-} from '@/lib/multiplayer/server/history/ViewerHistoryLineage';
+import { projectViewerHistoryLineage } from '@/lib/multiplayer/server/history/ViewerHistoryLineage';
 import { SQLiteService } from '@/services/persistence/SQLiteService';
 
 const STREAM = { streamType: 'match', streamId: 'stream-lineage' } as const;
@@ -213,7 +210,11 @@ describe('ViewerHistoryLineage', () => {
       revision: journalHead.revision,
       generation: 2,
     });
-    expect(project('player').effectiveHead).toEqual(gm.effectiveHead);
+    // The revision counts recorded events, also those a player is not told of.
+    expect(project('player').effectiveHead).toStrictEqual({
+      branchId: journalHead.branchId,
+      generation: 2,
+    });
   });
 
   it('store answering null does not invent an effective head', () => {
@@ -280,7 +281,7 @@ describe('ViewerHistoryLineage', () => {
     const transition = player.transitions[0] as IViewerLineageTransition;
     expect(transition.fromBranchId).toBe('root');
     expect(transition.toBranchId).toBe('candidate-1');
-    expect(transition.baseRevision).toBe(BASE_REVISION);
+    expect('baseRevision' in transition).toBe(false);
     expect('reason' in transition).toBe(false);
     expect('createdBy' in transition).toBe(false);
     expect(transition.invalidatedArtifacts).toEqual([
@@ -318,8 +319,8 @@ describe('ViewerHistoryLineage', () => {
     if (
       first === undefined ||
       second === undefined ||
-      !isGmLineageTransition(first) ||
-      !isGmLineageTransition(second)
+      !('reason' in first) ||
+      !('reason' in second)
     ) {
       throw new Error('expected two GM lineage transitions');
     }

@@ -19,7 +19,6 @@ import {
   TRIPOD_CONFIGURATION,
   LAM_CONFIGURATION,
   QUADVEE_CONFIGURATION,
-  LAM_EQUIPMENT,
   LAMMode,
   configurationRegistry,
   getLocationsForConfig,
@@ -30,7 +29,6 @@ import {
   isLegLocation,
   isArmLocation,
   hasRearArmor,
-  getActuatorsForLocation,
   isBipedLocation,
   ActuatorType,
 } from '@/types/construction/MechConfigurationSystem';
@@ -59,18 +57,6 @@ describe('MechConfigurationSystem', () => {
       expect(QUAD_LOCATIONS).toContain(MechLocation.FRONT_RIGHT_LEG);
       expect(QUAD_LOCATIONS).toContain(MechLocation.REAR_LEFT_LEG);
       expect(QUAD_LOCATIONS).toContain(MechLocation.REAR_RIGHT_LEG);
-    });
-
-    it('should not include arm locations in quad mechs', () => {
-      expect(QUAD_LOCATIONS).not.toContain(MechLocation.LEFT_ARM);
-      expect(QUAD_LOCATIONS).not.toContain(MechLocation.RIGHT_ARM);
-    });
-
-    it('should not include quad legs in biped mechs', () => {
-      expect(BIPED_LOCATIONS).not.toContain(MechLocation.FRONT_LEFT_LEG);
-      expect(BIPED_LOCATIONS).not.toContain(MechLocation.FRONT_RIGHT_LEG);
-      expect(BIPED_LOCATIONS).not.toContain(MechLocation.REAR_LEFT_LEG);
-      expect(BIPED_LOCATIONS).not.toContain(MechLocation.REAR_RIGHT_LEG);
     });
 
     it('should define all 9 tripod locations including center leg', () => {
@@ -172,19 +158,6 @@ describe('MechConfigurationSystem', () => {
         );
         expect(LAM_CONFIGURATION.locations.map((l) => l.id)).toContain(
           MechLocation.LEFT_LEG,
-        );
-      });
-
-      it('should have three operating modes', () => {
-        expect(LAM_CONFIGURATION.modes).toHaveLength(3);
-        expect(LAM_CONFIGURATION.modes?.map((m) => m.mode)).toContain(
-          LAMMode.MECH,
-        );
-        expect(LAM_CONFIGURATION.modes?.map((m) => m.mode)).toContain(
-          LAMMode.AIRMECH,
-        );
-        expect(LAM_CONFIGURATION.modes?.map((m) => m.mode)).toContain(
-          LAMMode.FIGHTER,
         );
       });
 
@@ -394,22 +367,6 @@ describe('MechConfigurationSystem', () => {
     });
   });
 
-  describe('LAM Equipment Constants', () => {
-    it('should define Landing Gear equipment', () => {
-      expect(LAM_EQUIPMENT.LANDING_GEAR.id).toBe('landing-gear');
-      expect(LAM_EQUIPMENT.LANDING_GEAR.name).toBe('Landing Gear');
-      expect(LAM_EQUIPMENT.LANDING_GEAR.slots).toBe(1);
-      expect(LAM_EQUIPMENT.LANDING_GEAR.locations).toHaveLength(3);
-    });
-
-    it('should define Avionics equipment', () => {
-      expect(LAM_EQUIPMENT.AVIONICS.id).toBe('avionics');
-      expect(LAM_EQUIPMENT.AVIONICS.name).toBe('Avionics');
-      expect(LAM_EQUIPMENT.AVIONICS.slots).toBe(1);
-      expect(LAM_EQUIPMENT.AVIONICS.locations).toHaveLength(3);
-    });
-  });
-
   describe('Helper Functions', () => {
     describe('getLocationsForConfig', () => {
       it('should return biped locations for biped config', () => {
@@ -558,51 +515,48 @@ describe('MechConfigurationSystem', () => {
       });
     });
 
-    describe('getActuatorsForLocation', () => {
+    describe('location actuators', () => {
+      const actuatorsOf = (
+        config: typeof BIPED_CONFIGURATION,
+        location: MechLocation,
+      ) => config.locations.find((l) => l.id === location)?.actuators;
+
       it('should return arm actuators for biped arms', () => {
-        const actuators = getActuatorsForLocation(
+        const actuators = actuatorsOf(
+          BIPED_CONFIGURATION,
           MechLocation.LEFT_ARM,
-          MechConfiguration.BIPED,
         );
         expect(actuators).toHaveLength(4);
-        expect(actuators.map((a) => a.type)).toContain(ActuatorType.SHOULDER);
-        expect(actuators.map((a) => a.type)).toContain(ActuatorType.UPPER_ARM);
-        expect(actuators.map((a) => a.type)).toContain(ActuatorType.LOWER_ARM);
-        expect(actuators.map((a) => a.type)).toContain(ActuatorType.HAND);
+        expect(actuators?.map((a) => a.type)).toContain(ActuatorType.SHOULDER);
+        expect(actuators?.map((a) => a.type)).toContain(ActuatorType.UPPER_ARM);
+        expect(actuators?.map((a) => a.type)).toContain(ActuatorType.LOWER_ARM);
+        expect(actuators?.map((a) => a.type)).toContain(ActuatorType.HAND);
       });
 
       it('should return leg actuators for biped legs', () => {
-        const actuators = getActuatorsForLocation(
+        const actuators = actuatorsOf(
+          BIPED_CONFIGURATION,
           MechLocation.LEFT_LEG,
-          MechConfiguration.BIPED,
         );
         expect(actuators).toHaveLength(4);
-        expect(actuators.map((a) => a.type)).toContain(ActuatorType.HIP);
-        expect(actuators.map((a) => a.type)).toContain(ActuatorType.UPPER_LEG);
-        expect(actuators.map((a) => a.type)).toContain(ActuatorType.LOWER_LEG);
-        expect(actuators.map((a) => a.type)).toContain(ActuatorType.FOOT);
+        expect(actuators?.map((a) => a.type)).toContain(ActuatorType.HIP);
+        expect(actuators?.map((a) => a.type)).toContain(ActuatorType.UPPER_LEG);
+        expect(actuators?.map((a) => a.type)).toContain(ActuatorType.LOWER_LEG);
+        expect(actuators?.map((a) => a.type)).toContain(ActuatorType.FOOT);
       });
 
       it('should return leg actuators for quad legs', () => {
-        const actuators = getActuatorsForLocation(
+        const actuators = actuatorsOf(
+          QUAD_CONFIGURATION,
           MechLocation.FRONT_LEFT_LEG,
-          MechConfiguration.QUAD,
         );
         expect(actuators).toHaveLength(4);
       });
 
       it('should return empty array for torso locations', () => {
-        const actuators = getActuatorsForLocation(
+        const actuators = actuatorsOf(
+          BIPED_CONFIGURATION,
           MechLocation.CENTER_TORSO,
-          MechConfiguration.BIPED,
-        );
-        expect(actuators).toHaveLength(0);
-      });
-
-      it('should return empty array for invalid location/config', () => {
-        const actuators = getActuatorsForLocation(
-          MechLocation.LEFT_ARM,
-          MechConfiguration.QUAD,
         );
         expect(actuators).toHaveLength(0);
       });

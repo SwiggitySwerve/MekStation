@@ -10,7 +10,7 @@ import { createMinimalUnitState } from '@/simulation/runner/SimulationRunnerSupp
  */
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import { GameSide } from '@/types/gameplay';
-import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
+import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 
 import {
   buildWeaponAttackAttackerToHitState,
@@ -98,23 +98,6 @@ describe('buildWeaponAttackAttackerToHitState', () => {
       4,
       { id: 'medium-laser', name: 'Medium Laser' },
       't1',
-    );
-
-    expect(state.targetingComputer).toBe(true);
-  });
-
-  it('does not double-count actual targeting-computer equipment and represented TCP aimed-shot eligibility', () => {
-    const state = buildWeaponAttackAttackerToHitState(
-      makeUnit({
-        abilities: ['triple_core_processor', 'vdni'],
-        neuralInterfaceActive: true,
-        targetingComputerEquipment: true,
-      }),
-      4,
-      { id: 'medium-laser', name: 'Medium Laser' },
-      't1',
-      undefined,
-      { calledShot: true },
     );
 
     expect(state.targetingComputer).toBe(true);

@@ -117,6 +117,9 @@ describe('outcomes across failed campaign commits', () => {
     store.getState().setCachedCampaignKey({ instanceId: HOST, revision: 3 });
     bind();
     await persistence().loadCampaign(campaign.id);
+    // A co-op day knows its own save by the time it was made, so the clock
+    // must not still show the time of the record above.
+    jest.setSystemTime(Date.now() + 1000);
   }
 
   function pendingIds(): string[] {
@@ -137,19 +140,23 @@ describe('outcomes across failed campaign commits', () => {
     ).toEqual(ids);
     expect(store.getState().processedBattleIds).toEqual(['previously-applied']);
     const cache = JSON.parse(
-      localStorage.getItem(`campaign-${remote.campaignId}`) ?? '{}',
+      localStorage.getItem('campaign-store') ?? '{}',
     ) as {
       state?: {
-        pendingBattleOutcomes?: ICombatOutcome[];
-        processedBattleIds?: string[];
+        campaign?: {
+          pendingBattleOutcomes?: ICombatOutcome[];
+          processedBattleIds?: string[];
+        };
       };
     };
     expect(
-      cache.state?.pendingBattleOutcomes
+      cache.state?.campaign?.pendingBattleOutcomes
         ?.map((battle) => battle.matchId)
         .sort(),
     ).toEqual(ids);
-    expect(cache.state?.processedBattleIds).toEqual(['previously-applied']);
+    expect(cache.state?.campaign?.processedBattleIds).toEqual([
+      'previously-applied',
+    ]);
   }
 
   function expectAppliedOnce(battles: readonly ICombatOutcome[]): void {

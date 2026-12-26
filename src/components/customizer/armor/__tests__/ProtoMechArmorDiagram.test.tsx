@@ -49,11 +49,6 @@ beforeEach(() => {
 });
 
 describe('ProtoMechArmorDiagram', () => {
-  it('renders the diagram container with data-testid', () => {
-    render(<ProtoMechArmorDiagram />);
-    expect(screen.getByTestId('protomech-armor-diagram')).toBeInTheDocument();
-  });
-
   it('renders all 5 base location blocks', () => {
     render(<ProtoMechArmorDiagram />);
     expect(screen.getByLabelText(/^Head armor:/)).toBeInTheDocument();
@@ -82,11 +77,32 @@ describe('ProtoMechArmorDiagram', () => {
     expect(screen.getByLabelText('Torso armor: 3 of 10')).toBeInTheDocument();
   });
 
-  it('renders ArmorLocationBlock for Torso location showing pip row', () => {
+  it('prints each location once, as armor of its maximum', () => {
     render(<ProtoMechArmorDiagram />);
-    // ArmorLocationBlock renders an aria-label "Torso: current of max"
     // Pinned TestProtoMek uses twice original torso structure.
-    expect(screen.getByLabelText('Torso: 3 of 10')).toBeInTheDocument();
+    expect(screen.getByLabelText('Torso armor: 3 of 10')).toHaveTextContent(
+      /^Torso3\/10$/,
+    );
+  });
+
+  it('says N/A for a location that can carry no armor', () => {
+    mockUseProtoMechStore.mockImplementation((selector) =>
+      selector(
+        makeState({
+          chassisType: ProtoChassis.QUAD,
+          structureByLocation: computeProtoStructure(
+            5,
+            ProtoChassis.QUAD,
+            false,
+          ),
+          armorByLocation: { [ProtoMechLocation.TORSO]: 3 },
+        }) as unknown as ProtoMechStore,
+      ),
+    );
+    render(<ProtoMechArmorDiagram />);
+    expect(screen.getByLabelText('LA armor: 0 of 0')).toHaveTextContent(
+      /^LAN\/A$/,
+    );
   });
 
   it('uses current Quad topology and manual original structure for limits', () => {

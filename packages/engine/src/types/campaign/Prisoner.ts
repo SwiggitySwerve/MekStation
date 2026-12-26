@@ -28,10 +28,13 @@ export interface IPrisoner {
   /** The contract's end has been dealt with, so it offers no second ransom. */
   readonly contractEnded?: boolean;
   /**
-   * Wounds they had when taken. They heal with time from `capturedOn`; a
-   * prisoner still wounded takes two places of the holding capacity.
+   * Wounds they had when taken, or had left on `treatedOn`. They heal with time
+   * from that day; a prisoner still wounded takes two places of the holding
+   * capacity.
    */
   readonly wounds?: number;
+  /** The day a doctor last healed one of their wounds (ISO date). */
+  readonly treatedOn?: string;
 }
 
 /**
@@ -104,4 +107,62 @@ export interface IPrisonerCustody {
   readonly fallen?: readonly IFallenCaptive[];
   /** The last Monday whose capacity recovery or check was done (ISO date). */
   readonly mondayOn?: string;
+}
+
+/** How many prisoners the company can guard, and what makes it up. */
+export interface IPrisonerCapacityBreakdown {
+  readonly base: number;
+  readonly soldiers: number;
+  readonly battleArmour: number;
+  /** Added by the units of security forces, to the sum of the above. */
+  readonly securityPercent: number;
+  /** Temporary capacity, applied to the result. */
+  readonly percent: number;
+  /** Rented guards, whom the percentages do not touch. */
+  readonly rented: number;
+  readonly total: number;
+}
+
+/** The company's own people in enemy hands, as a screen shows them. */
+export interface ICapturedPeopleView {
+  readonly people: readonly (Omit<ICapturedPerson, 'contractId'> & {
+    readonly name: string;
+    /** Among those the open offer is for. */
+    readonly asked: boolean;
+    /** What they cost now; absent while their contract runs. */
+    readonly buyBackPrice?: number;
+  })[];
+  readonly offer?: ICapturedRansomOffer;
+}
+
+/** A prisoner of war or bondsman, as a screen shows them. */
+export interface IPrisonerView extends Pick<
+  IPrisoner,
+  | 'id'
+  | 'name'
+  | 'faction'
+  | 'gunnery'
+  | 'piloting'
+  | 'capturedOn'
+  | 'willingToDefect'
+  | 'bondsmanFrom'
+> {
+  /** Wounds not yet healed. */
+  readonly woundsLeft: number;
+  /** Their waiting weeks are over. */
+  readonly bondsman: boolean;
+  /** Among those the open offer is for. */
+  readonly asked: boolean;
+}
+
+/** The company's prisoners, as a screen shows them. */
+export interface IPrisonersView {
+  readonly prisoners: readonly IPrisonerView[];
+  readonly offer?: IPrisonerRansomOffer;
+  /** Those under guard; bondsmen are not. */
+  readonly guarded: number;
+  /** The places they take. */
+  readonly places: number;
+  /** Absent when the campaign has no prisoner events. */
+  readonly capacity?: IPrisonerCapacityBreakdown;
 }

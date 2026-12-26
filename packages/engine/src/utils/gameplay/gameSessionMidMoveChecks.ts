@@ -25,24 +25,32 @@ import type {
   IPlannedMovementTerrainEffect,
   TerrainBearingMovementStep,
 } from './movement/terrainPsrTriggers';
-import type { IPlannedMovementCheck } from './movement/vehicleControlChecks';
+import type {
+  IPlannedMovementCheck,
+  IVehicleControlCheck,
+} from './movement/vehicleControlChecks';
+import type { IMovePricing } from './movement/walkedMp';
 
-import { fallOnUnitEvents } from './fallOnUnit';
+import { skillsInBattle } from './crewSeats';
 import { createPSRTriggeredEvent } from './gameEvents';
-import { createMovementInterruptedEvent } from './gameEvents/movementInterrupted';
+import { stayingBack } from './gameSessionBackingCheck';
+import { breakThroughWall } from './gameSessionBuildingEntry';
 import { appendEvent } from './gameSessionEvents';
+import { strainIce } from './gameSessionIceStep';
 import { slidingAfter } from './gameSessionMekSkid';
+import {
+  type IMovesMines,
+  lastMinedStep,
+  minesOnTheWay,
+} from './gameSessionMoveMines';
+import { stopWhereMet, walkedTo } from './gameSessionMoveStop';
 import { resolvePSRNow } from './gameSessionPSRResolution';
+import { landOnWeakRoof } from './gameSessionRoofLanding';
 import { resolveVehicleControl } from './gameSessionVehicleSlide';
 import { coordToKey } from './hexMath';
-import { hexesMovedSinceGearChange } from './movement/mixedMove';
-import { type IMovePricing, mpSpentBy } from './movement/walkedMp';
-import {
-  appendDisplacedAftermath,
-  appendLandingLosses,
-  planLanding,
-  type ILandingPlan,
-} from './movementLanding';
+import { minesMetOnTheWay } from './minefields/mineState';
+import { countedWhenSkidding } from './movement/kindReached';
+import { hexOfStep } from './movement/movementCheckForecast';
 
 /** The declared move being walked. */
 export interface IMidMove {
@@ -55,6 +63,8 @@ export interface IMidMove {
   readonly pricing: IMovePricing;
   /** Dice of the piloting check itself; `d6Roller` when left out. */
   readonly checkRoller?: D6Roller;
+  /** Rolls the extreme gravity check the whole move would owe. */
+  readonly gravity?: (session: IGameSession) => IGameSession;
 }
 
 /** One check as the unit reaches the step that raises it. */
@@ -68,6 +78,24 @@ export interface IMidMoveCheck {
 export interface IMidMoveCheckResult {
   readonly session: IGameSession;
   readonly ended?: IMovementInterruptedPayload;
+}
+
+/** How far a vehicle came, and what its move counts as if it slides now. */
+function walkedUntilSlide(
+  move: IMidMove,
+  { kind, step }: IVehicleControlCheck,
+): ReturnType<typeof walkedTo> {
+  const walked = walkedTo(move, step);
+  return kind === 'skid'
+    ? {
+        ...walked,
+        counted: countedWhenSkidding(
+          move.declared,
+          walked.hexesMoved,
+          move.pricing,
+        ),
+      }
+    : walked;
 }
 
 export type MidMoveCheckHandler = (
@@ -91,8 +119,7 @@ export function movementCheckEvent(
     reason: psr.reason,
     additionalModifier: psr.additionalModifier,
     triggerSource: psr.triggerSource,
-    basePilotingSkill: session.units.find((unit) => unit.id === unitId)
-      ?.piloting,
+    basePilotingSkill: skillsInBattle(session, unitId).piloting,
     reasonCode: psr.reasonCode,
     fallDrop: psr.fallDrop,
     // Only the water depth is read again, by Frogman.
@@ -106,8 +133,8 @@ export function movementCheckEvent(
 
 /**
  * Where a unit that fails here ends up: the lower of the two hexes, the
- * entered one when level (TWGameManager.java:9554-9570). A bog-down and a
- * collapsing building leave it in the entered hex.
+ * entered one when level (TWGameManager.java:9554-9570). A bog-down leaves it in
+ * the entered hex.
  */
 function fallHex(
   grid: IHexGrid,
@@ -115,64 +142,28 @@ function fallHex(
   psr: IPendingPSR,
 ): IHexCoordinate | undefined {
   if (step.kind === 'turn') return step.at;
-  if (
-    psr.reasonCode === PSRTrigger.SwampBogDown ||
-    psr.reasonCode === PSRTrigger.BuildingCollapse
-  )
-    return step.to;
+  if (psr.reasonCode === PSRTrigger.SwampBogDown) return step.to;
   const from = step.from && grid.hexes.get(coordToKey(step.from));
   const to = step.to && grid.hexes.get(coordToKey(step.to));
   return from && to && from.elevation < to.elevation ? step.from : step.to;
-}
-
-/**
- * The hexes entered, those that count as moved, the MP spent and the facing
- * held when the unit reaches `step`.
- */
-export function walkedTo(
-  move: IMidMove,
-  step: TerrainBearingMovementStep,
-): {
-  readonly path: readonly IHexCoordinate[];
-  readonly hexesMoved: number;
-  readonly mpSpent: number;
-  readonly facing: Facing;
-} {
-  const path: IHexCoordinate[] = [move.declared.from];
-  let facing = move.fromFacing;
-  for (const taken of move.steps) {
-    if (taken.index > step.index) break;
-    if (taken.kind === 'turn') facing = taken.toFacing;
-    if (taken.kind === 'forward' || taken.kind === 'lateral')
-      path.push(taken.to);
-  }
-  const walked = hexesMovedSinceGearChange(path, move.declared.backwardHexes);
-  // An order given after a fall also counts the hexes of the earlier ones.
-  const hexesMoved = move.declared.afterFall
-    ? walked +
-      (move.declared.hexesMoved ?? 0) -
-      hexesMovedSinceGearChange(
-        move.declared.path ?? [],
-        move.declared.backwardHexes,
-      )
-    : walked;
-  const mpSpent = mpSpentBy(
-    move.declared,
-    move.steps,
-    step.index,
-    move.grid,
-    move.pricing,
-  );
-  return { path, hexesMoved, mpSpent, facing };
 }
 
 /** Roll now; a failure stops the move and the unit falls or bogs down. */
 const rollWhereMet: MidMoveCheckHandler = (session, { psr, step, move }) => {
   const { declared, grid, d6Roller } = move;
   const { unitId } = declared;
-  let ended: IMovementInterruptedPayload | undefined;
-  let landing: ILandingPlan | undefined;
-  let rolled = resolvePSRNow(
+  const at = fallHex(grid, step, psr) ?? declared.to;
+  const bogged = psr.reasonCode === PSRTrigger.SwampBogDown;
+  const stop = stopWhereMet(move, step, {
+    cause: bogged ? 'bog-down' : 'fall',
+    from:
+      step.from && coordToKey(step.from) !== coordToKey(at)
+        ? step.from
+        : (step.to ?? at),
+    at,
+    height: bogged ? 0 : (psr.fallDrop?.height ?? 0),
+  });
+  const rolled = resolvePSRNow(
     appendEvent(
       session,
       movementCheckEvent(session, session.events.length, unitId, psr),
@@ -181,72 +172,15 @@ const rollWhereMet: MidMoveCheckHandler = (session, { psr, step, move }) => {
       unitId,
       d6Roller: move.checkRoller ?? d6Roller,
       grid,
-      beforeFailure: (failed) => {
-        const { path, hexesMoved, mpSpent, facing } = walkedTo(move, step);
-        const lands = fallHex(grid, step, psr) ?? declared.to;
-        const bogged = psr.reasonCode === PSRTrigger.SwampBogDown;
-        const otherHex =
-          step.from && coordToKey(step.from) !== coordToKey(lands)
-            ? step.from
-            : (step.to ?? lands);
-        landing = planLanding(failed, {
-          unitId,
-          from: otherHex,
-          at: lands,
-          height: bogged ? 0 : (psr.fallDrop?.height ?? 0),
-          grid,
-          d6Roller,
-        });
-        const { at, displaced, fallOnUnit } = landing;
-        ended = {
-          unitId,
-          cause: bogged ? 'bog-down' : 'fall',
-          at,
-          facing,
-          hexesMoved,
-          mpSpent,
-          path,
-          ...(displaced.length > 0 ? { displaced } : {}),
-          ...(fallOnUnit ? { fallOnUnit } : {}),
-        };
-        // A bog-down in the declared last hex and facing cuts nothing off.
-        const complete =
-          bogged &&
-          facing === declared.facing &&
-          coordToKey(at) === coordToKey(declared.to);
-        const stopped = complete
-          ? failed
-          : appendEvent(
-              failed,
-              createMovementInterruptedEvent({
-                gameId: failed.id,
-                sequence: failed.events.length,
-                turn: failed.currentState.turn,
-                payload: ended,
-              }),
-            );
-        const lost = appendLandingLosses(stopped, landing);
-        return fallOnUnit?.hit
-          ? fallOnUnitEvents(lost, fallOnUnit, { d6Roller, grid }).reduce(
-              appendEvent,
-              lost,
-            )
-          : lost;
-      },
-      fallOverride: () => landing?.fall,
+      hex: hexOfStep(step),
+      beforeFailure: stop.beforeFailure,
+      fallOverride: stop.fallOverride,
     },
   );
-  if (landing) {
-    rolled = appendDisplacedAftermath(rolled, {
-      moverId: unitId,
-      displaced: landing.displaced,
-      aside: landing.aside,
-      grid,
-      d6Roller,
-    });
-  }
-  return { session: rolled, ended };
+  return { session: stop.settled(rolled), ended: stop.ended() };
 };
+
+const enterBuilding = breakThroughWall(walkedTo);
 
 /**
  * The handler of each kind of check that is rolled on the way. A check with no
@@ -257,37 +191,112 @@ export const MID_MOVE_CHECK_HANDLERS: Partial<
 > = {
   [PSRTrigger.EnteringWater]: rollWhereMet,
   [PSRTrigger.EnteringRubble]: rollWhereMet,
-  [PSRTrigger.BackwardLevelChange]: rollWhereMet,
+  [PSRTrigger.BackwardLevelChange]: stayingBack(rollWhereMet, walkedTo),
   [PSRTrigger.MovingOnIce]: rollWhereMet,
   [PSRTrigger.SwampBogDown]: rollWhereMet,
-  [PSRTrigger.BuildingCollapse]: rollWhereMet,
+  [PSRTrigger.EnteringBuilding]: enterBuilding,
   [PSRTrigger.Skidding]: slidingAfter(rollWhereMet),
 };
 
+interface IWalkedChecks extends IMidMoveCheckResult {
+  readonly queued: readonly IPlannedMovementTerrainEffect[];
+}
+
+/** The move got as far as the mines of its last step before it ended, if it did. */
+interface IWalkedToEnd extends IWalkedChecks {
+  readonly reachedEnd: boolean;
+}
+
 /**
- * Walk the terrain checks in step order. Returns the checks still to be queued
- * and, when one ended the move, how it ended.
+ * Walk the terrain checks and the mines in step order. Returns the checks still
+ * to be queued and, when one ended the move, how it ended.
+ *
+ * The gravity check is owed once the unit is in its last hex, whatever befalls
+ * it there after that (MegaMek 48fcb2f64 MovePathHandler.java:4022). A blast in
+ * that hex rolls it at once, before what the blast itself owes
+ * (TWGameManager.java:18246-18258); otherwise it is rolled when the move is over.
  */
 export function walkMovementChecks(
   session: IGameSession,
   move: IMidMove,
   terrainChecks: readonly IPlannedMovementCheck[],
-): IMidMoveCheckResult & {
-  readonly queued: readonly IPlannedMovementTerrainEffect[];
-} {
+): IWalkedChecks {
+  let owed = move.gravity;
+  const gravity = (current: IGameSession): IGameSession => {
+    const roll = owed;
+    owed = undefined;
+    return roll?.(current) ?? current;
+  };
+  const mines = minesMetOnTheWay(session.currentState, move.declared)
+    ? minesOnTheWay({ ...move, gravity })
+    : undefined;
+  const walked = walkChecks(session, move, terrainChecks, mines);
+  const { reachedEnd, queued } = walked;
+  const through = mines?.finish(walked) ?? walked;
+  const owes = reachedEnd && (walked.ended || !through.ended);
+  return {
+    session: owes ? gravity(through.session) : through.session,
+    ended: through.ended,
+    queued,
+  };
+}
+
+function walkChecks(
+  session: IGameSession,
+  move: IMidMove,
+  terrainChecks: readonly IPlannedMovementCheck[],
+  mines?: IMovesMines,
+): IWalkedToEnd {
   const jumped = move.declared.movementType === MovementType.Jump;
   const queued: IPlannedMovementTerrainEffect[] = [];
+  const lastIndex = move.steps.at(-1)?.index ?? 0;
   let current = session;
   for (const planned of terrainChecks) {
     const { effect, step, control } = planned;
+    const reachedEnd = lastMinedStep(planned) >= lastIndex;
+    if (mines) {
+      const blast = mines.enterUpTo(current, lastMinedStep(planned));
+      current = blast.session;
+      const mover = current.currentState.units[move.declared.unitId];
+      if (blast.ended || mover?.destroyed)
+        return {
+          session: current,
+          ended: blast.ended,
+          queued,
+          reachedEnd: false,
+        };
+    }
     if (control && !jumped) {
       const slid = resolveVehicleControl(current, {
         control,
         move,
-        walked: walkedTo(move, control.step),
+        walked: walkedUntilSlide(move, control),
       });
       current = slid.session;
-      if (slid.ended) return { session: current, ended: slid.ended, queued };
+      if (slid.ended)
+        return { session: current, ended: slid.ended, queued, reachedEnd };
+      continue;
+    }
+    if (effect.kind === 'ice') {
+      const { landing } = effect;
+      const trod = strainIce(current, { step, move, landing });
+      current = trod.session;
+      if (trod.ended)
+        return { session: current, ended: trod.ended, queued, reachedEnd };
+      continue;
+    }
+    if (effect.kind === 'roof') {
+      const landed = landOnWeakRoof(current, { step, move });
+      current = landed.session;
+      if (landed.ended)
+        return { session: current, ended: landed.ended, queued, reachedEnd };
+      continue;
+    }
+    if (effect.kind === 'wall') {
+      const entered = enterBuilding(current, { step, move });
+      current = entered.session;
+      if (entered.ended)
+        return { session: current, ended: entered.ended, queued, reachedEnd };
       continue;
     }
     const handler =
@@ -300,7 +309,8 @@ export function walkMovementChecks(
     }
     const result = handler(current, { psr: effect.psr, step, move });
     current = result.session;
-    if (result.ended) return { session: current, ended: result.ended, queued };
+    if (result.ended)
+      return { session: current, ended: result.ended, queued, reachedEnd };
   }
-  return { session: current, queued };
+  return { session: current, queued, reachedEnd: true };
 }

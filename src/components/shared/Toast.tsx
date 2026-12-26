@@ -55,8 +55,6 @@ interface ToastContextValue {
   showToast: (config: Omit<ToastConfig, 'id'>) => string;
   /** Dismiss a specific toast */
   dismissToast: (id: string) => void;
-  /** Dismiss all toasts */
-  dismissAll: () => void;
 }
 
 // =============================================================================
@@ -136,7 +134,7 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 /**
  * Hook to access toast functionality
  *
- * @returns Toast context with showToast, dismissToast, dismissAll functions
+ * @returns Toast context with showToast and dismissToast functions
  * @throws Error if used outside of ToastProvider
  *
  * @example
@@ -257,9 +255,11 @@ function ToastContainer({
     return null;
   }
 
+  // Over a battle the messages start below the map buttons and notices, and in
+  // a lobby below the notice of a lost connection with its button.
   return (
     <div
-      className="pointer-events-none fixed top-[calc(4.25rem+env(safe-area-inset-top,0px))] right-3 left-3 z-50 flex flex-col gap-2 sm:top-[calc(4.75rem+env(safe-area-inset-top,0px))] sm:left-auto sm:w-96"
+      className="pointer-events-none fixed top-[calc(4.25rem+env(safe-area-inset-top,0px))] right-3 left-3 z-50 flex flex-col gap-2 sm:top-[calc(4.75rem+env(safe-area-inset-top,0px))] sm:left-auto sm:w-96 [body:has(#connection-lost)_&]:top-[calc(9rem+env(safe-area-inset-top,0px))] [body:has([data-battle-root])_&]:top-[calc(12.25rem+env(safe-area-inset-top,0px))]"
       role="region"
       aria-label="Notifications"
       data-testid="toast-container"
@@ -318,21 +318,16 @@ export function ToastProvider({
     );
   }, []);
 
-  const dismissAll = useCallback(() => {
-    setToasts([]);
-  }, []);
-
   const contextValue: ToastContextValue = useMemo(
     () => ({
       showToast,
       dismissToast,
-      dismissAll,
     }),
-    [dismissAll, dismissToast, showToast],
+    [dismissToast, showToast],
   );
 
   useEffect(() => {
-    setToastRef(contextValue);
+    toastRef = contextValue;
     return () => {
       if (toastRef === contextValue) {
         toastRef = null;
@@ -359,16 +354,8 @@ export function ToastProvider({
 let toastRef: ToastContextValue | null = null;
 
 /**
- * Set the toast reference for standalone usage
- * Call this from within a component that has access to the toast context
- */
-export function setToastRef(ref: ToastContextValue): void {
-  toastRef = ref;
-}
-
-/**
  * Show a toast from outside React components
- * Requires setToastRef to have been called
+ * Requires a mounted ToastProvider
  */
 export function toast(config: Omit<ToastConfig, 'id'>): void {
   if (toastRef) {
@@ -379,19 +366,3 @@ export function toast(config: Omit<ToastConfig, 'id'>): void {
     );
   }
 }
-
-/**
- * Convenience helpers for common toast types
- */
-export const toastHelpers = {
-  success: (message: string, duration?: number): void =>
-    toast({ message, variant: 'success', duration }),
-  error: (message: string, duration?: number): void =>
-    toast({ message, variant: 'error', duration }),
-  warning: (message: string, duration?: number): void =>
-    toast({ message, variant: 'warning', duration }),
-  info: (message: string, duration?: number): void =>
-    toast({ message, variant: 'info', duration }),
-};
-
-export default Toast;

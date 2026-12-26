@@ -2,11 +2,12 @@
  * One viewer for the interactive map, movement preview and hex selection.
  * Keeps the authoritative session intact when a contact is outside sight.
  */
+import type { IUnitTokenInfo } from '@/lib/battle-session/unitStateToToken';
+
 import { GameSide, type IGameSession, type IHexGrid } from '@/types/gameplay';
 
 import {
   buildSessionVisibilityState,
-  buildVisibilityState,
   canPlayerSeeUnit,
   getOwnerIdForSide,
   type VisibilitySessionSource,
@@ -34,50 +35,26 @@ export interface ITokenVisibility {
 
 export function buildUnitInfoLookup(
   units: IGameSession['units'],
-): Record<string, { name: string; side: GameSide }> {
-  const lookup: Record<string, { name: string; side: GameSide }> = {};
+): Record<string, IUnitTokenInfo> {
+  const lookup: Record<string, IUnitTokenInfo> = {};
   for (const unit of units) {
-    lookup[unit.id] = { name: unit.name, side: unit.side };
+    lookup[unit.id] = {
+      name: unit.name,
+      ...(unit.designName ? { designName: unit.designName } : {}),
+      side: unit.side,
+    };
   }
   return lookup;
-}
-
-function isVisibilitySessionSource(
-  value: IGameSession['currentState'] | VisibilitySessionSource,
-): value is VisibilitySessionSource {
-  return 'currentState' in value && 'config' in value;
 }
 
 export function buildGameplayVisibilityState(
   session: VisibilitySessionSource,
   combatGrid: IHexGrid | null,
-): GameplayVisibilityState;
-export function buildGameplayVisibilityState(
-  currentState: IGameSession['currentState'],
-  sideOwners: IGameSession['sideOwners'] | null | undefined,
-  combatGrid: IHexGrid | null,
-  optionalRules?: readonly string[],
-): GameplayVisibilityState;
-export function buildGameplayVisibilityState(
-  sessionOrState: IGameSession['currentState'] | VisibilitySessionSource,
-  sideOwnersOrGrid: IGameSession['sideOwners'] | IHexGrid | null | undefined,
-  combatGrid?: IHexGrid | null,
-  optionalRules?: readonly string[],
 ): GameplayVisibilityState {
-  if (isVisibilitySessionSource(sessionOrState)) {
-    return buildSessionVisibilityState(
-      sessionOrState,
-      (sideOwnersOrGrid as IHexGrid | null | undefined) ?? null,
-    ) as GameplayVisibilityState;
-  }
-
-  return buildVisibilityState(sessionOrState, {
-    sideOwners:
-      (sideOwnersOrGrid as IGameSession['sideOwners'] | null | undefined) ??
-      null,
-    ...(combatGrid ? { grid: combatGrid } : {}),
-    ...(optionalRules !== undefined ? { optionalRules } : {}),
-  }) as GameplayVisibilityState;
+  return buildSessionVisibilityState(
+    session,
+    combatGrid,
+  ) as GameplayVisibilityState;
 }
 
 export function resolveLocalFogPlayerId(
@@ -132,12 +109,22 @@ export function deriveTokenVisibility(
   state: IGameSession['currentState']['units'][string],
 ): ITokenVisibility {
   const isFogActive = params.config.fogOfWar === true;
+  // The server already decided for a battle that arrives as a view. A watcher
+  // owns nothing: every unit it knows is a contact.
+  const contacts = params.visibilityState.fogView?.contacts;
   // A unit the roster does not list has no known owner: under fog it is a
   // hidden enemy, never the viewer's own or a visible contact.
-  const isOwnedSide = unitInfo?.side === params.playerSide;
+  const isOwnedSide =
+    unitInfo?.side === params.playerSide && !contacts?.[unitId];
   const isVisibleEnemy =
     unitInfo !== undefined &&
-    canPlayerSeeUnit(params.localFogPlayerId, unitId, params.visibilityState);
+    (contacts
+      ? contacts[unitId]?.seen === true
+      : canPlayerSeeUnit(
+          params.localFogPlayerId,
+          unitId,
+          params.visibilityState,
+        ));
   const isHidden = isFogActive && !isOwnedSide && !isVisibleEnemy;
   return {
     isHidden,

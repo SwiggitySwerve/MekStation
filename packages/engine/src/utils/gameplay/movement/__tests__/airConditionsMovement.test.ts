@@ -6,7 +6,6 @@ import type { IMovementCapability, IUnitGameState } from '@/types/gameplay';
 
 import { MovementType } from '@/types/gameplay';
 
-import { assertPlatoonCanFight } from '../../../../types/unit/CombatUnitFamily';
 import { createEnvironmentalConditions } from '../../environmentalModifiers';
 import { withBattleConditions } from '../../pilotingSkillRolls/weatherModifiers';
 import { getMaxMP } from '../movementCapability';
@@ -63,10 +62,77 @@ describe('air pressure and temperature on MP', () => {
     expect(mp(mek, walker, { atmosphere: 'thin' }, MovementType.Jump)).toBe(6);
   });
 
-  it('refuses an infantry platoon only in extreme temperatures', () => {
-    expect(() => assertPlatoonCanFight('Rifles', 'normal')).not.toThrow();
-    expect(() => assertPlatoonCanFight('Rifles', 'extreme_cold')).toThrow(
-      /cannot fight in extreme heat or cold/,
+  /** A platoon or squad on foot, as the battle holds it. */
+  function troops(
+    kind: 'platoon' | 'squad',
+    state: object = {},
+    pilot: Partial<IUnitGameState> = {},
+  ): IUnitGameState {
+    return {
+      id: 't',
+      combatState: { kind, state },
+      ...pilot,
+    } as unknown as IUnitGameState;
+  }
+  const onFoot: IMovementCapability = {
+    walkMP: 3,
+    runMP: 3,
+    jumpMP: 3,
+    movementMode: 'walk',
+    movementTerrainProfile: 'infantry',
+  };
+  const { Jump } = MovementType;
+
+  it('slows platoons in a gale and grounds their jump in a strong one', () => {
+    const platoon = troops('platoon');
+    expect(mp(platoon, onFoot, {})).toBe(3);
+    expect(mp(platoon, onFoot, { wind: 'moderate' })).toBe(2);
+    expect(mp(platoon, onFoot, { wind: 'moderate' }, Jump)).toBe(2);
+    expect(mp(platoon, onFoot, { wind: 'strong' })).toBe(1);
+    expect(mp(platoon, onFoot, { wind: 'strong' }, Jump)).toBe(0);
+    // Gravity counts before the wind for a jump: 3 / 0.5 - 1.
+    expect(mp(platoon, onFoot, { wind: 'moderate', gravity: 0.5 }, Jump)).toBe(
+      5,
     );
+  });
+
+  it('leaves a slow platoon its one hex and a flying one nothing', () => {
+    const platoon = troops('platoon');
+    const slow = { ...onFoot, walkMP: 1, runMP: 1 };
+    const flying = { ...onFoot, movementMode: 'vtol' as const };
+    expect(mp(platoon, slow, { wind: 'strong' })).toBe(1);
+    expect(mp(platoon, flying, { wind: 'moderate' })).toBe(2);
+    expect(mp(platoon, flying, { wind: 'strong' })).toBe(0);
+  });
+
+  it('takes 1 walking MP from battle armor in a strong gale only', () => {
+    const squad = troops('squad');
+    expect(mp(squad, onFoot, { wind: 'moderate' })).toBe(3);
+    expect(mp(squad, onFoot, { wind: 'strong' })).toBe(2);
+    expect(mp(squad, onFoot, { wind: 'strong' }, Jump)).toBe(3);
+    expect(mp(vehicle, hover, { wind: 'strong' })).toBe(8);
+    expect(mp(mek, walker, { wind: 'strong' })).toBe(5);
+  });
+
+  it('gives an Environmental Specialist (Wind) 1 back in clear weather', () => {
+    const pilot = {
+      abilities: ['env_specialist'],
+      designatedEnvironment: 'wind',
+    };
+    const platoon = troops('platoon', {}, pilot);
+    expect(mp(platoon, onFoot, { wind: 'moderate' })).toBe(3);
+    expect(mp(platoon, onFoot, { wind: 'moderate' }, Jump)).toBe(3);
+    expect(mp(platoon, onFoot, { wind: 'strong' })).toBe(2);
+    expect(mp(platoon, onFoot, { wind: 'strong' }, Jump)).toBe(0);
+    expect(mp(troops('squad', {}, pilot), onFoot, { wind: 'strong' })).toBe(3);
+    expect(
+      mp(platoon, onFoot, { wind: 'strong', precipitation: 'heavy_rain' }),
+    ).toBe(1);
+  });
+
+  it('slows a platoon in extreme temperatures unless it is trained for them', () => {
+    const cold = { temperature: 'extreme_cold' } as const;
+    expect(mp(troops('platoon'), onFoot, cold)).toBe(1);
+    expect(mp(troops('platoon', { xct: true }), onFoot, cold)).toBe(3);
   });
 });

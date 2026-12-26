@@ -1,11 +1,8 @@
 /**
  * Campaign Daily RNG — seeded random streams for day processors
  *
- * Per audit finding D-10 (2026-06-09 audit, remediation W3.4): daily
- * outcome rolls (healing checks, turnover, markets, scenario generation,
- * random events, acquisition) previously drew from raw `Math.random`,
- * making campaign days unreplayable. Every processor now derives its
- * rolls from a deterministic stream keyed by:
+ * Campaign days are replayable: every processor derives its rolls from a
+ * deterministic stream keyed by:
  *
  *   (campaign seed, processed day, processor id)
  *

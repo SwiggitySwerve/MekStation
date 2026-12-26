@@ -9,7 +9,6 @@ import {
   encodeFriendCode,
   decodeFriendCode,
   isValidFriendCode,
-  friendCodeMatchesPublicKey,
   toBase64,
   fromBase64,
   FRIEND_CODE_ALPHABET,
@@ -175,69 +174,18 @@ describe('Friend Code', () => {
       expect(isValidFriendCode('AbCd-EfGh-JkLm-NpQr')).toBe(true);
     });
   });
-
-  describe('friendCodeMatchesPublicKey', () => {
-    it('should match correct public key', () => {
-      const publicKey = new Uint8Array(32);
-      for (let i = 0; i < 32; i++) {
-        publicKey[i] = i * 3;
-      }
-
-      const friendCode = encodeFriendCode(publicKey);
-      expect(friendCodeMatchesPublicKey(friendCode, publicKey)).toBe(true);
-    });
-
-    it('should not match different public key', () => {
-      const publicKey1 = new Uint8Array(32);
-      const publicKey2 = new Uint8Array(32);
-
-      publicKey1.fill(1);
-      publicKey2.fill(2);
-
-      const friendCode = encodeFriendCode(publicKey1);
-      expect(friendCodeMatchesPublicKey(friendCode, publicKey2)).toBe(false);
-    });
-
-    it('should return false for invalid friend code', () => {
-      const publicKey = new Uint8Array(32);
-      expect(friendCodeMatchesPublicKey('invalid', publicKey)).toBe(false);
-    });
-  });
 });
 
 // =============================================================================
-// Cryptographic Operations (require Web Crypto / Node crypto)
+// Cryptographic Operations
 // =============================================================================
 
-// These tests require Ed25519 support which may not be available in all environments
-// They are conditionally skipped if not available
+// jsdom's window.crypto has no `subtle`, so IdentityService uses Node's
+// webcrypto here.
 
 describe('Cryptographic Operations', () => {
-  let cryptoAvailable = false;
-
-  beforeAll(async () => {
-    try {
-      // Check if Ed25519 is available
-      const crypto = globalThis.crypto || (await import('crypto')).webcrypto;
-      if (crypto?.subtle) {
-        await crypto.subtle.generateKey({ name: 'Ed25519' }, true, [
-          'sign',
-          'verify',
-        ]);
-        cryptoAvailable = true;
-      }
-    } catch {
-      cryptoAvailable = false;
-    }
-  });
-
   describe('generateKeyPair', () => {
     it('should generate valid Ed25519 keypair', async () => {
-      if (!cryptoAvailable) {
-        console.log('Skipping: Ed25519 not available in this environment');
-        return;
-      }
-
       const { generateKeyPair } =
         await import('@/services/vault/IdentityService');
       const keyPair = await generateKeyPair();
@@ -248,10 +196,6 @@ describe('Cryptographic Operations', () => {
     });
 
     it('should generate unique keypairs', async () => {
-      if (!cryptoAvailable) {
-        return;
-      }
-
       const { generateKeyPair } =
         await import('@/services/vault/IdentityService');
       const keyPair1 = await generateKeyPair();
@@ -265,10 +209,6 @@ describe('Cryptographic Operations', () => {
 
   describe('signData / verifySignature', () => {
     it('should sign and verify data', async () => {
-      if (!cryptoAvailable) {
-        return;
-      }
-
       const { generateKeyPair, signData, verifySignature } =
         await import('@/services/vault/IdentityService');
 
@@ -286,10 +226,6 @@ describe('Cryptographic Operations', () => {
     });
 
     it('should reject tampered data', async () => {
-      if (!cryptoAvailable) {
-        return;
-      }
-
       const { generateKeyPair, signData, verifySignature } =
         await import('@/services/vault/IdentityService');
 
@@ -308,10 +244,6 @@ describe('Cryptographic Operations', () => {
     });
 
     it('should reject signature from different key', async () => {
-      if (!cryptoAvailable) {
-        return;
-      }
-
       const { generateKeyPair, signData, verifySignature } =
         await import('@/services/vault/IdentityService');
 
@@ -332,10 +264,6 @@ describe('Cryptographic Operations', () => {
 
   describe('encryptWithPassword / decryptWithPassword', () => {
     it('should encrypt and decrypt data', async () => {
-      if (!cryptoAvailable) {
-        return;
-      }
-
       const { encryptWithPassword, decryptWithPassword } =
         await import('@/services/vault/IdentityService');
 
@@ -349,10 +277,6 @@ describe('Cryptographic Operations', () => {
     });
 
     it('should fail with wrong password', async () => {
-      if (!cryptoAvailable) {
-        return;
-      }
-
       const { encryptWithPassword, decryptWithPassword } =
         await import('@/services/vault/IdentityService');
 
@@ -365,10 +289,6 @@ describe('Cryptographic Operations', () => {
     });
 
     it('should produce different ciphertext each time', async () => {
-      if (!cryptoAvailable) {
-        return;
-      }
-
       const { encryptWithPassword } =
         await import('@/services/vault/IdentityService');
 
@@ -385,10 +305,6 @@ describe('Cryptographic Operations', () => {
 
   describe('createIdentity', () => {
     it('should create a complete identity', async () => {
-      if (!cryptoAvailable) {
-        return;
-      }
-
       const { createIdentity } =
         await import('@/services/vault/IdentityService');
 
@@ -407,10 +323,6 @@ describe('Cryptographic Operations', () => {
 
   describe('unlockIdentity', () => {
     it('should unlock with correct password', async () => {
-      if (!cryptoAvailable) {
-        return;
-      }
-
       const { createIdentity, unlockIdentity } =
         await import('@/services/vault/IdentityService');
 
@@ -423,10 +335,6 @@ describe('Cryptographic Operations', () => {
     });
 
     it('should fail with wrong password', async () => {
-      if (!cryptoAvailable) {
-        return;
-      }
-
       const { createIdentity, unlockIdentity } =
         await import('@/services/vault/IdentityService');
 
@@ -438,10 +346,6 @@ describe('Cryptographic Operations', () => {
 
   describe('signMessage / verifyMessage', () => {
     it('should sign and verify string messages', async () => {
-      if (!cryptoAvailable) {
-        return;
-      }
-
       const {
         createIdentity,
         unlockIdentity,

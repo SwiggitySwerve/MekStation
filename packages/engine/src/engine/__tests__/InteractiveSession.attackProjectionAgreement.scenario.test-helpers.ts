@@ -37,6 +37,7 @@ import {
   createEmptyC3State,
 } from '@/utils/gameplay/c3Network';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
+import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 import {
   advancePhase,
   createGameSession,
@@ -44,7 +45,6 @@ import {
   startGame,
 } from '@/utils/gameplay/gameSession';
 import { resolveAttack } from '@/utils/gameplay/gameSessionAttackResolution';
-import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
 import {
   HULL_DOWN_FRONT_WEAPON_BLOCKED_REASON,
   HULL_DOWN_LEG_WEAPON_BLOCKED_REASON,
@@ -338,9 +338,11 @@ function vehicleLocationRecord(
   return values as Partial<Record<VehicleLocation, number>>;
 }
 
-function makeVehicleInit(): NonNullable<IGameUnit['vehicleInit']> {
+function makeVehicleInit(
+  motionType = GroundMotionType.TRACKED,
+): NonNullable<IGameUnit['vehicleInit']> {
   return {
-    motionType: GroundMotionType.TRACKED,
+    motionType,
     originalCruiseMP: 4,
     armor: vehicleLocationRecord({
       [VehicleLocation.FRONT]: 20,
@@ -367,7 +369,13 @@ function asVehicleUnit(unit: IGameUnit): IGameUnit {
 
 function buildUnitsWithVehicleTarget(): readonly IGameUnit[] {
   return buildUnits().map((unit) =>
-    unit.id === 't1' ? asVehicleUnit(unit) : unit,
+    // A hovercraft stays in sight above water (LosEffects.java:740-748).
+    unit.id === 't1'
+      ? {
+          ...asVehicleUnit(unit),
+          vehicleInit: makeVehicleInit(GroundMotionType.HOVER),
+        }
+      : unit,
   );
 }
 
@@ -389,7 +397,7 @@ function buildUnitsWithStackedVehicleTarget(): readonly IGameUnit[] {
       unitType: UnitType.VEHICLE,
       gunnery: 4,
       piloting: 5,
-      vehicleInit: makeVehicleInit(),
+      vehicleInit: makeVehicleInit(GroundMotionType.HOVER),
     } as IGameUnit,
   ];
 }
@@ -872,6 +880,7 @@ function buildTorpedoWeaponsByUnit(): Map<string, readonly IWeapon[]> {
           ammoPerTon: 8,
           destroyed: false,
           isTorpedo: true,
+          underWater: 'fires',
         },
       ],
     ],
@@ -1992,6 +2001,10 @@ it('keeps target-adjacent elevation partial cover aligned between preview and co
 it('keeps vehicle target horizontal-cover ineligibility aligned between preview and committed attacks', () => {
   const session = setupVehicleTargetSessionAtWeaponAttack();
   const grid = makeLowBuildingGrid();
+  // The building reaches exactly the top of the vehicle behind it.
+  const raised = new Map(grid.hexes);
+  raised.set('2,0', makeHex(2, 0, TerrainType.Clear, 1));
+  const lowTargetGrid = { ...grid, hexes: raised };
   const attackerToken = makeToken({
     unitId: 'a1',
     isSelected: true,
@@ -2008,8 +2021,8 @@ it('keeps vehicle target horizontal-cover ineligibility aligned between preview 
 
   const projection = deriveCombatRangeHexes({
     attacker: attackerToken,
-    hexes: Array.from(grid.hexes.values(), (hex) => hex.coord),
-    grid,
+    hexes: Array.from(lowTargetGrid.hexes.values(), (hex) => hex.coord),
+    grid: lowTargetGrid,
     tokens: [attackerToken, targetToken],
     weapons: [makeWeaponStatus()],
     combatState: session.currentState,
@@ -2038,7 +2051,7 @@ it('keeps vehicle target horizontal-cover ineligibility aligned between preview 
     attackerId: 'a1',
     targetId: 't1',
     weaponIds: ['medium-laser'],
-    grid,
+    grid: lowTargetGrid,
   });
 
   expect(
@@ -2587,6 +2600,7 @@ it('keeps represented torpedo attacks legal only when the full line stays in wat
     damage: 9,
     ranges: { short: 7, medium: 14, long: 21 },
     isTorpedo: true,
+    underWater: 'fires',
   });
 
   const projection = deriveCombatRangeHexes({
@@ -3656,10 +3670,13 @@ it('keeps airborne aerospace targets exempt from minimum-range preview and commi
   }).find((hex) => hex.hex.q === 3 && hex.hex.r === 0);
 
   expect(projection).toBeDefined();
+  // MegaMek 48fcb2f64, Compute.java:2018-2065: range 3 + 2x3 = 9, medium.
+  // 4 gunnery + 2 range + 1 nose-on = 7.
   expect(projection).toMatchObject({
     attackable: true,
-    rangeBracket: RangeBracket.Short,
-    toHitNumber: 5,
+    distance: 9,
+    rangeBracket: RangeBracket.Medium,
+    toHitNumber: 7,
   });
   expect(projection?.minimumRangePenalty).toBeUndefined();
   expect(projection?.minimumRangeReason).toBeUndefined();
@@ -3673,7 +3690,7 @@ it('keeps airborne aerospace targets exempt from minimum-range preview and commi
   expect(projection?.toHitModifiers).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
-        name: 'Ground-to-air altitude',
+        name: 'Aircraft',
         value: 1,
         source: 'other',
       }),
@@ -3704,7 +3721,7 @@ it('keeps airborne aerospace targets exempt from minimum-range preview and commi
   expect(payload.modifiers).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
-        name: 'Ground-to-air altitude',
+        name: 'Aircraft',
         value: 1,
         source: 'other',
       }),
@@ -4274,14 +4291,31 @@ it.each([
   },
 );
 
-it('keeps airborne attacker indirect-fire rejection aligned with committed LOS rejection', () => {
+// A battle recorded before aircraft flew holds only the airborne flag: it has
+// no path, so the blocked view is refused as indirect fire from the air. A
+// fighter with a combat state must first have flown over its target
+// (MegaMek 48fcb2f64, ComputeToHitIsImpossible.java:940-1110).
+it.each([
+  {
+    attacker: 'an airborne attacker without flight records',
+    airborne: () => ({ isAirborne: true }),
+    reason: 'NoLineOfSight',
+  },
+  {
+    attacker: 'a fighter that has not flown over the target',
+    airborne: () => ({
+      combatState: {
+        kind: 'aero' as const,
+        state: makeAerospaceCombatState(3),
+      },
+    }),
+    reason: 'InvalidTarget',
+  },
+])('keeps the refusal of $attacker aligned with the commit', (scenario) => {
   let session = setupIndirectSessionAtWeaponAttack();
   session = withUnitState(session, 'a1', {
     ...session.currentState.units.a1,
-    combatState: {
-      kind: 'aero',
-      state: makeAerospaceCombatState(3),
-    },
+    ...scenario.airborne(),
   });
   const grid = makeIndirectFireGrid();
   const attackerToken = makeToken({
@@ -4326,7 +4360,7 @@ it('keeps airborne attacker indirect-fire rejection aligned with committed LOS r
     losState: 'blocked',
     attackable: false,
     indirectFireAvailable: undefined,
-    attackInvalidReason: 'NoLineOfSight',
+    attackInvalidReason: scenario.reason,
   });
 
   const result = applyInteractiveSessionAttack({

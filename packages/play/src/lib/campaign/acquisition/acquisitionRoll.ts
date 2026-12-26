@@ -1,18 +1,11 @@
-/**
- * Acquisition Roll Calculator
- *
- * Core mechanics for acquisition rolls:
- * - Target number calculation with modifier stacking
- * - 2d6 roll generation with injectable random for testing
- * - Complete acquisition roll with success/failure determination
- */
-
 import {
   type AvailabilityRating,
   REGULAR_PART_TN,
   CONSUMABLE_TN,
   type IAcquisitionResult,
 } from '@/types/campaign/acquisition/acquisitionTypes';
+
+import { roll2d6 } from '../utils/campaignDice';
 
 export type RandomFn = () => number;
 
@@ -65,12 +58,6 @@ export function acquisitionTarget(
       );
 }
 
-export function roll2d6(random: RandomFn = Math.random): number {
-  const die1 = Math.floor(random() * 6) + 1;
-  const die2 = Math.floor(random() * 6) + 1;
-  return die1 + die2;
-}
-
 export function performAcquisitionRoll(
   requestId: string,
   availability: AvailabilityRating,
@@ -95,7 +82,6 @@ export function performAcquisitionRoll(
     roll,
     targetNumber,
     margin,
-    transitDays: 0,
     modifiers,
   };
 }

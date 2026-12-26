@@ -77,8 +77,20 @@ function local(frame: IFrame, point: readonly number[]): V3 {
   return frame.axes.map((axis) => dot(axis, rel)) as unknown as V3;
 }
 
-const inside = (frame: IFrame, point: readonly number[], pad: number) =>
-  local(frame, point).every((v, k) => Math.abs(v) < frame.half[k]! + pad);
+// The same measure as `local`, but it stops at the first axis on which the
+// point is outside: the audit asks this for every pair of parts.
+function inside(frame: IFrame, point: readonly number[], pad: number): boolean {
+  const { center } = frame.part;
+  const x = point[0]! - center[0];
+  const y = point[1]! - center[1];
+  const z = point[2]! - center[2];
+  for (let k = 0; k < 3; k++) {
+    const axis = frame.axes[k]!;
+    const v = axis[0]! * x + axis[1]! * y + axis[2]! * z;
+    if (!(Math.abs(v) < frame.half[k]! + pad)) return false;
+  }
+  return true;
+}
 
 // Interior samples of a detail part, kept clear of its own skin.
 function samples(frame: IFrame): V3[] {
@@ -151,9 +163,10 @@ function audit(base: readonly IMechPart[], out: readonly IMechPart[]) {
     if (verts[i]!.some((v) => v[2] < 0))
       problems.push(part.id + ' below ground');
     // Solid detail never enters another part.
+    const interior = samples(frame);
     for (const other of all) {
       if (other.part === part) continue;
-      if (samples(frame).some((s) => inside(other, s, -1e-6)))
+      if (interior.some((s) => inside(other, s, -1e-6)))
         problems.push(part.id + ' overlaps ' + other.part.id);
     }
     // Some face touches an earlier part, so nothing floats.

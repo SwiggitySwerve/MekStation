@@ -7,19 +7,11 @@ import { AutoAwardCategory } from '@/types/campaign/awards/autoAwardTypes';
 import { checkAwardCriteria } from './awardCriteria';
 import { derivePilotStats } from './derivePilotStats';
 
-// =============================================================================
-// Checker Context
-// =============================================================================
-
 export interface ICheckerContext {
   readonly currentDate: string;
   /** This person's battles in this campaign since they were hired, in order. */
   readonly battles: readonly IPilotBattleRecord[];
 }
-
-// =============================================================================
-// Helper Functions
-// =============================================================================
 
 function getAwardsForCategory(
   awards: readonly IAward[],
@@ -28,22 +20,10 @@ function getAwardsForCategory(
   return awards.filter((a) => a.autoGrantCriteria?.category === category);
 }
 
-// =============================================================================
-// Category Checkers
-//
 // NPC behavior for all checkers: SKIP — pilot===null means no vault identity;
-// awards are vault-only per Council #2 NPC domain matrix.
-// =============================================================================
+// awards are vault-only.
 
-/**
- * Check awards gated on total kill count.
- *
- * NPC behavior: SKIP — pilot===null → ineligible (vault-only).
- *
- * @param entry - campaign roster entry (provides campaignKills)
- * @param pilot - vault pilot or null for NPCs
- * @param awards - awards pool to evaluate
- */
+/** Check awards gated on total kill count. */
 export function checkKillAwards(
   entry: ICampaignRosterEntry,
   pilot: IPilot | null,
@@ -55,15 +35,7 @@ export function checkKillAwards(
   );
 }
 
-/**
- * Check awards gated on total missions completed.
- *
- * NPC behavior: SKIP — pilot===null → ineligible (vault-only).
- *
- * @param entry - campaign roster entry (provides campaignMissions)
- * @param pilot - vault pilot or null for NPCs
- * @param awards - awards pool to evaluate
- */
+/** Check awards gated on total missions completed. */
 export function checkScenarioAwards(
   entry: ICampaignRosterEntry,
   pilot: IPilot | null,
@@ -75,16 +47,7 @@ export function checkScenarioAwards(
   );
 }
 
-/**
- * Check awards gated on years of service since hire date.
- *
- * NPC behavior: SKIP — pilot===null → ineligible (vault-only).
- *
- * @param entry - campaign roster entry (provides hireDate)
- * @param pilot - vault pilot or null for NPCs
- * @param awards - awards pool to evaluate
- * @param context - checker context with currentDate
- */
+/** Check awards gated on years of service since hire date. */
 export function checkTimeAwards(
   entry: ICampaignRosterEntry,
   pilot: IPilot | null,
@@ -104,15 +67,7 @@ export function checkTimeAwards(
   );
 }
 
-/**
- * Check awards gated on combat skill level (gunnery/piloting).
- *
- * NPC behavior: SKIP — pilot===null → ineligible (vault-only).
- *
- * @param entry - campaign roster entry (not used for skills; pilot is required)
- * @param pilot - vault pilot providing skills or null for NPCs
- * @param awards - awards pool to evaluate
- */
+/** Check awards gated on combat skill level (gunnery/piloting). */
 export function checkSkillAwards(
   entry: ICampaignRosterEntry,
   pilot: IPilot | null,
@@ -139,15 +94,7 @@ export function checkSkillAwards(
   );
 }
 
-/**
- * Check awards gated on numeric rank index.
- *
- * NPC behavior: SKIP — pilot===null → ineligible (vault-only).
- *
- * @param entry - campaign roster entry (provides rankIndex)
- * @param pilot - vault pilot or null for NPCs
- * @param awards - awards pool to evaluate
- */
+/** Check awards gated on numeric rank index. */
 export function checkRankAwards(
   entry: ICampaignRosterEntry,
   pilot: IPilot | null,
@@ -167,15 +114,7 @@ export function checkRankAwards(
   );
 }
 
-/**
- * Check awards gated on accumulated injury count.
- *
- * NPC behavior: SKIP — pilot===null → ineligible (vault-only).
- *
- * @param entry - campaign roster entry (provides injuries array)
- * @param pilot - vault pilot or null for NPCs
- * @param awards - awards pool to evaluate
- */
+/** Check awards gated on accumulated injury count. */
 export function checkInjuryAwards(
   entry: ICampaignRosterEntry,
   pilot: IPilot | null,
@@ -187,10 +126,6 @@ export function checkInjuryAwards(
     (award) => injuries.length >= award.autoGrantCriteria!.threshold,
   );
 }
-
-// =============================================================================
-// Categories Judged From Battle Records
-// =============================================================================
 
 /** Catalog awards for an event, by the `eventType` their criteria name. */
 const BATTLE_EVENTS: Readonly<
@@ -231,10 +166,6 @@ export function checkBattleRecordAwards(
       : checkAwardCriteria(stats, award).earned;
   });
 }
-
-// =============================================================================
-// Master Dispatcher
-// =============================================================================
 
 type AwardCategoryChecker = (
   entry: ICampaignRosterEntry,

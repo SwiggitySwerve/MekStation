@@ -1,25 +1,45 @@
 /**
  * Fatigue as MekHQ keeps it, on only while `useFatigue` is set. People gain it
- * in battle and lose it each Monday. Line numbers are at e7adc2c;
+ * in battle and lose it each Monday; the tired can be put on leave. MekHQ also
+ * gives it for StratCon patrols, training teams and a transit flaw, which this
+ * app does not have. Line numbers are at e7adc2c;
  * `Fatigue.java` is in `mekhq/campaign/personnel/turnoverAndRetention`.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { ICrewFatigue } from '@/types/gameplay/CrewFatigue';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import {
+  canReturnToDuty,
+  isRosterPilotDeployable,
+  isRosterPilotSalaryEligible,
+  statusForWounds,
+} from '@/lib/campaign/personnel/statusRules';
+import {
   EXPERIENCE_RANK,
   experienceRank,
 } from '@/lib/campaign/personnel/supportSkills';
+import { hasSPA } from '@/lib/spa';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
+import {
+  CampaignPersonnelRole,
+  isCombatRole,
+} from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 
 import { addCampaignDays } from '../campaignCalendar';
 import { selectActiveContracts } from '../campaignCommandSelectors';
 import { isMonday } from '../dayPipeline';
+import { rentedCapacity } from '../facilities/rentals';
+import {
+  onContractPlanetside,
+  workingFacilities,
+} from '../facilities/supportUnits';
 import { capturingForce } from '../prisoners/fate';
+import { isInUnfinishedBattle } from '../turnover/modifiers/companyModifiers';
 
 /** `Person.java:214,219`. */
 const FATIGUE_CAP = 30;
@@ -36,14 +56,26 @@ const LEVELS: readonly (readonly [number, FatigueLevel])[] = [
   [5, 'tired'],
 ];
 
-/** Whether people tire here, and how many points one battle adds. */
+/**
+ * The campaign's fatigue options (`CampaignOption.java:767-780`). A threshold
+ * a campaign does not state is off, so one saved before it moves nobody.
+ */
 export function fatigueOptions({ options }: Pick<ICampaign, 'options'>): {
   readonly useFatigue: boolean;
   readonly fatigueRate: number;
+  readonly leaveThreshold: number;
+  readonly standDownThreshold: number;
+  readonly kitchenCapacity: number;
+  readonly kitchensIgnoreNonCombatants: boolean;
 } {
   return {
     useFatigue: options.useFatigue === true,
     fatigueRate: options.fatigueRate ?? DEFAULT_FATIGUE_RATE,
+    leaveThreshold: options.fatigueLeaveThreshold ?? 0,
+    standDownThreshold: options.fatigueUndeploymentThreshold ?? 0,
+    kitchenCapacity: options.fieldKitchenCapacity ?? 150,
+    kitchensIgnoreNonCombatants:
+      options.fieldKitchenIgnoreNonCombatants ?? true,
   };
 }
 
@@ -51,31 +83,41 @@ const clampFatigue = (value: number) =>
   Math.min(FATIGUE_CAP, Math.max(0, value));
 
 /**
- * What Glass Jaw and Toughness make of a battle's fatigue
- * (`Person.java:2849-2881`). That method also reads Fit and Unfit, which this
- * app does not record.
+ * What Glass Jaw, Toughness, Unfit and Fit make of a battle's fatigue
+ * (`Person.java:2849-2881`). The first two are on the roster, the others on
+ * the pilot record.
  */
-function fatigueMultiplier({ traits }: ICampaignRosterEntry): number {
-  const sum = 1 + (traits?.glassJaw ? 1 : 0) - (traits?.toughness ? 1 : 0);
-  return sum === 0 ? 0.5 : sum;
+function fatigueMultiplier(
+  { traits }: ICampaignRosterEntry,
+  abilities: readonly string[],
+): number {
+  const sum =
+    1 +
+    (traits?.glassJaw ? 1 : 0) -
+    (traits?.toughness ? 1 : 0) +
+    (hasSPA(abilities, 'flaw_unfit') ? 1 : 0) -
+    (hasSPA(abilities, 'atow_fit') ? 1 : 0);
+  if (sum === 0) return 0.5;
+  return sum < 0 ? 0.25 : sum;
 }
 
 /**
  * Someone's fatigue after a battle they fought: `rate` for each wound taken in
  * it, unscaled (`InjurySPAUtility.java:102-106`, on by default through
  * `useInjuryFatigue`), and, for a survivor, `rate` scaled by their traits and
- * at least 1 (`ResolveScenarioTracker.java:2275-2277`, `Person.java:2804-2814`).
+ * `abilities` (the ids on their pilot record) and at least 1 (`ResolveScenarioTracker.java:2275-2277`, `Person.java:2804-2814`).
  */
 export function fatigueAfterBattle(
   entry: ICampaignRosterEntry,
   rate: number,
   newWounds: number,
   killed: boolean,
+  abilities: readonly string[],
 ): number {
   const hurt = clampFatigue((entry.fatigue ?? 0) + rate * newWounds);
   if (killed || rate <= 0) return hurt;
   return clampFatigue(
-    hurt + Math.max(1, Math.floor(rate * fatigueMultiplier(entry))),
+    hurt + Math.max(1, Math.floor(rate * fatigueMultiplier(entry, abilities))),
   );
 }
 
@@ -87,7 +129,7 @@ export function fatigueAfterBattle(
  * app does not record.
  */
 export function effectiveFatigue(
-  entry: ICampaignRosterEntry,
+  entry: FatiguePerson,
   pilot: IPilot | null,
   campaign: Pick<ICampaign, 'factionId' | 'campaignType'>,
 ): number {
@@ -140,7 +182,7 @@ const NEWS: Readonly<Record<FatigueLevel, string>> = {
 
 /** The day report's sentence for someone who is at least tired, else null. */
 export function fatigueNewsText(
-  entry: ICampaignRosterEntry,
+  entry: FatiguePerson,
   pilot: IPilot | null,
   campaign: Pick<ICampaign, 'factionId' | 'campaignType'>,
 ): string | null {
@@ -148,40 +190,205 @@ export function fatigueNewsText(
   return level && `${entry.pilotName} ${NEWS[level]}`;
 }
 
+/** The people and units of the company. */
+export interface IFatigueCompany {
+  readonly units: readonly IRosterUnitProjection[];
+  readonly pilots: readonly Omit<
+    ICampaignRosterEntry,
+    'hireDate' | 'lastPromotionDate' | 'salary'
+  >[];
+  /** The vault record that holds a player character's skills. */
+  readonly vaultPilot?: (pilotId: string) => IPilot | null;
+}
+
+/** What fatigue reads and changes on a person. */
+type FatiguePerson = IFatigueCompany['pilots'][number];
+
 /**
- * The points everyone loses on a Monday (`Fatigue.java:423-437`): 1, 1 more
- * with no active contract, and 1 more unless the company is on contract and
- * not in transit (`CampaignNewDayManager.java:1018-1020`). MekHQ gives that
- * last point on contract too when field kitchens feed everyone, and the second
- * one to people on leave; this app has neither field kitchens nor leave.
+ * Whether the field kitchens feed everyone: the working ones of the company's
+ * forces and the rented ones (`CampaignNewDayManager.java:860-877`). People on
+ * active duty eat, combatants only unless the option says otherwise, and not
+ * those aboard their own vessel (`Fatigue.java:112-162`).
  */
-export function weeklyFatigueRecovery(campaign: ICampaign): number {
-  if (selectActiveContracts(campaign).length === 0) return 3;
-  const inTransit =
-    campaign.arrivesOn !== undefined &&
-    campaign.currentDate < new Date(campaign.arrivesOn);
-  return inTransit ? 2 : 1;
+export function kitchensFeedEveryone(
+  campaign: ICampaign,
+  company: IFatigueCompany,
+): boolean {
+  const { kitchenCapacity, kitchensIgnoreNonCombatants } =
+    fatigueOptions(campaign);
+  const serving = company.pilots.filter(isRosterPilotDeployable);
+  const fed =
+    workingFacilities(campaign, company, 'fieldKitchens') * kitchenCapacity +
+    rentedCapacity(campaign, 'kitchens');
+  const hungry = serving.filter((entry) => {
+    const combatant =
+      isCombatRole(entry.primaryRole) ||
+      (!!entry.secondaryRole && isCombatRole(entry.secondaryRole));
+    const unitId = entry.assignedUnitId;
+    const aboard =
+      unitId !== undefined &&
+      campaign.unitMaxStates?.[unitId]?.crewRole ===
+        CampaignPersonnelRole.VESSEL_PILOT;
+    return !aboard && (combatant || !kitchensIgnoreNonCombatants);
+  }).length;
+  return fed >= hungry;
 }
 
 /**
- * The person after `days` days from the campaign's date: each Monday among
- * them takes off that Monday's `weeklyFatigueRecovery`. The missing do not
- * recover, and neither needs the option still on
- * (`CampaignNewDayManager.java:1017-1021`). Returns `entry` itself when
- * nothing changes.
+ * The points a person loses on a Monday (`Fatigue.java:423-437`): 1, 1 more
+ * when on leave or with no active contract, and 1 more when fed: always,
+ * except on contract and planetside, where the field kitchens must feed
+ * everyone (`CampaignNewDayManager.java:866-878,1018-1020`). Without
+ * `company` nobody is fed there.
  */
-export function fatigueAfterDays<
-  T extends Pick<ICampaignRosterEntry, 'fatigue' | 'status'>,
->(entry: T, campaign: ICampaign, days: number): T {
-  if (!entry.fatigue || entry.status === CampaignPilotStatus.MIA) return entry;
-  let { fatigue } = entry;
-  for (let day = 0; day < days && fatigue > 0; day += 1) {
+export function weeklyFatigueRecovery(
+  campaign: ICampaign,
+  { onLeave = false, company }: IRecoveryCircumstances = {},
+): number {
+  const noContract = selectActiveContracts(campaign).length === 0;
+  const fed =
+    !onContractPlanetside(campaign) ||
+    (company !== undefined &&
+      fatigueOptions(campaign).useFatigue &&
+      kitchensFeedEveryone(campaign, company));
+  return 1 + (onLeave || noContract ? 1 : 0) + (fed ? 1 : 0);
+}
+
+interface IRecoveryCircumstances {
+  readonly onLeave?: boolean;
+  readonly company?: IFatigueCompany;
+}
+
+/** Why this person cannot be sent on leave now, or undefined when they can. */
+export function leaveRefusal(
+  entry: FatiguePerson,
+  campaign: ICampaign,
+): string | undefined {
+  if (!fatigueOptions(campaign).useFatigue) return 'Fatigue is off.';
+  if (!isRosterPilotDeployable(entry))
+    return 'Only someone on active duty can go on leave.';
+  if (isInUnfinishedBattle(entry, campaign))
+    return 'They are in a battle that is not finished.';
+  return undefined;
+}
+
+export interface IFatigueActions<T> {
+  /** The person afterwards; the one given when nothing changed. */
+  readonly entry: T;
+  /** Sentences for the day report. */
+  readonly news: readonly string[];
+}
+
+/** Put someone on leave who has reached the threshold (`Fatigue.java:242-259`). */
+function exhaustedLeave<T extends FatiguePerson>(
+  entry: T,
+  pilot: IPilot | null,
+  campaign: ICampaign,
+): IFatigueActions<T> {
+  const { leaveThreshold } = fatigueOptions(campaign);
+  const goes =
+    leaveThreshold > 0 &&
+    effectiveFatigue(entry, pilot, campaign) >= leaveThreshold &&
+    !leaveRefusal(entry, campaign) &&
+    canReturnToDuty(entry.injuries, entry.recoveryTime);
+  return goes
+    ? {
+        entry: { ...entry, status: CampaignPilotStatus.OnLeave },
+        news: [`${entry.pilotName} has gone on leave.`],
+      }
+    : { entry, news: [] };
+}
+
+/**
+ * What follows from how tired someone is (`Fatigue.java:189-240`): from
+ * "tired" up, the report and the mark that they are recovering; at the
+ * threshold, leave.
+ */
+export function fatigueActions<T extends FatiguePerson>(
+  entry: T,
+  pilot: IPilot | null,
+  campaign: ICampaign,
+): IFatigueActions<T> {
+  const text = fatigueNewsText(entry, pilot, campaign);
+  const marked =
+    text && !entry.recoveringFromFatigue
+      ? { ...entry, recoveringFromFatigue: true }
+      : entry;
+  const leave = exhaustedLeave(marked, pilot, campaign);
+  return {
+    entry: leave.entry,
+    news: text ? [text, ...leave.news] : leave.news,
+  };
+}
+
+/**
+ * One Monday for one person (`Fatigue.java:413-466`): the points come off;
+ * then, with fatigue on, those still serving are checked for leave (and first
+ * reported if not yet known to be tired), and one who has recovered to 0 is
+ * reported and, with a leave threshold set, called back. The missing are
+ * passed over (`CampaignNewDayManager.java:1017`).
+ */
+export function fatigueMonday<T extends FatiguePerson>(
+  entry: T,
+  campaign: ICampaign,
+  company?: IFatigueCompany,
+): IFatigueActions<T> {
+  if (entry.status === CampaignPilotStatus.MIA) return { entry, news: [] };
+  let next = entry;
+  if (next.fatigue) {
+    const points = weeklyFatigueRecovery(campaign, {
+      onLeave: next.status === CampaignPilotStatus.OnLeave,
+      company,
+    });
+    next = { ...next, fatigue: Math.max(0, next.fatigue - points) };
+  }
+  const { useFatigue, leaveThreshold } = fatigueOptions(campaign);
+  if (!useFatigue || !isRosterPilotSalaryEligible(next))
+    return { entry: next, news: [] };
+  const news: string[] = [];
+  if (next.status !== CampaignPilotStatus.OnLeave) {
+    const pilot = company?.vaultPilot?.(next.pilotId) ?? null;
+    const actions = next.recoveringFromFatigue
+      ? exhaustedLeave(next, pilot, campaign)
+      : fatigueActions(next, pilot, campaign);
+    next = actions.entry;
+    news.push(...actions.news);
+  }
+  if (next.recoveringFromFatigue && !next.fatigue) {
+    news.push(`${next.pilotName} is no longer fatigued.`);
+    next = { ...next, recoveringFromFatigue: false };
+    if (leaveThreshold > 0 && next.status === CampaignPilotStatus.OnLeave) {
+      news.push(`${next.pilotName} has returned from leave.`);
+      next = { ...next, status: statusForWounds(next) };
+    }
+  }
+  return { entry: next, news };
+}
+
+/**
+ * The person after `days` days from the campaign's date: `fatigueMonday` for
+ * each Monday among them, while there is anything left to recover. Neither
+ * needs the option still on (`CampaignNewDayManager.java:1017-1021`). Returns
+ * `entry` itself when nothing changes.
+ */
+export function fatigueAfterDays<T extends FatiguePerson>(
+  entry: T,
+  campaign: ICampaign,
+  days: number,
+  company?: IFatigueCompany,
+): T {
+  if (entry.status === CampaignPilotStatus.MIA) return entry;
+  const reports =
+    fatigueOptions(campaign).useFatigue && isRosterPilotSalaryEligible(entry);
+  let next = entry;
+  for (
+    let day = 0;
+    day < days && (next.fatigue || (reports && next.recoveringFromFatigue));
+    day += 1
+  ) {
     const currentDate = addCampaignDays(campaign.currentDate, day);
     if (isMonday(currentDate))
-      fatigue = Math.max(
-        0,
-        fatigue - weeklyFatigueRecovery({ ...campaign, currentDate }),
-      );
+      next = fatigueMonday(next, { ...campaign, currentDate }, company).entry;
   }
-  return fatigue === entry.fatigue ? entry : { ...entry, fatigue };
+  return next;
 }

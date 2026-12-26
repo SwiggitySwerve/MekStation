@@ -13,10 +13,10 @@ import type { ICoopCampaignStoredToken } from '@/lib/campaign/coop/coopCampaignA
 
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import {
-  isCoopMissionMatchId,
   resolveCoopMissionEntry,
   type CoopMissionEntry,
 } from '@/lib/campaign/coop/coopMissionEntry';
+import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { decodeTokenFromWire } from '@/types/multiplayer/Player';
 
 export interface ICoopMissionEntryPorts {
@@ -40,6 +40,8 @@ export interface ICoopMissionEntryInput {
 export interface ICoopMissionCredential {
   readonly playerId: string;
   readonly wireToken: string;
+  /** The campaign's co-op session the sign-in was stored under. */
+  readonly sessionId: string;
 }
 
 export type CoopMissionEntryState =
@@ -132,7 +134,11 @@ async function verifyCoopMissionEntry(
   return entry.kind === 'tactical'
     ? {
         ...entry,
-        credential: { playerId: stored.playerId, wireToken: stored.wireToken },
+        credential: {
+          playerId: stored.playerId,
+          wireToken: stored.wireToken,
+          sessionId,
+        },
       }
     : entry;
 }

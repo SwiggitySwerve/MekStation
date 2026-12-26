@@ -9,12 +9,27 @@ import type {
   IGmCampaignProjectedEffect,
   IGmCampaignRepairTicketCorrection,
   IGmCampaignSalvageAllocationCorrection,
+  IGmCampaignUnitConditionCorrection,
 } from '@/types/interventions';
 
 import { completeRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
+import {
+  correctedRepairSummary,
+  correctUnitCondition,
+  unitConditionSummary,
+} from '@/lib/campaign/repair/unitConditionCorrection';
+import { salvagePool } from '@/lib/campaign/salvage/storedSalvage';
 import { formatCBills } from '@/types/campaign/Money';
 import { Money } from '@/types/campaign/Money';
 import { TransactionType } from '@/types/campaign/Transaction';
+
+import {
+  campaignRef,
+  campaignFieldRef,
+  definedObjectPatch,
+  failure,
+  isNonEmptyString,
+} from './gmInterventionHelpers';
 
 export interface IGmCampaignProjectedEffectResult {
   readonly effect: IGmCampaignProjectedEffect;
@@ -66,6 +81,8 @@ export function buildGmCampaignProjectedEffect(
         state,
         payload.publicSummary,
       );
+    case 'unit-condition':
+      return buildUnitConditionEffect(domain, correction, state);
     case 'base-unit-state':
       return buildBaseUnitStateEffect(
         domain,
@@ -90,7 +107,9 @@ function buildSalvageAllocationEffect(
     );
   }
 
-  const before = state.salvageAllocations?.[correction.matchId];
+  const stored = state.salvageAllocations?.[correction.matchId];
+  // The correction may change the awards, so the pool stands on its own.
+  const before = stored && { ...stored, pool: salvagePool(stored) };
   const after = resolveObjectCorrection({
     before,
     replacement: correction.allocation,
@@ -111,8 +130,7 @@ function buildSalvageAllocationEffect(
     salvageAllocationRef(state.id, correction.matchId),
   ];
   const summary =
-    summaryOverride ??
-    `Salvage allocation ${correction.matchId} corrected by the GM.`;
+    summaryOverride ?? 'The salvage of a battle was corrected by the GM.';
 
   return {
     summary,
@@ -227,9 +245,7 @@ function buildRepairTicketEffect(
     repairTicketRef(state.id, correction.ticketId),
     ...additionalEffects.flatMap((effect) => effect.changedStateRefs),
   ];
-  const summary =
-    summaryOverride ??
-    `Repair ticket ${correction.ticketId} corrected by the GM.`;
+  const summary = summaryOverride ?? 'A repair was corrected by the GM.';
 
   return {
     summary,
@@ -342,8 +358,7 @@ function buildInventoryLotEffect(
     inventoryLotRef(state.id, correction.inventoryId),
   ];
   const summary =
-    summaryOverride ??
-    `Inventory lot ${correction.inventoryId} corrected by the GM.`;
+    summaryOverride ?? 'An entry of the stores was corrected by the GM.';
 
   return {
     summary,
@@ -440,9 +455,7 @@ function buildBaseUnitStateEffect(
         ]
       : []),
   ];
-  const summary =
-    summaryOverride ??
-    `Base unit state for ${correction.unitId} corrected by the GM.`;
+  const summary = summaryOverride ?? 'A unit was corrected by the GM.';
 
   return {
     summary,
@@ -463,6 +476,50 @@ function buildBaseUnitStateEffect(
       changedStateRefs,
       publicSummary: summary,
     },
+  };
+}
+
+/** The unit's new condition, followed by the repairs that change with it. */
+function buildUnitConditionEffect(
+  domain: GmCampaignInterventionDomain,
+  correction: IGmCampaignUnitConditionCorrection,
+  state: IGmCampaignInterventionState,
+): IGmCampaignProjectedEffectResult | IGmCampaignProjectedEffectFailure {
+  const { unitId } = correction;
+  const corrected = correctUnitCondition(state, correction);
+  if ('refusal' in corrected)
+    return failure('campaign-unit-condition-refused', corrected.refusal, [
+      unitCombatStateRef(state.id, unitId),
+    ]);
+  const unit = buildBaseUnitStateEffect(
+    domain,
+    { family: 'base-unit-state', unitId, combatState: corrected.state },
+    state,
+    unitConditionSummary(
+      corrected.before,
+      corrected.state,
+      state.unitMaxStates?.[unitId],
+    ),
+  );
+  if (!unit.effect) return unit;
+  const additionalEffects: IGmCampaignProjectedEffect[] = [];
+  for (const { before, after } of corrected.repairs) {
+    const repair = buildRepairTicketEffect(
+      domain,
+      { family: 'repair-ticket', ticketId: after.ticketId, ticket: after },
+      state,
+      correctedRepairSummary(before, after),
+    );
+    if (!repair.effect) return repair;
+    additionalEffects.push(repair.effect);
+  }
+  return {
+    ...unit,
+    additionalEffects,
+    changedStateRefs: [
+      ...unit.changedStateRefs,
+      ...additionalEffects.flatMap((effect) => effect.changedStateRefs),
+    ],
   };
 }
 
@@ -519,29 +576,6 @@ function correctionTouchesObject<T>(input: {
   return Boolean(input.remove || input.replacement || input.patch);
 }
 
-function failure(
-  code: string,
-  reason: string,
-  affectedRefs: readonly string[],
-): IGmCampaignProjectedEffectFailure {
-  return { code, reason, affectedRefs };
-}
-
-function definedObjectPatch<T extends object>(value: Partial<T>): Partial<T> {
-  const entries = Object.entries(value).filter(
-    ([, entryValue]) => entryValue !== undefined,
-  );
-  return Object.fromEntries(entries) as Partial<T>;
-}
-
-function campaignRef(campaignId: string): string {
-  return `campaign:${campaignId}`;
-}
-
-function campaignFieldRef(campaignId: string, field: string): string {
-  return `campaign:${campaignId}:${field}`;
-}
-
 function salvageAllocationRef(campaignId: string, matchId: string): string {
   return `campaign:${campaignId}:salvageAllocations:${matchId}`;
 }
@@ -568,10 +602,6 @@ function unitCombatStateRef(campaignId: string, unitId: string): string {
 
 function unitConfigurationRef(campaignId: string, unitId: string): string {
   return `campaign:${campaignId}:unitConfigurations:${unitId}`;
-}
-
-function isNonEmptyString(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0;
 }
 
 function formatCents(amountCents: number): string {

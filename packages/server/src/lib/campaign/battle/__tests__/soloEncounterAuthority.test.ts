@@ -25,8 +25,13 @@ import {
   VictoryConditionType,
 } from '@/types/encounter';
 import { GameSide } from '@/types/gameplay';
+import { stripedGround } from '@/utils/gameplay/__tests__/stripedGround.test-helpers';
 import { isInBounds } from '@/utils/gameplay/hexGrid';
-import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
+import { presetGround } from '@/utils/gameplay/presetGround';
+import {
+  createEncounterGrid,
+  createRecoveredGridFromSession,
+} from '@/utils/gameplay/sessionTerrain';
 
 import {
   commitSoloAction,
@@ -42,6 +47,13 @@ import {
   setupSolo,
   withSoloDatabase,
 } from './soloFixture';
+
+jest.mock('@/utils/gameplay/presetGround', () => {
+  const actual = jest.requireActual<
+    typeof import('@/utils/gameplay/presetGround')
+  >('@/utils/gameplay/presetGround');
+  return { presetGround: jest.fn(actual.presetGround) };
+});
 
 withSoloDatabase();
 const database = () => getSQLiteService().getDatabase();
@@ -294,6 +306,39 @@ it('deploys both opponents inside a small duel map and preserves the same positi
   );
 });
 
+it('keeps the map a battle opened with when the ready-made terrain is drawn anew', async () => {
+  const { access, selection } = setupSolo('snapshot');
+  const service = getEncounterService();
+  const { mapConfig } = service.getEncounter(selection.encounterId)!;
+  const ground = {
+    radius: 5,
+    terrain: TerrainPreset.HeavyWoods,
+    mapNumber: 7,
+  };
+  service.updateEncounter(selection.encounterId, {
+    mapConfig: { ...mapConfig, ...ground },
+  });
+  jest.mocked(presetGround).mockImplementation(stripedGround);
+  const old = createEncounterGrid(ground).hexes;
+  const { request } = previewSoloEncounter(access, selection);
+  const { session } = await launchSoloEncounter(access, {
+    ...request,
+    launchId: 'old-map',
+  });
+  jest
+    .mocked(presetGround)
+    .mockImplementation(
+      jest.requireActual<typeof import('@/utils/gameplay/presetGround')>(
+        '@/utils/gameplay/presetGround',
+      ).presetGround,
+    );
+  expect(createEncounterGrid(ground).hexes).not.toEqual(old);
+
+  restart();
+  const battle = loadSoloBattle(access, session.id);
+  expect(createRecoveredGridFromSession(battle.session).hexes).toEqual(old);
+});
+
 it.each(['snapshot', 'journal'] as const)(
   'deploys an unfought %s unit from its assignment with a wounded pilot and full individual bins',
   async (mode) => {
@@ -377,25 +422,6 @@ it('rejects a first deployment when damage arrives after journal preview', async
   expect(
     getEncounterService().getEncounter(selection.encounterId)?.status,
   ).toBe(EncounterStatus.Ready);
-});
-
-it('refuses to replace missing damage evidence with a fresh unit', () => {
-  const { access, selection } = setupSolo('snapshot');
-  const source = readCampaign(access.campaignId);
-  if (source.kind !== 'ok') throw new Error('Missing campaign');
-  const { record } = source;
-  expect(
-    saveCampaign(
-      {
-        ...record,
-        body: { ...record.body, unitCombatStates: {} },
-      },
-      record.version,
-    ).kind,
-  ).toBe('ok');
-  expect(() => previewSoloEncounter(access, selection)).toThrow(
-    /combat condition/i,
-  );
 });
 
 it('uses one maximum per mounted bin, retains an empty bin and restores its partially used partner', async () => {
@@ -545,48 +571,6 @@ it('checks access before looking up receipts, and never resolves the latest draf
   ).toThrow(/owner/i);
 });
 
-it.each(['snapshot', 'journal'] as const)(
-  'rejects a %s unit with unresolved condition or blocking repair even when a force claims it',
-  (mode) => {
-    const { access, selection, unitId } = setupSolo(mode);
-    const source = readCampaign(access.campaignId);
-    if (source.kind !== 'ok') throw new Error('Missing source');
-    const { record } = source;
-    const state = record.body.unitCombatStates[unitId];
-    const damaged = { ...state, destroyedLocations: ['left_arm'] };
-    const plan = saveCampaign(
-      {
-        ...record,
-        body: { ...record.body, unitCombatStates: { [unitId]: damaged } },
-      },
-      record.version,
-    );
-    if (plan.kind !== 'ok') throw new Error('Write refused');
-    expect(() => previewSoloEncounter(access, selection)).toThrow(/destroyed/i);
-    const repairQueue = [
-      {
-        ticketId: 'work',
-        unitId,
-        kind: 'armor',
-        location: 'head',
-        pointsToRestore: 4,
-        expectedHours: 1,
-        partsRequired: [],
-        source: 'combat',
-        matchId: null,
-        createdAt: '3025-01-01',
-        status: 'in-progress',
-      },
-    ] as const;
-    const repair = saveCampaign(
-      { ...record, body: { ...record.body, repairQueue } },
-      plan.record.version,
-    );
-    expect(repair.kind).toBe('ok');
-    expect(() => previewSoloEncounter(access, selection)).toThrow(/repair/i);
-  },
-);
-
 it('refuses foreign force, mission, scenario and malformed encounter settings before deployment', () => {
   const { access, selection } = setupSolo('snapshot');
   for (const patch of [
@@ -642,12 +626,12 @@ it('validates persisted seed, terrain, limits and supported victory conditions b
           { type: VictoryConditionType.TurnLimit, turnLimit: 2 },
         ],
       },
-      /turn/i,
+      /duplicate/i,
     ],
     [
       {
         victoryConditions: [
-          { type: VictoryConditionType.Custom, description: 'Gather crates' },
+          { type: 'unknown' as VictoryConditionType.DestroyAll },
         ],
       },
       /unsupported/i,

@@ -61,7 +61,6 @@ describe('Tactical battlefield layout', () => {
   it('keeps a single set of layer buttons and an icon for the filtered log on the map', () => {
     renderLayout();
     const board = within(screen.getByTestId('map-panel'));
-    expect(board.queryByTestId('left-tray-toggle')).toBeNull();
     const cover = board.getByTestId('overlay-toggle-cover');
     fireEvent.click(cover);
     const pressed = cover.getAttribute('aria-pressed');

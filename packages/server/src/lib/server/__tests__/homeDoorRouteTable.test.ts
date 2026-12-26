@@ -29,9 +29,8 @@ function addresses(file: string): string[] {
     .join('/')
     .replace(/\.tsx?$/, '')
     .replace(/(^|\/)index$/, '');
-  return [ROOM, 'other'].map(
-    (value) => `/api/${path.replace(/\[[^\]]+\]/g, value)}`,
-  );
+  const values = path.includes('[') ? [ROOM, 'other'] : [ROOM];
+  return values.map((value) => `/api/${path.replace(/\[[^\]]+\]/g, value)}`);
 }
 
 const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
@@ -43,15 +42,38 @@ describe('home door route table', () => {
     expect(all.length).toBeGreaterThan(90);
   });
 
-  it('reaches exactly the listed routes, and only for this battle', () => {
-    const reachable = all.flatMap((file) =>
+  const reachable = (game: Parameters<typeof allowedDoorRoute>[2]) =>
+    all.flatMap((file) =>
       addresses(file).flatMap((target) =>
         METHODS.filter(
-          (method) =>
-            allowedDoorRoute(method, target, { roomCode: ROOM }) !== null,
+          (method) => allowedDoorRoute(method, target, game, 'pid_me') !== null,
         ).map((method) => `${method} ${target}`),
       ),
     );
-    expect(reachable).toEqual([`GET /api/multiplayer/invites/${ROOM}`]);
+
+  it('reaches exactly the listed routes, and only for this battle', () => {
+    expect(reachable({ matchId: 'match-1', roomCode: ROOM })).toEqual([
+      `GET /api/multiplayer/invites/${ROOM}`,
+    ]);
+  });
+
+  it('reaches exactly the listed routes for a co-op campaign', () => {
+    // Routes that need a query are in homeDoorPolicy.test.ts.
+    expect(
+      reachable({ matchId: ROOM, roomCode: ROOM, campaignId: ROOM }),
+    ).toEqual([
+      `GET /api/campaigns/${ROOM}/assigned-design`,
+      `GET /api/campaigns/${ROOM}/head`,
+      `GET /api/campaigns/${ROOM}`,
+      `GET /api/encounters/${ROOM}`,
+      'GET /api/encounters/other',
+      `GET /api/encounters/${ROOM}/validate`,
+      'GET /api/encounters/other/validate',
+      'GET /api/encounters',
+      `GET /api/multiplayer/matches/${ROOM}/battles`,
+      `GET /api/multiplayer/matches/${ROOM}/participants`,
+      'GET /api/units/custom/combat-catalog',
+      'GET /api/units',
+    ]);
   });
 });

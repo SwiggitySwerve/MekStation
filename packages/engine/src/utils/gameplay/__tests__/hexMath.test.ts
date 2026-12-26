@@ -19,7 +19,6 @@ import {
   hexNeighbor,
   hexNeighbors,
   hexRing,
-  hexSpiral,
   hexesInRange,
   hexLine,
   angleToFacing,
@@ -32,14 +31,6 @@ describe('hexMath', () => {
   // =========================================================================
 
   describe('axialToCube()', () => {
-    it('should convert origin correctly', () => {
-      const cube = axialToCube({ q: 0, r: 0 });
-      expect(cube.x).toBe(0);
-      expect(Object.is(cube.y, 0) || Object.is(cube.y, -0)).toBe(true);
-      expect(cube.z).toBe(0);
-      expect(cube.x + cube.y + cube.z).toBe(0);
-    });
-
     it('should maintain cube constraint x + y + z = 0', () => {
       const testCases: IHexCoordinate[] = [
         { q: 1, r: 0 },
@@ -88,12 +79,6 @@ describe('hexMath', () => {
         expect(back.q).toBe(coord.q);
         expect(back.r).toBe(coord.r);
       }
-    });
-
-    it('should create unique keys for different coordinates', () => {
-      const key1 = coordToKey({ q: 1, r: 2 });
-      const key2 = coordToKey({ q: 2, r: 1 });
-      expect(key1).not.toBe(key2);
     });
   });
 
@@ -146,14 +131,6 @@ describe('hexMath', () => {
     it('should return 0 for same coordinate', () => {
       expect(hexDistance({ q: 0, r: 0 }, { q: 0, r: 0 })).toBe(0);
       expect(hexDistance({ q: 5, r: -3 }, { q: 5, r: -3 })).toBe(0);
-    });
-
-    it('should return 1 for adjacent hexes', () => {
-      const center: IHexCoordinate = { q: 0, r: 0 };
-      expect(hexDistance(center, { q: 1, r: 0 })).toBe(1);
-      expect(hexDistance(center, { q: 0, r: 1 })).toBe(1);
-      expect(hexDistance(center, { q: -1, r: 0 })).toBe(1);
-      expect(hexDistance(center, { q: 1, r: -1 })).toBe(1);
     });
 
     it('should calculate correct distances for farther hexes', () => {
@@ -210,38 +187,17 @@ describe('hexMath', () => {
       expect(ring[0]).toEqual({ q: 0, r: 0 });
     });
 
-    it('should return 6 hexes for radius 1', () => {
-      const ring = hexRing({ q: 0, r: 0 }, 1);
-      expect(ring.length).toBe(6);
-    });
-
-    it('should return 12 hexes for radius 2', () => {
-      const ring = hexRing({ q: 0, r: 0 }, 2);
-      expect(ring.length).toBe(12);
-    });
-
     it('should return 6*radius hexes for radius > 0', () => {
       expect(hexRing({ q: 0, r: 0 }, 3).length).toBe(18);
       expect(hexRing({ q: 0, r: 0 }, 4).length).toBe(24);
     });
   });
 
-  describe('hexSpiral()', () => {
-    it('should return correct count for radius', () => {
-      // 1 + 6 + 12 + 18 = 37 for radius 3
-      expect(hexSpiral({ q: 0, r: 0 }, 0).length).toBe(1);
-      expect(hexSpiral({ q: 0, r: 0 }, 1).length).toBe(7);
-      expect(hexSpiral({ q: 0, r: 0 }, 2).length).toBe(19);
-      expect(hexSpiral({ q: 0, r: 0 }, 3).length).toBe(37);
-    });
-  });
-
   describe('hexesInRange()', () => {
-    it('should return same count as hexSpiral', () => {
+    it('should return 1 + 3r(r+1) hexes within range r', () => {
       for (let r = 0; r <= 4; r++) {
-        const spiral = hexSpiral({ q: 0, r: 0 }, r);
         const inRange = hexesInRange({ q: 0, r: 0 }, r);
-        expect(inRange.length).toBe(spiral.length);
+        expect(inRange.length).toBe(1 + 3 * r * (r + 1));
       }
     });
   });

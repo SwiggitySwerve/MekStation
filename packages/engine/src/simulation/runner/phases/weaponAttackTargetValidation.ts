@@ -5,6 +5,9 @@ import {
   type IGameState,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { isSecondaryTarget } from '@/utils/gameplay/attackTargets';
+import { chainWhipTargetBlockedReason } from '@/utils/gameplay/chainWhipHold';
+import { primaryTargetLimit } from '@/utils/gameplay/crewSeats';
 import { stealthSecondaryTargetBlockedReason } from '@/utils/gameplay/electronicWarfare';
 import {
   getUnitLifecycle,
@@ -103,7 +106,7 @@ export function validateDeclaredAttackTarget(options: {
   gameId: string;
   unitId: string;
   targetId: string;
-  primaryTargetId?: string;
+  firedTargetIds?: readonly string[];
   declaredWeaponIds: readonly string[];
 }): { permitted: true; target: IUnitGameState } | { permitted: false } {
   const { currentState, declaredWeaponIds, events, gameId, targetId, unitId } =
@@ -112,10 +115,14 @@ export function validateDeclaredAttackTarget(options: {
   const target = currentState.units[targetId];
   const details =
     invalidTargetDetails(attacker, target, targetId) ??
+    chainWhipTargetBlockedReason(attacker, targetId) ??
     stealthSecondaryTargetBlockedReason(
       target,
-      targetId,
-      options.primaryTargetId,
+      isSecondaryTarget(
+        targetId,
+        options.firedTargetIds,
+        primaryTargetLimit(attacker),
+      ),
     );
 
   if (details) {

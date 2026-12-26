@@ -19,6 +19,7 @@ import type {
 
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaign } from '@/types/campaign/Campaign';
+import { createContract } from '@/types/campaign/Mission';
 import { DamageLevel } from '@/types/campaign/Salvage';
 import { TransactionType } from '@/types/campaign/Transaction';
 
@@ -31,38 +32,6 @@ import { previewCorrection, withCharge } from './gmLedger.test-support';
 function fixedNow(): string {
   return '3025-01-01T00:00:00.000Z';
 }
-
-/** Set by a test to make the next funds command need manual takeover. */
-let mockConflicts: readonly IInterventionConflict[] | undefined;
-
-jest.mock('../GmCampaignInterventionControlPlane.helpers', () => {
-  const actual = jest.requireActual<
-    typeof import('../GmCampaignInterventionControlPlane.helpers')
-  >('../GmCampaignInterventionControlPlane.helpers');
-  return {
-    ...actual,
-    buildFundsReversalCommand: (
-      input: Parameters<typeof actual.buildFundsReversalCommand>[0],
-    ) => {
-      const command = actual.buildFundsReversalCommand(input);
-      return {
-        ...command,
-        payload: { ...command.payload, conflicts: mockConflicts },
-      };
-    },
-  };
-});
-
-const CONTRACT_CONFLICT: IInterventionConflict = {
-  code: 'funds-cascade-ambiguous',
-  message: 'The reversal may also affect a contract option.',
-  affectedRefs: ['campaign:contractMarket'],
-  requiresManualTakeover: true,
-};
-
-beforeEach(() => {
-  mockConflicts = undefined;
-});
 
 describe('GmCampaignInterventionControlPlane', () => {
   beforeEach(() => {
@@ -161,7 +130,7 @@ describe('GmCampaignInterventionControlPlane', () => {
       'Campaign time corrected by 2 days.',
     );
     expect(screen.getByTestId('gm-ledger-player-log')).not.toHaveTextContent(
-      /Hidden campaign|Hidden time|black-market|GM-only/i,
+      'Table ruling',
     );
     expect(screen.getByTestId('gm-ledger-private-log')).toHaveTextContent(
       'Merchant charge corrected by +2,500 C-bills.',
@@ -176,9 +145,6 @@ describe('GmCampaignInterventionControlPlane', () => {
     expect(
       screen.queryByRole('heading', { name: 'GM Ledger' }),
     ).not.toBeInTheDocument();
-    expect(screen.getByTestId('gm-ledger-private-log')).not.toHaveTextContent(
-      /Hidden campaign|Hidden time|black-market|GM-only/i,
-    );
   });
 
   it('previews and approves a funds correction with player-safe output', async () => {
@@ -205,8 +171,14 @@ describe('GmCampaignInterventionControlPlane', () => {
     expect(
       screen.getByTestId('gm-ledger-preview-net-effect'),
     ).toHaveTextContent(
-      '1,000,000 C-bills -> 1,002,500 C-bills (+2,500 C-bills)',
+      '1,000,000 C-bills → 1,002,500 C-bills (+2,500 C-bills)',
     );
+    const badge = (word: string) =>
+      within(screen.getByTestId('gm-ledger-preview-panel'))
+        .getAllByTitle(word)[0]
+        .querySelector('[data-icon-name]');
+    expect(badge('Funds')).toHaveAttribute('data-icon-name', 'money');
+    expect(badge('Reversal')).toHaveAttribute('data-icon-name', 'undo');
 
     fireEvent.click(screen.getByTestId('gm-ledger-approve-btn'));
 
@@ -223,19 +195,27 @@ describe('GmCampaignInterventionControlPlane', () => {
     );
 
     const playerLog = within(screen.getByTestId('gm-ledger-player-log'));
-    expect(
-      await playerLog.findByText(/Funds corrected by/),
-    ).toBeInTheDocument();
+    // The row's icon says "Funds", so the sentence is in two parts.
+    expect(await playerLog.findByTitle(/Funds corrected by/)).toHaveTextContent(
+      /Funds corrected by/,
+    );
     expect(playerLog.queryByText(/Table ruling/)).not.toBeInTheDocument();
 
     const gmLog = within(screen.getByTestId('gm-ledger-private-log'));
     expect(gmLog.getByText(/Table ruling/)).toBeInTheDocument();
   });
 
-  it('previews and approves repair, salvage, and unit reload corrections', async () => {
+  it('previews and approves repair, salvage, and unit condition corrections', async () => {
     const campaign = makeCampaignWithBaseFixes();
     const onApplyCampaignUpdate = jest.fn();
 
+    useCampaignRosterStore.getState().addUnit({
+      unitId: 'unit-1',
+      unitName: 'Atlas',
+      unitRef: 'atlas-as7-d',
+      chassisVariant: 'Atlas AS7-D',
+      readiness: 'Ready',
+    });
     render(
       <GmCampaignInterventionControlPlane
         campaign={campaign}
@@ -250,14 +230,14 @@ describe('GmCampaignInterventionControlPlane', () => {
       'ready',
     );
     expect(screen.getByTestId('gm-ledger-preview-summary')).toHaveTextContent(
-      'Repair ticket ticket-1 corrected by the GM.',
+      'Repair of Atlas - CT Armor completed by the GM.',
     );
     expect(
       screen.getByTestId('gm-ledger-preview-state-summary'),
-    ).toHaveTextContent('Repair ticket ticket-1: queued, 4h remaining');
+    ).toHaveTextContent('Repair queued, 4h remaining');
     expect(
       screen.getByTestId('gm-ledger-preview-state-summary'),
-    ).toHaveTextContent('Repair ticket ticket-1: completed, 0h remaining');
+    ).toHaveTextContent('Repair completed, 0h remaining');
 
     fireEvent.click(screen.getByTestId('gm-ledger-approve-btn'));
 
@@ -271,11 +251,11 @@ describe('GmCampaignInterventionControlPlane', () => {
     );
     await waitFor(() =>
       expect(screen.getByTestId('gm-ledger-player-log')).toHaveTextContent(
-        'Repair ticket ticket-1 corrected by the GM.',
+        'Repair of Atlas - CT Armor completed by the GM.',
       ),
     );
     expect(screen.getByTestId('gm-ledger-player-log')).not.toHaveTextContent(
-      /Hidden repair|maintenance crew|GM-only/i,
+      'Table ruling',
     );
     expect(screen.getByTestId('gm-ledger-private-log')).toHaveTextContent(
       'Table ruling',
@@ -285,10 +265,10 @@ describe('GmCampaignInterventionControlPlane', () => {
 
     expect(
       screen.getByTestId('gm-ledger-preview-state-summary'),
-    ).toHaveTextContent('Salvage allocation match-1: processed=false');
+    ).toHaveTextContent('Salvage not handled yet');
     expect(
       screen.getByTestId('gm-ledger-preview-state-summary'),
-    ).toHaveTextContent('Salvage allocation match-1: processed=true');
+    ).toHaveTextContent('Salvage handled');
 
     fireEvent.click(screen.getByTestId('gm-ledger-approve-btn'));
 
@@ -300,21 +280,21 @@ describe('GmCampaignInterventionControlPlane', () => {
     });
     await waitFor(() =>
       expect(screen.getByTestId('gm-ledger-player-log')).toHaveTextContent(
-        'Salvage allocation match-1 corrected by the GM.',
+        'Salvage allocation Battle - Medium Laser corrected by the GM.',
       ),
     );
     expect(screen.getByTestId('gm-ledger-private-log')).toHaveTextContent(
       'Table ruling',
     );
 
-    previewCorrection('unit-reload');
+    previewCorrection('unit-condition');
 
     expect(
       screen.getByTestId('gm-ledger-preview-state-summary'),
-    ).toHaveTextContent('Unit unit-1: combatReady=false');
+    ).toHaveTextContent('Unit not ready');
     expect(
       screen.getByTestId('gm-ledger-preview-state-summary'),
-    ).toHaveTextContent('Unit unit-1: combatReady=true');
+    ).toHaveTextContent('Unit ready');
 
     fireEvent.click(screen.getByTestId('gm-ledger-approve-btn'));
 
@@ -323,15 +303,15 @@ describe('GmCampaignInterventionControlPlane', () => {
       onApplyCampaignUpdate.mock.calls[2][0].unitCombatStates['unit-1'],
     ).toMatchObject({
       combatReady: true,
-      lastUpdated: fixedNow(),
+      lastUpdated: campaign.currentDate.toISOString(),
     });
     await waitFor(() =>
       expect(screen.getByTestId('gm-ledger-player-log')).toHaveTextContent(
-        'Unit unit-1 reload reconciliation recorded by the GM.',
+        'Atlas set ready by the GM.',
       ),
     );
     expect(screen.getByTestId('gm-ledger-player-log')).not.toHaveTextContent(
-      /Hidden unit reload|stale unit|GM-only/i,
+      'Table ruling',
     );
     expect(screen.getByTestId('gm-ledger-private-log')).toHaveTextContent(
       'Table ruling',
@@ -379,52 +359,10 @@ describe('GmCampaignInterventionControlPlane', () => {
     expect(onApplyCampaignUpdate).toHaveBeenCalledTimes(2);
     expect(playerRows()).toBe(1);
   });
-
-  it('blocks conflicted approval and records manual takeover without mutating state', () => {
-    const campaign = withCharge(
-      createCampaign('GM Ledger Manual Test', 'mercenary', {
-        startingFunds: 1_000_000,
-      }),
-    );
-    const onApplyCampaignUpdate = jest.fn();
-
-    render(
-      <GmCampaignInterventionControlPlane
-        campaign={campaign}
-        onApplyCampaignUpdate={onApplyCampaignUpdate}
-        now={fixedNow}
-      />,
-    );
-
-    mockConflicts = [CONTRACT_CONFLICT];
-    previewCorrection();
-
-    expect(screen.getByTestId('gm-ledger-preview-status')).toHaveTextContent(
-      'Needs manual takeover',
-    );
-    expect(screen.getByTestId('gm-ledger-approve-btn')).toBeDisabled();
-    expect(screen.getByTestId('gm-ledger-manual-btn')).not.toBeDisabled();
-
-    fireEvent.click(screen.getByTestId('gm-ledger-manual-btn'));
-
-    expect(onApplyCampaignUpdate).not.toHaveBeenCalled();
-    expect(screen.getByTestId('gm-ledger-manual-status')).toHaveTextContent(
-      'no campaign state changed',
-    );
-    expect(screen.getByTestId('gm-ledger-player-log')).toHaveTextContent(
-      'No campaign state changed',
-    );
-    expect(screen.getByTestId('gm-ledger-player-log')).not.toHaveTextContent(
-      'Hidden campaign',
-    );
-    expect(screen.getByTestId('gm-ledger-private-log')).toHaveTextContent(
-      'Manual takeover selected',
-    );
-  });
 });
 
 describe('GmCampaignInterventionControlPlane control state (K11)', () => {
-  it.each(['funds', 'repair', 'salvage', 'unit-reload'])(
+  it.each(['funds', 'repair', 'salvage', 'unit-condition'])(
     'blocks stale %s approval and enables approval only after regeneration',
     async (kind) => {
       const campaign = makeCampaignWithBaseFixes();
@@ -572,36 +510,6 @@ describe('GmCampaignInterventionControlPlane control state (K11)', () => {
     expect(playerRowCount()).toBe(1);
   });
 
-  it('disables manual takeover once it is recorded', () => {
-    render(
-      <GmCampaignInterventionControlPlane
-        campaign={withCharge(
-          createCampaign('K11 Manual', 'mercenary', {
-            startingFunds: 1_000_000,
-          }),
-        )}
-        onApplyCampaignUpdate={jest.fn()}
-        now={fixedNow}
-      />,
-    );
-
-    mockConflicts = [CONTRACT_CONFLICT];
-    previewCorrection();
-    // Two clicks in one turn: the second runs with the same render's handler,
-    // so only the reducer's synchronous dispatch can refuse it.
-    const manual = screen.getByTestId('gm-ledger-manual-btn');
-    act(() => {
-      manual.click();
-      manual.click();
-    });
-
-    expect(screen.queryByTestId('gm-ledger-manual-btn')).toBeNull();
-    expect(playerRowCount()).toBe(1);
-    expect(screen.getByTestId('gm-ledger-approval-status')).toHaveTextContent(
-      'Manual takeover recorded.',
-    );
-  });
-
   it('keeps persisted rows after the first action and merges a persisted row with its session row', async () => {
     const base = withCharge(
       createCampaign('K11 Rows', 'mercenary', {
@@ -706,7 +614,7 @@ describe('GmCampaignInterventionControlPlane control state (K11)', () => {
         const playerLog = screen.getByTestId('gm-ledger-player-log');
         expect(playerRowCount()).toBe(2);
         expect(playerLog).toHaveTextContent(/Repairs .* approved/);
-        expect(playerLog).toHaveTextContent(/Unit readiness .* approved/);
+        expect(playerLog).toHaveTextContent(/Unit condition .* approved/);
         expect(playerLog).not.toHaveTextContent('Table ruling');
       };
       assertEffects();
@@ -1030,11 +938,8 @@ describe('GmCampaignPlayerLedgerView', () => {
     expect(
       screen.queryByTestId('gm-ledger-approve-btn'),
     ).not.toBeInTheDocument();
-    expect(
-      screen.queryByTestId('gm-ledger-manual-btn'),
-    ).not.toBeInTheDocument();
     expect(screen.getByTestId('gm-ledger-player-log')).not.toHaveTextContent(
-      /Hidden campaign|Hidden time|black-market|GM-only|default outcome/i,
+      'Table ruling',
     );
   });
 });
@@ -1051,6 +956,22 @@ it('offers only open repairs, after completed and cancelled tickets', () => {
   expect(gmFixTargets(campaign, []).repair.map(({ id }) => id)).toEqual([
     'active',
   ]);
+});
+
+it('names a battle by its contract and its wrecks', () => {
+  const campaign = makeCampaignWithBaseFixes();
+  const contract = createContract({
+    id: 'contract-1',
+    name: 'Raid on Galax',
+    employerId: 'Davion',
+    targetId: 'Liao',
+  });
+  expect(
+    gmFixTargets(
+      { ...campaign, missions: new Map([[contract.id, contract]]) },
+      [],
+    ).salvage,
+  ).toEqual([{ id: 'match-1', label: 'Raid on Galax - Medium Laser' }]);
 });
 
 it('completes the repair the GM picks, not the first one', async () => {

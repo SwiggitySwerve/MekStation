@@ -27,10 +27,8 @@ import { BranchCheckpointCache } from '@/lib/events/checkpoints/BranchCheckpoint
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
-import {
-  nextMatchSequenceAfter,
-  revisionForMatchSequence,
-} from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
+import { revisionForMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
+import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { MATCH_BASELINE_BRANCH_ID } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import { matchStoreHistoryReader } from '@/lib/multiplayer/server/MatchCheckpointHistory';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
@@ -54,6 +52,7 @@ import {
 import { DurableMatchStore } from '../DurableMatchStore';
 import { commitGmCombatRewind } from '../history/GmCombatRewindCommit';
 import { matchStreamRef } from '../history/GmCombatRewindPreview';
+import { openViewerProbe } from '../history/rewindViewerProbe';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { recoverActiveMatches } from '../MatchRecovery';
 import { consultMatchRecoveryJournalHead } from '../MatchRecoveryJournalHead';
@@ -108,7 +107,9 @@ const FULL_DIGEST = digestReplayCheckpointState(
 
 const META: IMatchMeta = {
   matchId: MATCH_ID,
-  hostPlayerId: 'p1',
+  // Holds no side, or a match with hidden information could not be taken back.
+  hostPlayerId: 'referee',
+  seats: addSpectatorSeat([], { playerId: 'referee', displayName: 'Referee' }),
   playerIds: ['p1', 'p2'],
   sideAssignments: [
     { playerId: 'p1', side: 'player' },
@@ -146,18 +147,6 @@ async function recordBase(source: IMatchEventSource): Promise<void> {
 }
 
 describe('match recovery checkpoint door', () => {
-  /**
-   * The head revision this fixture pins IS the store's next sequence -
-   * the number `DurableMatchStore`'s commit-time check derives. S5
-   * (task 1.5) named that derivation; this row fails if the two sides
-   * of the offset are ever moved apart.
-   */
-  it('pins the head revision as the named next match sequence', () => {
-    expect(HEAD_REVISION).toBe(
-      nextMatchSequenceAfter(EVENTS[EVENTS.length - 1]!.sequence),
-    );
-  });
-
   let dir: string;
 
   beforeEach(async () => {
@@ -242,7 +231,7 @@ describe('match recovery checkpoint door', () => {
      */
     describe('and the stream is on the journal arm', () => {
       beforeEach(async () => {
-        _setCombatJournalAuthorityModeForTests('shadow');
+        _setCombatJournalAuthorityModeForTests('enabled');
         await store.seedJournalFromInitialEvents!(MATCH_ID, EVENTS);
         // The head is persisted state; recovery must not need the flag.
         _setCombatJournalAuthorityModeForTests('off');
@@ -301,7 +290,12 @@ describe('match recovery checkpoint door', () => {
     getSQLiteService({
       path: path.join(dir, 'rewind-journal.db'),
     }).initialize();
-    await writeLog(store);
+    // Two orders, so the rewind target is where one order ends.
+    const opening = EVENTS.slice(0, BASE_REVISION);
+    await store.createMatch(META);
+    for (const event of opening) {
+      await store.appendEvent(MATCH_ID, event);
+    }
     const db = getSQLiteService().getDatabase();
     // The log reaches the journal through the S1 mirror's create-path
     // seed, the history the commit anchors its candidate to and verifies
@@ -309,7 +303,15 @@ describe('match recovery checkpoint door', () => {
     // runs with no mode set.
     _setCombatJournalAuthorityModeForTests('enabled');
     try {
-      await store.seedJournalFromInitialEvents(MATCH_ID, EVENTS);
+      await store.seedJournalFromInitialEvents(MATCH_ID, opening);
+      expect(
+        await store.appendCommandBatch(MATCH_ID, {
+          commandId: 'after-target',
+          actorId: META.hostPlayerId,
+          expectedRevision: BASE_REVISION,
+          events: EVENTS.slice(BASE_REVISION),
+        }),
+      ).toMatchObject({ kind: 'committed' });
     } finally {
       _setCombatJournalAuthorityModeForTests(null);
     }
@@ -328,6 +330,8 @@ describe('match recovery checkpoint door', () => {
       buildGmCombatRewindCommitDeps({
         store,
         meta: META,
+        // Who sees a difference is not looked at here.
+        probe: openViewerProbe(META),
         priorHeadRevision: streamHead.revision,
         nowIso: () => RECORDED_AT,
       }),

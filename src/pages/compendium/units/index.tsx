@@ -32,6 +32,8 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { IUnitEntry } from '@/types/pages';
 import { isUnitFamily, UNIT_FAMILIES } from '@/types/unit/UnitIndex';
 import { battleValueInRange } from '@/utils/battleValueList';
+import { loadJson, untilAnswered } from '@/utils/loadJson';
+import { unitNameIncludes } from '@/utils/unit/composeUnitName';
 
 /** A gun emplacement has no weight, class or Battle Value to show. */
 const EMPLACEMENT_BLANKS: readonly SortColumn[] = [
@@ -79,15 +81,6 @@ function numericFilterValues(filters: FilterState): NumericFilterValues {
   };
 }
 
-function unitMatchesSearch(unit: IUnitEntry, searchLower: string): boolean {
-  return (
-    !searchLower ||
-    unit.name.toLowerCase().includes(searchLower) ||
-    unit.chassis.toLowerCase().includes(searchLower) ||
-    unit.variant.toLowerCase().includes(searchLower)
-  );
-}
-
 function unitMatchesNumericFilters(
   unit: IUnitEntry,
   values: NumericFilterValues,
@@ -107,12 +100,11 @@ function filterUnits(
   units: readonly IUnitEntry[],
   filters: FilterState,
 ): IUnitEntry[] {
-  const searchLower = filters.search.toLowerCase();
   const numericFilters = numericFilterValues(filters);
 
   return units.filter(
     (unit) =>
-      unitMatchesSearch(unit, searchLower) &&
+      unitNameIncludes(unit, filters.search) &&
       unitMatchesSelectFilters(unit, filters) &&
       unitMatchesNumericFilters(unit, numericFilters),
   );
@@ -152,15 +144,12 @@ async function fetchCatalog(
   url: string,
   signal: AbortSignal,
 ): Promise<IUnitEntry[]> {
-  let data: { success: boolean; data?: IUnitEntry[]; error?: string };
-  try {
-    const response = await fetch(url, { signal });
-    data = (await response.json()) as typeof data;
-  } catch {
-    throw new Error('Failed to connect to server');
-  }
-  if (!data.success) throw new Error(data.error || 'Failed to load units');
-  return data.data || [];
+  const { data } = await loadJson<{ data?: IUnitEntry[] }>(
+    'The units could not be loaded',
+    url,
+    { signal },
+  );
+  return data ?? [];
 }
 
 export default function CanonicalUnitsListPage(): React.ReactElement {
@@ -168,6 +157,8 @@ export default function CanonicalUnitsListPage(): React.ReactElement {
   const family = router.query.family ?? 'battlemechs';
   const [loadedUnits, setLoadedUnits] = useState<IUnitEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Counts the requests; Try Again starts another one. */
+  const [attempt, setAttempt] = useState(0);
   const [bvStatus, setBvStatus] = useState<BattleValueStatus>('pending');
   const [currentPage, setCurrentPage] = useState(1);
   const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
@@ -194,23 +185,33 @@ export default function CanonicalUnitsListPage(): React.ReactElement {
     // The index answers first, so matches show while the server is still
     // calculating Battle Value for the full catalog.
     const familyQuery = family === 'battlemechs' ? '' : `family=${family}`;
-    const index = fetchCatalog(
-      `/api/catalog?${familyQuery ? `${familyQuery}&` : ''}includeBV=false`,
-      signal,
-    ).catch(() => null);
-    const full = fetchCatalog(
-      `/api/catalog${familyQuery ? `?${familyQuery}` : ''}`,
-      signal,
-    );
     let settled = false;
+    let hasRows = false;
+    const showRows = (rows: IUnitEntry[]) => {
+      hasRows = true;
+      setError(null);
+      setLoadedUnits(rows);
+    };
+    const load = (url: string) =>
+      untilAnswered(
+        () => fetchCatalog(url, signal),
+        (sentence) => {
+          if (!hasRows) setError(sentence);
+        },
+        signal,
+      );
+    const index = load(
+      `/api/catalog?${familyQuery ? `${familyQuery}&` : ''}includeBV=false`,
+    ).catch(() => null);
+    const full = load(`/api/catalog${familyQuery ? `?${familyQuery}` : ''}`);
     void index.then((rows) => {
-      if (rows && !settled && !signal.aborted) setLoadedUnits(rows);
+      if (rows && !settled && !signal.aborted) showRows(rows);
     });
     full.then(
       (rows) => {
         if (signal.aborted) return;
         settled = true;
-        setLoadedUnits(rows);
+        showRows(rows);
         setBvStatus('ready');
       },
       async (reason: Error) => {
@@ -221,7 +222,7 @@ export default function CanonicalUnitsListPage(): React.ReactElement {
       },
     );
     return () => controller.abort();
-  }, [family, router.isReady]);
+  }, [family, router.isReady, attempt]);
 
   const loading = loadedUnits === null;
   const units = loadedUnits ?? EMPTY_UNITS;
@@ -276,6 +277,9 @@ export default function CanonicalUnitsListPage(): React.ReactElement {
         message={error}
         backLink="/compendium"
         backLabel="Back to Compendium"
+        onRetry={
+          isUnitFamily(family) ? () => setAttempt(attempt + 1) : undefined
+        }
       />
     );
   }

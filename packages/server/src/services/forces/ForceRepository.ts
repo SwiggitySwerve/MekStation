@@ -16,72 +16,36 @@ import {
   createSingleton as createRepositorySingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
-import { invokeEncounterCascadeHook } from '@/services/forces/ForceRepository.cascade';
 import {
   ForceErrorCode,
   type IForceOperationResult,
 } from '@/services/forces/ForceRepository.types';
 
-import { getSQLiteService } from '../persistence/SQLiteService';
-import {
-  hydrateForce,
-  type CanonicalUnitStatsResolver,
-  type ForceRow,
+import type {
+  CanonicalUnitStatsResolver,
+  ForceRow,
 } from './ForceRepository.helpers';
+
+import { getEncounterRepository } from '../encounter/EncounterRepository';
+import { getSQLiteService } from '../persistence/SQLiteService';
+import { hydrateForces } from './ForceRepository.hydration';
 import {
   createForceOperation,
   updateForceOperation,
+  assignmentWriteResult,
   updateAssignmentOperation,
   swapAssignmentsOperation,
 } from './ForceRepository.operations';
-
-// =============================================================================
-// Result Types
-// =============================================================================
-
-// Re-exported from ForceRepository.types so existing consumers that import
-// these from `@/services/forces/ForceRepository` keep working unchanged.
-export { ForceErrorCode };
-export type { IForceOperationResult };
 
 export interface ForceRepositoryOptions {
   readonly canonicalUnitStatsResolver?: CanonicalUnitStatsResolver;
 }
 
 // =============================================================================
-// Repository Interface
-// =============================================================================
-
-export interface IForceRepository {
-  initialize(): void;
-  createForce(
-    request: ICreateForceRequest,
-    slotCount?: number,
-  ): IForceOperationResult;
-  updateForce(id: string, request: IUpdateForceRequest): IForceOperationResult;
-  deleteForce(id: string): IForceOperationResult;
-  getForceById(id: string): ForceEntity | null;
-  getForceByAssignmentId(assignmentId: string): ForceEntity | null;
-  getAllForces(): readonly ForceEntity[];
-  getRootForces(): readonly ForceEntity[];
-  getChildForces(parentId: string): readonly ForceEntity[];
-  findDuplicatePilotSlot(assignmentId: string, pilotId: string): number | null;
-  updateAssignment(
-    assignmentId: string,
-    request: IUpdateAssignmentRequest,
-  ): IForceOperationResult;
-  swapAssignments(
-    assignmentId1: string,
-    assignmentId2: string,
-  ): IForceOperationResult;
-  clearAssignment(assignmentId: string): IForceOperationResult;
-}
-
-// =============================================================================
 // Repository Implementation
 // =============================================================================
 
-export class ForceRepository implements IForceRepository {
+export class ForceRepository {
   private initialized = false;
   private canonicalUnitStatsResolver: CanonicalUnitStatsResolver | undefined;
 
@@ -182,7 +146,26 @@ export class ForceRepository implements IForceRepository {
       return null;
     }
 
-    return this.hydrate(row);
+    return this.hydrate([row])[0] ?? null;
+  };
+
+  /** The named forces that exist, each read once, in the order first named. */
+  getForcesByIds = (
+    ids: readonly string[],
+  ): ReadonlyMap<string, ForceEntity> => {
+    if (ids.length === 0) return new Map();
+    this.initialize();
+
+    const rows = getSQLiteService()
+      .getDatabase()
+      .prepare(
+        `SELECT forces.* FROM json_each(?) AS named
+         INNER JOIN forces ON forces.id = named.value
+         ORDER BY named.key`,
+      )
+      .all(JSON.stringify([...new Set(ids)])) as ForceRow[];
+
+    return new Map(this.hydrate(rows).map((force) => [force.id, force]));
   };
 
   /**
@@ -212,18 +195,7 @@ export class ForceRepository implements IForceRepository {
       .prepare('SELECT * FROM forces ORDER BY created_at DESC')
       .all() as ForceRow[];
 
-    return rows.map((row) => this.hydrate(row));
-  };
-
-  getRootForces = (): readonly ForceEntity[] => {
-    this.initialize();
-
-    const db = getSQLiteService().getDatabase();
-    const rows = db
-      .prepare('SELECT * FROM forces WHERE parent_id IS NULL ORDER BY name')
-      .all() as ForceRow[];
-
-    return rows.map((row) => this.hydrate(row));
+    return this.hydrate(rows);
   };
 
   getChildForces = (parentId: string): readonly ForceEntity[] => {
@@ -234,7 +206,7 @@ export class ForceRepository implements IForceRepository {
       .prepare('SELECT * FROM forces WHERE parent_id = ? ORDER BY name')
       .all(parentId) as ForceRow[];
 
-    return rows.map((row) => this.hydrate(row));
+    return this.hydrate(rows);
   };
 
   updateForce = (
@@ -255,7 +227,7 @@ export class ForceRepository implements IForceRepository {
    *   force row remains present after a rollback, so callers see the force
    *   delete as having "not happened" rather than a half-applied state.
    *
-   *   The cascade hook is invoked BEFORE the force-row DELETE so the
+   *   The encounters are cleared BEFORE the force-row DELETE so the
    *   referential pattern is "clear references first, then drop the target" —
    *   if we deleted the force first, the json_extract WHERE clauses in the
    *   cascade would still match (the IDs are stored in JSON columns, not
@@ -268,13 +240,14 @@ export class ForceRepository implements IForceRepository {
     const db = getSQLiteService().getDatabase();
 
     try {
+      // Outside the transaction: a rollback must not take back the table the
+      // repository notes as made.
+      const encounters = getEncounterRepository();
+      encounters.initialize();
       const txn = db.transaction((forceId: string) => {
-        // Step 1: Cascade-clear any encounters that reference this force.
-        // Hook is registered by EncounterRepository's singleton factory at
-        // module-init time; if it throws, the whole transaction rolls back.
-        // No-op when the encounter module is not yet loaded (e.g. cold-start
-        // standalone Force-only flow).
-        invokeEncounterCascadeHook(forceId);
+        // Step 1: Clear this force from every encounter that names it; if it
+        // throws, the whole transaction rolls back.
+        encounters.clearForceReference(forceId);
 
         // Step 2: Un-link any child forces (FK ON DELETE SET NULL would do
         // this for us, but explicit is clearer + survives schema changes).
@@ -361,11 +334,13 @@ export class ForceRepository implements IForceRepository {
     const db = getSQLiteService().getDatabase();
 
     try {
-      db.prepare(
-        'UPDATE force_assignments SET pilot_id = NULL, unit_id = NULL, roster_unit_id = NULL, campaign_id = NULL WHERE id = ?',
-      ).run(assignmentId);
+      const { changes } = db
+        .prepare(
+          'UPDATE force_assignments SET pilot_id = NULL, unit_id = NULL, roster_unit_id = NULL, campaign_id = NULL WHERE id = ?',
+        )
+        .run(assignmentId);
 
-      return { success: true, id: assignmentId };
+      return assignmentWriteResult(assignmentId, changes);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
       return {
@@ -386,8 +361,8 @@ export class ForceRepository implements IForceRepository {
     this.canonicalUnitStatsResolver = resolver;
   };
 
-  private hydrate(row: ForceRow): ForceEntity {
-    return hydrateForce(row, {
+  private hydrate(rows: readonly ForceRow[]): ForceEntity[] {
+    return hydrateForces(rows, {
       canonicalUnitStatsResolver: this.canonicalUnitStatsResolver,
     });
   }

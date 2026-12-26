@@ -20,6 +20,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { keepSavesOrExit } from './keep-saves.mjs';
+
 // Next's own clean exclusion: entries matching it survive a build.
 const KEPT_BY_NEXT = /^(cache|dev|lock)/;
 const ASIDE_ROOT = path.join('cache', 'build-aside');
@@ -168,6 +170,8 @@ async function setAside(root) {
 if (process.argv[2] === '--delete') {
   deleteAsides(process.argv[3], process.argv.slice(4));
 } else {
+  // Outside the try: when saves cannot be carried away, the build must stop.
+  keepSavesOrExit(process.cwd());
   try {
     await setAside(process.cwd());
   } catch (error) {

@@ -1,6 +1,6 @@
 /**
- * The D10 command -> append pipeline for one campaign batch, extracted
- * from `CampaignMatchHost` (umbrella 8.4 follow-on; finding #40).
+ * The command -> append pipeline for one campaign batch, extracted
+ * from `CampaignMatchHost`.
  *
  * WHY IT MOVED. Enforcing the host's single-writer property added a lock
  * and six door acquisitions to `CampaignMatchHost`, which pushed the file
@@ -125,37 +125,6 @@ export interface ICampaignBatchCommitHost {
   readonly markDivergence: () => void;
   /** Fan one committed event out to every subscriber. */
   readonly publish: (event: ICampaignEvent) => void;
-}
-
-/**
- * The non-batch fallback: stamp, append, apply and publish one event at
- * a time, for a store with no `appendCommandBatch`.
- *
- * Lifted out of `CampaignMatchHost` for the reason the batch pipeline
- * above was: the reconcile batch door (finding #78) needed room, and
- * this loop is a coherent block whose contract was already named.
- * Nothing about the ordering changed in the move - the append still
- * happens BEFORE the projection moves, so a sequence collision rejects
- * with the host's state untouched rather than half-applied.
- */
-export async function commitCampaignEventsInSequence(
-  host: ICampaignBatchCommitHost,
-  append: (event: ICampaignEvent) => Promise<void>,
-  events: readonly UnsequencedCampaignEvent[],
-): Promise<CampaignCommitOutcome> {
-  const committed: ICampaignEvent[] = [];
-  for (const unsequenced of events) {
-    // Awaited per event so two events in one call get consecutive numbers.
-    const sequence = await host.nextSequence();
-    const event = sequenceCampaignEvent(unsequenced, sequence);
-    await append(event);
-    // Advance through the SHARED reducer - the same function the guest
-    // mirror uses, so host and guest can never drift.
-    host.writeState(applyCampaignEvent(host.readState(), event));
-    host.publish(event);
-    committed.push(event);
-  }
-  return { kind: 'committed', events: committed };
 }
 
 /** A rules-bearing checkpoint has the revision of its own assigned event.

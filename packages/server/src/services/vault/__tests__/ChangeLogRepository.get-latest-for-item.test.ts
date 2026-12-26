@@ -152,18 +152,6 @@ describe('ChangeLogRepository', () => {
 
       expect(result).toBeNull();
     });
-
-    it('should work with folder content type', async () => {
-      const folderEntry = createMockStoredEntry({
-        content_type: 'folder',
-        item_id: 'folder-123',
-      });
-      mockStatement.get.mockReturnValue(folderEntry);
-
-      const result = await repository.getLatestForItem('folder-123', 'folder');
-
-      expect(result?.contentType).toBe('folder');
-    });
   });
 
   describe('getCurrentVersion', () => {
@@ -221,68 +209,6 @@ describe('ChangeLogRepository', () => {
     });
   });
 
-  describe('getHistoryForItem', () => {
-    it('should return all changes for an item in ascending order', async () => {
-      const history = [
-        createMockStoredEntry({ version: 1 }),
-        createMockStoredEntry({ version: 2 }),
-        createMockStoredEntry({ version: 3 }),
-      ];
-      mockStatement.all.mockReturnValue(history);
-
-      const result = await repository.getHistoryForItem('unit-123', 'unit');
-
-      expect(mockDb.prepare).toHaveBeenCalledWith(
-        expect.stringContaining('WHERE item_id = ? AND content_type = ?'),
-      );
-      expect(mockDb.prepare).toHaveBeenCalledWith(
-        expect.stringContaining('ORDER BY version ASC'),
-      );
-      expect(result).toHaveLength(3);
-    });
-
-    it('should return empty array for non-existent item', async () => {
-      mockStatement.all.mockReturnValue([]);
-
-      const result = await repository.getHistoryForItem('non-existent', 'unit');
-
-      expect(result).toEqual([]);
-    });
-  });
-
-  describe('pruneOldChanges', () => {
-    it('should delete old synced changes keeping specified count', async () => {
-      mockStatement.run.mockReturnValue({ changes: 50 });
-
-      const result = await repository.pruneOldChanges(1000);
-
-      expect(mockDb.prepare).toHaveBeenCalledWith(
-        expect.stringContaining('DELETE FROM vault_change_log'),
-      );
-      expect(mockDb.prepare).toHaveBeenCalledWith(
-        expect.stringContaining('WHERE synced = 1'),
-      );
-      expect(mockStatement.run).toHaveBeenCalledWith(1000);
-      expect(result).toBe(50);
-    });
-
-    it('should use default keepCount of 1000', async () => {
-      mockStatement.run.mockReturnValue({ changes: 0 });
-
-      await repository.pruneOldChanges();
-
-      expect(mockStatement.run).toHaveBeenCalledWith(1000);
-    });
-
-    it('should return 0 when nothing to prune', async () => {
-      mockStatement.run.mockReturnValue({ changes: 0 });
-
-      const result = await repository.pruneOldChanges(1000);
-
-      expect(result).toBe(0);
-    });
-  });
-
   describe('recordConflict', () => {
     it('should record a sync conflict', async () => {
       mockStatement.run.mockReturnValue({ changes: 1 });
@@ -316,23 +242,6 @@ describe('ChangeLogRepository', () => {
         'PEER-456',
         expect.any(String), // detectedAt
       );
-    });
-
-    it('should record conflict for folder content type', async () => {
-      mockStatement.run.mockReturnValue({ changes: 1 });
-
-      const result = await repository.recordConflict({
-        contentType: 'folder',
-        itemId: 'folder-123',
-        itemName: 'My Folder',
-        localVersion: 1,
-        localHash: 'hash1',
-        remoteVersion: 2,
-        remoteHash: 'hash2',
-        remotePeerId: 'PEER-789',
-      });
-
-      expect(result).toBe(`conflict-${mockUUID}`);
     });
   });
 
@@ -391,33 +300,6 @@ describe('ChangeLogRepository', () => {
         'UPDATE vault_sync_conflicts SET resolution = ? WHERE id = ?',
       );
       expect(mockStatement.run).toHaveBeenCalledWith('local', 'conflict-123');
-      expect(result).toBe(true);
-    });
-
-    it('should update conflict resolution to remote', async () => {
-      mockStatement.run.mockReturnValue({ changes: 1 });
-
-      const result = await repository.resolveConflict('conflict-123', 'remote');
-
-      expect(mockStatement.run).toHaveBeenCalledWith('remote', 'conflict-123');
-      expect(result).toBe(true);
-    });
-
-    it('should update conflict resolution to merged', async () => {
-      mockStatement.run.mockReturnValue({ changes: 1 });
-
-      const result = await repository.resolveConflict('conflict-123', 'merged');
-
-      expect(mockStatement.run).toHaveBeenCalledWith('merged', 'conflict-123');
-      expect(result).toBe(true);
-    });
-
-    it('should update conflict resolution to forked', async () => {
-      mockStatement.run.mockReturnValue({ changes: 1 });
-
-      const result = await repository.resolveConflict('conflict-123', 'forked');
-
-      expect(mockStatement.run).toHaveBeenCalledWith('forked', 'conflict-123');
       expect(result).toBe(true);
     });
 

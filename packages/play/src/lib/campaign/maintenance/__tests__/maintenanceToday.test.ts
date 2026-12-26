@@ -10,7 +10,7 @@ import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 
-import { selectDailyCostProjection } from '../../campaignCommandSelectors';
+import { selectDailyCostProjection } from '../../dailyCostProjection';
 import { processDailyCosts } from '../../dailyCostsProcessing';
 import { createMaintenanceProcessor } from '../maintenanceProcessor';
 
@@ -54,10 +54,14 @@ function company(
 /** What the day charges, after checking both forecasts say the same. */
 function charged(campaign: ICampaign): number {
   const { maintenance } = processDailyCosts(campaign, []).costs;
-  expect(selectDailyCostProjection(campaign, 0).maintenance).toBe(
+  expect(
+    selectDailyCostProjection(campaign, [], new Map()).perDay.find(
+      ({ id }) => id === 'maintenance',
+    )?.amount ?? 0,
+  ).toBe(maintenance.amount);
+  expect(maintenanceToday(campaign).costOf(['unit'], 1)).toBe(
     maintenance.amount,
   );
-  expect(maintenanceToday(campaign).costOf(['unit'])).toBe(maintenance.amount);
   return maintenance.amount;
 }
 
@@ -113,7 +117,7 @@ describe('maintenance charge', () => {
       useRoleBasedSalaries: true,
       maintenanceOffContract: false,
     });
-    expect(maintenanceToday(campaign).costOf(['unit'])).toBe(0);
+    expect(maintenanceToday(campaign).costOf(['unit'], 1)).toBe(0);
   });
 });
 

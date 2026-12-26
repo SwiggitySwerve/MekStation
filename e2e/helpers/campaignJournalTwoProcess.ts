@@ -153,7 +153,7 @@ function holdsCampaign(databasePath: string, campaignId: string): boolean {
  * `node server.js` instead of an npm script.
  */
 export function runAuthorityCli(
-  command: 'cutover' | 'marker' | 'flags' | 'stream',
+  command: 'marker' | 'flags' | 'stream',
   options: { databasePath?: string; campaignId?: string } = {},
 ): IAuthorityCliResult {
   const args = [

@@ -16,6 +16,7 @@ import {
   snapshotRefError,
 } from '@/types/contracts/CustomCombatSnapshot';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
+import { loadTogether } from '@/utils/loadTogether';
 import { logger } from '@/utils/logger';
 
 import type {
@@ -24,17 +25,12 @@ import type {
   IAdaptUnitOptions,
 } from './types';
 
-import { adaptAssignedDesign } from './adapters/adaptAssignedDesign';
-import { adaptUnit } from './adapters/CompendiumAdapter';
-
 /**
  * Injected construction authority. Server callers pass
  * `readServerCustomCombatDefinition`; browser callers may omit it so
  * Core's adapter can use its API default.
  */
 export type ReadCustomCombatDefinition = CustomUnitDefinitionReader;
-
-export const isCustomCombatUnitRef = isCustomCombatReference;
 
 /**
  * Validate a PRESENT recorded snapshot with the strict schema. Unknown
@@ -45,7 +41,7 @@ export function requireRecordedCustomCombatSnapshot(
   payload: unknown,
   unitRef: string,
 ): CustomCombatSnapshot {
-  if (!isCustomCombatUnitRef(unitRef)) {
+  if (!isCustomCombatReference(unitRef)) {
     throw new Error(
       'Recorded custom construction requires a custom unit reference',
     );
@@ -130,7 +126,7 @@ async function attachRecordedCustomCombatSnapshot(
       ),
     };
   }
-  if (!isCustomCombatUnitRef(unit.unitRef)) {
+  if (!isCustomCombatReference(unit.unitRef)) {
     return unit;
   }
   if (readCustom === undefined) {
@@ -175,37 +171,42 @@ export async function adaptAssignedCatalogUnits(
   assignments: readonly IAssignedCatalogUnit[],
   readAssigned: ReadAssignedCatalogDesign = fetchAssignedDesign,
 ): Promise<ReadonlyMap<string, IAdaptedUnit>> {
-  const assigned = new Map<string, IAdaptedUnit>();
+  // The adapter brings the equipment catalog, so pages fetch it to recover a battle.
+  const { adaptAssignedConstruction } =
+    await import('./adapters/adaptAssignedDesign');
   const campaignId = session.config.campaignId;
   if (!campaignId || !Array.isArray(assignments) || assignments.length === 0)
     throw new Error('Missing campaign identity for assigned design recovery.');
-  for (const { sessionUnitId, unit, digest } of assignments) {
-    const slot = session.units.find((entry) => entry.id === sessionUnitId);
-    if (
-      !slot ||
-      assigned.has(sessionUnitId) ||
-      slot.unitRef !== unit.unitRef ||
-      isCustomCombatUnitRef(slot.unitRef) ||
-      slot.customUnitDefinition !== undefined
-    )
-      throw new Error(`Invalid assigned design for ${sessionUnitId}.`);
-    const copy = await readAssigned(campaignId, { ...unit, digest });
-    if (
-      copy.kind !== 'bound' ||
-      copy.unitSource !== 'canonical' ||
-      copy.digest !== digest
-    )
-      throw new Error(
-        `Cannot verify the assigned design for ${sessionUnitId}.`,
-      );
-    const adapted = await adaptAssignedDesign(slot.unitRef, copy, {
-      side: slot.side,
-    });
-    if (!adapted)
-      throw new Error(`Cannot recover assigned design for ${sessionUnitId}.`);
-    assigned.set(sessionUnitId, { ...adapted, id: sessionUnitId });
-  }
-  return assigned;
+  const asked = new Set<string>();
+  const adapted = await loadTogether(
+    assignments,
+    async ({ sessionUnitId, unit, digest }) => {
+      const slot = session.units.find((entry) => entry.id === sessionUnitId);
+      if (
+        !slot ||
+        asked.has(sessionUnitId) ||
+        slot.unitRef !== unit.unitRef ||
+        isCustomCombatReference(slot.unitRef) ||
+        slot.customUnitDefinition !== undefined
+      )
+        throw new Error(`Invalid assigned design for ${sessionUnitId}.`);
+      asked.add(sessionUnitId);
+      const copy = await readAssigned(campaignId, { ...unit, digest });
+      if (
+        copy.kind !== 'bound' ||
+        copy.unitSource !== 'canonical' ||
+        copy.digest !== digest
+      )
+        throw new Error(
+          `Cannot verify the assigned design for ${sessionUnitId}.`,
+        );
+      return {
+        ...adaptAssignedConstruction(slot.unitRef, copy, { side: slot.side }),
+        id: sessionUnitId,
+      };
+    },
+  );
+  return new Map(adapted.map((unit) => [unit.id, unit]));
 }
 
 export async function deriveAdaptedUnitsFromSession(
@@ -218,23 +219,20 @@ export async function deriveAdaptedUnitsFromSession(
     assignments === undefined
       ? new Map<string, IAdaptedUnit>()
       : await adaptAssignedCatalogUnits(session, assignments, readAssigned);
-  const adapted: IAdaptedUnit[] = [];
-  for (const gameUnit of session.units) {
+  const adapted = await loadTogether(session.units, async (gameUnit) => {
     const adaptedUnit =
       assigned.get(gameUnit.id) ??
       (await adaptRecoveredGameUnit(gameUnit, readCustom));
-    if (adaptedUnit === null) {
-      continue;
-    }
-    adapted.push({ ...adaptedUnit, id: gameUnit.id });
-  }
-  return adapted;
+    return adaptedUnit && { ...adaptedUnit, id: gameUnit.id };
+  });
+  return adapted.filter((unit) => unit !== null);
 }
 
 async function adaptRecoveredGameUnit(
   gameUnit: IGameUnit,
   readCustom?: ReadCustomCombatDefinition,
 ): Promise<IAdaptedUnit | null> {
+  const { adaptUnit } = await import('./adapters/CompendiumAdapter');
   const options: IAdaptUnitOptions = { side: gameUnit.side };
   if (gameUnit.customUnitDefinition !== undefined) {
     const snapshot = requireRecordedCustomCombatSnapshot(
@@ -258,7 +256,7 @@ async function adaptRecoveredGameUnit(
   if (adaptedUnit !== null) {
     return adaptedUnit;
   }
-  if (isCustomCombatUnitRef(gameUnit.unitRef)) {
+  if (isCustomCombatReference(gameUnit.unitRef)) {
     throw new Error(
       `Custom unit '${gameUnit.id}' (unitRef '${gameUnit.unitRef}') has no recorded snapshot and no authoritative definition`,
     );

@@ -10,6 +10,7 @@ import { GameEventType, PSRTrigger } from '@/types/gameplay';
 import {
   createPilotHitEvent,
   createPSRTriggeredEvent,
+  createUnitStoodEvent,
 } from '@/utils/gameplay/gameEvents';
 import { resolvePendingPSRs } from '@/utils/gameplay/gameSessionPSR';
 import { createDiceRoll } from '@/utils/gameplay/hitLocation';
@@ -40,6 +41,18 @@ function check(name: string, damage: readonly Damage[], wounds = 0) {
     if (typeof hit === 'string') loseLocation(session, attacker.id, hit);
     else loseSystem(session, attacker.id, ...hit);
   }
+  // It fell for a lost leg and is up again; this is about its next roll.
+  recordEvent(session, (game, sequence) =>
+    createUnitStoodEvent(
+      game.id,
+      sequence,
+      game.currentState.turn,
+      game.currentState.phase,
+      attacker.id,
+      12,
+      10,
+    ),
+  );
   if (wounds > 0) {
     recordEvent(session, (game, sequence) =>
       createPilotHitEvent(

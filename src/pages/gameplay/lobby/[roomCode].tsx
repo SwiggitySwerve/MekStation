@@ -1,13 +1,9 @@
 import Head from 'next/head';
 import { useRouter } from 'next/router';
-import { useMemo } from 'react';
 
 import { GameplayLobbyPanel } from '@/components/gameplay/lobby';
 import { useToast } from '@/components/shared/Toast';
-import {
-  isModeLaunchDisabled,
-  isModeDisabled,
-} from '@/lib/multiplayer/modeAvailability';
+import { isModeDisabled } from '@/lib/multiplayer/modeAvailability';
 import { normalizeRoomCode } from '@/lib/p2p/roomCodes';
 import { useSyncRoomSelector } from '@/lib/p2p/useSyncRoomStore';
 import {
@@ -113,9 +109,7 @@ function AvailableGameplayLobbyPage(): React.ReactElement {
     setSession,
   });
 
-  const pageError = useMemo(() => {
-    return lobbyError ?? syncError ?? loadError;
-  }, [loadError, lobbyError, syncError]);
+  const pageError = lobbyError ?? syncError ?? loadError;
 
   if (!routeRoomCode) {
     return <LobbyShell>Loading lobby...</LobbyShell>;
@@ -152,7 +146,7 @@ function AvailableGameplayLobbyPage(): React.ReactElement {
         onReadyChange={setLocalReady}
         onHostSideChange={setHostSide}
         onLaunch={() => {
-          if (isModeLaunchDisabled('p2p')) return;
+          if (isModeDisabled('p2p')) return;
           void launchLobbyMatch({
             launch,
             lobbyState,

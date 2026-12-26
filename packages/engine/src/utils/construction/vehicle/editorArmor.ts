@@ -42,7 +42,6 @@ export type { VehicleArmorLocation, IVehicleArmorProfile } from './armorLimits';
 export function getVehicleArmorEditorLayout(profile: IVehicleArmorProfile): {
   locations: { location: VehicleArmorLocation; label: string }[];
   isSixSide: boolean;
-  canAutoAllocate: boolean;
 } {
   const isSixSide = hasSixSideVehicleArmor(profile);
   const locations = getVehicleArmoredLocations(profile).map((location) => ({
@@ -62,18 +61,7 @@ export function getVehicleArmorEditorLayout(profile: IVehicleArmorProfile): {
               ? 'Front Turret'
               : location,
   }));
-  return { locations, isSixSide, canAutoAllocate: true };
-}
-
-/**
- * Read optional BAR material rating from a vehicle store/state slice without
- * breaking callers before or after `VehicleState` declares `barMaterialRating`.
- */
-export function selectVehicleBarMaterialRating(state: {
-  readonly barRating: number | null;
-  readonly barMaterialRating?: number;
-}): number | undefined {
-  return state.barMaterialRating;
+  return { locations, isSixSide };
 }
 
 /**

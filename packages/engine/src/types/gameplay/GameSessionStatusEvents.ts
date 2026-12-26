@@ -1,8 +1,8 @@
 /**
  * Game session status and aggregate event payloads
- * Extracted from GameSessionInterfaces.ts to keep focused type modules under the lint line cap.
  */
 
+import type { MechCrewRole } from '@/types/pilot/MechCrewType';
 import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
 
 import type {
@@ -17,6 +17,7 @@ import type {
   ISwarmDismountedPayload,
   ITrooperKilledPayload,
 } from './BattleArmorCombatInterfaces';
+import type { FogDetail } from './FogView';
 import type {
   IAttackDeclaredPayload,
   IAttackInvalidPayload,
@@ -26,6 +27,7 @@ import type {
   IAttacksRevealedPayload,
   IPhysicalAttackDeclaredPayload,
   IPhysicalAttackResolvedPayload,
+  IPhysicalDisplacement,
   IPilotHitPayload,
   IPSRResolvedPayload,
   IPSRTriggeredPayload,
@@ -48,6 +50,7 @@ import type {
   IGroundObjectPickedUpPayload,
 } from './GameSessionGroundObjectEvents';
 import type {
+  IArtilleryFiredPayload,
   IHexAttackDeclaredPayload,
   IHexAttackResolvedPayload,
 } from './GameSessionHexAttackEvents';
@@ -77,12 +80,18 @@ import type {
   IObjectiveCapturedPayload,
   IObjectiveLostPayload,
   IObjectiveProgressPayload,
+  IVictoryPointsScoredPayload,
+  IVictoryProposalChangedPayload,
 } from './GameSessionObjectiveEvents';
-import type { IRepresentedMinefieldState } from './GameSessionStateTypes';
+import type {
+  IComponentDamageState,
+  INarcPodType,
+  IRepresentedMinefieldState,
+  IUnitGameState,
+} from './GameSessionStateTypes';
 import type { Facing } from './HexGridInterfaces';
 import type { IHexCoordinate } from './HexGridInterfaces';
-// Wave 8 PR-K4: indirect-fire dispatch events. Payloads extracted to
-// IndirectFireInterfaces.ts (PR-types-split G9).
+// Indirect-fire dispatch events.
 import type {
   IIndirectFireForwardObserverPayload,
   IIndirectFireNarcOverridePayload,
@@ -97,27 +106,21 @@ export interface IShutdownCheckPayload {
   readonly roll: number;
   readonly shutdownOccurred: boolean;
   /**
-   * Per `add-combat-fidelity-suite` Phase 4 (`combat-resolution` delta —
-   * Heat Lifecycle Events): `true` when `heatLevel >= 30` so consumers
-   * can distinguish auto-shutdown (no roll possible) from a 14-29 heat
-   * shutdown check that the pilot was given a chance to avoid. Optional
-   * for backward compat with pre-P4 emitters.
+   * `true` when `heatLevel >= 30` so consumers can distinguish auto-shutdown
+   * (no roll possible) from a 14-29 heat shutdown check that the pilot was
+   * given a chance to avoid. Optional for events recorded before it existed.
    */
   readonly automatic?: boolean;
-  /**
-   * Per `add-authoritative-roll-arbitration` (Wave 3a): the two d6 that
-   * compose `roll`. OPTIONAL.
-   */
+  /** The two d6 that compose `roll`. OPTIONAL. */
   readonly rolls?: readonly number[];
 }
 
 /**
- * Per `add-combat-fidelity-suite` Phase 4 (`combat-resolution` delta —
- * Heat Lifecycle Events): emitted when a unit's heat crosses one of
- * the canonical Total Warfare thresholds (5 / 8 / 13 / 14 / 15 / 17 /
- * 19 / 23 / 24 / 25 / 28 / 30). The runner emits one event per
- * threshold the unit's NEW heat meets, in ascending threshold order,
- * so consumers can render every effect that just became active.
+ * Emitted when a unit's heat crosses one of the canonical Total Warfare
+ * thresholds (5 / 8 / 13 / 14 / 15 / 17 / 19 / 23 / 24 / 25 / 28 / 30). The
+ * runner emits one event per threshold the unit's NEW heat meets, in ascending
+ * threshold order, so consumers can render every effect that just became
+ * active.
  *
  * `effect` is a coarse classification (movement penalty, attack
  * penalty, shutdown gates, pilot heat damage, ammo-explosion warning)
@@ -128,11 +131,6 @@ export interface IShutdownCheckPayload {
  * threshold was met. `HeatGenerated` and `HeatDissipated` still fire
  * unconditionally (per spec scenario "Heat phase events fire even
  * when heat is zero").
- *
- * Covers:
- *   Heat Lifecycle Events
- *     "`HeatEffectApplied { unitId, threshold, effect }` MUST fire
- *      when crossing thresholds at 5 / 10 / 15 / 20 / 25 / 30".
  */
 export interface IHeatEffectAppliedPayload {
   readonly unitId: string;
@@ -166,10 +164,7 @@ export interface IStartupAttemptPayload {
   readonly targetNumber: number;
   readonly roll: number;
   readonly success: boolean;
-  /**
-   * Per `add-authoritative-roll-arbitration` (Wave 3a): the two d6 that
-   * compose `roll`. OPTIONAL.
-   */
+  /** The two d6 that compose `roll`. OPTIONAL. */
   readonly rolls?: readonly number[];
 }
 
@@ -179,6 +174,22 @@ export interface IPilotWakeUpRolledPayload {
   readonly targetNumber: number;
   readonly roll: number;
   readonly awake: boolean;
+  /** Of a crew of several: the one who rolled. */
+  readonly crewRole?: MechCrewRole;
+}
+
+/** The one roll of a phase to stay conscious (see `coreConsciousness.ts`). */
+export interface IConsciousnessRolledPayload {
+  readonly unitId: string;
+  readonly targetNumber: number;
+  readonly roll: number;
+  readonly awake: boolean;
+  /** Of a crew of several: the one who rolled. */
+  readonly crewRole?: MechCrewRole;
+  /** The failed roll that a point of Edge replaced by `roll`. */
+  readonly edgeSupersededRoll?: number;
+  readonly edgeTrigger?: string;
+  readonly edgePointsRemaining?: number;
 }
 
 export interface ICommandResultPublishedPayload {
@@ -201,7 +212,8 @@ export interface IAMSInterceptionPayload {
   readonly attackerId: string;
   readonly incomingWeaponId: string;
   readonly amsWeaponId: string;
-  readonly resolution: 'cluster-table' | 'single-missile';
+  /** With `attack-value` the projectiles are points of damage. */
+  readonly resolution: 'cluster-table' | 'single-missile' | 'attack-value';
   readonly incomingProjectiles: number;
   readonly projectilesIntercepted: number;
   readonly projectilesRemaining: number;
@@ -234,7 +246,7 @@ export interface IDesignatorMarkerAppliedPayload {
   readonly targetId: string;
   readonly weaponId: string;
   readonly marker: 'inarc' | 'narc' | 'tag';
-  readonly podType?: 'homing' | 'ecm' | 'haywire' | 'nemesis';
+  readonly podType?: INarcPodType;
   readonly persistent: boolean;
   readonly turn: number;
   readonly location?: string;
@@ -278,30 +290,49 @@ export interface ISpottingDeclaredPayload {
 }
 
 /**
- * Per `integrate-damage-pipeline`: a location's internal structure has
- * reached zero. `cascadedTo` is set when the destruction triggered a
- * linked-location destruction (e.g., LT destroyed → LA also destroyed).
+ * A location's internal structure has reached zero. `cascadedTo` is set when
+ * the destruction triggered a linked-location destruction (e.g., LT destroyed →
+ * LA also destroyed).
  *
- * Per `add-combat-fidelity-suite` Phase 2 (`combat-resolution` /
- * `damage-system` deltas): `viaTransfer` distinguishes direct
- * destruction (`false` — the shot landed on this location and zeroed
- * armor + structure) from cascade destruction (`true` — residual damage
- * flowed in from a previous destroyed location in the transfer chain).
- * Optional for backward compatibility with pre-P2 emitters; new
- * `weaponAttack.ts` emissions always populate it.
+ * `viaTransfer` distinguishes direct destruction (`false` — the shot landed on
+ * this location and zeroed armor + structure) from cascade destruction (`true`
+ * — residual damage flowed in from a previous destroyed location in the
+ * transfer chain). Optional for events recorded before it existed;
+ * new `weaponAttack.ts` emissions always populate it.
  */
 export interface ILocationDestroyedPayload {
   readonly unitId: string;
   readonly location: string;
   readonly cascadedTo?: string;
   readonly viaTransfer?: boolean;
+  /**
+   * An arm, leg or head blown off whole, whatever it had left. Absent on a head
+   * in older records.
+   */
+  readonly blownOff?: true;
 }
 
 /**
- * Per `integrate-damage-pipeline`: damage has transferred from a
- * destroyed `fromLocation` to its canonical `toLocation`. Multiple
- * events may fire in sequence for a single shot (arm → side torso →
- * center torso, etc.).
+ * A hull breach, or with `held` one that Edge rolled away. The roll is absent
+ * when bare armor or a lost arm settled it.
+ */
+export interface ILocationBreachedPayload {
+  readonly unitId: string;
+  readonly location: string;
+  readonly roll?: number;
+  readonly target?: number;
+  /** Present when Edge replaced a first roll that breached the hull. */
+  readonly edgeTrigger?: string;
+  readonly edgePointsRemaining?: number;
+  readonly edgeSupersededRoll?: number;
+  /** The second roll kept the location whole: only the point is gone. */
+  readonly held?: true;
+}
+
+/**
+ * Damage has transferred from a destroyed `fromLocation` to its canonical
+ * `toLocation`. Multiple events may fire in sequence for a single shot (arm →
+ * side torso → center torso, etc.).
  */
 export interface ITransferDamagePayload {
   readonly unitId: string;
@@ -311,10 +342,9 @@ export interface ITransferDamagePayload {
 }
 
 /**
- * Per `integrate-damage-pipeline`: a critical-hit roll destroyed a
- * specific component at `slotIndex` in `location`. `componentType`
- * names the broad class (engine / gyro / weapon / heat sink / etc.)
- * so UI consumers can pick the right icon without parsing
+ * A critical-hit roll destroyed a specific component at `slotIndex` in
+ * `location`. `componentType` names the broad class (engine / gyro / weapon /
+ * heat sink / etc.) so UI consumers can pick the right icon without parsing
  * `componentName`.
  */
 export interface IComponentDestroyedPayload {
@@ -329,21 +359,11 @@ export interface IComponentDestroyedPayload {
 /**
  * `CriticalHit` event payload.
  *
- * Per `add-combat-fidelity-suite` Phase 3 (`combat-resolution` delta):
- * the runner emits one `CriticalHit` per resolved critical-hit slot
- * (carrying `component`, `count: 1`, `location`, plus the attacker
- * id as `sourceUnitId`). Legacy session-side emitters that surface
- * crits per component may continue to emit the same shape — the
- * payload's `component` and `count` fields are both optional so
- * either producer's omission stays compatible.
- *
- * Discriminated-union members tolerate either field combination per
- * P2's additive pattern; tests assert on the field they care about.
- *
- * Covers:
- *   Critical Hit Events Emitted by Runner
- *     "the event log MUST contain `CriticalHit { unitId, location: 'CT',
- *     count: 1 }`"
+ * The runner emits one `CriticalHit` per resolved critical-hit slot (carrying
+ * `component`, `count: 1`, `location`, plus the attacker id as `sourceUnitId`).
+ * Legacy session-side emitters that surface crits per component may continue to
+ * emit the same shape — the payload's `component` and `count` fields are both
+ * optional so either producer's omission stays compatible.
  */
 export interface ICriticalHitPayload {
   readonly unitId: string;
@@ -370,31 +390,78 @@ export interface ICriticalHitPayload {
   readonly count?: number;
 }
 
+/** A side of the map that a unit withdraws over. */
+export type MapEdge = 'north' | 'south' | 'east' | 'west';
+
 /**
- * Per `wire-bot-ai-helpers-and-capstone`: bot-controlled unit has crossed
- * its retreat threshold and committed to disengage. Carries the resolved
- * concrete edge so subsequent move scoring (via `scoreRetreatMove`) can
- * compute progress toward it. `reason` distinguishes structural-loss
- * triggers from through-armor-crit triggers for replay / UI consumers.
+ * Bot-controlled unit has crossed its retreat threshold and committed to
+ * disengage. Carries the resolved concrete edge so subsequent move scoring (via
+ * `scoreRetreatMove`) can compute progress toward it. `reason` distinguishes
+ * structural-loss triggers from through-armor-crit triggers for replay / UI
+ * consumers.
  */
 export interface IRetreatTriggeredPayload {
   readonly unitId: string;
-  readonly edge: 'north' | 'south' | 'east' | 'west';
-  readonly reason: 'structural_threshold' | 'vital_crit';
+  readonly edge: MapEdge;
+  /** Battles before December 2026 name the two reasons used until then. */
+  readonly reason:
+    | 'crippled'
+    | 'air_support_over'
+    | 'structural_threshold'
+    | 'vital_crit';
 }
 
 /**
- * Per `add-bot-retreat-behavior` § 7: a retreating bot unit has reached a
- * hex on its locked `retreatTargetEdge`. The unit withdraws from the
- * battlefield — victory-check treats it as no-longer-participating but
- * post-battle summaries can distinguish withdrawal from combat destruction
- * via the `hasRetreated` flag on `IUnitGameState`. `turn` is the game
- * turn on which the retreat completed, for replay consumers.
+ * A retreating bot unit has reached a hex on its locked `retreatTargetEdge`.
+ * The unit withdraws from the battlefield — victory-check treats it as
+ * no-longer-participating but post-battle summaries can distinguish withdrawal
+ * from combat destruction via the `hasRetreated` flag on `IUnitGameState`.
+ * `turn` is the game turn on which the retreat completed, for replay consumers.
  */
 export interface IUnitRetreatedPayload {
   readonly unitId: string;
-  readonly retreatEdge: 'north' | 'south' | 'east' | 'west';
+  readonly retreatEdge: MapEdge;
   readonly turn: number;
+}
+
+/** The hex a reinforcement is to arrive in; null leaves it to the rule. */
+export interface IArrivalHexChosenPayload {
+  readonly unitId: string;
+  readonly hex: IHexCoordinate | null;
+  /**
+   * The unit is due and could not take the hex, so the rule places it. Told
+   * here and not with the arrival, which others see too.
+   */
+  readonly taken?: true;
+}
+
+/** `UnitArrived` payload: a reinforcement stands on its side's edge. */
+export interface IUnitArrivedPayload {
+  readonly unitId: string;
+  readonly position: IHexCoordinate;
+  readonly facing: Facing;
+  readonly turn: number;
+}
+
+/** `UnitBoarded` payload: `room` is an index into the carrier's rooms. */
+export interface IUnitBoardedPayload {
+  readonly unitId: string;
+  readonly carrierId: string;
+  readonly room: number;
+  /** What it takes of that room for as long as it is aboard. */
+  readonly space: number;
+  readonly turn: number;
+}
+
+/** `UnitGotOff` payload: where the unit stands now. */
+export interface IUnitGotOffPayload {
+  readonly unitId: string;
+  readonly carrierId: string;
+  readonly position: IHexCoordinate;
+  readonly facing: Facing;
+  readonly turn: number;
+  /** The die that let it out of its destroyed carrier; absent for an order. */
+  readonly escapeRoll?: number;
 }
 
 /**
@@ -404,7 +471,18 @@ export interface IUnitRetreatedPayload {
 export interface IUnitEjectedPayload {
   readonly unitId: string;
   readonly turn: number;
-  readonly reason: 'player_declared' | 'forced' | 'pilot_survival';
+  readonly reason:
+    | 'player_declared'
+    | 'automatic'
+    | 'forced'
+    | 'pilot_survival';
+  /** The piloting roll to leave unhurt; absent for a crew that climbs out. */
+  readonly targetNumber?: number;
+  readonly roll?: number;
+  /** Present when Edge replaced a failed roll. */
+  readonly edgeTrigger?: string;
+  readonly edgePointsRemaining?: number;
+  readonly edgeSupersededRoll?: number;
 }
 
 export interface INeuralInterfaceStateChangedPayload {
@@ -421,9 +499,8 @@ export interface INeuralInterfaceStateChangedPayload {
 }
 
 /**
- * Per `add-vehicle-combat-behavior` §4: emitted when a vehicle hit
- * triggers a motive-damage roll. Carries the consumed 2d6, the severity
- * outcome, and the resulting MP penalty.
+ * Emitted when a vehicle hit triggers a motive-damage roll. Carries the
+ * consumed 2d6, the severity outcome, and the resulting MP penalty.
  */
 export interface IMotiveDamagedPayload {
   readonly unitId: string;
@@ -437,9 +514,9 @@ export interface IMotiveDamagedPayload {
 }
 
 /**
- * Per `add-vehicle-combat-behavior` §4: emitted after motive damage has
- * been applied to the running combat state. Consumers such as the move
- * pathfinder use this to invalidate cached reachability.
+ * Emitted after motive damage has been applied to the running combat state.
+ * Consumers such as the move pathfinder use this to invalidate cached
+ * reachability.
  */
 export interface IMotivePenaltyAppliedPayload {
   readonly unitId: string;
@@ -449,7 +526,7 @@ export interface IMotivePenaltyAppliedPayload {
 }
 
 /**
- * Per `add-vehicle-combat-behavior` §4/§5: vehicle has become immobilized
+ * Vehicle has become immobilized
  * (natural 12, Wheeled/Hover "heavy" aggravation, rotor kill, or two
  * engine hits).
  */
@@ -464,9 +541,8 @@ export interface IVehicleImmobilizedPayload {
 }
 
 /**
- * Per `add-vehicle-combat-behavior` §6: a vehicle turret has been locked
- * (either primary or secondary). A locked turret fires in the chassis
- * Front arc only.
+ * A vehicle turret has been locked (either primary or secondary). A locked
+ * turret fires in the chassis Front arc only.
  */
 export interface ITurretLockedPayload {
   readonly unitId: string;
@@ -474,8 +550,8 @@ export interface ITurretLockedPayload {
 }
 
 /**
- * Per `add-vehicle-combat-behavior` §6: Crew Stunned crit effect. The
- * vehicle skips `phasesStunned` upcoming phases (movement + weapon).
+ * Crew Stunned crit effect. The vehicle skips `phasesStunned` upcoming phases
+ * (movement + weapon).
  */
 export interface IVehicleCrewStunnedPayload {
   readonly unitId: string;
@@ -483,9 +559,8 @@ export interface IVehicleCrewStunnedPayload {
 }
 
 /**
- * Per `add-vehicle-combat-behavior` §7: VTOL rotor damage triggered a
- * crash check. Carries the altitude at the trigger time and the
- * resulting fall damage.
+ * VTOL rotor damage triggered a crash check. Carries the altitude at the
+ * trigger time and the resulting fall damage.
  *
  * Battles recorded before `result` existed reported 10 × altitude and applied
  * none of it; their events still change nothing.
@@ -505,11 +580,10 @@ export interface IVTOLCrashCheckPayload {
 }
 
 /**
- * Per `add-combat-morale-and-withdrawal` (D8): emitted when a side's
- * in-battle `battleMorale` changes. The shift is a deterministic, pure
- * function of the combat-event log, so replaying the log reconstructs
- * morale exactly. `cause` is a short human-readable label for replay /
- * UI consumers (e.g. `'enemy unit destroyed'`).
+ * Emitted when a side's in-battle `battleMorale` changes. The shift is a
+ * deterministic, pure function of the combat-event log, so replaying the log
+ * reconstructs morale exactly. `cause` is a short human-readable label for
+ * replay / UI consumers (e.g. `'enemy unit destroyed'`).
  */
 export interface IMoraleShiftedPayload {
   readonly side: GameSide;
@@ -520,25 +594,23 @@ export interface IMoraleShiftedPayload {
 }
 
 /**
- * Per `add-combat-morale-and-withdrawal` (D8): emitted when a unit is
- * flagged to withdraw. `declaredBy: 'player'` is a human-declared
- * withdrawal; `declaredBy: 'forced'` is the Forced Withdrawal rule
- * auto-withdrawing the unit. `edge` is the map edge the unit will
- * head toward and exit via the existing `UnitRetreated` machinery.
+ * Emitted when a unit is flagged to withdraw. `declaredBy: 'player'` is a
+ * human-declared withdrawal; `declaredBy: 'forced'` is the Forced Withdrawal
+ * rule auto-withdrawing the unit. `edge` is the map edge the unit will head
+ * toward and exit via the existing `UnitRetreated` machinery.
  */
 export interface IWithdrawalDeclaredPayload {
   readonly unitId: string;
-  readonly edge: 'north' | 'south' | 'east' | 'west';
+  readonly edge: MapEdge;
   readonly declaredBy: 'player' | 'forced';
   readonly turn: number;
 }
 
 /**
- * Per `add-combat-morale-and-withdrawal` (D8): emitted by the
- * end-of-phase Forced Withdrawal check for each unit it compels to
- * withdraw. `reason` distinguishes a broken-side-morale trigger from a
- * crippled-unit trigger. Always paired with a `WithdrawalDeclared`
- * event (`declaredBy: 'forced'`) for the same unit.
+ * Emitted by the end-of-phase Forced Withdrawal check for each unit it compels
+ * to withdraw. `reason` distinguishes a broken-side-morale trigger from a
+ * crippled-unit trigger. Always paired with a `WithdrawalDeclared` event
+ * (`declaredBy: 'forced'`) for the same unit.
  */
 export interface IForcedWithdrawalTriggeredPayload {
   readonly unitId: string;
@@ -564,12 +636,19 @@ export type IGmCorrectionAppliedPayload =
       readonly secondaryFacing: Facing;
     }
   | {
-      /** Armor and structure left at one location. */
+      /** Armor and structure left at one location. No structure: it is lost. */
       readonly family: 'damage';
       readonly unitId: string;
       readonly location: string;
       readonly armor: number;
       readonly structure: number;
+    }
+  | {
+      /** Rounds left in one ammunition bin of the unit. */
+      readonly family: 'ammo';
+      readonly unitId: string;
+      readonly binId: string;
+      readonly remainingRounds: number;
     }
   | {
       /** The side that won initiative this turn and the side that moves first. */
@@ -587,7 +666,122 @@ export type IGmCorrectionAppliedPayload =
       readonly objectiveId: string;
       readonly controlSide: ObjectiveSide;
       readonly holdProgress: number;
+    }
+  | {
+      /**
+       * One attack of the turn ruled to have done something else. The event of
+       * the attack stays as it was rolled; `changes` holds the values the
+       * target has from here on.
+       */
+      readonly family: 'attack';
+      /** The target. */
+      readonly unitId: string;
+      readonly attackerId: string;
+      /** The sequence of the event that recorded the attack. */
+      readonly attackSequence: number;
+      readonly weaponId?: string;
+      /** The kind of a physical attack, which has no weapon. */
+      readonly attackType?: string;
+      readonly hit: boolean;
+      /** The first location hit, and all the points lost. */
+      readonly location?: string;
+      readonly damage?: number;
+      /** Each location's share, when there is more than one. */
+      readonly groups?: readonly {
+        readonly location: string;
+        readonly damage: number;
+      }[];
+      /**
+       * What the attack counted for until this ruling. Absent in battles
+       * recorded before it was kept.
+       */
+      readonly was?: {
+        readonly hit: boolean;
+        readonly location?: string;
+        readonly damage?: number;
+        readonly groups?: readonly {
+          readonly location: string;
+          readonly damage: number;
+        }[];
+      };
+      readonly changes: readonly {
+        readonly location: string;
+        readonly armor: number;
+        readonly structure: number;
+      }[];
+    }
+  | {
+      /**
+       * One critical hit taken back, so that what it destroyed works again.
+       * The event of the hit stays as it was rolled; the rest holds the values
+       * the unit has from here on, where they change.
+       */
+      readonly family: 'equipment';
+      readonly unitId: string;
+      /** The sequence of the event that recorded the hit. */
+      readonly hitSequence: number;
+      readonly location: string;
+      readonly componentName: string;
+      readonly componentDamage: Partial<
+        Pick<
+          IComponentDamageState,
+          | 'engineHits'
+          | 'gyroHits'
+          | 'sensorHits'
+          | 'lifeSupport'
+          | 'actuators'
+          | 'actuatorsByLocation'
+          | 'weaponsDestroyed'
+          | 'heatSinksDestroyed'
+          | 'jumpJetsDestroyed'
+          | 'superCooledMyomerHits'
+          | 'emergencyCoolantSystemDamaged'
+          | 'playtestAutocannonFirstCrits'
+          | 'breachedLocations'
+          | 'vehicleCriticalsByLocation'
+        >
+      >;
+      readonly gear: Partial<
+        Pick<
+          IUnitGameState,
+          | 'destroyedEquipment'
+          | 'destroyedArtemisFcs'
+          | 'leftArmHasClaw'
+          | 'rightArmHasClaw'
+          | 'leftArmHasTalons'
+          | 'rightArmHasTalons'
+          | 'leftLegHasTalons'
+          | 'rightLegHasTalons'
+          | 'targetingComputerEquipment'
+          | 'partialWingJumpBonus'
+          | 'ppcCapacitors'
+        >
+      >;
+      /** The critical slots that work again. */
+      readonly slots: readonly {
+        readonly location: string;
+        readonly slotIndex: number;
+      }[];
+      /**
+       * The piloting roll that the hit asked for and nobody made yet, by its
+       * place in `pendingPSRs`. It is not made any more.
+       */
+      readonly droppedRoll?: number;
     };
+
+/** `controllerPlayerId` of a unit whose seat was given to the computer. */
+export const COMPUTER_CONTROLLER = 'computer';
+
+/**
+ * What the game master told the other side about `unitId`: where it is, and
+ * how much they know of it from now on.
+ */
+export interface IUnitRevealedPayload {
+  readonly unitId: string;
+  readonly detail: FogDetail;
+  /** In a battle of more than two sides: the one that was told. */
+  readonly toSide?: GameSide;
+}
 
 /**
  * Names the player who commands a unit of a shared battle from this event
@@ -603,11 +797,14 @@ export interface IUnitControlChangedPayload {
    * took over before that.
    * `controller-disconnected`: the teammate standing in dropped as well.
    * `owner-returned`: the owner is back and commands the unit again.
+   * `given-to-computer`: the computer plays the seat for the rest of the
+   * battle.
    */
   readonly reason:
     | 'owner-disconnected'
     | 'controller-disconnected'
-    | 'owner-returned';
+    | 'owner-returned'
+    | 'given-to-computer';
 }
 
 /**
@@ -624,10 +821,16 @@ export interface ITerrainChangedPayload {
   readonly reason:
     | 'battlefield_wreckage'
     | 'damageable_cover_hit'
-    | 'weapons_fire';
+    | 'weapons_fire'
+    | 'ice_broken'
+    | 'fire'
+    | 'smoke'
+    | 'melted';
   readonly sourceEventId?: string;
   readonly sourceUnitId?: string;
   readonly optionalRule?: string;
+  /** Where the wind blows, rolled for the battle's first fire. */
+  readonly windDirection?: Facing;
 }
 
 export interface IMinefieldChangedPayload {
@@ -646,6 +849,7 @@ export interface IMinefieldChangedPayload {
   readonly detectingSide?: GameSide;
   readonly reason?:
     | 'scenario_setup'
+    | 'laid'
     | 'movement_detonation'
     | 'detection'
     | 'clearing'
@@ -670,11 +874,40 @@ export interface IEmpMinefieldEffectAppliedPayload {
   readonly source: 'minefield';
 }
 
+/**
+ * What a taser or a ProtoMech's Electric Discharge armor did to a unit; for
+ * the taser of a squad also what came back on the squad itself.
+ */
+export interface IUnitShockedPayload {
+  readonly unitId: string;
+  readonly sourceUnitId: string;
+  readonly source: 'mech-taser' | 'battle-armor-taser' | 'discharge-armor';
+  /** 2D6, before `modifier`. */
+  readonly roll: number;
+  readonly modifier?: number;
+  readonly effect:
+    | 'none'
+    | 'interference'
+    | 'shutdown'
+    | 'trooper-lost'
+    | 'feedback';
+  /** Turns it lasts, this one included. */
+  readonly turns?: number;
+  /** What interference adds to the unit's shots and piloting rolls. */
+  readonly penalty?: number;
+  /** Interference also heats the unit. */
+  readonly heat?: true;
+  /** The trooper lost. */
+  readonly location?: string;
+}
+
 /** An order to charge the capacitor of `weaponId`, or to switch a vibroblade or the Blue Shield. */
 export interface IEquipmentSwitchedPayload {
   readonly unitId: string;
   readonly on: boolean;
   readonly weaponId?: string;
+  /** The units a searchlight light-up lit, for this phase. */
+  readonly litUnitIds?: readonly string[];
 }
 
 /** A vibroblade is ordered by its arm, in the order's `weaponId`. */
@@ -743,6 +976,9 @@ export function ammoDumpOrderBin(
 /** The order's `weaponId` that switches a Radical Heat Sink System. */
 export const RADICAL_HEAT_SINKS_ORDER_ID = 'radical-heat-sinks';
 
+/** The order's `weaponId` that has a command console's crew swap seats. */
+export const CREW_SWAP_ORDER_ID = 'crew-swap';
+
 /** A turn of an active Blue Shield, with the roll it made from the sixth on. */
 export interface IBlueShieldCheckedPayload {
   readonly unitId: string;
@@ -750,6 +986,41 @@ export interface IBlueShieldCheckedPayload {
   readonly targetNumber?: number;
   readonly roll?: number;
   readonly burnedOut: boolean;
+}
+
+/** The 2d6 a hit made against a searchlight (TWDamageManager.java:912-945). */
+export interface ISearchlightCheckedPayload {
+  readonly unitId: string;
+  /** Where the hit landed. */
+  readonly location: string;
+  readonly roll: number;
+  readonly destroyed: boolean;
+}
+
+/** One ghost target made, or not (GhostTargetHelper.java:205-330). */
+export interface IGhostTargetRolledPayload {
+  readonly unitId: string;
+  /** What made it: `ecm`, `console` or `comms`. */
+  readonly gear: string;
+  readonly targetId: string;
+  /** It protects a friend; otherwise it jams an enemy. */
+  readonly protects: boolean;
+  /** Absent when nothing was rolled. */
+  readonly targetNumber?: number;
+  readonly roll?: number;
+  /**
+   * `immune`: a probe sees through it. `capped`: the target has three.
+   * `suppressed`: enemy ECM covers the maker. `lapsed`: no target any more.
+   */
+  readonly result:
+    | 'success'
+    | 'failed'
+    | 'immune'
+    | 'capped'
+    | 'suppressed'
+    | 'lapsed';
+  /** Its own stealth armor turned the Angel suite's success on it as well. */
+  readonly jamsItself?: true;
 }
 
 /** The failure roll of a turn with the Radical Heat Sink System on. */
@@ -768,6 +1039,26 @@ export interface ICoolingFlawCheckedPayload {
   readonly reason: 'damage' | 'fall' | 'struck';
   readonly roll: number;
   readonly active: boolean;
+}
+
+/** An aircraft came down at altitude 0. Its damage follows as events. */
+export interface IAircraftCrashedPayload {
+  readonly unitId: string;
+  /** Where it comes to rest. */
+  readonly position: IHexCoordinate;
+  /** The last try to land it. Absent when nobody could try. */
+  readonly landing?: {
+    readonly targetNumber: number;
+    readonly roll: number;
+    readonly passed: boolean;
+  };
+  readonly damage: number;
+  /** Units pushed out of the hex it came down in. */
+  readonly displacements?: readonly IPhysicalDisplacement[];
+  /** It is lost whatever the damage: in water or off the map. */
+  readonly lost?: 'water' | 'off-map';
+  /** Rough ground or rubble broke its landing gear. */
+  readonly gearHit?: true;
 }
 
 /**
@@ -791,8 +1082,11 @@ export type GameEventPayload =
   | IStealthArmorSwitchedPayload
   | IEquipmentSwitchedPayload
   | IBlueShieldCheckedPayload
+  | ISearchlightCheckedPayload
+  | IGhostTargetRolledPayload
   | IRadicalHeatSinksCheckedPayload
   | ICoolingFlawCheckedPayload
+  | IAircraftCrashedPayload
   | IUnitOrderGivenPayload
   | IC3NetworkChosenPayload
   | IAttackDeclaredPayload
@@ -804,6 +1098,7 @@ export type GameEventPayload =
   | IHeatPayload
   | IPilotHitPayload
   | IPilotWakeUpRolledPayload
+  | IConsciousnessRolledPayload
   | ICommandResultPublishedPayload
   | IAmmoExplosionPayload
   | IUnitDestroyedPayload
@@ -811,6 +1106,7 @@ export type GameEventPayload =
   | ITerrainChangedPayload
   | IMinefieldChangedPayload
   | IEmpMinefieldEffectAppliedPayload
+  | IUnitShockedPayload
   | ICriticalHitResolvedPayload
   | IPSRTriggeredPayload
   | IPSRResolvedPayload
@@ -832,13 +1128,19 @@ export type GameEventPayload =
   | ISpottingDeclaredPayload
   | IHexAttackDeclaredPayload
   | IHexAttackResolvedPayload
+  | IArtilleryFiredPayload
   | IAttackInvalidPayload
   | ILocationDestroyedPayload
+  | ILocationBreachedPayload
   | ITransferDamagePayload
   | IComponentDestroyedPayload
   | ICriticalHitPayload
   | IRetreatTriggeredPayload
   | IUnitRetreatedPayload
+  | IArrivalHexChosenPayload
+  | IUnitArrivedPayload
+  | IUnitBoardedPayload
+  | IUnitGotOffPayload
   | IUnitEjectedPayload
   | INeuralInterfaceStateChangedPayload
   | IMotiveDamagedPayload
@@ -860,12 +1162,15 @@ export type GameEventPayload =
   | IObjectiveCapturedPayload
   | IObjectiveLostPayload
   | IObjectiveProgressPayload
+  | IVictoryPointsScoredPayload
+  | IVictoryProposalChangedPayload
   | IMoraleShiftedPayload
   | IWithdrawalDeclaredPayload
   | IForcedWithdrawalTriggeredPayload
   | IUnitControlChangedPayload
+  | IUnitRevealedPayload
   | IGmCorrectionAppliedPayload
-  // Wave 8 PR-K4: indirect-fire dispatch events.
+  // Indirect-fire dispatch events.
   | IIndirectFireSpotterSelectedPayload
   | IIndirectFireSpotterLostPayload
   | IIndirectFireForwardObserverPayload

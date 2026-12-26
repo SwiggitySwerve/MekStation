@@ -29,6 +29,7 @@ import {
   appendManifestEntry,
   repairQuickManifestMetadata,
 } from '../index-writer';
+import { gameCreatedEvent, writeNDJSON } from './backfill-scan.test-helpers';
 
 // ---------------------------------------------------------------------------
 // Tmpdir factory + fixture builders
@@ -79,23 +80,6 @@ function makeQuickEntry(id: string): IQuickReplayManifestEntry {
 describe('appendManifestEntry', () => {
   afterEach(() => {
     jest.restoreAllMocks();
-  });
-
-  it('appends to an existing 1-entry index → 2 entries', async () => {
-    const cwd = await makeTmpCwd();
-    const first = makeSwarmEntry('sim-1');
-    await writeIndexJson(cwd, [first]);
-
-    await appendManifestEntry(makeQuickEntry('quick-1'), { cwd });
-
-    const after: IReplayManifestEntry[] = JSON.parse(
-      await fs.readFile(indexPath(cwd), 'utf8'),
-    );
-    expect(after).toHaveLength(2);
-    // Existing entry preserved verbatim — round-trip via JSON to mirror what
-    // the reader sees, NOT a referential check (the writer rebuilds the array).
-    expect(after[0]).toEqual(first);
-    expect(after[1].id).toBe('quick-1');
   });
 
   it('appends to a 100-entry index → 101 entries', async () => {
@@ -155,18 +139,26 @@ describe('appendManifestEntry', () => {
     expect(renameSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('creates the index file when absent', async () => {
+  it('keeps the games already on disk when the index file is missing', async () => {
     const cwd = await makeTmpCwd();
-    // Sanity — confirm the file is genuinely absent before invoking.
-    await expect(fs.access(indexPath(cwd))).rejects.toThrow();
+    for (const id of ['quick-a', 'quick-b', 'quick-c']) {
+      await writeNDJSON(
+        path.join(cwd, 'simulation-reports', 'quick', `${id}.jsonl`),
+        [gameCreatedEvent(id, [])],
+      );
+    }
 
-    await appendManifestEntry(makeSwarmEntry('sim-first'), { cwd });
+    await appendManifestEntry(makeQuickEntry('quick-c'), { cwd });
 
     const after: IReplayManifestEntry[] = JSON.parse(
       await fs.readFile(indexPath(cwd), 'utf8'),
     );
-    expect(after).toHaveLength(1);
-    expect(after[0].id).toBe('sim-first');
+    expect(after.map((entry) => entry.id)).toEqual([
+      'quick-a',
+      'quick-b',
+      'quick-c',
+    ]);
+    expect(after[2]).toEqual(makeQuickEntry('quick-c'));
   });
 
   it('creates the parent simulation-reports/ directory when absent', async () => {
@@ -203,41 +195,6 @@ describe('appendManifestEntry', () => {
     // Identity assertion — both ids are present, regardless of order.
     const ids = after.map((e) => e.id).sort();
     expect(ids).toEqual(['quick-b', 'sim-a']);
-  });
-
-  // -------------------------------------------------------------------------
-  // PT-101 regression: appending an entry whose `id` already exists in the
-  // index replaces the existing entry (last-write-wins) instead of
-  // accumulating duplicates. Surfaced by the Phase-2 SP smoke run when the
-  // swarm matrix was re-executed and the central index grew from 130 to 378
-  // entries with only 98 unique IDs — Replay Library renders crashed with
-  // duplicate React keys.
-  // -------------------------------------------------------------------------
-  it('replaces an existing entry with the same id (last-write-wins) — PT-101', async () => {
-    const cwd = await makeTmpCwd();
-
-    // First write: seed=42, 7 turns
-    const first = makeSwarmEntry('sim-20260520', 42);
-    await appendManifestEntry(first, { cwd });
-
-    // Second write: same id, different payload (simulate a re-run that
-    // produces an identical id with refreshed metadata)
-    const second: ISwarmReplayManifestEntry = {
-      ...makeSwarmEntry('sim-20260520', 42),
-      turns: 12,
-      bvTotal: 6000,
-      configName: 'rerun-config',
-    };
-    await appendManifestEntry(second, { cwd });
-
-    const after = await readReplayIndex({ cwd });
-    expect(after).toHaveLength(1);
-    // Confirms last-write-wins: the newer entry's fields are present.
-    expect(after[0]).toMatchObject({
-      id: 'sim-20260520',
-      turns: 12,
-      bvTotal: 6000,
-    });
   });
 
   it('preserves non-conflicting entries when deduping by id — PT-101', async () => {

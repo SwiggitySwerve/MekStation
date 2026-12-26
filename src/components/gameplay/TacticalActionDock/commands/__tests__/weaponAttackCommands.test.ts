@@ -4,7 +4,7 @@
  *
  * Verifies the spec's `Disabled command explains invalidity` scenario
  * for the no-target case (weapon commands disabled-with-reason
- * "Select an enemy target first.").
+ * "Choose a target first.").
  */
 
 import {
@@ -65,15 +65,6 @@ function makeCombatProjection(
 
 describe('weaponAttackCommands', () => {
   const commands = buildWeaponAttackCommands();
-
-  it('exposes declare-attack / fire-volley / clear-attacks', () => {
-    const ids = commands.map((c) => c.id);
-    expect(ids).toEqual([
-      'weapon.declare-attack',
-      'weapon.fire-volley',
-      'weapon.clear-attacks',
-    ]);
-  });
 
   it('every command targets WeaponAttack phase', () => {
     for (const command of commands) {

@@ -101,8 +101,6 @@ describe('CriticalSlotsTab', () => {
     expect(list.nextElementSibling).toBe(fade);
     expect(fade).toHaveClass('sticky', 'bottom-0', 'pointer-events-none');
     expect(fade).toHaveAttribute('aria-hidden', 'true');
-    // The old phone "Scroll for more slots" footer could never show.
-    expect(screen.queryByTestId('more-below-cue')).not.toBeInTheDocument();
   });
 
   it('should apply custom className', () => {
@@ -134,10 +132,7 @@ describe('CriticalSlotsTab', () => {
         : undefined,
     );
     const view = render(
-      <CriticalSlotsTab
-        hideLoadoutTray={false}
-        onSelectEquipment={onSelectEquipment}
-      />,
+      <CriticalSlotsTab onSelectEquipment={onSelectEquipment} />,
     );
     const banner = screen.getByRole('region', { name: 'Equipment to place' });
     expect(banner).toHaveTextContent('1 item to place: ER PPC');
@@ -157,7 +152,6 @@ describe('CriticalSlotsTab', () => {
     expect(updateEquipmentLocation).not.toHaveBeenCalled();
     view.rerender(
       <CriticalSlotsTab
-        hideLoadoutTray={false}
         selectedEquipmentId="er-ppc-1"
         onSelectEquipment={onSelectEquipment}
       />,

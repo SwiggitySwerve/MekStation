@@ -1,29 +1,7 @@
 import * as H from './HexMapDisplay.movementAnimation.test-helpers';
 
-const {
-  Facing,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  HexMapDisplay,
-  MovementType,
-  TerrainType,
-  TokenUnitType,
-  VehicleMotionType,
-  act,
-  fireEvent,
-  hexToPixel,
-  makeEvent,
-  makeToken,
-  makeWeapon,
-  render,
-  screen,
-  useAnimationQueue,
-} = H;
+const { HexMapDisplay, act, fireEvent, render, screen, useAnimationQueue } = H;
 
-type IGameEvent = H.IGameEvent;
-type IUnitToken = H.IUnitToken;
-type IWeaponStatus = H.IWeaponStatus;
 describe('HexMapDisplay tactical visual layers', () => {
   beforeEach(() => {
     act(() => {
@@ -66,14 +44,6 @@ describe('HexMapDisplay tactical visual layers', () => {
     );
     const walkGlyph = screen.getByTestId('mp-legend-walk').querySelector('svg');
     expect(walkGlyph).toHaveAttribute('aria-hidden', 'true');
-    expect(screen.getByTestId('mp-legend-walk')).toHaveAttribute(
-      'data-band-edge',
-      'solid',
-    );
-    expect(walkGlyph?.querySelectorAll('[data-chevron]')).toHaveLength(1);
-    expect(walkGlyph?.querySelector('[data-tile]')).not.toHaveAttribute(
-      'stroke-dasharray',
-    );
     expect(walkGlyph?.querySelectorAll('[data-hatch]')).toHaveLength(0);
     expect(screen.getByTestId('mp-legend-run')).toHaveAttribute(
       'data-active',
@@ -84,14 +54,6 @@ describe('HexMapDisplay tactical visual layers', () => {
       'true',
     );
     const runGlyph = screen.getByTestId('mp-legend-run').querySelector('svg');
-    expect(screen.getByTestId('mp-legend-run')).toHaveAttribute(
-      'data-band-edge',
-      'dashed',
-    );
-    expect(runGlyph?.querySelectorAll('[data-chevron]')).toHaveLength(2);
-    expect(runGlyph?.querySelector('[data-tile]')).toHaveAttribute(
-      'stroke-dasharray',
-    );
     expect(runGlyph?.querySelectorAll('[data-hatch]')).toHaveLength(0);
     expect(screen.getByTestId('mp-legend-run')).toHaveAttribute(
       'aria-label',
@@ -104,7 +66,6 @@ describe('HexMapDisplay tactical visual layers', () => {
     expect(screen.getByTestId('mp-legend-jump')).not.toHaveAttribute(
       'data-band-edge',
     );
-    expect(jumpGlyph?.querySelectorAll('[data-chevron]')).toHaveLength(0);
     expect(jumpGlyph?.querySelectorAll('[data-hatch]')).toHaveLength(3);
     expect(screen.getByTestId('mp-legend-jump')).toHaveAttribute(
       'aria-disabled',

@@ -137,21 +137,6 @@ describe('ContactRepository', () => {
       );
     });
 
-    it('should create indexes for friend_code, public_key, and added_at', async () => {
-      await repository.initialize();
-
-      const execCall = (mockDatabase.exec.mock.calls as string[][])[0][0];
-      expect(execCall).toContain(
-        'CREATE INDEX IF NOT EXISTS idx_vault_contacts_friend_code',
-      );
-      expect(execCall).toContain(
-        'CREATE INDEX IF NOT EXISTS idx_vault_contacts_public_key',
-      );
-      expect(execCall).toContain(
-        'CREATE INDEX IF NOT EXISTS idx_vault_contacts_added_at',
-      );
-    });
-
     it('should only initialize once', async () => {
       await repository.initialize();
       await repository.initialize();
@@ -241,15 +226,6 @@ describe('ContactRepository', () => {
 
       expect(result).toBeNull();
     });
-
-    it('should convert is_trusted integer to boolean', async () => {
-      const storedContact = createMockStoredContact({ is_trusted: 1 });
-      mockStatement.get.mockReturnValue(storedContact);
-
-      const result = await repository.getById('contact-test-123');
-
-      expect(result?.isTrusted).toBe(true);
-    });
   });
 
   describe('getByFriendCode', () => {
@@ -275,29 +251,6 @@ describe('ContactRepository', () => {
     });
   });
 
-  describe('getByPublicKey', () => {
-    it('should return contact when found by public key', async () => {
-      const storedContact = createMockStoredContact();
-      mockStatement.get.mockReturnValue(storedContact);
-
-      const result = await repository.getByPublicKey('test-public-key-base64');
-
-      expect(mockDatabase.prepare).toHaveBeenCalledWith(
-        'SELECT * FROM vault_contacts WHERE public_key = ?',
-      );
-      expect(mockStatement.get).toHaveBeenCalledWith('test-public-key-base64');
-      expect(result).not.toBeNull();
-    });
-
-    it('should return null when public key not found', async () => {
-      mockStatement.get.mockReturnValue(undefined);
-
-      const result = await repository.getByPublicKey('non-existent-key');
-
-      expect(result).toBeNull();
-    });
-  });
-
   describe('getAll', () => {
     it('should return all contacts sorted by name', async () => {
       const storedContacts = [
@@ -314,14 +267,6 @@ describe('ContactRepository', () => {
       expect(result).toHaveLength(2);
     });
 
-    it('should return empty array when no contacts exist', async () => {
-      mockStatement.all.mockReturnValue([]);
-
-      const result = await repository.getAll();
-
-      expect(result).toEqual([]);
-    });
-
     it('should convert all contacts from stored format', async () => {
       const storedContacts = [
         createMockStoredContact({ is_trusted: 1 }),
@@ -333,61 +278,6 @@ describe('ContactRepository', () => {
 
       expect(result[0].isTrusted).toBe(true);
       expect(result[1].isTrusted).toBe(false);
-    });
-  });
-
-  describe('getTrusted', () => {
-    it('should return only trusted contacts', async () => {
-      const trustedContacts = [
-        createMockStoredContact({ id: 'c1', is_trusted: 1 }),
-        createMockStoredContact({ id: 'c2', is_trusted: 1 }),
-      ];
-      mockStatement.all.mockReturnValue(trustedContacts);
-
-      const result = await repository.getTrusted();
-
-      expect(mockDatabase.prepare).toHaveBeenCalledWith(
-        'SELECT * FROM vault_contacts WHERE is_trusted = 1 ORDER BY COALESCE(nickname, display_name)',
-      );
-      expect(result).toHaveLength(2);
-      expect(result.every((c) => c.isTrusted)).toBe(true);
-    });
-
-    it('should return empty array when no trusted contacts', async () => {
-      mockStatement.all.mockReturnValue([]);
-
-      const result = await repository.getTrusted();
-
-      expect(result).toEqual([]);
-    });
-  });
-
-  describe('search', () => {
-    it('should search contacts by nickname, display name, or friend code', async () => {
-      const matchingContacts = [createMockStoredContact({ nickname: 'Test' })];
-      mockStatement.all.mockReturnValue(matchingContacts);
-
-      const result = await repository.search('Test');
-
-      expect(mockDatabase.prepare).toHaveBeenCalledWith(
-        expect.stringContaining(
-          'WHERE nickname LIKE ? OR display_name LIKE ? OR friend_code LIKE ?',
-        ),
-      );
-      expect(mockStatement.all).toHaveBeenCalledWith(
-        '%Test%',
-        '%Test%',
-        '%Test%',
-      );
-      expect(result).toHaveLength(1);
-    });
-
-    it('should return empty array for no matches', async () => {
-      mockStatement.all.mockReturnValue([]);
-
-      const result = await repository.search('NonExistent');
-
-      expect(result).toEqual([]);
     });
   });
 

@@ -1,38 +1,19 @@
 import { act, render, screen } from '@testing-library/react';
-import fs from 'node:fs';
-import path from 'node:path';
 import React from 'react';
 
-import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
-import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
 import {
   AerospaceStoreContext,
   createAerospaceStore,
 } from '@/stores/useAerospaceStore';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
-import { UnitContract } from '@/types/contracts';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import { AerospaceEngineType } from '@/types/unit/AerospaceInterfaces';
 import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
+import { loadCatalogState } from '@/utils/construction/aerospace/__tests__/editorMass.test-helpers';
 
 import { AerospaceStatusBar } from '../AerospaceStatusBar';
-
-function loadCatalogState(fileName: string) {
-  const parsed = UnitContract.parse(
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/units/aerospace', fileName),
-        'utf8',
-      ),
-    ),
-  );
-  if (!isDefinitionForFamily('aerospace', parsed)) {
-    throw new Error(`Expected aerospace unit for ${fileName}`);
-  }
-  return mapAerospaceDefinitionToState(parsed);
-}
 
 function loadCatalogStore(fileName: string) {
   return createAerospaceStore(loadCatalogState(fileName));
@@ -251,38 +232,6 @@ describe('AerospaceStatusBar live native mass', () => {
     );
     expect(weightCell()).toMatchObject({ used: '52.5', design: '/ 50.0 t' });
     expect(weightCell().value.className).toContain('text-red-400');
-  });
-
-  it('displays live computed mass for an FWS once required typed ratings are set', () => {
-    const store = createAerospaceStore(
-      createDefaultAerospaceState({
-        name: 'Custom FWS',
-        tonnage: 50,
-        techBase: TechBase.INNER_SPHERE,
-        isConventional: true,
-        isFixedWingSupport: true,
-      }),
-    );
-    const view = render(
-      <AerospaceStoreContext.Provider value={store}>
-        <AerospaceStatusBar />
-      </AerospaceStoreContext.Provider>,
-    );
-
-    // Before ratings are chosen, unfinished FWS is shown as Incomplete
-    expect(view.container.textContent).toContain('Incomplete');
-
-    act(() => {
-      store.getState().setSupportRating('barRating', 6);
-      store.getState().setSupportRating('structuralTechRating', 3);
-      store.getState().setSupportRating('engineTechRating', 3);
-      store.getState().setAerospaceEngineType(AerospaceEngineType.FUSION);
-      store.getState().setSafeThrust(4);
-      store.getState().setFuelPoints(100);
-    });
-
-    // 17.0 t used of 50.0 t
-    expect(weightCell()).toMatchObject({ used: '17.0', design: '/ 50.0 t' });
   });
 
   it('displays Unavailable for unresolved equipment without inventing 1t per item', () => {

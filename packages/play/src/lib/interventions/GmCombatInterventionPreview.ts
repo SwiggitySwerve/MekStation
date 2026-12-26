@@ -1,6 +1,7 @@
 import type {
   IGmCombatAttackResolutionCorrection,
   IGmCombatDamageCriticalCorrection,
+  IGmCombatEquipmentRestoreCorrection,
   IGmCombatHeatAmmoCorrection,
   IGmCombatInterventionCommandPayload,
   IGmCombatInterventionState,
@@ -13,9 +14,9 @@ import type {
 } from '@/types/interventions';
 
 import { torsoStructureMirror } from '@/types/gameplay/CombatLocationHelpers';
+import { withEquipment } from '@/utils/gameplay/gameState/gmCorrectionState';
 
 import {
-  attackResolutionRef,
   buildObjectiveMarkerAfter,
   findObjectiveMarker,
   gameFieldRef,
@@ -29,8 +30,10 @@ import {
   resolveActiveUnitId,
   unitFieldRef,
   unitRef,
-  validateAttackResolutionCorrection,
 } from './GmCombatInterventionPreview.helpers';
+
+/** What players read when the command gives no summary of its own. */
+const CORRECTED = 'The game master corrected the battle.';
 
 export interface IGmCombatProjectedEffectResult {
   readonly effect: IGmCombatProjectedEffect;
@@ -49,53 +52,45 @@ export function buildGmCombatProjectedEffect(
   payload: IGmCombatInterventionCommandPayload,
   state: IGmCombatInterventionState,
 ): IGmCombatProjectedEffectResult | IGmCombatProjectedEffectFailure {
-  const { correction } = payload;
+  const { correction, publicSummary: summary = CORRECTED } = payload;
 
   if (correction.family === 'turn-order') {
-    return buildTurnOrderEffect(correction, state, payload.publicSummary);
-  }
-
-  if (correction.family === 'attack-resolution') {
-    return buildAttackResolutionEffect(
-      correction,
-      state,
-      payload.publicSummary,
-    );
+    return buildTurnOrderEffect(correction, state, summary);
   }
 
   if (correction.family === 'objective-state') {
-    return buildObjectiveStateEffect(correction, state, payload.publicSummary);
+    return buildObjectiveStateEffect(correction, state, summary);
   }
 
   const unit = state.units[correction.unitId];
   if (!unit) {
     return {
       code: 'combat-unit-not-found',
-      reason: `Combat unit "${correction.unitId}" was not found.`,
+      reason: 'This unit is not in this battle.',
       affectedRefs: [unitRef(correction.unitId)],
     };
   }
 
   switch (correction.family) {
+    case 'attack-resolution':
+      return buildAttackResolutionEffect(correction, unit, summary);
+    case 'equipment-restore':
+      return buildEquipmentRestoreEffect(correction, unit, summary);
     case 'reposition-facing':
-      return buildRepositionFacingEffect(
-        correction,
-        unit,
-        payload.publicSummary,
-      );
+      return buildRepositionFacingEffect(correction, unit, summary);
     case 'damage-critical':
-      return buildDamageCriticalEffect(correction, unit, payload.publicSummary);
+      return buildDamageCriticalEffect(correction, unit, summary);
     case 'heat-ammo':
-      return buildHeatAmmoEffect(correction, unit, payload.publicSummary);
+      return buildHeatAmmoEffect(correction, unit, summary);
     case 'lifecycle':
-      return buildLifecycleEffect(correction, unit, payload.publicSummary);
+      return buildLifecycleEffect(correction, unit, summary);
   }
 }
 
 function buildRepositionFacingEffect(
   correction: IGmCombatRepositionFacingCorrection,
   unit: IGmCombatInterventionUnitState,
-  summaryOverride?: string,
+  summary: string,
 ): IGmCombatProjectedEffectResult | IGmCombatProjectedEffectFailure {
   if (
     !correction.position &&
@@ -104,8 +99,7 @@ function buildRepositionFacingEffect(
   ) {
     return {
       code: 'combat-reposition-facing-empty',
-      reason:
-        'Reposition/facing correction requires a position, facing, or secondary facing value.',
+      reason: 'Enter a hex or a facing.',
       affectedRefs: [unitRef(unit.id)],
     };
   }
@@ -125,8 +119,6 @@ function buildRepositionFacingEffect(
       ? [unitFieldRef(unit.id, 'secondaryFacing')]
       : []),
   ];
-  const summary =
-    summaryOverride ?? `Unit ${unit.id} position/facing corrected by the GM.`;
 
   return {
     summary,
@@ -150,7 +142,7 @@ function buildRepositionFacingEffect(
 function buildDamageCriticalEffect(
   correction: IGmCombatDamageCriticalCorrection,
   unit: IGmCombatInterventionUnitState,
-  summaryOverride?: string,
+  summary: string,
 ): IGmCombatProjectedEffectResult | IGmCombatProjectedEffectFailure {
   if (
     !hasObjectKeys(correction.armor) &&
@@ -161,8 +153,7 @@ function buildDamageCriticalEffect(
   ) {
     return {
       code: 'combat-damage-critical-empty',
-      reason:
-        'Damage/critical correction requires armor, structure, component damage, destroyed location, or destroyed equipment detail.',
+      reason: 'Enter the armor or structure of a location.',
       affectedRefs: [unitRef(unit.id)],
     };
   }
@@ -185,9 +176,6 @@ function buildDamageCriticalEffect(
       ? [unitFieldRef(unit.id, 'componentDamage')]
       : []),
   ];
-  const summary =
-    summaryOverride ??
-    `Unit ${unit.id} damage and critical state corrected by the GM.`;
 
   return {
     summary,
@@ -225,7 +213,7 @@ function withTorsoMirrors(
 function buildHeatAmmoEffect(
   correction: IGmCombatHeatAmmoCorrection,
   unit: IGmCombatInterventionUnitState,
-  summaryOverride?: string,
+  summary: string,
 ): IGmCombatProjectedEffectResult | IGmCombatProjectedEffectFailure {
   if (
     correction.heat === undefined &&
@@ -234,7 +222,7 @@ function buildHeatAmmoEffect(
   ) {
     return {
       code: 'combat-heat-ammo-empty',
-      reason: 'Heat/ammo correction requires heat, ammo, or ammo state detail.',
+      reason: 'Enter the heat or the rounds of an ammunition bin.',
       affectedRefs: [unitRef(unit.id)],
     };
   }
@@ -252,8 +240,6 @@ function buildHeatAmmoEffect(
     ...(correction.ammo ? [unitFieldRef(unit.id, 'ammo')] : []),
     ...(correction.ammoState ? [unitFieldRef(unit.id, 'ammoState')] : []),
   ];
-  const summary =
-    summaryOverride ?? `Unit ${unit.id} heat/ammo corrected by the GM.`;
 
   return {
     summary,
@@ -277,7 +263,7 @@ function buildHeatAmmoEffect(
 function buildTurnOrderEffect(
   correction: IGmCombatTurnOrderCorrection,
   state: IGmCombatInterventionState,
-  summaryOverride?: string,
+  summary: string,
 ): IGmCombatProjectedEffectResult | IGmCombatProjectedEffectFailure {
   if (
     !hasOwn(correction, 'phase') &&
@@ -289,8 +275,7 @@ function buildTurnOrderEffect(
   ) {
     return {
       code: 'combat-turn-order-empty',
-      reason:
-        'Turn-order correction requires phase, initiative, activation, initiative order, or active-unit detail.',
+      reason: 'Choose who won initiative or who moves first.',
       affectedRefs: [gameFieldRef(state.gameId, 'turn-order')],
     };
   }
@@ -301,7 +286,7 @@ function buildTurnOrderEffect(
   if (unknownOrderUnit) {
     return {
       code: 'combat-initiative-unit-not-found',
-      reason: `Initiative order references unknown unit "${unknownOrderUnit}".`,
+      reason: 'The initiative order names a unit that is not in this battle.',
       affectedRefs: [unitRef(unknownOrderUnit)],
     };
   }
@@ -309,7 +294,7 @@ function buildTurnOrderEffect(
   if (correction.activeUnitId && !state.units[correction.activeUnitId]) {
     return {
       code: 'combat-active-unit-not-found',
-      reason: `Active unit "${correction.activeUnitId}" was not found.`,
+      reason: 'This unit is not in this battle.',
       affectedRefs: [unitRef(correction.activeUnitId)],
     };
   }
@@ -332,9 +317,6 @@ function buildTurnOrderEffect(
     gameRef(state.gameId),
     gameFieldRef(state.gameId, 'turn-order'),
   ];
-  const summary =
-    summaryOverride ??
-    `Combat phase, initiative, or active turn corrected by the GM.`;
 
   return {
     summary,
@@ -360,16 +342,13 @@ function buildTurnOrderEffect(
 function buildLifecycleEffect(
   correction: IGmCombatLifecycleCorrection,
   unit: IGmCombatInterventionUnitState,
-  summaryOverride?: string,
+  summary: string,
 ): IGmCombatProjectedEffectResult {
   const after = lifecyclePatch(correction);
   const changedStateRefs = [
     unitRef(unit.id),
     unitFieldRef(unit.id, 'lifecycle'),
   ];
-  const summary =
-    summaryOverride ??
-    `Unit ${unit.id} lifecycle state corrected to ${correction.lifecycle}.`;
 
   return {
     summary,
@@ -397,61 +376,29 @@ function buildLifecycleEffect(
 
 function buildAttackResolutionEffect(
   correction: IGmCombatAttackResolutionCorrection,
-  state: IGmCombatInterventionState,
-  summaryOverride?: string,
+  unit: IGmCombatInterventionUnitState,
+  summary: string,
 ): IGmCombatProjectedEffectResult | IGmCombatProjectedEffectFailure {
-  const invalidReason = validateAttackResolutionCorrection(correction);
-  if (invalidReason) {
+  if (correction.changes.length === 0) {
     return {
       code: 'combat-attack-resolution-invalid',
-      reason: invalidReason,
-      affectedRefs: [gameFieldRef(state.gameId, 'attack-resolution')],
+      reason: 'Choose an attack of this turn and change what it did.',
+      affectedRefs: [unitRef(unit.id)],
     };
   }
-
-  if (!state.units[correction.attackerId]) {
-    return {
-      code: 'combat-attack-attacker-not-found',
-      reason: `Attack-resolution correction references unknown attacker "${correction.attackerId}".`,
-      affectedRefs: [unitRef(correction.attackerId)],
-    };
-  }
-
-  if (!state.units[correction.targetId]) {
-    return {
-      code: 'combat-attack-target-not-found',
-      reason: `Attack-resolution correction references unknown target "${correction.targetId}".`,
-      affectedRefs: [unitRef(correction.targetId)],
-    };
-  }
-
-  const before = state.attackResolutionCorrections?.[correction.attackId];
+  const { armor, structure } = unit;
   const after = {
-    attackId: correction.attackId,
-    attackerId: correction.attackerId,
-    targetId: correction.targetId,
-    weaponId: correction.weaponId,
-    roll: correction.roll,
-    toHitNumber: correction.toHitNumber,
-    hit: correction.hit,
-    location: correction.location,
-    damage: correction.damage,
-    heat: correction.heat,
-    attackerArc: correction.attackerArc,
-    ammoBinId: correction.ammoBinId,
-    rolls: correction.rolls,
-    relatedEventIds: correction.relatedEventIds,
-    supersededEventIds: correction.supersededEventIds,
+    armor: { ...armor },
+    structure: { ...structure },
   };
-  const changedStateRefs = [
-    gameRef(state.gameId),
-    attackResolutionRef(correction.attackId),
-    unitRef(correction.attackerId),
-    unitRef(correction.targetId),
-  ];
-  const summary =
-    summaryOverride ??
-    `Attack ${correction.attackId} result corrected by the GM.`;
+  for (const change of correction.changes) {
+    after.armor[change.location] = change.armor;
+    Object.assign(
+      after.structure,
+      withTorsoMirrors({ [change.location]: change.structure }),
+    );
+  }
+  const changedStateRefs = [unitRef(unit.id), unitFieldRef(unit.id, 'damage')];
 
   return {
     summary,
@@ -459,9 +406,35 @@ function buildAttackResolutionEffect(
     effect: {
       type: 'gm.combat.attack_resolution_corrected',
       family: 'attack-resolution',
-      attackId: correction.attackId,
-      before,
+      unitId: unit.id,
+      attackSequence: correction.attackSequence,
+      before: { armor, structure },
       after,
+      changedStateRefs,
+      publicSummary: summary,
+    },
+  };
+}
+
+function buildEquipmentRestoreEffect(
+  correction: IGmCombatEquipmentRestoreCorrection,
+  unit: IGmCombatInterventionUnitState,
+  summary: string,
+): IGmCombatProjectedEffectResult {
+  const changedStateRefs = [
+    unitRef(unit.id),
+    unitFieldRef(unit.id, 'componentDamage'),
+  ];
+
+  return {
+    summary,
+    changedStateRefs,
+    effect: {
+      type: 'gm.combat.equipment_restored',
+      family: 'equipment-restore',
+      unitId: unit.id,
+      hitSequence: correction.hitSequence,
+      after: withEquipment(unit, correction),
       changedStateRefs,
       publicSummary: summary,
     },
@@ -471,7 +444,7 @@ function buildAttackResolutionEffect(
 function buildObjectiveStateEffect(
   correction: IGmCombatObjectiveStateCorrection,
   state: IGmCombatInterventionState,
-  summaryOverride?: string,
+  summary: string,
 ): IGmCombatProjectedEffectResult | IGmCombatProjectedEffectFailure {
   const before = findObjectiveMarker(state, correction);
   const after = buildObjectiveMarkerAfter(correction, before);
@@ -479,8 +452,7 @@ function buildObjectiveStateEffect(
   if (!after) {
     return {
       code: 'combat-objective-marker-not-found',
-      reason:
-        'Objective correction requires an existing marker by objective id or hex key, or a complete replacement marker.',
+      reason: 'This battle has no such objective.',
       affectedRefs: [gameFieldRef(state.gameId, 'objectives')],
     };
   }
@@ -490,8 +462,6 @@ function buildObjectiveStateEffect(
     objectiveRef(after.id),
     objectiveHexRef(after.hexKey),
   ];
-  const summary =
-    summaryOverride ?? `Objective ${after.id} state corrected by the GM.`;
 
   return {
     summary,

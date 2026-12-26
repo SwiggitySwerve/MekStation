@@ -10,7 +10,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { withBrowserDiagnostics } from './helpers';
+import { withBrowserDiagnostics } from './helpers/browserDiagnostics';
 
 const CAMPAIGN_ACQUISITION_NAVIGATION_TIMEOUT_MS = 90_000;
 
@@ -33,6 +33,7 @@ async function waitForCampaignStoresReady(page: Page): Promise<void> {
       };
       return Boolean(win.__ZUSTAND_STORES__?.campaign);
     },
+    undefined,
     { timeout: 15_000 },
   );
 }
@@ -101,6 +102,12 @@ async function seedAcquisitionCampaign(
       duePartId,
     };
   });
+}
+
+/** Deliveries pile up, so the page keeps both lists closed. */
+async function openDeliveries(page: Page): Promise<void> {
+  await page.getByText(/^Delivered Orders \(/).click();
+  await page.getByText(/^Delivery History \(/).click();
 }
 
 test.describe(
@@ -180,7 +187,10 @@ test.describe(
           await page.getByTestId('acquisition-part-name').fill('PPC');
           await page.getByRole('option', { name: /^PPC/ }).click();
           await page.getByTestId('acquisition-quantity').fill('2');
-          await page.getByTestId('acquisition-availability').selectOption('E');
+          // The part's own rating: the player does not choose it.
+          await expect(
+            page.getByTestId('acquisition-availability'),
+          ).toBeDisabled();
           await page.getByTestId('acquisition-add-request').click();
           const requestTestId = await page
             .getByTestId('acquisition-request-list')
@@ -222,6 +232,7 @@ test.describe(
             { timeout: 30_000 },
           );
           await page.getByTestId('acquisitions-advance-day').click();
+          await openDeliveries(page);
           await expect(
             page.getByTestId(`acquisition-status-${seeded.dueRequestId}`),
           ).toContainText('delivered');
@@ -233,11 +244,12 @@ test.describe(
           ).toContainText('x2');
           await expect(
             page.getByTestId('acquisition-current-date'),
-          ).toContainText('3025-02-02');
+          ).toHaveAttribute('datetime', '3025-02-02');
 
           await advanceSaved;
           await page.reload({ waitUntil: 'networkidle' });
           await waitForCampaignStoresReady(page);
+          await openDeliveries(page);
           await expect(
             page.getByTestId(`acquisition-status-${seeded.dueRequestId}`),
           ).toContainText('delivered');

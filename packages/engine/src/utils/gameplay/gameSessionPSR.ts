@@ -19,25 +19,34 @@ import {
 } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
 import { roll2d6 as rollDice } from './hitLocation';
+import { queueLostLegPSRs } from './lostLegFall';
 import { standingMover } from './movement/sprint';
+import { canFall } from './movement/terrainPsrTriggers';
 import { hasPilotingAptitude, rollSkillCheck } from './naturalAptitude';
 import { checkPhaseDamagePSR, createStandingUpPSR } from './pilotingSkillRolls';
+import { effectiveSessionGrid } from './sessionTerrain';
 import { projectRosterStandUpPsr } from './standUpRules';
 import { appendUnitFall } from './unitFall';
 
+/** Queue what this phase's damage asks for: lost legs, and 20 damage or more. */
 export function checkAndQueueDamagePSRs<Log extends ICombatLog>(
   session: Log,
 ): Log {
-  let currentSession = session;
+  let currentSession = queueLostLegPSRs(session);
   const { turn, phase } = currentSession.currentState;
   const unitIds = Object.keys(currentSession.currentState.units);
 
   for (const unitId of unitIds) {
     const unitState = entryAt(currentSession.currentState.units, unitId);
-    if (unitState.destroyed) continue;
+    if (unitState.destroyed || unitState.hasEjected) continue;
 
+    const unit = currentSession.units?.find((entry) => entry.id === unitId);
     const damagePSR = checkPhaseDamagePSR(unitState);
-    if (damagePSR) {
+    // Only a standing Mek is asked (MegaMek 48fcb2f64 TWGameManager.java:17845).
+    if (
+      damagePSR &&
+      canFall({ ...unitState, unitType: unitState.unitType ?? unit?.unitType })
+    ) {
       const hasPendingDamagePSR = unitState.pendingPSRs?.some(
         (psr) => psr.reasonCode === PSRTrigger.PhaseDamage20Plus,
       );
@@ -66,22 +75,21 @@ export function checkAndQueueDamagePSRs<Log extends ICombatLog>(
       // (piloting-skill-rolls delta): carry the unit's base piloting
       // skill onto the trigger event so consumers can render the full
       // PSR target-number arithmetic without joining to the unit
-      // record. `IGameUnit.piloting` is the unmodified skill value.
-      const unit = currentSession.units?.find((entry) => entry.id === unitId);
+      // record. It is the unmodified skill of who drives now.
       currentSession = appendEvent(
         currentSession,
-        createPSRTriggeredEvent(
-          currentSession.id,
+        createPSRTriggeredEvent({
+          gameId: currentSession.id,
           sequence,
           turn,
           phase,
           unitId,
-          damagePSR.reason,
-          damagePSR.additionalModifier,
-          damagePSR.triggerSource,
-          unit?.piloting ?? unitState.piloting,
-          damagePSR.reasonCode,
-        ),
+          reason: damagePSR.reason,
+          additionalModifier: damagePSR.additionalModifier,
+          triggerSource: damagePSR.triggerSource,
+          basePilotingSkill: unitState.piloting ?? unit?.piloting,
+          reasonCode: damagePSR.reasonCode,
+        }),
       );
     }
   }
@@ -92,7 +100,7 @@ export function checkAndQueueDamagePSRs<Log extends ICombatLog>(
 export { resolvePendingPSRs } from './gameSessionPSRResolution';
 
 /**
- * Per `wire-piloting-skill-rolls` task 9: prone unit attempts to stand.
+ * Prone unit attempts to stand.
  * Enqueues an `AttemptStand` PSR trigger, immediately rolls, and on
  * success emits `UnitStood` (clears prone). On failure the unit falls again
  * where it stands, with the damage and pilot roll of any other fall (MegaMek
@@ -122,6 +130,7 @@ export function attemptStandUp(
   }
   const unit = session.units.find((u) => u.id === unitId);
   if (!unit) return session;
+  const piloting = unitState.piloting ?? unit.piloting;
 
   let currentSession = session;
 
@@ -132,6 +141,7 @@ export function attemptStandUp(
     movementCapability,
     standUpMode,
     session.config.optionalRules,
+    effectiveSessionGrid(session, grid),
   );
 
   if (!standUpPsr.required && !standUpPsr.impossibleReason) {
@@ -155,23 +165,23 @@ export function attemptStandUp(
   const triggeredSeq = currentSession.events.length;
   currentSession = appendEvent(
     currentSession,
-    createPSRTriggeredEvent(
-      currentSession.id,
-      triggeredSeq,
+    createPSRTriggeredEvent({
+      gameId: currentSession.id,
+      sequence: triggeredSeq,
       turn,
       phase,
       unitId,
-      psr.reason,
-      psr.additionalModifier,
-      psr.triggerSource,
-      unit.piloting,
-      psr.reasonCode,
-    ),
+      reason: psr.reason,
+      additionalModifier: psr.additionalModifier,
+      triggerSource: psr.triggerSource,
+      basePilotingSkill: piloting,
+      reasonCode: psr.reasonCode,
+    }),
   );
 
   // 2. Roll the PSR with the same modifier projection the map exposes.
   //    Impossible stand-up targets resolve as automatic failures.
-  const tn = standUpPsr.targetNumber ?? unit.piloting;
+  const tn = standUpPsr.targetNumber ?? piloting;
   const roll = standUpPsr.impossibleReason
     ? { total: 0, dice: [0, 0] as const }
     : rollSkillCheck(diceRoller, hasPilotingAptitude(unitState.abilities));

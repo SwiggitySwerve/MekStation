@@ -32,13 +32,11 @@ interface PhysicalAttackCommitArgs {
   physicalAttackPlan: IPhysicalAttackPlan;
   interactiveSession: ICommitPhysicalAttackArgs['interactiveSession'] | null;
   attackerTonnage: number;
-  /** Omitted: the commit store's stand-in applies. */
-  targetTonnage?: number;
+  targetTonnage: number;
   attackerWeapons?: ICommitPhysicalAttackArgs['attackerWeapons'];
   commitPhysicalAttack: (
     args: ICommitPhysicalAttackArgs,
   ) => IGameSession | null;
-  meleeTargets: readonly MeleeTarget[];
   selectedMeleeTarget: MeleeTarget | null;
 }
 
@@ -82,7 +80,6 @@ export function commitPhysicalAttackSelection({
   targetTonnage,
   attackerWeapons,
   commitPhysicalAttack,
-  meleeTargets,
   selectedMeleeTarget,
 }: PhysicalAttackCommitArgs): PhysicalAttackCommitResult {
   const commitArgs = buildCommitArgs({
@@ -100,11 +97,7 @@ export function commitPhysicalAttackSelection({
     return { nextSession: null, summary: null, refusal: null, notice: null };
   }
 
-  const describeArgs = {
-    physicalAttackPlan,
-    meleeTargets,
-    selectedMeleeTarget,
-  };
+  const describeArgs = { physicalAttackPlan, selectedMeleeTarget };
   const baseSession = commitArgs.interactiveSession.getSession();
   const nextSession = commitPhysicalAttack(commitArgs);
   if (!nextSession) {
@@ -154,7 +147,7 @@ function buildCommitArgs({
   attackerWeapons,
 }: Omit<
   PhysicalAttackCommitArgs,
-  'commitPhysicalAttack' | 'meleeTargets' | 'selectedMeleeTarget'
+  'commitPhysicalAttack' | 'selectedMeleeTarget'
 >): ICommitPhysicalAttackArgs | null {
   // No target state: none planned, or fog hides it from the viewer.
   if (!interactiveSession || !selected || !targetState) return null;
@@ -170,7 +163,7 @@ function buildCommitArgs({
   return {
     interactiveSession,
     attackerId: selected.id,
-    attackerPiloting: selected.unit.piloting,
+    attackerPiloting: selected.state.piloting ?? selected.unit.piloting,
     attackerTonnage,
     targetTonnage,
     attackerUnitType: selected.unit.unitType,
@@ -200,19 +193,21 @@ function buildCommitArgs({
 
 type PhysicalAttackDescriptionArgs = Pick<
   PhysicalAttackCommitArgs,
-  'physicalAttackPlan' | 'meleeTargets' | 'selectedMeleeTarget'
+  'physicalAttackPlan' | 'selectedMeleeTarget'
 >;
 
 function describePhysicalAttack({
   physicalAttackPlan,
-  meleeTargets,
   selectedMeleeTarget,
 }: PhysicalAttackDescriptionArgs): string {
-  const target = meleeTargets.find((t) => t.id === selectedMeleeTarget?.id);
-  return `${attackTypeLabel(
+  const label = attackTypeLabel(
     physicalAttackPlan.attackType ?? 'punch',
     physicalAttackPlan.limb ?? undefined,
-  )} vs ${target?.name ?? 'target'}`;
+  );
+  // Picking a club up is aimed at no one.
+  return physicalAttackPlan.attackType === 'find-club'
+    ? label
+    : `${label} vs ${selectedMeleeTarget?.name ?? 'target'}`;
 }
 
 function committedPhysicalAttackSummary(

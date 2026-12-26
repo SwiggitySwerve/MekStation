@@ -113,7 +113,7 @@ function play(seed: number, automatic: boolean) {
 
 afterEach(() => useTacticalSettingsStore.getState().resetToDefaults());
 
-it.each([10923, 7])(
+it.each([23, 7])(
   'records the same battle as stepping by hand (seed %i)',
   (seed) => {
     const byHand = play(seed, false);

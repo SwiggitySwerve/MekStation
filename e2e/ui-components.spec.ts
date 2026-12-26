@@ -80,15 +80,8 @@ test.describe('Unit Card Components @ui @components @unit-card', () => {
     await page.goto('/compendium/units');
     await waitForHydration(page);
 
-    // Click first unit link if available
-    const unitLink = page.locator('a[href*="/compendium/units/"]').first();
-    const count = await unitLink.count();
-
-    if (count > 0) {
-      await unitLink.click();
-      await waitForHydration(page);
-      await expect(page).toHaveURL(/\/compendium\/units\//);
-    }
+    await page.locator('a[href*="/compendium/units/"]').first().click();
+    await expect(page).toHaveURL(/\/compendium\/units\//);
   });
 });
 

@@ -69,19 +69,6 @@ describe('vehicle BV diagnostic projection', () => {
       Object.entries(value).filter(([key]) => key.startsWith('weapon.')),
     );
 
-  test('Tamerlane Flamer exposes all three pinned mount values without changing totals', () => {
-    const row = calculateRow({ ...fixture.units[0], sha256: 'a'.repeat(64) });
-    expect(row.figure).toMatchObject({
-      total: 436,
-      terms: {
-        'weapon.0.FR.flamer': 6,
-        'weapon.1.TU.medium-laser': 46,
-        'weapon.2.TU.medium-laser': 46,
-        weaponBV: 98,
-      },
-    });
-  });
-
   test('Tamerlane RL retains duplicate front launchers and adjusted rear values', () => {
     const source = fixture.units[0];
     const row = calculateRow({

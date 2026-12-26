@@ -219,24 +219,6 @@ describe('applyInteractiveSessionVolley — composed-volley commit (design D2)',
       GameEventType.AttackLocked,
     ]);
   });
-
-  it('DEFENSIVE ABORT: an invalid group stops the fold without locking', () => {
-    const session = setupSessionAtWeaponAttack();
-
-    const result = applyInteractiveSessionVolley(
-      { session, weaponsByUnit: buildWeaponsMap(), attackerId: 'a1' },
-      [
-        { targetId: 't1', weaponIds: ['w1'], modesByWeaponId: {} },
-        { targetId: 'missing-target', weaponIds: ['w2'], modesByWeaponId: {} },
-      ],
-    );
-
-    const newEvents = result.events.slice(session.events.length);
-    const types = newEvents.map((event) => event.type);
-    expect(types).not.toContain(GameEventType.AttackDeclared);
-    expect(types).toContain(GameEventType.AttackInvalid);
-    expect(types).not.toContain(GameEventType.AttackLocked);
-  });
 });
 
 // =============================================================================

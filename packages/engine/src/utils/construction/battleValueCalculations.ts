@@ -46,9 +46,7 @@ import { isCapitalShipBVType } from './aerospace/aerospaceBVTypes';
 import { type ICapitalShipBVUnit } from './aerospace/capitalShipBV';
 import { type IDropShipBVUnit } from './aerospace/dropShipBV';
 import {
-  calculateDropShipBV,
   calculateLargeAerospaceBV,
-  type IDropShipBVBreakdown,
   type ILargeAerospaceBVBreakdown,
 } from './aerospace/dropShipComplete';
 import {
@@ -70,136 +68,6 @@ export * from './battleValueDefensive';
 export * from './battleValueOffensive';
 export * from './battleValueTotals';
 export * from './battleValuePilot';
-
-// Vehicle BV — separate calculator for combat vehicles, VTOLs, and support vehicles.
-// Callers use `calculateVehicleBV(input)` for vehicle units; the existing
-// `calculateTotalBV(config)` remains the mech/battlemech entry point.
-export {
-  calculateVehicleBV,
-  calculateVehicleDefensiveBV,
-  calculateVehicleOffensiveBV,
-  calculateVehicleTMM,
-  calculateVehicleSpeedFactor,
-  getVehicleEffectiveMP,
-} from './vehicle/vehicleBV';
-export type {
-  VehicleBVInput,
-  VehicleWeaponMount,
-  VehicleAmmoMount,
-  VehicleDefensiveEquipmentMount,
-  VehicleOffensiveEquipmentMount,
-  VehicleBVTurret,
-  VehicleTurretKind,
-  IVehicleBVBreakdown,
-  VehicleDefensiveBVBreakdown,
-  VehicleOffensiveBVBreakdown,
-} from './vehicle/vehicleBV';
-export {
-  calculateVehicleBVFromUnit,
-  toVehicleBVInputFromUnit,
-  computeVehicleBVFromState,
-  toVehicleBVInput,
-} from './vehicle/vehicleBVAdapter';
-export type {
-  VehicleBVStateSubset,
-  VehicleBVUnitOptions,
-} from './vehicle/vehicleBVAdapter';
-
-// Battle Armor BV — per-type dispatch for BA squads.
-// Callers use `calculateBattleArmorBV(input)` for BA units; the existing
-// mech calculator remains the default entry point for BattleMechs.
-export {
-  calculateBattleArmorBV,
-  calculateBADefensiveBV,
-  calculateBAOffensiveBV,
-  getBAArmorBVMultiplier,
-  getBAManipulatorMeleeBV,
-  getBAMoveClassMultiplier,
-} from './battlearmor/battleArmorBV';
-export type {
-  BAAmmoBVMount,
-  BADefensiveBVBreakdown,
-  BAManipulatorConfig,
-  BAOffensiveBVBreakdown,
-  BAPerTrooperBV,
-  BAWeaponBVMount,
-  IBABreakdown,
-  IBattleArmorBVInput,
-} from './battlearmor/battleArmorBV';
-export {
-  buildBattleArmorBVInput,
-  calculateBattleArmorBVFromState,
-  partitionBAEquipment,
-} from './battlearmor/battleArmorBVAdapter';
-
-// Infantry BV — separate calculator for conventional infantry platoons.
-// Callers route IInfantryUnit (store state) through `computeInfantryBVFromState`
-// in the adapter, which builds a well-typed `InfantryBVInput` and calls
-// `calculateInfantryBV`. The existing `calculateTotalBV(config)` remains the
-// mech/battlemech entry point.
-export {
-  calculateInfantryBV,
-  calculateInfantryPerTrooperBV,
-  calculateInfantryPrimaryBV,
-  calculateInfantrySecondaryBV,
-  calculateInfantryFieldGunBV,
-  getInfantryMotiveMultiplier,
-  getInfantryPilotMultiplier,
-} from './infantry/infantryBV';
-export type {
-  InfantryBVInput,
-  InfantryWeaponRef,
-  InfantryFieldGunMount,
-  IInfantryBVBreakdown,
-} from './infantry/infantryBV';
-
-// ProtoMech BV — re-exported so callers can import the proto breakdown type
-// and public calculators from the same barrel as the mech BV utilities.
-export {
-  calculateProtoMechBV,
-  calculateProtoPointBV,
-  calculateProtoSpeedFactor,
-  getProtoChassisMultiplier,
-} from './protomech/protoMechBV';
-export type {
-  IProtoMechBVBreakdown,
-  IProtoMechBVOptions,
-} from './protomech/protoMechBV';
-
-// Aerospace BV — separate calculator for ASF / Conventional Fighter / Small
-// Craft. Re-exported so the unified per-unit dispatcher and downstream tools
-// (status bar, parity harness) can import from the same barrel as the mech
-// BV utilities.
-export {
-  calculateAerospaceBV,
-  calculateAerospaceBVFromUnit,
-  calculateAerospaceDefensiveBV,
-  calculateAerospaceOffensiveBV,
-  calculateAerospaceSpeedFactor,
-  calculateAerospaceArcContributions,
-  buildAerospaceBVInputFromUnit,
-  getAerospaceSubTypeMultiplier,
-  getAerospacePilotMultiplier,
-  isAerospaceUnitType,
-} from './aerospace/aerospaceBV';
-export { calculateDropShipDefensiveBV } from './aerospace/dropShipBV';
-export { calculateCapitalShipDefensiveBV } from './aerospace/capitalShipBV';
-export type {
-  ICapitalShipBVUnit,
-  ICapitalShipDefensiveBVBreakdown,
-} from './aerospace/capitalShipBV';
-export type {
-  IDropShipBVUnit,
-  IDropShipDefensiveBVBreakdown,
-} from './aerospace/dropShipBV';
-export type {
-  IAerospaceBVBreakdown,
-  IAerospaceBVInput,
-  IAerospaceBVEquipment,
-  IAerospaceBVAmmo,
-  IAerospaceArcContribution,
-  AerospaceBVDispatchInput,
-} from './aerospace/aerospaceBV';
 
 // Baseline construction BV for pure state snapshots, not store APIs. Skill overrides use the existing unit projections.
 export type IEditorUnitBVSource =
@@ -256,7 +124,7 @@ export type UnitBVResult =
     }
   | {
       readonly kind: 'dropship';
-      readonly breakdown: IDropShipBVBreakdown;
+      readonly breakdown: ILargeAerospaceBVBreakdown;
     }
   | {
       readonly kind: 'protomech';
@@ -376,7 +244,7 @@ export function calculateBattleValueForUnit(
   if (unit?.unitType === UnitType.DROPSHIP) {
     return {
       kind: 'dropship',
-      breakdown: calculateDropShipBV(unit as IDropShipBVUnit, options),
+      breakdown: calculateLargeAerospaceBV(unit as IDropShipBVUnit, options),
     };
   }
   if (unit && (unit as IProtoMechUnit).unitType === UnitType.PROTOMECH) {

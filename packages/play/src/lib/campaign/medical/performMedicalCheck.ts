@@ -20,6 +20,8 @@ export interface IMedicalCheckContext {
   readonly doctorPilot: IPilot | null;
   readonly options: ICampaignOptions;
   readonly random: RandomFn;
+  /** Uses a point of the doctor's Edge; false when none is left. */
+  readonly spendEdge?: () => boolean;
 }
 
 /**
@@ -29,15 +31,6 @@ export interface IMedicalCheckContext {
  * `doctorEntry = null` when no doctor is available. NPC patients and doctors
  * resolve identity from their respective `entry.pilotId`; vault pilots are
  * null for NPC entries.
- *
- * @param system - The medical system to use
- * @param patientEntry - The injured person's roster entry
- * @param injury - The injury being treated
- * @param doctorEntry - The doctor's roster entry (null = no doctor)
- * @param doctorPilot - The doctor's vault pilot (null for NPCs or no doctor)
- * @param options - Campaign options
- * @param random - Injectable random function (0-1)
- * @returns Medical check result from the selected system
  */
 export function performMedicalCheck({
   system,
@@ -47,6 +40,7 @@ export function performMedicalCheck({
   doctorPilot,
   options,
   random,
+  spendEdge,
 }: IMedicalCheckContext): IMedicalCheckResult {
   switch (system) {
     case MedicalSystem.STANDARD:
@@ -57,9 +51,16 @@ export function performMedicalCheck({
         doctorPilot,
         options,
         random,
+        spendEdge,
       );
     case MedicalSystem.ADVANCED:
-      return advancedMedicalCheck(patientEntry, injury, doctorEntry, random);
+      return advancedMedicalCheck(
+        patientEntry,
+        injury,
+        doctorEntry,
+        random,
+        spendEdge,
+      );
     case MedicalSystem.ALTERNATE:
       return alternateMedicalCheck(
         patientEntry,

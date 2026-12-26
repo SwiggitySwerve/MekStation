@@ -1,8 +1,8 @@
 /**
- * Per-match journal-authority admission (task 4.2; design D4).
+ * Per-match journal-authority admission.
  *
  * Journal authority is chosen per match at creation, not by the process
- * flag alone. Mode 'off'/'shadow' stay inert (no baseline). An imported
+ * flag alone. Mode 'off' stays inert (no baseline). An imported
  * or pre-existing stream never enters this path.
  */
 
@@ -36,8 +36,8 @@ export interface IJournalAuthorityAdmissionRefusal {
 }
 
 /**
- * Structural wiring of the five umbrella privacy gates, grouped as the
- * host collaborators that carry them: authorization (active membership
+ * Structural wiring of the five privacy gates, grouped as the host
+ * collaborators that carry them: authorization (active membership
  * + server-derived viewer + human-action audit), pre-serialization
  * projection, and private-record delivery. Admission does not re-run
  * the gates; it asserts they are present.
@@ -140,13 +140,9 @@ export function isJournalAuthorityBaselineStore(
 
 function matchStreamIsImportedLegacy(store: object, matchId: string): boolean {
   const candidate = store as {
-    hasImportedLegacyStream?(id: string): boolean;
     getLegacyImportMarker?(id: string): unknown | null;
     getImportedEventSources?(id: string): readonly unknown[];
   };
-  if (typeof candidate.hasImportedLegacyStream === 'function') {
-    return candidate.hasImportedLegacyStream(matchId);
-  }
   if (typeof candidate.getLegacyImportMarker === 'function') {
     if (candidate.getLegacyImportMarker(matchId) != null) return true;
   }

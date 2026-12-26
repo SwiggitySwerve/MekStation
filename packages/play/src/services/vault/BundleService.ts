@@ -1,30 +1,18 @@
 /**
  * Bundle Service
  *
- * Handles creating, signing, and parsing shareable bundles.
- * Bundles contain exported units, pilots, or forces with cryptographic signatures.
+ * Writes, parses and verifies shareable bundle files. `/api/vault/sign` creates
+ * and signs them. Bundles contain exported units, pilots, or forces with
+ * cryptographic signatures.
  */
 
 import type {
   IShareableBundle,
   IBundleMetadata,
   IParsedBundle,
-  IVaultIdentity,
-  ShareableContentType,
-  IExportOptions,
-  IExportResult,
 } from '@/types/vault';
 
-import { BUILD_VERSION } from '@/constants/appVersion';
-import {
-  signMessage,
-  verifyMessage,
-  getPublicIdentity,
-} from '@/services/vault/IdentityService';
-
-// =============================================================================
-// Constants
-// =============================================================================
+import { verifyMessage } from '@/services/vault/IdentityService';
 
 /** Current bundle format version */
 export const BUNDLE_VERSION = '1.0.0';
@@ -32,67 +20,7 @@ export const BUNDLE_VERSION = '1.0.0';
 /** File extension for bundle files */
 export const BUNDLE_FILE_EXTENSION = '.mekbundle';
 
-// =============================================================================
-// Bundle Creation
-// =============================================================================
-
-/**
- * Create a signed bundle from content
- */
-export async function createBundle<T>(
-  contentType: ShareableContentType,
-  items: T[],
-  identity: IVaultIdentity,
-  options: IExportOptions = {},
-): Promise<IExportResult> {
-  try {
-    // Serialize the payload
-    const payload = JSON.stringify(items);
-
-    // Create metadata
-    const metadata: IBundleMetadata = {
-      version: BUNDLE_VERSION,
-      contentType,
-      itemCount: items.length,
-      author: getPublicIdentity(identity),
-      createdAt: new Date().toISOString(),
-      description: options.description,
-      tags: options.tags,
-      appVersion: getAppVersion(),
-    };
-
-    // Create the message to sign (metadata + payload)
-    const messageToSign = JSON.stringify(metadata) + payload;
-
-    // Sign the message
-    const signature = await signMessage(messageToSign, identity);
-
-    const bundle: IShareableBundle = {
-      metadata,
-      payload,
-      signature,
-    };
-
-    // Generate suggested filename
-    const suggestedFilename = generateFilename(contentType, items, metadata);
-
-    return {
-      success: true,
-      data: {
-        bundle,
-        suggestedFilename,
-      },
-    };
-  } catch (error) {
-    return {
-      success: false,
-      error: {
-        message:
-          error instanceof Error ? error.message : 'Failed to create bundle',
-      },
-    };
-  }
-}
+// Bundle Serialization
 
 /**
  * Serialize a bundle to a string (for file export)
@@ -101,9 +29,7 @@ export function serializeBundle(bundle: IShareableBundle): string {
   return JSON.stringify(bundle, null, 2);
 }
 
-// =============================================================================
 // Bundle Parsing
-// =============================================================================
 
 /**
  * Parse a bundle from a string
@@ -195,23 +121,7 @@ export async function parseAndVerifyBundle<T>(
   };
 }
 
-/**
- * Verify a bundle signature without parsing the content
- */
-export async function verifyBundleSignature(
-  bundle: IShareableBundle,
-): Promise<boolean> {
-  const messageToVerify = JSON.stringify(bundle.metadata) + bundle.payload;
-  return verifyMessage(
-    messageToVerify,
-    bundle.signature,
-    bundle.metadata.author,
-  );
-}
-
-// =============================================================================
 // Bundle Validation
-// =============================================================================
 
 /**
  * Check if a bundle version is compatible
@@ -253,82 +163,4 @@ export function validateBundleMetadata(metadata: IBundleMetadata): string[] {
   }
 
   return errors;
-}
-
-// =============================================================================
-// Helpers
-// =============================================================================
-
-/**
- * Get application version for bundle metadata
- */
-function getAppVersion(): string {
-  return BUILD_VERSION;
-}
-
-/**
- * Generate a suggested filename for the bundle
- */
-function generateFilename<T>(
-  contentType: ShareableContentType,
-  items: T[],
-  metadata: IBundleMetadata,
-): string {
-  const date = new Date(metadata.createdAt)
-    .toISOString()
-    .slice(0, 10)
-    .replace(/-/g, '');
-
-  let name: string;
-
-  if (items.length === 1 && hasName(items[0])) {
-    // Use the item name for single-item exports
-    name = sanitizeFilename(items[0].name);
-  } else {
-    // Use content type and count for multi-item exports
-    name = `${contentType}s-${items.length}`;
-  }
-
-  return `${name}-${date}${BUNDLE_FILE_EXTENSION}`;
-}
-
-/**
- * Check if an item has a name property
- */
-function hasName(item: unknown): item is { name: string } {
-  return (
-    typeof item === 'object' &&
-    item !== null &&
-    'name' in item &&
-    typeof (item as { name: unknown }).name === 'string'
-  );
-}
-
-/**
- * Sanitize a string for use in a filename
- */
-function sanitizeFilename(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 50);
-}
-
-/**
- * Get content type label for display
- */
-export function getContentTypeLabel(
-  contentType: ShareableContentType,
-  count: number,
-): string {
-  const labels: Record<ShareableContentType, [string, string]> = {
-    unit: ['Unit', 'Units'],
-    pilot: ['Pilot', 'Pilots'],
-    force: ['Force', 'Forces'],
-    encounter: ['Encounter', 'Encounters'],
-  };
-
-  const [singular, plural] = labels[contentType] || ['Item', 'Items'];
-  return count === 1 ? singular : plural;
 }

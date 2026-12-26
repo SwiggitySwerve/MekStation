@@ -209,17 +209,6 @@ describe('forces API multi-assignment semantics with real services', () => {
     });
   });
 
-  it.each(Object.values(PilotStatus))(
-    'persists exact pilot status %s through PUT',
-    async (status) => {
-      const id = createPersistentPilot('Valid status');
-      expect((await update('pilot', id, { status }))._getStatusCode()).toBe(
-        200,
-      );
-      expect(getPilotRepository().getById(id)?.status).toBe(status);
-    },
-  );
-
   it('allows every force status transition and preserves an omitted status', async () => {
     const force = await createLanceForce();
     for (const from of Object.values(ForceStatus)) {

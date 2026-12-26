@@ -74,15 +74,15 @@ const SEATS: readonly IMatchSeat[] = [
   },
 ];
 
-const UNIT_OF: Record<GameSide, string> = {
+const UNIT_OF = {
   [GameSide.Player]: 'player-1',
   [GameSide.Opponent]: 'opponent-1',
-};
+} as Record<GameSide, string>;
 
-const SEAT_OF: Record<GameSide, string> = {
+const SEAT_OF = {
   [GameSide.Player]: HOST,
   [GameSide.Opponent]: GUEST,
-};
+} as Record<GameSide, string>;
 
 function other(side: GameSide): GameSide {
   return side === GameSide.Player ? GameSide.Opponent : GameSide.Player;
@@ -106,7 +106,7 @@ function sequencedShooting(
 ): IGameSession {
   const setup = createGameSession(
     {
-      mapRadius: 6,
+      mapRadius: 4,
       turnLimit: 0,
       victoryConditions: ['elimination'],
       optionalRules: [],
@@ -174,16 +174,16 @@ function declareShotBy(
   expect(getActivePhaseUnitId(session)).toBe(attackerId);
   const declared = appendEvent(
     session,
-    createAttackDeclaredEvent({
-      gameId: session.id,
-      sequence: session.events.length,
-      turn: session.currentState.turn,
+    createAttackDeclaredEvent(
+      session.id,
+      session.events.length,
+      session.currentState.turn,
       attackerId,
       targetId,
-      weapons: ['medium-laser-1'],
-      toHitNumber: 8,
-      modifiers: [],
-    }),
+      ['medium-laser-1'],
+      8,
+      [],
+    ),
   );
   return lockAttack(declared, attackerId);
 }
@@ -326,13 +326,13 @@ describe.each(ORDERS)('hosted shooting lock, $name', (order) => {
         expect(screen.queryByTestId('advance-phase-button')).toBeNull();
         if (viewer === trailer) {
           expect(
-            screen.getByRole('button', { name: 'Pass activation' }),
+            screen.getByRole('button', { name: 'Pass Activation' }),
           ).toBeEnabled();
           expect(screen.queryByTestId('waiting-for-opponent')).toBeNull();
         } else {
           expect(screen.getByTestId('waiting-for-opponent')).toBeVisible();
           expect(
-            screen.queryByRole('button', { name: 'Pass activation' }),
+            screen.queryByRole('button', { name: 'Pass Activation' }),
           ).toBeNull();
         }
       });
@@ -354,7 +354,7 @@ describe.each(ORDERS)('hosted shooting lock, $name', (order) => {
         expect(lock).toHaveAttribute('data-testid', 'advance-phase-button');
         expect(screen.queryByTestId('waiting-for-opponent')).toBeNull();
         expect(
-          screen.queryByRole('button', { name: 'Pass activation' }),
+          screen.queryByRole('button', { name: 'Pass Activation' }),
         ).toBeNull();
         expect(
           screen.queryByRole('button', { name: 'Declare all available shots' }),
@@ -478,7 +478,7 @@ describe.each([
           screen.queryByRole('button', { name: 'Declare all available shots' }),
         ).toBeNull();
         expect(
-          screen.queryByRole('button', { name: 'Pass activation' }),
+          screen.queryByRole('button', { name: 'Pass Activation' }),
         ).toBeNull();
         expect(screen.queryByTestId('waiting-for-opponent')).toBeNull();
         const resolve = screen.getByRole('button', { name: 'Resolve Melee' });

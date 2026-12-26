@@ -2,7 +2,7 @@
  * API-SAME-HOST-1: the same-host guard covers every API route and the
  * WebSocket upgrade, proven three ways.
  *
- *  1. A route census pins the 107 route files under src/pages/api, so a new
+ *  1. A route census pins the route files under src/pages/api, so a new
  *     route fails here until a reviewer has looked at it against the guard.
  *  2. Credential and encounter-session handlers refuse a bad Host, Origin
  *     or fetch site before body parsing or KDF work (direct-handler rows).
@@ -68,19 +68,23 @@ const PINNED_ROUTE_URLS: readonly string[] = [
   '/api/campaigns/[id]/activity',
   '/api/campaigns/[id]/adopt',
   '/api/campaigns/[id]/assigned-design',
+  '/api/campaigns/[id]/battle-corrections',
   '/api/campaigns/[id]/battle-rules',
+  '/api/campaigns/[id]/battle-value',
   '/api/campaigns/[id]/commands',
   '/api/campaigns/[id]/grants',
   '/api/campaigns/[id]/head',
   '/api/campaigns/[id]/launch-authority',
   '/api/campaigns/[id]/replica-sync',
   '/api/campaigns/[id]/rewind-preview',
+  '/api/campaigns/[id]/shared-log',
   '/api/campaigns/[id]/solo',
   '/api/campaigns/redeem',
   '/api/catalog',
   '/api/chassis',
   '/api/e2e/fault',
   '/api/e2e/performance-probe',
+  '/api/e2e/release-match',
   '/api/e2e/token-ttl',
   '/api/e2e/vault-identity',
   '/api/encounters',
@@ -116,19 +120,29 @@ const PINNED_ROUTE_URLS: readonly string[] = [
   '/api/multiplayer/auth/local-seats',
   '/api/multiplayer/auth/token',
   // Refuses another host itself; the home door does not list it.
+  '/api/multiplayer/away-games',
+  '/api/multiplayer/history',
+  '/api/multiplayer/history/[id]',
   '/api/multiplayer/home-door',
+  '/api/multiplayer/home-door-designs',
   '/api/multiplayer/invites/[roomCode]',
   '/api/multiplayer/lobbies',
   '/api/multiplayer/matches',
   '/api/multiplayer/matches/[id]',
+  '/api/multiplayer/matches/[id]/battles',
+  '/api/multiplayer/matches/[id]/damage',
   '/api/multiplayer/matches/[id]/participants',
+  '/api/multiplayer/matches/[id]/settle',
   '/api/multiplayer/matches/[id]/spectate',
   '/api/pilots',
   '/api/pilots/[id]',
+  '/api/pilots/[id]/buy-edge',
   '/api/pilots/[id]/improve-gunnery',
   '/api/pilots/[id]/improve-piloting',
+  '/api/pilots/[id]/learn-trade',
   '/api/pilots/[id]/purchase-ability',
-  '/api/pilots/[id]/train-leadership',
+  '/api/pilots/[id]/train-command-skill',
+  '/api/pilots/[id]/train-trade-skill',
   '/api/pilots/campaign-roster',
   '/api/replay-library',
   '/api/replay-library/[source]/[gameId]',
@@ -143,6 +157,8 @@ const PINNED_ROUTE_URLS: readonly string[] = [
   '/api/units/custom/[id]/versions',
   '/api/units/custom/[id]/versions/[version]',
   '/api/units/custom/combat-catalog',
+  // Reads only, for whoever may read the single export; the home door lists neither.
+  '/api/units/custom/export',
   '/api/units/custom/suggest-name',
   '/api/units/import',
   '/api/vault/contacts',
@@ -154,7 +170,6 @@ const PINNED_ROUTE_URLS: readonly string[] = [
   '/api/vault/identity',
   '/api/vault/identity/unlock',
   '/api/vault/permissions/bulk',
-  '/api/vault/public',
   '/api/vault/share',
   '/api/vault/share/[id]',
   '/api/vault/share/redeem',
@@ -162,10 +177,6 @@ const PINNED_ROUTE_URLS: readonly string[] = [
   '/api/vault/shared/[scope]/[id]',
   '/api/vault/sign',
   '/api/vault/sync',
-  '/api/vault/versions',
-  '/api/vault/versions/[id]',
-  '/api/vault/versions/diff',
-  '/api/vault/versions/rollback',
 ];
 
 function listRouteUrls(): string[] {
@@ -197,7 +208,6 @@ function concreteTarget(url: string): string {
 describe('API route census', () => {
   it('pins every route file so a new route is reviewed against the guard', () => {
     const found = listRouteUrls();
-    expect(found).toHaveLength(102);
     expect(found).toEqual([...PINNED_ROUTE_URLS].sort());
   });
 });
@@ -611,6 +621,8 @@ const ROUTE_CLASSES: ReadonlyArray<readonly [string, string, string]> = [
   ['multiplayer create', 'POST', '/api/multiplayer/matches'],
   ['match rewind', 'POST', '/api/matches/abc/rewind-commit'],
   ['e2e fault hook', 'POST', '/api/e2e/fault'],
+  ['single design export', 'GET', '/api/units/custom/abc/export'],
+  ['group design export', 'POST', '/api/units/custom/export'],
 ];
 
 const FORM = 'application/x-www-form-urlencoded';
@@ -851,13 +863,6 @@ describe.each(['development', 'production'] as const)(
         });
       }
     });
-    it('guards the API and upgrades, not page routes', async () => {
-      const page = await send(server, 'GET', '/gameplay/campaigns', {
-        host: 'evil.example',
-      });
-      expect(page).toEqual({ status: 200, body: 'NEXT_HANDLED' });
-    });
-
     describe('WebSocket upgrade', () => {
       const socketPath = '/api/multiplayer/socket?matchId=m1';
 

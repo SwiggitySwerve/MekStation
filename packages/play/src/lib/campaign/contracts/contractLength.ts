@@ -12,8 +12,7 @@ import {
   CONTRACT_TYPE_DEFINITIONS,
 } from '@/types/campaign/contracts/contractTypes';
 
-/** Random number generator function type. Returns [0, 1). */
-export type RandomFn = () => number;
+import type { RandomFn } from './contractRandomHelpers';
 
 /**
  * Calculate variable contract length in months using MekHQ formula.
@@ -21,19 +20,22 @@ export type RandomFn = () => number;
  *
  * @param contractType - The AtB contract type
  * @param random - Injectable random function for testability
+ * @param variable - Off gives the usual length, and still takes the roll so
+ * that the rest of an offer stays as it was (ChaosObjectiveType.java:136-157)
  * @returns Contract length in months
  */
 export function calculateContractLength(
   contractType: AtBContractType,
   random: RandomFn,
+  variable = true,
 ): number {
   const def = CONTRACT_TYPE_DEFINITIONS[contractType];
   const base = def.durationMonths;
   const minLength = Math.round(base * 0.75);
   const variance = Math.round(base * 0.5);
-  if (variance === 0) return minLength;
+  if (variance === 0) return variable ? minLength : base;
   const roll = Math.floor(random() * variance);
-  return minLength + roll;
+  return variable ? minLength + roll : base;
 }
 
 /**
@@ -43,20 +45,4 @@ export function calculateContractLength(
  */
 export function contractLengthToDays(months: number): number {
   return months * 30;
-}
-
-/**
- * Get the valid range of contract lengths for a given type.
- * @param contractType - The AtB contract type
- * @returns Object with min and max months
- */
-export function getContractLengthRange(contractType: AtBContractType): {
-  min: number;
-  max: number;
-} {
-  const def = CONTRACT_TYPE_DEFINITIONS[contractType];
-  const base = def.durationMonths;
-  const minLength = Math.round(base * 0.75);
-  const variance = Math.round(base * 0.5);
-  return { min: minLength, max: minLength + Math.max(0, variance - 1) };
 }

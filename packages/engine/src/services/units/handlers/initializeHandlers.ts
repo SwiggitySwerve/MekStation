@@ -10,7 +10,7 @@ import { logger } from '@/utils/logger';
 import { getUnitTypeRegistry } from '../UnitTypeRegistry';
 import { createAerospaceHandler } from './AerospaceUnitHandler';
 import { createBattleArmorHandler } from './BattleArmorUnitHandler';
-import { createConventionalFighterHandler } from './ConventionalFighterUnitHandler';
+import { ConventionalFighterUnitHandler } from './ConventionalFighterUnitHandler';
 import { createDropShipHandler } from './DropShipUnitHandler';
 import { createInfantryHandler } from './InfantryUnitHandler';
 import { createJumpShipHandler } from './JumpShipUnitHandler';
@@ -48,7 +48,7 @@ export function initializeUnitTypeHandlers(): void {
 
   // Aerospace fighters
   registry.register(createAerospaceHandler());
-  registry.register(createConventionalFighterHandler());
+  registry.register(new ConventionalFighterUnitHandler());
   registry.register(createSmallCraftHandler());
 
   // Personnel units
@@ -81,14 +81,4 @@ export function resetHandlerInitialization(): void {
  */
 export function areHandlersInitialized(): boolean {
   return isInitialized;
-}
-
-/**
- * Get list of supported unit types
- */
-export function getSupportedUnitTypes(): string[] {
-  if (!isInitialized) {
-    initializeUnitTypeHandlers();
-  }
-  return getUnitTypeRegistry().getRegisteredTypes().map(String);
 }

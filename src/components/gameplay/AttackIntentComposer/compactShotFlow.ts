@@ -4,7 +4,6 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 
-import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { isOperationalWeaponStatus } from '@/utils/gameplay/combatProjection';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { isBaseModifier } from '@/utils/gameplay/toHit/calculationAudit.modifiers';
@@ -14,13 +13,14 @@ import type { ICompactShooting } from '../compactBattle/useBattleShots';
 import type { IWeaponPaletteRow } from './composer.types';
 
 import { recordSheetWeaponLocationLabels } from '../recordSheetLiveFacts';
+import { unaimedMount } from '../unaimedMount';
 
-/** A mount the player can aim now. Anti-missile systems fire by themselves. */
+/** A mount the player can aim at a unit now. */
 export function readyMount(w: IWeaponStatus): boolean {
   return (
     isOperationalWeaponStatus(w) &&
     !w.firedThisTurn &&
-    !isAMSMount(w.id, w.name)
+    !unaimedMount(w.id, w.name)
   );
 }
 
@@ -85,7 +85,8 @@ export function weaponStamp(
   const name = row.weaponName
     .replace(/\bMedium Laser\b/i, 'M Laser')
     .replace(/\bSmall Laser\b/i, 'S Laser')
-    .replace(/\bLarge Laser\b/i, 'L Laser');
+    .replace(/\bLarge Laser\b/i, 'L Laser')
+    .replace(/\bPop-up Mine\b/i, 'Mine');
   return {
     name,
     part: loc.short + number,

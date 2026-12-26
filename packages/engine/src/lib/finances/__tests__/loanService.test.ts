@@ -6,9 +6,7 @@ import {
   calculateMonthlyPayment,
   createLoan,
   makePayment,
-  getRemainingBalance,
   isLoanPaidOff,
-  getLoanDefaultPenalty,
 } from '../loanService';
 
 // =============================================================================
@@ -187,35 +185,6 @@ describe('createLoan', () => {
 // =============================================================================
 
 describe('makePayment', () => {
-  it('returns updated loan and payment breakdown', () => {
-    const loan = createLoan(
-      new Money(100000),
-      0.05,
-      12,
-      new Date('3025-01-01'),
-    );
-
-    const result = makePayment(loan);
-
-    expect(result).toHaveProperty('updatedLoan');
-    expect(result).toHaveProperty('paymentBreakdown');
-  });
-
-  it('payment breakdown includes interest and principal portions', () => {
-    const loan = createLoan(
-      new Money(100000),
-      0.05,
-      12,
-      new Date('3025-01-01'),
-    );
-
-    const result = makePayment(loan);
-
-    expect(result.paymentBreakdown).toHaveProperty('interestPortion');
-    expect(result.paymentBreakdown).toHaveProperty('principalPortion');
-    expect(result.paymentBreakdown).toHaveProperty('totalPayment');
-  });
-
   it('interest + principal = monthly payment', () => {
     const loan = createLoan(
       new Money(100000),
@@ -314,36 +283,6 @@ describe('makePayment', () => {
 });
 
 // =============================================================================
-// getRemainingBalance Tests
-// =============================================================================
-
-describe('getRemainingBalance', () => {
-  it('returns remaining principal', () => {
-    const loan = createTestLoan();
-
-    const balance = getRemainingBalance(loan);
-
-    expect(balance.equals(loan.remainingPrincipal)).toBe(true);
-  });
-
-  it('returns zero for paid off loan', () => {
-    const loan = createTestLoan({ remainingPrincipal: new Money(0) });
-
-    const balance = getRemainingBalance(loan);
-
-    expect(balance.isZero()).toBe(true);
-  });
-
-  it('returns partial balance during amortization', () => {
-    const loan = createTestLoan({ remainingPrincipal: new Money(50000) });
-
-    const balance = getRemainingBalance(loan);
-
-    expect(balance.amount).toBe(50000);
-  });
-});
-
-// =============================================================================
 // isLoanPaidOff Tests
 // =============================================================================
 
@@ -381,50 +320,5 @@ describe('isLoanPaidOff', () => {
     });
 
     expect(isLoanPaidOff(loan)).toBe(false);
-  });
-});
-
-// =============================================================================
-// getLoanDefaultPenalty Tests
-// =============================================================================
-
-describe('getLoanDefaultPenalty', () => {
-  it('calculates penalty as 10% of remaining balance', () => {
-    const loan = createTestLoan({ remainingPrincipal: new Money(50000) });
-
-    const penalty = getLoanDefaultPenalty(loan);
-
-    // 10% of 50000 = 5000
-    expect(penalty.amount).toBeCloseTo(5000, 2);
-  });
-
-  it('returns zero penalty for paid off loan', () => {
-    const loan = createTestLoan({ remainingPrincipal: new Money(0) });
-
-    const penalty = getLoanDefaultPenalty(loan);
-
-    expect(penalty.isZero()).toBe(true);
-  });
-
-  it('calculates penalty on full principal for new loan', () => {
-    const loan = createLoan(
-      new Money(100000),
-      0.05,
-      12,
-      new Date('3025-01-01'),
-    );
-
-    const penalty = getLoanDefaultPenalty(loan);
-
-    // 10% of 100000 = 10000
-    expect(penalty.amount).toBeCloseTo(10000, 2);
-  });
-
-  it('returns Money instance', () => {
-    const loan = createTestLoan();
-
-    const penalty = getLoanDefaultPenalty(loan);
-
-    expect(penalty).toBeInstanceOf(Money);
   });
 });

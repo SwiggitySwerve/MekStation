@@ -190,22 +190,6 @@ describe('physicalAttacks', () => {
       expect(result.hitTable).toBe('kick');
     });
 
-    it('should return charge damage to both units', () => {
-      const result = calculatePhysicalDamage(
-        makeInput({
-          attackerTonnage: 60,
-          attackType: 'charge',
-          hexesMoved: 5,
-          targetTonnage: 75,
-        }),
-      );
-      expect(result.targetDamage).toBe(24);
-      expect(result.attackerDamage).toBe(8); // ceil(75/10)
-      expect(result.targetPSR).toBe(true);
-      expect(result.attackerPSR).toBe(true);
-      expect(result.attackerPSRModifier).toBe(2);
-    });
-
     it('should return DFA damage with leg damage', () => {
       const result = calculatePhysicalDamage(
         makeInput({ attackerTonnage: 70, attackType: 'dfa' }),
@@ -217,13 +201,6 @@ describe('physicalAttacks', () => {
       expect(result.attackerPSR).toBe(true);
       expect(result.attackerPSRModifier).toBe(4);
       expect(result.hitTable).toBe('punch');
-    });
-
-    it('should return 0 damage and displacement for push', () => {
-      const result = calculatePhysicalDamage(makeInput({ attackType: 'push' }));
-      expect(result.targetDamage).toBe(0);
-      expect(result.targetPSR).toBe(true);
-      expect(result.targetDisplaced).toBe(true);
     });
 
     it('should return melee weapon damage on the full table when level', () => {

@@ -311,45 +311,6 @@ it('keeps per-array 3+3 gun partition through save and reopen on Black Lanner F 
   ).toEqual([10.05, 10.05, 10.05, 10.05, 13.4, 13.4]);
 });
 
-it('stops linking at a non-MG blocker after saving Clan display-name critical slots', () => {
-  // MekFileParser.java:902-926 (48fcb2f64): critical-slot scanning breaks at
-  // the first non-qualifying slot once bayWeapons is non-empty, so 2 guns +
-  // Heat Sink + 2 guns links 2 guns (6.7), not the 4-gun fallback (13.4).
-  const unit = bvOf(load('6-dark-age/experimental/Butcherbird A')).input;
-  for (const [id, gunText, arrayText, arrayId] of [
-    ['clan-machine-gun', 'Machine Gun (Clan)', 'Machine Gun Array', 'mga'],
-    [
-      'clan-light-machine-gun',
-      'Light Machine Gun (Clan)',
-      'Light Machine Gun Array',
-      'lmga',
-    ],
-  ] as const) {
-    const weapons = Array.from({ length: 4 }, () => gun(id));
-    applyMechMachineGunArrays(
-      {
-        ...unit,
-        equipment: [{ id: arrayId, location: 'Left Arm' }],
-        criticalSlots: {
-          'Left Arm': [
-            'Shoulder',
-            'Upper Arm Actuator',
-            gunText,
-            gunText,
-            'Heat Sink',
-            gunText,
-            gunText,
-            arrayText,
-          ],
-        },
-      },
-      weapons,
-    );
-    expect(weapons).toHaveLength(5);
-    expect(weapons[4].bv).toBeCloseTo(0.67 * 10, 8);
-  }
-});
-
 it('keeps both read-only movement systems in place on Rime Otter B', () => {
   const loaded = load('6-dark-age/advanced/Rime Otter B');
   for (const state of [loaded, reopen(loaded)]) {

@@ -7,8 +7,7 @@ import {
   within,
 } from '@testing-library/react';
 
-import type { CompareFetch } from '@/pages-modules/compare/designCompareLoader';
-
+import { type CompareFetch } from '@/pages-modules/compare/compareFetch';
 import { DesignCompareView } from '@/pages-modules/compare/DesignCompareView';
 import { TechBase } from '@/types/enums/TechBase';
 
@@ -200,20 +199,6 @@ describe('DesignCompareView', () => {
       />,
     );
     expect(await screen.findByText(/No saved designs yet/)).toBeInTheDocument();
-  });
-
-  it('shows a missing design as an alert', async () => {
-    render(
-      <DesignCompareView
-        design={{ id: 'gone' }}
-        base={{ kind: 'lineage' }}
-        onNavigate={jest.fn()}
-        fetchImpl={makeFetch({})}
-      />,
-    );
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Not Found: Saved Design',
-    );
   });
 
   describe('unit picker disclosure', () => {

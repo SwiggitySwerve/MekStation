@@ -8,6 +8,7 @@ import {
   type IHexGrid,
   type IMovementCapability,
 } from '@/types/gameplay';
+import { followSwarmHosts } from '@/utils/gameplay/battlearmor/swarmState';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
 import type { IWeapon } from '../../ai/types';
@@ -17,6 +18,7 @@ import type { IViolation } from '../../invariants/types';
 
 import { runStuckRecoveryRolls } from './movementStuckRecovery';
 import { runMovementUnitTurn } from './movementUnitTurn';
+import { applyRunnerSwarmsAfterMovement } from './swarmTurn';
 import { runnerTurnOrder } from './turnOrder';
 import { createD6Roller } from './utils';
 
@@ -29,7 +31,7 @@ export function runMovementPhase(options: {
   events: IGameEvent[];
   gameId: string;
   /**
-   * Per `add-combat-fidelity-suite` Phase 1: per-unit hydrated weapon list,
+   * Per-unit hydrated weapon list,
    * keyed by runner unit id. When the lookup misses, `toAIUnitState` falls
    * back to the synthetic single-medium-laser path. Optional so existing
    * non-swarm callers keep their current behavior.
@@ -64,10 +66,11 @@ export function runMovementPhase(options: {
     gameId,
     grid,
     d6Roller,
+    optionalRules,
   });
 
   for (const unitId of runnerTurnOrder(currentState)) {
-    currentState = runMovementUnitTurn({
+    const moved = runMovementUnitTurn({
       currentState,
       unitId,
       botPlayer,
@@ -81,7 +84,20 @@ export function runMovementPhase(options: {
       d6Roller,
       manifestsByUnit: options.manifestsByUnit,
     });
+    currentState = followSwarmHosts(moved);
   }
+  currentState = applyRunnerSwarmsAfterMovement(
+    currentState,
+    {
+      events,
+      gameId,
+      grid,
+      environmentalConditions,
+      optionalRules,
+      manifestsByUnit: options.manifestsByUnit,
+    },
+    d6Roller,
+  );
 
   violations.push(...invariantRunner.runAll(currentState));
   return currentState;

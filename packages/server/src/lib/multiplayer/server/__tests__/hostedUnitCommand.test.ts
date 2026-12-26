@@ -85,9 +85,10 @@ const takeOver = (by: string, slotId: string) =>
 
 /** Every order that names a unit it acts with. A new kind must be added. */
 const UNIT_ORDERS: {
-  readonly [K in Exclude<EngineIntent['kind'], 'AdvancePhase' | 'Concede'>]: (
-    unitId: string,
-  ) => Extract<EngineIntent, { kind: K }>;
+  readonly [K in Exclude<
+    EngineIntent['kind'],
+    'AdvancePhase' | 'Concede' | 'GmCorrection' | 'DeclareResult'
+  >]: (unitId: string) => Extract<EngineIntent, { kind: K }>;
 } = {
   Move: (unitId) => ({
     kind: 'Move',
@@ -98,6 +99,11 @@ const UNIT_ORDERS: {
   }),
   Stand: (unitId) => ({ kind: 'Stand', unitId }),
   GoProne: (unitId) => ({ kind: 'GoProne', unitId }),
+  ChangeAltitude: (unitId) => ({
+    kind: 'ChangeAltitude',
+    unitId,
+    direction: 'up',
+  }),
   ActivateMovementEnhancement: (unitId) => ({
     kind: 'ActivateMovementEnhancement',
     unitId,
@@ -121,10 +127,20 @@ const UNIT_ORDERS: {
     unitId,
     peerId: null,
   }),
+  ChooseArrivalHex: (unitId) => ({
+    kind: 'ChooseArrivalHex',
+    unitId,
+    hex: null,
+  }),
   UnitOrder: (unitId) => ({
     kind: 'UnitOrder',
     unitId,
     order: 'dodge',
+  }),
+  Fly: (unitId) => ({
+    kind: 'Fly',
+    unitId,
+    orders: { velocity: 1, altitude: 5, turns: [] },
   }),
   Attack: (attackerId) => ({
     kind: 'Attack',
@@ -138,6 +154,18 @@ const UNIT_ORDERS: {
     hex: { q: 0, r: 0 },
     targetKind: 'woods',
     weaponIds: ['weapon'],
+  }),
+  Strafe: (attackerId) => ({
+    kind: 'Strafe',
+    attackerId,
+    hexes: [{ q: 0, r: 0 }],
+    weaponIds: ['weapon'],
+  }),
+  Bomb: (attackerId) => ({
+    kind: 'Bomb',
+    attackerId,
+    bombing: 'dive-bomb',
+    drops: [{ hex: { q: 0, r: 0 }, he: 1, cluster: 0 }],
   }),
   Physical: (attackerId) => ({
     kind: 'Physical',
@@ -153,6 +181,7 @@ const UNIT_ORDERS: {
   Pass: (unitId) => ({ kind: 'Pass', unitId }),
   Eject: (unitId) => ({ kind: 'Eject', unitId }),
   Withdraw: (unitId) => ({ kind: 'Withdraw', unitId, edge: 'north' }),
+  RevealUnit: (unitId) => ({ kind: 'RevealUnit', unitId, detail: 'exact' }),
 };
 
 describe('whose unit an order may move', () => {
@@ -160,13 +189,18 @@ describe('whose unit an order may move', () => {
     await open();
     await battle.untilActive('unit-host');
     const before = await log();
+    // A second between the orders, so that none meets the flood limit.
+    let now = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockImplementation(() => now);
     for (const make of Object.values(UNIT_ORDERS)) {
+      now += 1000;
       const intent = make('unit-host');
       expect([
         intent.kind,
         refusals(await battle.order('ally', intent)),
       ]).toEqual([intent.kind, [expect.stringContaining('INVALID_INTENT')]]);
     }
+    clock.mockRestore();
     expect(await log()).toEqual(before);
     expect(accepted(await battle.pass('host', 'unit-host'))).toBe(true);
   });
@@ -409,6 +443,11 @@ describe('when nobody may take over', () => {
     ).toBe(true);
     expect(battle.host.isPausedForReconnect()).toBe(false);
     expect(battle.activeUnitId).not.toBe('unit-host');
+    expect(await changes()).toEqual([
+      ALLY_TO_HOST,
+      change('unit-host', 'host', 'computer', 'given-to-computer'),
+      change('unit-ally', 'ally', 'computer', 'given-to-computer'),
+    ]);
   });
 
   it('a player without a unit on the field does not hold up the battle', async () => {

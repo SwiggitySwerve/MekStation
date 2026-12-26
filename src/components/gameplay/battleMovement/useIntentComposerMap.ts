@@ -1,20 +1,20 @@
 /**
- * `useIntentComposerMap` — the React glue for the Movement Intent Composer's map
- * surface (change `tactical-movement-intent-composer`, phase 3). It reads the
- * `movementIntent` store slice + composer actions and, using the pure derivation
- * in `movementIntentRoutes.ts`, produces the intent-first map outputs
- * `useGameMovementPlanning` overlays on the legacy movement projection:
+ * `useIntentComposerMap` — the React glue for the Movement Intent Composer's
+ * map surface. It reads the `movementIntent` store slice + composer actions
+ * and, using the pure derivation in `movementIntentRoutes.ts`, produces the
+ * intent-first map outputs `useGameMovementPlanning` overlays on the movement
+ * projection:
  *
- *  - `envelopeHexes` (3.1) — simultaneous affordable-mode envelopes vs remaining MP,
- *  - `resolveHoverPreview` (3.2) — hover path re-anchored at the last waypoint,
- *    resolved for a hovered hex by the layout that owns hover (perf P2),
- *  - `handleComposerHexClick` (3.3) — click-adds-waypoint / pop-on-last,
- *  - `composedLegs` + `lastWaypointHex` (3.4) — Waypoint Layer inputs,
- *  - `handleFacingSelect` (3.5) — final facing at the last waypoint, or a
+ *  - `envelopeHexes` — simultaneous affordable-mode envelopes vs remaining MP,
+ *  - `resolveHoverPreview` — hover path re-anchored at the last waypoint,
+ *    resolved for a hovered hex by the layout that owns hover,
+ *  - `handleComposerHexClick` — click-adds-waypoint / pop-on-last,
+ *  - `composedLegs` + `lastWaypointHex` — Waypoint Layer inputs,
+ *  - `handleFacingSelect` — final facing at the last waypoint, or a
  *    drafted same-hex turn while no waypoint is placed,
  *  - `handleBackspace` — Backspace pop (bound to `window` while active).
  *
- * All routing / MP comes from phase-1/2 (`movement-system`) — no UI-local math.
+ * All routing and MP come from that derivation — no UI-local math.
  */
 
 import { useCallback, useEffect, useMemo, useRef } from 'react';
@@ -51,7 +51,6 @@ import {
   type IMovementRangeHex,
   type IUnitGameState,
 } from '@/types/gameplay';
-import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
 import {
   backwardCapability,
   backwardMover,
@@ -154,22 +153,10 @@ export function useIntentComposerMap({
   const popWaypoint = useGameplaySelector((state) => state.popWaypoint);
   const setFinalFacing = useGameplaySelector((state) => state.setFinalFacing);
 
-  const effectiveEnvironmentalConditions =
-    environmentalConditions ?? session?.config.environmentalConditions;
-  const effectiveHasJustStood = useMemo(
-    () =>
-      session && unitId
-        ? hasPendingStandaloneStandUp(session, unitId)
-        : hasJustStood,
-    [session, unitId, hasJustStood],
-  );
-
-  const envCacheKey = environmentalConditionsCacheKey(
-    effectiveEnvironmentalConditions,
-  );
+  const envCacheKey = environmentalConditionsCacheKey(environmentalConditions);
   const optionalRulesCacheKey = optionalRules.join('\0');
 
-  // Caller-owned route memo (design D2). Reset synchronously during render when
+  // Caller-owned route memo. Reset synchronously during render when
   // the unit, grid, environment, or optional rules change so render-time hover
   // consumers never read stale routes before a post-commit effect runs.
   const routeCacheStateRef = useRef<{
@@ -217,19 +204,19 @@ export function useIntentComposerMap({
       capability,
       currentHeat: unit.heat,
       movementHeatProfile: capability.movementHeatProfile,
-      environmentalConditions: effectiveEnvironmentalConditions,
+      environmentalConditions,
       unit,
       unitId: unitId ?? unit.id,
       session,
-      hasJustStood: effectiveHasJustStood,
+      hasJustStood,
     };
   }, [
     capability,
     unit,
-    effectiveEnvironmentalConditions,
+    environmentalConditions,
     unitId,
     session,
-    effectiveHasJustStood,
+    hasJustStood,
   ]);
 
   // Check the draft once for both the ledger and routing. A new waypoint
@@ -243,9 +230,9 @@ export function useIntentComposerMap({
       capability,
       grid,
       budgetContext,
-      environmentalConditions: effectiveEnvironmentalConditions,
+      environmentalConditions,
       optionalRules,
-      hasJustStood: effectiveHasJustStood,
+      hasJustStood,
     };
     const options = selectIntentBudgetOptions({
       ...inputs,
@@ -267,9 +254,9 @@ export function useIntentComposerMap({
     budgetContext,
     movementIntent,
     routingIntent,
-    effectiveEnvironmentalConditions,
+    environmentalConditions,
     optionalRules,
-    effectiveHasJustStood,
+    hasJustStood,
   ]);
 
   const envelopeHexes = useMemo(() => {
@@ -282,9 +269,9 @@ export function useIntentComposerMap({
       capability,
       grid,
       budgetContext,
-      environmentalConditions: effectiveEnvironmentalConditions,
+      environmentalConditions,
       optionalRules,
-      hasJustStood: effectiveHasJustStood,
+      hasJustStood,
       affordableBudgets,
       unitId: unitId ?? undefined,
       routeCache,
@@ -296,9 +283,9 @@ export function useIntentComposerMap({
     grid,
     budgetContext,
     routingIntent,
-    effectiveEnvironmentalConditions,
+    environmentalConditions,
     optionalRules,
-    effectiveHasJustStood,
+    hasJustStood,
     affordableBudgets,
     unitId,
     routeCache,
@@ -325,9 +312,9 @@ export function useIntentComposerMap({
         hoveredHex,
         routeCache,
         unitId,
-        environmentalConditions: effectiveEnvironmentalConditions,
+        environmentalConditions,
         optionalRules,
-        hasJustStood: effectiveHasJustStood,
+        hasJustStood,
         affordableBudgets,
       });
     },
@@ -340,9 +327,9 @@ export function useIntentComposerMap({
       unitId,
       routingIntent,
       routeCache,
-      effectiveEnvironmentalConditions,
+      environmentalConditions,
       optionalRules,
-      effectiveHasJustStood,
+      hasJustStood,
       affordableBudgets,
     ],
   );
@@ -371,7 +358,7 @@ export function useIntentComposerMap({
           unit,
           capability,
           facing,
-          effectiveHasJustStood,
+          hasJustStood,
         ),
         unit.facing,
       );
@@ -383,7 +370,7 @@ export function useIntentComposerMap({
       capability,
       composedLegs.length,
       movementIntent,
-      effectiveHasJustStood,
+      hasJustStood,
       setFinalFacing,
     ],
   );
@@ -393,9 +380,9 @@ export function useIntentComposerMap({
     popWaypoint(restoredFacingAfterPop(movementIntent, unit));
   }, [ready, unit, movementIntent, popWaypoint]);
 
-  // Backspace pops the last Waypoint while the composer is active (spec: pop via
-  // Backspace or last-waypoint-click). Form fields, dialogs, chords, a held key
-  // and already-handled events never mutate the path.
+  // Backspace pops the last Waypoint while the composer is active, as does a
+  // click on the last waypoint. Form fields, dialogs, chords, a held key and
+  // already-handled events never mutate the path.
   useEffect(() => {
     if (!ready) return;
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -429,9 +416,9 @@ export function useIntentComposerMap({
         budgetContext,
         clickedHex: hex,
         routeCache,
-        environmentalConditions: effectiveEnvironmentalConditions,
+        environmentalConditions,
         optionalRules,
-        hasJustStood: effectiveHasJustStood,
+        hasJustStood,
         affordableBudgets,
       });
       if (result.kind === 'append') {
@@ -453,9 +440,9 @@ export function useIntentComposerMap({
       unitId,
       routingIntent,
       routeCache,
-      effectiveEnvironmentalConditions,
+      environmentalConditions,
       optionalRules,
-      effectiveHasJustStood,
+      hasJustStood,
       affordableBudgets,
       appendWaypoint,
       popWaypoint,

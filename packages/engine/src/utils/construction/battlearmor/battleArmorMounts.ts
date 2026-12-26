@@ -103,8 +103,14 @@ const ROCKET_LAUNCHERS = nameSet(
     `BA RL ${n}`,
     `ISBARocketLauncher${n}`,
     `IS BA RLauncher-${n}`,
+    `rl${n}`,
+    `rl-${n}`,
   ]),
 );
+
+const isOneShotMount = (id: string): boolean =>
+  /(?:OS|\(OS\))(?:-registry)?$/i.test(id) ||
+  ROCKET_LAUNCHERS.has(id.toLowerCase());
 // Java per-shot mass of BA ammo records (AmmoType.F_BATTLEARMOR).
 const KG_PER_SHOT = new Map(
   AMMUNITION_CATALOG_FILES.flatMap((file) => file.items ?? [])
@@ -141,11 +147,38 @@ const BA_CAP_AMMO_TYPES = new Set([
   'SRM',
   'SRM_ADVANCED',
 ]);
+const numbered = (last: number, id: string, native: string) =>
+  Array.from({ length: last }, (_, i) => [
+    `${id}${i + 1}`,
+    native.replace('#', String(i + 1)),
+  ]);
+/**
+ * The MegaMek name (48fcb2f64) of each system and round that the rules here
+ * know by name. An item added in the editor has its catalog id instead.
+ */
+const NATIVE_NAME_OF_CATALOG_ID: Readonly<Record<string, string>> =
+  Object.fromEntries([
+    ['improved-sensors', 'ISImprovedSensors'],
+    ['climprovedsensors-registry', 'CLImprovedSensors'],
+    ['active-probe-light', 'ISBALightActiveProbe'],
+    ['is-ba-ecm-registry', 'IS BA ECM'],
+    ['cl-ba-ecm-registry', 'CL BA ECM'],
+    ['baisangelecmsuite-registry', 'BAISAngelECMSuite'],
+    ['isbaapds-registry', 'ISBAAPDS'],
+    ['partial-wing-ba', 'BAPartialWing'],
+    ['jump-booster-ba', 'BAJumpBooster'],
+    ['clbamyomerbooster-registry', 'CLBAMyomerBooster'],
+    ['compact-narc-ammo', 'BA-Compact Narc Ammo'],
+    ...numbered(6, 'ba-srm', 'BA-SRM# Ammo'),
+    ...numbered(6, 'ba-advanced-srm-', 'BA-Advanced SRM-# Ammo'),
+    ...numbered(5, 'mrm-', 'IS MRM # Ammo'),
+  ]);
 export const nativeParts = (
   mount: IBattleArmorMountedEquipment,
 ): [string, ...string[]] => {
   const parts = mount.equipmentId.split(':');
-  return [itemAt(parts, 0), ...parts.slice(1)];
+  const name = itemAt(parts, 0);
+  return [NATIVE_NAME_OF_CATALOG_ID[name] ?? name, ...parts.slice(1)];
 };
 /** Native `Trooper N` mounts belong to that trooper alone. */
 export const trooperOfMount = (
@@ -236,7 +269,7 @@ export function canMakeBAAntiMekAttacks(
   if (!grip && !(wc !== BattleArmorWeightClass.MEDIUM && gloves >= 2))
     return false;
   // Fresh one-shots carry linked ammo; explicit bins still lack native pool links.
-  const hasAmmo = names.some((n) => /ammo/.test(n));
+  const hasAmmo = unit.equipment.some((m) => /ammo/i.test(nativeParts(m)[0]));
   return (
     unit.techBase === TechBase.CLAN ||
     !unit.equipment.some(
@@ -244,9 +277,7 @@ export function canMakeBAAntiMekAttacks(
         (m.equipmentId.includes(':Body') ||
           m.location === BattleArmorLocation.BODY) &&
         getEquipmentEntry(nativeParts(m)[0])?.category === 'Missile' &&
-        (hasAmmo ||
-          /(?:OS|\(OS\))$/i.test(nativeParts(m)[0]) ||
-          ROCKET_LAUNCHERS.has(nativeParts(m)[0].toLowerCase())),
+        (hasAmmo || isOneShotMount(nativeParts(m)[0])),
     )
   );
 }
@@ -262,7 +293,6 @@ export function projectBAMounts(
   nativeEquipment: BANativeEquipmentMount[];
   ammo: BAAmmoBVMount[];
   unresolvedEquipment: string[];
-  hasMagneticClamp: boolean;
   defensiveEquipmentBV: number;
   offensiveEquipmentBV: number;
   ammoAvailableBVByPool: Record<string, number>;
@@ -383,12 +413,7 @@ export function projectBAMounts(
     if ((personal || support) && infantry) continue;
     // Launchers cap their ammo pool; one-shots are not in it (BVCalculator.java:1225-1232).
     const pool = baAmmoPool(id);
-    if (
-      pool &&
-      !infantry &&
-      !/(?:OS|\(OS\))$/i.test(id) &&
-      !ROCKET_LAUNCHERS.has(id.toLowerCase())
-    )
+    if (pool && !infantry && !isOneShotMount(id))
       addBVToAmmoCapGroup(weaponPools, pool, entry.battleValue);
     const quantity = personal || support ? 1 / Math.max(1, squadSize) : 1;
     weapons.push({
@@ -433,7 +458,6 @@ export function projectBAMounts(
     nativeEquipment,
     ammo,
     unresolvedEquipment,
-    hasMagneticClamp: equipment.some((m) => isMagneticClamp(m.equipmentId)),
     defensiveEquipmentBV,
     offensiveEquipmentBV,
     // Pre-cap pools: the Java trace reports ammoMap and weaponsForExcessiveAmmo.

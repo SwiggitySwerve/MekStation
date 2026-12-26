@@ -2,8 +2,7 @@
 // Source: public/data/equipment/_schema/unit-schema.json
 // Regeneration: `node scripts/schema/generate-zod-schemas.mjs` (see `scripts/schema/generate-zod-schemas.mjs`).
 //
-// PR-A1 ships only the weapon shape through round-trip tests + loader
-// validation; PR-A2 wires the rest. The schema-bridge CI job verifies
+// The schema-bridge CI job verifies
 // these files match the JSON Schema source via `--check` mode.
 
 import { z } from 'zod';
@@ -764,7 +763,13 @@ export const UnitContract = z
             walk: z.number().int().gte(0).describe('Walking MP'),
             jump: z.number().int().gte(0).describe('Jumping MP'),
             jumpJetType: z
-              .enum(['STANDARD', 'IMPROVED', 'MECHANICAL', 'UMU'])
+              .enum([
+                'STANDARD',
+                'IMPROVED',
+                'PROTOTYPE_IMPROVED',
+                'MECHANICAL',
+                'UMU',
+              ])
               .describe('Jump jet type')
               .optional(),
             enhancements: z
@@ -1370,7 +1375,13 @@ export const UnitContract = z
             walk: z.number().int().gte(0).describe('Walking MP').optional(),
             jump: z.number().int().gte(0).describe('Jumping MP').optional(),
             jumpJetType: z
-              .enum(['STANDARD', 'IMPROVED', 'MECHANICAL', 'UMU'])
+              .enum([
+                'STANDARD',
+                'IMPROVED',
+                'PROTOTYPE_IMPROVED',
+                'MECHANICAL',
+                'UMU',
+              ])
               .describe('Jump jet type')
               .optional(),
             enhancements: z

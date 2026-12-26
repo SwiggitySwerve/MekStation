@@ -153,7 +153,6 @@
         "e2e/campaign-economy-browser.spec.ts",
         "e2e/campaign-long-browser-signoff.spec.ts",
         "e2e/campaign-organic-contract.spec.ts",
-        "e2e/campaign-round-trip.spec.ts",
         "e2e/campaign-unit-market.spec.ts",
         "e2e/campaign-bays-browser.spec.ts",
         "e2e/playtest-subsystem-contracts.spec.ts",
@@ -193,7 +192,8 @@
       "specs": [
         "e2e/campaign-solo-operations.spec.ts",
         "e2e/campaign-solo-custom-journey.spec.ts",
-        "e2e/campaign-solo-recovery.spec.ts"
+        "e2e/campaign-solo-recovery.spec.ts",
+        "e2e/campaign-recovery-file.spec.ts"
       ],
       "tier": "pr",
       "notes": "C4 covers Solo creation, saved custom designs across two missions, recovery orders and lost replies, settlement, stale review and a converted copy. Initial file weights come from passing Chromium runs."
@@ -346,7 +346,7 @@
         "src/components/gameplay/{battleMiniatures,miniatureAssets,miniatureWorkshop,tabletop,BattleView3D}/**",
         "src/components/gameplay/GameplayLayout.mapPanel.tsx",
         "src/components/customizer/{UnitEditorWithRouting.tsx,miniature/**}",
-        "src/{pages/gameplay/{index,miniatures,quick/index}.tsx,pages-modules/gameplay/{MiniatureWorkshop*,miniatureWorkshop*}}",
+        "src/{pages/gameplay/{index,miniatures,quick/index}.tsx,pages-modules/gameplay/{MiniatureWorkshop*,miniatureWorkshop*,quick/QuickGameScreens*}}",
         "{scripts/miniatures/**,public/miniatures/**,public/miniature-mounts/**,config/miniature-packs.json,public/data/units/battlemechs/index.json}",
         "e2e/{helpers/{interactiveQuickSkirmish,customizerStock,miniatureMounts}.ts,miniature-assets.spec.ts,miniature-workshop.spec.ts,customizer-model.spec.ts}"
       ],
@@ -446,7 +446,6 @@
       "owner": "C4",
       "paths": [
         "packages/engine/src/utils/gameplay/movement/**",
-        "packages/engine/src/utils/gameplay/movement.ts",
         "packages/engine/src/utils/gameplay/hexGrid.ts",
         "packages/engine/src/utils/gameplay/hexMath.ts",
         "packages/engine/src/utils/gameplay/terrainMovementCost.ts",
@@ -507,15 +506,17 @@
         "e2e/gm-two-player-authority-recovery.pack.spec.ts",
         "e2e/gm-two-player-authority.pack1.spec.ts",
         "e2e/gm-two-player-backpressure.pack.spec.ts",
+        "e2e/gm-two-player-campaign.pack.spec.ts",
         "e2e/gm-two-player-cleanup-ownership.spec.ts",
         "e2e/gm-two-player-combat.pack1.spec.ts",
         "e2e/gm-two-player-conflict.pack.spec.ts",
         "e2e/gm-two-player-evidence.pack.spec.ts",
         "e2e/gm-two-player-exactly-once.pack.spec.ts",
+        "e2e/free-for-all.spec.ts",
         "e2e/gm-two-player-failure.pack.spec.ts",
-        "e2e/gm-two-player-fault.pack.spec.ts",
         "e2e/gm-two-player-fixture.smoke.spec.ts",
         "e2e/gm-two-player-lifecycle.pack.spec.ts",
+        "e2e/gm-two-player-liveness.pack.spec.ts",
         "e2e/gm-two-player-membership.smoke.spec.ts",
         "e2e/gm-two-player-performance.pack.spec.ts",
         "e2e/gm-two-player-privacy.pack.spec.ts",
@@ -591,14 +592,44 @@
       "owner": "C4",
       "paths": [
         "packages/server/src/lib/server/homeDoor*.ts",
+        "packages/server/src/lib/server/awayGame/**",
+        "src/components/multiplayer/AwayGames.tsx",
+        "src/components/multiplayer/HomeNetworkSelect.tsx",
         "src/components/multiplayer/HomeDoorControl.tsx",
-        "src/pages-modules/multiplayer/HomeDoorGate.tsx",
+        "src/components/multiplayer/useHomeDoor.ts",
+        "src/components/units/ShareDesignLink.tsx",
+        "src/components/campaign/coop/CampaignHomeDoor.tsx",
+        "src/pages-modules/gameplay/campaigns/joinCoopCampaign.ts",
+        "src/pages-modules/multiplayer/HomeDoor*.tsx",
+        "src/pages/api/multiplayer/away-games.ts",
+        "src/pages/api/multiplayer/home-door-designs.ts",
         "src/pages/api/multiplayer/home-door.ts",
+        "src/pages/multiplayer/joined/**",
         "src/pages/multiplayer/lobby/**"
       ],
-      "specs": ["e2e/home-door.spec.ts"],
+      "specs": [
+        "e2e/home-door.spec.ts",
+        "e2e/home-door-campaign.spec.ts",
+        "e2e/home-door-design.spec.ts",
+        "e2e/home-door-own-mekstation.spec.ts"
+      ],
       "tier": "pr",
-      "notes": "A friend on another computer at home joins one battle. It skips itself where the runner has no private network address."
+      "notes": "A friend on another computer at home joins one battle, or a co-op campaign, in the browser or from their own MekStation. All skip themselves where the runner has no private network address."
+    },
+    {
+      "id": "hidden-information",
+      "owner": "C4",
+      "paths": [
+        "packages/engine/src/lib/battle-session/fogView/**",
+        "packages/server/src/lib/multiplayer/server/fog*.ts",
+        "packages/server/src/lib/multiplayer/server/history/rewindViewerProbe.ts",
+        "packages/play/src/lib/multiplayer/{fogMirrorSession,mirrorMatchSession}.ts",
+        "src/components/multiplayer/{knownBoard.ts,NetworkedGameSurface.tsx,GmRewindLearned.tsx,gmRewindLearnedPhrasing.ts}",
+        "src/components/gameplay/FoggedContactPanel.tsx"
+      ],
+      "specs": ["e2e/hidden-information-match.spec.ts"],
+      "tier": "pr",
+      "notes": "Two players and a watcher in one hosted match with hidden information. A second match is run by a host without a seat, who reveals a unit by hand; in another one such a host goes back, and both sides forget what they had found. Reads what each browser's socket receives, so a leak fails even when no screen shows it."
     },
     {
       "id": "scenario-pack-consumers",
@@ -732,10 +763,6 @@
     {
       "spec": "e2e/campaign-subroute-recovery.spec.ts",
       "reason": "Nightly coverage of campaign management (no day advance); outside the approved shared-flow selections."
-    },
-    {
-      "spec": "e2e/campaign-wizard-save-diagnostics.spec.ts",
-      "reason": "Nightly coverage of campaign create wizard save diagnostics; outside the approved shared-flow selections."
     },
     {
       "spec": "e2e/campaign.spec.ts",

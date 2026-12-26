@@ -1,349 +1,618 @@
-/**
- * The host GM correction controls, one press at a time (roadmap U36).
- *
- * Every control here either works once per press within the route's
- * bounds or is not rendered. Two ways the baseline broke that:
- *
- *   - Approve GM Fix and Preview GM Fix started a new request on every
- *     press. Two presses that land before React re-renders - a double
- *     click - sent two commits. The rows press twice INSIDE ONE `act`, so
- *     the second press meets the button before any re-render could have
- *     disabled it; only a synchronous guard stops it. A row that pressed,
- *     waited, and pressed again would pass on the `disabled` attribute
- *     alone and prove nothing about the double click.
- *   - The private-reason field accepted any length, while the commit
- *     route refuses a reason longer than its bound. The first row pins
- *     that bound by asking the route's own body check, so the input rows
- *     are measured against what the server takes, not a copied number.
- */
-
+/** The host GM's value corrections on the hosted battle surface. */
 import '@testing-library/jest-dom';
-import { act, fireEvent, render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 
-import type { GmRewindPreviewOutcome } from '@/components/multiplayer/gmRewindPreviewPhrasing';
-import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
+import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
-import { isRewindCommitBody } from '@/api-routes/rewindCommitDeps';
+import { DamageEntry } from '@/components/gameplay/TacticalActionDock/TacticalActionDock.gmDamageEntry';
+import { toServerIntent } from '@/lib/multiplayer/gameIntentMap';
+import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
+import {
+  GameEventType,
+  GamePhase,
+  type IGameEvent,
+  type IGameSession,
+  type IGmCorrectionAppliedPayload,
+  type IUnitGameState,
+} from '@/types/gameplay';
+import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import { gmCorrectionSchema } from '@/types/gameplay/GmCorrectionSchema';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createGmCorrectionAppliedEvent } from '@/utils/gameplay/gameEvents/gmCorrection';
+import {
+  advancePhase,
+  appendEvent,
+  createGameSession,
+  rollInitiative,
+  startGame,
+} from '@/utils/gameplay/gameSessionCore';
 
-import { NetworkedHostGmControls } from '../NetworkedGameSurface.gmCorrection';
+import { NetworkedGameSurface } from '../NetworkedGameSurface';
 
-// =============================================================================
-// Fixtures
-// =============================================================================
+const unit = (id: string, name: string, side: GameSide) => ({
+  id,
+  name,
+  side,
+  unitRef: 'atlas-as7-d',
+  pilotRef: 'pilot',
+  gunnery: 4,
+  piloting: 5,
+});
 
-/** The reason bound the commit route enforces; the first row proves it. */
-const ROUTE_REASON_BOUND = 2000;
+function battle(held: object = {}) {
+  const started = startGame(
+    createGameSession(
+      {
+        mapRadius: 6,
+        turnLimit: 0,
+        victoryConditions: ['elimination'],
+        optionalRules: [],
+      },
+      [
+        { ...unit('player-1', 'Atlas', GameSide.Player), ...held },
+        { ...unit('opponent-1', 'Marauder', GameSide.Opponent), ...held },
+      ],
+      { id: 'match-correction', createdAt: '2026-09-02T00:00:00.000Z' },
+    ),
+    GameSide.Player,
+  );
+  return advancePhase(rollInitiative(started, GameSide.Player));
+}
 
-/** A commit body the route accepts apart from whatever reason is added. */
-const VALID_BODY = {
-  targetRevision: 3,
-  expectedBranchId: 'root',
-  expectedRevision: 4,
-  expectedDigest: 'digest-4',
-  expectedGeneration: 1,
+/** The recorded value; the server marks an order's first one with its id. */
+const recorded = (
+  session: IGameSession,
+  value: IGmCorrectionAppliedPayload,
+  intentId: string | undefined = 'order-1',
+) => {
+  const event = createGmCorrectionAppliedEvent(session, value);
+  return {
+    ...event,
+    payload: { ...value, ...(intentId && { intentId }) },
+  } as IGameEvent;
 };
 
-const COMMITTED: GmCombatRewindCommitResult = {
-  kind: 'committed',
-  matchId: 'match-1',
-  activatedBranchId: 'candidate-1',
-  priorBranchId: 'root',
-  effectiveGeneration: 2,
-  invalidations: [],
-} as unknown as GmCombatRewindCommitResult;
+const seat = (
+  slotId: string,
+  side: IMatchSeat['side'],
+  playerId: string,
+): IMatchSeat => ({
+  slotId,
+  side,
+  seatNumber: 1,
+  occupant: { playerId, displayName: playerId },
+  kind: 'human',
+  ready: true,
+});
 
-const UNAVAILABLE: GmRewindPreviewOutcome = { kind: 'unavailable' };
+const SEATS = [
+  seat('alpha-1', 'Alpha', 'pid_host'),
+  seat('bravo-1', 'Bravo', 'pid_guest'),
+];
 
-/** A promise the test settles by hand, so "pending" lasts as long as needed. */
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: unknown) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
+const onSendGameIntent = jest.fn(() => true);
+
+function surface(
+  events: readonly IGameEvent[],
+  overrides: {
+    playerId?: string;
+    status?: 'ready' | 'paused';
+    spectator?: boolean;
+    onPreviewRewind?: () => Promise<{ kind: 'unavailable' }>;
+  } = {},
+) {
+  return (
+    <NetworkedGameSurface
+      mirrorSession={buildMirrorSession(events)}
+      mirrorEvents={events}
+      seats={SEATS}
+      playerId="pid_host"
+      hostPlayerId="pid_host"
+      status="ready"
+      pausedInfo={null}
+      closedInfo={null}
+      intentError={null}
+      onClearIntentError={jest.fn()}
+      onSendGameIntent={onSendGameIntent}
+      {...overrides}
+    />
+  );
 }
 
-/** Two presses in one frame: no re-render can land between them. */
-function doublePress(button: HTMLElement): void {
-  act(() => {
-    button.click();
-    button.click();
+beforeEach(() => onSendGameIntent.mockClear());
+
+it('brings the form into view and focuses it when the host opens it', async () => {
+  const scroll = jest.fn();
+  HTMLElement.prototype.scrollIntoView = scroll;
+  const user = userEvent.setup();
+  render(surface(battle().events));
+  await user.click(screen.getByText('Correct a Value'));
+  expect(screen.getByRole('group', { name: 'Correct a Value' })).toHaveFocus();
+  expect(scroll).toHaveBeenCalledWith({ block: 'start' });
+  // Choosing what to correct leaves the focus on that choice.
+  scroll.mockClear();
+  const what = screen.getByLabelText('Correction');
+  await user.selectOptions(what, 'Initiative');
+  expect(what).toHaveFocus();
+  expect(scroll).not.toHaveBeenCalled();
+});
+
+it('shows only why a battle with hidden information takes no corrections', async () => {
+  const [created, ...rest] = battle().events;
+  const payload = created.payload as { config: object };
+  const hidden = {
+    ...created,
+    payload: { ...payload, config: { ...payload.config, fogOfWar: true } },
+  } as IGameEvent;
+  const user = userEvent.setup();
+  render(surface([hidden, ...rest]));
+  await user.click(screen.getByText('Correct a Value'));
+  const form = screen.getByRole('group', { name: 'Correct a Value' });
+  expect(form).toHaveTextContent(
+    /^A battle with hidden information takes no corrections\.$/,
+  );
+  expect(form).toHaveFocus();
+  expect(screen.queryByLabelText('Correction')).not.toBeInTheDocument();
+});
+
+it('sends the value the host entered for a unit of the other side', async () => {
+  const user = userEvent.setup();
+  const session = battle();
+  const { rerender } = render(surface(session.events));
+  await user.click(screen.getByText('Correct a Value'));
+  await user.selectOptions(screen.getByLabelText('Correction'), 'Heat or Ammo');
+  await user.selectOptions(screen.getByLabelText('Unit'), 'opponent-1');
+  const apply = screen.getByRole('button', { name: 'Correct' });
+  const status = screen.getByTestId('gm-correction-status');
+  expect(apply).toBeDisabled();
+
+  const heat = screen.getByLabelText('Heat');
+  await user.clear(heat);
+  await user.type(heat, '9');
+  await user.click(apply);
+
+  const correction = { family: 'heat', unitId: 'opponent-1', heat: 9 } as const;
+  expect(onSendGameIntent).toHaveBeenCalledTimes(1);
+  expect(toServerIntent(onSendGameIntent.mock.calls.flat()[0])).toEqual({
+    kind: 'GmCorrection',
+    correction,
   });
-}
 
-// =============================================================================
-// The route bound (read-only anchor)
-// =============================================================================
+  const corrected = appendEvent(session, recorded(session, correction));
+  rerender(surface(corrected.events));
+  expect(status).toHaveTextContent(
+    'Corrected. Every player sees the new value.',
+  );
+  expect(apply).toBeDisabled();
+});
 
-describe('the rewind-commit route reason bound', () => {
-  it('accepts a reason of the bound and refuses one unit more', () => {
-    expect(
-      isRewindCommitBody({
-        ...VALID_BODY,
-        reason: 'r'.repeat(ROUTE_REASON_BOUND),
-      }),
-    ).toBe(true);
-    expect(
-      isRewindCommitBody({
-        ...VALID_BODY,
-        reason: 'r'.repeat(ROUTE_REASON_BOUND + 1),
-      }),
-    ).toBe(false);
+it('sends the heat and the rounds of a bin in one order', async () => {
+  const user = userEvent.setup();
+  const bin = {
+    binId: 'left_torso-0-ac-20-ammo',
+    weaponType: 'ac-20',
+    location: 'left_torso',
+    maxRounds: 5,
+    damagePerRound: 20,
+    isExplosive: true,
+  };
+  const session = battle({ ammoConstruction: [bin] });
+  const { rerender } = render(surface(session.events));
+  await user.click(screen.getByText('Correct a Value'));
+  await user.selectOptions(screen.getByLabelText('Correction'), 'Heat or Ammo');
+  for (const [field, value] of [
+    ['Heat', '9'],
+    ['Rounds', '2'],
+  ]) {
+    await user.clear(screen.getByLabelText(field));
+    await user.type(screen.getByLabelText(field), value);
+  }
+  await user.click(screen.getByRole('button', { name: 'Correct' }));
+  const correction = [
+    { family: 'heat', unitId: 'player-1', heat: 9 },
+    {
+      family: 'ammo',
+      unitId: 'player-1',
+      binId: bin.binId,
+      remainingRounds: 2,
+    },
+  ] as const;
+  expect(onSendGameIntent).toHaveBeenCalledTimes(1);
+  const order = toServerIntent(onSendGameIntent.mock.calls.flat()[0]);
+  expect(order).toEqual({ kind: 'GmCorrection', correction });
+  // A server from before the pair reads one value, and refuses this order.
+  expect(gmCorrectionSchema.safeParse(correction).success).toBe(false);
+  const corrected = correction.reduce(
+    (log, value) =>
+      appendEvent(log, recorded(log, value, log === session ? 'order-1' : '')),
+    session,
+  );
+  rerender(surface(corrected.events));
+  expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
+    'Corrected. Every player sees the new value.',
+  );
+});
+
+it.each([
+  ['the unit is destroyed first', GameEventType.UnitDestroyed],
+  ['another value was recorded', GameEventType.GmCorrectionApplied],
+])('does not say Corrected when %s', async (_name, type) => {
+  const user = userEvent.setup();
+  const session = battle();
+  const { rerender } = render(surface(session.events));
+  await user.click(screen.getByText('Correct a Value'));
+  await user.selectOptions(screen.getByLabelText('Correction'), 'Heat or Ammo');
+  const heat = screen.getByLabelText('Heat');
+  await user.clear(heat);
+  await user.type(heat, '9');
+  await user.click(screen.getByRole('button', { name: 'Correct' }));
+  // Another page of the host set 8, or the order never took effect.
+  const other = recorded(session, {
+    family: 'heat',
+    unitId: 'player-1',
+    heat: 8,
+  });
+  const lost = (log: IGameSession) =>
+    appendEvent(log, {
+      ...other,
+      id: 'lost',
+      sequence: log.events.length,
+      type: GameEventType.UnitDestroyed,
+      payload: { unitId: 'player-1', cause: 'damage' },
+    } as IGameEvent);
+  const next =
+    type === GameEventType.UnitDestroyed
+      ? lost(session)
+      : lost(appendEvent(session, other));
+  rerender(surface(next.events));
+  expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
+    'Not corrected. This unit has left the battle.',
+  );
+  // What was entered is still there to try again.
+  expect(screen.getByLabelText('Heat')).toHaveValue(9);
+});
+
+it('offers the critical hits, says why one stays, and sends the one chosen', async () => {
+  const user = userEvent.setup();
+  const ready = battle();
+  const hits = [
+    ['player-1', 'weapon', 'Medium Laser'],
+    ['opponent-1', 'cockpit', 'Cockpit'],
+    ['opponent-1', 'weapon', 'Medium Laser'],
+    ['opponent-1', 'weapon', 'Medium Laser'],
+  ].map(
+    ([unitId, componentType, componentName], index) =>
+      ({
+        id: `hit-${index}`,
+        gameId: ready.id,
+        turn: 1,
+        phase: GamePhase.WeaponAttack,
+        timestamp: '2026-09-02T00:00:00.000Z',
+        sequence: ready.events.length + index,
+        type: GameEventType.CriticalHitResolved,
+        payload: {
+          unitId,
+          location: 'left_arm',
+          slotIndex: index,
+          componentType,
+          componentName,
+          weaponId: `laser-${index}`,
+          effect: 'destroyed',
+          destroyed: true,
+        },
+      }) as IGameEvent,
+  );
+  const session = hits.reduce((log, hit) => appendEvent(log, hit), ready);
+  const { rerender } = render(surface(session.events));
+  await user.click(screen.getByText('Correct a Value'));
+  await user.selectOptions(screen.getByLabelText('Correction'), 'Critical Hit');
+  const unit = screen.getByLabelText('Unit');
+  expect(Array.from(unit.children, ({ textContent }) => textContent)).toEqual([
+    'Marauder',
+    'Atlas',
+  ]);
+  const list = screen.getByLabelText('Critical Hit');
+  expect(Array.from(list.children, ({ textContent }) => textContent)).toEqual([
+    'Choose Critical Hit',
+    'Medium Laser, Left Arm (2), turn 1',
+    'Medium Laser, Left Arm, turn 1',
+    'Cockpit, Left Arm, turn 1',
+  ]);
+  // Another unit's hit is not carried over.
+  await user.selectOptions(list, 'Cockpit, Left Arm, turn 1');
+  await user.selectOptions(unit, 'Atlas');
+  expect(Array.from(list.children, ({ textContent }) => textContent)).toEqual([
+    'Choose Critical Hit',
+    'Medium Laser, Left Arm, turn 1',
+  ]);
+  expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
+    'Choose the critical hit to take back.',
+  );
+  await user.selectOptions(unit, 'Marauder');
+  const apply = screen.getByRole('button', { name: 'Correct' });
+  expect(screen.getByText('What it destroyed works again.')).toBeVisible();
+  await user.selectOptions(list, 'Cockpit, Left Arm, turn 1');
+  const status = screen.getByTestId('gm-correction-status');
+  const stays =
+    'A cockpit hit kills whoever sits there. A correction does not undo that.';
+  const onPreviewRewind = async () => ({ kind: 'unavailable' }) as const;
+  expect(status.textContent).toBe(stays);
+  rerender(surface(session.events, { onPreviewRewind }));
+  expect(status.textContent).toBe(
+    `${stays} Use Rewind Battle to go back to before the hit.`,
+  );
+  // A host who only watches has no Rewind Battle.
+  rerender(surface(session.events, { onPreviewRewind, spectator: true }));
+  expect(screen.getByTestId('gm-correction-status').textContent).toBe(stays);
+  rerender(surface(session.events));
+  expect(screen.queryByText('What it destroyed works again.')).toBeNull();
+  expect(apply).toBeDisabled();
+  await user.selectOptions(list, 'Medium Laser, Left Arm, turn 1');
+  await user.click(apply);
+  const correction = {
+    family: 'equipment',
+    unitId: 'opponent-1',
+    hitSequence: hits[2].sequence,
+    location: 'left_arm',
+    componentName: 'Medium Laser',
+    componentDamage: { weaponsDestroyed: ['laser-3'] },
+    gear: {},
+    slots: [],
+  } as const;
+  expect(toServerIntent(onSendGameIntent.mock.calls.flat().at(-1)!)).toEqual({
+    kind: 'GmCorrection',
+    correction,
+  });
+  rerender(surface(appendEvent(session, recorded(session, correction)).events));
+  expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
+    'Corrected. Every player sees the new value.',
+  );
+  expect(
+    Array.from(
+      screen.getByLabelText('Critical Hit').children,
+      ({ textContent }) => textContent,
+    ),
+  ).toEqual([
+    'Choose Critical Hit',
+    'Medium Laser, Left Arm, turn 1',
+    'Cockpit, Left Arm, turn 1',
+  ]);
+});
+
+it.each([
+  [
+    'a dead trooper',
+    {
+      unitType: UnitType.BATTLE_ARMOR,
+      battleArmorInit: { squadSize: 2, armorPointsPerTrooper: 5 },
+      armorByLocation: { trooper_1: 5, trooper_2: 5 },
+      structureByLocation: { trooper_1: 1, trooper_2: 1 },
+    },
+    async (user: UserEvent) => {
+      await user.selectOptions(screen.getByLabelText('Trooper'), 'Trooper 2');
+      await user.selectOptions(screen.getByLabelText('Condition'), 'Dead');
+      expect(screen.getByLabelText('Armor')).toHaveValue(0);
+    },
+    { location: 'trooper_2', armor: 0, structure: 0 },
+  ],
+  [
+    'the integrity of an aircraft',
+    {
+      unitType: UnitType.AEROSPACE,
+      aerospaceInit: {
+        maxSI: 6,
+        armorByArc: { nose: 9, aft: 4 },
+        heatSinks: 10,
+        fuelPoints: 400,
+        safeThrust: 5,
+        maxThrust: 8,
+      },
+      armorByLocation: { nose: 9, aft: 4 },
+      structureByLocation: { si: 6 },
+    },
+    async (user: UserEvent) => {
+      await user.selectOptions(screen.getByLabelText('Location'), 'Aft');
+      const integrity = screen.getByLabelText('Structural Integrity');
+      await user.clear(integrity);
+      await user.type(integrity, '3');
+    },
+    { location: 'aft', armor: 4, structure: 3 },
+  ],
+])('sets %s', async (_, held, fill, values) => {
+  const user = userEvent.setup();
+  render(surface(battle(held).events));
+  await user.click(screen.getByText('Correct a Value'));
+  await user.selectOptions(screen.getByLabelText('Correction'), 'Damage');
+  await fill(user);
+  await user.click(screen.getByRole('button', { name: 'Correct' }));
+  expect(toServerIntent(onSendGameIntent.mock.calls.flat().at(-1)!)).toEqual({
+    kind: 'GmCorrection',
+    correction: { family: 'damage', unitId: 'player-1', ...values },
   });
 });
 
-// =============================================================================
-// Approve GM Fix
-// =============================================================================
-
-describe('Approve GM Fix', () => {
-  it('starts disabled until the producer has a successful current preview', () => {
-    const onApprove = jest.fn();
-    const { rerender } = render(
-      <NetworkedHostGmControls onPreview={jest.fn()} onApprove={onApprove} />,
-    );
-    const approve = screen.getByTestId('networked-gm-approve-btn');
-    expect(approve).toBeDisabled();
-    fireEvent.click(approve);
-    expect(onApprove).not.toHaveBeenCalled();
-    rerender(
-      <NetworkedHostGmControls
-        canApprove
-        onPreview={jest.fn()}
-        onApprove={onApprove}
-      />,
-    );
-    expect(approve).toBeEnabled();
-    rerender(
-      <NetworkedHostGmControls
-        canApprove={false}
-        onPreview={jest.fn()}
-        onApprove={onApprove}
-      />,
-    );
-    expect(approve).toBeDisabled();
+it('asks only for the troopers of a platoon', () => {
+  const { currentState } = battle({
+    armorByLocation: { platoon: 0 },
+    structureByLocation: { platoon: 28 },
   });
-
-  it('blocks approval and clears the old status while another preview is pending', async () => {
-    const preview = deferred<GmRewindPreviewOutcome>();
-    const onPreview = jest
-      .fn()
-      .mockResolvedValueOnce(UNAVAILABLE)
-      .mockReturnValueOnce(preview.promise);
-    const onApprove = jest.fn();
-    render(
-      <NetworkedHostGmControls
-        canApprove
-        onPreview={onPreview}
-        onApprove={onApprove}
-      />,
-    );
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('networked-gm-preview-btn'));
-    });
-    expect(
-      screen.getByTestId('networked-gm-correction-status'),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('networked-gm-preview-btn'));
-    expect(screen.getByTestId('networked-gm-approve-btn')).toBeDisabled();
-    expect(
-      screen.queryByTestId('networked-gm-correction-status'),
-    ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('networked-gm-approve-btn'));
-    expect(onApprove).not.toHaveBeenCalled();
-    await act(async () => {
-      preview.resolve(UNAVAILABLE);
-    });
+  const unit = {
+    ...currentState.units['player-1'],
+    combatState: { kind: 'platoon', state: { startingTroopers: 28 } },
+  } as unknown as IUnitGameState;
+  const onChange = jest.fn();
+  render(<DamageEntry unit={unit} onChange={onChange} />);
+  expect(screen.queryByLabelText('Armor')).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Troopers'), {
+    target: { value: '12' },
   });
-
-  it('sends one commit for a double press', async () => {
-    const commit = deferred<GmCombatRewindCommitResult>();
-    const onApprove = jest.fn(() => commit.promise);
-    render(
-      <NetworkedHostGmControls
-        canApprove
-        onPreview={jest.fn()}
-        onApprove={onApprove}
-      />,
-    );
-
-    doublePress(screen.getByTestId('networked-gm-approve-btn'));
-    expect(onApprove).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      commit.resolve(COMMITTED);
-    });
-  });
-
-  it('renders disabled while its commit is pending and works again once it settles', async () => {
-    const first = deferred<GmCombatRewindCommitResult>();
-    const onApprove = jest
-      .fn<Promise<GmCombatRewindCommitResult>, []>()
-      .mockReturnValueOnce(first.promise)
-      .mockResolvedValueOnce(COMMITTED);
-    render(
-      <NetworkedHostGmControls
-        canApprove
-        onPreview={jest.fn()}
-        onApprove={onApprove}
-      />,
-    );
-    const approve = screen.getByTestId('networked-gm-approve-btn');
-
-    fireEvent.click(approve);
-    expect(approve).toBeDisabled();
-    fireEvent.click(approve);
-    expect(onApprove).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      first.resolve(COMMITTED);
-    });
-    expect(approve).toBeEnabled();
-    expect(
-      screen.getByTestId('networked-gm-correction-status'),
-    ).toBeInTheDocument();
-
-    // A press after the answer is a new press, and it is sent.
-    await act(async () => {
-      fireEvent.click(approve);
-    });
-    expect(onApprove).toHaveBeenCalledTimes(2);
-  });
-
-  it('is enabled again after a commit that failed in transport', async () => {
-    const commit = deferred<GmCombatRewindCommitResult>();
-    const onApprove = jest.fn(() => commit.promise);
-    render(
-      <NetworkedHostGmControls
-        canApprove
-        onPreview={jest.fn()}
-        onApprove={onApprove}
-      />,
-    );
-    const approve = screen.getByTestId('networked-gm-approve-btn');
-
-    fireEvent.click(approve);
-    await act(async () => {
-      commit.reject(new Error('socket closed'));
-    });
-
-    expect(approve).toBeEnabled();
-    expect(
-      screen.getByTestId('networked-gm-correction-status'),
-    ).toBeInTheDocument();
-  });
-
-  it('keeps working for a caller whose handler answers nothing', async () => {
-    const onApprove = jest.fn();
-    render(
-      <NetworkedHostGmControls
-        canApprove
-        onPreview={jest.fn()}
-        onApprove={onApprove}
-      />,
-    );
-    const approve = screen.getByTestId('networked-gm-approve-btn');
-
-    await act(async () => {
-      fireEvent.click(approve);
-    });
-    await act(async () => {
-      fireEvent.click(approve);
-    });
-
-    expect(onApprove).toHaveBeenCalledTimes(2);
-    expect(approve).toBeEnabled();
-    expect(
-      screen.queryByTestId('networked-gm-correction-status'),
-    ).not.toBeInTheDocument();
+  expect(onChange).toHaveBeenLastCalledWith({
+    family: 'damage-critical',
+    unitId: 'player-1',
+    armor: { platoon: 0 },
+    structure: { platoon: 12 },
   });
 });
 
-// =============================================================================
-// Preview GM Fix
-// =============================================================================
+it('corrects an attack of this turn, and says beforehand what changes', async () => {
+  const user = userEvent.setup();
+  const POINTS = { left_arm: 10, right_arm: 10 };
+  const ready = advancePhase(
+    battle({ armorByLocation: POINTS, structureByLocation: POINTS }),
+  );
+  const { turn } = ready.currentState;
+  const shot = {
+    gameId: ready.id,
+    turn,
+    phase: GamePhase.WeaponAttack,
+    timestamp: '2026-09-02T00:00:00.000Z',
+  };
+  const sequence = ready.events.length;
+  const resolved = appendEvent(ready, {
+    ...shot,
+    id: 'shot',
+    sequence,
+    type: GameEventType.AttackResolved,
+    payload: {
+      attackerId: 'player-1',
+      targetId: 'opponent-1',
+      weaponId: 'laser',
+      roll: 8,
+      toHitNumber: 7,
+      hit: true,
+      location: 'left_arm',
+      damage: 5,
+    },
+  } as IGameEvent);
+  const session = appendEvent(resolved, {
+    ...shot,
+    id: 'hurt',
+    sequence: sequence + 1,
+    type: GameEventType.DamageApplied,
+    payload: {
+      unitId: 'opponent-1',
+      location: 'left_arm',
+      damage: 5,
+      armorRemaining: 5,
+      structureRemaining: 10,
+      locationDestroyed: false,
+    },
+  } as IGameEvent);
+  const { rerender } = render(surface(session.events));
+  await user.click(screen.getByText('Correct a Value'));
+  await user.selectOptions(screen.getByLabelText('Correction'), 'Attack');
+  expect(screen.queryByLabelText('Unit')).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Attack')).toHaveDisplayValue(
+    'Atlas, Shot at Marauder: hit Left Arm for 5',
+  );
+  await user.selectOptions(screen.getByLabelText('Location'), 'Right Arm');
+  const changes = screen.getByTestId('gm-attack-changes');
+  expect(changes).toHaveTextContent('Left Arm: armor 5 → 10');
+  expect(changes).toHaveTextContent('Right Arm: armor 10 → 5');
+  const apply = screen.getByRole('button', { name: 'Correct' });
+  await user.clear(screen.getByLabelText('Points Lost'));
+  expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
+    'Points lost must be a whole number, 1 or more.',
+  );
+  expect(apply).toBeDisabled();
 
-describe('Preview GM Fix', () => {
-  it('sends one preview for a double press', async () => {
-    const preview = deferred<GmRewindPreviewOutcome>();
-    const onPreview = jest.fn(() => preview.promise);
-    render(
-      <NetworkedHostGmControls onPreview={onPreview} onApprove={jest.fn()} />,
-    );
-
-    doublePress(screen.getByTestId('networked-gm-preview-btn'));
-    expect(onPreview).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      preview.resolve(UNAVAILABLE);
-    });
+  await user.selectOptions(screen.getByLabelText('Result'), 'Miss');
+  await user.click(apply);
+  const correction = {
+    family: 'attack',
+    unitId: 'opponent-1',
+    attackerId: 'player-1',
+    attackSequence: sequence,
+    weaponId: 'laser',
+    hit: false,
+    was: { hit: true, location: 'left_arm', damage: 5 },
+    changes: [{ location: 'left_arm', armor: 10, structure: 10 }],
+  } as const;
+  expect(toServerIntent(onSendGameIntent.mock.calls.flat()[0])).toEqual({
+    kind: 'GmCorrection',
+    correction,
   });
+  // The turn ended before the order reached the server.
+  let ended = session;
+  while (ended.currentState.turn === turn) ended = advancePhase(ended);
+  rerender(surface(ended.events));
+  expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
+    'Not corrected. Choose an attack of this turn on a unit still in the battle.',
+  );
 
-  it('renders disabled while its preview is pending and works again once it settles', async () => {
-    const first = deferred<GmRewindPreviewOutcome>();
-    const onPreview = jest
-      .fn<Promise<GmRewindPreviewOutcome>, []>()
-      .mockReturnValueOnce(first.promise)
-      .mockResolvedValueOnce(UNAVAILABLE);
-    render(
-      <NetworkedHostGmControls onPreview={onPreview} onApprove={jest.fn()} />,
-    );
-    const previewButton = screen.getByTestId('networked-gm-preview-btn');
-
-    fireEvent.click(previewButton);
-    expect(previewButton).toBeDisabled();
-    fireEvent.click(previewButton);
-    expect(onPreview).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      first.resolve(UNAVAILABLE);
-    });
-    expect(previewButton).toBeEnabled();
-
-    await act(async () => {
-      fireEvent.click(previewButton);
-    });
-    expect(onPreview).toHaveBeenCalledTimes(2);
-  });
+  const corrected = appendEvent(session, recorded(session, correction));
+  rerender(surface(corrected.events));
+  expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
+    'Corrected. Every player sees the new value.',
+  );
+  expect(screen.getByLabelText('Attack')).toHaveDisplayValue(
+    'Atlas, Shot at Marauder: miss',
+  );
 });
 
-// =============================================================================
-// The private reason
-// =============================================================================
+it.each([
+  ['Attack', /^No attack of this turn can be corrected\./],
+  ['Critical Hit', /^No critical hit of this battle can be taken back\./],
+  ['Damage', /^Select a unit that has armor or troopers\./],
+  ['Heat or Ammo', /^Change a value to correct it\.$/],
+])('says once why there is nothing to correct: %s', async (kind, reason) => {
+  const user = userEvent.setup();
+  render(surface(battle().events));
+  await user.click(screen.getByText('Correct a Value'));
+  await user.selectOptions(screen.getByLabelText('Correction'), kind);
+  expect(screen.getByText(reason)).toBe(
+    screen.getByTestId('gm-correction-status'),
+  );
+  expect(screen.getByRole('button', { name: 'Correct' })).toBeDisabled();
+});
 
-describe('the private-reason input', () => {
-  it('is bounded at the route bound', () => {
-    render(
-      <NetworkedHostGmControls
-        onPreview={jest.fn()}
-        onApprove={jest.fn()}
-        onPrivateReasonChange={jest.fn()}
-      />,
-    );
-    const input = screen.getByTestId('networked-gm-private-reason');
+it('says why the battle does not take a value', async () => {
+  const user = userEvent.setup();
+  render(surface(battle().events));
+  await user.click(screen.getByText('Correct a Value'));
+  await user.selectOptions(
+    screen.getByLabelText('Correction'),
+    'Position and Facing',
+  );
+  const column = screen.getByLabelText('Hex q');
+  await user.clear(column);
+  await user.type(column, '40');
+  expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
+    'is not on the map',
+  );
+  expect(screen.getByRole('button', { name: 'Correct' })).toBeDisabled();
+});
 
-    expect(input).toHaveAttribute('maxlength', String(ROUTE_REASON_BOUND));
+it('offers no correction to another player, and sends none while paused', async () => {
+  const { events } = battle();
+  const { rerender } = render(surface(events, { playerId: 'pid_guest' }));
+  expect(screen.queryByText('Correct a Value')).not.toBeInTheDocument();
+  rerender(surface(events, { status: 'paused' }));
+  await userEvent.click(screen.getByText('Correct a Value'));
+  expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
+    'The battle is paused.',
+  );
+});
+
+it('lets a host who only watches correct an open battle', async () => {
+  const user = userEvent.setup();
+  const { events } = battle();
+  const { rerender } = render(surface(events, { spectator: true }));
+  await user.click(screen.getByText('Correct a Value'));
+  expect(
+    screen.queryByTestId('networked-gm-rewind-preview-btn'),
+  ).not.toBeInTheDocument();
+  await user.selectOptions(screen.getByLabelText('Correction'), 'Heat or Ammo');
+  await user.selectOptions(screen.getByLabelText('Unit'), 'opponent-1');
+  await user.clear(screen.getByLabelText('Heat'));
+  await user.type(screen.getByLabelText('Heat'), '9');
+  await user.click(screen.getByRole('button', { name: 'Correct' }));
+  expect(toServerIntent(onSendGameIntent.mock.calls.flat()[0])).toEqual({
+    kind: 'GmCorrection',
+    correction: { family: 'heat', unitId: 'opponent-1', heat: 9 },
   });
-
-  it('hands the producer no more than the route takes', async () => {
-    const onPrivateReasonChange = jest.fn();
-    render(
-      <NetworkedHostGmControls
-        onPreview={jest.fn()}
-        onApprove={jest.fn()}
-        onPrivateReasonChange={onPrivateReasonChange}
-      />,
-    );
-    const user = userEvent.setup();
-
-    await user.click(screen.getByTestId('networked-gm-private-reason'));
-    await user.paste('r'.repeat(ROUTE_REASON_BOUND + 1));
-
-    const handed = onPrivateReasonChange.mock.calls.at(-1)?.[0] as string;
-    expect(handed).toHaveLength(ROUTE_REASON_BOUND);
-    expect(isRewindCommitBody({ ...VALID_BODY, reason: handed })).toBe(true);
-  });
+  // Anybody else who watches has no form.
+  rerender(surface(events, { spectator: true, playerId: 'pid_watcher' }));
+  expect(screen.queryByText('Correct a Value')).not.toBeInTheDocument();
 });

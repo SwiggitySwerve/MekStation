@@ -1,11 +1,12 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
-import type { IC3EquipmentMountState } from '@/utils/gameplay/c3Network';
 import type {
   ECMMode,
   ECMType,
   IActiveProbe,
 } from '@/utils/gameplay/electronicWarfare';
 
+import { classifyC3Equipment } from '@/utils/equipment/c3Equipment';
+import { normalizeEquipmentSignalKey } from '@/utils/equipment/equipmentNameKeys';
 import { hasSPA } from '@/utils/gameplay/spaModifiers';
 
 import type {
@@ -16,10 +17,7 @@ import type {
 
 import { equipmentSignalsFromFullUnit } from './UnitHydrationEquipment';
 import { hydratePilotAbilitiesFromFullUnit } from './UnitHydrationMovement';
-import {
-  normalizeCriticalSlotText,
-  normalizeEquipmentSignalKey,
-} from './UnitHydrationText';
+import { normalizeCriticalSlotText } from './UnitHydrationText';
 
 function normalizeECMMode(mode: string | undefined): ECMMode | undefined {
   if (mode === undefined) return undefined;
@@ -85,6 +83,9 @@ const ACTIVE_PROBE_TYPE_BY_EQUIPMENT_ID: Readonly<
   cllightactiveprobe: 'light-active-probe',
   isactiveprobelight: 'light-active-probe',
   lightactiveprobe: 'light-active-probe',
+  // Battle armor's; `mountRange` knows its shorter reach by name.
+  climprovedsensors: 'light-active-probe',
+  isimprovedsensors: 'light-active-probe',
   clwatchdogcews: 'watchdog-cews',
   clwatchdogecm: 'watchdog-cews',
   watchdogcews: 'watchdog-cews',
@@ -97,61 +98,6 @@ const ACTIVE_PROBE_TYPE_BY_EQUIPMENT_ID: Readonly<
   novacombinedelectronicwarfaresystemcews: 'nova-cews',
 };
 
-interface IC3EquipmentClassification {
-  readonly role: IC3EquipmentMountState['role'];
-  readonly boosted?: boolean;
-}
-
-const C3_EQUIPMENT_BY_ID: Readonly<Record<string, IC3EquipmentClassification>> =
-  {
-    c3master: { role: 'master' },
-    c3mastercomputer: { role: 'master' },
-    c3computermaster: { role: 'master' },
-    isc3computer: { role: 'master' },
-    isc3mastercomputer: { role: 'master' },
-    isc3masterunit: { role: 'master' },
-    c3boostedmaster: { role: 'master', boosted: true },
-    c3boostedsystemmaster: { role: 'master', boosted: true },
-    c3boostedsystemc3bsmaster: { role: 'master', boosted: true },
-    c3bsmaster: { role: 'master', boosted: true },
-    isc3masterboostedsystemunit: { role: 'master', boosted: true },
-    isc3mastercomputerboosted: { role: 'master', boosted: true },
-    c3slave: { role: 'slave' },
-    c3slaveunit: { role: 'slave' },
-    c3computerslave: { role: 'slave' },
-    isc3slave: { role: 'slave' },
-    isc3slaveunit: { role: 'slave' },
-    c3boostedslave: { role: 'slave', boosted: true },
-    c3boostedsystemslave: { role: 'slave', boosted: true },
-    c3boostedsystemc3bsslave: { role: 'slave', boosted: true },
-    c3bsslave: { role: 'slave', boosted: true },
-    isc3boostedsystemslaveunit: { role: 'slave', boosted: true },
-    c3i: { role: 'c3i' },
-    c3iunit: { role: 'c3i' },
-    c3icomputer: { role: 'c3i' },
-    isc3iunit: { role: 'c3i' },
-    isc3icomputer: { role: 'c3i' },
-    isimprovedc3cpu: { role: 'c3i' },
-    improvedc3: { role: 'c3i' },
-    improvedc3computer: { role: 'c3i' },
-    improvedc3computerc3i: { role: 'c3i' },
-    clncews: { role: 'nova' },
-    clnovacews: { role: 'nova' },
-    novacews: { role: 'nova' },
-    novacombinedelectronicwarfaresystemcews: { role: 'nova' },
-  };
-
-function isBattleArmorC3Equipment(id: string): boolean {
-  const normalized = normalizeEquipmentSignalKey(id);
-  return (
-    normalized === 'bc3' ||
-    normalized === 'bc3i' ||
-    normalized === 'isbc3i' ||
-    normalized.includes('battlearmorc3') ||
-    normalized.includes('battlearmorimprovedc3')
-  );
-}
-
 function isBattleMechC3EquipmentHost(fullUnit: IFullUnit): boolean {
   const unitType = (fullUnit as { unitType?: unknown }).unitType;
   if (typeof unitType !== 'string') return true;
@@ -162,41 +108,6 @@ function isBattleMechC3EquipmentHost(fullUnit: IFullUnit): boolean {
     normalized === 'omnimech' ||
     normalized === 'industrialmech'
   );
-}
-
-function classifyC3Equipment(id: string): IC3EquipmentClassification | null {
-  if (isBattleArmorC3Equipment(id)) return null;
-
-  const normalized = normalizeEquipmentSignalKey(id);
-  const mapped = C3_EQUIPMENT_BY_ID[normalized];
-  if (mapped) return mapped;
-
-  if (normalized.includes('c3i') || normalized.includes('improvedc3')) {
-    return { role: 'c3i' };
-  }
-  if (normalized.includes('nova') || normalized.includes('ncews')) {
-    return { role: 'nova' };
-  }
-  if (normalized.includes('boosted') && normalized.includes('master')) {
-    return { role: 'master', boosted: true };
-  }
-  if (normalized.includes('boosted') && normalized.includes('slave')) {
-    return { role: 'slave', boosted: true };
-  }
-  if (
-    normalized.includes('c3master') ||
-    (normalized.includes('c3computer') && normalized.includes('master'))
-  ) {
-    return { role: 'master' };
-  }
-  if (
-    normalized.includes('c3slave') ||
-    (normalized.includes('c3computer') && normalized.includes('slave'))
-  ) {
-    return { role: 'slave' };
-  }
-
-  return null;
 }
 
 function classifyECMSuiteEquipment(id: string): ECMType | null {

@@ -1,6 +1,5 @@
 /**
- * Affected-artifact impact derivation (add-authoritative-history-branches
- * task 2.3; design D2).
+ * Affected-artifact impact derivation.
  *
  * The manifest tables (migration 25) record WHAT an activation would
  * invalidate, and the verification seam proves the candidate replays. This
@@ -53,6 +52,7 @@ import type {
   IProjectableBranchEvent,
 } from '@/lib/events/journal/EventHistoryCandidateVerification';
 
+import { checkpointStreamKey } from '@/lib/events/checkpoints/BranchCheckpointCache';
 import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
 import {
   materializeBranchPath,
@@ -201,7 +201,7 @@ export function readStaleCheckpoints(
        FROM replay_checkpoints
        WHERE stream_id = ? AND revision > ?`,
     )
-    .all(stream.streamId, baseRevision) as Array<{
+    .all(checkpointStreamKey(stream), baseRevision) as Array<{
     readonly artifactId: string;
     readonly sourceRevision: number;
   }>;

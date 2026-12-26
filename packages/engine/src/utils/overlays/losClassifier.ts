@@ -43,6 +43,7 @@ export interface LOSClassifierOptions {
 const PARTIAL_COVER_TERRAINS: readonly TerrainType[] = [
   TerrainType.LightWoods,
   TerrainType.HeavyWoods,
+  TerrainType.Jungle,
   TerrainType.Smoke,
 ];
 
@@ -198,34 +199,5 @@ export function classifyLOS(
     blockerAnnotations: [],
     lineEnd: engineResult.lineTarget ?? to,
     engineResult,
-  };
-}
-
-export function createLOSClassifier(
-  grid: IHexGrid,
-  options: LOSClassifierOptions = {},
-): (from: IHexCoordinate, to: IHexCoordinate) => LOSClassification {
-  const cache = new Map<string, LOSClassification>();
-
-  const resolvedLosOptions = resolveLOSCalculationOptions(options);
-  const diagramKey =
-    resolvedLosOptions.tacOpsLosDiagram === undefined
-      ? 'default'
-      : String(resolvedLosOptions.tacOpsLosDiagram);
-
-  return (from: IHexCoordinate, to: IHexCoordinate): LOSClassification => {
-    const key = [
-      coordToKey(from),
-      coordToKey(to),
-      options.fromElevation ?? 'auto',
-      options.toElevation ?? 'auto',
-      diagramKey,
-    ].join('|');
-    const cached = cache.get(key);
-    if (cached) return cached;
-
-    const classification = classifyLOS(from, to, grid, options);
-    cache.set(key, classification);
-    return classification;
   };
 }

@@ -1,3 +1,7 @@
+import { z } from 'zod';
+
+import type { IEncounterWithRawForceIds } from '@/services/encounter/EncounterRepository.types';
+
 import { recalculateEncounterLifecycleStatus } from '@/services/encounter/EncounterLifecycle';
 import {
   type IEncounter,
@@ -13,11 +17,18 @@ import {
   TerrainPreset,
   SCENARIO_TEMPLATES,
 } from '@/types/encounter';
+import { mapNumberSchema } from '@/types/gameplay/BattleLimits';
+import {
+  arrivalTurnsSchema,
+  startAboardSchema,
+} from '@/utils/gameplay/arrivalTurn';
+import { importedBoardError } from '@/utils/gameplay/importedBoard';
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
+import { logger } from '@/utils/logger';
 
 import { getSQLiteService } from '../persistence/SQLiteService';
 
-interface EncounterRow {
+export interface EncounterRow {
   id: string;
   name: string;
   description: string | null;
@@ -34,6 +45,16 @@ interface EncounterRow {
   updated_at: string;
 }
 
+/** A stored board that fails the check is not used; the preset is. */
+function readMapConfig(row: EncounterRow): IMapConfiguration {
+  const stored = JSON.parse(row.map_config_json) as IMapConfiguration;
+  if (!stored.board) return stored;
+  const error = importedBoardError(stored.board);
+  if (!error) return stored;
+  logger.warn(`Encounter ${row.id}: ${error}`);
+  return { ...stored, board: undefined };
+}
+
 export function rowToEncounter(row: EncounterRow): IEncounter {
   const playerForce = row.player_force_json
     ? (JSON.parse(row.player_force_json) as IForceReference)
@@ -44,7 +65,7 @@ export function rowToEncounter(row: EncounterRow): IEncounter {
   const opForConfig = row.opfor_config_json
     ? (JSON.parse(row.opfor_config_json) as IOpForConfig)
     : undefined;
-  const mapConfig = JSON.parse(row.map_config_json) as IMapConfiguration;
+  const mapConfig = readMapConfig(row);
   const storedConditions = JSON.parse(
     row.victory_conditions_json,
   ) as IVictoryCondition[];
@@ -77,28 +98,13 @@ export function rowToEncounter(row: EncounterRow): IEncounter {
 }
 
 /**
- * Encounter paired with raw stored force ids.
- *
- * Defined inline (rather than imported from EncounterRepository.ts) to avoid
- * a helpers→repository circular import while still keeping the row-shaped
- * extractor co-located with `rowToEncounter`.
- */
-export interface IEncounterWithRawForceIdsHelper {
-  readonly encounter: IEncounter;
-  readonly rawForceIds: {
-    readonly playerForceId: string | null;
-    readonly opponentForceId: string | null;
-  };
-}
-
-/**
  * Pull the raw `forceId` strings out of the JSON columns BEFORE hydration.
  * Returns null when the column is null OR the JSON does not contain a
  * `forceId` key (defensive — a malformed row should not crash the read).
  */
 export function extractRawForceIds(
   row: EncounterRow,
-): IEncounterWithRawForceIdsHelper {
+): IEncounterWithRawForceIds {
   const encounter = rowToEncounter(row);
   const playerForceId = readForceIdFromJson(row.player_force_json);
   const opponentForceId = readForceIdFromJson(row.opponent_force_json);
@@ -148,20 +154,33 @@ export function buildEncounterUpdateParts(
   }
   if (input.mapConfig !== undefined) {
     updates.push('map_config_json = ?');
-    const { minefields, ...mapConfig } = {
+    const { minefields, board, arrivals, onGround, aboard, ...mapConfig } = {
       ...existing.mapConfig,
       ...input.mapConfig,
     };
     // None is stored as no key at all, like every encounter before mines.
     params.push(
-      JSON.stringify(
-        minefields
-          ? {
-              ...mapConfig,
-              minefields: minefieldSettingSchema.parse(minefields),
-            }
-          : mapConfig,
-      ),
+      JSON.stringify({
+        ...mapConfig,
+        mapNumber: mapNumberSchema.optional().parse(mapConfig.mapNumber),
+        ...(minefields && {
+          minefields: minefieldSettingSchema.parse(minefields),
+        }),
+        ...(arrivals &&
+          Object.keys(arrivals).length > 0 && {
+            arrivals: arrivalTurnsSchema.parse(arrivals),
+          }),
+        ...(onGround &&
+          onGround.length > 0 && {
+            onGround: z.array(z.string()).parse(onGround),
+          }),
+        ...(aboard &&
+          Object.keys(aboard).length > 0 && {
+            aboard: startAboardSchema.parse(aboard),
+          }),
+        // A board is cut to its own radius, so no other radius can apply.
+        ...(board && { board, radius: board.radius }),
+      }),
     );
   }
   if (input.victoryConditions !== undefined) {
@@ -286,18 +305,4 @@ export function insertEncounterRow(
     now,
     now,
   );
-}
-
-export function recalculateEncounterStatus(
-  id: string,
-  getEncounterById: (id: string) => IEncounter | null,
-  updateStatus: (id: string, status: EncounterStatus) => void,
-): void {
-  const encounter = getEncounterById(id);
-  if (!encounter) return;
-  const newStatus = recalculateEncounterLifecycleStatus(encounter);
-
-  if (newStatus !== encounter.status) {
-    updateStatus(id, newStatus);
-  }
 }

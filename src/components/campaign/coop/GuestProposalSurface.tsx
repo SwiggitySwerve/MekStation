@@ -1,79 +1,66 @@
 /**
- * GuestProposalSurface — the guest-facing campaign-action surface (CO2).
+ * GuestProposalSurface — the guest-facing campaign-action surface.
  *
  * A guest in a shared co-op campaign does NOT mutate campaign state — a
- * guest campaign action is an `IGuestProposal` the GM arbitrates
- * (design D4). This surface presents the guest's campaign controls
- * (hire pilot / accept contract / spend) as PROPOSAL controls:
+ * guest campaign action is an `IGuestProposal` the GM arbitrates.
+ * This surface presents what the guest can ask for on a page
+ * as PROPOSAL controls:
  *
  *   - submitting a control raises a proposal and shows a PENDING
  *     indicator on that action; a duplicate submit of the same action
- *     is disabled while it is unresolved (spec "Guest Proposal Feedback
- *     Surface");
+ *     is disabled while it is unresolved;
  *   - on resolution the surface shows whether the proposal committed a
  *     campaign event, was vetoed by the GM, or failed mechanical
  *     validation — a GM veto reads visually distinct from an impossible
- *     action (spec scenario "Veto is distinct from a mechanical
- *     rejection").
+ *     action.
  *
  * The surface is presentational — the proposal lifecycle is owned by
- * the `useGuestProposals` hook the caller supplies. It introduces no
- * transport (design D7).
+ * the `useGuestProposals` hook the caller supplies. It has no transport
+ * of its own.
  */
 
 import React from 'react';
 
 import type { ICampaignLifecyclePosture } from '@/lib/campaign/lifecycle/campaignLifecycleState';
 import type { ICampaignIntent } from '@/types/campaign/CampaignSync';
-import type { ICommandAuthorityProjection } from '@/types/command-screen';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignRow } from '@/components/campaign/CampaignRow';
-import { Badge, Button, Notice } from '@/components/ui';
-import { COMMAND_PATH_LABELS } from '@/lib/command-screen/commandAuthorityProjection';
+import { Badge, Button } from '@/components/ui';
 
 import type { IGuestProposalsApi } from './useGuestProposals';
 
 import { CampaignSyncStateBanner } from './CampaignSyncStateBanner';
+import { LifecycleRecoveryNotice } from './LifecycleRecoveryNotice';
 
 // =============================================================================
 // Props
 // =============================================================================
 
 /** One campaign action the guest can propose. */
-export type IGuestActionDescriptor =
-  | {
-      /** The intent kind this action raises. */
-      readonly kind: ICampaignIntent['kind'];
-      /** Button label, e.g. "Hire Pilot". */
-      readonly label: string;
-      /** Builds the concrete intent when the action is clicked. */
-      readonly buildIntent: () => ICampaignIntent;
-    }
-  | {
-      readonly kind: ICampaignIntent['kind'];
-      readonly label: string;
-      /**
-       * Why this action cannot be proposed at all (K14b: a guest names no
-       * real market offer). Shown beside the disabled control; there is no
-       * intent to build.
-       */
-      readonly disabledReason: string;
-    };
+export interface IGuestActionDescriptor {
+  /** The intent kind this action raises. */
+  readonly kind: ICampaignIntent['kind'];
+  /** Button label, e.g. "Propose: Spend 50,000 C-bills". */
+  readonly label: string;
+  /** Builds the concrete intent when the action is clicked. */
+  readonly buildIntent: () => ICampaignIntent;
+}
 
 export interface GuestProposalSurfaceProps {
   /** The guest-proposal lifecycle API (from `useGuestProposals`). */
   readonly api: IGuestProposalsApi;
   /** The campaign actions the guest may propose. */
   readonly actions: readonly IGuestActionDescriptor[];
-  readonly authorityProjection?: ICommandAuthorityProjection;
+  /** Why a proposal of this page is not offered now. */
+  readonly note?: string;
   /**
-   * Synchronization posture of the guest's replica (task 5.6). Controls
+   * Synchronization posture of the guest's replica. Controls
    * are offered ONLY when it says commands are enabled: proposing from a
    * view that is mid-backfill, reconnecting, or refused means proposing
    * blind against state that has already moved. Omitted on surfaces with
-   * no replica behind them, which keeps the pre-5.6 behaviour for them
-   * rather than silently disabling controls that were always safe.
+   * no replica behind them, where only a pending proposal disables a
+   * control.
    */
   readonly syncPosture?: ICampaignLifecyclePosture;
   /**
@@ -83,8 +70,6 @@ export interface GuestProposalSurfaceProps {
    * and re-refuses if the condition holds.
    */
   readonly onClearLifecycleRefusal?: () => void;
-  /** Optional class override for the surface container. */
-  readonly className?: string;
 }
 
 // =============================================================================
@@ -94,7 +79,7 @@ export interface GuestProposalSurfaceProps {
 /**
  * Badge colour per resolution status. A vetoed proposal is amber (a GM
  * decision); a mechanically-rejected proposal is red (an impossible action) —
- * the two are deliberately visually distinct (spec).
+ * the two are deliberately visually distinct.
  */
 const STATUS_VARIANTS: Partial<
   Record<string, 'sky' | 'emerald' | 'amber' | 'red'>
@@ -128,16 +113,18 @@ const GUEST_BLOCKED_REASON_ID = 'guest-command-blocked-reason';
 
 /**
  * The guest's campaign-action surface — proposal controls plus a live
- * proposal feed.
+ * proposal feed. On a page with nothing to propose and nothing proposed, only
+ * whether the guest is in step with the host.
  */
 export function GuestProposalSurface({
   api,
   actions,
-  authorityProjection,
+  note,
   syncPosture,
   onClearLifecycleRefusal = () => {},
-  className = '',
 }: GuestProposalSurfaceProps): React.ReactElement {
+  // A removed guest can propose nothing, now or later.
+  const accessEnded = syncPosture?.state === 'access-ended';
   // The newest RESOLVED proposal, which is what the announcement speaks.
   // Newest rather than first: `useGuestProposals` appends, so the last
   // resolved entry is the decision that just arrived - announcing the
@@ -146,12 +133,29 @@ export function GuestProposalSurface({
     .reverse()
     .find((entry) => entry.status !== 'pending');
 
+  if (actions.length === 0 && api.proposals.length === 0) {
+    return (
+      <div data-testid="guest-proposal-surface">
+        {syncPosture && <CampaignSyncStateBanner posture={syncPosture} />}
+        {syncPosture?.recovery && (
+          <LifecycleRecoveryNotice
+            recovery={syncPosture.recovery}
+            side="guest"
+            onClear={onClearLifecycleRefusal}
+          />
+        )}
+        {note && !accessEnded && (
+          <p className="text-text-theme-secondary mt-2 text-sm">{note}</p>
+        )}
+      </div>
+    );
+  }
+
   return (
     <CampaignPanel
-      title="Campaign Actions (Guest)"
+      title="Your Proposals"
       level={3}
       data-testid="guest-proposal-surface"
-      className={className}
     >
       {/* Always rendered when a replica is behind this surface, including
           while everything is fine: a banner that only appears on trouble
@@ -161,7 +165,7 @@ export function GuestProposalSurface({
       {/*
         WHY the controls are withheld, as a real element with a real id
         so `aria-describedby` on each disabled control has something to
-        point at.
+        point at. Read out only: the banner above shows the same words.
         Rendered whenever the controls are withheld - not only on a
         refusal - because the anti-dead-button rule has nothing to do with
         WHICH gate closed. A control disabled by a mid-backfill replica
@@ -173,89 +177,24 @@ export function GuestProposalSurface({
         <p
           id={GUEST_BLOCKED_REASON_ID}
           data-testid="guest-command-blocked-reason"
-          className="mb-2 text-xs text-amber-300"
+          className="sr-only"
         >
           {syncPosture.message}
         </p>
       )}
 
-      {/* The recovery the refusal names, in the same vocabulary the host
-          reads. Nothing here commits anything - it clears a local hint so
-          the server answers again - which is what makes it safe to offer
-          to an actor whose last command was refused. */}
       {syncPosture?.recovery && (
-        <Notice
-          tone="info"
-          className="mb-3"
-          action={
-            syncPosture.recovery.actionable && (
-              <Button
-                variant="primary"
-                data-testid="guest-lifecycle-recovery"
-                data-recovery-code={syncPosture.recovery.code}
-                onClick={onClearLifecycleRefusal}
-              >
-                {syncPosture.recovery.label}
-              </Button>
-            )
-          }
-        >
-          <p data-testid="guest-lifecycle-recovery-description">
-            {syncPosture.recovery.description}
-          </p>
-          {/* The server's instruction, verbatim, as information rather
-              than as the control's promise - see the GM surface's note
-              and finding #93. */}
-          {syncPosture.recovery.serverAction && (
-            <p
-              data-testid="guest-lifecycle-recovery-server-action"
-              data-server-action={syncPosture.recovery.serverAction}
-              className="text-text-theme-secondary mt-1"
-            >
-              Server instruction: {syncPosture.recovery.serverAction}
-            </p>
-          )}
-          {/* A rebuild has nothing to press - see the GM surface's note.
-              The recovery is stated either way; only the affordance
-              differs. */}
-          {!syncPosture.recovery.actionable && (
-            <p
-              data-testid="guest-lifecycle-recovery-wait"
-              data-recovery-code={syncPosture.recovery.code}
-              className="mt-2 font-medium"
-            >
-              {syncPosture.recovery.label}
-            </p>
-          )}
-        </Notice>
+        <LifecycleRecoveryNotice
+          recovery={syncPosture.recovery}
+          side="guest"
+          onClear={onClearLifecycleRefusal}
+        />
       )}
 
-      {authorityProjection && (
-        <div
-          data-testid="guest-command-authority-projection"
-          className="mb-3 flex flex-wrap gap-2 text-xs"
-        >
-          <p
-            data-testid="guest-command-authority-summary"
-            className="w-full text-sky-300"
-          >
-            {authorityProjection.summary}
-          </p>
-          <p
-            data-testid="guest-command-authority-path"
-            className="text-text-theme-secondary w-full"
-          >
-            {COMMAND_PATH_LABELS[authorityProjection.commandPath]}
-          </p>
-          {authorityProjection.publicResultOnly && (
-            <Badge
-              data-testid="guest-command-authority-public-only"
-              variant="emerald"
-            >
-              Public results
-            </Badge>
-          )}
-        </div>
+      {!accessEnded && (
+        <p className="text-text-theme-secondary mb-3 text-sm">
+          {note ?? 'The host decides on each one.'}
+        </p>
       )}
 
       {/* Action controls — each raises a proposal, not a direct commit. */}
@@ -271,31 +210,9 @@ export function GuestProposalSurface({
           // and a server refusal - `toCampaignLifecyclePosture` folds a
           // standing refusal into `commandsEnabled` - so this one read
           // withholds the control for a rebuild and a stale branch as
-          // well as for a backfill. The `data-sync-blocked` locator keeps
-          // its shipped name for the readers already walking it.
+          // well as for a backfill.
           const blockedByPosture =
             syncPosture !== undefined && !syncPosture.commandsEnabled;
-          if ('disabledReason' in action) {
-            const reasonId = `guest-action-${action.kind}-reason`;
-            return (
-              <span key={action.kind} className="flex flex-col gap-1">
-                <Button
-                  data-testid={`guest-action-${action.kind}`}
-                  disabled
-                  aria-describedby={reasonId}
-                >
-                  {action.label}
-                </Button>
-                <span
-                  id={reasonId}
-                  data-testid={reasonId}
-                  className="text-text-theme-muted max-w-xs text-xs"
-                >
-                  {action.disabledReason}
-                </span>
-              </span>
-            );
-          }
           const unavailable = pending || blockedByPosture;
           return (
             <Button
@@ -329,7 +246,7 @@ export function GuestProposalSurface({
       </div>
 
       {/*
-        The decision announcement (umbrella 19.3). Separate from the feed
+        The decision announcement. Separate from the feed
         below rather than a live region wrapped around it: the feed holds
         pending rows too, so a region around the whole list would re-read
         the entire queue on every change, which is how live regions turn
@@ -364,7 +281,9 @@ export function GuestProposalSurface({
                   size="sm"
                 >
                   {tracked.status === 'pending'
-                    ? 'Awaiting GM decision…'
+                    ? syncPosture?.state === 'paused'
+                      ? 'Waits for the GM'
+                      : 'Awaiting GM decision…'
                     : tracked.outcomeLabel}
                 </Badge>
               }

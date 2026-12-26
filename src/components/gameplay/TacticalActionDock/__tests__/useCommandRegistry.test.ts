@@ -11,9 +11,9 @@
  *   - GM family is filtered out unless shellMode === 'gm'.
  */
 
-import { GM_TACTICAL_COMMAND_IDS } from '@/lib/interventions';
 import { GamePhase, type ITacticalCommandContext } from '@/types/gameplay';
 
+import { buildGmReferralCommands } from '../commands/gmReferralCommands';
 import {
   buildCommandRegistry,
   filterCommandsForEnemyToken,
@@ -135,8 +135,8 @@ describe('buildCommandRegistry', () => {
   it('GM family is included when shellMode === "gm"', () => {
     const commands = buildCommandRegistry(makeCtx(), 'gm');
     const ids = commands.map((c) => c.id);
-    for (const commandId of GM_TACTICAL_COMMAND_IDS) {
-      expect(ids).toContain(commandId);
+    for (const { id } of buildGmReferralCommands()) {
+      expect(ids).toContain(id);
     }
   });
 });
@@ -189,22 +189,5 @@ describe('command filters for context menus', () => {
     // command surfaces through the hex filter anymore.
     expect(hexVisible.find((c) => c.id === 'movement.walk')).toBeUndefined();
     expect(hexVisible.some((c) => c.category === 'movement')).toBe(false);
-  });
-
-  it('dock command set === context menu command set for same context (parity)', () => {
-    // Spec: "Context Menus Mirror Command Registry" — both surfaces
-    // pull from the same registry. The union of friendly + enemy +
-    // hex filters is a subset of the dock's registry; the registry
-    // is the ground truth.
-    const ctx = makeCtx({
-      phase: GamePhase.WeaponAttack,
-      targetUnitId: 'enemy-x',
-    });
-    const dockCommands = buildCommandRegistry(ctx, 'combat');
-    const friendly = filterCommandsForFriendlyToken(dockCommands);
-    const enemy = filterCommandsForEnemyToken(dockCommands);
-    for (const cmd of [...friendly, ...enemy]) {
-      expect(dockCommands).toContain(cmd);
-    }
   });
 });

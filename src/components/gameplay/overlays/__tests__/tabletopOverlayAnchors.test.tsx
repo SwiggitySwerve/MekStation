@@ -101,14 +101,11 @@ const B: IHexCoordinate = { q: 2, r: 1 };
 describe('WaypointLayer tabletop anchoring', () => {
   const legs = [leg(A, { q: 1, r: 0 }), leg({ q: 1, r: 0 }, B, 1)];
 
-  it('draws legs, markers and chips on lifted centres with upright text', () => {
-    const { container, getByTestId, getByText } = renderSvg(
+  it('draws markers and chips on lifted centres with upright text', () => {
+    const { getByTestId, getByText } = renderSvg(
       <WaypointLayer legs={legs} zoom={1} onPopLastWaypoint={() => {}} />,
       true,
     );
-    const line = container.querySelectorAll('line')[1];
-    expect(num(line, 'x1')).toBe(lifted({ q: 1, r: 0 }).x);
-    expect(num(line, 'y2')).toBe(lifted(B).y);
     const marker = getByTestId('waypoint-marker-2-1').querySelector('circle');
     expect(num(marker, 'cx')).toBe(lifted(B).x);
     expect(num(marker, 'cy')).toBe(lifted(B).y);

@@ -71,10 +71,6 @@ function missingReceiptColumns(db: Database.Database) {
   });
 }
 
-export function needsCommandReceiptMigration(db: Database.Database): boolean {
-  return missingReceiptColumns(db).length > 0;
-}
-
 /** Upgrade each missing nullable column independently on live and archived receipts. */
 export function migrateCommandReceiptIdentity(db: Database.Database): void {
   for (const { table, name } of missingReceiptColumns(db)) {
@@ -140,6 +136,18 @@ export function readLastCommandReceipt(
     )
     .get(matchId) as ICommandReceiptRow | undefined;
   return row ? receiptFrom(row) : null;
+}
+
+export function readCommandActors(
+  db: Database.Database,
+  matchId: string,
+): string[] {
+  const rows = db
+    .prepare(
+      'SELECT DISTINCT actor_id FROM mp_command_receipts WHERE match_id = ? AND command_id <> ?',
+    )
+    .all(matchId, `create:${matchId}`) as { actor_id: string }[];
+  return rows.map((row) => row.actor_id);
 }
 
 export function readCommandReceipts(

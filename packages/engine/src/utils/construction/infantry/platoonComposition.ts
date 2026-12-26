@@ -1,8 +1,8 @@
 /**
  * Platoon Composition Utilities
  *
- * Derives default compositions, movement points, and effective trooper
- * counts from motive type per TechManual tables.
+ * Derives default compositions and movement points from motive type per
+ * TechManual tables.
  */
 
 import type { IInfantry } from '@/types/unit/PersonnelInterfaces';
@@ -12,9 +12,6 @@ import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
   InfantryMotive,
   type IPlatoonComposition,
-  type IInfantryMP,
-  type IInfantryMotiveProfile,
-  INFANTRY_MOTIVE_PROFILES,
   MOTIVE_MP,
 } from '@/types/unit/InfantryInterfaces';
 
@@ -25,34 +22,13 @@ import {
   parseInfantryMount,
 } from './infantryMounts';
 import { getInfantryBVWeapon } from './infantryWeaponResolver';
-
-// ============================================================================
-// Composition helpers
-// ============================================================================
+import { SPEC_TAG_TROOPS } from './libraryMappingHelpers';
 
 /**
  * Calculate total trooper count from a composition.
  */
 export function totalTroopers(composition: IPlatoonComposition): number {
   return composition.squads * composition.troopersPerSquad;
-}
-
-/**
- * Return movement points derived from motive type.
- * The store may store these as editable overrides; this is the canonical
- * source of truth before any override.
- */
-function getMotiveMP(motive: InfantryMotive): IInfantryMP {
-  return MOTIVE_MP[motive];
-}
-
-/**
- * Return the full construction profile for a motive.
- */
-export function getMotiveProfile(
-  motive: InfantryMotive,
-): IInfantryMotiveProfile {
-  return INFANTRY_MOTIVE_PROFILES[motive];
 }
 
 /**
@@ -79,24 +55,6 @@ export function squadMotionTypeForMotive(
   }
 }
 
-// ============================================================================
-// Effective trooper helpers
-// ============================================================================
-
-/**
- * Calculate how many troopers are available to fire personal weapons,
- * accounting for field gun crew.
- *
- * @param platoonStrength - total troopers in the platoon
- * @param fieldGunCrew - troopers assigned to field gun operation (0 if none)
- */
-export function effectiveFiringTroopers(
-  platoonStrength: number,
-  fieldGunCrew: number,
-): number {
-  return Math.max(0, platoonStrength - fieldGunCrew);
-}
-
 /**
  * Default secondary count per squad when an editor item is selected.
  * Preserve explicit imported counts. MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587,
@@ -112,10 +70,6 @@ export function secondaryWeaponCount(
   if (ratio <= 0) return 0;
   return Math.floor(troopersPerSquad / ratio);
 }
-
-// ============================================================================
-// Motive compatibility
-// ============================================================================
 
 /**
  * Motives that allow field guns (Foot and Motorized).
@@ -137,6 +91,27 @@ export const HEAVY_WEAPON_MOTIVES = new Set<InfantryMotive>([
   InfantryMotive.MECHANIZED_HOVER,
   InfantryMotive.MECHANIZED_VTOL,
 ]);
+
+/**
+ * Do the squads' support weapons cost the platoon 1 MP? More than one a squad
+ * does, unless a TSM implant or dermal armor carries them or the platoon is
+ * TAG troops (MegaMek 48fcb2f64, ConvInfantry.java:1134-1142,1531,1749-1757).
+ */
+export function isSlowedBySupportWeapons(platoon: {
+  readonly supportWeapon: boolean;
+  readonly perSquad: number;
+  readonly augmentations: readonly unknown[];
+  readonly specializations: number;
+}): boolean {
+  const { supportWeapon, perSquad, augmentations, specializations } = platoon;
+  return (
+    supportWeapon &&
+    perSquad > 1 &&
+    !augmentations.includes('tsm_implant') &&
+    !augmentations.includes('dermal_armor') &&
+    !(specializations & SPEC_TAG_TROOPS)
+  );
+}
 
 // Pinned MegaMek 48fcb2f64: ConvInfantry.java:1125-1160, 1739-1765,
 // 1980-2017, 2093-2103, 2808-2818. Source defaults differ from editor overrides.
@@ -163,10 +138,13 @@ export function resolveInfantryOffenseSource(
   const specializations = Number(
     tags.specialization ??
       (implicitScuba ? 4096 : 0) |
-        (secondary?.toLowerCase() === 'infantrytag' ? 1024 : 0),
+        (secondary?.toLowerCase() === 'infantrytag' ? SPEC_TAG_TROOPS : 0),
   );
   const count = secondary ? Number(tags.secondn ?? 0) : 0;
-  const support = secondary ? getInfantryBVWeapon(secondary).support : false;
+  // Refuses a weapon that names nothing.
+  const supportWeapon = secondary
+    ? getInfantryBVWeapon(secondary).support
+    : false;
   const mot: Record<string, InfantryMotive> = {
     motorized: InfantryMotive.MOTORIZED,
     inf_motorized: InfantryMotive.MOTORIZED,
@@ -174,10 +152,10 @@ export function resolveInfantryOffenseSource(
     wheeled: InfantryMotive.MECHANIZED_WHEELED,
     hover: InfantryMotive.MECHANIZED_HOVER,
   };
-  let walk = getMotiveMP(mot[mode] ?? InfantryMotive.FOOT).groundMP;
+  let walk = MOTIVE_MP[mot[mode] ?? InfantryMotive.FOOT].groundMP;
   let jump = 0;
   if (mode === 'jump' || mode === 'inf_jump')
-    jump = getMotiveMP(InfantryMotive.JUMP).jumpMP;
+    jump = MOTIVE_MP[InfantryMotive.JUMP].jumpMP;
   if (mode === 'microcopter' || mode === 'micro-copter' || mode === 'vtol')
     jump = 5;
   if (mode === 'microlite') jump = 6;
@@ -194,12 +172,12 @@ export function resolveInfantryOffenseSource(
     [walk, jump, umu] = getInfantryMountMovementTuple(mount);
   } else {
     if (encumbering) walk = Math.max(walk - 1, 1);
-    const burden =
-      count > 1 &&
-      support &&
-      !augmentations.includes('tsm_implant') &&
-      !augmentations.includes('dermal_armor') &&
-      !(specializations & 1024);
+    const burden = isSlowedBySupportWeapons({
+      supportWeapon,
+      perSquad: count,
+      augmentations,
+      specializations,
+    });
     if (burden && mode !== 'tracked' && mode !== 'jump' && mode !== 'inf_jump')
       walk = Math.max(walk - 1, 0);
     if (burden && mode !== 'submarine') jump = Math.max(jump - 1, 0);

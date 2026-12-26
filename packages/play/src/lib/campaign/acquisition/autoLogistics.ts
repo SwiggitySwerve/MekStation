@@ -14,7 +14,6 @@ import type {
 } from '@/types/campaign/UnitCombatState';
 
 import { SUIT_ARMOR } from '@/lib/unit-cost/smallUnitParts';
-import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { getAllUnits } from '@/types/campaign/Campaign';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { campaignOptionSections } from '@/types/campaign/options/workingOptions';
@@ -33,19 +32,23 @@ import {
 } from '../dayPipeline';
 import { WHOLE_SYSTEMS } from '../maintenance/maintenanceParts';
 import { partIdFor } from '../partIdentity';
-import { armorPartOf } from '../repair/locationParts';
+import { armorPartOf, componentPartOf } from '../repair/locationParts';
+import { orderRating, type IOrderRating } from '../repair/orderedKind';
 import { orderPriceRefusal, payForOrder } from '../repair/orderPayment';
 import { displayPartNames } from '../repair/partDisplayName';
 import { partsNeeded, type IPartNeed } from '../repair/partsNeeded';
 import {
   supplyKindOf,
   supplyPrice,
+  forUnitOf,
   unitPartOrder,
 } from '../repair/supplyPrice';
 import { partOrderRefusal } from './orderableParts';
+import { asOrdered } from './searchPlaces';
 import {
   addRequest,
   createAcquisitionRequest,
+  DEFAULT_PART_AVAILABILITY,
   normalizeShoppingList,
 } from './shoppingList';
 
@@ -121,9 +124,10 @@ function carriedParts(limits: IUnitMaxState): readonly ICarried[] {
         {
           kind: MOUNTED_KINDS[componentType],
           // The name a repair ticket asks for (`repairQueueBuilder.ts`).
-          partName:
-            (componentType === 'engine' && limits.newPrice?.enginePart) ||
-            componentName,
+          partName: componentPartOf(
+            { componentType, name: componentName },
+            limits.newPrice,
+          ),
           count: 1,
         },
       ];
@@ -233,20 +237,28 @@ function orderPrice(
   campaign: ICampaign,
   { partId, quantity }: IPartNeed,
   carriers: readonly string[],
-): { readonly price: number; readonly refusal?: string } {
+  year: number,
+): {
+  readonly price: number;
+  readonly refusal?: string;
+  readonly unitTonnage?: number;
+  readonly rating: IOrderRating;
+} {
   const price = () => companyPartPrice(campaign, partId, quantity);
+  const rated = orderRating(campaign, partId, year);
   const { refusal } = unitPartOrder(campaign, partId);
-  if (!refusal) return { price: price() };
-  const { unit, listed } = unitPartOrder(
-    {
-      ...campaign,
-      repairQueue: carriers.map((unitId) => asRepairOf(partId, unitId)),
-    },
-    partId,
-  );
-  if (listed === undefined) return { price: price(), refusal };
+  if (!refusal)
+    return { price: price(), rating: rated, ...forUnitOf(campaign, partId) };
+  const asRepairs = {
+    ...campaign,
+    repairQueue: carriers.map((unitId) => asRepairOf(partId, unitId)),
+  };
+  const { unit, listed } = unitPartOrder(asRepairs, partId);
+  if (listed === undefined) return { price: price(), refusal, rating: rated };
   // No open repair needs it, so no employer pays a part of it.
   return {
+    ...forUnitOf(asRepairs, partId),
+    rating: orderRating(asRepairs, partId, year),
     price: supplyPrice(
       campaign.options,
       supplyKindOf(partId),
@@ -292,8 +304,13 @@ export const restockProcessor: IDayProcessor = {
           ? carriers
           : [],
       );
-      const priced = orderPrice({ ...campaign, shoppingList }, need, carriers);
-      const { price } = priced;
+      const priced = orderPrice(
+        { ...campaign, shoppingList },
+        need,
+        carriers,
+        date.getUTCFullYear(),
+      );
+      const { price, unitTonnage, rating } = priced;
       const refusal =
         partOrderRefusal({ ...campaign, currentDate: date }, need.partId) ??
         priced.refusal ??
@@ -317,16 +334,22 @@ export const restockProcessor: IDayProcessor = {
         },
       );
       shoppingList = addRequest(shoppingList, {
-        ...createAcquisitionRequest({
-          // Named one by one: a need from a stock level holds more than these.
-          partId: need.partId,
-          partName: need.partName,
-          quantity: need.quantity,
-          isConsumable: need.isConsumable,
-          // The rating the order form starts with; parts have no other owner.
-          availability: AvailabilityRating.D,
-          ...(price > 0 ? { price } : {}),
-        }),
+        ...asOrdered(
+          campaign,
+          createAcquisitionRequest({
+            // Named one by one: a need from a stock level holds more than these.
+            partId: need.partId,
+            partName: need.partName,
+            quantity: need.quantity,
+            isConsumable: need.isConsumable,
+            // An unknown part takes the rating the order form starts with.
+            availability: DEFAULT_PART_AVAILABILITY,
+            ...rating,
+            ...(price > 0 ? { price } : {}),
+            ...(unitTonnage !== undefined && { unitTonnage }),
+          }),
+          date,
+        ),
         id,
       });
       events.push({

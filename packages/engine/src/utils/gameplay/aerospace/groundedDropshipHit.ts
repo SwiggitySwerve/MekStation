@@ -13,7 +13,7 @@
  * - `SmallCraft.java:77-78,418-635` (2d6 location roll FIRST, spheroid 1d6 override SECOND,
  *   Small Craft Nose / LeftSide / RightSide / Aft chart)
  *
- * See `groundedDropshipHit.RULES.md` for full scope, boundaries, and local-SI/TAC notes.
+ * See `groundedDropshipHit.RULES.md` for full scope, boundaries, and local notes.
  */
 
 import type { Facing, IHexCoordinate } from '@/types/gameplay';
@@ -24,10 +24,6 @@ import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { type D6Roller, dicePair, roll2d6 } from '../diceTypes';
 import { facingToAngle, hexAngle, hexEquals } from '../hexMath';
 import { AerospaceAttackDirection } from './state';
-
-// ============================================================================
-// Types
-// ============================================================================
 
 /**
  * Board-evaluated divided-bearing preference (`LosEffects.dividedLeftBetter`,
@@ -75,11 +71,6 @@ export interface IGroundedDropshipHitResult {
   readonly direction: AerospaceAttackDirection;
   /** Struck DropShip armor arc (`Nose`, `LeftSide`, `RightSide`, or `Aft`). */
   readonly arc: AerospaceArc;
-  /**
-   * Local aerospace TAC flag (`roll.total === 2 || roll.total === 12`), matching
-   * `aerospace/damage.ts` local critical-hit handling.
-   */
-  readonly isTAC: boolean;
   /** Exact 2d6 location roll drawn first (`SmallCraft.java:425`). */
   readonly roll: {
     readonly dice: readonly [number, number];
@@ -92,9 +83,7 @@ export interface IGroundedDropshipHitResult {
   readonly spheroidDirectionRoll?: number;
 }
 
-// ============================================================================
 // Validation helpers (fail closed; never invent missing facts)
-// ============================================================================
 
 function assertValidCoord(coord: IHexCoordinate, label: string): void {
   if (
@@ -151,9 +140,7 @@ function drawValidatedD6(d6Roller: D6Roller, label: string): number {
   return value;
 }
 
-// ============================================================================
 // Shape helper
-// ============================================================================
 
 /**
  * Derive explicit DropShip hull shape (`isSpheroid`) from a known motion type.
@@ -168,9 +155,7 @@ export function resolveDropshipIsSpheroid(
   return undefined;
 }
 
-// ============================================================================
 // Incoming side (`ComputeSideTable.java:138`, `Entity.java:13419-13520`)
-// ============================================================================
 
 /**
  * Compute the incoming attack side against a grounded DropShip's center hex
@@ -230,9 +215,7 @@ export function resolveGroundedDropshipIncomingDirection(
   return AerospaceAttackDirection.FRONT;
 }
 
-// ============================================================================
 // Small Craft / DropShip 2d6 hit location chart (`SmallCraft.java:487-633`)
-// ============================================================================
 
 /** The totals two six-sided dice can show. */
 type SmallCraftRoll = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
@@ -330,9 +313,7 @@ export function resolveSmallCraftHitLocationArc(
   }
 }
 
-// ============================================================================
 // Primary grounded DropShip hit-location owner
-// ============================================================================
 
 /**
  * Resolve a grounded DropShip weapon hit (`HIT_NORMAL`) deterministically.
@@ -377,13 +358,11 @@ export function rollGroundedDropshipHit(
   }
 
   const arc = resolveSmallCraftHitLocationArc(direction, locationRoll.total);
-  const isTAC = locationRoll.total === 2 || locationRoll.total === 12;
 
   return {
     incomingDirection,
     direction,
     arc,
-    isTAC,
     roll: {
       dice,
       total: locationRoll.total,

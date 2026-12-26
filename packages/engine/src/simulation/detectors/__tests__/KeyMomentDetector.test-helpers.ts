@@ -15,6 +15,7 @@ import {
   type IAttackResolvedPayload,
   type IPilotHitPayload,
   type ICriticalHitPayload,
+  type ICriticalHitResolvedPayload,
   type IAmmoExplosionPayload,
   type IHeatEffectAppliedPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
@@ -215,6 +216,28 @@ export function criticalHitEvent(
     GameEventType.CriticalHit,
     { unitId, location, component, sourceUnitId } satisfies ICriticalHitPayload,
     overrides,
+  );
+}
+
+export function weaponDestroyedEvent(
+  unitId: string,
+  location: string,
+  weaponId: string,
+  actorId: string,
+): IGameEvent {
+  return createEvent(
+    GameEventType.CriticalHitResolved,
+    {
+      unitId,
+      location,
+      slotIndex: 0,
+      componentType: 'weapon',
+      componentName: weaponId,
+      weaponId,
+      effect: 'destroyed',
+      destroyed: true,
+    } satisfies ICriticalHitResolvedPayload,
+    { actorId },
   );
 }
 

@@ -1,19 +1,16 @@
 /**
  * Campaign Command Actions
  *
- * The four small value-bearing mutations the command UI (CP2b —
+ * The small value-bearing mutations the command UI (CP2b —
  * `add-campaign-command-ui`) performs:
  *
  *  1. `hireCandidate` — hires a personnel-market candidate. A thin
  *     uses shared market eligibility and roster-store `addPilot` after the debit
  *     (design D2).
- *  2. `takeLoan` — credits the principal via a `campaign-finances`
- *     transaction and appends an `ICampaignLoan` with `dailyRepayment`
- *     fixed at creation time (design D3 / D4).
- *  3. `acceptContract` — accepts a contract-market offer. A thin
+ *  2. `acceptContract` — accepts a contract-market offer. A thin
  *     call-through to the existing `mission-contracts` `acceptContract`
  *     logic (design D5).
- *  4. `declineContract` — records a declined offer id so the Contract
+ *  3. `declineContract` — records a declined offer id so the Contract
  *     Market page hides it until the next market refresh (design D5).
  *
  * Per design D6 every mutation routes through `useCampaignStore.updateCampaign`
@@ -31,18 +28,22 @@
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
-import type { ICampaignLoan } from '@/types/campaign/CampaignLoan';
-import type { IContract, IMission } from '@/types/campaign/Mission';
+import type { IContract } from '@/types/campaign/Mission';
 
 import { partOrderRefusal } from '@/lib/campaign/acquisition/orderableParts';
+import { asOrdered } from '@/lib/campaign/acquisition/searchPlaces';
 import {
   addRequest,
   removeRequest,
   createAcquisitionRequest,
   normalizeShoppingList,
 } from '@/lib/campaign/acquisition/shoppingList';
+import {
+  acceptedContractMessage,
+  hiredMessage,
+} from '@/lib/campaign/activity/activityMessages';
 import { acceptContract as acceptContractEngine } from '@/lib/campaign/contractMarket';
-import { newContractRules } from '@/lib/campaign/contracts/contractCompletion';
+import { signedContract } from '@/lib/campaign/contracts/contractArrival';
 import { companyPartPrice } from '@/lib/campaign/contracts/employerSupport';
 import { standingsAfterAccept } from '@/lib/campaign/factionStanding/contractStanding';
 import { recruitRosterEntry } from '@/lib/campaign/markets/hiredRecruit';
@@ -56,35 +57,26 @@ import {
   personnelOfferRefusal,
 } from '@/lib/campaign/markets/offerLifecycle';
 import { partIdFor } from '@/lib/campaign/partIdentity';
+import { orderRating } from '@/lib/campaign/repair/orderedKind';
 import {
   orderPriceRefusal,
   payForOrder,
   refundOrder,
 } from '@/lib/campaign/repair/orderPayment';
-import { unitPartOrder } from '@/lib/campaign/repair/supplyPrice';
+import { forUnitOf, unitPartOrder } from '@/lib/campaign/repair/supplyPrice';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
-import { createCampaignLoan } from '@/types/campaign/CampaignLoan';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
-import { syncCampaignPilotRecords } from './campaignPilotRecords';
+import { logAction } from './campaignActionLog';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
+import { hostChoiceRefusal } from './hostChoiceRefusal';
+import { addMissionsToStore } from './missionsStoreSync';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 // This public API returns the singleton StoreApi; it is not a React hook.
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
-
-function syncMissionsStore(missions: Map<string, IMission>): void {
-  const store = getCampaignStoreForRoster();
-  const missionsStore = store?.getState().getMissionsStore?.();
-  if (!missionsStore) return;
-
-  const missionState = missionsStore.getState();
-  missions.forEach((mission) => {
-    missionState.addMission(mission);
-  });
-}
 
 // =============================================================================
 // Campaign Mutation Surface
@@ -115,7 +107,7 @@ export function applyCampaignMutation(
 
   store.getState().updateCampaign(updates);
   if (updates.missions instanceof Map) {
-    syncMissionsStore(updates.missions);
+    addMissionsToStore(store.getState().getMissionsStore?.(), updates.missions);
   }
   // Route through the persistence store so the debounced auto-save picks
   // up the change (design D6). No direct server write.
@@ -167,11 +159,7 @@ function isAvailabilityRating(value: unknown): value is AvailabilityRating {
 
 /** Orders move money, so only the campaign's owner places or cancels one. */
 function orderChangeRefusal(campaign: ICampaign): string | undefined {
-  if (campaign.coopSession?.mode === 'guest')
-    return 'Only the host can order parts.';
-  return getCampaignStore().getState().dayAdvanceInFlight
-    ? 'Wait for the campaign clock to finish advancing.'
-    : undefined;
+  return hostChoiceRefusal(campaign, 'Only the host can order parts.');
 }
 
 /**
@@ -211,14 +199,21 @@ export function addAcquisitionRequest(
       result = { applied: false, reason: refusal };
       return null;
     }
-    const request = createAcquisitionRequest({
-      partId,
-      partName,
-      quantity: params.quantity,
-      availability: params.availability,
-      isConsumable: params.isConsumable,
-      ...(price > 0 ? { price } : {}),
-    });
+    const { ratedAs } = orderRating(campaign, partId);
+    const request = asOrdered(
+      campaign,
+      createAcquisitionRequest({
+        partId,
+        partName,
+        quantity: params.quantity,
+        // The rating the form showed, which for a rated part is this one too.
+        availability: params.availability,
+        ...(ratedAs && { ratedAs }),
+        isConsumable: params.isConsumable,
+        ...(price > 0 ? { price } : {}),
+        ...forUnitOf(campaign, partId),
+      }),
+    );
     result = { applied: true, requestId: request.id };
     return {
       finances: payForOrder(campaign, {
@@ -265,9 +260,11 @@ export function removeAcquisitionRequest(
       campaign.partsInventory,
     ) ?? { items: [] };
     const request = shoppingList.items.find((item) => item.id === requestId);
-    const refusal = request
-      ? orderChangeRefusal(campaign)
-      : 'Acquisition request not found';
+    const refusal = !request
+      ? 'Acquisition request not found'
+      : request.refitOrderId && request.status !== 'delivered'
+        ? 'A refit is waiting for this part. Cancel the refit in the Mech Bay.'
+        : orderChangeRefusal(campaign);
     if (refusal || !request) {
       result = { applied: false, reason: refusal };
       return null;
@@ -335,13 +332,14 @@ export function hireCandidate(offerId: string): ICommandActionResult {
           description: `Hired ${hired.name} (${hired.role})`,
         }),
       };
+  const recruit = recruitRosterEntry(hired, campaign.currentDate);
   try {
     // Commit both first: a reentrant hire sees the consumed offer and payment.
     store.getState().updateCampaign({
       finances,
       personnelMarket: market.filter((offer) => offer.id !== offerId),
     } as Partial<ICampaign>);
-    roster.addPilot(recruitRosterEntry(hired, campaign.currentDate));
+    roster.addPilot(recruit);
   } catch (error) {
     store.setState({ campaign });
     useCampaignRosterStore.setState({ pilots: roster.pilots });
@@ -353,95 +351,18 @@ export function hireCandidate(offerId: string): ICommandActionResult {
           : 'Could not enroll the candidate.',
     };
   }
-  useCampaignPersistenceStore.getState().markDirty();
-  // Gives the recruit a pilot record; a mission launch tries again if it fails.
-  void syncCampaignPilotRecords();
-  return { applied: true };
-}
-
-// =============================================================================
-// Finances — Take Loan
-// =============================================================================
-
-/** Inputs for taking a loan. */
-export interface ITakeLoanParams {
-  /** C-bills to borrow. */
-  readonly principal: number;
-  /** Fractional interest rate over the term, e.g. `0.10`. */
-  readonly interestRate: number;
-  /** Loan term in days. */
-  readonly termDays: number;
-}
-
-/**
- * Take a loan.
- *
- * Credits the principal to the balance via a `campaign-finances`
- * transaction and appends an `ICampaignLoan` with `dailyRepayment` fixed
- * at creation time (design D3 / D4). Marks the campaign dirty so the
- * persistence store auto-saves (design D6).
- *
- * Rejects a non-positive principal, a negative rate, or a non-positive
- * term — those would produce a nonsensical loan record (design D7).
- *
- * @param params - principal, interest rate, term
- * @returns whether the loan was taken
- */
-export function takeLoan(params: ITakeLoanParams): ICommandActionResult {
-  let result: ICommandActionResult = {
-    applied: false,
-    reason: 'No campaign loaded',
-  };
-
-  // Validate inputs before touching the campaign — a bad loan request
-  // fails gracefully rather than appending a corrupt loan record.
-  if (params.principal <= 0) {
-    return { applied: false, reason: 'Principal must be positive' };
-  }
-  if (params.interestRate < 0) {
-    return { applied: false, reason: 'Interest rate cannot be negative' };
-  }
-  if (params.termDays <= 0) {
-    return { applied: false, reason: 'Term must be at least one day' };
-  }
-
-  applyCampaignMutation((campaign) => {
-    if (!campaign.options.useLoanSystem) {
-      result = { applied: false, reason: 'Loans are off in this campaign.' };
-      return null;
-    }
-    const loan: ICampaignLoan = createCampaignLoan({
-      id: `loan-${campaign.id}-${campaign.currentDate.getTime()}-${campaign.finances.transactions.length}`,
-      principal: params.principal,
-      interestRate: params.interestRate,
-      termDays: params.termDays,
-      takenOnDate: campaign.currentDate.toISOString(),
-    });
-
-    // Credit the principal via a campaign-finances transaction (design D4).
-    const principal = new Money(params.principal).rounded();
-    const transaction = {
-      id: `tx-loan-${loan.id}`,
-      type: TransactionType.LoanDisbursement,
-      amount: principal,
-      date: campaign.currentDate,
-      description: `Loan disbursement: ${principal.format()}`,
-    };
-    const finances = recordTransaction(campaign.finances, transaction);
-
-    const nextLoans: readonly ICampaignLoan[] = [
-      ...(campaign.loans ?? []),
-      loan,
-    ];
-
-    result = { applied: true };
-    return {
-      finances,
-      loans: nextLoans,
-    } as Partial<ICampaign>;
+  logAction({
+    id: `act-hired-${offerId}`,
+    category: 'personnel',
+    message: hiredMessage(hired.name, cost.amount),
+    payload: {
+      pilotId: recruit.pilotId,
+      pilotName: hired.name,
+      event: 'hired',
+    },
   });
-
-  return result;
+  useCampaignPersistenceStore.getState().markDirty();
+  return { applied: true };
 }
 
 // =============================================================================
@@ -490,10 +411,10 @@ export function acceptContractOffer(contractId: string): ICommandActionResult {
     // Route through the existing mission-contracts acceptance logic
     // (design D5) — it returns a campaign with the contract added to
     // `missions`. We only need the updated `missions` map.
-    const accepted: ICampaign = acceptContractEngine(campaign, {
-      ...offer,
-      ...newContractRules(offer, campaign.options),
-    });
+    const accepted: ICampaign = acceptContractEngine(
+      campaign,
+      signedContract(campaign, offer),
+    );
 
     // Drop the accepted offer from the market pool.
     const nextOffers: readonly IContract[] = offers.filter(
@@ -501,6 +422,16 @@ export function acceptContractOffer(contractId: string): ICommandActionResult {
     );
 
     result = { applied: true };
+    logAction({
+      id: `act-contract-accepted-${contractId}`,
+      category: 'finances',
+      message: acceptedContractMessage(offer.name, offer.employerId),
+      payload: {
+        event: 'day-event',
+        dayEventType: 'contract_accepted',
+        severity: 'info',
+      },
+    });
     return {
       missions: accepted.missions,
       factionStandings: standingsAfterAccept(
@@ -509,6 +440,7 @@ export function acceptContractOffer(contractId: string): ICommandActionResult {
         campaign.currentDate,
       ),
       contractMarket: {
+        ...market,
         offers: nextOffers,
         declinedOfferIds: (market?.declinedOfferIds ?? []).filter(
           (id) => id !== contractId,
@@ -550,17 +482,12 @@ export function declineContractOffer(contractId: string): ICommandActionResult {
     }
     const market = campaign.contractMarket;
     const offers = market?.offers ?? [];
-    const offer = offers.find((o) => o.id === contractId);
-    if (!offer) {
-      result = { applied: false, reason: 'Contract offer not found' };
-      return null;
-    }
-
     const declined = market?.declinedOfferIds ?? [];
 
     result = { applied: true };
     return {
       contractMarket: {
+        ...market,
         offers,
         declinedOfferIds: [...declined, contractId],
       },

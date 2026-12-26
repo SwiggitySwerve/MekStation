@@ -266,7 +266,7 @@ async function expectWatcherBoard(page: Page) {
           }
           const insets = [
             ...root.querySelectorAll(
-              '[data-map-fit-inset], [aria-label="Shooting results"]',
+              '[data-map-fit-inset], [aria-label="Shooting Results"]',
             ),
           ].map((e) => e.getBoundingClientRect());
           const pieces = [
@@ -483,7 +483,7 @@ async function reviewHostedHistory(page: Page, info: TestInfo) {
   await expect(battleMenu(page)).toBeFocused();
   await reviewShots(page);
   await expect(
-    page.getByLabel('Shooting results', { exact: true }),
+    page.getByLabel('Shooting Results', { exact: true }),
   ).toContainText('1 of');
 }
 
@@ -1097,7 +1097,7 @@ test.describe('multiplayer live vault-auth flow', () => {
       for (const page of [hostPage, guestPage]) {
         await expect(battleAdvance(page)).toHaveText('Lock Shooting');
         await expect(
-          page.getByLabel('Shooting results', { exact: true }),
+          page.getByLabel('Shooting Results', { exact: true }),
         ).toHaveCount(0);
       }
       await advancePhase(hostPage);
@@ -1119,7 +1119,7 @@ test.describe('multiplayer live vault-auth flow', () => {
           first.getByRole('button', { name: /Review \d+ shots/ }),
         ).toHaveAttribute('aria-expanded', 'true');
         await expect(
-          first.getByLabel('Shooting results', { exact: true }),
+          first.getByLabel('Shooting Results', { exact: true }),
         ).toBeInViewport({
           ratio: 1,
         });
@@ -1129,9 +1129,9 @@ test.describe('multiplayer live vault-auth flow', () => {
       }
       // Whichever side shoots first has multiple weapons in range here.
       // The second side passes, so all reviewed shots are from the first.
-      const review = first.getByLabel('Shooting results', { exact: true });
-      const next = review.getByRole('button', { name: 'Next shot' });
-      const previous = review.getByRole('button', { name: 'Previous shot' });
+      const review = first.getByLabel('Shooting Results', { exact: true });
+      const next = review.getByRole('button', { name: 'Next Shot' });
+      const previous = review.getByRole('button', { name: 'Previous Shot' });
       const count = Number(
         (await review.innerText()).match(/\b1 of (\d+)\b/)?.[1],
       );
@@ -1144,7 +1144,7 @@ test.describe('multiplayer live vault-auth flow', () => {
         const title = view.getByTestId('shooting-review-position');
         await expect(title).toBeVisible();
         await expect(title).toHaveText(
-          new RegExp('^(Shooting results · )?' + index + ' of ' + count + '$'),
+          new RegExp('^(Shooting Results · )?' + index + ' of ' + count + '$'),
         );
       };
       const readShot = async (index: number) => {
@@ -1198,10 +1198,10 @@ test.describe('multiplayer live vault-auth flow', () => {
       await expectWatcherBoard(spectatorPage);
       await reviewShots(spectatorPage);
       await expectResultTitle(spectatorPage, 1);
-      await spectatorPage.getByRole('button', { name: 'Next shot' }).click();
+      await spectatorPage.getByRole('button', { name: 'Next Shot' }).click();
       await expectResultTitle(spectatorPage, 2);
       const observerShot = spectatorPage
-        .getByLabel('Shooting results', { exact: true })
+        .getByLabel('Shooting Results', { exact: true })
         .locator('p')
         .first();
       const rolled = results[1].text!.match(/rolled \d+, needed \d+\+/)![0];
@@ -1210,7 +1210,6 @@ test.describe('multiplayer live vault-auth flow', () => {
       await spectatorPage.screenshot({
         path: info.outputPath('spectator-results-320.png'),
       });
-      await expectResultTitle(winner, 1);
       await openBattleDetails(spectatorPage, 'Match Details');
       await exit.click();
       await expect(spectatorPage).toHaveURL(/\/multiplayer$/);

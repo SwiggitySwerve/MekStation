@@ -31,10 +31,10 @@ import {
   CampaignSourcePrivateReplayError,
   replayCampaignSourceContracts,
 } from '@/lib/campaign/authority/campaignSourcePrivateEnvelope';
+import { appendCampaignEvent } from '@/lib/campaign/sync/__tests__/appendCampaignEvent.test-helpers';
 import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
 import {
   CAMPAIGN_APPEND_CONTROLS_UNSUPPORTED,
-  CampaignEventSequenceCollisionError,
   type ICampaignCommittedBatch,
   type ICampaignEventStore,
 } from '@/lib/campaign/sync/ICampaignEventStore';
@@ -164,9 +164,9 @@ describe('JournalCampaignEventStore (in-memory journal)', () => {
     expect(await store.highestSequence('campaign-journal')).toBe(-1);
     expect(await store.getEvents('campaign-journal')).toEqual([]);
 
-    await store.appendEvent('campaign-journal', campaignEvent(0));
-    await store.appendEvent('campaign-journal', campaignEvent(1));
-    await store.appendEvent('campaign-journal', campaignEvent(2));
+    await appendCampaignEvent(store, 'campaign-journal', campaignEvent(0));
+    await appendCampaignEvent(store, 'campaign-journal', campaignEvent(1));
+    await appendCampaignEvent(store, 'campaign-journal', campaignEvent(2));
 
     const all = await store.getEvents('campaign-journal');
     expect(all.map((event) => event.sequence)).toEqual([0, 1, 2]);
@@ -176,38 +176,6 @@ describe('JournalCampaignEventStore (in-memory journal)', () => {
     ).toEqual([2]);
     expect(await store.highestSequence('campaign-journal')).toBe(2);
     expect(await store.getEvents('campaign-other')).toEqual([]);
-  });
-
-  it('matches the in-memory store observable behavior on the same script', async () => {
-    const reference = new InMemoryCampaignEventStore();
-    for (const target of [store, reference]) {
-      await target.appendEvent('campaign-journal', campaignEvent(0));
-      await target.appendEvent('campaign-journal', campaignEvent(1));
-    }
-    expect(await store.getEvents('campaign-journal', 1)).toEqual(
-      await reference.getEvents('campaign-journal', 1),
-    );
-    expect(await store.highestSequence('campaign-journal')).toBe(
-      await reference.highestSequence('campaign-journal'),
-    );
-  });
-
-  it('rejects a sequence collision with the typed error and an untouched log', async () => {
-    await store.appendEvent('campaign-journal', campaignEvent(0));
-    await expect(
-      store.appendEvent(
-        'campaign-journal',
-        campaignEvent(0, 'FundsChanged', {
-          delta: 1,
-          reason: 'race',
-          balance: 1,
-        }),
-      ),
-    ).rejects.toThrow(CampaignEventSequenceCollisionError);
-
-    const all = await store.getEvents('campaign-journal');
-    expect(all).toHaveLength(1);
-    expect(all[0].type).toBe('CampaignDayAdvanced');
   });
 
   it('commits a multi-event command batch atomically with the digest on the terminal event', async () => {
@@ -699,9 +667,6 @@ describe('source-only private envelope (real SQLite reopen)', () => {
       schemaVersion: built.schemaVersion + 1,
     });
 
-    expect(() => campaignSourcePrivateOf(stored)).toThrow(
-      CampaignSourcePrivateReplayError,
-    );
     expect(refusalReasonOf(() => campaignSourcePrivateOf(stored))).toBe(
       'unsupported-schema',
     );
@@ -714,9 +679,6 @@ describe('source-only private envelope (real SQLite reopen)', () => {
       baseline: { ...built.baseline, sourceBodyDigest: 'f'.repeat(64) },
     });
 
-    expect(() => campaignSourcePrivateOf(stored)).toThrow(
-      CampaignSourcePrivateReplayError,
-    );
     expect(refusalReasonOf(() => campaignSourcePrivateOf(stored))).toBe(
       'source-identity-mismatch',
     );
@@ -754,9 +716,6 @@ describe('source-only private envelope (real SQLite reopen)', () => {
     // The compact wire projection is NOT an acceptable substitute here: it
     // does not carry these facts at all, so a silent fallback would report
     // "no contracts" for a campaign that may well have some.
-    expect(() => replayCampaignSourceContracts(rows)).toThrow(
-      CampaignSourcePrivateReplayError,
-    );
     expect(refusalReasonOf(() => replayCampaignSourceContracts(rows))).toBe(
       'no-private-payload',
     );

@@ -22,22 +22,13 @@ import {
   isKilogramWeightDiagnostic,
 } from '@/utils/validation/weightDiagnostics';
 
-import {
-  addRuleDiagnostic,
-  createRuleResult,
-  createEmptyRuleResult,
-} from '../ruleResults';
+import { addRuleDiagnostic, createRuleResult } from '../ruleResults';
 
-const WEIGHT_OVERFLOW_VALIDATION_WEIGHT_CATEGORY = ValidationCategory.WEIGHT;
-
-/**
- * VAL-UNIV-014: Weight Overflow Validation
- */
 export const WeightOverflowValidation: IUnitValidationRuleDefinition = {
   id: 'VAL-UNIV-014',
   name: 'Weight Overflow Validation',
   description: 'Validate total weight does not exceed maximum tonnage',
-  category: WEIGHT_OVERFLOW_VALIDATION_WEIGHT_CATEGORY,
+  category: ValidationCategory.WEIGHT,
   applicableUnitTypes: 'ALL',
   priority: 14,
 
@@ -59,7 +50,7 @@ export const WeightOverflowValidation: IUnitValidationRuleDefinition = {
     );
 
     if (evaluation.kind === 'skipped') {
-      return createEmptyRuleResult(this);
+      return createRuleResult(this);
     }
 
     const kilogramStandard = isKilogramWeightDiagnostic(
@@ -103,7 +94,6 @@ export const WeightOverflowValidation: IUnitValidationRuleDefinition = {
             expected: Number.isFinite(limit)
               ? formatWeightExpectedLimit(limit, {
                   kilogramStandard,
-                  includeTonWord: true,
                 })
               : reason === 'negative'
                 ? '>= 0 tons'

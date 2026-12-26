@@ -20,7 +20,7 @@ import { hex6ToRotationDeg } from '@/lib/battle-session/facingRules';
 
 import type { ITokenSharedProps } from './tokenTypes';
 
-import { FrontMarker, tokenFrontPoints } from './FrontMarker';
+import { FrontMarker, TorsoMarker, tokenFrontPoints } from './FrontMarker';
 import {
   DestroyedCrossOverlay,
   TOKEN_BODY_STROKE_WIDTH,
@@ -61,8 +61,7 @@ export const ProtoMechToken = React.memo(function ProtoMechToken({
 }: ProtoMechTokenProps): React.ReactElement {
   const isDestroyed = token.isDestroyed || eventState.destroyed;
   // protoCount / isGlider / hasMainGun are wired from
-  // IProtoMechCombatState via the unitStateToToken adapter (per
-  // `wire-combat-behavior-dispatch`, Council #1 PR7).
+  // IProtoMechCombatState via the unitStateToToken adapter.
   const protoCount = Math.max(1, Math.min(5, token.protoCount));
   const isGlider = token.isGlider;
   const hasMainGun = token.hasMainGun;
@@ -76,7 +75,7 @@ export const ProtoMechToken = React.memo(function ProtoMechToken({
 
   return (
     <>
-      {/* Selection ring — smaller than mech ring (spec §Selection Scaling) */}
+      {/* Selection ring — smaller than mech ring */}
       <circle
         r={PROTO_RING_RADIUS}
         fill="none"
@@ -119,7 +118,7 @@ export const ProtoMechToken = React.memo(function ProtoMechToken({
           cx={pos.x}
           cy={pos.y}
           r={PIP_R}
-          fill={isDestroyed ? '#6b7280' : bodyColor}
+          fill={bodyColor}
           stroke="white"
           strokeWidth={0.8}
           data-testid={idx === 0 ? 'proto-pip-lead' : `proto-pip-${idx}`}
@@ -130,6 +129,21 @@ export const ProtoMechToken = React.memo(function ProtoMechToken({
         <FrontMarker
           points={tokenFrontPoints(HEX_SIZE * 0.8, PROTO_TOKEN_RADIUS)}
           degrees={headingDeg}
+        />
+      )}
+      {!isDestroyed && token.secondaryFacing !== undefined && (
+        <TorsoMarker
+          tip={HEX_SIZE * 0.8}
+          facing={token.secondaryFacing}
+          color={bodyColor}
+        />
+      )}
+      {!isDestroyed && token.plannedTorso !== undefined && (
+        <TorsoMarker
+          tip={HEX_SIZE * 0.8}
+          facing={token.plannedTorso}
+          color={bodyColor}
+          planned
         />
       )}
 

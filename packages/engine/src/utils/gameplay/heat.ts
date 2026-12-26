@@ -23,13 +23,15 @@ import type { CriticalSlotManifest } from './criticalHitResolution';
 import { aircraftEngineHeat } from './aerospace/state';
 import { tracksHeat } from './damage/plasmaCannon';
 import { isStealthArmorSwitchedOn } from './electronicWarfare';
+import { empInterferenceHeat } from './empInterference';
 import {
   ppcCapacitorHeat,
   vibrobladeHeat,
 } from './gameState/switchedEquipmentState';
-import { isLegLocation } from './hitLocation';
+import { isLegLocation } from './legLocations';
 import { radicalHeatSinkDamageHeat } from './radicalHeatSinks';
-import { parseWaterDepth } from './waterDepth';
+import { shockInterferenceHeat } from './tasers';
+import { terrainFeaturesFromString } from './terrainEncoding';
 
 /** Capacity before terrain or environmental modifiers. */
 export function workingHeatSinkCapacity(
@@ -68,13 +70,15 @@ export function engineHitHeat(unit: IUnitGameState): number {
 
 /**
  * Heat the coming heat phase adds whatever the unit does: engine damage,
- * stealth armor, PPC capacitors and switched on vibroblades. Forecasts add it to
+ * stealth armor, EMP and taser interference, PPC capacitors and switched on vibroblades. Forecasts add it to
  * the heat of moving and firing.
  */
 export function standingHeat(unit: IUnitGameState): number {
   return (
     engineHitHeat(unit) +
     stealthArmorHeat(unit) +
+    empInterferenceHeat(unit) +
+    shockInterferenceHeat(unit) +
     ppcCapacitorHeat(unit) +
     vibrobladeHeat(unit) +
     radicalHeatSinkDamageHeat(unit, false)
@@ -84,6 +88,7 @@ export function standingHeat(unit: IUnitGameState): number {
 /** MegaMek 48fcb2f64 Mek.java:1995-2008. */
 const PARTIAL_WING_HEAT_CAPACITY = {
   standard: 3,
+  high: 3,
   thin: 2,
   trace: 1,
   vacuum: 0,
@@ -135,11 +140,7 @@ export function legHeatSinkCapacity(
   let known = false;
   let capacity = 0;
   for (const [location, entries] of Object.entries(manifest)) {
-    if (
-      !isLegLocation(location) &&
-      !(unit.isQuad && (location === 'left_arm' || location === 'right_arm'))
-    )
-      continue;
+    if (!isLegLocation(location, unit)) continue;
     if (entries.some((entry) => entry.componentType !== 'actuator'))
       known = true;
     if (unit.destroyedLocations.includes(location)) continue;
@@ -175,34 +176,18 @@ export function getWaterCoolingBonus(
 }
 
 /**
- * Get heat effect from terrain features.
- * Heating-only callers omit capacity and account for cooling in the heat phase.
- * @param terrainFeatures - Array of terrain features at the hex
- * @returns Net heat effect (negative = cooling, positive = heating)
+ * What the terrain adds to the heat of a unit in it. Water cools in the heat
+ * phase, by how the unit stands in it.
  */
 export function getTerrainHeatEffect(
   terrainFeatures: readonly ITerrainFeature[],
-  capacity?: number,
-  prone = false,
-  legCapacity?: number,
 ): number {
   let heatEffect = 0;
 
   for (const feature of terrainFeatures) {
-    const props = TERRAIN_PROPERTIES[feature.type];
-
-    // Special handling for water - use level as depth
-    if (feature.type === TerrainType.Water) {
-      if (capacity !== undefined)
-        heatEffect -= getWaterCoolingBonus(
-          feature.level,
-          capacity,
-          prone,
-          legCapacity,
-        );
-    } else {
-      heatEffect += props.heatEffect;
-    }
+    // A fire heats from the turn after it was lit (HeatResolver.java:253-262).
+    if (feature.type !== TerrainType.Water && !feature.justLit)
+      heatEffect += TERRAIN_PROPERTIES[feature.type].heatEffect;
   }
 
   return heatEffect;
@@ -211,55 +196,16 @@ export function getTerrainHeatEffect(
 export function getGridTerrainHeatEffect(
   grid: IHexGrid,
   position: IHexCoordinate,
-  capacity?: number,
-  prone = false,
-  legCapacity?: number,
 ): number {
   const hex = grid.hexes.get(`${position.q},${position.r}`);
   if (!hex) return 0;
 
   const terrainType = parseTerrainType(hex.terrain);
-  if (!terrainType) return 0;
-
-  return getTerrainHeatEffect(
-    [
-      {
-        type: terrainType,
-        level:
-          terrainType === TerrainType.Water ? parseWaterDepth(hex.terrain) : 1,
-      },
-    ],
-    capacity,
-    prone,
-    legCapacity,
-  );
-}
-
-/**
- * Calculate total heat dissipation including terrain effects.
- * @param baseHeatSinks - Working dissipation before water cooling
- * @param terrainFeatures - Terrain at unit's hex
- * @returns Total heat dissipation per turn
- */
-export function calculateHeatDissipation(
-  baseHeatSinks: number,
-  terrainFeatures: readonly ITerrainFeature[],
-  prone = false,
-  legCapacity?: number,
-): number {
-  const waterFeature = terrainFeatures.find(
-    (f) => f.type === TerrainType.Water,
-  );
-  const waterBonus = waterFeature
-    ? getWaterCoolingBonus(
-        waterFeature.level,
-        baseHeatSinks,
-        prone,
-        legCapacity,
-      )
-    : 0;
-
-  return baseHeatSinks + waterBonus;
+  // Woods that burn are two features in one hex.
+  const features = terrainType
+    ? [{ type: terrainType, level: 1 }]
+    : terrainFeaturesFromString(hex.terrain);
+  return getTerrainHeatEffect(features);
 }
 
 function parseTerrainType(terrain: string): TerrainType | null {

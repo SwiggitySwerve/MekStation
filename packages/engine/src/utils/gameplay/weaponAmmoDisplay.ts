@@ -1,6 +1,5 @@
 /**
- * Live per-weapon ammo counters for display surfaces (Wave 3 residual —
- * command-screens re-audit follow-up).
+ * Live per-weapon ammo counters for display surfaces.
  *
  * The store's `unitWeapons` display map is derived ONCE at session adoption
  * (`deriveSupplementalDisplayData`), so it deliberately omits ammo counters:
@@ -18,9 +17,12 @@
 
 import type { IUnitGameState, IWeaponStatus } from '@/types/gameplay';
 
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
+
 import { isEnergyWeapon } from './ammoTracking';
 import { binsFeedingWeapon, roundsInBin } from './ammoTracking/state';
 import { isSelfSuppliedArm } from './infantry/ranged';
+import { loadedStatus } from './mmlRounds';
 
 /** The two live ammo sources a unit state may carry. */
 type LiveAmmoSource = Pick<
@@ -29,7 +31,8 @@ type LiveAmmoSource = Pick<
 >;
 
 /**
- * Merge live ammo counters into static display weapon rows.
+ * Merge live ammo counters into static display weapon rows, each with the
+ * range and damage of the round it is loaded with.
  *
  * - Bin state present (`ammoState`): `ammoRemaining` = Σ remainingRounds,
  *   `ammoMax` = Σ maxRounds across the bins feeding that weapon. Ammo-fed
@@ -48,11 +51,12 @@ export function mergeLiveAmmoIntoWeaponStatuses(
   unitState: LiveAmmoSource | null | undefined,
 ): readonly IWeaponStatus[] {
   if (!unitState || weapons.length === 0) return weapons;
-  const ammoState = unitState.ammoState;
+  const ammoState = usableAmmo(unitState);
   const hasBins = ammoState !== undefined && Object.keys(ammoState).length > 0;
   const legacyAmmo = unitState.ammo;
 
-  return weapons.map((weapon) => {
+  return weapons.map((status) => {
+    const weapon = loadedStatus(status, ammoState);
     const personal = isSelfSuppliedArm(unitState, weapon);
     if (hasBins) {
       const bins = binsFeedingWeapon(ammoState, weapon);

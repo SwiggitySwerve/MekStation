@@ -19,11 +19,7 @@ import {
 } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { DesignHandOverNote } from '@/components/vault/DesignHandOverNote';
-import {
-  getLevelVariant,
-  getLinkStatus,
-  getScopeDisplay,
-} from '@/pages-modules/share/helpers';
+import { getLinkStatus, getScopeDisplay } from '@/pages-modules/share/helpers';
 import {
   deleteShareLink,
   fetchShareLinksList,
@@ -35,10 +31,6 @@ import {
 } from '@/pages-modules/share/pageHelpers';
 import { formatExpiry } from '@/utils/formatting';
 import { logger } from '@/utils/logger';
-
-function levelName(level: string): string {
-  return level.charAt(0).toUpperCase() + level.slice(1);
-}
 
 function usesText({ useCount, maxUses }: IShareLink): string {
   return maxUses === null ? `${useCount}` : `${useCount}/${maxUses}`;
@@ -102,6 +94,7 @@ export default function ManageShareLinksPage(): React.ReactElement {
         message={error}
         backLink="/"
         backLabel="Return Home"
+        onRetry={() => void fetchLinks()}
       />
     );
   }
@@ -118,23 +111,13 @@ export default function ManageShareLinksPage(): React.ReactElement {
             {link.label || 'Untitled'}
           </span>
           <span className="text-text-theme-secondary text-xs md:hidden">
-            {getScopeDisplay(link)} · {levelName(link.level)} · Uses{' '}
-            {usesText(link)} · Expires {formatExpiry(link.expiresAt).text}
+            {getScopeDisplay(link)} · Uses {usesText(link)} · Expires{' '}
+            {formatExpiry(link.expiresAt).text}
           </span>
         </div>
       ),
     },
     { key: 'scope', header: 'Scope', className: wide, cell: getScopeDisplay },
-    {
-      key: 'level',
-      header: 'Level',
-      className: wide,
-      cell: (link) => (
-        <Badge variant={getLevelVariant(link.level)} size="sm">
-          {levelName(link.level)}
-        </Badge>
-      ),
-    },
     {
       key: 'uses',
       header: 'Uses',

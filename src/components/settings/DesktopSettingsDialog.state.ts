@@ -33,7 +33,7 @@ export interface DesktopSettingsDialogState {
   readonly isLoading: boolean;
   readonly isSaving: boolean;
   readonly decision: DecisionRequest | null;
-  readonly resetStatus: { error: boolean; message: string } | null;
+  readonly status: { error: boolean; message: string } | null;
   readonly dismissDecision: () => void;
   readonly approveDecision: () => Promise<void>;
   readonly localSettings: IDesktopSettings | null;
@@ -46,9 +46,6 @@ export interface DesktopSettingsDialogState {
   readonly handleClose: () => void;
   readonly handleReset: () => Promise<void>;
   readonly handleSave: () => Promise<void>;
-  readonly handleSelectDirectory: (
-    key: 'defaultSaveDirectory' | 'dataDirectory',
-  ) => Promise<void>;
 }
 
 export function useDesktopSettingsDialogState({
@@ -65,7 +62,7 @@ export function useDesktopSettingsDialogState({
   const [isSaving, setIsSaving] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
   const [decision, setDecision] = useState<DecisionRequest | null>(null);
-  const [resetStatus, setResetStatus] = useState<{
+  const [status, setStatus] = useState<{
     error: boolean;
     message: string;
   } | null>(null);
@@ -127,7 +124,7 @@ export function useDesktopSettingsDialogState({
     draftUpdates.current = {};
     if (!resetBusy.current) setIsSaving(false);
     invalidateDecision();
-    setResetStatus(null);
+    setStatus(null);
   }, [isOpen, api, invalidateDecision]);
 
   const refreshDraft = useCallback(() => {
@@ -197,9 +194,17 @@ export function useDesktopSettingsDialogState({
         committed.current?.isOpen === true &&
         committed.current.api === request.api;
       setIsSaving(true);
+      setStatus(null);
       try {
         const result = await current.updateSettings(request.updates, isCurrent);
-        if (!isCurrent() || !result.success) return;
+        if (!isCurrent()) return;
+        if (!result.success) {
+          setStatus({
+            error: true,
+            message: result.error ?? 'Failed to save settings.',
+          });
+          return;
+        }
         savedSettings.current = {
           ...savedSettings.current,
           ...request.updates,
@@ -302,7 +307,7 @@ export function useDesktopSettingsDialogState({
     activeReset.current = request.id;
     resetBusy.current = true;
     setIsSaving(true);
-    setResetStatus({ error: false, message: 'Resetting settings...' });
+    setStatus({ error: false, message: 'Resetting settings...' });
     try {
       const result = await current.resetSettings();
       if (
@@ -316,12 +321,12 @@ export function useDesktopSettingsDialogState({
         // Edits are blocked during reset; settings events may still advance the revision.
         draftUpdates.current = {};
         refreshDraft();
-        setResetStatus({
+        setStatus({
           error: false,
           message: 'Settings reset successfully.',
         });
       } else {
-        setResetStatus({
+        setStatus({
           error: true,
           message: result.error ?? 'Failed to reset settings.',
         });
@@ -333,7 +338,7 @@ export function useDesktopSettingsDialogState({
         session.current === request.session &&
         committed.current?.api === request.api
       ) {
-        setResetStatus({
+        setStatus({
           error: true,
           message:
             error instanceof Error
@@ -350,22 +355,6 @@ export function useDesktopSettingsDialogState({
     }
   }, [decision, invalidateDecision, refreshDraft]);
 
-  const handleSelectDirectory = useCallback(
-    async (key: 'defaultSaveDirectory' | 'dataDirectory') => {
-      if (!api) return;
-
-      try {
-        const result = await api.selectDirectory();
-        if (!result.canceled && result.filePaths.length > 0) {
-          updateLocalSetting(key, result.filePaths[0]);
-        }
-      } catch (error) {
-        logger.error('Failed to select directory:', error);
-      }
-    },
-    [api, updateLocalSetting],
-  );
-
   return {
     api,
     activeTab,
@@ -375,7 +364,7 @@ export function useDesktopSettingsDialogState({
     isLoading,
     isSaving,
     decision,
-    resetStatus,
+    status,
     dismissDecision,
     approveDecision,
     localSettings,
@@ -385,6 +374,5 @@ export function useDesktopSettingsDialogState({
     handleClose,
     handleReset,
     handleSave,
-    handleSelectDirectory,
   };
 }

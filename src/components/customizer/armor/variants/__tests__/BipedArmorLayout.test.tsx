@@ -325,7 +325,6 @@ describe('biped armor diagram layout', () => {
       const frame = container.querySelector('[data-armor-structure]')!;
       expect(frame).toHaveAttribute('fill', 'var(--surface-raised)');
       expect(frame.querySelectorAll('path')).toHaveLength(2);
-      expect(container.innerHTML).not.toContain('stroke-width="12"');
       unmount();
     }
   });

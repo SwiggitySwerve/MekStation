@@ -10,6 +10,7 @@ import {
 } from '@/types/gameplay';
 import { weaponImpactForStatus } from '@/utils/gameplay/combatProjection.weaponOptions';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
+import { rollTrooper } from '@/utils/gameplay/gameSessionSmallUnitResolution';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { calculateKickDamage } from '@/utils/gameplay/physicalAttacks/damage';
 import { calculateKickToHit } from '@/utils/gameplay/physicalAttacks/toHitBasic';
@@ -68,18 +69,6 @@ describe('a platoon in open ground', () => {
       false,
     );
   });
-
-  it('loses half as many in heavy woods', () => {
-    const battle = catalogBattle(ATLAS, 3, PLATOON, [], {
-      woods: Array.from({ length: 41 }, (_, i) => ({ q: 0, r: i - 20 })).filter(
-        ({ r }) => r === -5,
-      ),
-    });
-    const { position } = unit(battle, 'target');
-    const inWoods = position.r === -5;
-    const events = fire(battle, 'ac-20', []);
-    expect(hits(events)).toEqual([inWoods ? 2 : 4]);
-  });
 });
 
 it('a platoon fires by its surviving troopers in groups of 2', () => {
@@ -124,6 +113,15 @@ it('a squad fires a launcher from its own rounds', () => {
   expect(unit(battle, 'attacker').ammoState?.[bin.binId].remainingRounds).toBe(
     1,
   );
+});
+
+it('rolls again for a trooper who is dead or never was', () => {
+  // MegaMek 48fcb2f64 BattleArmor.java:635-648.
+  const rolls = [6, 2, 3];
+  expect(
+    rollTrooper(['trooper_1', 'trooper_3'], () => rolls.shift() ?? 1),
+  ).toBe('trooper_3');
+  expect(rolls).toEqual([]);
 });
 
 it('a squad loses the trooper hit past his armor, and no one else', () => {

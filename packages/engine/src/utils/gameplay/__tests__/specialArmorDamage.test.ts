@@ -36,7 +36,7 @@ import { resolveWeaponHit } from '../gameSessionAttackResolution.hit';
 import {
   appendPhysicalLocationDamage,
   resolvePhysicalLocationDamage,
-} from '../gameSessionPhysicalDamageEvents';
+} from '../gameSessionPhysicalLocationDamage';
 import { createDiceRoll } from '../hitLocation';
 import {
   applyActiveMPBoosters,
@@ -44,6 +44,10 @@ import {
   getMaxMP,
 } from '../movement/movementCapability';
 import { appendUnitFall } from '../unitFall';
+import {
+  createVehicleCombatState,
+  vehicleResolveDamage,
+} from '../vehicleDamage';
 
 interface IScenario {
   readonly type: string;
@@ -206,7 +210,7 @@ const runnerWeapon: Site = (scenario, dice) => {
     },
     attackRoll: 9,
     toHitNumber: 4,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     d6Roller: d6Stream(dice ?? HIT_LOCATION_DICE[locationOf(scenario)]),
     getOrSeedManifest: () => manifest,
@@ -590,6 +594,39 @@ describe('reflective armor: vehicles', () => {
       ]);
     },
   );
+});
+
+describe('impact and reflective armor: blows against a vehicle', () => {
+  it.each([
+    // Impact resistance is for 'Mechs alone: TWDamageManager.java:3237-3238.
+    ['IMPACT_RESISTANT', 10],
+    // A vehicle's reflective armor does take more from a blow (:3520-3534).
+    ['REFLECTIVE', 4],
+  ])('%s front armor of 20 struck for 10 keeps %i', (type, left) => {
+    const { state } = vehicleResolveDamage(
+      createVehicleCombatState({
+        unitId: 'target',
+        motionType: GroundMotionType.TRACKED,
+        originalCruiseMP: 4,
+        armor: vehiclePoints(type === 'REFLECTIVE' ? 24 : 20),
+        structure: vehiclePoints(5),
+      }),
+      {
+        dice: [3, 4],
+        roll: 7,
+        direction: 'front',
+        location: 'front',
+        isTAC: false,
+      },
+      10,
+      {
+        physical: true,
+        armorTypeByLocation: { [VehicleLocation.FRONT]: type },
+      },
+    );
+
+    expect(state.armor).toMatchObject({ [VehicleLocation.FRONT]: left });
+  });
 });
 
 describe('special armor: units from the catalog', () => {

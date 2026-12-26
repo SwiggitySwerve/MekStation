@@ -13,19 +13,19 @@
 import { copyFileSync } from 'node:fs';
 import path from 'node:path';
 
-import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameEvent } from '@/types/gameplay';
 
 import {
   buildGmCombatRewindCommitDeps,
-  readEffectiveRevision,
   REWIND_COMMIT_REASON,
 } from '@/api-routes/rewindCommitDeps';
+import { readEffectiveRevision } from '@/api-routes/rewindPreviewRouteSupport';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
 import { commitGmCombatRewind } from '@/lib/multiplayer/server/history/GmCombatRewindCommit';
 import { matchStreamRef } from '@/lib/multiplayer/server/history/GmCombatRewindPreview';
+import { splitsAnOrder } from '@/lib/multiplayer/server/history/gmRewindPoints';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
 import { digestCommandPostState } from '@/lib/multiplayer/server/ServerMatchHostDecision';
@@ -42,34 +42,10 @@ import {
   pendingInitiativeWinner,
 } from '@/utils/gameplay/turnSequence';
 
-import { AT, type IHistoryStorePaths } from './historyStores';
+import { AT, type IHistoryStorePaths, meta, rekey } from './historyStores';
 
 export const HOSTED_REWOUND = 'hosted-rewound';
 const HOST = 'p1';
-
-function rekey(
-  events: readonly IGameEvent[],
-  from: string,
-  to: string,
-): IGameEvent[] {
-  return JSON.parse(JSON.stringify(events).split(from).join(to));
-}
-
-function meta(matchId: string): IMatchMeta {
-  return {
-    matchId,
-    hostPlayerId: HOST,
-    playerIds: [HOST, 'p2'],
-    sideAssignments: [
-      { playerId: HOST, side: 'player' },
-      { playerId: 'p2', side: 'opponent' },
-    ],
-    status: 'active',
-    createdAt: AT,
-    updatedAt: AT,
-    config: { mapRadius: 8, turnLimit: 20 },
-  } as IMatchMeta;
-}
 
 export interface IRewoundScenario {
   /**
@@ -79,6 +55,13 @@ export interface IRewoundScenario {
   readonly stage: 'committed' | 'folded' | 'continued';
   /** Revision the rewind keeps (events with sequence below it). */
   readonly targetRevision: number;
+  /**
+   * The first rewind's target lies inside a command. The commit now refuses
+   * that, so the order check answers no for that one commit, to store the
+   * rows such a rewind leaves behind. The test file must mock
+   * `gmRewindPoints` with a `splitsAnOrder` jest.fn.
+   */
+  readonly insideOrder?: true;
   /**
    * A second rewind of the first one's branch (stage `continued` only).
    * One more command (`after-rewind-advance`, a phase change) is played
@@ -249,6 +232,8 @@ export async function buildRewoundStores(
       ).events as IGameEvent[];
     };
 
+    if (scenario.insideOrder)
+      jest.mocked(splitsAnOrder).mockReturnValueOnce(false);
     const result = await rewind(scenario.targetRevision);
     let cutEventCount = 0;
     if (scenario.stage !== 'committed')

@@ -1,5 +1,5 @@
 /**
- * Campaign share panel (task 2.2).
+ * Campaign share panel.
  *
  * Lets the owner of a campaign hand out scoped access, see who currently
  * holds it, and withdraw it.
@@ -19,7 +19,7 @@
  * can be exercised without a live server.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 
 import type { ICampaignGrant } from '@/lib/campaign/grants/ICampaignGrantStore';
 import type { CampaignAuthority } from '@/types/campaign/SerializedCampaign';
@@ -27,22 +27,28 @@ import type { CampaignAuthority } from '@/types/campaign/SerializedCampaign';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignRow } from '@/components/campaign/CampaignRow';
 import { campaignScopeLabel } from '@/components/campaign/campaignScopeLabels';
+import { RemovePlayerDialog } from '@/components/campaign/coop/RemovePlayerDialog';
 import { guestName } from '@/components/campaign/coop/useCoopParticipants';
 import { Badge, Button, Notice } from '@/components/ui';
 
 export interface CampaignSharePanelProps {
   /**
-   * Stored D2 authority for the campaign being viewed. Null for a legacy
+   * Stored authority for the campaign being viewed. Null for a legacy
    * browser copy, which has no server record and therefore no authority
-   * to report - inventing `source` for it is the exact guess D2 removes.
+   * to report; it must not be guessed to be `source`.
    */
   readonly authority: CampaignAuthority | null;
   /** Grants the server reported, newest first; revoked ones included. */
   readonly grants: readonly ICampaignGrant[];
-  /** Invoked when the owner withdraws a grant. */
-  readonly onRevoke?: (grantId: string) => void;
+  /** Invoked when the owner withdraws a grant; false when it still stands. */
+  readonly onRevoke: (grantId: string) => Promise<boolean>;
   /**
-   * True for a browser copy this server has never held (D8). Such a copy
+   * The players in the running co-op session. The server removes them from it
+   * with their grant, so the panel asks first.
+   */
+  readonly playersInSession?: readonly string[];
+  /**
+   * True for a browser copy this server has never held. Such a copy
    * is perfectly readable and is NOT an error, but it cannot be shared:
    * there is no source instance to hand access to.
    */
@@ -55,7 +61,7 @@ export interface CampaignSharePanelProps {
 function grantRow(
   grant: ICampaignGrant,
   playerName: (participantId: string) => string,
-  onRevoke: (grantId: string) => void,
+  onRevoke: (grant: ICampaignGrant) => void,
 ): React.ReactElement {
   const revoked = grant.revokedAt != null;
   return (
@@ -77,7 +83,7 @@ function grantRow(
           <Button
             variant="danger"
             data-testid={`share-grant-revoke-${grant.grantId}`}
-            onClick={() => onRevoke(grant.grantId)}
+            onClick={() => onRevoke(grant)}
           >
             Revoke
           </Button>
@@ -100,9 +106,12 @@ function grantRow(
 function GrantList({
   grants,
   onRevoke,
+  playersInSession,
 }: Required<
-  Pick<CampaignSharePanelProps, 'grants' | 'onRevoke'>
+  Pick<CampaignSharePanelProps, 'grants' | 'onRevoke' | 'playersInSession'>
 >): React.ReactElement {
+  const [leaving, setLeaving] = useState<ICampaignGrant | null>(null);
+  const [failed, setFailed] = useState(false);
   if (grants.length === 0)
     return (
       <p
@@ -118,10 +127,29 @@ function GrantList({
   );
   const playerName = (participantId: string): string =>
     guestName(participantId, guestIds);
+  const revoke = async (grant: ICampaignGrant): Promise<void> => {
+    setFailed(false);
+    if (playersInSession.includes(grant.participantId)) setLeaving(grant);
+    else setFailed(!(await onRevoke(grant.grantId)));
+  };
   return (
-    <ul className="space-y-2">
-      {grants.map((grant) => grantRow(grant, playerName, onRevoke))}
-    </ul>
+    <>
+      <ul className="space-y-2">
+        {grants.map((grant) =>
+          grantRow(grant, playerName, (one) => void revoke(one)),
+        )}
+      </ul>
+      <Notice className="mt-3">
+        {failed && 'The access could not be revoked. Try again.'}
+      </Notice>
+      {leaving && (
+        <RemovePlayerDialog
+          playerName={playerName(leaving.participantId)}
+          onRemove={() => onRevoke(leaving.grantId)}
+          onClose={() => setLeaving(null)}
+        />
+      )}
+    </>
   );
 }
 
@@ -141,9 +169,8 @@ export function CampaignSharePanel(
     authority,
     grants,
     legacyUnadopted = false,
-    onRevoke = () => {
-      /* caller wires the mutation */
-    },
+    onRevoke,
+    playersInSession = [],
     children,
   } = props;
 
@@ -169,7 +196,13 @@ export function CampaignSharePanel(
           revoking are done by the campaign owner.
         </Notice>
       ) : (
-        authority && <GrantList grants={grants} onRevoke={onRevoke} />
+        authority && (
+          <GrantList
+            grants={grants}
+            onRevoke={onRevoke}
+            playersInSession={playersInSession}
+          />
+        )
       )}
       {children}
     </CampaignPanel>

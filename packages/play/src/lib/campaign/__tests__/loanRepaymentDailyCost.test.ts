@@ -12,11 +12,15 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 
 import { processDailyCosts } from '@/lib/campaign/dailyCostsProcessing';
+import { createDailyCostsProcessor } from '@/lib/campaign/processors/dailyCostsProcessor';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { createCampaignLoan } from '@/types/campaign/CampaignLoan';
 import { Money } from '@/types/campaign/Money';
 
-import { useCampaignRosterStore } from './campaignDayStores.test-helpers';
+import {
+  campaignDayStores,
+  useCampaignRosterStore,
+} from './campaignDayStores.test-helpers';
 
 /** A campaign with no personnel or units — isolates loan repayment. */
 function loanOnlyCampaign(): ICampaignWithCommand {
@@ -155,46 +159,56 @@ describe('loan repayment via the daily-cost pipeline', () => {
     expect(campaign.loans?.[0].status).toBe('repaid');
   });
 
-  it('never overpays past the loan principal-plus-interest', () => {
-    // A loan whose dailyRepayment does not divide the total evenly: the
-    // final instalment repays only the residual.
-    const base = createCampaign('Residual', 'mercenary', {
-      payForSalaries: false,
-      payForMaintenance: false,
-    });
-    const loan = createCampaignLoan({
-      id: 'loan-residual',
-      principal: 100_000,
-      interestRate: 0.0,
-      termDays: 3, // 33,333.33 / day — does not divide evenly
-      takenOnDate: '3025-01-01T00:00:00.000Z',
-    });
-    let campaign: ICampaign = {
-      ...base,
-      finances: { balance: new Money(1_000_000), transactions: [] },
-      loans: [loan],
-    } as ICampaign;
-
-    let totalRepaid = 0;
-    for (let day = 0; day < 3; day++) {
-      const result = processDailyCosts(
-        campaign,
-        useCampaignRosterStore.getState().pilots,
+  // MekHQ e7adc2c6f Finances.java:258-261,537-558.
+  it('does not pay an instalment the balance cannot cover, and tries again', () => {
+    const [first] = loanOnlyCampaign().loans ?? [];
+    const pay = (balance: number, loans: ICampaignWithCommand['loans']) =>
+      processDailyCosts(
+        {
+          ...loanOnlyCampaign(),
+          finances: { balance: new Money(balance), transactions: [] },
+          loans,
+        } as ICampaignWithCommand,
+        [],
       );
-      totalRepaid += result.costs.loanRepayment.amount;
-      campaign = {
-        ...campaign,
-        finances: result.finances,
-        loans: result.loans,
-      } as ICampaign;
-    }
+    // 10,000 a day each: the money is enough for one of the two.
+    const missed = pay(19_999, [first, { ...first, id: 'loan-2' }]);
+    expect(missed.finances.balance.amount).toBe(9_999);
+    expect(missed.costs.loanRepayment.amount).toBe(10_000);
+    expect(missed.missedLoans.map(({ id }) => id)).toEqual(['loan-2']);
+    expect(missed.loans).toEqual([
+      { ...first, remainingBalance: 90_000 },
+      { ...first, id: 'loan-2', overdue: true },
+    ]);
 
-    // Total repaid equals the loan total, not 3 x dailyRepayment. The
-    // per-day `Money` figure rounds to C-bill cents, so the summed
-    // displayed total may differ from the exact principal by a couple
-    // cents when the term does not divide it evenly — precision 1
-    // (tolerance < 0.05) reflects that cent-granularity, not a math error.
-    expect(totalRepaid).toBeCloseTo(100_000, 1);
-    expect((campaign as ICampaignWithCommand).loans?.[0].status).toBe('repaid');
+    const broke = pay(-5, missed.loans);
+    expect(broke.finances).toEqual({
+      balance: new Money(-5),
+      transactions: [],
+    });
+
+    const later = pay(10_000 * 2, broke.loans);
+    expect(later.missedLoans).toEqual([]);
+    expect(later.loans).toEqual([
+      { ...first, remainingBalance: 80_000 },
+      { ...first, id: 'loan-2', remainingBalance: 90_000 },
+    ]);
+  });
+
+  it('tells of a missed instalment and books nothing', () => {
+    const campaign = {
+      ...loanOnlyCampaign(),
+      finances: { balance: new Money(500), transactions: [] },
+    };
+    const { events, campaign: after } = createDailyCostsProcessor(
+      campaignDayStores,
+    ).process(campaign, campaign.currentDate);
+    expect(events.map(({ type, description }) => [type, description])).toEqual([
+      [
+        'loan_missed',
+        'Loan payment missed: 10,000 C-bills for the loan of 100,000 C-bills',
+      ],
+    ]);
+    expect(after.finances.transactions).toEqual([]);
   });
 });

@@ -26,7 +26,6 @@ import { writeInfantryNotes } from '../infantry/notes';
 import { renderInfantrySVG } from '../infantryRenderer';
 import {
   CANONICAL_TEMPLATE_MARKER,
-  isTemplatedUnit,
   renderBattleArmorTemplated,
   renderInfantryTemplated,
   renderTemplated,
@@ -316,12 +315,6 @@ describe('renderTemplated dispatch (Wave-2 unit types)', () => {
 });
 
 describe('silent-fallback guard', () => {
-  it('isTemplatedUnit returns true for both Wave-2 families', () => {
-    // The inverse of the Wave-1 exclusion behaviour.
-    expect(isTemplatedUnit(infantryFixture())).toBe(true);
-    expect(isTemplatedUnit(battleArmorFixture([5, 5, 5, 5]))).toBe(true);
-  });
-
   it('templated infantry SVG carries the canonical-template marker', async () => {
     mockTemplateOk(buildInfantryTemplate(30));
     const templated = await renderInfantryTemplated(

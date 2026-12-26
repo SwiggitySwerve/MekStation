@@ -5,7 +5,6 @@ import { ARMOR_STATUS } from '@/constants/armorStatus';
 import { MechLocation } from '@/types/construction';
 
 import {
-  MegaMekDiagram,
   NeonOperatorDiagram,
   PremiumMaterialDiagram,
   TacticalHUDDiagram,
@@ -16,7 +15,6 @@ import { BIPED_ARMOR_VIEWBOX } from '../CleanTechBipedDiagram.geometry';
 // The styles that share the status-colour biped diagram. Standard draws the
 // Blueprint diagram instead (BlueprintArmorDiagram.test.tsx).
 const components = [
-  MegaMekDiagram,
   NeonOperatorDiagram,
   PremiumMaterialDiagram,
   TacticalHUDDiagram,
@@ -98,39 +96,7 @@ it('biped designs preserve geometry and status semantics while keeping distinct 
     }
     view.unmount();
   }
-  expect(materials.size).toBe(4);
-});
-
-it.each([
-  'clean-tech',
-  'neon-operator',
-  'tactical-hud',
-  'premium-material',
-] as const)('%s renders a real half-capacity fill boundary', (variant) => {
-  const view = render(
-    <svg>
-      <BipedArmorSurface
-        path="M0 0 H20 V40 H0 Z"
-        variant={variant}
-        current={5}
-        maximum={10}
-      />
-    </svg>,
-  );
-
-  const fill = view.container.querySelector('[data-armor-fill]');
-  expect(fill).not.toBeNull();
-  expect(fill).toHaveAttribute('data-armor-fill-ratio', '0.5');
-  expect(fill).toHaveAttribute('fill', expect.stringContaining('url(#'));
-
-  const fillReference = fill!.getAttribute('fill')!;
-  const gradient = view.container.querySelector(
-    '[id="' + fillReference.slice(5, -1) + '"]',
-  );
-  const offsets = Array.from(gradient!.querySelectorAll('stop')).map((stop) =>
-    stop.getAttribute('offset'),
-  );
-  expect(offsets).toContain('0.5');
+  expect(materials.size).toBe(3);
 });
 
 it.each([

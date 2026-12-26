@@ -1,5 +1,5 @@
 /**
- * SPA designation barrel — Wave 2b.
+ * SPA designation barrel.
  *
  * Public surface for the designation registry.
  * Consumers import from `@/lib/spa/designation` rather than the per-file
@@ -10,7 +10,6 @@
 export {
   getDesignationOptions,
   getOptionsForKind,
-  isDeferredDesignationType,
   type IDesignationOption,
   type IDesignationOptionSet,
 } from './getDesignationOptions';

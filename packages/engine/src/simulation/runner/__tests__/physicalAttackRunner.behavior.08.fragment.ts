@@ -3,18 +3,18 @@
  * the shared physical-attack rules but historically skipped by the runner.
  */
 
-import {
-  GameEventType,
-  type IPhysicalAttackDeclaredPayload,
-  MovementType,
-} from '@/types/gameplay';
+import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
+import { MovementType } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
+import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
 import {
   createPhysicalGrid,
   runPhase,
   runAutomaticPhase,
   resolvedPayload,
+  declaredByPlayer1,
+  meleeEventsOfPlayer1,
 } from './physicalAttackRunner.behavior.test-helpers';
 
 it('does not apply Frogman from shallow or target-only water', () => {
@@ -93,9 +93,14 @@ it('applies active TSM to runner physical damage', () => {
   });
 });
 
-it('derives underwater physical damage from water terrain', () => {
+it.each([
+  { wet: 'target', damage: 13 },
+  { wet: 'attacker', damage: 7 },
+])('a kick with the $wet in water does $damage', ({ wet, damage }) => {
   const { events } = runPhase('kick', {
-    grid: createPhysicalGrid({ waterTarget: true }),
+    grid: createPhysicalGrid(
+      wet === 'target' ? { waterTarget: true } : { waterAttackerDepth: 1 },
+    ),
   });
 
   expect(resolvedPayload(events)).toMatchObject({
@@ -103,7 +108,7 @@ it('derives underwater physical damage from water terrain', () => {
     roll: 8,
     toHitNumber: 3,
     hit: true,
-    damage: 6,
+    damage,
   });
 });
 
@@ -116,12 +121,7 @@ it('automatically selects charge after a running approach', () => {
     },
   });
 
-  const declared = events.find(
-    (event) =>
-      event.type === GameEventType.PhysicalAttackDeclared &&
-      (event.payload as IPhysicalAttackDeclaredPayload).attackerId ===
-        'player-1',
-  )?.payload as IPhysicalAttackDeclaredPayload | undefined;
+  const declared = declaredByPlayer1(events);
 
   expect(declared).toMatchObject({
     attackerId: 'player-1',
@@ -139,12 +139,7 @@ it('does not automatically select charge after a backward running approach', () 
     },
   });
 
-  const declared = events.find(
-    (event) =>
-      event.type === GameEventType.PhysicalAttackDeclared &&
-      (event.payload as IPhysicalAttackDeclaredPayload).attackerId ===
-        'player-1',
-  )?.payload as IPhysicalAttackDeclaredPayload | undefined;
+  const declared = declaredByPlayer1(events);
 
   expect(declared).toMatchObject({
     attackerId: 'player-1',
@@ -153,21 +148,25 @@ it('does not automatically select charge after a backward running approach', () 
   });
 });
 
+// A DFA hurts its maker too, so the computer takes it over a kick only when the
+// limbs cannot do as much; here hips and shoulders are gone.
 it('automatically selects death from above after a jumping approach', () => {
   const { events } = runAutomaticPhase({
     early: true,
     attacker: {
       movementThisTurn: MovementType.Jump,
       hexesMovedThisTurn: 4,
+      componentDamage: {
+        ...DEFAULT_COMPONENT_DAMAGE,
+        actuators: {
+          [ActuatorType.HIP]: true,
+          [ActuatorType.SHOULDER]: true,
+        },
+      },
     },
   });
 
-  const declared = events.find(
-    (event) =>
-      event.type === GameEventType.PhysicalAttackDeclared &&
-      (event.payload as IPhysicalAttackDeclaredPayload).attackerId ===
-        'player-1',
-  )?.payload as IPhysicalAttackDeclaredPayload | undefined;
+  const declared = declaredByPlayer1(events);
 
   expect(declared).toMatchObject({
     attackerId: 'player-1',
@@ -189,14 +188,7 @@ it('does not automatically select DFA when hydrated jump MP cannot reach an airb
     ]),
   });
 
-  expect(
-    events.filter(
-      (event) =>
-        event.actorId === 'player-1' &&
-        (event.type === GameEventType.PhysicalAttackDeclared ||
-          event.type === GameEventType.PhysicalAttackResolved),
-    ),
-  ).toEqual([]);
+  expect(meleeEventsOfPlayer1(events)).toEqual([]);
 });
 
 it('does not automatically select death from above after mechanical jump booster movement', () => {
@@ -208,12 +200,7 @@ it('does not automatically select death from above after mechanical jump booster
     },
   });
 
-  const declared = events.find(
-    (event) =>
-      event.type === GameEventType.PhysicalAttackDeclared &&
-      (event.payload as IPhysicalAttackDeclaredPayload).attackerId ===
-        'player-1',
-  )?.payload as IPhysicalAttackDeclaredPayload | undefined;
+  const declared = declaredByPlayer1(events);
 
   expect(declared).toMatchObject({
     attackerId: 'player-1',
@@ -231,14 +218,7 @@ it('does not automatically select physical attacks for evading units', () => {
     },
   });
 
-  expect(
-    events.filter(
-      (event) =>
-        event.actorId === 'player-1' &&
-        (event.type === GameEventType.PhysicalAttackDeclared ||
-          event.type === GameEventType.PhysicalAttackResolved),
-    ),
-  ).toEqual([]);
+  expect(meleeEventsOfPlayer1(events)).toEqual([]);
 });
 
 it('does not automatically select physical attacks for cargo-interacting units', () => {
@@ -250,12 +230,5 @@ it('does not automatically select physical attacks for cargo-interacting units',
     },
   });
 
-  expect(
-    events.filter(
-      (event) =>
-        event.actorId === 'player-1' &&
-        (event.type === GameEventType.PhysicalAttackDeclared ||
-          event.type === GameEventType.PhysicalAttackResolved),
-    ),
-  ).toEqual([]);
+  expect(meleeEventsOfPlayer1(events)).toEqual([]);
 });

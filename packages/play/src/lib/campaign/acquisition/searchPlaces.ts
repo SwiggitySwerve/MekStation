@@ -5,81 +5,43 @@
 import type { IAcquisitionRequest } from '@/types/campaign/acquisition/acquisitionTypes';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
-import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
-import { CampaignType } from '@/types/campaign/CampaignType';
-import {
-  ELECTRONICS_CATALOG_FILES,
-  MISCELLANEOUS_CATALOG_FILES,
-  WEAPON_CATALOG_FILES,
-} from '@/utils/construction/equipmentBV/catalogData';
-import { getEquipmentEntry } from '@/utils/construction/equipmentBV/resolution';
+import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
 
 import type { IAcquisitionModifier } from './acquisitionRoll';
 
+import { selectActiveContracts } from '../campaignCommandSelectors';
 import { GRAY_MONDAY } from '../events/grayMonday';
-import { partIdFor } from '../partIdentity';
+import { isOutOfUse, isUnobtainable } from './partTechnology';
 import { acquisitionModifiers, IMPOSSIBLE } from './planetaryModifiers';
 import { supplyPlanets, type ISupplyPlanet } from './supplyPlanets';
 
-interface IYears {
-  readonly extinct?: number;
-  readonly back?: number;
-}
-
-let extinctions: ReadonlyMap<string, IYears> | undefined;
-
-/** The extinction and reintroduction year the catalog files give each part. */
-function extinctionYears(partId: string): IYears | undefined {
-  extinctions ??= new Map(
-    [
-      ...WEAPON_CATALOG_FILES,
-      ...ELECTRONICS_CATALOG_FILES,
-      ...MISCELLANEOUS_CATALOG_FILES,
-    ].flatMap(({ items = [] }) =>
-      items.flatMap(({ id, extinctionYear, reintroductionYear }) =>
-        typeof id === 'string' && typeof extinctionYear === 'number'
-          ? [
-              [
-                id,
-                {
-                  extinct: extinctionYear,
-                  back:
-                    typeof reintroductionYear === 'number'
-                      ? reintroductionYear
-                      : undefined,
-                },
-              ] as const,
-            ]
-          : [],
-      ),
-    ),
-  );
-  return extinctions.get(partId);
-}
-
-/**
- * Availability X, or a year after the part went out of production and before it
- * came back (MegaMek interfaces/ITechnology.java:225-234; ComStar never lost
- * what was later recovered). The catalog's years are the Inner Sphere's, so a
- * Clan campaign is held to them for Clan parts only.
- */
-function isExtinct(
-  { campaignType, factionId }: ICampaign,
-  { partId, availability }: IAcquisitionRequest,
+/** Availability X, or out of use this year (MekHQ Campaign.java:4860-4864). */
+const isExtinct = (
+  campaign: ICampaign,
+  { partId, ratedAs = partId, availability }: IAcquisitionRequest,
   date: Date,
-): boolean {
-  if (availability === AvailabilityRating.X) return true;
-  const part = getEquipmentEntry(partIdFor(partId));
-  const years = part && extinctionYears(part.id);
-  if (!years?.extinct) return false;
-  if (campaignType === CampaignType.CLAN && part?.techBase !== 'CLAN')
-    return false;
-  if (factionId === 'comstar' && years.back !== undefined) return false;
-  const year = date.getUTCFullYear();
-  return (
-    years.extinct < year && (years.back === undefined || year < years.back)
-  );
-}
+): boolean =>
+  isUnobtainable(campaign, ratedAs, availability, date.getUTCFullYear()) ||
+  isOutOfUse(campaign, ratedAs, date.getUTCFullYear());
+
+/** The campaign's options bar a new order for the part on this day. */
+const isBarredAsExtinct = (
+  campaign: ICampaign,
+  request: IAcquisitionRequest,
+  date: Date,
+): boolean =>
+  Boolean(campaign.options.noExtinctParts) &&
+  isExtinct(campaign, request, date);
+
+/** The request as it is ordered today: it keeps whether its part is barred. */
+export const asOrdered = (
+  campaign: ICampaign,
+  request: IAcquisitionRequest,
+  date = campaign.currentDate,
+): IAcquisitionRequest =>
+  isBarredAsExtinct(campaign, request, date)
+    ? { ...request, barredWhenOrdered: true }
+    : request;
 
 /** GrayMonday.java:207-211: the twelve months after the day it begins. */
 function isGrayMonday(date: Date): boolean {
@@ -90,15 +52,53 @@ function isGrayMonday(date: Date): boolean {
   );
 }
 
+/** ChaosObjectiveType.java:55-71, by ContractObjectiveType.java:44-119. */
+const CONTRACT_PART_MODIFIERS: Readonly<Record<AtBContractType, number>> = {
+  [AtBContractType.GARRISON_DUTY]: -1,
+  [AtBContractType.CADRE_DUTY]: 0,
+  [AtBContractType.SECURITY_DUTY]: -1,
+  [AtBContractType.RIOT_DUTY]: -1,
+  [AtBContractType.RETAINER]: -1,
+  [AtBContractType.DIVERSIONARY_RAID]: 2,
+  [AtBContractType.OBJECTIVE_RAID]: 2,
+  [AtBContractType.RECON_RAID]: 2,
+  [AtBContractType.EXTRACTION_RAID]: 2,
+  [AtBContractType.ASSASSINATION]: 3,
+  [AtBContractType.OBSERVATION_RAID]: 2,
+  [AtBContractType.GUERRILLA_WARFARE]: 3,
+  [AtBContractType.ESPIONAGE]: 1,
+  [AtBContractType.SABOTAGE]: 1,
+  [AtBContractType.TERRORISM]: 1,
+  [AtBContractType.PLANETARY_ASSAULT]: 2,
+  [AtBContractType.RELIEF_DUTY]: 2,
+  [AtBContractType.PIRATE_HUNTING]: 1,
+  [AtBContractType.MOLE_HUNTING]: 1,
+};
+
+/**
+ * The lowest number among the running contracts, 0 without one
+ * (Campaign.java:4915-4927). An old-style contract has no type and is skipped.
+ */
+function contractPartModifier(campaign: ICampaign): number {
+  const found = selectActiveContracts(campaign).flatMap(({ atbContractType }) =>
+    atbContractType ? [CONTRACT_PART_MODIFIERS[atbContractType]] : [],
+  );
+  return found.length ? Math.min(...found) : 0;
+}
+
 /** What changes the roll on every planet alike (Campaign.java:4861-4913). */
 function campaignModifiers(
   campaign: ICampaign,
   request: IAcquisitionRequest,
   date: Date,
 ): readonly IAcquisitionModifier[] {
-  const { noExtinctParts, simulateGrayMonday } = campaign.options;
+  const { simulateGrayMonday } = campaign.options;
+  const contract = campaign.options.restrictPartsByMission
+    ? contractPartModifier(campaign)
+    : 0;
   return [
-    ...(noExtinctParts && isExtinct(campaign, request, date)
+    ...(contract ? [{ name: 'Running Contract', value: contract }] : []),
+    ...(request.barredWhenOrdered && isBarredAsExtinct(campaign, request, date)
       ? [{ name: 'Extinct', value: IMPOSSIBLE }]
       : []),
     ...(simulateGrayMonday && isGrayMonday(date)
@@ -115,6 +115,15 @@ export const searchPlaces = (
   campaign: ICampaign,
 ): readonly (ISupplyPlanet | undefined)[] =>
   campaign.options.planetAffectsParts ? supplyPlanets(campaign) : [undefined];
+
+/**
+ * Whether a planet is named and sends by its own distance: once the campaign
+ * searches by jumps. An older save keeps its delivery rule and report.
+ */
+export const sendsByDistance = (
+  options: ICampaign['options'],
+  place: ISupplyPlanet,
+): boolean => place.jumps > 0 || options.partSearchJumps !== undefined;
 
 /** Everything that changes the roll for `request` at this place. */
 export const searchModifiers = (

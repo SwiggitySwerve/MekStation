@@ -5,7 +5,7 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
@@ -20,7 +20,6 @@ import { DayPhase, _resetDayPipeline, getDayPipeline } from '../../dayPipeline';
 import {
   createVocationalTrainingProcessor,
   processVocationalTraining,
-  registerVocationalTrainingProcessor,
 } from '../vocationalTrainingProcessor';
 
 const vocationalTrainingProcessor =
@@ -247,37 +246,40 @@ describe('processVocationalTraining', () => {
     expect(updated?.traits?.vocationalXPTimer).toBe(0);
   });
 
-  it('should skip inactive personnel', () => {
-    const campaign = createTestCampaign({});
+  it.each([CampaignPilotStatus.KIA, CampaignPilotStatus.MIA])(
+    'should skip inactive personnel (%s)',
+    (status) => {
+      const campaign = createTestCampaign({});
 
-    // Roster entry status is KIA (non-Active) so processor skips this entry.
-    useCampaignRosterStore.setState({
-      pilots: [
-        createRosterEntry('person-001', {
-          status: CampaignPilotStatus.KIA,
-          traits: { vocationalXPTimer: 29 },
-        }),
-      ],
-      units: [],
-      missions: [],
-      activeMissionId: null,
-      missionCount: 0,
-      campaignId: 'campaign-001',
-    });
-    usePilotStore.setState({ pilots: [buildVaultPilot('person-001')] });
+      // Any roster status but Active makes the processor skip the entry.
+      useCampaignRosterStore.setState({
+        pilots: [
+          createRosterEntry('person-001', {
+            status,
+            traits: { vocationalXPTimer: 29 },
+          }),
+        ],
+        units: [],
+        missions: [],
+        activeMissionId: null,
+        missionCount: 0,
+        campaignId: 'campaign-001',
+      });
+      usePilotStore.setState({ pilots: [buildVaultPilot('person-001')] });
 
-    const { updatedCampaign, events } = processVocationalTraining(
-      campaign,
-      () => 0,
-      campaignDayStores,
-    );
+      const { updatedCampaign, events } = processVocationalTraining(
+        campaign,
+        () => 0,
+        campaignDayStores,
+      );
 
-    expect(events).toHaveLength(0);
-    const updated = useCampaignRosterStore
-      .getState()
-      .pilots.find((__p) => __p.pilotId === 'person-001');
-    expect(updated?.traits?.vocationalXPTimer).toBe(29);
-  });
+      expect(events).toHaveLength(0);
+      const updated = useCampaignRosterStore
+        .getState()
+        .pilots.find((__p) => __p.pilotId === 'person-001');
+      expect(updated?.traits?.vocationalXPTimer).toBe(29);
+    },
+  );
 
   it('should skip child personnel', () => {
     const birthDate = new Date('3020-01-01'); // 5 years old
@@ -344,73 +346,6 @@ describe('processVocationalTraining', () => {
       .getState()
       .pilots.find((__p) => __p.pilotId === 'person-001');
     expect(updated?.traits?.vocationalXPTimer).toBe(29);
-  });
-
-  it('should skip prisoner personnel', () => {
-    const campaign = createTestCampaign({});
-
-    // Roster entry status is MIA (non-Active) — closest CampaignPilotStatus
-    // to POW; the processor only checks for Active, so any non-Active skips.
-    useCampaignRosterStore.setState({
-      pilots: [
-        createRosterEntry('person-001', {
-          status: CampaignPilotStatus.MIA,
-          traits: { vocationalXPTimer: 29 },
-        }),
-      ],
-      units: [],
-      missions: [],
-      activeMissionId: null,
-      missionCount: 0,
-      campaignId: 'campaign-001',
-    });
-    usePilotStore.setState({ pilots: [buildVaultPilot('person-001')] });
-
-    const { updatedCampaign, events } = processVocationalTraining(
-      campaign,
-      () => 0,
-      campaignDayStores,
-    );
-
-    expect(events).toHaveLength(0);
-    const updated = useCampaignRosterStore
-      .getState()
-      .pilots.find((__p) => __p.pilotId === 'person-001');
-    expect(updated?.traits?.vocationalXPTimer).toBe(29);
-  });
-
-  it('should reset timer after check regardless of success', () => {
-    const campaign = createTestCampaign({
-      options: {
-        ...createDefaultCampaignOptions(),
-        vocationalXPTargetNumber: 12, // Impossible to roll
-      },
-    });
-
-    useCampaignRosterStore.setState({
-      pilots: [
-        createRosterEntry('person-001', { traits: { vocationalXPTimer: 29 } }),
-      ],
-      units: [],
-      missions: [],
-      activeMissionId: null,
-      missionCount: 0,
-      campaignId: 'campaign-001',
-    });
-    usePilotStore.setState({ pilots: [buildVaultPilot('person-001')] });
-
-    // Roll 2 (1+1) vs TN 12 = failure
-    const random = randomFor2d6(1, 1);
-    const { updatedCampaign } = processVocationalTraining(
-      campaign,
-      random,
-      campaignDayStores,
-    );
-
-    const updated = useCampaignRosterStore
-      .getState()
-      .pilots.find((__p) => __p.pilotId === 'person-001');
-    expect(updated?.traits?.vocationalXPTimer).toBe(0);
   });
 
   it('should use default values when options not set', () => {
@@ -567,21 +502,5 @@ describe('vocationalTrainingProcessor.process', () => {
         .pilots.find((__p) => __p.pilotId === 'person-001')?.traits
         ?.vocationalXPTimer,
     ).toBe(29);
-  });
-});
-
-describe('registerVocationalTrainingProcessor', () => {
-  beforeEach(() => {
-    _resetDayPipeline();
-  });
-
-  it('should register processor in pipeline', () => {
-    registerVocationalTrainingProcessor(campaignDayStores);
-    const pipeline = getDayPipeline();
-    const processors = pipeline.getProcessors();
-    const processor = processors.find((p) => p.id === 'vocational-training');
-
-    expect(processor).toBeDefined();
-    expect(processor?.id).toBe('vocational-training');
   });
 });

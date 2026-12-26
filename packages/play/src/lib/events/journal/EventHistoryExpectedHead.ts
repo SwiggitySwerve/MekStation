@@ -1,6 +1,5 @@
 /**
- * Branch-aware expected-head validation (add-authoritative-history-branches
- * task 1.4; design D5).
+ * Branch-aware expected-head validation.
  *
  * A client names the branch, revision, and generation it believes is
  * current. This decides whether that belief still holds, and when it does
@@ -16,7 +15,7 @@
  *   that there is no write path to reach.
  * - **It enables no branch creation.** Validation needs no creation
  *   capability, so a production surface can adopt it while its store still
- *   holds the refusing seam and stays genesis-only until PR 2.
+ *   holds the refusing seam.
  *
  * An unknown branch id is STALE, not an error: a client reconnecting with
  * a branch this server never had is in exactly the position a superseded

@@ -80,6 +80,7 @@ const mockCampaignRoutingState = {
   isCampaignSyncPending: false,
   returnToCampaign: jest.fn(),
   unavailableUnitId: null as string | null,
+  unavailableReason: null as string | null,
 };
 
 jest.mock('next/router', () => ({ useRouter: jest.fn() }));
@@ -87,6 +88,8 @@ jest.mock('next/router', () => ({ useRouter: jest.fn() }));
 jest.mock('@/stores/useTabManagerStore', () => ({
   useTabManagerStore: Object.assign(jest.fn(), {
     persist: { rehydrate: jest.fn(() => Promise.resolve()) },
+    subscribe: () => () => undefined,
+    getState: () => ({ tabs: [] }),
   }),
 }));
 
@@ -183,6 +186,46 @@ describe('CustomizerWithRouter route and persisted-tab composition', () => {
       );
     });
   });
+
+  it.each([
+    ['BattleMech', 'turret', 'structure'],
+    ['BattleMech', 'no-such-tab', 'preview'],
+    ['Vehicle', 'criticals', 'structure'],
+    ['Infantry', 'turret', 'platoon'],
+    ['DropShip', 'armor-x', 'preview'],
+  ])(
+    'corrects the address of a %s that names the tab %s',
+    async (unitType, word, shown) => {
+      mockTabManagerState.tabs = [{ id: UNIT_ID, unitType }];
+      const router = mockCustomizerRoute([UNIT_ID, word]);
+      render(<CustomizerWithRouter />);
+
+      await waitFor(() =>
+        expect(router.replace).toHaveBeenCalledWith(
+          `/customizer/${UNIT_ID}/${shown}`,
+          undefined,
+          { shallow: true },
+        ),
+      );
+      expect(screen.getByTestId('unit-type-router')).toHaveAttribute(
+        'data-active-tab',
+        shown,
+      );
+      // A step of its own would bring the Back button to the wrong word again.
+      expect(router.push).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([[[UNIT_ID, 'armor']], [[UNIT_ID]]])(
+    'leaves the address %s as it is',
+    async (slug) => {
+      const router = mockCustomizerRoute(slug);
+      render(<CustomizerWithRouter />);
+      await screen.findByTestId('unit-type-router');
+      expect(router.replace).not.toHaveBeenCalled();
+      expect(router.push).not.toHaveBeenCalled();
+    },
+  );
 
   it('uses rendered unit scope and remounts the editor subtree on a unit switch', async () => {
     const show = Object.getOwnPropertyDescriptor(
@@ -324,8 +367,15 @@ describe('CustomizerWithRouter route and persisted-tab composition', () => {
       '/gameplay/campaigns/campaign-1#campaign-save-status',
     );
     mockCampaignRoutingState.unavailableUnitId = campaignRoute.unitId;
+    mockCampaignRoutingState.unavailableReason =
+      'Atlas has no design on record, so its refit cannot be priced.';
     view.rerender(<CustomizerWithRouter />);
     expect(screen.queryByTestId('unit-type-router')).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Atlas has no design on record, so its refit cannot be priced.',
+      ),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole('status', { name: 'Campaign save status' }),
     ).toHaveTextContent('Changes unsent');

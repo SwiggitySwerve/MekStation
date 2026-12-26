@@ -19,23 +19,19 @@ export function useCustomizerTabShell<TState, TTabId extends string>({
   initialTab,
   onTabChange,
 }: UseCustomizerTabShellOptions<TState, TTabId>): {
-  readonly tabBarProps: Pick<
-    UseCustomizerTabsResult<TState>,
-    'activeTab' | 'dirtyTabs' | 'errorTabs'
-  > & {
+  readonly tabBarProps: Pick<UseCustomizerTabsResult<TState>, 'activeTab'> & {
     readonly tabs: ReturnType<typeof toCustomizerTabConfigs>;
     readonly onTabChange: (tabId: string) => void;
   };
   readonly activeTab: string;
   readonly TabComponent: TabSpec<TState>['component'] | undefined;
 } {
-  const { visibleSpecs, activeTab, setActiveTab, dirtyTabs, errorTabs } =
-    useCustomizerTabs({
-      specs,
-      state,
-      initialTabId: initialTab,
-      onTabChange: (tabId) => onTabChange?.(tabId as TTabId),
-    });
+  const { visibleSpecs, activeTab, setActiveTab } = useCustomizerTabs({
+    specs,
+    state,
+    initialTabId: initialTab,
+    onTabChange: (tabId) => onTabChange?.(tabId as TTabId),
+  });
 
   const activeSpec =
     visibleSpecs.find((spec) => spec.id === activeTab) ?? visibleSpecs[0];
@@ -45,8 +41,6 @@ export function useCustomizerTabShell<TState, TTabId extends string>({
       tabs: toCustomizerTabConfigs(visibleSpecs),
       activeTab,
       onTabChange: setActiveTab,
-      dirtyTabs,
-      errorTabs,
     },
     activeTab,
     TabComponent: activeSpec?.component,

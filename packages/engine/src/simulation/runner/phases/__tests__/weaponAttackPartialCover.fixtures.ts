@@ -1,6 +1,7 @@
 import type { ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
 
 import {
+  FiringArc,
   Facing,
   GamePhase,
   GameSide,
@@ -169,6 +170,7 @@ export function resolveArgs(
     toHitNumber?: number;
     projectileCount?: number;
     targetArmor?: Readonly<Record<string, number>>;
+    targetIsQuad?: boolean;
   } = {},
 ) {
   const currentState = makeState();
@@ -184,6 +186,7 @@ export function resolveArgs(
           ...(options.targetArmor
             ? { armor: { ...target.armor, ...options.targetArmor } }
             : {}),
+          ...(options.targetIsQuad ? { isQuad: true } : {}),
           ...(options.targetQuirks ? { unitQuirks: options.targetQuirks } : {}),
           ...(options.targetAbilities
             ? { abilities: options.targetAbilities }
@@ -202,7 +205,7 @@ export function resolveArgs(
     weapon: makeWeapon(),
     attackRoll: options.attackRoll ?? 8,
     toHitNumber: options.toHitNumber ?? 6,
-    firingArc: 'front' as const,
+    firingArc: FiringArc.Front,
     partialCover,
     ...(options.projectileCount !== undefined
       ? { projectileCount: options.projectileCount }

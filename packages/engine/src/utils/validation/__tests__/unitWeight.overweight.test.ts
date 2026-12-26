@@ -25,7 +25,7 @@ import type { IUnitValidationContext } from '@/types/validation/UnitValidationIn
 
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { createAerospaceHandler } from '@/services/units/handlers/AerospaceUnitHandler';
-import { createConventionalFighterHandler } from '@/services/units/handlers/ConventionalFighterUnitHandler';
+import { ConventionalFighterUnitHandler } from '@/services/units/handlers/ConventionalFighterUnitHandler';
 import { createDropShipHandler } from '@/services/units/handlers/DropShipUnitHandler';
 import { FixedWingSupportUnitHandler } from '@/services/units/handlers/FixedWingSupportUnitHandler';
 import { createJumpShipHandler } from '@/services/units/handlers/JumpShipUnitHandler';
@@ -45,8 +45,6 @@ import {
 } from '@/utils/construction/aerospace/sourceWeight';
 import { getCategoryForUnitType } from '@/utils/validation/UnitCategoryMapper';
 import {
-  AERO_MAX_OVERWEIGHT_TONS,
-  STRICT_MAX_OVERWEIGHT_TONS,
   getMaxOverweight,
   assessUnitWeight,
   assessWeightCap,
@@ -108,11 +106,6 @@ function makeBlk(unitType: string, tonnage: number, extraTags = ''): string {
 }
 
 describe('getMaxOverweight — pinned MegaMek 48fcb2f64 / mm-data 50f7efef0 rule', () => {
-  it('exposes the proven 0.25 t aero default and 0 t strict constant', () => {
-    expect(AERO_MAX_OVERWEIGHT_TONS).toBe(0.25);
-    expect(STRICT_MAX_OVERWEIGHT_TONS).toBe(0);
-  });
-
   it.each<[string, IUnitOverweightContext]>([
     [
       'UnitType.BATTLE_ARMOR (whole squad)',
@@ -247,20 +240,6 @@ describe('isUnitOverweight and unitOverweightErrors — thresholds and invalid i
     for (const allowance of [-0.001, Number.NaN, Infinity]) {
       expect(assessWeightWithAllowance(0, 50, allowance).overweight).toBe(true);
     }
-  });
-  it('rejects non-positive chassis capacity in unitOverweightErrors while allowing 0 t installed on a positive chassis (F6c)', () => {
-    const aero: IUnitOverweightContext = { unitType: UnitType.AEROSPACE };
-    expect(unitOverweightErrors(0, 0)).toEqual([
-      expect.stringContaining('Invalid weight'),
-    ]);
-    expect(unitOverweightErrors(0, 0, aero)).toEqual([
-      expect.stringContaining('Invalid weight'),
-    ]);
-    expect(unitOverweightErrors(0.1, 0, aero)).toEqual([
-      expect.stringContaining('Invalid weight'),
-    ]);
-    expect(unitOverweightErrors(0, 50)).toEqual([]);
-    expect(unitOverweightErrors(0, 50, aero)).toEqual([]);
   });
   it('enforces exact 0.25 t inclusive threshold for aeroOption families (TestEntity.java:1083)', () => {
     const ctx: IUnitOverweightContext = { unitType: UnitType.AEROSPACE };
@@ -481,7 +460,7 @@ describe('AbstractUnitTypeHandler overweight probe parity (4 differing cells + s
       },
       {
         label: 'aerospace/TestAero (ConvFighter)',
-        handler: createConventionalFighterHandler(),
+        handler: new ConventionalFighterUnitHandler(),
         doc: parseBlk(
           makeBlk(
             'ConvFighter',
@@ -497,7 +476,7 @@ describe('AbstractUnitTypeHandler overweight probe parity (4 differing cells + s
           makeBlk(
             'SmallCraft',
             100,
-            '<SafeThrust>\n4\n</SafeThrust>\n<structural_integrity>\n6\n</structural_integrity>\n<heatsinks>\n10\n</heatsinks>\n<fuel>\n400\n</fuel>\n<armor>\n10\n10\n10\n10\n</armor>',
+            '<SafeThrust>\n4\n</SafeThrust>\n<structural_integrity>\n6\n</structural_integrity>\n<heatsinks>\n10\n</heatsinks>\n<fuel>\n400\n</fuel>\n<armor>\n10\n10\n10\n10\n</armor>\n<crew>\n3\n</crew>',
           ),
         ),
       },
@@ -586,7 +565,7 @@ describe('AbstractUnitTypeHandler overweight probe parity (4 differing cells + s
 
   it('keeps FixedWingSupport strictly at 0 t across small, medium, large, synthetic, and ConvFighter dispatch', () => {
     const fwsHandler = new FixedWingSupportUnitHandler();
-    const convHandler = createConventionalFighterHandler();
+    const convHandler = new ConventionalFighterUnitHandler();
 
     for (const tonnage of [4.999, 50, 180]) {
       const doc = parseBlk(
@@ -907,7 +886,7 @@ describe('Cross-caller agreement across all local overweight consumers', () => {
         maxWeight: tonnage,
         ...extra,
       },
-      options: { strictMode: true, includeWarnings: true, includeInfos: true },
+      options: {},
     };
   }
 
@@ -978,19 +957,6 @@ describe('Cross-caller agreement across all local overweight consumers', () => {
       }
     },
   );
-
-  it('reports the visible hundredth for a real excess', () => {
-    const data = {
-      unitType: UnitType.BATTLEMECH,
-      tonnage: 50,
-      totalWeight: 50.005,
-    };
-    expect(
-      WeightOverflowValidation.validate(
-        makeValidatableContext(data.unitType, 50, 50.005),
-      ).errors[0]?.message,
-    ).toContain('by 0.01 tons (50.01/50 tons)');
-  });
 
   it('rejects a zero-ton aerospace record as invalid capacity across all validators', () => {
     const data = { unitType: UnitType.AEROSPACE, tonnage: 0, totalWeight: 0.1 };

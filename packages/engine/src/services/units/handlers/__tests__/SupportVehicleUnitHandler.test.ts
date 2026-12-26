@@ -5,11 +5,8 @@
  */
 
 import { VehicleLocation } from '@/types/construction/UnitLocation';
-import { TechBase, RulesLevel, WeightClass } from '@/types/enums';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { SupportVehicleSizeClass } from '@/types/unit/VehicleInterfaces';
 
 import {
   type SupportVehicleUnitHandler,
@@ -18,9 +15,6 @@ import {
 // ============================================================================
 import {
   createMockBlkDocument,
-  createSmallSupportVehicleDocument,
-  createMediumSupportVehicleDocument,
-  createLargeSupportVehicleDocument,
   createHoverSupportVehicleDocument,
   createVTOLSupportVehicleDocument,
   createNavalSupportVehicleDocument,
@@ -29,9 +23,7 @@ import {
   createWiGESupportVehicleDocument,
   createRailSupportVehicleDocument,
   createMaglevSupportVehicleDocument,
-  createClanSupportVehicleDocument,
   createStationarySupportVehicleDocument,
-  createMultiLocationEquipmentDocument,
 } from './SupportVehicleUnitHandler.test-helpers';
 
 describe('SupportVehicleUnitHandler', () => {
@@ -52,16 +44,6 @@ describe('SupportVehicleUnitHandler', () => {
 
     it('should have correct display name', () => {
       expect(handler.displayName).toBe('Support Vehicle');
-    });
-
-    it('should return VehicleLocation values from getLocations()', () => {
-      const locations = handler.getLocations();
-      expect(locations).toContain(VehicleLocation.FRONT);
-      expect(locations).toContain(VehicleLocation.LEFT);
-      expect(locations).toContain(VehicleLocation.RIGHT);
-      expect(locations).toContain(VehicleLocation.REAR);
-      expect(locations).toContain(VehicleLocation.TURRET);
-      expect(locations).toContain(VehicleLocation.BODY);
     });
 
     it('should return all VehicleLocation enum values', () => {

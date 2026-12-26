@@ -6,6 +6,7 @@ import type { IStarmapTravelPreview } from '@/lib/starmap/starmapTravelTypes';
 
 import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { Notice } from '@/components/ui';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { plural } from '@/utils/formatting/plural';
 
 /** The journey to the selected system: costs, route and what waits on it. */
@@ -16,6 +17,16 @@ export function StarmapPreviewDetails({
 }): React.ReactElement {
   return (
     <div className="space-y-3 text-sm">
+      {preview.commandCircuit && preview.routeLegs.length > 1 ? (
+        <p
+          className="text-text-theme-secondary"
+          data-testid="starmap-command-circuit"
+        >
+          This journey uses a command circuit, so the waits to recharge are much
+          shorter.
+        </p>
+      ) : null}
+
       {preview.employerShare ? (
         <p className="text-text-theme-secondary">
           Your employer there pays {Math.round(preview.employerShare * 100)}% of
@@ -78,6 +89,14 @@ export function StarmapPreviewDetails({
         </Notice>
       ) : null}
 
+      {preview.contractsLeft?.length ? (
+        <Notice tone="warning" data-testid="starmap-contracts-left">
+          If you leave now, this contract stops:{' '}
+          {preview.contractsLeft.join(', ')}. It starts over, for its full
+          length, on the day you are back.
+        </Notice>
+      ) : null}
+
       <p className="text-text-theme-secondary text-xs">
         Repair: {plural(preview.progressSummary.repairProgressUnits, 'unit')}{' '}
         worked on,{' '}
@@ -137,6 +156,10 @@ export function StarmapLensDetails({
             label: 'Contracts',
             value: value(String(lens.contractCount), 'starmap-lens-contracts'),
           },
+          {
+            label: 'Planet',
+            value: lens.planet,
+          },
         ]}
       />
       <p className="text-text-theme-secondary text-xs">
@@ -156,18 +179,13 @@ export function StarmapLensDetails({
 }
 
 function formatDate(value: string | undefined): string {
-  return value ? value.slice(0, 10) : '--';
+  return value ? formatCampaignDate(new Date(value)) : '--';
 }
 
-export function formatTravelTimingMetric(
+export function formatArrivalDate(
   preview: IStarmapTravelPreview | null,
-  isCurrentSystemBlocker: boolean,
 ): string {
-  if (!preview) return '--';
-  const date = formatDate(
-    isCurrentSystemBlocker ? preview.departureDate : preview.arrivalDate,
-  );
-  return isCurrentSystemBlocker ? `${date} (now)` : date;
+  return formatDate(preview?.arrivalDate);
 }
 
 function formatDays(hours: number): string {

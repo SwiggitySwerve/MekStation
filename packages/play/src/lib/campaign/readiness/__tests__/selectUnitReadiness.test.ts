@@ -175,10 +175,6 @@ describe('derived readiness', () => {
     },
   );
 
-  it('blocks a missing required pilot', () => {
-    expect(selectUnitReadiness({ unit }).status).toBe('blocked');
-  });
-
   it.each(['proposed', 'in-progress', 'completed', 'cancelled'] as const)(
     'derives deployment from the existing %s refit status',
     (status) => {

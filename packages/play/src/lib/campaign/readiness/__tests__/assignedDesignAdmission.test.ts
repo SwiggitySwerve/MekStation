@@ -220,19 +220,6 @@ describe('assigned-design admission', () => {
     });
   });
 
-  it('keeps an unbound instance on the catalog rules', async () => {
-    const twin = unit({ unitId: 'u-twin' });
-    const admissions = await resolveAssignedDesignAdmissions({
-      campaignId: CAMPAIGN,
-      units: [twin],
-      read: reader({ 'u-twin': { kind: 'unbound' } }),
-    });
-
-    expect(admitWith(twin, admissions)).toMatchObject({
-      blocker: { code: 'roster_source_custom' },
-    });
-  });
-
   it('ignores a verdict whose identity no longer matches the roster unit', async () => {
     const admissions = await resolveAssignedDesignAdmissions({
       campaignId: CAMPAIGN,

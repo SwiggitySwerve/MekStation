@@ -1,5 +1,5 @@
 /**
- * SQLite wiring for the grant campaign channel (task 3.3).
+ * SQLite wiring for the grant campaign channel.
  *
  * Builds projection deps from the process SQLite handle. Clocks are
  * injected by the caller; this module never reads the system clock.

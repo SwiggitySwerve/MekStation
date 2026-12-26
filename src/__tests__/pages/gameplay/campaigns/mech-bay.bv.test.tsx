@@ -4,7 +4,7 @@ import React from 'react';
 import type { IRefitOrder } from '@/types/campaign/Refit';
 import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
-import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
+import { STANDARD_50_TON_CONFIGURATION } from '@/lib/campaign/refit/__tests__/standardConfiguration.test-helpers';
 import { parseCustomCombatDefinition } from '@/services/units/customCombatDefinition';
 import { RefitClass } from '@/types/campaign/Refit';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
@@ -186,7 +186,7 @@ describe('MechBayPage BV loading', () => {
       id: 'retry-refit',
       unitId: 'roster-atlas',
       status: 'in-progress',
-      targetConfiguration: DEFAULT_UNIT_CONFIGURATION,
+      targetConfiguration: STANDARD_50_TON_CONFIGURATION,
       refitClass: RefitClass.EquipmentSwap,
       estimatedCost: 1000,
       estimatedHours: 20,
@@ -220,6 +220,22 @@ describe('MechBayPage BV loading', () => {
       'retry-refit',
     );
     expect(mockSaveCampaign).toHaveBeenCalledTimes(2);
+  });
+
+  it('says that values are loading, and only then that the catalog has none', async () => {
+    let answer: (rows: object[]) => void = () => undefined;
+    const rows = new Promise<object[]>((resolve) => {
+      answer = resolve;
+    });
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      json: async () => ({ success: true, data: await rows }),
+    })) as unknown as jest.MockedFunction<typeof fetch>;
+    render(<MechBayPage />);
+    const row = screen.getByTestId('mech-bay-loadout-roster-atlas');
+    expect(row).toHaveTextContent('BV: loading…');
+    answer([]);
+    await waitFor(() => expect(row).toHaveTextContent('BV: not cataloged'));
   });
 
   it('reads the weight and BV of a bought vehicle from its own family', async () => {
@@ -257,21 +273,6 @@ describe('MechBayPage BV loading', () => {
     } finally {
       mockRosterState.units = mechsOnly;
     }
-  });
-
-  it('sources displayed BV from the server BV-enriched units API', async () => {
-    render(<MechBayPage />);
-
-    await waitFor(() => {
-      expect(
-        screen.getByTestId('mech-bay-loadout-roster-atlas'),
-      ).toHaveTextContent('BV: 1,897');
-    });
-    expect(
-      screen.getByTestId('mech-bay-loadout-roster-atlas'),
-    ).toHaveTextContent('Weight: 100 tons');
-    expect(global.fetch).toHaveBeenCalledWith('/api/units?includeBV=true');
-    expect(mockRawCanonicalGetIndex).not.toHaveBeenCalled();
   });
 
   it('counts destroyed units apart in a co-op campaign', async () => {

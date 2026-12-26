@@ -12,23 +12,13 @@ import {
   type IUnitValidationRuleResult,
 } from '@/types/validation/UnitValidationInterfaces';
 
-import {
-  createRuleResult,
-  createEmptyRuleResult,
-  addRuleDiagnostic,
-} from '../ruleResults';
+import { createRuleResult, addRuleDiagnostic } from '../ruleResults';
 
-const CRITICAL_SLOT_OVERFLOW_VALIDATION_SLOTS_CATEGORY =
-  ValidationCategory.SLOTS;
-
-/**
- * VAL-UNIV-015: Critical Slot Overflow Validation
- */
 export const CriticalSlotOverflowValidation: IUnitValidationRuleDefinition = {
   id: 'VAL-UNIV-015',
   name: 'Critical Slot Overflow Validation',
   description: 'Validate no location exceeds its critical slot capacity',
-  category: CRITICAL_SLOT_OVERFLOW_VALIDATION_SLOTS_CATEGORY,
+  category: ValidationCategory.SLOTS,
   applicableUnitTypes: 'ALL',
   priority: 15,
 
@@ -42,7 +32,7 @@ export const CriticalSlotOverflowValidation: IUnitValidationRuleDefinition = {
     const warnings: IUnitValidationError[] = [];
 
     if (!unit.slotsByLocation) {
-      return createEmptyRuleResult(this);
+      return createRuleResult(this);
     }
 
     for (const [locationKey, slotInfo] of Object.entries(

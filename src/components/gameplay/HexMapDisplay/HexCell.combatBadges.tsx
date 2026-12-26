@@ -4,6 +4,7 @@ import type { ICombatRangeHex, IHexCoordinate } from '@/types/gameplay';
 import type { ITacticalMapCombatLosBlockerReference } from '@/utils/gameplay/tacticalMapProjection';
 
 import { TerrainType } from '@/types/gameplay';
+import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import {
   formatCombatBadgeSummary,
@@ -68,10 +69,6 @@ function formatCombatVisibilityBadgeLabel(
   }
 }
 
-function formatHexKey(hex: IHexCoordinate): string {
-  return `${hex.q},${hex.r}`;
-}
-
 function formatLOSBlockerTerrainLabel(
   terrain: TerrainType | undefined,
 ): string {
@@ -81,6 +78,8 @@ function formatLOSBlockerTerrainLabel(
     case TerrainType.LightWoods:
     case TerrainType.HeavyWoods:
       return 'WDS';
+    case TerrainType.Jungle:
+      return 'JGL';
     case TerrainType.Smoke:
       return 'SMK';
     default:
@@ -114,12 +113,12 @@ function formatLOSBlockerTitle(
   refs: readonly ITacticalMapCombatLosBlockerReference[],
 ): string {
   const primary = strongestLOSBlockerReference(refs);
-  const targetHexes = refs.map((ref) => formatHexKey(ref.targetHex));
+  const targetHexes = refs.map((ref) => coordToKey(ref.targetHex));
   const uniqueReasons = Array.from(
     new Set(refs.map((ref) => ref.blocker.reason)),
   );
   const affectedTargets = `affects target hex${targetHexes.length === 1 ? '' : 'es'} ${targetHexes.join(', ')}`;
-  return `LOS ${primary.losState} at blocker ${formatHexKey(primary.blocker.hex)}: ${uniqueReasons.join('; ')}; ${affectedTargets}`;
+  return `LOS ${primary.losState} at blocker ${coordToKey(primary.blocker.hex)}: ${uniqueReasons.join('; ')}; ${affectedTargets}`;
 }
 
 export function CombatLineOfSightBlockerBadge({
@@ -138,7 +137,7 @@ export function CombatLineOfSightBlockerBadge({
   const primary = strongestLOSBlockerReference(blockerRefs);
   const label = formatLOSBlockerBadgeLabel(primary);
   const title = formatLOSBlockerTitle(blockerRefs);
-  const targetHexes = blockerRefs.map((ref) => formatHexKey(ref.targetHex));
+  const targetHexes = blockerRefs.map((ref) => coordToKey(ref.targetHex));
   const targetIds = blockerRefs.map((ref) => ref.targetUnitIds.join(','));
   const width = Math.max(44, label.length * 5.4 + 10);
   const isPartial = primary.losState === 'partial';

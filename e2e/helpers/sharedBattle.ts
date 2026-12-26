@@ -12,7 +12,7 @@ export const battleAdvance = (page: Page): Locator =>
   page.getByTestId('sp-advance-phase-button');
 /** Only one of these can end an empty activation. Locators stay strict. */
 export const declineActivation = (page: Page): Locator =>
-  page.getByRole('button', { name: /^(Pass activation|Hold Fire)$/ });
+  page.getByRole('button', { name: /^(Pass Activation|Hold Fire)$/ });
 
 /** Only the root name changes when a live battle crosses the breakpoint. */
 export async function expectBattleRoot(
@@ -74,10 +74,17 @@ export async function openBattleDetails(
 ): Promise<void> {
   const panel = battlePanel(page);
   if ((await panel.getAttribute('data-battle-panel')) === 'details') return;
-  if ((await panel.getAttribute('data-battle-panel')) !== 'menu')
-    await battleMenu(page).click();
-  await panel.getByRole('button', { name, exact: true }).click();
-  await expect(panel).toHaveAttribute('data-battle-panel', 'details');
+  // A new activation closes the menu, also between these two clicks.
+  await expect(async () => {
+    if ((await panel.getAttribute('data-battle-panel')) !== 'menu')
+      await battleMenu(page).click({ timeout: 2_000 });
+    await panel
+      .getByRole('button', { name, exact: true })
+      .click({ timeout: 2_000 });
+    await expect(panel).toHaveAttribute('data-battle-panel', 'details', {
+      timeout: 2_000,
+    });
+  }).toPass({ timeout: 15_000 });
 }
 
 export async function closeBattlePanel(page: Page): Promise<void> {
@@ -107,7 +114,7 @@ export async function reviewShots(page: Page): Promise<Locator> {
   await expect(open).toBeVisible();
   if ((await open.getAttribute('aria-expanded')) !== 'true') await open.click();
   const review = page.getByRole('region', {
-    name: 'Shooting results',
+    name: 'Shooting Results',
     exact: true,
   });
   await expect(review).toBeVisible();

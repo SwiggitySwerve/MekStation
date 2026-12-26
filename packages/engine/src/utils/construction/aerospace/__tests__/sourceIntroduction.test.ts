@@ -1,9 +1,6 @@
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
-import {
-  DEFAULT_VALIDATION_YEAR_SENTINEL,
-  INTRO_YEAR_MARGIN,
-} from '@/utils/construction/validationYear';
+import { INTRO_YEAR_MARGIN } from '@/utils/construction/validationYear';
 
 import type { Source } from '../sourceWeight';
 
@@ -11,12 +8,12 @@ import {
   javaAerospaceCockpitIntroduction,
   resolveAerospaceSourceTechSide,
   resolveIntroYearAerospaceFamily,
+  validateAerospaceSourceEquipmentIntroYears,
   validateAerospaceSourceIntroYears,
 } from '../sourceIntroduction';
 import {
   assessAerospaceSource,
   validateAerospaceSource,
-  validateEquipmentIntroYears,
 } from '../sourceValidation';
 
 const parser = new BlkParserService();
@@ -276,7 +273,9 @@ describe('aerospace sourceIntroduction (pinned TestAero & TestSupportVehicle)', 
       };
       expect(validateAerospaceSourceIntroYears(source)).toEqual([]);
       expect(validateAerospaceSourceIntroYears(source, 2000)).toEqual([]);
-      expect(validateEquipmentIntroYears(source, 2000)).toEqual([]);
+      expect(validateAerospaceSourceEquipmentIntroYears(source, 2000)).toEqual(
+        [],
+      );
       expect(
         assessAerospaceSource(source, 2000).errors.filter((e) =>
           /has intro date of/.test(e),
@@ -370,9 +369,7 @@ describe('aerospace sourceIntroduction (pinned TestAero & TestSupportVehicle)', 
       );
       expect(assessAerospaceSource(legal, 3055).errors).toEqual([]);
       // Sentinel <= 0 falls back to unit year (3069 -> valid)
-      expect(
-        validateAerospaceSource(legal, DEFAULT_VALIDATION_YEAR_SENTINEL),
-      ).toEqual([]);
+      expect(validateAerospaceSource(legal, -1)).toEqual([]);
       expect(validateAerospaceSource(legal, 0)).toEqual([]);
 
       // Relaxing override rescues an early-year fighter

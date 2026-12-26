@@ -11,6 +11,7 @@ import type { ITacticalCommandContext } from '@/types/gameplay';
 import { GamePhase, type ITacticalCommand } from '@/types/gameplay';
 import {
   physicalAttackTypeLabel,
+  type PhysicalAttackLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
@@ -22,7 +23,7 @@ import {
 
 export function buildPhysicalAttackCommands(
   ctx?: ITacticalCommandContext & {
-    readonly activeUnitSmallKind?: 'platoon' | 'squad';
+    readonly activeUnitSmallKind?: 'platoon' | 'squad' | 'proto';
   },
 ): readonly ITacticalCommand[] {
   // Equipment-reality gate (battle-armor-combat "Vibroclaw Attack", per
@@ -51,13 +52,7 @@ export function buildPhysicalAttackCommands(
     PhysicalFlailCommand,
     PhysicalWreckingBallCommand,
     ...carriedToolCommands(ctx),
-    ...(ctx?.activeUnitSmallKind
-      ? [
-          PhysicalLegAttackCommand,
-          squadCommand('swarm', 'Swarm Attack'),
-          squadCommand('stop-swarm', 'Stop Swarming'),
-        ]
-      : []),
+    ...(ctx?.activeUnitSmallKind === 'proto' ? [PhysicalFrenzyCommand] : []),
     ...(ctx?.activeUnitSmallKind === 'platoon' ? gasCommands(ctx) : []),
     ...(showVibroClaw ? [PhysicalVibroClawCommand] : []),
   ];
@@ -76,60 +71,35 @@ function gasCommands(
         (option) => option.attackType === attackType,
       ),
     )
-    .map((attackType) => ({
-      id: `physical.${attackType}`,
-      category: 'physical',
-      label: physicalAttackTypeLabel(attackType),
-      phaseConstraints: [GamePhase.PhysicalAttack],
-      requiresConfirmation: true,
-      undoable: false,
-      targetsEnemy: true,
-      availability: (current) =>
-        requireProjectedPhysicalAttack(current, [attackType]),
-      commit: () => ({
-        actionId: 'physical-attack',
-        payload: { attackType },
-      }),
-    }));
+    .map((attackType) =>
+      attackCommand(attackType, physicalAttackTypeLabel(attackType)),
+    );
 }
 
-/** Shown for platoons and battle armor squads only. */
-const PhysicalLegAttackCommand: ITacticalCommand = {
-  id: 'physical.leg-attack',
-  category: 'physical',
-  label: 'Leg Attack',
-  phaseConstraints: [GamePhase.PhysicalAttack],
-  requiresConfirmation: true,
-  undoable: false,
-  targetsEnemy: true,
-  availability(ctx) {
-    return requireProjectedPhysicalAttack(ctx, ['leg-attack']);
-  },
-  commit() {
-    return {
-      actionId: 'physical-attack',
-      payload: { attackType: 'leg-attack' },
-    };
-  },
-};
-
-/** A swarm order of a platoon or squad. */
-function squadCommand(
-  attackType: 'swarm' | 'stop-swarm',
+/** An order that needs nothing but the target, and a fixed limb if it has one. */
+function attackCommand(
+  attackType: PhysicalAttackType,
   label: string,
+  limb?: PhysicalAttackLimb,
 ): ITacticalCommand {
   return {
-    ...PhysicalLegAttackCommand,
     id: `physical.${attackType}`,
+    category: 'physical',
     label,
-    availability(ctx) {
-      return requireProjectedPhysicalAttack(ctx, [attackType]);
-    },
-    commit() {
-      return { actionId: 'physical-attack', payload: { attackType } };
-    },
+    phaseConstraints: [GamePhase.PhysicalAttack],
+    requiresConfirmation: true,
+    undoable: false,
+    targetsEnemy: true,
+    availability: (ctx) => requireProjectedPhysicalAttack(ctx, [attackType]),
+    commit: () => ({
+      actionId: 'physical-attack',
+      payload: { attackType, ...(limb ? { limb } : {}) },
+    }),
   };
 }
+
+/** A ProtoMech's attack on a unit in its own hex. */
+const PhysicalFrenzyCommand = attackCommand('frenzy', 'Frenzy');
 
 const PhysicalVibroClawCommand: ITacticalCommand = {
   id: 'physical.vibro-claw',
@@ -150,195 +120,29 @@ const PhysicalVibroClawCommand: ITacticalCommand = {
   },
 };
 
-const PhysicalPunchCommand: ITacticalCommand = {
-  id: 'physical.punch',
-  category: 'physical',
-  label: 'Punch',
-  phaseConstraints: [GamePhase.PhysicalAttack],
-  requiresConfirmation: true,
-  undoable: false,
-  targetsEnemy: true,
-  availability(ctx) {
-    return requireProjectedPhysicalAttack(ctx, ['punch']);
-  },
-  commit() {
-    return { actionId: 'physical-attack', payload: { attackType: 'punch' } };
-  },
-};
-
-const PhysicalKickCommand: ITacticalCommand = {
-  id: 'physical.kick',
-  category: 'physical',
-  label: 'Kick',
-  phaseConstraints: [GamePhase.PhysicalAttack],
-  requiresConfirmation: true,
-  undoable: false,
-  targetsEnemy: true,
-  availability(ctx) {
-    return requireProjectedPhysicalAttack(ctx, ['kick']);
-  },
-  commit() {
-    return { actionId: 'physical-attack', payload: { attackType: 'kick' } };
-  },
-};
-
-const PhysicalPushCommand: ITacticalCommand = {
-  id: 'physical.push',
-  category: 'physical',
-  label: 'Push',
-  phaseConstraints: [GamePhase.PhysicalAttack],
-  requiresConfirmation: true,
-  undoable: false,
-  targetsEnemy: true,
-  availability(ctx) {
-    return requireProjectedPhysicalAttack(ctx, ['push']);
-  },
-  commit() {
-    return { actionId: 'physical-attack', payload: { attackType: 'push' } };
-  },
-};
-
-const PhysicalTripCommand: ITacticalCommand = {
-  id: 'physical.trip',
-  category: 'physical',
-  label: 'Trip',
-  phaseConstraints: [GamePhase.PhysicalAttack],
-  requiresConfirmation: true,
-  undoable: false,
-  targetsEnemy: true,
-  availability(ctx) {
-    return requireProjectedPhysicalAttack(ctx, ['trip']);
-  },
-  commit() {
-    return { actionId: 'physical-attack', payload: { attackType: 'trip' } };
-  },
-};
-
-const PhysicalThrashCommand: ITacticalCommand = {
-  id: 'physical.thrash',
-  category: 'physical',
-  label: 'Thrash',
-  phaseConstraints: [GamePhase.PhysicalAttack],
-  requiresConfirmation: true,
-  undoable: false,
-  targetsEnemy: true,
-  availability(ctx) {
-    return requireProjectedPhysicalAttack(ctx, ['thrash']);
-  },
-  commit() {
-    return { actionId: 'physical-attack', payload: { attackType: 'thrash' } };
-  },
-};
-
-const PhysicalJumpJetAttackCommand: ITacticalCommand = {
-  id: 'physical.jump-jet-attack',
-  category: 'physical',
-  label: 'Jump Jet Attack',
-  phaseConstraints: [GamePhase.PhysicalAttack],
-  requiresConfirmation: true,
-  undoable: false,
-  targetsEnemy: true,
-  availability(ctx) {
-    return requireProjectedPhysicalAttack(ctx, ['jump-jet-attack']);
-  },
-  commit() {
-    return {
-      actionId: 'physical-attack',
-      payload: { attackType: 'jump-jet-attack', limb: 'rightLeg' },
-    };
-  },
-};
-
-const PhysicalBrushOffCommand: ITacticalCommand = {
-  id: 'physical.brush-off',
-  category: 'physical',
-  label: 'Brush Off',
-  phaseConstraints: [GamePhase.PhysicalAttack],
-  requiresConfirmation: true,
-  undoable: false,
-  targetsEnemy: true,
-  availability(ctx) {
-    return requireProjectedPhysicalAttack(ctx, ['brush-off']);
-  },
-  commit() {
-    return {
-      actionId: 'physical-attack',
-      payload: { attackType: 'brush-off', limb: 'rightArm' },
-    };
-  },
-};
-
-const PhysicalGrappleCommand: ITacticalCommand = {
-  id: 'physical.grapple',
-  category: 'physical',
-  label: 'Grapple',
-  phaseConstraints: [GamePhase.PhysicalAttack],
-  requiresConfirmation: true,
-  undoable: false,
-  targetsEnemy: true,
-  availability(ctx) {
-    return requireProjectedPhysicalAttack(ctx, ['grapple']);
-  },
-  commit() {
-    return { actionId: 'physical-attack', payload: { attackType: 'grapple' } };
-  },
-};
-
-const PhysicalBreakGrappleCommand: ITacticalCommand = {
-  id: 'physical.break-grapple',
-  category: 'physical',
-  label: 'Break Grapple',
-  phaseConstraints: [GamePhase.PhysicalAttack],
-  requiresConfirmation: true,
-  undoable: false,
-  targetsEnemy: true,
-  availability(ctx) {
-    return requireProjectedPhysicalAttack(ctx, ['break-grapple']);
-  },
-  commit() {
-    return {
-      actionId: 'physical-attack',
-      payload: { attackType: 'break-grapple' },
-    };
-  },
-};
-
-const PhysicalChargeCommand: ITacticalCommand = {
-  id: 'physical.charge',
-  category: 'physical',
-  label: 'Charge',
-  phaseConstraints: [GamePhase.PhysicalAttack],
-  requiresConfirmation: true,
-  undoable: false,
-  targetsEnemy: true,
-  availability(ctx) {
-    return requireProjectedPhysicalAttack(ctx, ['charge']);
-  },
-  commit() {
-    return { actionId: 'physical-attack', payload: { attackType: 'charge' } };
-  },
-};
-
-const PhysicalDeathFromAboveCommand: ITacticalCommand = {
-  id: 'physical.dfa',
-  category: 'physical',
-  label: 'Death From Above',
-  phaseConstraints: [GamePhase.PhysicalAttack],
-  requiresConfirmation: true,
-  undoable: false,
-  targetsEnemy: true,
-  availability(ctx) {
-    const base = requireProjectedPhysicalAttack(ctx, ['dfa']);
-    if (!base.available) return base;
-    // DFA requires jump-jet capacity. Until the context carries unit
-    // capabilities, the engine refuses non-jumping units. Wave 7.3+
-    // upgrades this to a `disabledReason: "No jump jets equipped."`
-    return { available: true };
-  },
-  commit() {
-    return { actionId: 'physical-attack', payload: { attackType: 'dfa' } };
-  },
-};
+const PhysicalPunchCommand = attackCommand('punch', 'Punch');
+const PhysicalKickCommand = attackCommand('kick', 'Kick');
+const PhysicalPushCommand = attackCommand('push', 'Push');
+const PhysicalTripCommand = attackCommand('trip', 'Trip');
+const PhysicalThrashCommand = attackCommand('thrash', 'Thrash');
+const PhysicalJumpJetAttackCommand = attackCommand(
+  'jump-jet-attack',
+  'Jump Jet Attack',
+  'rightLeg',
+);
+const PhysicalBrushOffCommand = attackCommand(
+  'brush-off',
+  'Brush Off',
+  'rightArm',
+);
+const PhysicalGrappleCommand = attackCommand('grapple', 'Grapple');
+const PhysicalBreakGrappleCommand = attackCommand(
+  'break-grapple',
+  'Break Grapple',
+);
+const PhysicalChargeCommand = attackCommand('charge', 'Charge');
+// The rules refuse a unit without jump jets.
+const PhysicalDeathFromAboveCommand = attackCommand('dfa', 'Death From Above');
 
 /**
  * A hand weapon's command: open only when the unit holds the weapon, and
@@ -425,7 +229,18 @@ const TOOL_COMMANDS = TOOL_ATTACK_TYPES.map((attackType) => ({
   ),
 }));
 
-/** The commands of the tools and blades the projection says the unit mounts. */
+/** Picking a club up and swinging it; 'physical.club' is the hatchet's. */
+const CLUB_COMMANDS = (
+  [
+    ['physical.find-club', 'find-club'],
+    ['physical.improvised-club', 'club'],
+  ] as const
+).map(([id, attackType]) => ({
+  attackType,
+  command: weaponCommand(id, attackType, physicalAttackTypeLabel(attackType)),
+}));
+
+/** The commands of the tools, blades and clubs the projection lists. */
 function carriedToolCommands(
   ctx: ITacticalCommandContext | undefined,
 ): readonly ITacticalCommand[] {
@@ -435,7 +250,7 @@ function carriedToolCommands(
       ...(ctx?.targetPhysicalAttackOptions ?? []),
     ].map((option) => option?.attackType),
   );
-  return TOOL_COMMANDS.filter(({ attackType }) =>
-    projected.has(attackType),
-  ).map(({ command }) => command);
+  return [...TOOL_COMMANDS, ...CLUB_COMMANDS]
+    .filter(({ attackType }) => projected.has(attackType))
+    .map(({ command }) => command);
 }

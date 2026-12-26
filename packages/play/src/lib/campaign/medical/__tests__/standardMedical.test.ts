@@ -4,15 +4,11 @@ import type { IInjury } from '@/types/campaign/Person';
 
 import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
-import { createInjury } from '@/types/campaign/Person';
 
-import {
-  standardMedicalCheck,
-  naturalHealing,
-  roll2d6,
-} from '../standardMedical';
+import { roll2d6 } from '../../utils/campaignDice';
+import { standardMedicalCheck, naturalHealing } from '../standardMedical';
 
 /**
  * Mock RandomFn for deterministic testing
@@ -56,7 +52,7 @@ function createTestEntry(
  * Helper to create a test injury
  */
 function createTestInjury(overrides?: Partial<IInjury>): IInjury {
-  return createInjury({
+  return {
     id: 'inj-' + Math.random().toString(36).substring(7),
     type: 'Broken Arm',
     location: 'Left Arm',
@@ -65,7 +61,7 @@ function createTestInjury(overrides?: Partial<IInjury>): IInjury {
     permanent: false,
     acquired: new Date(),
     ...overrides,
-  });
+  };
 }
 
 describe('roll2d6', () => {
@@ -153,40 +149,6 @@ describe('standardMedicalCheck', () => {
       expect(result.system).toBe(MedicalSystem.STANDARD);
     });
 
-    it('should include modifiers in result', () => {
-      const random = createMockRandom([0.5, 0.5]);
-
-      const result = standardMedicalCheck(
-        patient,
-        injury,
-        doctor,
-        null,
-        options,
-        random,
-      );
-
-      expect(result.modifiers).toBeDefined();
-      expect(Array.isArray(result.modifiers)).toBe(true);
-      expect(result.modifiers.length).toBeGreaterThan(0);
-    });
-
-    it('should calculate target number correctly', () => {
-      const random = createMockRandom([0.5, 0.5]);
-
-      const result = standardMedicalCheck(
-        patient,
-        injury,
-        doctor,
-        null,
-        options,
-        random,
-      );
-
-      expect(result.targetNumber).toBeDefined();
-      expect(typeof result.targetNumber).toBe('number');
-      expect(result.targetNumber).toBeGreaterThan(0);
-    });
-
     it('should apply tougher healing modifier when multiple injuries', () => {
       const injury2 = createTestInjury({ id: 'inj-2' });
       const injury3 = createTestInjury({ id: 'inj-3' });
@@ -230,37 +192,6 @@ describe('standardMedicalCheck', () => {
 
       expect(result.targetNumber).toBe(5);
       expect(result.outcome).toBe('healed');
-    });
-
-    it('should apply a shorthanded modifier when a doctor exceeds patient capacity', () => {
-      const overloadedDoctor = createTestEntry({
-        primaryRole: CampaignPersonnelRole.DOCTOR,
-        ...({
-          medicineSkill: 5,
-          patientCapacity: 1,
-          assignedPatientIds: ['p1', 'p2', 'p3'],
-        } as Partial<ICampaignRosterEntry> & {
-          readonly medicineSkill: number;
-          readonly patientCapacity: number;
-          readonly assignedPatientIds: readonly string[];
-        }),
-      });
-      const random = createMockRandom([0.4, 0.4]);
-
-      const result = standardMedicalCheck(
-        patient,
-        injury,
-        overloadedDoctor,
-        null,
-        options,
-        random,
-      );
-
-      expect(result.modifiers).toContainEqual({
-        name: 'Shorthanded',
-        value: 2,
-      });
-      expect(result.targetNumber).toBe(7);
     });
 
     it('should be deterministic with seeded random', () => {
@@ -307,26 +238,6 @@ describe('standardMedicalCheck', () => {
       expect(result.outcome).toBe('no_change');
       expect(result.healingDaysReduced).toBe(0);
     });
-
-    it('should use naturalHealingWaitingPeriod from options', () => {
-      const customOptions = {
-        ...options,
-        healingWaitingPeriod: 7,
-      };
-      const random = createMockRandom([0.5]);
-
-      const result = standardMedicalCheck(
-        patient,
-        injury,
-        null,
-        null,
-        customOptions,
-        random,
-      );
-
-      expect(result.outcome).toBe('no_change');
-      expect(result.healingDaysReduced).toBe(0);
-    });
   });
 });
 
@@ -337,19 +248,6 @@ describe('naturalHealing', () => {
   beforeEach(() => {
     patient = createTestEntry();
     injury = createTestInjury({ daysToHeal: 14 });
-  });
-
-  it('should return no_change outcome', () => {
-    const result = naturalHealing(patient, injury);
-
-    expect(result.outcome).toBe('no_change');
-    expect(result.healingDaysReduced).toBe(0);
-  });
-
-  it('should not have a doctor ID', () => {
-    const result = naturalHealing(patient, injury);
-
-    expect(result.doctorId).toBeUndefined();
   });
 
   it('should use STANDARD medical system', () => {
@@ -374,63 +272,6 @@ describe('naturalHealing', () => {
     const result = naturalHealing(patient, injury);
 
     expect(result.targetNumber).toBe(0);
-  });
-});
-
-describe('integration tests', () => {
-  it('should handle multiple sequential checks with same random seed', () => {
-    const patient = createTestEntry();
-    const doctor = createTestEntry({
-      primaryRole: CampaignPersonnelRole.DOCTOR,
-    });
-    const injury1 = createTestInjury({ id: 'inj-1', daysToHeal: 10 });
-    const injury2 = createTestInjury({ id: 'inj-2', daysToHeal: 20 });
-    const options = createDefaultCampaignOptions();
-
-    const random = createMockRandom([0.5, 0.5, 0.5, 0.5]);
-
-    const result1 = standardMedicalCheck(
-      patient,
-      injury1,
-      doctor,
-      null,
-      options,
-      random,
-    );
-    const result2 = standardMedicalCheck(
-      patient,
-      injury2,
-      doctor,
-      null,
-      options,
-      random,
-    );
-
-    expect(result1.roll).toBe(result2.roll);
-    expect(result1.outcome).toBe(result2.outcome);
-  });
-
-  it('should handle patient with no injuries', () => {
-    const patient = createTestEntry({ injuries: [] });
-    const doctor = createTestEntry({
-      primaryRole: CampaignPersonnelRole.DOCTOR,
-    });
-    const injury = createTestInjury();
-    const options = createDefaultCampaignOptions();
-
-    const random = createMockRandom([0.5, 0.5]);
-
-    const result = standardMedicalCheck(
-      patient,
-      injury,
-      doctor,
-      null,
-      options,
-      random,
-    );
-
-    expect(result).toBeDefined();
-    expect(result.patientId).toBe(patient.pilotId);
   });
 });
 

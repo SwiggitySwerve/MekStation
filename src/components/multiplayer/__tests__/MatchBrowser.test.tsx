@@ -51,6 +51,7 @@ function runningMatch(
   const { roomCode: _roomCode, ...match } = lobby();
   return {
     ...match,
+    own: false,
     sides: [
       { players: ['Host One'], hasAi: false },
       { players: [], hasAi: true },
@@ -86,13 +87,9 @@ describe('MatchBrowser', () => {
       lobby({ matchId: 'm1', roomCode: 'ROOM01', hostDisplayName: 'Alice' }),
       lobby({ matchId: 'm2', roomCode: 'ROOM02', hostDisplayName: 'Bob' }),
     ]);
+    global.fetch = fetchImpl;
     render(
-      <MatchBrowser
-        wireToken="tok"
-        onJoinLobby={jest.fn()}
-        fetchImpl={fetchImpl as unknown as typeof fetch}
-        refreshMs={0}
-      />,
+      <MatchBrowser wireToken="tok" onJoinLobby={jest.fn()} refreshMs={0} />,
     );
     await waitFor(() =>
       expect(screen.getByTestId('match-browser-list')).toBeInTheDocument(),
@@ -111,13 +108,9 @@ describe('MatchBrowser', () => {
     // Scenario: One-click join navigates into the lobby.
     const onJoinLobby = jest.fn();
     const fetchImpl = fetchReturning([lobby({ roomCode: 'JOINME' })]);
+    global.fetch = fetchImpl;
     render(
-      <MatchBrowser
-        wireToken="tok"
-        onJoinLobby={onJoinLobby}
-        fetchImpl={fetchImpl as unknown as typeof fetch}
-        refreshMs={0}
-      />,
+      <MatchBrowser wireToken="tok" onJoinLobby={onJoinLobby} refreshMs={0} />,
     );
     await waitFor(() =>
       expect(screen.getByTestId('match-browser-join')).toBeInTheDocument(),
@@ -129,18 +122,28 @@ describe('MatchBrowser', () => {
   it('shows an empty state — not an error — when no lobbies', async () => {
     // Scenario: Empty browser state.
     const fetchImpl = fetchReturning([]);
+    global.fetch = fetchImpl;
     render(
-      <MatchBrowser
-        wireToken="tok"
-        onJoinLobby={jest.fn()}
-        fetchImpl={fetchImpl as unknown as typeof fetch}
-        refreshMs={0}
-      />,
+      <MatchBrowser wireToken="tok" onJoinLobby={jest.fn()} refreshMs={0} />,
     );
     await waitFor(() =>
       expect(screen.getByTestId('match-browser-empty')).toBeInTheDocument(),
     );
     expect(screen.queryByTestId('match-browser-error')).not.toBeInTheDocument();
+  });
+
+  it('leads a player back into their own running match', async () => {
+    global.fetch = fetchReturning(
+      [],
+      [runningMatch({ matchId: 'match-7', own: true })],
+    );
+    render(
+      <MatchBrowser wireToken="tok" onJoinLobby={jest.fn()} refreshMs={0} />,
+    );
+    expect(
+      await screen.findByRole('link', { name: /^Return to Host One vs AI/ }),
+    ).toHaveAttribute('href', '/multiplayer/lobby/match-7');
+    expect(screen.queryByRole('link', { name: /^Watch/ })).toBeNull();
   });
 
   it('offers a Watch link to the spectator page for each running match', async () => {
@@ -162,13 +165,9 @@ describe('MatchBrowser', () => {
         }),
       ],
     );
+    global.fetch = fetchImpl;
     render(
-      <MatchBrowser
-        wireToken="tok"
-        onJoinLobby={jest.fn()}
-        fetchImpl={fetchImpl as unknown as typeof fetch}
-        refreshMs={0}
-      />,
+      <MatchBrowser wireToken="tok" onJoinLobby={jest.fn()} refreshMs={0} />,
     );
     const watch = await screen.findByRole('link', {
       name: /^Watch Carol vs Gil, AI, Created May \d+, 2026/,
@@ -190,13 +189,9 @@ describe('MatchBrowser', () => {
   });
 
   it('shows no running matches section when nothing is being played', async () => {
+    global.fetch = fetchReturning([lobby()]);
     render(
-      <MatchBrowser
-        wireToken="tok"
-        onJoinLobby={jest.fn()}
-        fetchImpl={fetchReturning([lobby()]) as unknown as typeof fetch}
-        refreshMs={0}
-      />,
+      <MatchBrowser wireToken="tok" onJoinLobby={jest.fn()} refreshMs={0} />,
     );
     await screen.findByTestId('match-browser-row');
     expect(
@@ -223,13 +218,9 @@ describe('MatchBrowser', () => {
         status: 200,
         json: async () => Promise.resolve({ lobbies: [], spectatable: [] }),
       });
+    global.fetch = fetchImpl;
     render(
-      <MatchBrowser
-        wireToken="tok"
-        onJoinLobby={jest.fn()}
-        fetchImpl={fetchImpl as unknown as typeof fetch}
-        refreshMs={0}
-      />,
+      <MatchBrowser wireToken="tok" onJoinLobby={jest.fn()} refreshMs={0} />,
     );
     await waitFor(() =>
       expect(screen.getByTestId('match-browser-list')).toBeInTheDocument(),
@@ -249,13 +240,9 @@ describe('MatchBrowser', () => {
         json: async () => Promise.resolve({ error: 'boom' }),
       } as Response),
     );
+    global.fetch = fetchImpl;
     render(
-      <MatchBrowser
-        wireToken="tok"
-        onJoinLobby={jest.fn()}
-        fetchImpl={fetchImpl as unknown as typeof fetch}
-        refreshMs={0}
-      />,
+      <MatchBrowser wireToken="tok" onJoinLobby={jest.fn()} refreshMs={0} />,
     );
     await waitFor(() =>
       expect(screen.getByTestId('match-browser-error')).toBeInTheDocument(),
@@ -266,11 +253,11 @@ describe('MatchBrowser', () => {
     jest.useFakeTimers();
     try {
       const fetchImpl = fetchReturning([lobby()]);
+      global.fetch = fetchImpl;
       render(
         <MatchBrowser
           wireToken="tok"
           onJoinLobby={jest.fn()}
-          fetchImpl={fetchImpl as unknown as typeof fetch}
           refreshMs={1000}
         />,
       );

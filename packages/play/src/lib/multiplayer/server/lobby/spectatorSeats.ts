@@ -1,7 +1,7 @@
 /**
  * Spectator seat helpers — pure functions over `IMatchSeat[]`.
  *
- * `add-matchmaking-and-spectator` (M3), design D4. A `spectator` seat
+ * A `spectator` seat
  * is a third seat `kind` alongside `human` and `ai`. It is occupied by
  * an authenticated player id but owns no game units, never blocks the
  * readiness gate, and does not count toward the layout player-seat
@@ -28,9 +28,9 @@ import {
 import type { IMatchMeta } from '../IMatchStore';
 
 /**
- * A generous per-match spectator cap (design Open-Question resolution).
+ * A generous per-match spectator cap.
  * A popular match cannot exhaust server sockets with observers; a join
- * past the cap is rejected. 16 is well above any realistic Wave 3
+ * past the cap is rejected. 16 is well above any realistic
  * audience and far below a socket-exhaustion threshold.
  */
 export const MAX_SPECTATORS_PER_MATCH = 16;
@@ -76,7 +76,7 @@ export function findSpectatorSeat(
 
 /**
  * True iff `playerId` occupies a `kind: 'spectator'` seat in this
- * match. Used by the server intent gate (D5) to reject any `Intent`
+ * match. Used by the server intent gate to reject any `Intent`
  * originating from a spectator-kind seat.
  */
 export function isSpectatorPlayer(
@@ -84,6 +84,17 @@ export function isSpectatorPlayer(
   playerId: string,
 ): boolean {
   return findSpectatorSeat(seats, playerId) !== null;
+}
+
+/** A seat in which the first host can still get the role back. */
+export function isClaimedSeat(
+  seat: IMatchSeat,
+  { firstHost }: Pick<IMatchMeta, 'firstHost'>,
+): boolean {
+  return (
+    firstHost?.claim?.slotIds.includes(seat.slotId) === true &&
+    seat.occupant?.playerId === firstHost.playerId
+  );
 }
 
 /**
@@ -105,22 +116,25 @@ export function isSpectatorPlayer(
  *   - a normal host always holds a PLAYING seat, which `addSpectatorSeat`
  *     refuses to double as a viewer registration, so its seat is never a
  *     spectator seat to begin with.
+ * A first host who can still get the role back (`meta.firstHost.claim`) keeps
+ * the seats they lost it in, because they get it back only there.
  * `multiplayerMatchHostSeat.test.ts` pins both facts.
  */
 export function isAutoReleasableSpectatorSeat(
   seat: IMatchSeat,
-  meta: Pick<IMatchMeta, 'hostPlayerId' | 'status'>,
+  meta: Pick<IMatchMeta, 'firstHost' | 'hostPlayerId' | 'status'>,
 ): boolean {
   return (
     isSpectatorSeat(seat) &&
     (meta.status === 'completed' ||
-      seat.occupant?.playerId !== meta.hostPlayerId)
+      (seat.occupant?.playerId !== meta.hostPlayerId &&
+        !isClaimedSeat(seat, meta)))
   );
 }
 
 /** True iff `playerId` holds a seat automatic cleanup may release. */
 export function holdsAutoReleasableSpectatorSeat(
-  meta: Pick<IMatchMeta, 'seats' | 'hostPlayerId' | 'status'>,
+  meta: Pick<IMatchMeta, 'firstHost' | 'seats' | 'hostPlayerId' | 'status'>,
   playerId: string,
 ): boolean {
   return (meta.seats ?? []).some(

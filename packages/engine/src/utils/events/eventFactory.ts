@@ -12,9 +12,7 @@ import {
 } from '@/types/events';
 import { generateUUID } from '@/utils/uuid';
 
-// =============================================================================
 // Sequence Management
-// =============================================================================
 
 /**
  * Global sequence counter for event ordering.
@@ -51,9 +49,7 @@ export function setSequence(value: number): void {
   globalSequence = value;
 }
 
-// =============================================================================
 // Event ID Generation
-// =============================================================================
 
 /**
  * Generate a unique event ID.
@@ -62,9 +58,7 @@ export function createEventId(): string {
   return generateUUID();
 }
 
-// =============================================================================
 // Event Factory
-// =============================================================================
 
 /**
  * Create a new event with all required fields.
@@ -121,81 +115,6 @@ export function createCampaignEvent<T>(
     type,
     payload,
     context: { campaignId, missionId, ...additionalContext },
-    causedBy,
-  });
-}
-
-/**
- * Create a pilot event (convenience wrapper).
- */
-export function createPilotEvent<T>(
-  type: string,
-  payload: T,
-  pilotId: string,
-  additionalContext?: Partial<IEventContext>,
-  causedBy?: ICausedBy,
-): IBaseEvent<T> {
-  return createEvent({
-    category: EventCategory.Pilot,
-    type,
-    payload,
-    context: { pilotId, ...additionalContext },
-    causedBy,
-  });
-}
-
-/**
- * Create a repair event (convenience wrapper).
- */
-export function createRepairEvent<T>(
-  type: string,
-  payload: T,
-  unitId: string,
-  additionalContext?: Partial<IEventContext>,
-  causedBy?: ICausedBy,
-): IBaseEvent<T> {
-  return createEvent({
-    category: EventCategory.Repair,
-    type,
-    payload,
-    context: { unitId, ...additionalContext },
-    causedBy,
-  });
-}
-
-/**
- * Create an award event (convenience wrapper).
- */
-export function createAwardEvent<T>(
-  type: string,
-  payload: T,
-  pilotId: string,
-  additionalContext?: Partial<IEventContext>,
-  causedBy?: ICausedBy,
-): IBaseEvent<T> {
-  return createEvent({
-    category: EventCategory.Award,
-    type,
-    payload,
-    context: { pilotId, ...additionalContext },
-    causedBy,
-  });
-}
-
-/**
- * Create a meta event (convenience wrapper).
- */
-export function createMetaEvent<T>(
-  type: string,
-  payload: T,
-  context?: Partial<IEventContext>,
-  causedBy?: ICausedBy,
-): IBaseEvent<T> {
-  return createEvent({
-    category: EventCategory.Meta,
-    type,
-    payload,
-    context: context ?? {},
     causedBy,
   });
 }

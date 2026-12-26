@@ -1,13 +1,11 @@
 /**
- * SQLite action-audit repository (authority-audit PR 4, design D3).
+ * SQLite action-audit repository.
  *
  * Borrowed-handle adapter over the v11 `action_audit` table. Append-once:
  * plain INSERT (never REPLACE); a matching retry returns the stored row;
  * a conflicting retry is a typed error and leaves the row unchanged.
- * Published receipt identity stamps accepted rows exactly once.
  *
- * Server-internal only (design D2): no IAuthorizedViewer in this API.
- * Not wired into live intent/command paths; later PRs own that seam.
+ * Server-internal only: no IAuthorizedViewer in this API.
  */
 
 import type Database from 'better-sqlite3';
@@ -16,7 +14,6 @@ import {
   assertActionAuditInsert,
   hydrateActionAuditRow,
   isNonempty,
-  isUniqueViolation,
   sameTerminalIdentity,
   type IActionAuditRow,
 } from '@/lib/events/audit/actionAuditGuards';
@@ -27,6 +24,7 @@ import {
   type IActionAuditRecord,
   type IActionAuditRepository,
 } from '@/lib/events/audit/IActionAuditRepository';
+import { isSqliteUniqueConstraintError } from '@/services/persistence/sqliteConstraintErrors';
 
 const ROW_COLUMNS = `command_id, campaign_session_id, match_id, stream_type, stream_id, command_digest, actor_principal_id, actor_participant_id, actor_role, lifecycle_state, safe_reason_code, correlation_id, created_at, updated_at, published_receipt_id, committed_first_revision, committed_last_revision, committed_event_count`;
 
@@ -37,10 +35,6 @@ const INSERT_SQL = `INSERT INTO action_audit (
   published_receipt_id, committed_first_revision, committed_last_revision,
   committed_event_count
 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)`;
-
-const PUBLISH_SQL = `UPDATE action_audit
-  SET lifecycle_state = 'published', published_receipt_id = ?, updated_at = ?
-  WHERE command_id = ?`;
 
 export class SQLiteActionAuditRepository implements IActionAuditRepository {
   public constructor(private readonly db: Database.Database) {}
@@ -65,7 +59,7 @@ export class SQLiteActionAuditRepository implements IActionAuditRepository {
       try {
         this.insertRow(input);
       } catch (error) {
-        if (!isUniqueViolation(error)) throw error;
+        if (!isSqliteUniqueConstraintError(error)) throw error;
         const raced = this.load(input.commandId);
         if (raced !== null && sameTerminalIdentity(raced, input)) {
           return { kind: 'existing' as const, record: raced };
@@ -83,64 +77,6 @@ export class SQLiteActionAuditRepository implements IActionAuditRepository {
         );
       }
       return { kind: 'created' as const, record: created };
-    })();
-  }
-
-  /**
-   * Stamps published receipt identity on an accepted row exactly once.
-   * Same value is idempotent; a different value is receipt-conflict.
-   */
-  public linkPublishedReceipt(
-    commandId: string,
-    publishedReceiptId: string,
-    stampedAt: string,
-  ): ActionAuditWriteResult {
-    if (!isNonempty(commandId) || !isNonempty(publishedReceiptId)) {
-      throw new ActionAuditError(
-        'invalid-record',
-        'Published receipt identity requires a nonempty command id and receipt id',
-      );
-    }
-    if (!isNonempty(stampedAt)) {
-      throw new ActionAuditError(
-        'invalid-record',
-        'Published receipt identity requires a nonempty stamp time',
-      );
-    }
-    return this.db.transaction((): ActionAuditWriteResult => {
-      const existing = this.load(commandId);
-      if (existing === null) {
-        throw new ActionAuditError(
-          'not-found',
-          'No action-audit record exists for this command identity',
-        );
-      }
-      if (existing.lifecycleState === 'published') {
-        if (existing.publishedReceiptId === publishedReceiptId) {
-          return { kind: 'existing' as const, record: existing };
-        }
-        throw new ActionAuditError(
-          'receipt-conflict',
-          'Published receipt identity does not match the stored stamp',
-        );
-      }
-      if (existing.lifecycleState !== 'accepted') {
-        throw new ActionAuditError(
-          'not-accepted',
-          'Only an accepted action-audit record may stamp a published receipt',
-        );
-      }
-      this.db
-        .prepare(PUBLISH_SQL)
-        .run(publishedReceiptId, stampedAt, commandId);
-      const stamped = this.load(commandId);
-      if (stamped === null) {
-        throw new ActionAuditError(
-          'invalid-record',
-          'Action-audit publish stamp did not persist',
-        );
-      }
-      return { kind: 'created' as const, record: stamped };
     })();
   }
 

@@ -10,6 +10,7 @@ import { create, StoreApi, useStore } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import { aerospaceStructuralIntegrity } from '@/services/conversion/BlkParserService.helpers';
+import { DRAFT_PREFIX } from '@/services/persistence/customizerDraftKeys';
 import { createUnitStorePersistOptions } from '@/stores/unitStorePersistOptions';
 import { IEquipmentItem } from '@/types/equipment';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
@@ -19,13 +20,9 @@ import {
   AerospaceStore,
   type AerospaceStoreSet,
   CreateAerospaceOptions,
-  aerospaceEngineRatingForDesign,
-  aerospaceEngineTypeForEngine,
   aerospaceHeatSinkPool,
-  aerospaceSafeThrustForRating,
   createDefaultAerospaceState,
   createAerospaceMountedEquipment,
-  engineTypeForAerospaceEngine,
   unitTypeForAerospaceSubType,
 } from '@/unit-editor/aerospaceState';
 import {
@@ -45,6 +42,10 @@ import {
   modifiedPatch,
 } from '@/unit-editor/unitStoreIdentityActions';
 import {
+  aerospaceEngineRatingForDesign,
+  aerospaceEngineTypeForEngine,
+  aerospaceSafeThrustForRating,
+  engineTypeForAerospaceEngine,
   normalizeAerospaceEngineRating,
   resolveAerospaceEngineRatingFamily,
 } from '@/utils/construction/aerospace/engineRating';
@@ -61,7 +62,11 @@ import { createAerospaceArmorActions } from './aerospaceArmorActions';
 
 // Re-export types for convenience
 export type { AerospaceStore } from '@/unit-editor/aerospaceState';
-import { createUnitQuirkActions } from '@/utils/serialization/designQuirks';
+import {
+  attachWeaponQuirks,
+  createCarriedQuirkActions,
+  mergeCarriedDraft,
+} from '@/utils/serialization/carriedWeaponQuirks';
 
 // =============================================================================
 // Helper Functions
@@ -107,6 +112,8 @@ function createAerospaceDomainActions(
   | keyof ReturnType<typeof createUnitIdentityActions<AerospaceStore>>
   | 'addQuirk'
   | 'removeQuirk'
+  | 'addWeaponQuirk'
+  | 'removeWeaponQuirk'
   | 'addEquipment'
   | 'removeEquipment'
   | 'updateEquipmentArc'
@@ -301,12 +308,15 @@ function createAerospaceDomainActions(
 }
 
 function aerospacePersistOptions(initialState: AerospaceState) {
-  return createUnitStorePersistOptions(
-    `megamek-aerospace-${initialState.id}`,
-    withUnitLibraryReceipt((state: AerospaceStore) =>
-      pickPersistedAerospaceState(state),
+  return {
+    ...createUnitStorePersistOptions(
+      `${DRAFT_PREFIX.aerospace}-${initialState.id}`,
+      withUnitLibraryReceipt((state: AerospaceStore) =>
+        pickPersistedAerospaceState(state),
+      ),
     ),
-  );
+    merge: mergeCarriedDraft<AerospaceStore>,
+  };
 }
 
 /** All pricing edits, including mounting or removing a propeller, use the same
@@ -346,6 +356,7 @@ function createAerospaceStoreState(
     });
   return {
     ...initialState,
+    ...attachWeaponQuirks(initialState),
     // Registry duplication and reopened drafts supply safe thrust/tonnage; maxThrust and weightClass are derived.
     maxThrust: calculateMaxThrust(initialState.safeThrust),
     weightClass: getAerospaceWeightClass(initialState.tonnage, {
@@ -360,7 +371,7 @@ function createAerospaceStoreState(
     ),
     ...deriveAerospaceFuel(initialState),
     ...createUnitIdentityActions<AerospaceStore>(set),
-    ...createUnitQuirkActions<AerospaceStore>(set),
+    ...createCarriedQuirkActions<AerospaceStore>(set),
     ...createAerospaceDomainActions(set, get),
 
     addEquipment: (item: IEquipmentItem, arc?) =>

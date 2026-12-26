@@ -6,7 +6,7 @@ import {
   getRecordSheetService,
   type RecordSheetService,
 } from '@/services/printing/RecordSheetService';
-import { PaperSize, PAPER_DIMENSIONS } from '@/types/printing';
+import { PaperSize } from '@/types/printing';
 import { logger } from '@/utils/logger';
 
 import type { PreviewToolbarActions } from './PreviewTabFrame';
@@ -22,7 +22,7 @@ import {
 
 interface RenderUnitRecordSheetPreviewInput extends UseRecordSheetCanvasRendererInput {
   canvas: HTMLCanvasElement;
-  onError?: (issue: IRecordSheetIssue) => void;
+  onError: (issue: IRecordSheetIssue) => void;
 }
 
 interface UseRecordSheetCanvasRendererInput {
@@ -65,40 +65,9 @@ export async function renderUnitRecordSheetPreview({
     const data = service.extractData(unitObject);
     await service.renderPreview(canvas, data, paperSize);
   } catch (error) {
-    if (onError) {
-      logger.warn(errorMessage, error);
-      onError(recordSheetIssue(error, 'paper'));
-      return;
-    }
-    // Callers that render directly to a canvas have no React error surface.
-    logger.error(errorMessage, error);
-    drawRecordSheetRenderError(canvas, paperSize);
+    logger.warn(errorMessage, error);
+    onError(recordSheetIssue(error, 'paper'));
   }
-}
-
-function drawRecordSheetRenderError(
-  canvas: HTMLCanvasElement,
-  paperSize: PaperSize,
-): void {
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-
-  const { width, height } = PAPER_DIMENSIONS[paperSize];
-  canvas.width = width;
-  canvas.height = height;
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, width, height);
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#1e293b';
-  ctx.font = '600 20px sans-serif';
-  ctx.fillText('Record sheet unavailable', width / 2, height / 2 - 14);
-  ctx.fillStyle = '#475569';
-  ctx.font = '14px sans-serif';
-  ctx.fillText(
-    'The sheet could not be drawn. Reload the page to try again.',
-    width / 2,
-    height / 2 + 14,
-  );
 }
 
 function commitStagedRecordSheetPreview(
@@ -272,7 +241,7 @@ function RecordSheetViewer({
         <div className="min-h-0 overflow-y-auto p-3">
           <RecordSheetActionError
             issue={failure.issue}
-            retryLabel="Retry paper preview"
+            retryLabel="Try Again: Paper Preview"
             onRetry={failure.retry}
           />
         </div>

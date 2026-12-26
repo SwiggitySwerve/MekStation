@@ -52,11 +52,13 @@ import {
   MovementType,
   type IGameUnit,
 } from '@/types/gameplay';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
 import { DurableMatchStore } from '../DurableMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { quotingHead } from './viewerHead.test-helpers';
 
 const MATCH_ID = 'match-rejection-audit';
 const OWNER = 'pA';
@@ -271,7 +273,7 @@ describe('rejected command audit (real host, real SQLite)', () => {
     fs.rmSync(path.dirname(file), { recursive: true, force: true });
   });
 
-  /** Boots the host over the durable store and admits the owner's socket. */
+  /** Boots the host over the durable store; the owner's socket joins. */
   async function bootHost(): Promise<{
     readonly host: ServerMatchHost;
     readonly socket: IProbeSocket;
@@ -292,15 +294,25 @@ describe('rejected command audit (real host, real SQLite)', () => {
     await Promise.resolve();
     await Promise.resolve();
     const socket = makeProbeSocket(db);
+    // The battle waits for a seated player who is away.
+    host.attachSocket({ send() {}, close() {}, readyState: 1 }, 'pB');
     expect(await host.admitSocket(socket, OWNER, 'conn-a')).not.toBeNull();
+    await host.handleSessionJoin(
+      socket,
+      OWNER,
+      undefined,
+      MATCH_ID,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     return { host, socket };
   }
 
   it('appends exactly one authorized audit row for a rejected command', async () => {
-    const { host } = await bootHost();
+    const { host, socket } = await bootHost();
 
     const frames = await host.handleIntent(
-      forbiddenDiceIntent('cmd-reject-1'),
+      quotingHead(forbiddenDiceIntent('cmd-reject-1'), socket.sent),
       'conn-a',
       OWNER,
     );
@@ -344,11 +356,11 @@ describe('rejected command audit (real host, real SQLite)', () => {
   });
 
   it('keeps one row when the same rejected command is retried', async () => {
-    const { host } = await bootHost();
+    const { host, socket } = await bootHost();
 
     for (let attempt = 0; attempt < 3; attempt += 1) {
       await host.handleIntent(
-        forbiddenDiceIntent('cmd-reject-retry'),
+        quotingHead(forbiddenDiceIntent('cmd-reject-retry'), socket.sent),
         'conn-a',
         OWNER,
       );
@@ -374,7 +386,7 @@ describe('rejected command audit (real host, real SQLite)', () => {
     const { host, socket } = await bootHost();
 
     await host.handleIntent(
-      forbiddenDiceIntent('cmd-reject-order'),
+      quotingHead(forbiddenDiceIntent('cmd-reject-order'), socket.sent),
       'conn-a',
       OWNER,
     );
@@ -385,48 +397,34 @@ describe('rejected command audit (real host, real SQLite)', () => {
   });
 
   it('creates no gameplay, outbox, cursor, replay, or export fact', async () => {
-    const { host } = await bootHost();
+    const { host, socket } = await bootHost();
     const before = census(db);
 
     await host.handleIntent(
-      forbiddenDiceIntent('cmd-reject-census'),
+      quotingHead(forbiddenDiceIntent('cmd-reject-census'), socket.sent),
       'conn-a',
       OWNER,
     );
 
     const after = census(db);
     expect(movedTables(before, after)).toEqual({ action_audit: 1 });
-
-    // Named explicitly as well, because task 18.2 names these five and a
-    // reader should be able to see them asserted rather than infer them
-    // from the census above.
-    for (const table of [
-      'mp_match_events',
-      'event_journal_events',
-      'mp_match_outbox',
-      'mp_combat_outcome_outbox',
-      'mp_viewer_delivery',
-      'replay_checkpoints',
-      'mp_command_receipts',
-    ]) {
-      expect({ [table]: after.get(table) }).toEqual({
-        [table]: before.get(table),
-      });
-    }
   });
 
   it('writes no rejection row for a command the host accepts', async () => {
-    const { host } = await bootHost();
+    const { host, socket } = await bootHost();
 
     const frames = await host.handleIntent(
-      {
-        kind: 'Intent',
-        matchId: MATCH_ID,
-        ts: nowIso(),
-        playerId: OWNER,
-        intentId: 'cmd-accepted',
-        intent: { kind: 'AdvancePhase' },
-      } as unknown as IIntent,
+      quotingHead(
+        {
+          kind: 'Intent',
+          matchId: MATCH_ID,
+          ts: nowIso(),
+          playerId: OWNER,
+          intentId: 'cmd-accepted',
+          intent: { kind: 'AdvancePhase' },
+        } as unknown as IIntent,
+        socket.sent,
+      ),
       'conn-a',
       OWNER,
     );

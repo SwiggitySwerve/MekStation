@@ -258,3 +258,26 @@ describe('ValidationSummary', () => {
     });
   });
 });
+
+describe('ValidationSummary truncation', () => {
+  it('counts a single hidden issue in the singular', () => {
+    const validation = createValidationState({
+      status: 'warning',
+      isValid: true,
+      warningCount: 6,
+      result: createValidationResult(
+        [],
+        [1, 2, 3, 4, 5, 6].map((n) => ({ message: `Warning ${n}` })),
+      ),
+    });
+
+    render(<ValidationSummary validation={validation} />);
+    fireEvent.click(
+      screen.getByRole('button', { name: /6 warnings, show issues/ }),
+    );
+
+    expect(
+      screen.getByRole('button', { name: '+1 more issue \u00b7 Show All' }),
+    ).toBeInTheDocument();
+  });
+});

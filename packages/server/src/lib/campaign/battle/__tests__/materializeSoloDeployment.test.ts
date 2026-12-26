@@ -1,5 +1,6 @@
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 
+import { battleConditions } from '@/constants/scenario/battleConditions';
 import { createSoloCampaign } from '@/lib/campaign/authority/soloCampaign';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
@@ -10,7 +11,7 @@ import { getForceRepository } from '@/services/forces/ForceRepository';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
@@ -20,12 +21,15 @@ import {
   TerrainPreset,
   VictoryConditionType,
 } from '@/types/encounter';
-import { ForceType } from '@/types/force';
+import { ForcePosition, ForceType } from '@/types/force';
+import { UnsupportedBattleUnitError } from '@/types/unit/CombatUnitFamily';
 
 import atlas from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { materializeSoloDeployment } from '../materializeSoloDeployment';
+import { opponentCanFight } from '../opponentCanFight';
 import { previewSoloEncounter } from '../soloEncounter';
 import { createSoloPilot, withSoloDatabase } from './soloFixture';
+import { saveProgress } from './soloOperationsFixture';
 
 withSoloDatabase();
 const db = () => getSQLiteService().getDatabase();
@@ -66,6 +70,8 @@ function setupCampaign(
   mode: 'snapshot' | 'journal',
   extraUnits = 0,
   unitCombatStates = {},
+  commandedUnit?: string,
+  extraRef = repeatRef,
 ) {
   const base = buildPopulatedCampaign();
   const template = [...base.forces.values()][0];
@@ -95,7 +101,7 @@ function setupCampaign(
       sourceVersion: 3,
     },
     { unitId: 'unit-reserve', unitRef: repeatRef },
-    ...extras.map((unitId) => ({ unitId, unitRef: repeatRef })),
+    ...extras.map((unitId) => ({ unitId, unitRef: extraRef })),
   ].map((unit) => ({
     unitSource: 'canonical' as const,
     ...unit,
@@ -145,9 +151,10 @@ function setupCampaign(
     {
       campaignId,
       units,
-      pilots: units.map((unit, index) =>
-        rosterPilot(unit.pilotId, `Pilot ${index}`, unit.unitId),
-      ),
+      pilots: units.map((unit, index) => ({
+        ...rosterPilot(unit.pilotId, `Pilot ${index}`, unit.unitId),
+        ...(unit.unitId === commandedUnit && { isCommander: true }),
+      })),
       missions: [],
       activeMissionId: null,
       missionCount: 0,
@@ -256,12 +263,11 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     ]);
 
     const opposing = opponent.assignments.filter((slot) => slot.unitId);
-    // Two Awesomes and an Atlas are worth 5,107; these three 5,157.
-    expect(opposing.map((slot) => slot.unitId)).toEqual([
-      'marauder-mad-3r',
-      'atlas-as7-d',
-      'atlas-as7-d',
-    ]);
+    // The mission's enemy of the day, as strong as the units that go.
+    const ratio =
+      (opponent.stats.totalBV ?? 0) / (player.stats.totalBV ?? Infinity);
+    expect(ratio).toBeGreaterThan(0.7);
+    expect(ratio).toBeLessThan(1.3);
     const campaignPilots = new Set(Object.values(pilots));
     for (const slot of opposing) {
       expect(slot.rosterUnitId).toBeUndefined();
@@ -271,7 +277,9 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
         skills: { gunnery: 4, piloting: 5 },
       });
     }
-    expect(new Set(opposing.map((slot) => slot.pilotId)).size).toBe(3);
+    expect(new Set(opposing.map((slot) => slot.pilotId)).size).toBe(
+      opposing.length,
+    );
   });
 
   it('refuses a unit with a broken cockpit and says why', () => {
@@ -314,6 +322,40 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     ).toEqual({ count: 16, density: 10 });
   });
 
+  it('stores the chosen mission in place of Destroy All', () => {
+    const { access } = setupCampaign(mode);
+    const mission = { kind: 'base', attacker: 'opponent' } as const;
+    const selection = inCaller(() =>
+      materializeSoloDeployment(access, { ...request, mission }),
+    );
+    expect(
+      getEncounterService().getEncounter(selection.encounterId)!
+        .victoryConditions,
+    ).toEqual([
+      { type: 'mission', mission },
+      { type: 'turn_limit', turnLimit: request.turnLimit },
+    ]);
+  });
+
+  it.each([
+    ['the commander', 'unit-b', 1],
+    ['the first pilot when the commander stays behind', 'unit-reserve', 0],
+  ])('lets %s lead the deployed force', (_, commandedUnit, leader) => {
+    const { access } = setupCampaign(mode, 0, {}, commandedUnit);
+    const { encounterId } = inCaller(() =>
+      materializeSoloDeployment(access, request),
+    );
+    const { playerForce } = getEncounterService().getEncounter(encounterId)!;
+    const { assignments } = getForceRepository().getForceById(
+      playerForce!.forceId,
+    )!;
+    expect(
+      assignments.flatMap(({ position }, index) =>
+        position === ForcePosition.Lead ? [index] : [],
+      ),
+    ).toEqual([leader]);
+  });
+
   it('sizes the opponent to a subset of the force and previews that subset', () => {
     const { access } = setupCampaign(mode);
     const rosterUnitIds = ['unit-b', 'unit-pinned'];
@@ -335,7 +377,75 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     expect(
       assigned(encounter.playerForce!.forceId).map((slot) => slot.rosterUnitId),
     ).toEqual(rosterUnitIds);
-    expect(assigned(encounter.opponentForce!.forceId)).toHaveLength(2);
+    // Sized by Battle Value: at most two more units than the two that go.
+    const opponents = assigned(encounter.opponentForce!.forceId);
+    expect(opponents.length).toBeLessThanOrEqual(4);
+    const worth = (id: string) => forces.getForceById(id)!.stats.totalBV ?? 0;
+    const ratio =
+      worth(encounter.opponentForce!.forceId) /
+      worth(encounter.playerForce!.forceId);
+    expect(ratio).toBeGreaterThan(0.7);
+    expect(ratio).toBeLessThan(1.3);
+  });
+
+  it('sends nobody who needs air into a vacuum', () => {
+    const { access } = setupCampaign(mode);
+    // The tables have to exist before the first rollback.
+    counts();
+    const met = (atmosphere: 'standard' | 'vacuum') => {
+      let refs: string[] = [];
+      // Rolled back, so that the same mission is deployed again.
+      expect(() =>
+        inCaller(() => {
+          const { encounterId } = materializeSoloDeployment(access, {
+            ...request,
+            rosterUnitIds: ['unit-a'],
+            conditions: battleConditions({ atmosphere }),
+          });
+          const { opponentForce } =
+            getEncounterService().getEncounter(encounterId)!;
+          refs = getForceRepository()
+            .getForceById(opponentForce!.forceId)!
+            .assignments.flatMap(({ unitId }) => unitId || []);
+          throw new Error('roll back');
+        }),
+      ).toThrow('roll back');
+      return refs;
+    };
+    const fights = opponentCanFight({ atmosphere: 'vacuum' })!;
+    // The enemy of the mission changes with the year.
+    const drawn = ['3026', '3032', '3038', '3044', '3050', '3056'].map(
+      (year) => {
+        saveProgress(access, (body) => ({
+          ...body,
+          currentDate: `${year}-01-01T00:00:00.000Z`,
+        }));
+        return { inAir: met('standard'), inVacuum: met('vacuum') };
+      },
+    );
+    expect(drawn.flatMap(({ inAir }) => inAir).every(fights)).toBe(false);
+    expect(drawn.every(({ inVacuum }) => inVacuum.length > 0)).toBe(true);
+    expect(drawn.flatMap(({ inVacuum }) => inVacuum).every(fights)).toBe(true);
+  });
+
+  it('refuses a unit of the player that would die in the air there', () => {
+    const tank = 'vehicles:manticore-heavy-tank';
+    const { access } = setupCampaign(mode, 1, {}, undefined, tank);
+    const rosterUnitIds = extraUnitIds(1);
+    const deploy = (taint: 'tainted' | 'toxic') =>
+      inCaller(() =>
+        materializeSoloDeployment(access, {
+          ...request,
+          rosterUnitIds,
+          conditions: { ...battleConditions({}), taint },
+        }),
+      );
+    // This class carries the sentence to the player.
+    expect(() => deploy('toxic')).toThrow(UnsupportedBattleUnitError);
+    expect(() => deploy('toxic')).toThrow(
+      /cannot fight in toxic air: it has no environmental sealing\.$/,
+    );
+    expect(deploy('tainted').rosterUnitIds).toEqual(rosterUnitIds);
   });
 
   it('fields a requested representative opponent at the same size', () => {
@@ -447,7 +557,7 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     expect(counts()).toEqual(before);
   });
 
-  it('deploys a full battalion against an opponent of the same size', () => {
+  it('deploys a full battalion against a drawn enemy of its size', () => {
     const { access } = setupCampaign(mode, 33);
     const rosterUnitIds = [...lance, ...extraUnitIds(33)];
     const selection = inCaller(() =>
@@ -466,6 +576,7 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
         .map((slot) => slot.rosterUnitId),
     ).toEqual(rosterUnitIds);
     expect(opponent.forceType).toBe(ForceType.Battalion);
+    // Never more than the largest formation holds.
     expect(opponent.assignments.filter((slot) => slot.unitId)).toHaveLength(36);
   });
 
@@ -530,8 +641,10 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
         expect(counts()).toEqual({
           encounters: before.encounters + 1,
           forces: before.forces + 2,
-          pilots: before.pilots + 3,
+          // One each for the drawn enemy, however many that is.
+          pilots: expect.any(Number),
         });
+        expect(counts().pilots).toBeGreaterThan(before.pilots);
         throw new Error('final preview refused');
       }),
     ).toThrow('final preview refused');

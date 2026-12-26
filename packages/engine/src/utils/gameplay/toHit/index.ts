@@ -4,15 +4,9 @@ export {
   PROBABILITY_TABLE,
   RANGE_MODIFIERS,
 } from './constants';
-export {
-  aggregateModifiers,
-  formatToHitBreakdown,
-  getProbability,
-  simpleToHit,
-} from './aggregation';
+export { aggregateModifiers, getProbability } from './aggregation';
 export { createBaseModifier } from './baseModifier';
 export {
-  calculateRangeModifier,
   calculateMinimumRangeModifier,
   getRangeModifierForBracket,
   getRangeBracket,
@@ -29,8 +23,11 @@ export {
   calculateHullDownModifier,
   calculateEnhancedImagingTerrainModifier,
   calculateInterveningTerrainModifier,
+  calculateStrafingTerrainModifier,
   calculateTargetTerrainModifier,
   calculateTargetTerrainModifierFromHex,
+  targetHeights,
+  targetTopHeight,
   getTerrainToHitModifier,
 } from './environmentModifiers';
 export { calculateTargetingComputerModifier } from './equipmentModifiers';
@@ -46,7 +43,7 @@ export {
   calculateIndirectFireModifier,
   calculateCalledShotModifier,
 } from './damageModifiers';
-export { calculateToHit, calculateToHitFromContext } from './calculate';
+export { calculateToHit } from './calculate';
 export type { ICalculateToHitInput } from './calculate';
 export {
   calculateSemiGuidedTagIndirectFireModifier,
@@ -60,17 +57,4 @@ export {
 } from './stateHydration';
 export { calculateToHitWithC3 } from './c3';
 
-export {
-  buildToHitForecast,
-  expectedHitsTotal,
-  getTwoD6HitProbability,
-  TWO_D6_HIT_PROBABILITY,
-  type IForecastInput,
-} from './forecast';
-
-export {
-  critProbability,
-  previewAttackOutcome,
-  ZERO_PREVIEW,
-  type IAttackPreview,
-} from './preview';
+export { getTwoD6HitProbability } from './forecast';

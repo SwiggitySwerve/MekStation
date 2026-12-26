@@ -5,17 +5,20 @@ import type { IExportableUnit, IImportHandlers } from '@/types/vault';
 
 import { useToast } from '@/components/shared/Toast';
 import {
-  DEFAULT_TAB,
   buildCustomizerIndexUrl,
   buildCustomizerUrl,
   isValidTabId,
-  type CustomizerTabId,
+  openingTab,
+  type CustomizerRouteTabId,
 } from '@/hooks/useCustomizerRouter';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { useUIBehaviorStore } from '@/stores/useUIBehaviorStore';
+import { plural } from '@/utils/formatting/plural';
+import { logger } from '@/utils/logger';
 
 import type { CreateUnit } from './NewTabModal.constants';
 
+import { dropUnchangedDraftOnClose } from '../shared/draftDiscard';
 import { createNewUnitWithRouting } from './MultiUnitTabsCreateUnit';
 import {
   getLibrarySaveDisabledReason,
@@ -94,6 +97,11 @@ interface UseMultiUnitTabsControllerResult extends ILibraryUnitLoad {
   restoreHistoryVersion: (version: number) => Promise<void>;
 }
 
+const openingTabOf = (tabId: string): CustomizerRouteTabId =>
+  openingTab(
+    useTabManagerStore.getState().tabs.find(({ id }) => id === tabId)?.unitType,
+  );
+
 export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
   const router = useRouter();
   const { showToast } = useToast();
@@ -121,7 +129,7 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
   const navigateToTab = useCallback(
     (tabId: string) => {
       router.push(
-        buildCustomizerUrl(tabId, DEFAULT_TAB, router.query),
+        buildCustomizerUrl(tabId, openingTabOf(tabId), router.query),
         undefined,
         {
           shallow: true,
@@ -140,8 +148,10 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
       // takes a moment to change.
       storeSelectTab(tabId);
       const lastSubTab = getLastSubTab(tabId);
-      const tabToNavigate: CustomizerTabId =
-        lastSubTab && isValidTabId(lastSubTab) ? lastSubTab : DEFAULT_TAB;
+      const tabToNavigate: CustomizerRouteTabId =
+        lastSubTab && isValidTabId(lastSubTab)
+          ? lastSubTab
+          : openingTabOf(tabId);
       router.push(
         buildCustomizerUrl(tabId, tabToNavigate, router.query),
         undefined,
@@ -153,8 +163,20 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
     [router, getLastSubTab, storeSelectTab],
   );
 
+  const getTabById = useCallback(
+    (tabId: string) =>
+      useTabManagerStore.getState().tabs.find((tab) => tab.id === tabId),
+    [],
+  );
+
   const performCloseTab = useCallback(
     (tabId: string) => {
+      const tab = getTabById(tabId);
+      if (tab) {
+        dropUnchangedDraftOnClose(tab).catch((error: unknown) =>
+          logger.warn('The closed browser draft was not deleted:', error),
+        );
+      }
       storeCloseTab(tabId);
 
       const newState = useTabManagerStore.getState();
@@ -164,7 +186,11 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
         });
       } else if (newState.activeTabId && newState.activeTabId !== tabId) {
         router.push(
-          buildCustomizerUrl(newState.activeTabId, DEFAULT_TAB, router.query),
+          buildCustomizerUrl(
+            newState.activeTabId,
+            openingTabOf(newState.activeTabId),
+            router.query,
+          ),
           undefined,
           {
             shallow: true,
@@ -172,13 +198,7 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
         );
       }
     },
-    [storeCloseTab, router],
-  );
-
-  const getTabById = useCallback(
-    (tabId: string) =>
-      useTabManagerStore.getState().tabs.find((tab) => tab.id === tabId),
-    [],
+    [getTabById, storeCloseTab, router],
   );
 
   const {
@@ -328,7 +348,7 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
   const handleImportComplete = useCallback(
     (count: number) => {
       showToast({
-        message: `Imported ${count} unit(s)`,
+        message: `Imported ${plural(count, 'unit')}`,
         variant: 'success',
       });
       setIsImportDialogOpen(false);

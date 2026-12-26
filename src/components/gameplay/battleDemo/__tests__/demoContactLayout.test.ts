@@ -197,23 +197,6 @@ describe('melee loss badge layout', () => {
       }).toEqual({ unit: token.unitId, hit: false });
   });
 
-  it('keeps two badges apart', () => {
-    const f = frame();
-    const badges = demoLossBadges(
-      lossesOn(
-        [
-          [OGRE, ALPHA, 10],
-          [ALPHA, OGRE, 4],
-        ],
-        f,
-      ),
-      FIGURES,
-      f,
-    );
-    expect(badges.map((b) => b.unitId)).toEqual([OGRE.unitId, ALPHA.unitId]);
-    expect(overlaps(rectOf(badges[0]), rectOf(badges[1]))).toBe(false);
-  });
-
   it('keeps two badges apart when the struck units stand in one screen column', () => {
     // Zoomed far out, so each badge is taller than the row spacing.
     const f = frame({

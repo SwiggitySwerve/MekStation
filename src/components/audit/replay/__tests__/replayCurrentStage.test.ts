@@ -70,8 +70,8 @@ describe('replayCurrentStage', () => {
       ),
     ];
     expect(stageAt(events, 1)).toBe('Turn 1 · Movement');
-    expect(stageAt(events, 2)).toBe('Turn 1 · Early melee');
-    expect(stageAt(events, 3)).toBe('Turn 1 · Early melee');
+    expect(stageAt(events, 2)).toBe('Turn 1 · Early Melee');
+    expect(stageAt(events, 3)).toBe('Turn 1 · Early Melee');
   });
 
   it('reads shooting, then ordinary melee after shooting', () => {

@@ -12,14 +12,24 @@ import type { IPilot } from '@/types/pilot';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
-import { battleCondition } from '@/lib/campaign/battle/battleCondition';
+import {
+  battleCondition,
+  namedSeatSkills,
+  unitCrewFatigue,
+} from '@/lib/campaign/battle/battleCondition';
+import { storedBombs } from '@/lib/campaign/battle/bombStores';
+import { learnSeats } from '@/lib/campaign/battle/learnSeats';
 import {
   selectSoloUnitReadiness,
   soloDeploymentBlocker,
 } from '@/lib/campaign/battle/soloUnitReadiness';
 import { prepareFastForwardDesigns } from '@/lib/campaign/fastForward/fastForwardDesigns';
-import { battleCrewFatigue } from '@/lib/campaign/fatigue/fatigue';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
+import { battleToughness } from '@/lib/campaign/personnel/toughness';
+import {
+  fightingCrew,
+  withCrewSkills,
+} from '@/lib/campaign/personnel/vehicleCrew';
 import {
   admitCampaignLaunch,
   readyCanonicalCatalog,
@@ -157,8 +167,22 @@ export function readSoloDeployment(
   if (!playerForce || !opponentForce || playerForce.id === opponentForce.id)
     throw new Error('An encounter needs two distinct, persisted forces');
   const roster = playerRoster(source, forceId, playerForce, selected);
-  const pilots = assignedPilots(playerForce, opponentForce);
   const selectedUnits = roster.map((entry) => entry.unit);
+  const people = (source.record.body.rosterProjection?.pilots ?? []).map(
+    deserializeRosterEntry,
+  );
+  learnSeats(campaignId, selectedUnits, source.record.body.unitMaxStates);
+  const repository = getPilotRepository();
+  const crew = selectedUnits.flatMap((unit) => fightingCrew(unit, people));
+  // A unit fights with its crew's skills, in its own trade.
+  const pilots = withCrewSkills(
+    assignedPilots(playerForce, opponentForce),
+    selectedUnits,
+    source.record.body.unitMaxStates,
+    people,
+    source.record.body.options,
+    (id) => repository.getById(id),
+  );
   // New solo units must have a verified bound construction. No fallback to
   // the latest library or catalog copy can be admitted here.
   const designs = prepareFastForwardDesigns(
@@ -214,6 +238,8 @@ export function readSoloDeployment(
     playerForce,
     opponentForce,
     pilots,
+    // Only a crewed unit has these, so other digests stay as they were.
+    ...(crew.length > 0 && { crew }),
   });
   return {
     rosterDigest,
@@ -240,23 +266,33 @@ export function readSoloDeployment(
           return adaptUnitFromData(design, options);
         },
       });
+      const fatigue = {
+        campaign: {
+          ...source.record.body,
+          campaignType: source.record.body.campaignType as CampaignType,
+        },
+        // As stored: in `pilots` a driver has the crew's skills.
+        crew: [
+          ...pilots.flatMap(({ id }) => repository.getById(id) ?? []),
+          ...crew.flatMap(({ pilotId }) => repository.getById(pilotId) ?? []),
+        ],
+      };
       const tired = (
         unit: IGameUnit,
-        crew?: (typeof roster)[number]['pilot'],
+        instance?: (typeof roster)[number],
       ): IGameUnit => {
-        const crewFatigue = battleCrewFatigue(
-          {
-            ...source.record.body,
-            campaignType: source.record.body.campaignType as CampaignType,
-          },
-          crew && deserializeRosterEntry(crew),
-          pilots.find(({ id }) => id === crew?.pilotId) ?? null,
+        const crewFatigue = unitCrewFatigue(
+          fatigue,
+          instance?.unit,
+          instance && deserializeRosterEntry(instance.pilot),
+          people,
           [...prepared.playerAdapted, ...prepared.opponentAdapted].find(
             ({ id }) => id === unit.id,
           )?.crewSlots,
         );
         return crewFatigue ? { ...unit, crewFatigue } : unit;
       };
+      const bombs = storedBombs(source.record.body);
       const gameUnits = prepared.gameUnits.map((unit): IGameUnit => {
         if (unit.side !== GameSide.Player) return tired(unit);
         const entry = prepared.unitManifest[unit.id];
@@ -270,12 +306,15 @@ export function readSoloDeployment(
         const { state } = instance;
         // The Solo clock cools machines, so heat left on the record is real.
         return {
-          ...tired(unit, instance.pilot),
+          ...tired(unit, instance),
+          ...namedSeatSkills(fatigue, instance.unit, people),
+          ...battleToughness(source.record.body, instance.pilot.pilotId),
           campaignCondition: battleCondition(design, {
             name: unit.name,
             state,
             pilotWounds: instance.pilot.wounds,
             heat: state?.heatEnd,
+            bombs,
           }),
         };
       });

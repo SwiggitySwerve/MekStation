@@ -9,16 +9,19 @@ import type { IGameConfig } from '@/types/gameplay';
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 import type { IPilot } from '@/types/pilot';
 
-import { createGridFromTerrainPreset } from '@/engine/GameEngine.helpers';
 import {
   buildPreparedBattleData,
   getAssignedUnitIds,
 } from '@/lib/battle-session/preBattleSessionBuilder';
 import { withCampaignConditions } from '@/lib/campaign/battle/battleCondition';
+import { encounterAllies } from '@/lib/campaign/contracts/contractBattles';
 import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
+import { withCrewSkills } from '@/lib/campaign/personnel/vehicleCrew';
 import { settleQueuedBattles } from '@/stores/campaign/settleQueuedBattles';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
+import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
 
 import { linkedCampaignRoster } from './linkedCampaignRoster';
 
@@ -36,6 +39,8 @@ interface IEncounterBattleInput {
   readonly opponentForce: IForce;
   readonly pilots: readonly IPilot[];
   readonly resolved: IResolvedLaunchCampaign;
+  /** The encounter being fought; its contract battle may bring allies. */
+  readonly encounterId?: string | null;
   readonly reviewedRules: (campaignId: string) => RecordedHouseRules;
   readonly gameConfig?: EncounterBattleConfig;
   readonly mapConfig?: IMapConfiguration;
@@ -48,7 +53,7 @@ interface IPreparedEncounterBattle {
     readonly mapRadius: number;
     readonly houseRules?: RecordedHouseRules;
     readonly minefieldSetting?: IMapConfiguration['minefields'];
-    readonly grid: ReturnType<typeof createGridFromTerrainPreset>;
+    readonly grid: ReturnType<typeof createEncounterGrid>;
   };
 }
 
@@ -57,6 +62,7 @@ export async function prepareEncounterBattle({
   opponentForce,
   pilots,
   resolved,
+  encounterId,
   reviewedRules,
   gameConfig,
   mapConfig,
@@ -76,15 +82,32 @@ export async function prepareEncounterBattle({
   // what each unit has left, once its finished battles are on them.
   const roster = await linkedCampaignRoster(resolved, playerForce);
   if (roster) await settleQueuedBattles();
+  // The campaign's people and units, when this battle is one of its own.
+  const own = roster ? useCampaignRosterStore.getState() : undefined;
+  const shared = roster ? getCampaignStore().getState().campaign : null;
   const prepared = await buildPreparedBattleData({
     playerForce,
     opponentForce,
-    pilots,
+    // A unit fights with its crew's skills, in its own trade.
+    pilots: own
+      ? withCrewSkills(
+          pilots,
+          own.units,
+          shared?.unitMaxStates,
+          own.pilots,
+          shared?.options ?? {},
+        )
+      : pilots,
     campaignRoster: roster,
     readCampaignDesign: campaignId
       ? (unit) => fetchAssignedDesign(campaignId, unit)
       : undefined,
     optionalRules: gameConfig?.optionalRules,
+    allies:
+      shared && encounterId ? encounterAllies(shared, encounterId) : undefined,
+    arrivals: mapConfig?.arrivals,
+    onGround: mapConfig?.onGround,
+    aboard: mapConfig?.aboard,
   });
   if (!prepared.playerAdapted.length || !prepared.opponentAdapted.length)
     throw new Error('Failed to load unit data for one or both forces');
@@ -97,6 +120,7 @@ export async function prepareEncounterBattle({
         campaign?.unitCombatStates,
         useCampaignRosterStore.getState().pilots,
         campaign ? { campaign, crew: pilots } : undefined,
+        useCampaignRosterStore.getState().units,
       )
     : prepared.gameUnits;
 
@@ -118,7 +142,13 @@ export async function prepareEncounterBattle({
         gameConfig?.optionalRules &&
         Object.freeze([...gameConfig.optionalRules]),
       environmentalConditions: gameConfig?.environmentalConditions,
-      grid: createGridFromTerrainPreset(mapRadius, mapConfig?.terrain),
+      grid: createEncounterGrid({
+        radius: mapRadius,
+        terrain: mapConfig?.terrain,
+        mapNumber: mapConfig?.mapNumber,
+        board: mapConfig?.board,
+        mission: recordedMission(gameConfig?.victoryConditions),
+      }),
     },
   };
 }

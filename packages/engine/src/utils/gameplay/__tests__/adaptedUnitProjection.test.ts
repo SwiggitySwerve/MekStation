@@ -34,6 +34,7 @@ describe('toMovementCapability', () => {
       jumpMP: 3,
       movementMode: 'tracked',
       landMP: 1,
+      landedMP: 1,
       movementHeatProfile: 'none',
       movementTerrainProfile: 'infantry',
       turnsAreFree: true,

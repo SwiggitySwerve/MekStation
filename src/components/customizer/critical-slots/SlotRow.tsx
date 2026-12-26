@@ -20,9 +20,11 @@ import type {
 
 import { SlotContextMenuShell } from './SlotContextMenuShell';
 import { SlotEquipmentLabel } from './SlotEquipmentLabel';
+import { SlotUnassignButton } from './SlotUnassignButton';
 import {
   getMergedSlotClasses,
   isMultiSlotEquipment,
+  isSlotContinuation,
   getOccupiedSpanClasses,
   getSlotSizeClasses,
   getSlotStateClasses,
@@ -58,7 +60,7 @@ function SlotContextMenu({
           onUnassign();
           onClose();
         }}
-        className="text-accent hover:bg-surface-raised w-full px-3 py-1.5 text-left text-sm transition-colors"
+        className="text-accent hover:bg-surface-raised w-full px-3 py-1.5 text-left text-sm transition-colors pointer-coarse:min-h-11"
       >
         Unassign
       </button>
@@ -296,14 +298,16 @@ export const SlotRow = memo(function SlotRow({
         onKeyDown={(e) => {
           handleSlotKeyDown(e, { canUnassign, onClick, onRemove });
         }}
-        onDragStart={(e) =>
+        onDragStart={(e) => {
+          // A finger held long enough has opened the menu before it moves.
+          setContextMenu(null);
           handleSlotDragStart(e, {
             canDrag,
             equipmentId: slot.equipmentId,
             onDragStart: onDragStartProp,
             setIsDragging,
-          })
-        }
+          });
+        }}
         onDragEnd={() => setIsDragging(false)}
         onDragOver={(e) => {
           e.preventDefault();
@@ -337,6 +341,12 @@ export const SlotRow = memo(function SlotRow({
           </span>
         )}
         <SlotEquipmentLabel slot={slot} isOmni={isOmni} />
+        {isSelected && canUnassign && !isSlotContinuation(slot) && (
+          <SlotUnassignButton
+            target={slot.name ?? 'Slot'}
+            onUnassign={onRemove}
+          />
+        )}
         {spanClasses && (
           <span
             aria-hidden="true"

@@ -9,6 +9,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import type { PhysicalAttackType } from '../physicalAttacks';
 
+import { legLocations } from '../legLocations';
 import { UNIT_QUIRK_IDS, hasQuirk } from './catalog';
 
 interface IWeakLegsCriticalContext {
@@ -35,26 +36,23 @@ export function getWeakLegsCriticalLocations(
     return context.hitLocation === undefined ? [] : [context.hitLocation];
   }
   if (context.role === 'attacker' && context.attackType === 'dfa') {
-    return context.isQuad
-      ? ['left_leg', 'right_leg', 'left_arm', 'right_arm']
-      : ['left_leg', 'right_leg'];
+    return legLocations({ isQuad: context.isQuad });
   }
   return [];
 }
 
 /**
- * Prototype: +2 to a BattleMech ranged critical determination roll.
- * MegaMek48fcb2f64 TWGameManager.java:23257-23258,23290-23308.
- * Missing family follows the existing legacy BattleMech contract.
+ * What the quirks of a 'Mech, ProtoMech or vehicle add to the critical rolls
+ * against it (an aircraft's add nothing, RULES.md): +2 for Prototype and +1 for
+ * Poor Workmanship. MegaMek 48fcb2f64 TWGameManager.java:23254-23259.
  */
-export function getPrototypeCriticalHitModifier(
-  unitQuirks: readonly string[] | undefined,
-  unitType?: string,
-): 0 | 2 {
-  return isMechUnit({ unitType: unitType ?? UnitType.BATTLEMECH }) &&
-    hasQuirk(unitQuirks ?? [], UNIT_QUIRK_IDS.PROTOTYPE)
-    ? 2
-    : 0;
+export function getCriticalRollQuirkModifier(
+  unitQuirks: readonly string[] = [],
+): number {
+  return (
+    (hasQuirk(unitQuirks, UNIT_QUIRK_IDS.PROTOTYPE) ? 2 : 0) +
+    (hasQuirk(unitQuirks, UNIT_QUIRK_IDS.POOR_WORK) ? 1 : 0)
+  );
 }
 
 /**
@@ -104,21 +102,6 @@ export function hasReinforcedLegs(unitQuirks: readonly string[]): boolean {
  */
 export function hasNoArms(unitQuirks: readonly string[]): boolean {
   return hasQuirk(unitQuirks, UNIT_QUIRK_IDS.NO_ARMS);
-}
-
-/**
- * Low Arms is registered in the pinned MegaMek quirk catalog, but that source
- * snapshot does not route it through combat attack legality. Keep the helper
- * as an explicit no-op so older callers do not invent an unsupported local
- * elevation rule.
- */
-export function isLowArmsRestricted(
-  unitQuirks: readonly string[],
-  elevationDifference: number,
-): boolean {
-  void unitQuirks;
-  void elevationDifference;
-  return false;
 }
 
 /**
@@ -187,7 +170,7 @@ export function calculateMultiTracModifier(
 }
 
 /**
- * Rugged: campaign maintenance-cycle multiplier.
+ * Rugged: how many ordinary maintenance cycles the unit goes between checks.
  */
 export function getRuggedMaintenanceMultiplier(
   unitQuirks: readonly string[],

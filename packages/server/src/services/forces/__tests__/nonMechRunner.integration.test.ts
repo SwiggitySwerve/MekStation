@@ -2,15 +2,14 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import type { IAdaptedUnit } from '@/engine/types';
 import type { IAIPlayer, IAIUnitState } from '@/simulation/ai/IAIPlayer';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { GameEngine } from '@/engine/GameEngine';
 import { requireRecordedCustomCombatSnapshot } from '@/engine/InteractiveSession.recovery';
 import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
-import { COMBAT_LIFECYCLE_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatLifecycleBaselineSchemaPack';
 import { replayRegistryForOpening } from '@/lib/events/replay/ReplayEventAcceptance';
-import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
 import { ForceRepository } from '@/services/forces/ForceRepository';
 import {
   getSQLiteService,
@@ -49,9 +48,6 @@ import {
   serializeCustomVehicleState,
 } from '@/utils/serialization/CustomUnitSerializer';
 
-const replaySchemas = new ReplaySchemaRegistry({
-  events: COMBAT_LIFECYCLE_BASELINE_SCHEMA_PACK,
-});
 const catalog = getNodeCanonicalUnitService();
 const refs = ['vehicles:schrek-ppc-carrier', 'aerospace:stuka-stu-k5'];
 
@@ -163,6 +159,12 @@ class StationaryShooter implements IAIPlayer {
   }
 }
 
+/** An aircraft that has not taken off stands and fires like a ground unit. */
+const onTheGround = (unit: IAdaptedUnit): IAdaptedUnit =>
+  unit.aerospaceInit
+    ? { ...unit, aerospaceInit: { ...unit.aerospaceInit, altitude: 0 } }
+    : unit;
+
 async function duelSession(ref: string, definition?: unknown) {
   const units = [GameSide.Player, GameSide.Opponent].map((side) => ({
     id: `${side}-proof`,
@@ -181,7 +183,7 @@ async function duelSession(ref: string, definition?: unknown) {
         definition === undefined ? undefined : () => definition,
       );
       if (!value) throw new Error('Missing transport fixture');
-      return { ...value, id: unit.id };
+      return { ...onTheGround(value), id: unit.id };
     }),
   );
   return new GameEngine({ seed: 123, mapRadius: 3, turnLimit: 1 })
@@ -495,9 +497,10 @@ it.each(['catalog', 'saved'] as const)(
     }
     const session = new GameEngine({ seed: 123, mapRadius: 3, turnLimit: 4 })
       .createInteractiveSession(
-        prepared.playerAdapted,
-        prepared.opponentAdapted,
-        prepared.gameUnits,
+        prepared.playerAdapted.map(onTheGround),
+        prepared.opponentAdapted.map(onTheGround),
+        // A pilot this poor does not dare to take off.
+        prepared.gameUnits.map((unit) => ({ ...unit, piloting: 6 })),
       )
       .getSession();
     denyCustomReads = source === 'saved';
@@ -582,28 +585,3 @@ it.each(['catalog', 'saved'] as const)(
     );
   },
 );
-
-it('invalidates the prior Mech-only construction parser fingerprint', () => {
-  const previous = new ReplaySchemaRegistry({
-    events: COMBAT_LIFECYCLE_BASELINE_SCHEMA_PACK.map((event) => ({
-      ...event,
-      schemas: event.schemas.map((schema) => ({
-        ...schema,
-        schemaId:
-          event.eventType === GameEventType.GameCreated
-            ? 'combat.game_created.v1.custom-construction-1.quick-meta-1'
-            : schema.schemaId,
-      })),
-    })),
-  });
-  const created = [{ eventType: GameEventType.GameCreated, schemaVersion: 1 }];
-  expect(replaySchemas.fingerprintPipeline(created)).not.toBe(
-    previous.fingerprintPipeline(created),
-  );
-  const unchanged = [
-    { eventType: GameEventType.TurnStarted, schemaVersion: 1 },
-  ];
-  expect(replaySchemas.fingerprintPipeline(unchanged)).toBe(
-    previous.fingerprintPipeline(unchanged),
-  );
-});

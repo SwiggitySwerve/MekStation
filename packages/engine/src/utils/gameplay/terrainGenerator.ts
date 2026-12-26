@@ -14,23 +14,8 @@ import {
 import {
   SeededRandom,
   type BiomeType,
-  type IFeatureDirective,
   type TerrainGeneratorConfig,
 } from './terrainGeneratorTypes';
-
-// Re-export the shared generation types so existing importers of
-// `terrainGenerator` keep working unchanged.
-export type {
-  BiomeType,
-  IFeatureDirective,
-  IGeneratedMap,
-  TerrainGeneratorConfig,
-};
-export type { IPresetFeature } from './terrainFeatures';
-export {
-  applyPresetFeatures,
-  presetFeaturesToDirectives,
-} from './terrainFeatures';
 
 type BiomeWeights = Record<BiomeType, Partial<Record<TerrainType, number>>>;
 
@@ -152,11 +137,19 @@ function octaveNoise(
   return total / maxValue;
 }
 
+/** Smooth noise over a square of `size`: patches first, then their ragged edge. */
+export function createNoise(
+  rng: SeededRandom,
+  size: number,
+): (x: number, y: number) => number {
+  const gradients = createGradients(rng, size);
+  return (x, y) => octaveNoise(gradients, size, x, y, 2, 0.5);
+}
+
 function selectTerrainFromWeights(
   weights: Partial<Record<TerrainType, number>>,
   roll: number,
   noiseValue: number,
-  elevation: number,
   isLowElevation: boolean,
 ): TerrainType {
   const entries = Object.entries(weights) as [TerrainType, number][];
@@ -240,7 +233,6 @@ export function generateTerrain(config: TerrainGeneratorConfig): IHexTerrain[] {
         weights,
         roll,
         (terrainNoise + 1) / 2,
-        clampedElevation,
         isLowElevation,
       );
 
@@ -260,23 +252,23 @@ export function generateTerrain(config: TerrainGeneratorConfig): IHexTerrain[] {
     }
   }
 
-  // Feature-application pass (D1): an additive overlay run after base biome
+  // Feature-application pass: an additive overlay run after base biome
   // generation. The `rng` is reused as-is — already advanced past the base
-  // pass — so the whole map is one deterministic function of the seed (D3).
-  // Omitting `presetFeatures` leaves the base grid untouched.
-  if (config.presetFeatures && config.presetFeatures.length > 0) {
-    return applyPresetFeatures(grid, config.presetFeatures, rng, width, height);
-  }
-
-  return grid;
+  // pass — so the whole map is one deterministic function of the seed.
+  // Without `presetFeatures` it only finishes the biome's own buildings.
+  return applyPresetFeatures(
+    grid,
+    config.presetFeatures ?? [],
+    rng,
+    width,
+    height,
+  );
 }
 
-// =============================================================================
 // Preset-Driven Map Generation
-// =============================================================================
 
 /**
- * Generate a full battle map from a map preset (D6, D8). The preset's
+ * Generate a full battle map from a map preset. The preset's
  * `features` are mapped to `IFeatureDirective`s and overlaid on base biome
  * generation; the originating `presetId` is recorded on the result.
  *

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 
 import { GAMEPLAY_UI_FLOW_SHELL } from '@/components/gameplay/gameplayUiFlowShell';
 import GameplayHubPage from '@/pages/gameplay';
@@ -14,37 +14,6 @@ describe('GameplayFlowShell', () => {
         screen.getByTestId(`gameplay-flow-row-${journeyId}`),
       ).toBeInTheDocument();
     }
-  });
-
-  it('preserves contract campaign route checkpoint order', () => {
-    render(<GameplayFlowShell />);
-
-    const checkpointList = screen.getByTestId(
-      'gameplay-flow-checkpoints-contract-campaign',
-    );
-    const checkpointText = within(checkpointList)
-      .getAllByRole('listitem')
-      .map((item) => item.textContent);
-
-    expect(checkpointText).toEqual([
-      expect.stringContaining('1. Campaign base'),
-      expect.stringContaining('2. Contract market'),
-      expect.stringContaining('3. Mission launch'),
-      expect.stringContaining('4. Tactical combat'),
-      expect.stringContaining('5. Post-combat report'),
-      expect.stringContaining('6. Salvage'),
-      expect.stringContaining('7. Repair bay'),
-      expect.stringContaining('8. Finances'),
-      expect.stringContaining('9. Campaign log'),
-    ]);
-  });
-
-  it('shows the GM inspection intent for combat flows', () => {
-    render(<GameplayFlowShell />);
-
-    const row = screen.getByTestId('gameplay-flow-row-combat-1v1');
-    expect(row).toHaveTextContent('GM review');
-    expect(row).toHaveTextContent('GM inspection');
   });
 });
 

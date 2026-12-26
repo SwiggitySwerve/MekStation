@@ -26,6 +26,7 @@ import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnve
 import { registerCampaignStoreAccessor } from '@/stores/campaign/campaignStoreAccessor';
 import {
   __resetCampaignPersistenceCoordinationForTests,
+  CAMPAIGN_BLOCKED,
   useCampaignPersistenceStore,
 } from '@/stores/campaign/useCampaignPersistenceStore';
 import {
@@ -51,6 +52,8 @@ describe('CampaignSaveStatusCard launch resync', () => {
   );
 
   beforeEach(() => {
+    // A copy left by the row before would be a campaign read from storage.
+    localStorage.clear();
     resetCampaignStore();
     useCampaignStore()
       .getState()
@@ -184,6 +187,16 @@ describe('CampaignSaveStatusCard launch resync', () => {
       { kind: 'refused', code: 'HOST_SESSION_REQUIRED', error: 'host only' },
       'campaign-save-refused',
     ],
+    [
+      'meets a damaged history',
+      409,
+      {
+        kind: 'blocked',
+        reason: 'journal-damaged',
+        error: "Step 3 of the 8 in this campaign's history is missing.",
+      },
+      'campaign-save-refused',
+    ],
   ])(
     'keeps the local edits and the banner when the save %s',
     async (_name, status, body, shownBlock) => {
@@ -265,13 +278,6 @@ describe('CampaignSaveStatusCard launch resync', () => {
     await waitFor(expectBannerGone);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(liveDate()).toEqual(serverDate);
-  });
-
-  it('shows unsaved changes for a pending edit after an earlier save completed', () => {
-    useCampaignPersistenceStore.setState({ dirty: true, saveState: 'idle' });
-    render(<CampaignSaveStatusCard />);
-    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
-    expect(screen.queryByText('Saved')).not.toBeInTheDocument();
   });
 });
 
@@ -377,6 +383,25 @@ describe('CampaignSaveStatusCard refusal block (CAMPAIGN-LIVE-WRITE-1)', () => {
     expect(screen.getByText('Save failed')).toBeInTheDocument();
     expect(screen.queryByText('Saved')).not.toBeInTheDocument();
     expect(screen.queryByText(/playing offline/i)).not.toBeInTheDocument();
+  });
+
+  it('says what is missing from a damaged history, without a code', () => {
+    useCampaignPersistenceStore.setState({
+      saveState: 'error',
+      dirty: true,
+      saveRefusal: {
+        code: CAMPAIGN_BLOCKED,
+        reason: 'journal-damaged',
+        message:
+          "Step 3 of the 8 in this campaign's history is missing. New changes cannot be saved.",
+      },
+    });
+
+    render(<CampaignSaveStatusCard />);
+
+    expect(screen.getByTestId('campaign-save-refused')).toHaveTextContent(
+      /^Step 3 of the 8 in this campaign's history is missing\. New changes cannot be saved\. Your unsaved changes are kept in this window\.$/,
+    );
   });
 
   it('still says "playing offline" for a plain failure (pinned)', () => {
@@ -506,6 +531,12 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     formatCampaignDate(new Date(value));
 
   beforeEach(() => {
+    // The battles of the row before would join the same campaign again.
+    useCampaignStore().setState({
+      campaign: null,
+      pendingBattleOutcomes: [],
+      processedBattleIds: [],
+    });
     useCampaignStore().getState().switchCampaign(localCampaign);
     useCampaignPersistenceStore.setState({
       saveState: 'conflict',
@@ -545,11 +576,13 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     const card = screen.getByTestId('campaign-pending-write-conflict');
     expect(card).toHaveTextContent('Nothing was sent and nothing was replaced');
     expect(card).toHaveTextContent('stay in this window until you choose');
-    expect(card).toHaveTextContent("server's version discards them for good");
+    expect(card).toHaveTextContent(
+      "server's version discards them for good, except battle results it can still take",
+    );
     expect(screen.getByText('Conflict')).toBeInTheDocument();
   });
 
-  it('warns that Use Server Version discards pending battle results before the player clicks', () => {
+  it('says that Use Server Version keeps a waiting battle result before the player clicks', () => {
     const store = useCampaignStore();
     store.getState().enqueueOutcome({
       version: COMBAT_OUTCOME_VERSION,
@@ -572,20 +605,82 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     });
     render(<CampaignSaveStatusCard />);
     expect(
-      screen.getByTestId('campaign-conflict-battle-warning'),
+      screen.getByTestId('campaign-conflict-kept-battles'),
     ).toHaveTextContent(
-      'Use Server Version discards these battle results along with your other local changes.',
+      'Only this browser has the result of 1 battle. Use Server Version keeps it, to be reviewed and applied again on that version. It discards your other local changes.',
     );
-    expect(
-      screen.getByTestId('campaign-conflict-battle-warning'),
-    ).toHaveTextContent('Nothing is changed until you choose.');
     expect(screen.getAllByRole('button')).toHaveLength(1);
     expect(
       screen.getByRole('button', { name: 'Use Server Version' }),
     ).toBeInTheDocument();
-    act(() => store.getState().dequeueOutcome('conflicted-battle'));
+    act(() => store.getState().markBattleReviewed('conflicted-battle'));
     expect(
-      screen.queryByTestId('campaign-conflict-battle-warning'),
+      screen.queryByTestId('campaign-conflict-kept-battles'),
+    ).not.toBeInTheDocument();
+
+    // Counted here, with no result left to offer again.
+    act(() => store.setState({ processedBattleIds: ['long-ago'] }));
+    expect(
+      screen.getByTestId('campaign-conflict-battle-warning'),
+    ).toHaveTextContent(
+      'Use Server Version discards the result of 1 battle that only this browser counts',
+    );
+  });
+
+  it('says which copy is newer', () => {
+    useCampaignPersistenceStore.setState({
+      conflictServerRecord: buildSerializedCampaign(
+        { ...server, updatedAt: '2026-12-25T12:00:00.000Z' },
+        'device',
+        9,
+      ),
+    });
+    const store = useCampaignStore();
+    const changeHere = (updatedAt: string) =>
+      store.setState({ campaign: { ...localCampaign, updatedAt } });
+    changeHere('2026-12-25T11:00:00.000Z');
+    render(<CampaignSaveStatusCard />);
+    const local = screen.getByTestId('campaign-pending-write-local');
+    const remote = screen.getByTestId('campaign-pending-write-server');
+    expect(remote).toHaveTextContent('the newer one');
+    expect(local).toHaveTextContent('last changed');
+    expect(local).not.toHaveTextContent('the newer one');
+
+    act(() => changeHere('2026-12-25T13:00:00.000Z'));
+    expect(local).toHaveTextContent('the newer one');
+    expect(remote).not.toHaveTextContent('the newer one');
+  });
+
+  it('says that the server has the battle, and speaks only of results it lacks', () => {
+    const record = buildSerializedCampaign(server, 'device', 9);
+    const battle = { matchId: 'sent-battle' } as never;
+    useCampaignPersistenceStore.setState({
+      conflictServerRecord: {
+        ...record,
+        body: {
+          ...record.body,
+          pendingBattleOutcomes: [
+            ...(record.body.pendingBattleOutcomes ?? []),
+            battle,
+          ],
+        },
+      },
+    });
+    const store = useCampaignStore();
+    render(<CampaignSaveStatusCard />);
+    expect(
+      screen.getByTestId('campaign-conflict-server-battles'),
+    ).toHaveTextContent(
+      "Only the server's version has the result of 1 battle.",
+    );
+
+    // The page closed before the answer: both have it, so nothing is lost.
+    act(() => store.setState({ pendingBattleOutcomes: [battle] }));
+    expect(
+      screen.queryByTestId('campaign-conflict-server-battles'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('campaign-conflict-kept-battles'),
     ).not.toBeInTheDocument();
   });
 

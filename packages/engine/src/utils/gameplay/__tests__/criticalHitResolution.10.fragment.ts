@@ -51,47 +51,6 @@ describe('equipment slots in manifest', () => {
     expect(result.events[0].payload).not.toHaveProperty('explosionDamage');
   });
 
-  it('lets secondary-effect-gated explosive equipment fall back when secondary effects are disabled', () => {
-    const manifest = buildCriticalSlotManifest({
-      right_torso: [
-        {
-          slotIndex: 0,
-          componentType: 'equipment',
-          componentName: 'Booby Trap',
-          destroyed: false,
-          explosionDamage: 10,
-          explosionRequiresSecondaryEffects: true,
-        },
-      ],
-    });
-    const result = resolveCriticalHits(
-      'unit-1',
-      'right_torso',
-      manifest,
-      DEFAULT_COMPONENT_DAMAGE,
-      makeDiceRoller([1]),
-      1,
-      undefined,
-      { secondaryEffects: false },
-    );
-
-    expect(result.hits).toHaveLength(1);
-    expect(result.hits[0].effect).toEqual({
-      type: CriticalEffectType.EquipmentDestroyed,
-      equipmentDestroyed: 'Booby Trap',
-    });
-    expect(result.events[0]).toMatchObject({
-      type: 'critical_hit_resolved',
-      payload: {
-        componentType: 'equipment',
-        componentName: 'Booby Trap',
-        effect: 'Equipment destroyed: Booby Trap',
-        destroyed: true,
-      },
-    });
-    expect(result.events[0].payload).not.toHaveProperty('explosionDamage');
-  });
-
   it('only explodes represented Prototype Improved Jump Jet equipment when secondary effects are enabled', () => {
     const manifest = buildCriticalSlotManifest({
       right_torso: [
@@ -113,8 +72,7 @@ describe('equipment slots in manifest', () => {
       DEFAULT_COMPONENT_DAMAGE,
       makeDiceRoller([1]),
       1,
-      undefined,
-      { secondaryEffects: false },
+      { target: { armor: {} }, secondaryEffects: false },
     );
     const withSecondaryEffects = resolveCriticalHits(
       'unit-1',
@@ -123,8 +81,7 @@ describe('equipment slots in manifest', () => {
       DEFAULT_COMPONENT_DAMAGE,
       makeDiceRoller([1]),
       1,
-      undefined,
-      { secondaryEffects: true },
+      { target: { armor: {} }, secondaryEffects: true },
     );
 
     expect(withoutSecondaryEffects.hits[0].effect).toEqual({
@@ -155,69 +112,6 @@ describe('equipment slots in manifest', () => {
     });
   });
 
-  it('only explodes represented Extended Fuel Tank equipment when secondary effects are enabled', () => {
-    const manifest = buildCriticalSlotManifest({
-      right_torso: [
-        {
-          slotIndex: 0,
-          componentType: 'equipment',
-          componentName: 'Extended Fuel Tank',
-          destroyed: false,
-          explosionDamage: 20,
-          explosionRequiresSecondaryEffects: true,
-        },
-      ],
-    });
-
-    const withoutSecondaryEffects = resolveCriticalHits(
-      'unit-1',
-      'right_torso',
-      manifest,
-      DEFAULT_COMPONENT_DAMAGE,
-      makeDiceRoller([1]),
-      1,
-      undefined,
-      { secondaryEffects: false },
-    );
-    const withSecondaryEffects = resolveCriticalHits(
-      'unit-1',
-      'right_torso',
-      manifest,
-      DEFAULT_COMPONENT_DAMAGE,
-      makeDiceRoller([1]),
-      1,
-      undefined,
-      { secondaryEffects: true },
-    );
-
-    expect(withoutSecondaryEffects.hits[0].effect).toEqual({
-      type: CriticalEffectType.EquipmentDestroyed,
-      equipmentDestroyed: 'Extended Fuel Tank',
-    });
-    expect(withoutSecondaryEffects.events[0].payload).toMatchObject({
-      componentType: 'equipment',
-      componentName: 'Extended Fuel Tank',
-      effect: 'Equipment destroyed: Extended Fuel Tank',
-      destroyed: true,
-    });
-    expect(withoutSecondaryEffects.events[0].payload).not.toHaveProperty(
-      'explosionDamage',
-    );
-
-    expect(withSecondaryEffects.hits[0].effect).toEqual({
-      type: CriticalEffectType.AmmoExplosion,
-      equipmentDestroyed: 'Extended Fuel Tank',
-      additionalDamage: 20,
-    });
-    expect(withSecondaryEffects.events[0].payload).toMatchObject({
-      componentType: 'equipment',
-      componentName: 'Extended Fuel Tank',
-      effect: 'Equipment explosion: Extended Fuel Tank (20 damage)',
-      destroyed: true,
-      explosionDamage: 20,
-    });
-  });
-
   it('spends edge_when_explosion to avoid an ammo critical when another slot is hittable', () => {
     const manifest = buildCriticalSlotManifest({
       right_torso: [
@@ -244,8 +138,8 @@ describe('equipment slots in manifest', () => {
       DEFAULT_COMPONENT_DAMAGE,
       roller,
       1,
-      undefined,
       {
+        target: { armor: {} },
         pilotAbilities: ['edge_when_explosion'],
         edgePointsRemaining: 1,
         turn: 3,

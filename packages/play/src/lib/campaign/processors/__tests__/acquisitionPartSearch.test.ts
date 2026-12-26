@@ -89,7 +89,7 @@ describe('who searches', () => {
   it('rolls against the skill and availability of the person named', () => {
     // Regular technician 6, availability D -1.
     expect(run({ partSearchSkill: 'anyTech' }).text).toEqual([
-      'Acquisition successful: a (1x). Ann rolled 12, needed 5.',
+      'Acquisition successful: a (1x), arrives 3025-05-02. Ann rolled 12, needed 5.',
     ]);
     expect(
       run(
@@ -149,7 +149,9 @@ describe('who searches', () => {
 
 describe('what cannot be found', () => {
   // ER Large Laser: extinct 2950, made again 3037.
-  const laser = [order('a', { partId: 'er-large-laser' })];
+  const laser = [
+    order('a', { partId: 'er-large-laser', barredWhenOrdered: true }),
+  ];
 
   it.each([
     [true, '3000-01-01', 'pending'],
@@ -163,11 +165,26 @@ describe('what cannot be found', () => {
     expect(items[0].status).toBe(status);
   });
 
+  it('looks for an order placed while the part was made', () => {
+    const { items } = run(
+      { partSearchSkill: 'anyTech', noExtinctParts: true },
+      { items: [order('a', { partId: 'er-large-laser' })], date: '3000-01-01' },
+    );
+    expect(items[0].status).toBe('in_transit');
+  });
+
   it('counts availability X as extinct and says why', () => {
     expect(
       run(
         { partSearchSkill: 'anyTech', noExtinctParts: true },
-        { items: [order('a', { availability: AvailabilityRating.X })] },
+        {
+          items: [
+            order('a', {
+              availability: AvailabilityRating.X,
+              barredWhenOrdered: true,
+            }),
+          ],
+        },
       ).text,
     ).toEqual(['Acquisition failed: a (1x). Extinct.']);
   });
@@ -217,7 +234,7 @@ describe('other planets', () => {
     expect(text).toEqual([
       'Searched for a (1x). Home: Ann rolled 12, needed 25.',
       'Searched for a (1x). Galatea: Ann rolled 12, needed 5.',
-      'Acquisition successful: a (1x). Found on Galatea. Ann rolled 12, needed 5.',
+      'Acquisition successful: a (1x), arrives 3025-01-22. Found on Galatea. Ann rolled 12, needed 5.',
     ]);
     expect(items[0].deliveryDate?.slice(0, 10)).toBe('3025-01-22');
     expect(items[0].attempts).toBe(1);

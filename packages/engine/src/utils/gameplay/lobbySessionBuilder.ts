@@ -7,6 +7,7 @@ import {
   type IGameConfig,
   type IGameSession,
   type IGameUnit,
+  type SideRecord,
 } from '@/types/gameplay';
 import {
   canLaunchLobby,
@@ -29,7 +30,7 @@ interface ILobbyGameData {
     readonly id: string;
     readonly hostPeerId: string;
     readonly guestPeerId: string;
-    readonly sideOwners: Readonly<Record<GameSide, string>>;
+    readonly sideOwners: Readonly<SideRecord<string>>;
   };
 }
 
@@ -52,7 +53,7 @@ export function buildLobbyGameData(
     throw new Error('Guest peer is not assigned');
   }
 
-  // Per `add-p2p-game-session-sync` § 6.2: host picks which game-side
+  // Host picks which game-side
   // they own. `'player'` (default) → host=Player, guest=Opponent;
   // `'opponent'` flips the mapping. The lobby-side → game-side
   // assignment must propagate into both `IGameUnit.side` AND the
@@ -83,8 +84,8 @@ export function buildLobbyGameData(
 
   // TS can't infer "two computed enum-keyed assignments cover the full
   // GameSide record" — list both keys explicitly so the resulting shape
-  // type-checks against Record<GameSide, string>.
-  const sideOwners: Readonly<Record<GameSide, string>> = {
+  // type-checks.
+  const sideOwners: Readonly<SideRecord<string>> = {
     [GameSide.Player]:
       hostGameSide === GameSide.Player ? lobby.hostPeerId : lobby.guestPeerId,
     [GameSide.Opponent]:
@@ -126,29 +127,18 @@ function toGameUnits(
   gameSide: GameSide,
 ): IGameUnit[] {
   return loadout.units.map((unit, index) =>
-    toGameUnit(
-      unit,
-      findPilot(loadout, unit, index),
-      lobbySide,
-      gameSide,
-      index,
-    ),
+    toGameUnit(unit, findPilot(loadout, unit), lobbySide, gameSide, index),
   );
 }
 
-function findPilot(
-  loadout: ILoadout,
-  unit: ISelectedUnit,
-  index: number,
-): ISelectedPilot {
+function findPilot(loadout: ILoadout, unit: ISelectedUnit): ISelectedPilot {
   const pilot = loadout.pilots.find((candidate) => {
     return candidate.unitId === unit.unitId;
   });
-  const fallback = loadout.pilots[index];
-  if (!fallback) {
+  if (!pilot) {
     throw new Error(`Pilot required for unit ${unit.designation}`);
   }
-  return pilot ?? fallback;
+  return pilot;
 }
 
 function toGameUnit(

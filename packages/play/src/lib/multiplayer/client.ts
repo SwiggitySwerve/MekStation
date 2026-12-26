@@ -1,12 +1,11 @@
 /**
  * Multiplayer client wrapper.
  *
- * Framework-agnostic connect-and-listen API around a WebSocket. Wave 5
- * builds the React hook on top of this; Wave 1 only exposes the raw
- * `IMultiplayerClient`. Browser WebSocket and Node `ws.WebSocket` both
- * satisfy the structural `IClientWebSocket` shape used here, so the
- * client works in tests (mock socket), Node (e.g., load test), and the
- * browser without conditional code paths.
+ * Framework-agnostic connect-and-listen API around a WebSocket. Browser
+ * WebSocket and Node `ws.WebSocket` both satisfy the structural
+ * `IClientWebSocket` shape used here, so the client works in tests (mock
+ * socket), Node (e.g., load test), and the browser without conditional
+ * code paths.
  *
  * Behaviour summary:
  *   - On connect, sends `SessionJoin` immediately.
@@ -14,8 +13,9 @@
  *     window. Replay sequence: `ReplayStart` → 0+ `ReplayChunk` →
  *     `ReplayEnd`. Once `ReplayEnd` fires, the `ready` listener gets
  *     the buffered + flushed event stream and subsequent live events.
- *   - On disconnect, attempts exponential reconnect (capped at 30s)
- *     unless the caller invoked `close()`.
+ *   - On disconnect, keeps trying to reconnect (`reconnector.ts`) until
+ *     the caller invokes `close()`, the server gives an answer that
+ *     another try cannot change, or the sign-in has expired or is refused.
  *   - All inbound messages are zod-validated; `BAD_ENVELOPE` traffic is
  *     dropped silently with a console warn (not surfaced to the
  *     consumer to avoid drowning the UI in malformed-frame noise).
@@ -36,23 +36,26 @@ import {
   ClientMessageSchema,
   ServerMessageSchema,
   HEARTBEAT_INTERVAL_MS,
+  MATCH_LOAD_FAILED,
+  MATCH_RECORD_UNREADABLE,
   RETRY_COMMITTED_ORDER,
   RETRY_PENDING_ADMISSION,
   type IClientMessage,
   type IServerMessage,
   type IIntentPayload,
   type IReplayEnd,
+  type IWentBackTo,
   nowIso,
 } from '@/types/multiplayer/Protocol';
 import { readClientBattleOpening } from '@/utils/gameplay/battleOpening';
 
-import { reconnectDelayMs } from './reconnectDelay';
-import { startSilenceDeadline } from './silenceDeadline';
-import { credentialProtocols } from './socketCredentialProtocol';
-
-// =============================================================================
-// Public API
-// =============================================================================
+import { credentialExpired } from './credentialExpiry';
+import { createReconnector, type IReconnector } from './reconnector';
+import { startOpenDeadline, startSilenceDeadline } from './silenceDeadline';
+import {
+  credentialProtocols,
+  WS_SIGN_IN_REFUSED,
+} from './socketCredentialProtocol';
 
 /**
  * Events the client emits to consumers. `event` carries the raw engine
@@ -66,7 +69,16 @@ export type IClientEventName =
   | 'close' // connection terminated (either side)
   | 'reconnect' // reconnection attempt scheduled
   | 'lifecycle' // public transport/delivery snapshot changed
+  | 'wentBackTo' // the last rewind, named at the start of each replay
   | 'streamReplaced'; // a replay replaces every event applied so far
+
+/** What `streamReplaced` tells. */
+export interface IStreamReplaced {
+  readonly matchId: string;
+  readonly clearedPendingIntentCount: number;
+  /** Present when a rewind this page had not heard of was the cause. */
+  readonly wentBackTo?: IWentBackTo;
+}
 
 export type IClientEventHandler = (payload: unknown) => void;
 
@@ -75,14 +87,27 @@ export interface IClientLifecycleState {
   readonly blockedBySequenceCollision: boolean;
   readonly pendingIntentCount: number;
   readonly ready: boolean;
+  /** From a lost connection until a new one is open. */
   readonly reconnectScheduled: boolean;
   readonly recoveringFromGap: boolean;
+  /** Why the server could not load the match; until the next try succeeds. */
+  readonly loadFailed?: MatchLoadFailure;
 }
+
+/**
+ * `damaged` once the server has found the stored match unreadable three times
+ * in a row. The client goes on trying either way: the match may be repaired.
+ */
+export type MatchLoadFailure = 'retrying' | 'damaged' | false;
+
+const UNREADABLE_ANSWERS_BEFORE_DAMAGED = 3;
 
 export interface IMultiplayerClient {
   send(intent: IIntentPayload): void;
   on(event: IClientEventName, handler: IClientEventHandler): () => void;
   close(): void;
+  /** Try now instead of waiting. Does nothing while connected. */
+  reconnectNow(): void;
   /**
    * Legacy display high-water, or `-1` before any event carrying
    * `sequence`. It is never used for admission or SessionJoin resume;
@@ -121,25 +146,28 @@ export type WebSocketFactory = (
   protocols?: string[],
 ) => IClientWebSocket;
 
+/** The `close` code when the drop finds the player's sign-in expired. */
+export const SIGN_IN_EXPIRED = 'SIGN_IN_EXPIRED';
+/** The `close` code when the server does not accept the sign-in. */
+export const SIGN_IN_REFUSED = 'SIGN_IN_REFUSED';
+
 export interface IConnectOptions {
   /** Override the WebSocket factory (tests). */
   socketFactory?: WebSocketFactory;
   /** Disable auto-reconnect (tests, controlled shutdown). */
   reconnect?: boolean;
-  /** Optional cap for consecutive reconnect attempts before terminal close. */
-  maxReconnectAttempts?: number;
-  /** Legacy display seed; no longer sent as a SessionJoin resume hint. */
-  lastSeq?: number;
 }
 
-// =============================================================================
 // Internal state
-// =============================================================================
 
 interface IClientState {
   socket: IClientWebSocket | null;
   closedByCaller: boolean;
   ready: boolean;
+  /** The server said it could not load the match, and it has not been ready since. */
+  loadFailed: boolean;
+  /** How often in a row the server found the stored match unreadable. */
+  unreadableAnswers: number;
   // Buffer for events that arrive between ReplayEnd and the
   // consumer's `on('event', ...)` registration. Zustand-style: drain
   // on first listener attach.
@@ -159,6 +187,8 @@ interface IClientState {
   >;
   /** Which server history the applied delivery numbers and orders name. */
   streamGeneration?: string;
+  /** When the last rewind this page knows of happened. */
+  wentBackAt?: string;
   replayBuffer: IQueuedInboundEvent[];
   /**
    * Identity and projection digest of recently applied DELIVERY
@@ -182,8 +212,7 @@ interface IClientState {
    * first numbered live frame.
    */
   lastAppliedDelivery: number;
-  reconnectAttempt: number;
-  reconnectTimer: ReturnType<typeof setTimeout> | null;
+  readonly reconnector: IReconnector;
   // The client's half of the bidirectional heartbeat. Kept on the
   // state rather than closed over, because it has to be cleared from
   // both the close paths and a reconnect starts a fresh one.
@@ -238,7 +267,7 @@ interface IClientState {
 
 interface IQueuedInboundEvent {
   readonly event: unknown;
-  readonly deliverySequence?: number;
+  readonly deliverySequence: number | undefined;
 }
 
 type ClientEmit = (name: IClientEventName, payload: unknown) => boolean;
@@ -254,8 +283,28 @@ type ServerMessageHandlerContext = {
   readonly acknowledgeDelivery: () => void;
   /** Replay retries all lost writes. Heartbeats service confirmed commits only. */
   readonly resendPending: (scope?: 'committed') => void;
+  /** Send the server's own `Heartbeat` back to it. */
+  readonly answerHeartbeat: (ts: string) => void;
 };
 type ServerMessageHandler = (context: ServerMessageHandlerContext) => void;
+
+/**
+ * Whether the server closed for a passing reason: it could not read or load
+ * something, or this client was slow to join. Every other answer (the match
+ * ended, no seat, unknown match) stays the same on the next try.
+ */
+function anotherTryMayHelp(
+  close: Extract<IServerMessage, { kind: 'Close' }>,
+): boolean {
+  return (
+    close.code === 'INTERNAL_ERROR' || close.reason === 'session-join-timeout'
+  );
+}
+
+/** Hands the frame to `event` listeners as it arrived. */
+const forwardFrame: ServerMessageHandler = ({ message, emit }) => {
+  emit('event', message);
+};
 
 const SERVER_MESSAGE_HANDLERS: Record<
   IServerMessage['kind'],
@@ -278,6 +327,13 @@ const SERVER_MESSAGE_HANDLERS: Record<
         state.appliedIdentities.size > 0 ||
         state.pendingIntents.size > 0);
     state.streamGeneration = start.streamGeneration;
+    const { wentBackTo } = start;
+    // Hidden information replaces a stream without a rewind, so only another
+    // time says that the battle went back since this page last heard.
+    const wentBack =
+      wentBackTo !== undefined && wentBackTo.at !== state.wentBackAt;
+    state.wentBackAt = wentBackTo?.at;
+    if (wentBackTo) emit('wentBackTo', wentBackTo);
     if (start.replacesStream === true || changedGeneration) {
       forgetAppliedStream(state);
       const clearedPendingIntentCount = sameGeneration
@@ -287,7 +343,8 @@ const SERVER_MESSAGE_HANDLERS: Record<
       emit('streamReplaced', {
         matchId: start.matchId,
         clearedPendingIntentCount,
-      });
+        ...(wentBack ? { wentBackTo } : {}),
+      } satisfies IStreamReplaced);
     }
     state.replayBuffer = [];
     state.ready = false;
@@ -311,10 +368,7 @@ const SERVER_MESSAGE_HANDLERS: Record<
         deliverySequence,
         'replay',
       )) {
-        state.replayBuffer.push({
-          event: admitted,
-          ...(deliverySequence !== undefined ? { deliverySequence } : {}),
-        });
+        state.replayBuffer.push({ event: admitted, deliverySequence });
       }
     }
   },
@@ -367,6 +421,9 @@ const SERVER_MESSAGE_HANDLERS: Record<
       return;
     }
     state.ready = true;
+    state.loadFailed = false;
+    state.unreadableAnswers = 0;
+    state.reconnector.stop();
     emit('ready', { lastSeq: state.lastSeq });
     const pending = state.pendingLiveEvents;
     state.pendingLiveEvents = [];
@@ -429,9 +486,7 @@ const SERVER_MESSAGE_HANDLERS: Record<
       if (!state.ready) {
         state.pendingLiveEvents.push({
           event,
-          ...(eventMessage.deliverySequence !== undefined
-            ? { deliverySequence: eventMessage.deliverySequence }
-            : {}),
+          deliverySequence: eventMessage.deliverySequence,
         });
         continue;
       }
@@ -441,14 +496,7 @@ const SERVER_MESSAGE_HANDLERS: Record<
         updateLastSeq,
         requestResync,
         acknowledgeDelivery,
-        queued: [
-          {
-            event,
-            ...(eventMessage.deliverySequence !== undefined
-              ? { deliverySequence: eventMessage.deliverySequence }
-              : {}),
-          },
-        ],
+        queued: [{ event, deliverySequence: eventMessage.deliverySequence }],
       });
     }
     if (!wasBlocked && state.blockedBySequenceCollision) {
@@ -459,7 +507,8 @@ const SERVER_MESSAGE_HANDLERS: Record<
     if (message.kind === 'IntentAck')
       settlePendingIntent(state, message.intentId);
   },
-  Heartbeat: ({ state, resendPending }) => {
+  Heartbeat: ({ message, state, resendPending, answerHeartbeat }) => {
+    answerHeartbeat(message.ts);
     if (
       state.ready &&
       !state.recoveringFromGap &&
@@ -514,7 +563,15 @@ const SERVER_MESSAGE_HANDLERS: Record<
   },
   Close: ({ message, state, emit }) => {
     const close = message as Extract<IServerMessage, { kind: 'Close' }>;
+    if (anotherTryMayHelp(close)) {
+      const unreadable = close.reason === MATCH_RECORD_UNREADABLE;
+      state.loadFailed = unreadable || close.reason === MATCH_LOAD_FAILED;
+      state.unreadableAnswers = unreadable ? state.unreadableAnswers + 1 : 0;
+      state.socket?.close();
+      return;
+    }
     state.closedByCaller = true;
+    state.reconnector.stop();
     state.suppressNextSocketCloseEvent = true;
     emit('close', { code: close.code, reason: close.reason });
     try {
@@ -530,48 +587,25 @@ const SERVER_MESSAGE_HANDLERS: Record<
     );
     emit('event', message);
   },
-  MatchPaused: ({ message, emit }) => {
-    emit('event', message);
-  },
-  MatchResumed: ({ message, emit }) => {
-    emit('event', message);
-  },
-  SeatTimedOut: ({ message, emit }) => {
-    emit('event', message);
-  },
-  HostMigrated: ({ message, emit }) => {
-    emit('event', message);
-  },
-  CampaignSnapshot: ({ message, emit }) => {
-    emit('event', message);
-  },
-  CampaignEvent: ({ message, emit }) => {
-    emit('event', message);
-  },
-  CampaignProposal: ({ message, emit }) => {
-    emit('event', message);
-  },
-  CampaignDecision: ({ message, emit }) => {
-    emit('event', message);
-  },
-  CampaignParticipation: ({ message, emit }) => {
-    emit('event', message);
-  },
-  // Grant-channel frames (task 3.3): emit as events so a replica client
+  OwnPicks: forwardFrame,
+  MatchPaused: forwardFrame,
+  MatchResumed: forwardFrame,
+  SeatTimedOut: forwardFrame,
+  HostMigrated: forwardFrame,
+  CampaignSnapshot: forwardFrame,
+  CampaignEvent: forwardFrame,
+  CampaignProposal: forwardFrame,
+  CampaignDecision: forwardFrame,
+  CampaignParticipation: forwardFrame,
+  // Grant-channel frames: emit as events so a replica client
   // can apply via applyCampaignGrantDelivery. No room-code lastSeq.
-  CampaignGrantDelivery: ({ message, emit }) => {
-    emit('event', message);
-  },
-  CampaignGrantRebaseline: ({ message, emit }) => {
-    emit('event', message);
-  },
-  CampaignGrantSnapshot: ({ message, emit }) => {
-    emit('event', message);
-  },
-  // A bare re-read prompt: no sequence, so nothing to apply or acknowledge.
-  CampaignRulesChanged: ({ message, emit }) => {
-    emit('event', message);
-  },
+  CampaignGrantDelivery: forwardFrame,
+  CampaignGrantRebaseline: forwardFrame,
+  CampaignGrantSnapshot: forwardFrame,
+  // Bare notices: no sequence, so nothing to apply or acknowledge.
+  CampaignRulesChanged: forwardFrame,
+  CampaignForcesChanged: forwardFrame,
+  GameMasterActed: forwardFrame,
 };
 
 interface IApplyQueuedEventsContext {
@@ -743,15 +777,13 @@ interface IClientRuntime {
   readonly state: IClientState;
 }
 
-// =============================================================================
 // Connect
-// =============================================================================
 
 /**
- * Auth blob accepted by `connect`. Wave 2 prefers a structured
- * `IPlayerToken` (signed Ed25519 bearer); a raw `string` is still
- * accepted for backward compatibility with Wave 1 fixtures and unit
- * tests that don't want to mint a real signature.
+ * Auth blob accepted by `connect`. A structured `IPlayerToken` (signed
+ * Ed25519 bearer) is preferred; a raw `string` is still accepted for
+ * backward compatibility with older fixtures and unit tests that don't
+ * want to mint a real signature.
  */
 export type IClientAuth =
   | { playerId: string; token: IPlayerToken }
@@ -783,16 +815,17 @@ export function connect(
     socket: null,
     closedByCaller: false,
     ready: false,
+    loadFailed: false,
+    unreadableAnswers: 0,
     pendingLiveEvents: [],
     pendingIntents: new Map(),
     replayBuffer: [],
     appliedIdentityByDelivery: new Map(),
     appliedIdentities: new Map(),
     blockedBySequenceCollision: false,
-    lastSeq: options.lastSeq ?? -1,
+    lastSeq: -1,
     lastAppliedDelivery: -1,
-    reconnectAttempt: 0,
-    reconnectTimer: null,
+    reconnector: createReconnector(() => replaceSocket(runtime)),
     heartbeatTimer: null,
     cancelLiveness: null,
     lastDeliverySequence: null,
@@ -824,6 +857,7 @@ export function connect(
     send: (intent) => sendClientIntent(runtime, intent),
     on: (event, handler) => addClientListener(runtime, event, handler),
     close: () => closeClient(runtime),
+    reconnectNow: () => state.reconnector.now(),
     lastSeq: () => state.lastSeq,
     isReady: () => state.ready,
     lifecycle: () => lifecycleState(state),
@@ -867,6 +901,15 @@ function buildSocketUrl(runtime: IClientRuntime): string {
   return `${runtime.url}${sep}${params.toString()}`;
 }
 
+/** Open a new socket, giving up one that is still connecting. */
+function replaceSocket(runtime: IClientRuntime): void {
+  const previous = runtime.state.socket;
+  // Open and catching up: that try has worked.
+  if (previous?.readyState === 1) return;
+  openSocket(runtime);
+  previous?.close();
+}
+
 function openSocket(runtime: IClientRuntime): void {
   const socket = runtime.factory(
     buildSocketUrl(runtime),
@@ -874,7 +917,7 @@ function openSocket(runtime: IClientRuntime): void {
   );
   runtime.state.socket = socket;
   // From its creation on, so a socket that never opens is given up too.
-  armLiveness(runtime, socket);
+  armLiveness(runtime, socket, startOpenDeadline);
 
   socket.onopen = () => {
     if (runtime.state.socket !== socket) return;
@@ -887,9 +930,9 @@ function openSocket(runtime: IClientRuntime): void {
     // `SessionJoin` below has already asked about.
     //
     // `deliveryResumeCursor` survives, and that is the whole point of
-    // it. The server does NOT renumber a reconnecting viewer's stream
-    // (`ViewerDeliveryCursors.forget` is teardown-only), so the record
-    // this cursor indexes into is still there to resume against.
+    // it. The server does not renumber a viewer's stream because they
+    // reconnect, so the record this cursor indexes into is still there
+    // to resume against; given another stream, they get it whole.
     // Clearing it would make every reconnect quote no delivery cursor
     // at all and the server would fall back to `lastSeq` - the
     // authority high-water this change exists to stop resuming from -
@@ -899,17 +942,15 @@ function openSocket(runtime: IClientRuntime): void {
     sendSessionJoin(runtime, socket);
     startHeartbeat(runtime, socket);
     armLiveness(runtime, socket);
+    emitLifecycle(runtime);
   };
   socket.onmessage = (ev: { data: unknown }) => {
     if (runtime.state.socket !== socket) return;
     handleSocketMessage(runtime, ev);
   };
-  socket.onerror = (e: unknown) => {
-    if (runtime.state.socket === socket) emitClientEvent(runtime, 'error', e);
-  };
-  socket.onclose = () => {
+  socket.onclose = (ev) => {
     if (runtime.state.socket !== socket) return;
-    handleSocketClose(runtime);
+    handleSocketClose(runtime, (ev as { code?: number }).code);
   };
 }
 
@@ -923,10 +964,9 @@ function terminateForReplayReload(
   state.ready = false;
   state.replayBuffer = [];
   state.pendingLiveEvents = [];
-  if (state.reconnectTimer !== null) clearTimeout(state.reconnectTimer);
+  state.reconnector.stop();
   if (state.heartbeatTimer !== null) clearInterval(state.heartbeatTimer);
   state.cancelLiveness?.();
-  state.reconnectTimer = null;
   state.heartbeatTimer = null;
   state.cancelLiveness = null;
   emit('error', {
@@ -947,7 +987,6 @@ function sendSessionJoin(
   runtime: IClientRuntime,
   socket: IClientWebSocket,
 ): void {
-  runtime.state.reconnectAttempt = 0;
   const join = {
     kind: 'SessionJoin' as const,
     matchId: runtime.matchId,
@@ -1023,7 +1062,7 @@ function handleSocketMessage(
   handleServerMessage(runtime, parsed.data);
 }
 
-function handleSocketClose(runtime: IClientRuntime): void {
+function handleSocketClose(runtime: IClientRuntime, code?: number): void {
   runtime.state.socket = null;
   runtime.state.ready = false;
   // The replacement socket replays from the last applied cursor. Neither
@@ -1038,8 +1077,25 @@ function handleSocketClose(runtime: IClientRuntime): void {
     emitClientEvent(runtime, 'close', null);
   }
   if (!runtime.state.closedByCaller && (runtime.options.reconnect ?? true)) {
-    scheduleReconnect(runtime);
-    return;
+    const expired = credentialExpired(runtime.wireToken);
+    if (expired || code === WS_SIGN_IN_REFUSED) {
+      // The server would refuse it on every try.
+      runtime.state.closedByCaller = true;
+      runtime.state.reconnector.stop();
+      emitClientEvent(runtime, 'close', {
+        code: expired ? SIGN_IN_EXPIRED : SIGN_IN_REFUSED,
+        reason: expired
+          ? 'Your sign-in has expired.'
+          : 'The server did not accept your sign-in.',
+      });
+    } else {
+      const delayMs = runtime.state.reconnector.lost();
+      emitClientEvent(runtime, 'reconnect', {
+        attempt: runtime.state.reconnector.attempt(),
+        delayMs,
+        offersButton: runtime.state.reconnector.offersButton(),
+      });
+    }
   }
   emitLifecycle(runtime);
 }
@@ -1089,6 +1145,10 @@ function handleServerMessage(
       sendSessionJoin(runtime, socket);
     },
     acknowledgeDelivery: () => sendDeliveryAck(runtime),
+    answerHeartbeat: (ts) => {
+      const { socket } = runtime.state;
+      if (socket !== null) sendHeartbeat(runtime, socket, ts);
+    },
   });
   emitLifecycle(runtime);
 }
@@ -1416,8 +1476,14 @@ function lifecycleState(state: IClientState): IClientLifecycleState {
     blockedBySequenceCollision: state.blockedBySequenceCollision,
     pendingIntentCount: state.pendingIntents.size,
     ready: state.ready,
-    reconnectScheduled: state.reconnectTimer !== null,
+    reconnectScheduled:
+      state.reconnector.attempt() > 0 && state.socket?.readyState !== 1,
     recoveringFromGap: state.recoveringFromGap,
+    loadFailed:
+      state.loadFailed &&
+      (state.unreadableAnswers >= UNREADABLE_ANSWERS_BEFORE_DAMAGED
+        ? 'damaged'
+        : 'retrying'),
   };
 }
 
@@ -1458,37 +1524,6 @@ function updateLastSeq(state: IClientState, event: unknown): void {
   if (seq !== null && seq > state.lastSeq) state.lastSeq = seq;
 }
 
-function scheduleReconnect(runtime: IClientRuntime): void {
-  if (runtime.state.reconnectTimer !== null) {
-    clearTimeout(runtime.state.reconnectTimer);
-    runtime.state.reconnectTimer = null;
-  }
-  const nextAttempt = runtime.state.reconnectAttempt + 1;
-  const maxAttempts = runtime.options.maxReconnectAttempts;
-  if (maxAttempts != null && nextAttempt > maxAttempts) {
-    runtime.state.closedByCaller = true;
-    emitClientEvent(runtime, 'close', {
-      code: 'RECONNECT_LIMIT',
-      reason: 'Unable to reconnect to multiplayer session',
-    });
-    return;
-  }
-
-  runtime.state.reconnectAttempt = nextAttempt;
-  const delay = reconnectDelayMs(runtime.state.reconnectAttempt);
-  emitClientEvent(runtime, 'reconnect', {
-    attempt: runtime.state.reconnectAttempt,
-    delayMs: delay,
-  });
-  runtime.state.reconnectTimer = setTimeout(() => {
-    runtime.state.reconnectTimer = null;
-    emitLifecycle(runtime);
-    if (runtime.state.closedByCaller) return;
-    openSocket(runtime);
-  }, delay);
-  emitLifecycle(runtime);
-}
-
 /**
  * Start the client's half of the heartbeat.
  *
@@ -1507,24 +1542,38 @@ function startHeartbeat(
 ): void {
   stopHeartbeat(runtime);
   stopLiveness(runtime);
-  runtime.state.heartbeatTimer = setInterval(() => {
-    // Only while this socket is still the live one AND open. A
-    // reconnect swaps the socket out; writing to the old one would
-    // throw on every tick forever.
-    if (runtime.state.socket !== socket || socket.readyState !== 1) return;
-    try {
-      socket.send(
-        JSON.stringify({
-          kind: 'Heartbeat' as const,
-          matchId: runtime.matchId,
-          ts: nowIso(),
-        }),
-      );
-    } catch {
-      // A failed keepalive is not worth surfacing: the socket is
-      // already dying and `onclose` reports that properly.
-    }
-  }, HEARTBEAT_INTERVAL_MS);
+  runtime.state.heartbeatTimer = setInterval(
+    () => sendHeartbeat(runtime, socket, nowIso()),
+    HEARTBEAT_INTERVAL_MS,
+  );
+}
+
+/**
+ * The timer sends one with its own time, and each one of the server goes
+ * back with the server's. That answer leaves after the receipts for all that
+ * came before it, so the server can tell a busy page from lost receipts.
+ */
+function sendHeartbeat(
+  runtime: IClientRuntime,
+  socket: IClientWebSocket,
+  ts: string,
+): void {
+  // Only while this socket is still the live one AND open. A
+  // reconnect swaps the socket out; writing to the old one would
+  // throw on every tick forever.
+  if (runtime.state.socket !== socket || socket.readyState !== 1) return;
+  try {
+    socket.send(
+      JSON.stringify({
+        kind: 'Heartbeat' as const,
+        matchId: runtime.matchId,
+        ts,
+      }),
+    );
+  } catch {
+    // A failed keepalive is not worth surfacing: the socket is
+    // already dying and `onclose` reports that properly.
+  }
 }
 
 /**
@@ -1541,13 +1590,17 @@ function startHeartbeat(
  * take a minute to fire `onclose`, and that late event is then ignored,
  * because the socket is no longer the one in use.
  *
- * Held to the SERVER's own timeout rather than a number of our own, so
- * the two halves cannot drift apart and start disagreeing about when a
- * connection is dead.
+ * An open socket is held to the SERVER's own timeout rather than a number of
+ * our own, so the two halves cannot drift apart and start disagreeing about
+ * when a connection is dead.
  */
-function armLiveness(runtime: IClientRuntime, socket: IClientWebSocket): void {
+function armLiveness(
+  runtime: IClientRuntime,
+  socket: IClientWebSocket,
+  startDeadline: typeof startOpenDeadline = startSilenceDeadline,
+): void {
   stopLiveness(runtime);
-  runtime.state.cancelLiveness = startSilenceDeadline(() => {
+  runtime.state.cancelLiveness = startDeadline(() => {
     // A reconnect swaps the socket out; closing the old one would drop
     // a connection that is already healthy.
     if (runtime.state.socket !== socket) return;
@@ -1576,19 +1629,16 @@ function stopHeartbeat(runtime: IClientRuntime): void {
 /**
  * Mint the identity the server dedupes on.
  *
- * `Protocol.ts` states that the M2 client always stamps an `intentId`,
- * and until now this function did not: every intent went out unstamped.
- * That is not a cosmetic omission, because the field is optional for
- * pre-M2 clients and the server SKIPS the duplicate check when it is
- * absent — so an unstamped intent is exempt from replay protection, and
- * a replayed envelope could re-trigger a movement or attack, which is
- * the exact thing design D7 exists to prevent.
+ * The field is optional for older clients and the server SKIPS the
+ * duplicate check when it is absent — so an unstamped intent is exempt
+ * from replay protection, and a replayed envelope could re-trigger a
+ * movement or attack.
  *
  * Minted per send rather than per payload: two deliberate identical
  * commands are two commands, and giving them one id would have the
  * server refuse the second as a replay. Reusing an id across a RETRY of
- * the same attempt is the opposite case and is task 5.2, which will
- * hold onto this value rather than mint a new one.
+ * the same attempt is the opposite case: `resendPendingIntents` sends the
+ * held envelope again with its original id.
  */
 function mintIntentId(): string {
   if (
@@ -1710,10 +1760,7 @@ function closeClient(runtime: IClientRuntime): void {
   runtime.state.closedByCaller = true;
   stopHeartbeat(runtime);
   stopLiveness(runtime);
-  if (runtime.state.reconnectTimer) {
-    clearTimeout(runtime.state.reconnectTimer);
-    runtime.state.reconnectTimer = null;
-  }
+  runtime.state.reconnector.stop();
   try {
     runtime.state.socket?.close();
   } catch {
@@ -1721,9 +1768,7 @@ function closeClient(runtime: IClientRuntime): void {
   }
 }
 
-// =============================================================================
 // Default factory
-// =============================================================================
 
 /**
  * Resolve the global WebSocket constructor lazily. Browser code paths

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { FormulaRegistry } from '@/services/equipment/FormulaRegistry';
-import { getVariableEquipmentFormulas } from '@/services/equipment/variableEquipmentFormulas';
+import { VARIABLE_EQUIPMENT_FORMULAS } from '@/services/equipment/variableEquipmentFormulas';
 import { customFormulaStorage } from '@/services/persistence/customFormulaStorage';
 import { fixed } from '@/types/equipment/VariableEquipment';
 
@@ -37,6 +37,6 @@ it('retains exact-ID custom formula precedence', async () => {
   await registry.registerCustomFormulas('claw', custom);
   expect(registry.getFormulas('claw')).toBe(custom);
   expect(registry.getFormulas('claws')).toBe(
-    getVariableEquipmentFormulas('claws'),
+    VARIABLE_EQUIPMENT_FORMULAS['claws'],
   );
 });

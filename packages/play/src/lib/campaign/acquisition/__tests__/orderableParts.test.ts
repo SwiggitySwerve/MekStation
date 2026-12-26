@@ -14,6 +14,7 @@ const campaign = (
   year = 3025,
 ) => ({
   campaignType: CampaignType.MERCENARY,
+  factionId: 'mercenary',
   currentDate: new Date(`${year}-01-01T00:00:00.000Z`),
   options: {
     ...createDefaultCampaignOptions(),
@@ -31,6 +32,88 @@ it('limits by technology level, as the Options page sets it', () => {
   expect(ids(options)).toContain('medium-laser');
   expect(ids(options)).not.toContain('er-large-laser');
   expect(ids()).toContain('er-large-laser');
+});
+
+it('takes a part level from MegaMek, not from the catalog mark', () => {
+  // The catalog marks all three unofficial.
+  const standard = ids({ techLevel: 1 }, 3140);
+  expect(standard).toContain('case');
+  expect(standard).toContain('artemisiv');
+  expect(standard).not.toContain('risclaserpulsemodule');
+  expect(ids({ techLevel: 0 }, 3140)).not.toContain('case');
+  expect(ids({ techLevel: 3 }, 3140)).toContain('risclaserpulsemodule');
+});
+
+describe('introduction years by faction', () => {
+  const on = { factionIntroductionYears: true };
+  const liao = (options: typeof on | object, year: number) => ({
+    ...campaign(options, year),
+    campaignType: CampaignType.HOUSE_COMMAND,
+    factionId: 'Liao',
+  });
+
+  it('gives the plasma rifle to its maker first, to others eight years on', () => {
+    // Capellan prototype of 3056; production, theirs too, only in 3068.
+    expect(partOrderRefusal(liao(on, 3056), 'plasma-rifle')).toBeUndefined();
+    expect(partOrderRefusal(liao(on, 3055), 'plasma-rifle')).toContain(
+      'not made before 3056',
+    );
+    expect(partOrderRefusal(campaign(on, 3063), 'plasma-rifle')).toContain(
+      'not made before 3064',
+    );
+    expect(
+      partOrderRefusal(campaign(on, 3064), 'plasma-rifle'),
+    ).toBeUndefined();
+  });
+
+  it('changes nothing for an older campaign, which has no such option', () => {
+    const { factionIntroductionYears: _off, ...older } = campaign().options;
+    for (const year of [2500, 3025, 3055, 3060, 3064, 3140]) {
+      const before = { ...campaign({}, year), options: older };
+      expect(orderableParts(before)).toEqual(
+        orderableParts(campaign({}, year)),
+      );
+    }
+    // It has the rifle in the catalog's year, whoever it is.
+    expect(ids({}, 3061)).toEqual(
+      orderableParts(liao({}, 3061)).map(({ partId }) => partId),
+    );
+  });
+});
+
+describe('a part level that changes with the year', () => {
+  const variable = { variableTechLevel: true, techLevel: 1 };
+
+  it('is Advanced until the part is common', () => {
+    // Snub-Nose PPC: built from 2779, common from 3068.
+    expect(ids({ techLevel: 1 }, 3025)).toContain('snub-nose-ppc');
+    expect(ids(variable, 3025)).not.toContain('snub-nose-ppc');
+    expect(ids({ ...variable, techLevel: 2 }, 3025)).toContain('snub-nose-ppc');
+    expect(ids(variable, 3068)).toContain('snub-nose-ppc');
+  });
+
+  it('refuses a part nobody has built yet, but not before the first Mech', () => {
+    const open = { limitByYear: false, techLevel: 3 };
+    expect(ids(open, 3025)).toContain('risclaserpulsemodule');
+    const on = { ...open, variableTechLevel: true };
+    expect(ids(on, 3025)).not.toContain('risclaserpulsemodule');
+    expect(ids(on, 2026)).toContain('risclaserpulsemodule');
+  });
+
+  it('keeps an order placed before the level counted', () => {
+    const before = campaign({ techLevel: 1 });
+    const stored = {
+      ...before,
+      shoppingList: { items: [{ id: 'a', partId: 'snub-nose-ppc' }] },
+    };
+    const options = { ...before.options, ...variable };
+    expect(partOrderRefusal({ ...before, options }, 'snub-nose-ppc')).toMatch(
+      /technology level/,
+    );
+    expect(
+      savedOrderRefusal(stored as never, { ...stored, options } as never),
+    ).toBeUndefined();
+  });
 });
 
 it('leaves out Clan parts, but not parts of both sides', () => {
@@ -65,6 +148,14 @@ it('lists each name once per side and no infantry gear', () => {
   const names = parts.map((part) => `${part.partName}|${part.techSide}`);
   expect(new Set(names).size).toBe(names.length);
   expect(names.join()).not.toMatch(/Infantry Kit|Parka|Chassis Mod|\[BA\]/);
+});
+
+it('sells gear and rounds of battle armor and ProtoMechs, not foot soldiers', () => {
+  const sold = ids({ limitByYear: false });
+  expect(sold).toEqual(
+    expect.arrayContaining(['parafoil', 'ammo-stores-0-ba-advanced-srm-1']),
+  );
+  expect(sold).not.toContain('antimekgear-registry');
 });
 
 describe('a campaign from before the limits counted', () => {
@@ -175,4 +266,25 @@ it('refuses a saved order in a group closed before the save', () => {
       shoppingList: { items: [order] },
     }),
   ).toMatch(/do not allow buying common Armor/);
+});
+
+it('takes the units found for a stored order, whatever the options say now', () => {
+  const stored = {
+    ...campaign({ allowClanEquipment: false }),
+    shoppingList: { items: [{ id: 'a', partId: 'clan-er-ppc' }] },
+  };
+  const save = (splitFrom: string) =>
+    savedOrderRefusal(
+      stored as never,
+      {
+        ...stored,
+        shoppingList: {
+          items: [
+            { id: 'b', partId: 'clan-er-ppc', splitFrom, status: 'in_transit' },
+          ],
+        },
+      } as never,
+    );
+  expect(save('a')).toBeUndefined();
+  expect(save('never-ordered')).toMatch(/Clan/);
 });

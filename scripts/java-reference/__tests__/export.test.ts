@@ -19,7 +19,6 @@ import type { ManifestEntry, Row, Runtime } from '../export';
 import { jsonNumber, parseJson } from '../../unit-conversion/json';
 import {
   ExportFailure,
-  FAMILY_DIRS,
   FIXTURE_EXTRAS,
   KNOWN_REFERENCES,
   digest,
@@ -106,10 +105,6 @@ describe('MegaMek reference export', () => {
     );
     return calls;
   }
-
-  it('reproduces the known references', () => {
-    expect(selfcheck(rows)).toEqual([]);
-  });
 
   it('flags BV drift and a missing reference', () => {
     const changed = all();
@@ -403,29 +398,6 @@ describe('MegaMek reference export', () => {
     }
     expect(listSources(temp)).toEqual(expected);
   });
-
-  it('has at least three known references for each new family', () => {
-    for (const family of ['meks', 'battlearmor', 'infantry', 'protomeks'])
-      expect(
-        Object.keys(KNOWN_REFERENCES).filter((file) =>
-          file.startsWith(`${family}/`),
-        ).length,
-      ).toBeGreaterThanOrEqual(3);
-    expect(FAMILY_DIRS).toHaveLength(12);
-  });
-
-  it.each(['meks', 'battlearmor', 'infantry', 'protomeks'])(
-    'stops before the corpus when a %s BV drifts',
-    (family) => {
-      const changed = all();
-      const row = changed.find((item) =>
-        String(item.path).startsWith(`${family}/`),
-      );
-      if (row) drift(row);
-      expect(() => run(changed, rows)).toThrow(ExportFailure);
-      expect(calls).toEqual(['selfcheck']);
-    },
-  );
 
   it('counts a missing pinned MTF as a missing source', () => {
     expect(

@@ -1,0 +1,161 @@
+/** Section losses of a sculpted body, checked on its real STL. */
+import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
+import type { SectionId } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
+
+import {
+  defaultBipedSectionCuts,
+  segmentBodySurfaces,
+} from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
+import { ChassisSource } from '@/components/gameplay/miniatureHierarchy/hardpoints';
+import { shellsOf } from '@/components/gameplay/miniatureHierarchy/meshShells';
+import { MechPartMaterial as M } from '@/components/gameplay/tabletop/mechKitParts';
+import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+
+import { attachedGroups } from '../bodies/attach';
+import { weldKey } from '../bodies/mesh';
+import { partFinishes } from '../bodies/sculpted';
+import { prepareSculpture } from '../convert';
+import { finalizeLimbCuts } from '../gallery/finalizeLimbCuts';
+import { describeBody, type IBodyUnderTest } from './bodyFiles.test-support';
+
+export interface IBodyLosses {
+  readonly chassisId: string;
+  readonly waist: number;
+  readonly panes: readonly string[];
+  /** Parts too small for the size for the map. */
+  readonly dropped?: readonly string[];
+  /** Sections that the mech does not have. */
+  readonly missing?: readonly SectionId[];
+  /** The parts that leave with each section. */
+  readonly losses: readonly (readonly [SectionId, RegExp])[];
+}
+
+/** Triangle corners of every part that is in `surfaces`. */
+function counts(
+  surfaces: readonly IMiniatureSurface[],
+  owners: ReadonlyMap<string, string>,
+) {
+  const counts = new Map<string, number>();
+  for (const { positions: p, indices } of surfaces)
+    for (const i of indices) {
+      const name = owners.get(p.subarray(3 * i, 3 * i + 3).join());
+      if (!name) throw Error('Unexpected new corner ' + i);
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+  return counts;
+}
+
+/** The body as the gallery converts it, and the part at each of its corners. */
+async function converted(
+  { body, parts, raw }: IBodyUnderTest,
+  waist: number,
+  target: number,
+) {
+  const at = new Map<string, string>();
+  for (const { name, mesh } of parts)
+    for (const v of mesh.flat()) at.set(weldKey(v), name);
+  const owners = new Map<string, string>();
+  // Aerial tips may lose a vertex. Measure the height of the surviving
+  // print to identify the corners after the final uniform rescaling.
+  const surfaces = await prepareSculpture(
+    raw,
+    {
+      forward: '+y',
+      waist,
+      paint: [],
+      vertexFinishes: (source, remap) => {
+        const points = Array.from(remap, (dest, i) =>
+          dest < remap.length
+            ? source.positions.subarray(i * 3, i * 3 + 3)
+            : undefined,
+        ).filter((p) => p !== undefined);
+        const zs = points.map((p) => p[2]);
+        const floor = Math.min(...zs);
+        const scale = 100 / (Math.max(...zs) - floor);
+        for (const p of points) {
+          const name = at.get(p.join())!;
+          const location = p.map((v, j) => (v - (j === 2 ? floor : 0)) * scale);
+          owners.set(location.join(), name);
+        }
+        return partFinishes(body, source, remap);
+      },
+      useSourceOrigin: true,
+      pivot: [0, 0],
+      height: 100,
+    },
+    target,
+  );
+  return { surfaces, owners };
+}
+
+/** At both sizes the panes stay whole, and every section leaves in whole
+ * parts: nothing of it stays, nothing else goes, and what stays is one piece. */
+export function describeBodyLosses(
+  name: string,
+  { chassisId, waist, panes, dropped = [], missing = [], losses }: IBodyLosses,
+): void {
+  describeBody(name, (loaded) => {
+    const { parts } = loaded;
+    it.each([
+      [8800, dropped],
+      [42000, []],
+    ])(
+      'keeps complete panes and removes whole named parts at target %i',
+      async (target, lost) => {
+        const { surfaces, owners } = await converted(loaded, waist, target);
+        const eyes = surfaces.filter((s) => s.material === M.Eye);
+        expect(new Set(shellsOf(eyes).shells.flat()).size).toBe(panes.length);
+        const before = counts(surfaces, owners);
+        expect([...counts(eyes, owners).keys()].sort()).toEqual(panes);
+        expect(
+          parts.map((p) => p.name).filter((name) => !before.has(name)),
+        ).toEqual(lost);
+        const sectionCuts = defaultBipedSectionCuts(surfaces).filter(
+          (c) => !missing.includes(c.section),
+        );
+        const { table } = finalizeLimbCuts(
+          {
+            version: 1,
+            source: ChassisSource.GALLERY_CANDIDATE,
+            configuration: MechConfiguration.BIPED,
+            chassisId,
+            sections: sectionCuts.map((c) => c.section),
+            joints: [],
+            hardpoints: [],
+            sectionCuts,
+          },
+          surfaces,
+          [],
+          [],
+          () => [],
+        );
+        for (const [section, pattern] of losses) {
+          const result = segmentBodySurfaces(
+            surfaces,
+            [section],
+            table.sectionCuts,
+          );
+          expect(result.capTriangles).toBe(0);
+          const after = counts(result.surfaces, owners);
+          const wrong = parts
+            .filter(
+              ({ name }) =>
+                (after.get(name) ?? 0) !==
+                (pattern.test(name) ? 0 : (before.get(name) ?? 0)),
+            )
+            .map((p) => p.name);
+          expect({ section, wrong }).toEqual({ section, wrong: [] });
+        }
+      },
+      30000,
+    );
+
+    it('leaves no part floating when a section is gone', () => {
+      const loose = losses.filter(([, pattern]) => {
+        const rest = parts.filter((p) => !pattern.test(p.name));
+        return attachedGroups(rest.flatMap((p) => p.mesh)).length !== 1;
+      });
+      expect(loose.map(([section]) => section)).toEqual([]);
+    }, 30000);
+  });
+}

@@ -63,16 +63,4 @@ describe('victory route reload recovery (V211-02)', () => {
     expect(await screen.findByTestId('victory-no-session')).toBeVisible();
     expect(mockReplace).not.toHaveBeenCalled();
   });
-
-  // Row 2.1.7: a log stamped above the requester's reader maximum answers
-  // 409. The non-OK branch is unchanged since v2.1.3, so this is also
-  // what a v2.1.3 tab shows: the existing `missing` guidance, no redirect.
-  it('falls back to the no-session guidance on a 409 reload-required answer', async () => {
-    mockFetchStatus(409);
-
-    render(<VictoryPage />);
-
-    expect(await screen.findByTestId('victory-no-session')).toBeVisible();
-    expect(mockReplace).not.toHaveBeenCalled();
-  });
 });

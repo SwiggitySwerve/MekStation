@@ -1,8 +1,4 @@
-import {
-  BAArmorType,
-  BAManipulator,
-  BAWeightClass,
-} from '@/types/unit/BattleArmorInterfaces';
+import { BAArmorType, BAManipulator } from '@/types/unit/BattleArmorInterfaces';
 
 import type { IBattleArmorBVInput } from '../battleArmorBV';
 
@@ -10,7 +6,6 @@ export function baseInput(
   overrides: Partial<IBattleArmorBVInput> = {},
 ): IBattleArmorBVInput {
   return {
-    weightClass: BAWeightClass.MEDIUM,
     squadSize: 5,
     groundMP: 1,
     jumpMP: 0,
@@ -23,7 +18,6 @@ export function baseInput(
     },
     weapons: [],
     ammo: [],
-    hasMagneticClamp: false,
     gunnery: 4,
     piloting: 5,
     ...overrides,

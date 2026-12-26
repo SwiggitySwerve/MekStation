@@ -11,6 +11,9 @@ import {
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
+import type { AirRefusals } from './airReadiness';
+
+import { unstartedContractRefusal } from '../contracts/contractArrival';
 import {
   type IAssignedDesignAdmissions,
   assignedDesignVerdictFor,
@@ -34,6 +37,8 @@ export interface IMissionReadinessUnitProjection {
   readonly unit: IRosterUnitProjection;
   readonly status: MissionReadinessUnitStatus;
   readonly selected: boolean;
+  /** Already sent to this battle, so it cannot be taken off. */
+  readonly committed?: boolean;
   readonly parsedSource: ParsedRosterUnitSource;
   readonly pilotName?: string;
   readonly pilotStatus?: ICampaignRosterEntry['status'];
@@ -57,28 +62,41 @@ export interface IMissionReadinessProjection {
   readonly canLaunch: boolean;
   readonly loading?: boolean;
   readonly catalogStatus?: CanonicalCombatCatalogSnapshot['status'];
-  readonly launchConsequences: readonly string[];
 }
 
 export interface BuildMissionReadinessProjectionInput {
   readonly campaignId: string;
   readonly mission: IMission | undefined;
+  /** The campaign's day, on which a contract may not have started yet. */
+  readonly today?: Date;
   readonly units: readonly IRosterUnitProjection[];
   readonly pilots?: readonly ICampaignRosterEntry[];
   readonly repairBay?: readonly IRepairBayItem[];
   readonly selectedRosterUnitIds?: readonly string[];
+  /** Units at the battle from the start; only they are ticked beforehand. */
+  readonly present?: ReadonlySet<string>;
+  /** Units that cannot reach this battle, and why. */
+  readonly unreachable?: ReadonlyMap<string, string>;
+  /**
+   * Units already sent to this battle. They cannot be taken off, and one that
+   * can no longer fight stays behind.
+   */
+  readonly committed?: ReadonlySet<string>;
   readonly catalog?: CanonicalCombatCatalogSnapshot;
   /** Stored-copy verdicts for catalog misses (`useAssignedDesignAdmissions`). */
   readonly assignedDesigns?: IAssignedDesignAdmissions;
   readonly campaign?: ReadinessCampaignFacts | null;
   readonly authority?: ReadinessAuthority;
-  readonly minUnits?: number;
-  readonly maxUnits?: number;
+  /** Units the battle's air would kill; null while that is being read. */
+  readonly airRefusals?: AirRefusals | null;
   readonly baseCampaignHref?: string;
 }
 
-const DEFAULT_MIN_UNITS = 1;
-const DEFAULT_MAX_UNITS = 4;
+const MIN_UNITS = 1;
+/** A battle takes a company of the player's units; MekHQ has no limit. */
+export const MISSION_UNIT_LIMIT = 12;
+/** Units ticked before the player chooses: a lance. */
+const PRESELECTED_UNITS = 4;
 
 function uniqueIds(ids: readonly string[]): readonly string[] {
   return Array.from(new Set(ids));
@@ -95,6 +113,8 @@ function buildUnitProjection({
   baseCampaignHref,
   campaign,
   authority,
+  airRefusal,
+  unreachable,
 }: {
   readonly unit: IRosterUnitProjection;
   readonly selected: boolean;
@@ -106,6 +126,8 @@ function buildUnitProjection({
   readonly baseCampaignHref: string | undefined;
   readonly campaign?: ReadinessCampaignFacts | null;
   readonly authority?: ReadinessAuthority;
+  readonly airRefusal?: string;
+  readonly unreachable?: string;
 }): IMissionReadinessUnitProjection {
   const reasons: IMissionReadinessReason[] = [];
   const parsedSource = parseRosterUnitSource(unit.unitSource);
@@ -127,6 +149,21 @@ function buildUnitProjection({
     authority,
   });
   reasons.push(...readiness.reasons);
+  if (airRefusal)
+    reasons.push({
+      code: 'unsurvivable_air',
+      severity: 'blocker',
+      subjectId: unit.unitId,
+      message: airRefusal,
+    });
+
+  if (unreachable)
+    reasons.push({
+      code: 'cannot_reach_battle',
+      severity: 'blocker',
+      subjectId: unit.unitId,
+      message: unreachable,
+    });
 
   return {
     unit: readiness.unit,
@@ -144,16 +181,19 @@ function buildUnitProjection({
 export function buildMissionReadinessProjection({
   campaignId,
   mission,
+  today,
   units,
   pilots = [],
   repairBay = [],
   campaign,
   authority,
   selectedRosterUnitIds,
+  present,
+  unreachable,
+  committed,
   catalog,
   assignedDesigns,
-  minUnits = DEFAULT_MIN_UNITS,
-  maxUnits = DEFAULT_MAX_UNITS,
+  airRefusals,
   baseCampaignHref,
 }: BuildMissionReadinessProjectionInput): IMissionReadinessProjection {
   const pilotById = new Map(pilots.map((pilot) => [pilot.pilotId, pilot]));
@@ -179,19 +219,36 @@ export function buildMissionReadinessProjection({
       baseCampaignHref,
       campaign,
       authority,
+      airRefusal: airRefusals?.get(unit.unitId),
+      unreachable: unreachable?.get(unit.unitId),
     }),
   );
-  const selectedIds =
-    selectedRosterUnitIds === undefined
-      ? projected
-          .filter((unit) => unit.status !== 'blocked')
-          .slice(0, maxUnits)
-          .map((unit) => unit.unit.unitId)
-      : uniqueIds(selectedRosterUnitIds);
+  const ready = projected.filter((unit) => unit.status !== 'blocked');
+  const atBattle = ready.filter(({ unit }) => present?.has(unit.unitId));
+  const chosenIds =
+    selectedRosterUnitIds ??
+    (atBattle.length > 0 ? atBattle : ready)
+      .slice(0, PRESELECTED_UNITS)
+      .map((unit) => unit.unit.unitId);
+  const committedIds = ready
+    .map(({ unit }) => unit.unitId)
+    .filter((unitId) => committed?.has(unitId));
+  const staysBehind = new Set(
+    projected
+      .filter(
+        ({ unit, status }) =>
+          status === 'blocked' && committed?.has(unit.unitId),
+      )
+      .map(({ unit }) => unit.unitId),
+  );
+  const selectedIds = uniqueIds([...chosenIds, ...committedIds]).filter(
+    (unitId) => !unreachable?.has(unitId) && !staysBehind.has(unitId),
+  );
   const selectedIdSet = new Set(selectedIds);
   const unitProjections = projected.map((unit) => ({
     ...unit,
     selected: selectedIdSet.has(unit.unit.unitId),
+    ...(committedIds.includes(unit.unit.unitId) && { committed: true }),
   }));
   const unitById = new Map(
     unitProjections.map((projection) => [projection.unit.unitId, projection]),
@@ -204,6 +261,13 @@ export function buildMissionReadinessProjection({
     );
 
   const unresolvedBlockers: IMissionReadinessReason[] = [];
+  const unstarted = today && unstartedContractRefusal(mission, today);
+  if (unstarted)
+    unresolvedBlockers.push({
+      code: 'contract_not_started',
+      severity: 'blocker',
+      message: unstarted,
+    });
   const unknownSelectedUnitIds = selectedIds.filter(
     (unitId) => !unitById.has(unitId),
   );
@@ -215,22 +279,18 @@ export function buildMissionReadinessProjection({
       message: `Selected unit ${unitId} is missing from the campaign roster.`,
     });
   }
-  if (selectedIds.length < minUnits) {
+  if (selectedIds.length < MIN_UNITS) {
     unresolvedBlockers.push({
       code: 'roster_minimum',
       severity: 'blocker',
-      message: `Select at least ${minUnits} deployable unit${
-        minUnits === 1 ? '' : 's'
-      } before launch.`,
+      message: `Select at least ${MIN_UNITS} deployable unit before launch.`,
     });
   }
-  if (selectedIds.length > maxUnits) {
+  if (selectedIds.length > MISSION_UNIT_LIMIT) {
     unresolvedBlockers.push({
       code: 'roster_maximum',
       severity: 'blocker',
-      message: `Select no more than ${maxUnits} unit${
-        maxUnits === 1 ? '' : 's'
-      } for this mission.`,
+      message: `A battle takes at most ${MISSION_UNIT_LIMIT} of your units. Take ${selectedIds.length - MISSION_UNIT_LIMIT} off.`,
     });
   }
   for (const selectedUnit of selectedUnits) {
@@ -251,7 +311,7 @@ export function buildMissionReadinessProjection({
   const blockedUnitIds = unitProjections
     .filter((unit) => unit.status === 'blocked')
     .map((unit) => unit.unit.unitId);
-  const canLaunch = unresolvedBlockers.length === 0;
+  const canLaunch = unresolvedBlockers.length === 0 && airRefusals !== null;
 
   return {
     campaignId,
@@ -267,17 +327,11 @@ export function buildMissionReadinessProjection({
     warnings,
     canLaunch,
     loading:
+      airRefusals === null ||
       catalog?.status === 'loading' ||
       authority?.kind === 'loading' ||
       hasPendingAssignedDesigns(assignedDesigns),
     catalogStatus: catalog?.status,
-    launchConsequences: [
-      `Deploy ${selectedUnits.length} selected unit${
-        selectedUnits.length === 1 ? '' : 's'
-      }`,
-      `${warnings.length} readiness warning${warnings.length === 1 ? '' : 's'}`,
-      canLaunch ? 'Ready to launch' : 'Launch blocked until blockers clear',
-    ],
   };
 }
 

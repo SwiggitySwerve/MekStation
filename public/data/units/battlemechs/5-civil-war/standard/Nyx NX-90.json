@@ -54,6 +54,16 @@
     {
       "id": "srm-6",
       "location": "CENTER_TORSO"
+    },
+    {
+      "id": "lance",
+      "location": "LEFT_ARM",
+      "slots": [3, 4]
+    },
+    {
+      "id": "lance",
+      "location": "RIGHT_ARM",
+      "slots": [3, 4]
     }
   ],
   "criticalSlots": {

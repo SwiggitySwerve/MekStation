@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 
+import { bombLoadShape } from './GameSessionHexAttackEvents';
+
 const amounts = z.record(z.string().min(1), z.int().nonnegative()).readonly();
 
 /** The `componentType` of damage to a vehicle's motive system. */
@@ -48,6 +50,15 @@ export const campaignConditionSchema = z
     criticalHits: z
       .array(carriedCriticalHitSchema)
       .nonempty()
+      .readonly()
+      .optional(),
+    /**
+     * Bombs the campaign's stores held when the battle began, for an aircraft
+     * that can carry some. Its side shares them (`aerospace/bombs.ts`). Absent
+     * with none in stores and in battles recorded before they were counted.
+     */
+    bombs: z
+      .strictObject(bombLoadShape(z.int().nonnegative()))
       .readonly()
       .optional(),
   })

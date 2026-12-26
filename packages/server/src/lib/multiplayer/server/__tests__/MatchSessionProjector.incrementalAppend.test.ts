@@ -101,16 +101,3 @@ it('leaves a session parsed from JSON unowned, so its append is reported', () =>
     foldOf(events.slice(0, 14)),
   );
 });
-
-it('does not own a projected session once its log or state is replaced', () => {
-  const projected = foldMatchSession('match-1', events.slice(0, 12));
-  expect(
-    isOwnedGameSession({ ...projected, events: [...projected.events] }),
-  ).toBe(false);
-  expect(
-    isOwnedGameSession({
-      ...projected,
-      currentState: { ...projected.currentState },
-    }),
-  ).toBe(false);
-});

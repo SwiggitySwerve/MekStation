@@ -15,7 +15,10 @@ import {
   MiscEquipmentCategory,
   type IMiscEquipment,
 } from '@/types/equipment/MiscEquipmentTypes';
-import { JumpJetType } from '@/utils/construction/movementCalculations';
+import {
+  calculateJumpJetWeight,
+  JumpJetType,
+} from '@/utils/construction/movementCalculations';
 import { generateUUID } from '@/utils/uuid';
 
 import {
@@ -97,12 +100,40 @@ const JUMP_JET_FALLBACKS: Record<string, IMiscEquipment> = {
     battleValue: 0,
     introductionYear: 3069,
   },
+  'prototype-improved-jump-jet': {
+    id: 'prototype-improved-jump-jet',
+    name: 'Prototype Improved Jump Jet',
+    category: MiscEquipmentCategory.JUMP_JET,
+    techBase: TechBase.INNER_SPHERE,
+    rulesLevel: RulesLevel.EXPERIMENTAL,
+    weight: 0,
+    criticalSlots: 1,
+    costCBills: 0,
+    battleValue: 0,
+    introductionYear: 3020,
+  },
 };
+
+/** The one jump jet whose weight the catalog leaves to the unit's tonnage. */
+export const PROTOTYPE_JUMP_JET_ID = 'prototype-improved-jump-jet';
+
+/** The weight of one mounted jet of this item on a 'Mech of `tonnage`. */
+export function mountedJumpJetWeight(
+  { id, weight }: { readonly id: string; readonly weight: number },
+  tonnage: number,
+): number {
+  return id === PROTOTYPE_JUMP_JET_ID
+    ? calculateJumpJetWeight(tonnage, 1, JumpJetType.PROTOTYPE_IMPROVED)
+    : weight;
+}
 
 export function getJumpJetEquipmentId(
   tonnage: number,
   jumpJetType: JumpJetType,
 ): string {
+  // One catalog item for every tonnage class.
+  if (jumpJetType === JumpJetType.PROTOTYPE_IMPROVED)
+    return PROTOTYPE_JUMP_JET_ID;
   const isImproved = jumpJetType === JumpJetType.IMPROVED;
   const prefix = isImproved ? 'improved-jump-jet' : 'jump-jet';
 
@@ -144,7 +175,7 @@ export function createJumpJetEquipmentList(
         equipmentId: jetEquip.id,
         name: jetEquip.name,
         category: EquipmentCategory.MOVEMENT,
-        weight: jetEquip.weight,
+        weight: mountedJumpJetWeight(jetEquip, tonnage),
         criticalSlots: jetEquip.criticalSlots,
         heat: 0,
         techBase: jetEquip.techBase,
@@ -175,5 +206,15 @@ export function resizeJumpJetEquipment(
     JUMP_JET_EQUIPMENT_IDS,
     jumpMP,
     (missing) => createJumpJetEquipmentList(tonnage, missing, jumpJetType),
+  ).map((item) =>
+    item.equipmentId === PROTOTYPE_JUMP_JET_ID
+      ? {
+          ...item,
+          weight: mountedJumpJetWeight(
+            { id: item.equipmentId, weight: item.weight },
+            tonnage,
+          ),
+        }
+      : item,
   );
 }

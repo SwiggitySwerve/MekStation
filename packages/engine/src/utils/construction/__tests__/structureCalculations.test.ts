@@ -11,7 +11,7 @@ import {
 } from '@/types/construction/InternalStructureType';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { calculateInternalStructure } from '@/utils/construction/constructionRules/components';
-import { calculateStructuralWeight as constructionWeight } from '@/utils/construction/constructionRules/tonnage';
+import { getMechWeightBreakdown } from '@/utils/construction/constructionRules/tonnage';
 import {
   calculateStructureWeight,
   calculateVerifierStructureWeight,
@@ -49,13 +49,15 @@ function measure(
   return {
     editorWeight,
     step: calculateInternalStructure(tonnage, internalStructureType),
-    construction: constructionWeight({
-      ...selections,
-      tonnage,
-      totalArmorPoints: 0,
-      totalHeatSinks: 10,
-      jumpMP: 0,
-    }),
+    construction: getMechWeightBreakdown(
+      {
+        ...selections,
+        tonnage,
+        totalHeatSinks: 10,
+        jumpMP: 0,
+      },
+      0,
+    ).weights.totalStructuralWeight,
   };
 }
 

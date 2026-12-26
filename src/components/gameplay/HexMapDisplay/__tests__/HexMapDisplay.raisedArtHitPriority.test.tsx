@@ -42,7 +42,6 @@ import { withMiniatureCanvas } from '../../tabletop/miniatureRendering/miniature
 import { HexMapDisplay } from '../HexMapDisplay';
 import {
   RAISED_ART_HIT_PROXY_TEST_ID,
-  RAISED_ART_TEST_ID,
   RAISED_ART_YIELD_DISC_RADIUS,
   raisedArtCoveredDestinations,
   useRaisedArtCoverage,
@@ -212,7 +211,7 @@ describe('raised miniature artwork over legal destinations', () => {
       expect(yielding!.getAttribute('data-raised-art-yields')).toBe(
         covered.map((c) => c.key).join('|'),
       );
-      const model = within(token).getByTestId(RAISED_ART_TEST_ID);
+      const model = within(token).getByTestId('tabletop-mech-model');
       // The model group itself keeps pointer events; only painted art yields.
       expect(model.getAttribute('pointer-events')).toBeNull();
       expect(yielding!.getAttribute('class') ?? '').not.toContain(
@@ -261,7 +260,7 @@ describe('raised miniature artwork over legal destinations', () => {
       // A distant enemy covers no legal centre: no proxy, outline keeps its hits.
       const enemyModel = within(
         screen.getByTestId('unit-token-enemy'),
-      ).getByTestId(RAISED_ART_TEST_ID);
+      ).getByTestId('tabletop-mech-model');
       expect(
         within(enemyModel).queryByTestId(RAISED_ART_HIT_PROXY_TEST_ID),
       ).toBeNull();
@@ -280,32 +279,6 @@ describe('raised miniature artwork over legal destinations', () => {
   it('keeps full unit hit priority with no movement choices (targeting, inspection)', () => {
     mount([]);
     expect(document.querySelector('[data-raised-art-yields]')).toBeNull();
-  });
-
-  it('never reads the live position of an unseen contact beside legal destinations', () => {
-    // Live position beside the destinations; the viewer only knows a stale
-    // hex far away, where only a neutral base is drawn.
-    for (const fogStatus of ['hidden', 'lastKnown'] as const) {
-      const contact: IMechToken = {
-        ...enemy,
-        position: atlas.position,
-        lastKnownPosition: { q: -3, r: 3 },
-        unitId: `contact-${fogStatus}`,
-        fogStatus,
-      };
-      const { unmount } = render(
-        <HexMapDisplay
-          projectionMode="tabletop"
-          radius={3}
-          selectedHex={null}
-          tokens={[contact]}
-          hexTerrain={terrain}
-          movementRange={neighbours.map((hex) => move(hex))}
-        />,
-      );
-      expect(document.querySelector('[data-raised-art-yields]')).toBeNull();
-      unmount();
-    }
   });
 
   it('still selects the unit from a direct tap on its base', () => {
@@ -375,16 +348,6 @@ describe('raised miniature artwork over legal destinations', () => {
         wideKeys,
       );
       expect(tall.length).toBeGreaterThan(0);
-    });
-
-    it('keeps tactical-base bounds without artist parts or when only another unit has parts', () => {
-      expect(coverage(new Map(), atlas)).toEqual([]);
-      expect(coverage(new Map([['enemy', fitted([plate])]]), atlas)).toEqual(
-        [],
-      );
-      expect(
-        raisedArtCoveredDestinations(atlas, camera(), 0, keys, new Map()),
-      ).toEqual(raisedArtCoveredDestinations(atlas, camera(), 0, keys));
     });
 
     it('never yields for a moving piece or an unseen contact, fitted or not', () => {

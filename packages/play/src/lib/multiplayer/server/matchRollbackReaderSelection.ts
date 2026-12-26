@@ -1,5 +1,5 @@
 /**
- * Pure rollback reader selection from immutable cutover facts (task 4.3).
+ * Pure rollback reader selection from immutable cutover facts.
  *
  * This module deliberately performs no store reads and never mutates facts.
  * Recovery supplies the recorded and freshly refolded heads; selection only
@@ -26,14 +26,6 @@ export interface IMatchRollbackReaderFacts {
   readonly supportedEffectiveGeneration: number;
 }
 
-export const MATCH_ROLLBACK_PRESERVED_FACTS = [
-  'rows',
-  'receipts',
-  'head',
-  'effective-generation',
-  'recovery-state',
-] as const;
-
 export type MatchRollbackBlockedReason =
   | 'baseline-head-mismatch'
   | 'missing-journal-head'
@@ -52,7 +44,6 @@ export type MatchRollbackReaderDecision =
   | {
       readonly kind: 'blocked';
       readonly reason: MatchRollbackBlockedReason;
-      readonly preserved: typeof MATCH_ROLLBACK_PRESERVED_FACTS;
     };
 
 function headsEqual(
@@ -72,11 +63,7 @@ function headsEqual(
 function blocked(
   reason: MatchRollbackBlockedReason,
 ): MatchRollbackReaderDecision {
-  return {
-    kind: 'blocked',
-    reason,
-    preserved: MATCH_ROLLBACK_PRESERVED_FACTS,
-  };
+  return { kind: 'blocked', reason };
 }
 
 /**

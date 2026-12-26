@@ -1,5 +1,6 @@
 import { TerrainType, RangeBracket, type IHexGrid } from '@/types/gameplay';
 
+import { START_FIRES } from '../hexFireId';
 import {
   computeHexTargetTerrainChange,
   damagedWoodsTerrain,
@@ -7,7 +8,10 @@ import {
   hexTargetKinds,
   hexTargetToHit,
 } from '../hexTarget';
-import { terrainFeaturesFromString } from '../terrainEncoding';
+import {
+  terrainFeaturesFromString,
+  terrainStringFromFeatures,
+} from '../terrainEncoding';
 
 const hexOf = (terrain: string) => ({
   coord: { q: 0, r: 0 },
@@ -38,10 +42,26 @@ const after = (terrain: string | undefined, damage: number) => {
 
 describe('hex targets', () => {
   it('offers woods and buildings only', () => {
-    expect(hexTargetKinds(hexOf(TerrainType.LightWoods))).toEqual(['woods']);
-    expect(hexTargetKinds(hexOf(building(40)))).toEqual(['building']);
-    expect(hexTargetKinds(hexOf(TerrainType.Rough))).toEqual([]);
-    expect(hexTargetKinds(undefined)).toEqual([]);
+    const kinds = (terrain: string) => hexTargetKinds(hexOf(terrain), []);
+    expect(kinds(TerrainType.LightWoods)).toEqual(['woods']);
+    expect(kinds(building(40))).toEqual(['building']);
+    expect(kinds(TerrainType.Rough)).toEqual([]);
+    expect(hexTargetKinds(undefined, [])).toEqual([]);
+  });
+
+  it('lets them be set on fire with the rule, until they burn', () => {
+    const kinds = (terrain: string) =>
+      hexTargetKinds(hexOf(terrain), [START_FIRES]);
+    expect(kinds(TerrainType.LightWoods)).toEqual(['woods', 'ignite']);
+    expect(kinds(TerrainType.Rough)).toEqual([]);
+    expect(
+      kinds(
+        JSON.stringify([
+          { type: TerrainType.LightWoods, level: 1 },
+          { type: TerrainType.Fire, level: 1 },
+        ]),
+      ),
+    ).toEqual(['woods']);
   });
 
   // Terrains.java:591-598, TWGameManager.java:12079-12115
@@ -72,20 +92,23 @@ describe('hex targets', () => {
       )[0]?.constructionFactor,
     ).toBe(25);
     expect(change(building(40), 'building', 40)).toMatchObject({
-      terrain: TerrainType.Clear,
+      terrain: terrainStringFromFeatures([
+        { type: TerrainType.Rubble, level: 1 },
+      ]),
       reason: 'weapons_fire',
     });
   });
 
   it('lands every projectile on woods and an adjacent building', () => {
-    expect(hexTargetAllShotsHit('woods', 9)).toBe(true);
-    expect(hexTargetAllShotsHit('building', 1)).toBe(true);
-    expect(hexTargetAllShotsHit('building', 2)).toBe(false);
+    expect(hexTargetAllShotsHit('woods', 9, undefined)).toBe(true);
+    expect(hexTargetAllShotsHit('building', 1, undefined)).toBe(true);
+    expect(hexTargetAllShotsHit('building', 2, undefined)).toBe(false);
   });
 
   const toHit = (kind: 'woods' | 'building', range: number) =>
     hexTargetToHit({
       kind,
+      hex: undefined,
       attacker: {
         gunnery: 4,
         movementType: 'walk' as never,

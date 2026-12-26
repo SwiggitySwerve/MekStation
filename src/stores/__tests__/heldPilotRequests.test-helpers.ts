@@ -6,20 +6,35 @@
  * and, separately, when its response reaches the client. No sleeps.
  */
 
-import type { NextApiRequest, NextApiResponse } from 'next';
+import type { NextApiHandler, NextApiRequest, NextApiResponse } from 'next';
 
 import { createMocks, type RequestMethod } from 'node-mocks-http';
 
 import type { IPilot } from '@/types/pilot';
 
 import pilotByIdHandler from '@/pages/api/pilots/[id]';
+import buyEdgeHandler from '@/pages/api/pilots/[id]/buy-edge';
 import improveGunneryHandler from '@/pages/api/pilots/[id]/improve-gunnery';
-import trainLeadershipHandler from '@/pages/api/pilots/[id]/train-leadership';
+import improvePilotingHandler from '@/pages/api/pilots/[id]/improve-piloting';
+import learnTradeHandler from '@/pages/api/pilots/[id]/learn-trade';
+import purchaseAbilityHandler from '@/pages/api/pilots/[id]/purchase-ability';
+import trainCommandSkillHandler from '@/pages/api/pilots/[id]/train-command-skill';
+import trainTradeSkillHandler from '@/pages/api/pilots/[id]/train-trade-skill';
 import campaignRosterHandler from '@/pages/api/pilots/campaign-roster';
 import pilotsHandler from '@/pages/api/pilots/index';
 import { getPilotRepository } from '@/services/pilots';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { PilotType } from '@/types/pilot/PilotInterfaces';
+
+const ACTIONS: Readonly<Record<string, NextApiHandler | undefined>> = {
+  'buy-edge': buyEdgeHandler,
+  'improve-gunnery': improveGunneryHandler,
+  'improve-piloting': improvePilotingHandler,
+  'learn-trade': learnTradeHandler,
+  'purchase-ability': purchaseAbilityHandler,
+  'train-command-skill': trainCommandSkillHandler,
+  'train-trade-skill': trainTradeSkillHandler,
+};
 
 export function createVaultPilot(name: string): string {
   const result = getPilotRepository().create({
@@ -46,8 +61,10 @@ export function jsonResponse(status: number, body: unknown): Response {
   } as unknown as Response;
 }
 
+type PilotHandler = (req: NextApiRequest, res: NextApiResponse) => unknown;
+
 async function callPilotHandler(
-  handler: (req: NextApiRequest, res: NextApiResponse) => unknown,
+  handler: PilotHandler,
   method: string,
   query: Record<string, string>,
   body: string | undefined,
@@ -90,19 +107,12 @@ function routePilotRequest(request: HeldRequest): Promise<Response> {
     );
   }
   const [, id = '', action] =
-    /^\/api\/pilots\/([^/]+)(\/improve-gunnery|\/train-leadership)?$/.exec(
-      request.path,
-    ) ?? [];
-  return callPilotHandler(
-    action === '/train-leadership'
-      ? trainLeadershipHandler
-      : action
-        ? improveGunneryHandler
-        : pilotByIdHandler,
-    request.method,
-    { id },
-    request.body,
-  );
+    /^\/api\/pilots\/([^/]+)(?:\/([a-z-]+))?$/.exec(request.path) ?? [];
+  const handler: PilotHandler | undefined = action
+    ? ACTIONS[action]
+    : pilotByIdHandler;
+  if (!handler) throw new Error(`no handler for ${request.path}`);
+  return callPilotHandler(handler, request.method, { id }, request.body);
 }
 
 /**

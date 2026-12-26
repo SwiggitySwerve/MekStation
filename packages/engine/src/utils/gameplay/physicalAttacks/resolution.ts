@@ -206,7 +206,7 @@ export function resolvePhysicalAttack(
         ? input.targetProne
           ? FiringArc.Rear
           : FiringArc.Front
-        : input.attackType === 'leg-attack'
+        : input.attackType === 'leg-attack' || input.attackType === 'frenzy'
           ? FiringArc.Front
           : kicksOwnHexVehicle(input)
             ? randomSide(diceRoller)
@@ -281,6 +281,7 @@ export function resolvePhysicalAttack(
     targetPSR: false,
     attackerPSR: missConsequences.attackerPSR,
     attackerPSRModifier: missConsequences.attackerPSRModifier,
+    ...(missConsequences.attackerGripPSR ? { attackerGripPSR: true } : {}),
     hitLocation: selfDamageLocation,
     targetDisplaced: false,
   };

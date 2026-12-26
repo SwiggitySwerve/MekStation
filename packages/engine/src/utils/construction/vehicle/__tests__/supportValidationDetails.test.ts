@@ -1,6 +1,6 @@
 /**
- * Narrow tests for support-vehicle validation metadata (F8a) and small-support
- * turret minimum checking (F4d turret check only) in `vehicleValidation.ts`.
+ * Narrow tests for support-vehicle validation metadata and small-support
+ * turret minimum checking in `vehicleValidation.ts`.
  *
  * Pinned MegaMek (`config/reference-policy/derivation.json` `goalPins.megamek`
  * `48fcb2f64a1b3f2d575707ce5653dad64927b587`):
@@ -62,7 +62,7 @@ function makeSupportInput(
   };
 }
 
-describe('F8a: support vehicle computedWeights delegate to shared support owners', () => {
+describe('support vehicle computedWeights delegate to shared support owners', () => {
   it('reports support structure from computeSupportStructureWeight across tech ratings, sizes, and chassis mods', () => {
     // 10 t Wheeled Medium SV, omitted structuralTechRating -> owner default Tech D (1.0): 10 * 0.15 = 1.5 t (not combat 1.0 t).
     const techD = validateVehicleConstruction(makeSupportInput());
@@ -247,7 +247,7 @@ describe('F8a: support vehicle computedWeights delegate to shared support owners
   });
 });
 
-describe('F4d turret minimum check: small support (< 5 t) uses native kg rule before overall 0.01 t comparison', () => {
+describe('turret minimum check: small support (< 5 t) uses native kg rule before overall 0.01 t comparison', () => {
   function smallSupportTurretInput(
     overrides: Partial<VehicleValidationInput> = {},
   ): VehicleValidationInput {
@@ -332,41 +332,28 @@ describe('F4d turret minimum check: small support (< 5 t) uses native kg rule be
     }
   });
 
-  it('enforces the same native kg rule on secondary turrets of < 5 t small support vehicles', () => {
-    const missingSecondary = validateVehicleConstruction(
-      smallSupportTurretInput({
-        turretType: TurretType.DUAL,
-        turretEquipmentWeight: 0.02,
-        turretStructureWeight: 0.002,
-        secondaryTurretType: TurretType.SINGLE,
-        secondaryTurretEquipmentWeight: 0.02,
-        secondaryTurretStructureWeight: 0,
-      }),
-    );
-    expect(
-      missingSecondary.errors.filter((e) => e.ruleId === 'VAL-VEHICLE-TURRET'),
-    ).toEqual([
+  // TestTank.java:210-226 (getTankWeightDualTurret, 48fcb2f64): the second
+  // turret of a small support vehicle weighs in half tons, not kilograms.
+  it('holds the second turret of a < 5 t small support vehicle to half tons', () => {
+    const secondaryErrors = (secondaryTurretStructureWeight: number) =>
+      validateVehicleConstruction(
+        smallSupportTurretInput({
+          turretType: TurretType.DUAL,
+          turretEquipmentWeight: 0.02,
+          turretStructureWeight: 0.002,
+          secondaryTurretType: TurretType.SINGLE,
+          secondaryTurretEquipmentWeight: 0.02,
+          secondaryTurretStructureWeight,
+        }),
+      ).errors.filter((e) => e.ruleId === 'VAL-VEHICLE-TURRET');
+
+    expect(secondaryErrors(0.5)).toEqual([]);
+    expect(secondaryErrors(0.002)).toEqual([
       {
         ruleId: 'VAL-VEHICLE-TURRET',
-        message:
-          'Secondary: Turret mechanism weight should be 2 kg — found 0 kg',
+        message: expect.stringMatching(/^Secondary: .*0\.5/),
       },
     ]);
-
-    const exactSecondary = validateVehicleConstruction(
-      smallSupportTurretInput({
-        turretType: TurretType.DUAL,
-        turretEquipmentWeight: 0.02,
-        turretStructureWeight: 0.002,
-        secondaryTurretType: TurretType.SINGLE,
-        secondaryTurretEquipmentWeight: 0.02,
-        secondaryTurretStructureWeight: 0.002,
-      }),
-    );
-    expect(
-      exactSecondary.errors.filter((e) => e.ruleId === 'VAL-VEHICLE-TURRET'),
-    ).toEqual([]);
-    expect(exactSecondary.isValid).toBe(true);
   });
 
   it('preserves zero-equipment pass, pending mass incompleteness, invalid component reporting, and >= 5 t / overall policy', () => {

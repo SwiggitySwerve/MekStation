@@ -7,6 +7,7 @@
 
 import { StoreApi } from 'zustand';
 
+import { DRAFT_PREFIX } from '@/services/persistence/customizerDraftKeys';
 import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
 import {
   BattleArmorStore,
@@ -15,6 +16,7 @@ import {
   CreateBattleArmorOptions,
 } from '@/unit-editor/battleArmorState';
 import { logger } from '@/utils/logger';
+import { smallUnitQuirks } from '@/utils/serialization/smallUnitQuirks';
 
 import {
   createBattleArmorStore,
@@ -27,7 +29,7 @@ const battleArmorRegistry = createStoreRegistry<
   BattleArmorState,
   CreateBattleArmorOptions
 >({
-  storageKeyPrefix: 'megamek-battlearmor',
+  storageKeyPrefix: DRAFT_PREFIX.battleArmor,
   registryName: 'BattleArmorStoreRegistry',
   createStore: createBattleArmorStore,
   createNewStore: createNewBattleArmorStore,
@@ -61,6 +63,10 @@ export function hydrateOrCreateBattleArmor(
   return battleArmorRegistry.hydrateOrCreate(battleArmorId, fallbackOptions);
 }
 
+export function unregisterBattleArmorStore(battleArmorId: string): boolean {
+  return battleArmorRegistry.unregister(battleArmorId);
+}
+
 export function clearAllBattleArmorStores(clearStorage = false): void {
   battleArmorRegistry.clearAll(clearStorage);
 }
@@ -86,6 +92,7 @@ export function duplicateBattleArmor(
   const mergedState: BattleArmorState = {
     ...newState,
     ...pickUnitTechBaseIdentity(sourceState),
+    ...smallUnitQuirks(sourceState),
     motionType: sourceState.motionType,
     groundMP: sourceState.groundMP,
     jumpMP: sourceState.jumpMP,

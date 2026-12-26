@@ -1,8 +1,8 @@
 /**
- * Search across the whole event log (perf P3, PARITY-PLAN §204 option a).
+ * Search across the whole event log.
  *
  * The windowed log mounts only the rows in view, so browser find-in-page
- * no longer reaches old events. This searches every row the current filter
+ * does not reach the other events. This searches every row the current filter
  * keeps, mounted or not, over what a row shows and its full sentence, and tracks the active match by event id so an append does not
  * move it.
  */

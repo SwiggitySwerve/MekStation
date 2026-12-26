@@ -28,6 +28,7 @@ import {
   createStatblockLogic,
   deletePilotLogic,
   loadPilotsLogic,
+  refreshPilotLogic,
   savePilotAwardsLogic,
   updatePilotLogic,
 } from './usePilotStore.api';
@@ -35,6 +36,7 @@ import {
   applyWoundLogic,
   healWoundsLogic,
   improveSkillLogic,
+  payFromPilotLogic,
   purchaseSPALogic,
   removeSPALogic,
 } from './usePilotStore.skills';
@@ -59,6 +61,9 @@ export const usePilotStore = create<PilotStore>((set, get) => ({
   // CRUD actions (delegated to usePilotStore.api)
   // -------------------------------------------------------------------------
   loadPilots: () => loadPilotsLogic(set, get),
+  refreshPilot: (id) => refreshPilotLogic(id, set, get),
+  payFromPilot: (id, route, request, cost) =>
+    payFromPilotLogic(id, route, request, cost, set, get),
   createPilot: (options) => createPilotLogic(options, set, get),
   createFromTemplate: (level, identity) =>
     createFromTemplateLogic(level, identity, set, get),
@@ -85,10 +90,10 @@ export const usePilotStore = create<PilotStore>((set, get) => ({
   // -------------------------------------------------------------------------
   // Skill / wound / ability mutations (delegated to usePilotStore.skills)
   // -------------------------------------------------------------------------
-  improveGunnery: (pilotId, terms, onSpent) =>
-    improveSkillLogic('gunnery', pilotId, terms, set, get, onSpent),
-  improvePiloting: (pilotId, terms, onSpent) =>
-    improveSkillLogic('piloting', pilotId, terms, set, get, onSpent),
+  improveGunnery: (pilotId, terms) =>
+    improveSkillLogic('gunnery', pilotId, terms, set, get),
+  improvePiloting: (pilotId, terms) =>
+    improveSkillLogic('piloting', pilotId, terms, set, get),
   applyWound: (pilotId) => applyWoundLogic(pilotId, set, get),
   healWounds: (pilotId) => healWoundsLogic(pilotId, set, get),
   purchaseSPA: (pilotId, spaId, options) =>
@@ -133,8 +138,8 @@ export function useFilteredPilots(): IPilot[] {
   if (showActiveOnly) {
     filtered = filtered.filter((p) => p.status === PilotStatus.Active);
   }
-  if (searchQuery.trim()) {
-    const query = searchQuery.toLowerCase();
+  const query = searchQuery.trim().toLowerCase();
+  if (query) {
     filtered = filtered.filter(
       (p) =>
         p.name.toLowerCase().includes(query) ||

@@ -24,7 +24,11 @@ export async function readReadablePendingPublications(
   });
 }
 
-/** Resolve sealed declarations to committed bytes (or this still-staged batch). */
+/**
+ * Resolve sealed declarations to committed bytes (or this still-staged batch).
+ * Fails with the read: a reveal sent without its orders would never be sent
+ * with them.
+ */
 export async function readReadableRevealedDeclarations(
   matchId: string,
   store: Pick<IMatchStore, 'getEvents'>,
@@ -37,16 +41,7 @@ export async function readReadableRevealedDeclarations(
   );
   if (selected.length === 0) return [];
   const fromSeq = Math.min(...selected.map((event) => event.sequence));
-  let committed: readonly IGameEvent[];
-  try {
-    committed = await store.getEvents(matchId, fromSeq);
-  } catch (error) {
-    logger.warn(
-      `[ServerMatchHost ${matchId}] sealed reveal withheld: committed events unreadable from seq=${fromSeq}`,
-      error,
-    );
-    return [];
-  }
+  const committed = await store.getEvents(matchId, fromSeq);
   // Committed rows take precedence. A current staged declaration is used only
   // before the batch's first append, never in place of a stored authority row.
   const byId = new Map(

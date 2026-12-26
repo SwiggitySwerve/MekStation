@@ -1,4 +1,4 @@
-import { HEX_COLORS } from '@/constants/hexMap';
+import { HEX_COLORS, HEX_SIZE } from '@/constants/hexMap';
 import {
   GameEventType,
   GamePhase,
@@ -7,6 +7,8 @@ import {
   type IGameEvent,
   type IGameState,
   type IHexCoordinate,
+  type ILocomotionLeg,
+  type IMovementDeclaredPayload,
   type IMovementLockedPayload,
   type IUnitToken,
 } from '@/types/gameplay';
@@ -15,11 +17,18 @@ import { normalizeMovementEventPath } from '@/utils/gameplay/movement/eventPath'
 import { movementAsMade } from '@/utils/gameplay/movement/movementAsMade';
 import { isTokenVisibleToViewer } from '@/utils/gameplay/viewerTokenVisibility';
 
+import type { ITabletopProjection } from '../HexMapDisplay/tabletopProjection';
+import type { ILabelRect } from '../tabletop/labelTypes';
+
+import { projectMapPoint } from '../HexMapDisplay/projection';
+
 export interface IMovementTrace {
   readonly id: string;
   readonly friendly: boolean;
   readonly path: readonly IHexCoordinate[];
   readonly jumping: boolean;
+  /** Indexes into `path` of the hexes entered backwards; absent when none. */
+  readonly backwardLegs?: readonly number[];
   /** True until a MovementLocked event for this unit follows its declaration. */
   readonly draft?: boolean;
   /** The declared or chosen mode. Absent while the player has not chosen one. */
@@ -59,14 +68,11 @@ export const CHEVRON_PATH = 'M -3 -5 L 2 0 L -3 5';
 /** Centre-to-centre spacing of doubled chevrons, in chevron units. */
 const CHEVRON_SPACING = 7;
 
-/** Centred x offsets for `count` chevrons `spacing` apart. */
-export function chevronOffsets(
-  count: number,
-  spacing = CHEVRON_SPACING,
-): readonly number[] {
+/** Centred x offsets for `count` chevrons, `CHEVRON_SPACING` apart. */
+export function chevronOffsets(count: number): readonly number[] {
   return Array.from(
     { length: count },
-    (_, i) => (i - (count - 1) / 2) * spacing,
+    (_, i) => (i - (count - 1) / 2) * CHEVRON_SPACING,
   );
 }
 
@@ -108,6 +114,107 @@ export function movementArrowScale(scale: number): number {
   return cameraWorldSize(1, scale, ARROW_SCALE_BOUNDS);
 }
 
+interface IPoint {
+  readonly x: number;
+  readonly y: number;
+}
+
+export function distinctPoints(points: readonly IPoint[]): readonly IPoint[] {
+  return points.filter(
+    (p, i) =>
+      !i || Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y) >= 0.01,
+  );
+}
+
+/** Sideways reach of the backwards mark from its leg's midpoint, clear of the
+ * bases on both hexes and of the prices at hex centres. */
+const BACKWARD_OFFSET = HEX_SIZE * 0.76;
+export const BACKWARD_MARK_RADIUS = 12;
+
+/** A made move ends here, at the edge of the unit's base. */
+export const MADE_SETBACK = HEX_SIZE * 0.76;
+/** The disc a route starts from, with its edge. */
+const START_RADIUS = 9;
+/** How far round the base from its leg a move made backwards ends. */
+const ASIDE = (40 * Math.PI) / 180;
+
+/**
+ * Where the shaft of a route ends, `setback` from the centre of its last hex.
+ * After a move made backwards the unit still faces the way it came from, so
+ * the marker of its facing would cover the leg. It ends beside that marker.
+ */
+export function movementArrowTip(
+  trace: IMovementTrace,
+  points: readonly IPoint[],
+  setback: number,
+): IPoint {
+  const end = points[points.length - 1];
+  const previous = points[points.length - 2];
+  const aside =
+    !trace.draft && trace.backwardLegs?.includes(points.length - 1) ? ASIDE : 0;
+  const angle = Math.atan2(previous.y - end.y, previous.x - end.x) - aside;
+  return {
+    x: end.x + setback * Math.cos(angle),
+    y: end.y + setback * Math.sin(angle),
+  };
+}
+
+/** Where the marks of a trace's backward legs go, on the side away from the
+ * padlock. A draft walked backwards throughout says so in its price instead. */
+export function backwardMarks(
+  trace: IMovementTrace,
+  points: readonly IPoint[],
+): readonly IPoint[] {
+  const backward = new Set(trace.backwardLegs);
+  if (trace.draft && backward.size === points.length - 1) return [];
+  return points.slice(1).flatMap((to, i) => {
+    if (!backward.has(i + 1)) return [];
+    const from = points[i];
+    const off = BACKWARD_OFFSET / Math.hypot(to.x - from.x, to.y - from.y);
+    return {
+      x: (from.x + to.x) / 2 - off * (to.y - from.y),
+      y: (from.y + to.y) / 2 + off * (to.x - from.x),
+    };
+  });
+}
+
+/** The room those marks take on screen, and the last leg of a move made
+ * backwards, for the unit names to keep clear of. */
+export function backwardMarkKeepouts(
+  traces: readonly IMovementTrace[],
+  projection: ITabletopProjection,
+  scale: number,
+): readonly ILabelRect[] {
+  const k = movementArrowScale(scale);
+  const around = (points: readonly IPoint[], reach: number): ILabelRect => {
+    const at = points.map((point) =>
+      projectMapPoint(point, 'tabletop', projection.rotationStep),
+    );
+    const xs = at.map(({ x }) => x * scale);
+    const ys = at.map(({ y }) => y * scale);
+    const radius = reach * k * scale;
+    const x = Math.min(...xs) - radius;
+    const y = Math.min(...ys) - radius;
+    return {
+      x,
+      y,
+      width: Math.max(...xs) + radius - x,
+      height: Math.max(...ys) + radius - y,
+    };
+  };
+  return traces.flatMap((trace) => {
+    if (!trace.backwardLegs?.length) return [];
+    const points = distinctPoints(trace.path.map(projection.center));
+    const marks = backwardMarks(trace, points).map((mark) =>
+      around([mark], BACKWARD_MARK_RADIUS),
+    );
+    if (trace.draft || !trace.backwardLegs.includes(points.length - 1))
+      return marks;
+    const tip = movementArrowTip(trace, points, MADE_SETBACK);
+    return [...marks, around([points[points.length - 2], tip], START_RADIUS)];
+  });
+}
+
 export function traceColour(trace: IMovementTrace): string {
   return trace.friendly ? HEX_COLORS.movementRangeWalk : HEX_COLORS.attackRange;
 }
@@ -116,6 +223,34 @@ function pathThroughDistinctHexes(
   path: readonly IHexCoordinate[],
 ): readonly IHexCoordinate[] {
   return path.filter((hex, i) => !i || !hexEquals(path[i - 1], hex));
+}
+
+/** The indexes 1 to the last hex of a path. */
+function allLegs(path: readonly IHexCoordinate[]): readonly number[] {
+  return path.slice(1).map((_, i) => i + 1);
+}
+
+function backwardLegsOf(
+  { backward, backwardHexes }: IMovementDeclaredPayload,
+  path: readonly IHexCoordinate[],
+): Pick<IMovementTrace, 'backwardLegs'> {
+  const legs = backward ? allLegs(path) : backwardHexes;
+  return legs?.length ? { backwardLegs: legs } : {};
+}
+
+/**
+ * The backward indexes of a previewed route: those of the placed legs, then,
+ * while walking backwards, the hovered hexes after them.
+ */
+export function previewBackwardLegs(
+  placed: readonly Pick<ILocomotionLeg, 'path' | 'backward'>[],
+  preview: readonly IHexCoordinate[],
+  hoverBackward: boolean,
+): readonly number[] {
+  const gears = placed.flatMap((leg) =>
+    leg.path.map(() => leg.backward === true),
+  );
+  return allLegs(preview).filter((index) => gears[index - 1] ?? hoverBackward);
 }
 
 /** Use the viewer's already-filtered events. A last-known contact does not
@@ -135,6 +270,7 @@ export function visibleMovementTraces(
   preview?: readonly IHexCoordinate[],
   previewMode?: MovementType,
   isOriginWitnessed?: (event: IGameEvent) => boolean,
+  previewBackward?: readonly number[],
 ): readonly IMovementTrace[] {
   if (!state.sequencedTurns || state.phase !== GamePhase.Movement) return [];
   const visible = new Map(
@@ -169,6 +305,7 @@ export function visibleMovementTraces(
       jumping: move.movementType === MovementType.Jump,
       mode: move.movementType,
       draft: true,
+      ...backwardLegsOf(move, path),
     });
   }
   if (preview?.length) {
@@ -184,6 +321,7 @@ export function visibleMovementTraces(
         friendly: true,
         draft: true,
         ...(previewMode ? { mode: previewMode } : {}),
+        ...(previewBackward?.length ? { backwardLegs: previewBackward } : {}),
       });
     }
   }

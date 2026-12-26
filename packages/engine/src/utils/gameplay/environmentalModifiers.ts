@@ -18,20 +18,6 @@ import { hasRepresentedActiveEI } from '@/lib/spa/neuralInterface';
 
 import { hasSPA } from './spaModifiers/canonicalize';
 
-export type {
-  AtmosphereCondition,
-  FogCondition,
-  IEnvironmentalConditions,
-  LightCondition,
-  PrecipitationCondition,
-  TemperatureCondition,
-  WindCondition,
-} from '@/types/gameplay/EnvironmentalConditions';
-
-// =============================================================================
-// Constants
-// =============================================================================
-
 /** Heat dissipation bonus in extreme cold */
 const EXTREME_COLD_HEAT_BONUS = 2;
 
@@ -64,9 +50,7 @@ export function createEnvironmentalConditions(
   };
 }
 
-// =============================================================================
 // Light Condition Modifiers
-// =============================================================================
 
 /** Light condition to-hit modifiers */
 const LIGHT_MODIFIERS: Readonly<Record<LightCondition, number>> = {
@@ -80,6 +64,14 @@ const LIGHT_MODIFIERS: Readonly<Record<LightCondition, number>> = {
   solar_flare: 3,
   pitch_black: 4,
 };
+
+/**
+ * The lights in which a lit target takes the darkness off: full moon,
+ * moonless and pitch black, not dusk, glare or solar flare. `night` is what
+ * older battles recorded for a full moon.
+ */
+export const SEARCHLIGHT_LIGHTS: ReadonlySet<LightCondition> =
+  new Set<LightCondition>(['night', 'full_moon', 'moonless', 'pitch_black']);
 
 /**
  * Calculate to-hit modifier from light conditions.
@@ -100,9 +92,7 @@ export function calculateLightModifier(
   };
 }
 
-// =============================================================================
 // Precipitation Modifiers
-// =============================================================================
 
 /**
  * Precipitation to-hit modifiers, MegaMek 48fcb2f64
@@ -142,9 +132,7 @@ export function calculatePrecipitationModifier(
   };
 }
 
-// =============================================================================
 // Fog Modifiers
-// =============================================================================
 
 /**
  * Heavy fog adds 1 to energy weapons only; light fog changes no shot
@@ -164,9 +152,7 @@ export function calculateFogModifier(
   };
 }
 
-// =============================================================================
 // Blowing Sand Modifiers
-// =============================================================================
 
 /**
  * Calculate the MegaMek blowing-sand modifier.
@@ -186,9 +172,7 @@ export function calculateBlowingSandModifier(
   };
 }
 
-// =============================================================================
 // Wind Modifiers
-// =============================================================================
 
 /** Wind to-hit modifiers for missile weapons */
 const WIND_MISSILE_MODIFIERS: Readonly<Record<WindCondition, number>> = {
@@ -232,9 +216,7 @@ function calculateWindBallisticModifier(
   };
 }
 
-// =============================================================================
 // Gravity Effects
-// =============================================================================
 
 /**
  * Walking or jumping MP under gravity: divided by it and rounded, a half going
@@ -277,9 +259,7 @@ export function scaleFallDamage(baseDamage: number, gravity: number): number {
   return Math.max(0, Math.round(baseDamage * gravity));
 }
 
-// =============================================================================
 // Temperature Effects
-// =============================================================================
 
 /**
  * Get heat dissipation modifier from temperature extremes. MegaMek changes
@@ -304,9 +284,7 @@ export function getTemperatureHeatModifier(
   }
 }
 
-// =============================================================================
 // Combined Environmental Modifier Calculation
-// =============================================================================
 
 /**
  * Options for calculating environmental modifiers.
@@ -383,9 +361,9 @@ export function calculateNightPhysicalModifiers(
       : light === 'moonless' || light === 'solar_flare'
         ? 1
         : 0;
+  // A physical attack's penalty is 1 or 2, so a lit target takes all of it.
   const lit =
-    options.targetIlluminated === true &&
-    (light === 'moonless' || light === 'pitch_black');
+    options.targetIlluminated === true && SEARCHLIGHT_LIGHTS.has(light);
   const value = lit ? 0 : base;
   const modifiers: IToHitModifierDetail[] = [];
   if (value > 0) {
@@ -574,11 +552,25 @@ export function calculateEnvironmentalModifiers(
   const heatMod =
     lightMod &&
     calculateNightHeatModifier(conditions.light, options.targetHeat ?? 0);
+  // A lit target takes up to 3 off the darkness
+  // (AbstractAttackAction.java:165-190).
+  const litMod: IToHitModifierDetail | null =
+    lightMod &&
+    options.targetIlluminated === true &&
+    SEARCHLIGHT_LIGHTS.has(conditions.light)
+      ? {
+          name: 'Target Lit',
+          value: -Math.min(3, lightMod.value),
+          source: 'environmental',
+          description: `Target lit by a searchlight: -${Math.min(3, lightMod.value)}`,
+        }
+      : null;
   if (lightMod) {
     modifiers.push(lightMod);
+    if (litMod) modifiers.push(litMod);
     if (heatMod) modifiers.push(heatMod);
     if (
-      lightMod.value + (heatMod?.value ?? 0) > 0 &&
+      lightMod.value + (litMod?.value ?? 0) + (heatMod?.value ?? 0) > 0 &&
       hasSPA(abilities, 'blind_fighter')
     ) {
       modifiers.push(BLIND_FIGHTER);
@@ -619,7 +611,10 @@ export function calculateEnvironmentalModifiers(
   const weather = modifiers
     .filter(
       (mod) =>
-        mod.source === 'environmental' && mod !== lightMod && mod !== heatMod,
+        mod.source === 'environmental' &&
+        mod !== lightMod &&
+        mod !== litMod &&
+        mod !== heatMod,
     )
     .reduce((total, { value }) => total + value, 0);
   if (weather > 0 && hasSPA(abilities, 'weathered')) {
@@ -643,12 +638,19 @@ export function calculateEnvironmentalModifiers(
 /**
  * The change to heat dissipation from the battle's conditions (positive = more
  * cooling). Only temperature counts: MegaMek's heat phase reads no atmosphere
- * (48fcb2f64 HeatResolver.java:1365-1396).
+ * (48fcb2f64 HeatResolver.java:1365-1396). Heat-dissipating armor halves what
+ * hot air costs, rounded down, and leaves the cold alone (:1376-1381).
  */
 export function calculateEnvironmentalHeatModifier(
   conditions:
     | Partial<Pick<IEnvironmentalConditions, 'temperature'>>
     | undefined,
+  heatDissipatingArmor = false,
 ): number {
-  return getTemperatureHeatModifier(conditions?.temperature ?? 'normal');
+  const modifier = getTemperatureHeatModifier(
+    conditions?.temperature ?? 'normal',
+  );
+  return heatDissipatingArmor && modifier < 0
+    ? -Math.floor(-modifier / 2)
+    : modifier;
 }

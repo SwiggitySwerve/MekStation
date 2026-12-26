@@ -7,10 +7,7 @@
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import {
-  type UnitTypeRegistry,
-  getUnitTypeRegistry,
-} from '../../UnitTypeRegistry';
+import { getUnitTypeRegistry } from '../../UnitTypeRegistry';
 import {
   initializeUnitTypeHandlers,
   resetHandlerInitialization,
@@ -99,14 +96,14 @@ const EXPECTED_NATIVE_WEIGHT_BY_UNIT_TYPE: Partial<
 describe('Handler Integration', () => {
   beforeEach(() => {
     // Clear registry before each test
-    const registry = getUnitTypeRegistry() as UnitTypeRegistry;
+    const registry = getUnitTypeRegistry();
     registry.clear();
     resetHandlerInitialization();
   });
 
   afterEach(() => {
     // Clean up
-    const registry = getUnitTypeRegistry() as UnitTypeRegistry;
+    const registry = getUnitTypeRegistry();
     registry.clear();
     resetHandlerInitialization();
   });
@@ -371,15 +368,6 @@ describe('Handler Integration', () => {
           expect(typeof bv).toBe('number');
           expect(bv).toBeGreaterThanOrEqual(0);
         }
-      }
-    });
-
-    it('should not expose unported calculateCost on any registered unit handler', () => {
-      const registry = getUnitTypeRegistry();
-
-      for (const unitType of registry.getRegisteredTypes()) {
-        const handler = registry.getHandler(unitType);
-        expect('calculateCost' in handler!).toBe(false);
       }
     });
   });

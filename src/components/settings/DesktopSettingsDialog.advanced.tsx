@@ -14,7 +14,6 @@ interface CacheDecision {
 export function AdvancedTab({
   localSettings,
   updateLocalSetting,
-  handleSelectDirectory,
   handleReset,
   api,
 }: TabContentProps): React.ReactElement {
@@ -22,6 +21,8 @@ export function AdvancedTab({
     null,
   );
   const [clearingCache, setClearingCache] = useState(false);
+  // What is being typed, so the field can be empty before a new number.
+  const [typedRecentFiles, setTypedRecentFiles] = useState<string | null>(null);
   const [cacheStatus, setCacheStatus] = useState<{
     error: boolean;
     message: string;
@@ -114,44 +115,28 @@ export function AdvancedTab({
         Advanced Settings
       </h3>
 
-      <div className="flex items-end gap-2">
-        <Input
-          label="Data Directory"
-          description="Leave empty to use default location"
-          value={localSettings.dataDirectory}
-          onChange={(e) => updateLocalSetting('dataDirectory', e.target.value)}
-          placeholder="Default data location"
-        />
-        <Button
-          variant="secondary"
-          size="sm"
-          className="shrink-0"
-          onClick={() => handleSelectDirectory('dataDirectory')}
-        >
-          Browse
-        </Button>
-      </div>
-
       <div className="max-w-40">
         <Input
           label="Maximum recent files"
           type="number"
           min={5}
           max={50}
-          value={localSettings.maxRecentFiles}
-          onChange={(e) =>
-            updateLocalSetting('maxRecentFiles', parseInt(e.target.value) || 15)
-          }
+          value={typedRecentFiles ?? localSettings.maxRecentFiles}
+          onChange={(e) => {
+            setTypedRecentFiles(e.target.value);
+            const count = parseInt(e.target.value);
+            if (!Number.isNaN(count))
+              updateLocalSetting('maxRecentFiles', count);
+          }}
+          onBlur={() => setTypedRecentFiles(null)}
         />
       </div>
 
-      <div className="border-border-theme-subtle border-t pt-4">
-        <Checkbox
-          label="Enable developer tools in production"
-          checked={localSettings.enableDevTools}
-          onChange={(checked) => updateLocalSetting('enableDevTools', checked)}
-        />
-      </div>
+      <Checkbox
+        label="Show Developer Tools in the View menu"
+        checked={localSettings.enableDevTools}
+        onChange={(checked) => updateLocalSetting('enableDevTools', checked)}
+      />
 
       <div className="border-border-theme-subtle space-y-3 border-t pt-4">
         <h4 className="text-text-theme-secondary text-sm font-medium">
@@ -160,6 +145,7 @@ export function AdvancedTab({
         <div className="flex items-center gap-3">
           <Button
             variant="secondary"
+            className="shrink-0"
             disabled={!api || clearingCache}
             onClick={() => {
               const currentApi = committedApi.current;

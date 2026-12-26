@@ -1,8 +1,7 @@
 /**
- * Customizer tab markers and validation badge
+ * Customizer tab validation badge
  *
- * The per-tab status markers rendered inside a CustomizerTabs button: the
- * unsaved-changes dot, the failing-rule dot and the error/warning count badge.
+ * The error/warning count badge rendered inside a CustomizerTabs button.
  */
 
 import React from 'react';
@@ -13,25 +12,6 @@ import { TabValidationCounts } from '@/utils/validation/validationNavigation';
 
 import workbenchStyles from '../CustomizerWorkbench.module.css';
 import { tooltipFor, type BadgeTooltip } from './TabIssueTooltip';
-
-/**
- * Compute the ARIA label + tooltip string for a validation-error dot.
- *
- * When `errorTabs` is a Map the value is the rule code (e.g.
- * `VAL-VEHICLE-ARMOR-MAX`) and is used verbatim so screen-reader users hear
- * the specific failing rule.  When `errorTabs` is a Set (legacy) or the map
- * entry has an empty/undefined value we fall back to the generic label.
- *
- * Satisfies Spec § Requirement: Validation Error Markers.
- */
-function getErrorRuleCode(
-  errorTabs: Map<string, string> | Set<string>,
-  tabId: string,
-): string {
-  if (errorTabs instanceof Map)
-    return errorTabs.get(tabId) || 'Validation error';
-  return 'Validation error';
-}
 
 /** "2 errors, 1 warning" for a section tab's badge and description. */
 function sectionCountsText(counts: TabValidationCounts | undefined): string {
@@ -46,43 +26,6 @@ function sectionCountsText(counts: TabValidationCounts | undefined): string {
 
 function badgeCount(count: number): string {
   return count > 99 ? '99+' : String(count);
-}
-
-/** Yellow dot marking a tab with unsaved field changes. */
-export function DirtyTabMarker(): React.ReactElement {
-  return (
-    <span
-      className="ml-1 inline-block size-2 rounded-full bg-yellow-400"
-      aria-label="Unsaved changes"
-      role="img"
-      title="Unsaved changes"
-    />
-  );
-}
-
-/**
- * Red dot marking a tab with a failing constraint. When errorTabs is a Map,
- * the value is the rule code (e.g. "VAL-VEHICLE-ARMOR-MAX") and becomes the
- * ARIA label + tooltip so screen-reader users hear the specific failing rule.
- * A plain Set falls back to the generic "Validation error" label.
- *
- * Satisfies Spec § Requirement: Validation Error Markers.
- */
-export function ErrorTabMarker({
-  errorTabs,
-  tabId,
-}: {
-  errorTabs: Map<string, string> | Set<string>;
-  tabId: string;
-}): React.ReactElement {
-  return (
-    <span
-      className="ml-1 inline-block size-2 rounded-full bg-red-500"
-      aria-label={getErrorRuleCode(errorTabs, tabId)}
-      role="img"
-      title={getErrorRuleCode(errorTabs, tabId)}
-    />
-  );
 }
 
 interface SectionValidationBadgeProps {

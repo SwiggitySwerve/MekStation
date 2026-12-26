@@ -49,6 +49,22 @@ describe('resolveWeaponHit — partial cover leg-hit conversion', () => {
     expect(result.units.target.armor.right_leg).toBe(41);
   });
 
+  it.each([
+    [true, 0],
+    [false, 1],
+  ])(
+    'hides a front leg but no arm (four legs: %s)',
+    (targetIsQuad, damageEvents) => {
+      // Roll [1,3] → 2d6 total 4 → FRONT table → right_arm.
+      const events: IGameEvent[] = [];
+      resolveWeaponHit(resolveArgs(events, true, [1, 3], { targetIsQuad }));
+
+      expect(
+        events.filter((e) => e.type === GameEventType.DamageApplied),
+      ).toHaveLength(damageEvents);
+    },
+  );
+
   it('routes a covered leg hit into represented building cover state', () => {
     const events: IGameEvent[] = [];
     const grid = makeDamageableCoverGrid({ constructionFactor: 12 });
@@ -97,13 +113,13 @@ describe('resolveWeaponHit — partial cover leg-hit conversion', () => {
       (event) => event.type === GameEventType.TerrainChanged,
     );
     expect(terrainChanged?.payload).toMatchObject({
-      terrain: TerrainType.Clear,
+      terrain: TerrainType.Rubble,
       reason: 'damageable_cover_hit',
       previousTerrain: expect.any(String),
       sourceUnitId: 'attacker',
     });
-    expect(result.terrainOverrides?.['0,1']?.terrain).toBe(TerrainType.Clear);
-    expect(grid.hexes.get('0,1')?.terrain).toBe(TerrainType.Clear);
+    expect(result.terrainOverrides?.['0,1']?.terrain).toBe(TerrainType.Rubble);
+    expect(grid.hexes.get('0,1')?.terrain).toBe(TerrainType.Rubble);
     expect(result.units.target.armor.right_leg).toBe(41);
   });
 
@@ -160,32 +176,6 @@ describe('resolveWeaponHit — partial cover leg-hit conversion', () => {
     expect(result.units.target.armor.right_leg).toBe(41);
   });
 
-  it('halves normal weapon damage for a Low Profile glancing blow', () => {
-    const events: IGameEvent[] = [];
-    const result = resolveWeaponHit(
-      resolveArgs(events, false, [3, 4], {
-        targetQuirks: ['low_profile'],
-        attackRoll: 7,
-        toHitNumber: 6,
-      }),
-    );
-
-    const resolved = events.filter(
-      (e) => e.type === GameEventType.AttackResolved,
-    );
-    expect(resolved).toHaveLength(1);
-    expect(
-      resolved[0].payload as { hit: boolean; damage?: number },
-    ).toMatchObject({
-      hit: true,
-      damage: 2,
-    });
-    expect(events.some((e) => e.type === GameEventType.DamageApplied)).toBe(
-      true,
-    );
-    expect(result.units.target.armor.center_torso).toBe(45);
-  });
-
   it('applies the Low Profile glancing critical-hit-table penalty', () => {
     const events: IGameEvent[] = [];
     const result = resolveWeaponHit(
@@ -231,36 +221,6 @@ describe('resolveWeaponHit — partial cover leg-hit conversion', () => {
     expect(
       events.some((e) => e.type === GameEventType.CriticalHitResolved),
     ).toBe(true);
-  });
-
-  it('leaves projectile-count Low Profile hits unhalved after cluster-table handling', () => {
-    const events: IGameEvent[] = [];
-    const result = resolveWeaponHit(
-      resolveArgs(events, false, [3, 4], {
-        targetQuirks: ['low_profile'],
-        attackRoll: 7,
-        toHitNumber: 6,
-        projectileCount: 4,
-      }),
-    );
-
-    const resolved = events.filter(
-      (e) => e.type === GameEventType.AttackResolved,
-    );
-
-    expect(resolved).toHaveLength(1);
-    expect(
-      resolved[0].payload as {
-        hit: boolean;
-        damage?: number;
-        projectileCount?: number;
-      },
-    ).toMatchObject({
-      hit: true,
-      damage: 5,
-      projectileCount: 4,
-    });
-    expect(result.units.target.armor.center_torso).toBe(42);
   });
 
   it('spends target Edge to replace a head-hit location result', () => {

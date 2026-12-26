@@ -18,6 +18,9 @@ import {
 } from '@/engine/combatOutcomeBus';
 import { parsePendingWrite } from '@/lib/campaign/persistence/campaignPendingWrite';
 import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
+import { createWaitingLogPacker } from '@/lib/campaign/persistence/waitingLogs';
+import { partializeFields } from '@/stores/utils/changedStateStorage';
+import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 import {
   isActivityLogEntry,
   type IActivityLogEntry,
@@ -26,11 +29,14 @@ import {
 import type { CampaignStore } from './useCampaignStore.types';
 
 import { hydrateCampaignBattleState } from './campaignBattleOutcomeState';
+import { resetResultKeeping } from './campaignResultKeeping';
 import { registerCampaignStoreAccessor } from './campaignStoreAccessor';
-import { campaignWindowStorage } from './campaignWindowCopies';
+import {
+  campaignWindowStorage,
+  clearStoredClaim,
+} from './campaignWindowCopies';
 import { createCampaignStoreActions } from './useCampaignStore.actions';
 import {
-  dequeueCampaignOutcome,
   enqueueCampaignOutcome,
   isCampaignLinkedOutcome,
   markCampaignBattleReviewed,
@@ -59,21 +65,36 @@ function readCampaignCacheKey(value: unknown): ICampaignCacheKey | null {
   return { instanceId: key.instanceId ?? null, revision: key.revision };
 }
 
-export { CAMPAIGN_STORE_PERSIST_NAME };
+/** The store's fields that go into the browser's copy (`partialize`). */
+const SAVED_FIELDS = [
+  'campaign',
+  'pendingBattleOutcomes',
+  'processedBattleIds',
+  'reviewedBattleIds',
+  'activityLog',
+  'cachedCampaignKey',
+  'pendingWrite',
+] as const satisfies readonly (keyof CampaignStore)[];
 
 export function createCampaignStore(): StoreApi<CampaignStore> {
+  const waitingLogs = createWaitingLogPacker();
   return create<CampaignStore>()(
     persist(
       (set, get) => ({
         campaign: null,
         rehydratedCampaignId: null,
         cachedCampaignKey: null,
+        // These two only describe the stored copy. The edit or the server answer
+        // they note stands without them, so a full storage must not undo it.
         setCachedCampaignKey: (key) => {
-          set({ cachedCampaignKey: key });
+          writeIfRoom(() => set({ cachedCampaignKey: key }));
         },
         pendingWrite: null,
         setPendingWrite: (marker) => {
-          set({ pendingWrite: marker });
+          const written = writeIfRoom(() => set({ pendingWrite: marker }));
+          const { campaign } = get();
+          if (!written && marker === null && campaign)
+            clearStoredClaim(campaign.id);
         },
         pendingBattleOutcomes: [],
         processedBattleIds: [],
@@ -88,7 +109,6 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
         getForcesStore: () => get().forcesStore,
         getMissionsStore: () => get().missionsStore,
         enqueueOutcome: (outcome) => enqueueCampaignOutcome(get, set, outcome),
-        dequeueOutcome: (matchId) => dequeueCampaignOutcome(get, set, matchId),
         getPendingOutcomes: () => get().pendingBattleOutcomes,
         getPendingOutcomeCount: () => get().pendingBattleOutcomes.length,
         getProcessedBattleIds: () => get().processedBattleIds,
@@ -98,29 +118,31 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
         },
         markBattleReviewed: (matchId) =>
           markCampaignBattleReviewed(get, set, matchId),
-        getReviewedAt: (matchId) => {
-          if (!matchId) return null;
-          return get().reviewedBattleIds[matchId] ?? null;
-        },
         getOutcomeApplyErrors: () => get().outcomeApplyErrors,
         retryOutcomeApplication: (matchId) =>
           retryCampaignOutcomeApplication(get, set, matchId),
-        getActivityLog: () => get().activityLog,
       }),
       {
         name: CAMPAIGN_STORE_PERSIST_NAME,
         storage: campaignWindowStorage(),
-        partialize: (state) => {
+        partialize: partializeFields(SAVED_FIELDS, (state) => {
           if (!state.campaign) {
+            waitingLogs.pack([]);
             return { campaign: null, activityLog: state.activityLog };
           }
+          const campaign = serializeCampaign(
+            state.campaign,
+            state.pendingBattleOutcomes,
+            state.processedBattleIds,
+            state.reviewedBattleIds,
+          );
           return {
-            campaign: serializeCampaign(
-              state.campaign,
-              state.pendingBattleOutcomes,
-              state.processedBattleIds,
-              state.reviewedBattleIds,
-            ),
+            campaign: {
+              ...campaign,
+              pendingBattleOutcomes: waitingLogs.pack(
+                campaign.pendingBattleOutcomes,
+              ),
+            },
             activityLog: state.activityLog,
             // Persisted WITH the copy, so the identity travels with the
             // thing it identifies. Held separately it could survive a
@@ -131,7 +153,7 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
             // a copy that merely looks current.
             pendingWrite: state.pendingWrite,
           };
-        },
+        }),
         merge: (persisted: unknown, current) => {
           const persistedData = persisted as {
             campaign?: SerializedCampaignState | null;
@@ -163,11 +185,8 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
             };
           }
           const serialized = persistedData.campaign;
-          const campaign = deserializeCampaign(
-            serialized,
-            new Map(),
-            new Map(),
-          );
+          waitingLogs.noteStored(serialized.pendingBattleOutcomes);
+          const campaign = deserializeCampaign(serialized);
           return {
             ...current,
             ...hydrateCampaignBattleState(campaign, current),
@@ -208,6 +227,7 @@ export function resetCampaignStore(): void {
     busUnsubscribe = null;
   }
   campaignStoreInstance = null;
+  resetResultKeeping();
 }
 
 registerCampaignStoreAccessor(useCampaignStore);

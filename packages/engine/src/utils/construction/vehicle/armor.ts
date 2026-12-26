@@ -79,6 +79,12 @@ export function getInstalledArmorAllocation<T extends Record<string, number>>(
   };
 }
 
+const VEHICLE_ARMOR_LOCATIONS: ReadonlySet<string> = new Set([
+  ...BLK_DUAL_TURRET_ARMOR_LOCATIONS,
+  ...BLK_SUPERHEAVY_ARMOR_LOCATIONS,
+  ...BLK_VTOL_ARMOR_LOCATIONS,
+]);
+
 /** Sum installed armor; preserve the legacy default of neither turret. */
 export function getTotalVehicleArmor(
   allocation: Record<string, number>,
@@ -90,20 +96,13 @@ export function getTotalVehicleArmor(
     hasTurret,
     hasSecondaryTurret,
   );
-  const locations = new Set([
-    ...BLK_DUAL_TURRET_ARMOR_LOCATIONS,
-    ...BLK_SUPERHEAVY_ARMOR_LOCATIONS,
-    ...BLK_VTOL_ARMOR_LOCATIONS,
-  ]);
-  return [...locations].reduce(
+  return [...VEHICLE_ARMOR_LOCATIONS].reduce(
     (total, location) => total + (installed[location] || 0),
     0,
   );
 }
 
-// =============================================================================
 // BAR Armor Table (ArmorType.java:1840-2100, TM p.134)
-// =============================================================================
 
 /**
  * Tons per armor point of BAR 2-10 support vehicle armor by armor tech rating
@@ -192,9 +191,7 @@ export function computeSupportVehicleBarArmorPointsFromTonnage(
   return Math.min(Math.floor(weight / perPoint), maxPoints);
 }
 
-// =============================================================================
 // Armor Weight Calculation
-// =============================================================================
 
 /** Uniform armor uses the common points-per-ton owner (Entity.java:13160-13162). */
 export function computeVehicleArmorWeight(
@@ -228,12 +225,6 @@ export interface VehicleAllocatedArmorWeightInput {
   readonly turret?: unknown;
   readonly secondaryTurret?: unknown;
 }
-
-const VEHICLE_ARMOR_LOCATIONS: ReadonlySet<string> = new Set([
-  ...BLK_DUAL_TURRET_ARMOR_LOCATIONS,
-  ...BLK_SUPERHEAVY_ARMOR_LOCATIONS,
-  ...BLK_VTOL_ARMOR_LOCATIONS,
-]);
 
 /**
  * Single owner for the native armor tonnage required by a vehicle's installed
@@ -382,9 +373,7 @@ export function syncVehicleArmorTonnageAfterPointEdit(
   return nextGrams > prevGrams ? nextAllocated : paid;
 }
 
-// =============================================================================
 // Per-Location Armor Validation
-// =============================================================================
 
 export interface ArmorLocationViolation {
   ruleId: string;
@@ -435,32 +424,10 @@ export function clampLocationArmor(
   isVTOL: boolean,
   profile?: IVehicleArmorProfile,
 ): number {
-  const maximum = getVehicleLocationMaxArmor(
-    tonnage,
-    location,
-    hasTurret,
-    isVTOL,
-    profile,
-  );
-  return Math.max(0, maximum === null ? points : Math.min(points, maximum));
-}
-
-/** Null is an unlimited installed armored location, as in pinned MML. */
-function getVehicleLocationMaxArmor(
-  tonnage: number,
-  location: string,
-  hasTurret: boolean,
-  isVTOL: boolean,
-  profile?: IVehicleArmorProfile,
-): number | null {
-  return getMaxVehicleArmorForLocation({
+  const maximum = getMaxVehicleArmorForLocation({
     tonnage,
     location,
     profile: { ...profile, hasTurret, isVTOL },
   });
+  return Math.max(0, maximum === null ? points : Math.min(points, maximum));
 }
-
-export {
-  getTankMaxTotalArmor,
-  getSupportVehicleMaxTotalArmor,
-} from './armorLimits';

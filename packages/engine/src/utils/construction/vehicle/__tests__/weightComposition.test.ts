@@ -15,10 +15,10 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 
+import { ceilSupportWeight } from '../supportRounding';
 import {
   computeSupportVehicleWeight,
   computeSupportStructureWeight,
-  ceilSupportWeight,
 } from '../supportWeight';
 import {
   computeVehicleWeightBreakdown,
@@ -78,8 +78,6 @@ it('keeps unsupported carrying-space mass unavailable', () => {
     isComplete: false,
   });
 });
-
-// Test-first controls/lift acceptance: these fields are absent on the refactor head.
 
 const base = createDefaultVehicleState({
   name: 'Controls/lift',

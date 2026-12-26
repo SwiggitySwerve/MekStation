@@ -18,7 +18,6 @@ import {
   getSyncEngine,
   resetSyncEngine,
   type ContentHashFn,
-  type ContentDataFn,
 } from '../SyncEngine';
 
 // =============================================================================
@@ -150,96 +149,6 @@ describe('SyncEngine', () => {
       // 5. Verify sync state
       const state = syncEngine.getSyncState('PEER-A');
       expect(state?.lastVersion).toBe(5);
-    });
-
-    it('should handle conflict resolution workflow', async () => {
-      // 1. Apply remote change that causes conflict
-      const remoteChange = createMockChangeLogEntry({
-        id: 'remote-conflict',
-        version: 10,
-        contentHash: 'remote-hash',
-      });
-      const localChange = createMockChangeLogEntry({
-        version: 5,
-        contentHash: 'local-hash',
-        synced: false,
-      });
-
-      mockGetLatestForItem.mockResolvedValue(localChange);
-      mockRecordConflict.mockResolvedValue('conflict-123');
-
-      const applyResult = await syncEngine.applyRemoteChanges('PEER-B', [
-        remoteChange,
-      ]);
-      expect(applyResult.conflicts).toHaveLength(1);
-
-      // 2. List pending conflicts
-      mockGetPendingConflicts.mockResolvedValue([
-        {
-          id: 'conflict-123',
-          contentType: 'unit' as const,
-          itemId: localChange.itemId,
-          itemName: 'Test Unit',
-          localVersion: 5,
-          localHash: 'local-hash',
-          remoteVersion: 10,
-          remoteHash: 'remote-hash',
-          remotePeerId: 'PEER-B',
-          detectedAt: new Date().toISOString(),
-        },
-      ]);
-
-      const conflicts = await syncEngine.getPendingConflicts();
-      expect(conflicts).toHaveLength(1);
-
-      // 3. Resolve conflict
-      mockResolveConflict.mockResolvedValue(true);
-      const resolved = await syncEngine.resolveKeepLocal('conflict-123');
-      expect(resolved).toBe(true);
-    });
-
-    it('should handle folder sync workflow', async () => {
-      const folderId = 'folder-shared';
-
-      // 1. Record folder creation
-      mockRecordChange.mockResolvedValue(
-        createMockChangeLogEntry({
-          contentType: 'folder',
-          itemId: folderId,
-          changeType: 'create',
-        }),
-      );
-      await syncEngine.recordFolderChange(
-        'create',
-        folderId,
-        '{"name":"Shared"}',
-      );
-
-      // 2. Add items to folder
-      await syncEngine.recordFolderItemAdded(folderId, 'unit-1', 'unit');
-      await syncEngine.recordFolderItemAdded(folderId, 'pilot-1', 'pilot');
-
-      // 3. Get folder changes for peer
-      const folderChange = createMockChangeLogEntry({
-        contentType: 'folder',
-        itemId: folderId,
-      });
-      const itemChange = createMockChangeLogEntry({
-        contentType: 'unit',
-        itemId: 'unit-1',
-        data: JSON.stringify({ folderId }),
-      });
-      mockGetChangesSince.mockResolvedValue([folderChange, itemChange]);
-
-      const changes = await syncEngine.getFolderChangesForPeer(
-        folderId,
-        'PEER-C',
-      );
-      expect(changes.length).toBeGreaterThan(0);
-
-      // 4. Get folder sync status
-      const status = await syncEngine.getFolderSyncStatus(folderId, 'PEER-C');
-      expect(status.pendingOutbound).toBe(2);
     });
   });
 });

@@ -1,5 +1,8 @@
 import {
+  GameEventType,
   type GameSide,
+  type IGameCreatedPayload,
+  type IGameEvent,
   type IHexCoordinate,
   type IHexGrid,
   type IHexTerrain,
@@ -16,13 +19,18 @@ import {
 import type { IAIUnitState, IWeapon } from '../ai/types';
 import type { ISimulationConfig } from '../core/types';
 
-import { projectAIUnit } from '../ai/AIUnitProjection';
+import {
+  openingOf,
+  projectAIUnit,
+  type RosterOpening,
+} from '../ai/AIUnitProjection';
 import { withFireModes } from '../ai/AIWeaponFireModes';
 import { facingForPositionedUnit } from '../deployment';
 import { createGridFromMapPreset } from '../presetTerrain';
 
-export { applyDestroyedArtemisFcsToWeapons } from '@/utils/gameplay/fireControlLoss';
 export { createMinimalGrid };
+import { BASE_HEAT_SINKS } from '@/constants/heat';
+
 import {
   MEDIUM_LASER_DAMAGE,
   MEDIUM_LASER_HEAT,
@@ -32,10 +40,7 @@ import {
   DEFAULT_GUNNERY,
   DEFAULT_PILOTING,
   DEFAULT_COMPONENT_DAMAGE,
-  BASE_HEAT_SINKS,
 } from './SimulationRunnerConstants';
-
-export { rangeBracketForLimits as getRangeBracket } from '@/utils/gameplay/range';
 
 export function createRunnerBoard(
   config: Pick<ISimulationConfig, 'mapRadius' | 'mapPreset' | 'seed'>,
@@ -131,12 +136,32 @@ export function createMinimalUnitState(
   };
 }
 
+/** The weapons a runner unit fights with: its own, or one stand-in laser. */
+export function runnerWeapons(
+  unitId: string,
+  hydratedWeapons?: readonly IWeapon[],
+): readonly IWeapon[] {
+  return hydratedWeapons && hydratedWeapons.length > 0
+    ? hydratedWeapons
+    : [createMinimalWeapon(`${unitId}-weapon-1`)];
+}
+
+/** What the units had when the battle opened, from its first event. */
+export function recordedOpening(events: readonly IGameEvent[]): RosterOpening {
+  const [first] = events;
+  return openingOf(
+    first?.type === GameEventType.GameCreated
+      ? (first.payload as IGameCreatedPayload).units
+      : [],
+  );
+}
+
 /**
- * Convert an `IUnitGameState` into the AI snapshot. When `hydratedWeapons`
- * is provided (Phase 1 of `add-combat-fidelity-suite` — catalog hydration),
- * the AI sees the real per-mount weapon list resolved from `IFullUnit`. When
- * omitted, the legacy synthetic single-medium-laser is used so preset / non-
- * swarm callers (and existing tests) stay green without a sweep.
+ * Convert an `IUnitGameState` into the AI snapshot. When `hydratedWeapons` is
+ * provided (catalog hydration), the AI sees the real per-mount weapon list
+ * resolved from `IFullUnit`. When omitted, the legacy synthetic
+ * single-medium-laser is used so preset / non-swarm callers (and existing
+ * tests) stay green without a sweep.
  *
  * The `hydratedWeapons` decision lever is intentionally explicit at every
  * callsite — phases (`weaponAttack`, `movement`) thread a per-unit weapons
@@ -146,11 +171,9 @@ export function createMinimalUnitState(
 export function toAIUnitState(
   unit: IUnitGameState,
   hydratedWeapons?: readonly IWeapon[],
+  opening?: RosterOpening,
 ): IAIUnitState {
-  const weapons =
-    hydratedWeapons && hydratedWeapons.length > 0
-      ? hydratedWeapons
-      : [createMinimalWeapon(`${unit.id}-weapon-1`)];
+  const weapons = runnerWeapons(unit.id, hydratedWeapons);
   return {
     ...projectAIUnit(
       unit,
@@ -158,9 +181,10 @@ export function toAIUnitState(
       weapons.map((weapon) => withFireModes(weapon, unit)),
       unit.gunnery ?? DEFAULT_GUNNERY,
       {},
+      opening,
     ),
     piloting: unit.piloting ?? DEFAULT_PILOTING,
-    ...(unit.isWithdrawing && {
+    ...((unit.isRetreating || unit.isWithdrawing) && {
       isRetreating: true,
       retreatTargetEdge: unit.retreatTargetEdge,
     }),

@@ -83,12 +83,13 @@ describe('the Edge points a new battle gives a pilot', () => {
       'edge_when_aero_alt_loss',
       'edge_when_aero_lucky_crit',
       'edge_when_aero_explosion',
+      'edge_when_aero_nuke_crit',
       'sniper',
     ];
-    expect(owning(...abilities).edgePointsRemaining).toBe(6);
+    expect(owning(...abilities).edgePointsRemaining).toBe(9);
     expect(
       projectSkirmishPilotAbilities({ abilities }).edgePointsRemaining,
-    ).toBe(6);
+    ).toBe(9);
     expect(owning('sniper')).not.toHaveProperty('edgePointsRemaining');
   });
 });
@@ -256,8 +257,9 @@ function strike(
 
 describe('Edge for a fighter pilot', () => {
   it('rolls a knock-out from heat again', () => {
+    // Without ammunition: at this heat it would explode and wound first.
     const fighter = catalogUnitFiles('aerospace').find((path) =>
-      path.endsWith('/Ahab AHB-443'),
+      path.endsWith('/Bashkir C'),
     )!;
     const battle = catalogBattle(fighter, 10, ATLAS, ['maxtech_heat_scale'], {
       attackerPilot: owning('edge_when_aero_ko'),
@@ -290,7 +292,12 @@ describe('Edge for a fighter pilot', () => {
       },
     ]);
     expect(unitOf(battle, 'attacker').edgePointsRemaining).toBe(0);
-    expectReplaysTheSame(battle);
+    // The battle sets the place of an aircraft by hand; the pilot is replayed.
+    const { id, events: all } = battle.session.getSession();
+    const { pilotWounds, pilotConscious } = unitOf(battle, 'attacker');
+    expect(
+      hydrateGameSessionFromEvents(id, all).currentState.units.attacker,
+    ).toMatchObject({ edgePointsRemaining: 0, pilotWounds, pilotConscious });
   });
 });
 

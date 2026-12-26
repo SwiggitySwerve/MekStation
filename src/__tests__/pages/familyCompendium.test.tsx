@@ -10,9 +10,9 @@ import {
 import { UnitsTable } from '@/components/compendium/units/UnitsTable';
 import ListPage from '@/pages/compendium/units';
 import DetailPage from '@/pages/compendium/units/[id]';
-import { Era } from '@/types/enums/Era';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
+import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 const mockRouter = {
@@ -86,6 +86,7 @@ it('omits the unported unit C-Bill price column from the compendium table', () =
 it('list uses the route family and retains a way to select families', async () => {
   mockRouter.query = { family: 'aerospace' };
   global.fetch = jest.fn().mockResolvedValue({
+    ok: true,
     json: async () => ({ success: true, data: [fighter] }),
   });
   render(<ListPage />);
@@ -102,6 +103,7 @@ it('list uses the route family and retains a way to select families', async () =
 
 it('shows display names and navigates with the family id', async () => {
   global.fetch = jest.fn().mockResolvedValue({
+    ok: true,
     json: async () => ({ success: true, data: [mech] }),
   });
   render(<ListPage />);
@@ -133,6 +135,7 @@ it.each(['capital', 'battlearmor', 'infantry'])(
   async (family) => {
     mockRouter.query = { family };
     global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
       json: async () => ({ success: true, data: [] }),
     });
     render(<ListPage />);
@@ -150,6 +153,7 @@ it.each([undefined, 'aerospace'] as const)(
   async (family) => {
     mockRouter.query = { id: 'tomahawk-c', ...(family ? { family } : {}) };
     global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
       json: async () => ({ success: true, data: family ? fighter : mech }),
     });
     render(<DetailPage />);

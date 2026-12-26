@@ -25,6 +25,15 @@ export function getCriteriaValue(
   return criteriaValueGetters[criteriaType]?.(stats) ?? 0;
 }
 
+/**
+ * Whether battle records measure progress toward `award`. Not for years of
+ * service: they are granted from a campaign's hire date (`checkTimeAwards`),
+ * which career stats do not hold.
+ */
+export function hasCareerProgress(award: IAward): boolean {
+  return award.autoGrantCriteria?.thresholdType !== 'years';
+}
+
 /** How far `stats` are toward `award`'s display criteria. Pure. */
 export function checkAwardCriteria(
   stats: IPilotStats,

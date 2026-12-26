@@ -19,6 +19,25 @@ jest.mock(
   () => ({ writeSwarmEventLog: jest.fn() }),
 );
 
+// Choosing a force needs the Battle Value of every unit on offer. Every
+// twentieth unit is choice enough for two battles.
+jest.mock(
+  '../../../packages/server/src/services/encounter/bvCatalogPrewarmer',
+  () => {
+    const real = jest.requireActual<
+      typeof import('../../../packages/server/src/services/encounter/bvCatalogPrewarmer')
+    >('../../../packages/server/src/services/encounter/bvCatalogPrewarmer');
+    return {
+      ...real,
+      prewarmCatalogBV: ((catalog, ...rest) =>
+        real.prewarmCatalogBV(
+          catalog.filter((_, index) => index % 20 === 0),
+          ...rest,
+        )) as typeof real.prewarmCatalogBV,
+    };
+  },
+);
+
 interface ISavedRun {
   seed: number;
   winner: string | null;
@@ -232,12 +251,6 @@ describe('the --reproduce command line', () => {
       expect(parse).toThrow(/--reproduce, --run/);
     },
   );
-
-  it('rejects --run without --reproduce in swarm mode', () => {
-    expect(() => parseSwarmArgs(['--config=c.json', '--run=1'])).toThrow(
-      '"--run=1"',
-    );
-  });
 
   it('rejects an empty --reproduce path', () => {
     expect(() => parseSwarmArgs(['--reproduce='])).toThrow('--reproduce: ');

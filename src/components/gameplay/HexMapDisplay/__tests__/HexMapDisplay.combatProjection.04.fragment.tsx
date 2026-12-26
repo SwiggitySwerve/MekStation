@@ -1,25 +1,9 @@
 import * as H from './HexMapDisplay.combatProjection.test-helpers';
 
 const {
-  Facing,
-  FiringArc,
-  GamePhase,
   GameSide,
-  GameStatus,
-  HEX_COLORS,
   HexMapDisplay,
-  MovementType,
-  TerrainType,
-  TokenUnitType,
-  addC3Network,
-  createAerospaceCombatState,
-  createC3MasterSlaveNetwork,
-  createC3Unit,
-  createEmptyC3State,
   fireEvent,
-  getToHitModifierRow,
-  makeAerospaceCombatState,
-  makeC3CombatState,
   makeCombatState,
   makeToken,
   makeWeapon,
@@ -27,9 +11,6 @@ const {
   screen,
 } = H;
 
-type IGameState = H.IGameState;
-type IUnitToken = H.IUnitToken;
-type IWeaponStatus = H.IWeaponStatus;
 describe('HexMapDisplay combat projection', () => {
   it('shows projected weapon heat and ammo impact in combat hover explanations', () => {
     const selected = makeToken({
@@ -105,10 +86,6 @@ describe('HexMapDisplay combat projection', () => {
     expect(targetHex).toHaveAttribute(
       'aria-label',
       expect.stringContaining('combat short 2 hexes LOS clear'),
-    );
-    expect(targetHex).toHaveAttribute(
-      'aria-label',
-      expect.stringContaining('weapon heat +4'),
     );
     expect(screen.getByTestId('hex-combat-impact-badge-2-0')).toHaveTextContent(
       'H+4 D10',

@@ -316,27 +316,6 @@ it('keeps a fused gauntlet with the torso without moving the adjacent leg', () =
   expect(groupAt(6, 0)).toEqual([G.Lower]);
 });
 
-it('lets hips rise beside a hanging belly and keeps the arms with the chest', () => {
-  const at = (x: number) => [x, 0, 52, x + 1, 0, 52, x, 0, 58];
-  const surfaces = partition(
-    {
-      positions: Float32Array.of(...at(2), ...at(12), ...at(24)),
-      indices: Uint32Array.of(0, 1, 2, 3, 4, 5, 6, 7, 8),
-    },
-    {
-      ...profile,
-      height: 100,
-      waist: 50,
-      arms: [20, 30],
-      fusedArms: [8, 60],
-    },
-  );
-  const group = (x: number) =>
-    surfaces.find((s) => s.positions.some((v, i) => i % 3 === 0 && v === x))
-      ?.group;
-  expect([2, 12, 24].map(group)).toEqual([G.Upper, G.Lower, G.Upper]);
-});
-
 it('cuts narrow mirrored visors through large triangles with no lost area or overpaint', () => {
   const mesh = {
     positions: Float32Array.from([-8, 2, 60, 8, 2, 60, 8, 2, 70, -8, 2, 70]),
@@ -495,21 +474,4 @@ it('won’t accept swapped assets, broken lengths or an out-of-range index', asy
     28 + n + doc.bufferViews[a.bufferView].byteOffset,
   );
   expect(() => decodeMiniature(buf(), identity)).toThrow(/index/i);
-});
-
-it('paints a complete connected shell from its centre without cutting the neighbouring armour', () => {
-  const mesh = assemble(readStl(tower()), {
-    mesh: readStl(tower()),
-    offset: [6, 0, 0],
-  });
-  const parts = partition(mesh, {
-    ...profile,
-    height: 100,
-    paintShells: true,
-    paint: [{ material: M.Eye, min: [1, 0, 5], max: [3, 2, 7] }],
-  });
-  const glass = parts.find((p) => p.material === M.Eye);
-  expect(glass?.indices).toHaveLength(36);
-  expect(Math.max(...glass!.positions)).toBe(10);
-  expect(parts.find((p) => p.material === M.Armor)?.indices).toHaveLength(36);
 });

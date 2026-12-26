@@ -18,13 +18,14 @@ import type {
   IPlayerVisibleActionLedgerRecord,
 } from '@/types/interventions';
 
-import { signFor } from '@/lib/campaign/fastForward/invariants/ledger';
+import { signFor } from '@/lib/finances/transactionSign';
 import { starMap } from '@/lib/starmap/starMap';
 import { Money } from '@/types/campaign/Money';
 import {
   type Transaction,
   TransactionType,
 } from '@/types/campaign/Transaction';
+import { titleWords } from '@/utils/formatting/titleWords';
 
 export const FUNDS_REVERSAL_ID = 'gm-ledger-funds-reversal';
 export const TIME_CASCADE_ID = 'gm-ledger-time-cascade';
@@ -85,10 +86,7 @@ export function newEntryTotals(
     );
   }
   return Array.from(totals, ([type, cents]) => ({
-    label: type
-      .split('_')
-      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-      .join(' '),
+    label: titleWords(type),
     cents,
   })).filter(({ cents }) => cents !== 0);
 }
@@ -194,7 +192,6 @@ export function buildPersistedCampaignEventRows(
   events: readonly IGmCampaignProjectedEffect[] | undefined,
   timeEvents: readonly IGmTimeCascadeProjectedEffect[] | undefined,
   createdAt: string,
-  actorId: string = GM_ACTOR_ID,
 ): {
   readonly playerRows: readonly PlayerLedgerRow[];
   readonly gmRows: readonly GmLedgerRow[];
@@ -204,7 +201,7 @@ export function buildPersistedCampaignEventRows(
       id: `persisted:${event.interventionId ?? event.type}:${index}`,
       sequence: index + 1,
       recordKind: 'gm-intervention',
-      actorId,
+      actorId: GM_ACTOR_ID,
       actorRole: 'gm',
       domain: event.domain,
       action: 'fix',
@@ -225,7 +222,7 @@ export function buildPersistedCampaignEventRows(
       id: `persisted:${event.interventionId ?? event.type}:time:${index}`,
       sequence: campaignRows.length + index + 1,
       recordKind: 'gm-intervention',
-      actorId,
+      actorId: GM_ACTOR_ID,
       actorRole: 'gm',
       domain: event.domain,
       action: 'fix',
@@ -258,8 +255,8 @@ export function buildPersistedCampaignEventRows(
  * The rows a GM ledger shows: the persisted rows in order, with the first
  * row replaced by the session row of the same intervention (the session row
  * carries the GM-private metadata the saved effect never holds), then the
- * session rows no persisted row names (a manual takeover, or an approval the
- * campaign has not written back yet). Persisted rows without an intervention
+ * session rows no persisted row names (an approval the campaign has not
+ * written back yet). Persisted rows without an intervention
  * id (older saves) and additional effects of one intervention are always kept.
  * Sequences are renumbered 1..n so the row test ids stay unique across both sources.
  */
@@ -369,10 +366,6 @@ export function formatCents(cents: number): string {
 export function formatSignedCents(cents: number): string {
   const formatted = formatCents(Math.abs(cents));
   return cents < 0 ? `-${formatted}` : `+${formatted}`;
-}
-
-export function formatDate(value: string): string {
-  return value.slice(0, 10);
 }
 
 export type GmCampaignUpdate = Partial<

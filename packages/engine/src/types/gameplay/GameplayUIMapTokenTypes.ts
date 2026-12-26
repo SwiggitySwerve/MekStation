@@ -35,10 +35,6 @@ export const DEFAULT_LAYOUT_CONFIG: ILayoutConfig = {
   minPanelWidth: 300,
 };
 
-// =============================================================================
-// Tactical Map View Types
-// =============================================================================
-
 /**
  * Render-only presentation mode for the tactical map. BattleTech rules remain
  * anchored to axial hex coordinates; projection mode only changes how the SVG
@@ -88,9 +84,8 @@ function mapLayer(
   id: MapLayerId,
   visible: boolean,
   locked = false,
-  intensity = 1,
 ): IMapLayerState {
-  return { id, visible, locked, intensity };
+  return { id, visible, locked, intensity: 1 };
 }
 
 /**
@@ -152,10 +147,6 @@ export function getLayoutForPhase(phase: GamePhase): Partial<ILayoutConfig> {
   }
 }
 
-// =============================================================================
-// Unit Token Types
-// =============================================================================
-
 /**
  * Unit type discriminator for per-type token rendering.
  * Aligns with BattleTech unit classifications.
@@ -216,19 +207,20 @@ export interface IBattleArmorPassengerBadge {
 /**
  * Visual token shared base — fields common to every per-type variant.
  *
- * Per Council #1 PR8 (Momus god-type concern), `IUnitToken` is now a
- * discriminated union over `unitType`. Each variant extends this base
- * with only its legal per-type fields. Per-type fields stay OPTIONAL —
- * fog-of-war redaction can strip them, and PR8 deliberately does not
- * promote them to required (out of scope per Oracle Phase 3 ruling).
+ * `IUnitToken` is a discriminated union over `unitType`. Each variant
+ * extends this base with only its legal per-type fields.
  */
 export interface IUnitTokenBase {
   /** Unit ID */
   readonly unitId: string;
   /** Unit name for display */
   readonly name: string;
+  /** The design alone, where `name` also tells the pilot. */
+  readonly designName?: string;
   /** Side (for coloring) */
   readonly side: GameSide;
+  /** The computer plays it for its side (`IGameUnit.playedBy`). */
+  readonly playedBy?: 'computer';
   /** Current position */
   readonly position: IHexCoordinate;
   /** Last visible position for fog-of-war placeholder rendering. */
@@ -242,8 +234,15 @@ export interface IUnitTokenBase {
    * resolution distinguishes torso/arm mounts from untwisted legs.
    */
   readonly secondaryFacing?: Facing;
+  /** Where the viewer is about to turn the torso of the unit they command;
+   * a choice on this screen that no other player hears of. */
+  readonly plannedTorso?: Facing;
   /** Hexsides each directional torso mount weapon is turned, by weapon id. */
   readonly mountFacings?: Readonly<Record<string, number>>;
+  /** A 'Mech's arms are flipped to the rear. */
+  readonly armsFlipped?: boolean;
+  /** In a chain whip grip: its partner is in every arc. */
+  readonly chainWhipGripped?: boolean;
   /** Fog display state for redacted or last-known enemy contacts. */
   readonly fogStatus?: UnitFogStatus;
   /** Sensor range in hexes; HexMapDisplay draws a ring when present. */
@@ -253,30 +252,28 @@ export interface IUnitTokenBase {
   /** Is this unit a valid target? */
   readonly isValidTarget: boolean;
   /**
-   * Per `add-attack-phase-ui` § 2.2: is this unit the currently
-   * locked-in attack target (i.e. `useGameplayStore.attackPlan.targetUnitId
-   * === unitId` during the Weapon Attack phase)?  When true the per-type
+   * Is this unit the currently locked-in attack target (i.e.
+   * `useGameplayStore.attackPlan.targetUnitId === unitId` during the
+   * Weapon Attack phase)?  When true the per-type
    * token renderers paint a pulsing red ring around the token.  Distinct
    * from `isValidTarget` (which flags every fireable enemy) — only one
    * token is the "active" target at a time.
    */
   readonly isActiveTarget?: boolean;
   /**
-   * Per `attack-phase-intent-composer` (design D6): is this unit a
-   * SECONDARY target of the composed volley (carries at least one weapon
-   * assignment but is not the primary)? Renders a visually distinct,
+   * Is this unit a SECONDARY target of the composed volley (carries at
+   * least one weapon assignment but is not the primary)? Renders a visually distinct,
    * non-color-redundant encoding (dashed ring) beside the primary's
    * pulsing ring. Mutually exclusive with `isActiveTarget` in practice.
    */
   readonly isSecondaryTarget?: boolean;
   /**
-   * Per `attack-phase-intent-composer` (Attack Intent Map Interaction):
-   * while the composer is active, set when NO weapon of the composing
+   * While the composer is active, set when NO weapon of the composing
    * unit can legally engage this enemy under the composed twist. The
    * value is the rules-backed reason, surfaced on inspection.
    */
   readonly attackInfeasibleReason?: string;
-  /** Is this unit destroyed? */
+  /** Is this unit a wreck: destroyed, or left by its pilot? */
   readonly isDestroyed: boolean;
   /**
    * Is this unit prone? Projected by the replay reducer
@@ -298,9 +295,8 @@ export interface IUnitTokenBase {
 
 /**
  * Mech variant — adds the sprite-system flags consumed by `MechSprite` +
- * `ArmorPipRing` (see add-mech-silhouette-sprite-set/specs/unit-sprite-system).
- * When any sprite field is absent, the renderer falls back to the
- * "medium humanoid, undamaged" silhouette so Phase-1 callers keep
+ * `ArmorPipRing`. When any sprite field is absent, the renderer falls back to
+ * the "medium humanoid, undamaged" silhouette so callers that omit them keep
  * rendering cleanly.
  */
 export interface IMechToken extends IUnitTokenBase {
@@ -334,6 +330,8 @@ export interface IVehicleToken extends IUnitTokenBase {
   readonly turretFacing?: Facing;
   /** Hex facing of a dual-turret vehicle's front turret. */
   readonly frontTurretFacing?: Facing;
+  /** How many units ride in it; absent when none does. */
+  readonly passengersAboard?: number;
   /**
    * Current altitude level for altitude-tracked vehicle motives such as VTOL
    * and WiGE. Undefined for ground-only vehicles or callers that have not
@@ -350,8 +348,7 @@ export interface IAerospaceToken extends IUnitTokenBase {
   /**
    * Current altitude level (0–10). 0 = landed. Wired from
    * `IAerospaceCombatState.altitude` via the unified `unitStateToToken`
-   * adapter (`packages/engine/src/lib/battle-session/unitStateToToken.ts`). Per
-   * `wire-combat-behavior-dispatch` (Council #1 PR7).
+   * adapter (`packages/engine/src/lib/battle-session/unitStateToToken.ts`).
    */
   readonly altitude: number;
   /**
@@ -410,6 +407,8 @@ export interface IProtoMechToken extends IUnitTokenBase {
   readonly isGlider: boolean;
   /** Has main gun equipped. Projected from combatState. */
   readonly hasMainGun: boolean;
+  /** Four-legged: only its main gun turns. Projected from combatState. */
+  readonly onlyMainGunTurns?: boolean;
 }
 
 /**
@@ -418,9 +417,6 @@ export interface IProtoMechToken extends IUnitTokenBase {
  * components accept their narrowed variant directly. Per-type fields are
  * required on their variants; fog-redacted hidden enemies are projected as
  * the safe Mech variant so these fields never leak through last-known tokens.
- *
- * Per Council #1 PR8 (Momus god-type concern). Replaces the prior flat
- * interface with 19 optional cross-type fields.
  */
 export type IUnitToken =
   | IMechToken

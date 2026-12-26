@@ -20,13 +20,13 @@ import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import {
   bindCriticalSlotWeaponsForLocation,
-  catalogCriticalSlotsForWeapon,
+  resolveSingularCriticalSlotWeaponBinding,
 } from '@/simulation/runner/criticalSlotWeaponIdentity';
 import {
   criticalSlotsFromFullUnit,
   hydrateCriticalSlotManifestFromFullUnit,
 } from '@/simulation/runner/UnitHydration';
-import { weaponForCriticalSlot } from '@/simulation/runner/UnitHydrationCriticalSlotSupport';
+import { catalogCriticalSlotsForWeapon } from '@/simulation/runner/UnitHydrationCatalogSlots';
 import { FiringArc } from '@/types/gameplay';
 
 describe('CJ-1 critical-slot weapon identity binding', () => {
@@ -130,16 +130,17 @@ describe('CJ-1 critical-slot weapon identity binding', () => {
     };
 
     expect(
-      weaponForCriticalSlot('Medium Laser (R)', 'CENTER_TORSO', [
-        frontLaser,
-        rearLaser,
-      ])?.id,
+      resolveSingularCriticalSlotWeaponBinding(
+        'Medium Laser (R)',
+        'CENTER_TORSO',
+        [frontLaser, rearLaser],
+      )?.weapon?.id,
     ).toBe('medium-laser-1');
     expect(
-      weaponForCriticalSlot('Medium Laser', 'CENTER_TORSO', [
+      resolveSingularCriticalSlotWeaponBinding('Medium Laser', 'CENTER_TORSO', [
         frontLaser,
         rearLaser,
-      ])?.id,
+      ])?.weapon?.id,
     ).toBe('medium-laser-0');
   });
 
@@ -297,14 +298,5 @@ describe('CJ-1 critical-slot weapon identity binding', () => {
       ambiguous: true,
       candidateIds: ['medium-laser-0', 'medium-laser-1'],
     });
-
-    // Direct singular lookup on repeated ambiguous mounts is deterministic and refuses to guess.
-    const unknownWeapons = [customA, customB];
-    expect(
-      weaponForCriticalSlot('Synthetic Beam', 'RIGHT_TORSO', unknownWeapons),
-    ).toBeUndefined();
-    expect(
-      weaponForCriticalSlot('Synthetic Beam', 'RIGHT_TORSO', unknownWeapons),
-    ).toBeUndefined();
   });
 });

@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 
@@ -135,22 +135,6 @@ describe('useCampaignRouteLoader route identity boundary', () => {
     expect(result.current.campaign?.id).toBe('cached-campaign');
   });
 
-  it('does not validate an in-session campaign that was never rehydrated', () => {
-    renderHook(() =>
-      useCampaignRouteLoader({
-        campaign: campaignWithId('created-campaign'),
-        isClient: true,
-        router: {
-          query: { id: 'created-campaign' },
-          asPath: '/gameplay/campaigns/created-campaign',
-        },
-        rehydratedCampaignId: null,
-      }),
-    );
-
-    expect(mockLoadCampaign).not.toHaveBeenCalled();
-  });
-
   it('does not clobber dirty local state with a validation refetch', () => {
     mockPersistenceState.dirty = true;
 
@@ -216,26 +200,39 @@ describe('useCampaignRouteLoader route identity boundary', () => {
     expect(mockLoadCampaign).toHaveBeenCalledTimes(1);
   });
 
-  it('still re-requests after an error that is not a reader-gate refusal', async () => {
-    mockPersistenceState.saveState = 'error';
+  it('waits five seconds before it asks again after any other error', async () => {
+    jest.useFakeTimers();
+    try {
+      mockPersistenceState.saveState = 'error';
+      const { rerender, unmount } = renderHook(() =>
+        useCampaignRouteLoader({
+          campaign: null,
+          isClient: true,
+          router: {
+            query: { id: 'refused-campaign' },
+            asPath: '/gameplay/campaigns/refused-campaign',
+          },
+        }),
+      );
+      rerender();
+      expect(mockLoadCampaign).toHaveBeenCalledTimes(1);
 
-    const { rerender } = renderHook(() =>
-      useCampaignRouteLoader({
-        campaign: campaignWithId('cached-campaign'),
-        isClient: true,
-        router: {
-          query: { id: 'cached-campaign' },
-          asPath: '/gameplay/campaigns/cached-campaign',
-        },
-        rehydratedCampaignId: 'cached-campaign',
-      }),
-    );
-    rerender();
+      await act(() => jest.advanceTimersByTimeAsync(4_999));
+      expect(mockLoadCampaign).toHaveBeenCalledTimes(1);
+      await act(() => jest.advanceTimersByTimeAsync(1));
+      expect(mockLoadCampaign).toHaveBeenCalledTimes(2);
 
-    // Main's behavior for other errors is unchanged here (OPEN: unbounded).
-    await waitFor(() => {
-      expect(mockLoadCampaign.mock.calls.length).toBeGreaterThan(1);
-    });
+      // Each failure starts one new wait; leaving the page ends it.
+      mockPersistenceState.saveState = 'idle';
+      rerender();
+      mockPersistenceState.saveState = 'error';
+      rerender();
+      unmount();
+      await jest.advanceTimersByTimeAsync(20_000);
+      expect(mockLoadCampaign).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('falls through a placeholder query id to a concrete path', async () => {

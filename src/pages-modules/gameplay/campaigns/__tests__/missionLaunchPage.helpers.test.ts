@@ -1,5 +1,12 @@
+import type { ICampaign } from '@/types/campaign/Campaign';
+
+import { createContract } from '@/types/campaign/Mission';
+import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
+import { TerrainPreset, type IImportedBoard } from '@/types/encounter';
+
 import {
-  campaignEncounterHref,
+  buildLaunchEncounter,
+  missionMap,
   missionRouteIdFromPath,
   routeParam,
   searchParam,
@@ -42,41 +49,80 @@ describe('missionLaunchPage.helpers', () => {
     expect(searchParam('?unit=atlas', 'customizerResult')).toBeNull();
   });
 
-  it('links a launched mission to its encounter with the campaign and mission', () => {
-    expect(
-      campaignEncounterHref({
-        encounterId: 'enc-1',
-        campaignId: 'campaign-1',
-        missionId: 'mission-1',
-      }),
-    ).toBe(
-      '/gameplay/encounters/enc-1?campaignId=campaign-1&missionId=mission-1',
-    );
-    expect(
-      campaignEncounterHref({
-        encounterId: 'enc/1 #a',
-        campaignId: 'campaign 1&x',
-        missionId: 'mission?1',
-      }),
-    ).toBe(
-      '/gameplay/encounters/enc%2F1%20%23a?campaignId=campaign+1%26x&missionId=mission%3F1',
-    );
+  it("fights on the weather's ground unless the host chooses another", () => {
+    const battle = {
+      id: 'b',
+      forceId: 'f',
+      role: CombatRole.PATROL,
+      enemy: 'Liao',
+      scenarioType: 'probe',
+      conditions: { weather: 'sandstorm', gravity: 0.8 },
+      strengthPercent: 100,
+      offeredOn: '3025-01-03',
+      dueOn: '3025-01-10',
+    } as const;
+    const own = missionMap(battle);
+    expect(own).toMatchObject({
+      radius: 8,
+      terrain: TerrainPreset.Rough,
+      conditions: { gravity: 0.8 },
+    });
+    expect(missionMap(battle, { terrain: TerrainPreset.Urban })).toEqual({
+      ...own,
+      terrain: TerrainPreset.Urban,
+    });
+    const board: IImportedBoard = {
+      name: 'Lakes',
+      radius: 5,
+      width: 11,
+      height: 11,
+      hexesOutside: 0,
+      hexes: [],
+      leftOut: [],
+      simplified: [],
+    };
+    // The weather stays; only the ground is the board's.
+    expect(missionMap(battle, { board })).toEqual({ ...own, radius: 5, board });
+    // A large force fights on a larger map, but a chosen board keeps its size.
+    expect(missionMap(battle, null, 9).radius).toBe(8);
+    expect(missionMap(battle, null, 16)).toEqual({ ...own, radius: 11 });
+    expect(missionMap(undefined, null, 24).radius).toBe(13);
+    expect(missionMap(battle, { board }, 24).radius).toBe(5);
   });
 
-  it('carries only concrete campaign and mission values, as the encounter routes read them', () => {
-    expect(
-      campaignEncounterHref({
-        encounterId: 'enc-1',
-        campaignId: ' campaign-1 ',
-        missionId: '[missionId]',
-      }),
-    ).toBe('/gameplay/encounters/enc-1?campaignId=campaign-1');
-    expect(
-      campaignEncounterHref({
-        encounterId: 'enc-1',
-        campaignId: '',
-        missionId: 'mission-1',
-      }),
-    ).toBe('/gameplay/encounters/enc-1?missionId=mission-1');
+  it('gives the employer’s units room on the map', () => {
+    const radius = (sent: number, allies: number) => {
+      const battle = {
+        id: 'b',
+        forceId: 'f',
+        role: CombatRole.PATROL,
+        enemy: 'Liao',
+        scenarioType: 'probe',
+        conditions: {},
+        strengthPercent: 100,
+        offeredOn: '3025-01-03',
+        dueOn: '3025-01-10',
+        allies: Array(allies).fill({ unitRef: 'griffin-grf-1n', name: 'G' }),
+      };
+      const contract = {
+        ...createContract({
+          id: 'c',
+          name: 'Raid',
+          employerId: 'Davion',
+          targetId: 'Liao',
+        }),
+        battles: [battle],
+      };
+      const campaign = {
+        id: 'camp',
+        missions: new Map([['c', contract]]),
+        options: {},
+      } as unknown as ICampaign;
+      return buildLaunchEncounter(campaign, 'c', 'b', null, sent).mapConfig
+        .radius;
+    };
+    expect(radius(9, 0)).toBe(8);
+    expect(radius(9, 2)).toBe(radius(11, 0));
+    expect(radius(9, 2)).toBeGreaterThan(8);
   });
 });

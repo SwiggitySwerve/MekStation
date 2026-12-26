@@ -44,6 +44,7 @@ import { resolveFall } from '@/utils/gameplay/fallMechanics';
 import {
   createDamageAppliedEvent,
   createPSRTriggeredEvent,
+  createUnitStoodEvent,
 } from '@/utils/gameplay/gameEvents';
 import {
   appendEvent,
@@ -252,7 +253,7 @@ describe('S1: tripod DFA self-damage reaches the center leg', () => {
 
 // Every total below also has the dedicated pilot's -1 (TripodMek.java:274-281).
 describe('S3: tripod PSR bonus (-1 while no leg is bad)', () => {
-  const psr = createDamagePSR('tripod');
+  const psr = createDamagePSR('tripod'); // +1 of its own
 
   it('resolvePSR applies the leg bonus and the dedicated pilot once each with every leg intact', () => {
     const result = resolvePSR({
@@ -268,7 +269,7 @@ describe('S3: tripod PSR bonus (-1 while no leg is bad)', () => {
       { name: 'Tripod bonus', value: -1, source: 'tripod' },
       { name: 'Dedicated pilot', value: -1, source: 'cockpit' },
     ]);
-    expect(result.targetNumber).toBe(3);
+    expect(result.targetNumber).toBe(4);
   });
 
   it('turns the bonus into +5 once any leg, including the center leg, is destroyed', () => {
@@ -282,7 +283,7 @@ describe('S3: tripod PSR bonus (-1 while no leg is bad)', () => {
         isTripodMek: true,
         destroyedLocations: [leg],
       });
-      expect(result.results[0].targetNumber).toBe(9);
+      expect(result.results[0].targetNumber).toBe(10);
     }
   });
 
@@ -295,21 +296,24 @@ describe('S3: tripod PSR bonus (-1 while no leg is bad)', () => {
       diceRoller: scriptedD6([3, 3]),
       destroyedLocations: [],
     });
-    expect(result.targetNumber).toBe(5);
+    expect(result.targetNumber).toBe(6);
   });
 
   it('reaches the runner stuck-recovery PSR and the interactive stand-up projection', () => {
     const tripod = runnerTripod();
     const stuck = rollStuckRecoveryPSR({
+      grid: undefined,
       unit: tripod,
       psr,
       piloting: 5,
       componentDamage: DEFAULT_COMPONENT_DAMAGE,
+      optionalRules: undefined,
       d6Roller: scriptedD6([3, 3]),
     });
-    expect(stuck.targetNumber).toBe(3);
+    expect(stuck.targetNumber).toBe(4);
 
     const projection = projectStandUpPsr({
+      grid: undefined,
       unitState: tripod,
       unitPiloting: 5,
     });
@@ -317,6 +321,7 @@ describe('S3: tripod PSR bonus (-1 while no leg is bad)', () => {
       true,
     );
     const legless = projectStandUpPsr({
+      grid: undefined,
       unitState: { ...tripod, destroyedLocations: ['center_leg'] },
       unitPiloting: 5,
     });
@@ -377,7 +382,7 @@ describe('Center-leg coverage: MASC failure, mines, replay shape', () => {
     }
   });
 
-  it('a minefield damages all three tripod legs and queues the leg-damage PSR from the center leg', () => {
+  it('a minefield damages all three tripod legs, and a hurt structure asks for no roll', () => {
     const tripod = runnerTripod();
     const armorOnlyLegs = {
       ...tripod,
@@ -402,11 +407,7 @@ describe('Center-leg coverage: MASC failure, mines, replay shape', () => {
     expect(next.units.tripod.structure.center_leg).toBe(
       tripod.structure.center_leg - 4,
     );
-    expect(
-      next.units.tripod.pendingPSRs?.some(
-        (p) => p.reasonCode === PSRTrigger.LegDamage,
-      ),
-    ).toBe(true);
+    expect(next.units.tripod.pendingPSRs ?? []).toEqual([]);
   });
 
   it('GameCreated carries isTripod through the replay schema and rebuilds it on replay; non-tripods stay flagless', () => {
@@ -590,16 +591,17 @@ describe('Round 2: the tripod PSR bonus reaches both PSR batches', () => {
   it('runner batch (resolveRunnerPSRs) applies the -1 leg bonus with every leg intact and +5 once a leg is destroyed', () => {
     const batch = (unit: IUnitGameState) =>
       resolveRunnerPSRs({
+        grid: undefined,
         unit,
         pendingPSRs: [psr],
         componentDamage: DEFAULT_COMPONENT_DAMAGE,
         pilotingSkill: 5,
         d6Roller: scriptedD6([6, 6]),
       }).results[0].targetNumber;
-    expect(batch(runnerTripod())).toBe(3);
+    expect(batch(runnerTripod())).toBe(4);
     expect(
       batch({ ...runnerTripod(), destroyedLocations: ['center_leg'] }),
-    ).toBe(9);
+    ).toBe(10);
   });
 
   it('interactive batch (resolvePendingPSRs) applies the -1 leg bonus with every leg intact and +5 once a leg is destroyed', () => {
@@ -640,20 +642,33 @@ describe('Round 2: the tripod PSR bonus reaches both PSR batches', () => {
     expect(resolvedTargetNumber(intact)).toEqual([3]);
 
     const base = tripodSession();
+    const oneLegShort = appendEvent(
+      base,
+      createDamageAppliedEvent({
+        gameId: base.id,
+        sequence: base.events.length,
+        turn: 1,
+        unitId: 'attacker',
+        location: 'center_leg',
+        damage: 84,
+        armorRemaining: 0,
+        structureRemaining: 0,
+        locationDestroyed: true,
+      }),
+    );
+    // It fell for the leg and is up again.
     const legless = withDamagePsr(
       appendEvent(
-        base,
-        createDamageAppliedEvent({
-          gameId: base.id,
-          sequence: base.events.length,
-          turn: 1,
-          unitId: 'attacker',
-          location: 'center_leg',
-          damage: 84,
-          armorRemaining: 0,
-          structureRemaining: 0,
-          locationDestroyed: true,
-        }),
+        oneLegShort,
+        createUnitStoodEvent(
+          base.id,
+          oneLegShort.events.length,
+          1,
+          base.currentState.phase,
+          'attacker',
+          12,
+          9,
+        ),
       ),
     );
     expect(legless.currentState.units.attacker.destroyedLocations).toContain(

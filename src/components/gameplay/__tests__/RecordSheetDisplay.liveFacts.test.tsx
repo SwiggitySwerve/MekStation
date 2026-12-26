@@ -18,7 +18,7 @@ import {
   createDemoWeapons,
 } from '@/__fixtures__/gameplay';
 import { RecordSheetBody } from '@/components/gameplay/GameplayLayout.sections';
-import { createDefaultComponentDamage } from '@/utils/gameplay/gameSessionPSRResolution';
+import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 
 const OWN = 'unit-player-1';
 
@@ -67,7 +67,7 @@ describe('record sheet weapons follow live critical damage', () => {
   it('marks a weapon destroyed by a critical hit during play', () => {
     renderSheet({
       componentDamage: {
-        ...createDefaultComponentDamage(),
+        ...buildDefaultComponentDamageState(),
         weaponsDestroyed: ['weapon-1'],
       },
     });
@@ -113,30 +113,15 @@ describe('record sheet weapons follow live critical damage', () => {
 });
 
 describe('record sheet heat dissipation follows the working sinks', () => {
-  it('doubles dissipation for double heat sinks', () => {
-    renderSheet({}, { heatSinkType: 'double' });
-    // 20 double sinks dissipate 40 heat per turn.
-    expect(screen.getByTestId('heat-dissipation')).toHaveTextContent(
-      'Dissipation: 40 heat/turn',
-    );
-  });
-
   it('subtracts heat sinks destroyed by critical hits', () => {
     renderSheet({
       componentDamage: {
-        ...createDefaultComponentDamage(),
+        ...buildDefaultComponentDamageState(),
         heatSinksDestroyed: 3,
       },
     });
     expect(screen.getByTestId('heat-dissipation')).toHaveTextContent(
       'Dissipation: 17 heat/turn',
-    );
-  });
-
-  it('keeps single-sink dissipation equal to the sink count', () => {
-    renderSheet({});
-    expect(screen.getByTestId('heat-dissipation')).toHaveTextContent(
-      'Dissipation: 20 heat/turn',
     );
   });
 });

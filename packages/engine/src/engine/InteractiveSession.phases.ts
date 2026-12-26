@@ -12,6 +12,7 @@
  * call order are identical to the pre-extraction class body.
  */
 
+import type { IMovementCapability } from '@/types/gameplay';
 import type {
   IHexCoordinate,
   IHexGrid,
@@ -25,16 +26,14 @@ import {
   LockState,
   type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
-import {
-  resolveJumpShakeOff,
-  resolveSwarmDamage,
-} from '@/utils/gameplay/battlearmor/swarmSession';
-import { checkFlawedCooling } from '@/utils/gameplay/flawedCooling';
+import { resolveAirExposure } from '@/utils/gameplay/airExposure';
+import { resolveSwarmsAfterMovement } from '@/utils/gameplay/battlearmor/swarmAfterMove';
+import { collapseBuildings } from '@/utils/gameplay/buildingCollapse';
+import { resolveDemolition } from '@/utils/gameplay/demolitionCharges';
 import {
   advancePhase,
   checkAndQueueDamagePSRs,
   lockAttack,
-  lockMovement,
   resolveAllPhysicalAttacks,
   resolveHeatPhase,
   resolvePendingPSRs,
@@ -45,15 +44,27 @@ import { rollSessionControlRolls } from '@/utils/gameplay/gameSessionControlRoll
 import { canAdvancePhase } from '@/utils/gameplay/gameSessionCore';
 import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHeat.helpers';
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
+import { resolveIncomingArtillery } from '@/utils/gameplay/hexAttackResolution';
+import { endTurnFires } from '@/utils/gameplay/hexFire';
+import { breachesHulls, resolveSuffocation } from '@/utils/gameplay/hullBreach';
+import { searchForMines } from '@/utils/gameplay/minefields/probeSearch';
 import { runMoraleAndWithdrawalPass } from '@/utils/gameplay/morale';
+import { applyMissionExits } from '@/utils/gameplay/morale/withdrawalProcessing';
+import { runSessionObjectivePass } from '@/utils/gameplay/objectives/objectiveSession';
+import { settlePhaseEnd } from '@/utils/gameplay/phaseEnd';
 import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
+import { bringReinforcements } from '@/utils/gameplay/reinforcements';
+import { checkSearchlights } from '@/utils/gameplay/searchlightOrders';
+import { applyChangedSessionTerrain } from '@/utils/gameplay/sessionTerrain';
 import { hasReachedTurnLimit } from '@/utils/gameplay/turnLimitOutcome';
 import {
   chooseFirstMover,
   pendingInitiativeWinner,
 } from '@/utils/gameplay/turnSequence';
+import { burnUnitsInFire } from '@/utils/gameplay/unitsInFire';
 import { entryAt } from '@/utils/indexed';
 
+import { lockMovementOrFlyOn } from './InteractiveSession.actions.flight';
 import { missingDiceRoller } from './InteractiveSession.resolvers';
 import { resolveWeaponPhaseAttacks } from './resolveWeaponPhaseAttacks';
 
@@ -74,12 +85,12 @@ export interface IInteractiveSessionPhaseContext {
   readonly diceRollerForResolvers: () => DiceRoller | undefined;
   /** Per-unit physical-attack context (tonnage / piloting / hexes moved). */
   readonly physicalContextByUnit: () => Map<string, IPhysicalAttackContext>;
+  /** What each unit can move, before damage. */
+  readonly movementByUnit: ReadonlyMap<string, IMovementCapability>;
   /** Full stable weapon inventory for legacy name-only damage attribution. */
   readonly weaponRosters?: WeaponRostersByUnit;
   /** Encounter grid for cover damage and physical displacement validation. */
   readonly grid?: () => IHexGrid | undefined;
-  /** Water-depth provider for the Heat-phase cooling bonus. */
-  readonly waterDepthAt: (position: IHexCoordinate) => number;
   /** Terrain heat provider for fire and other environmental heat sources. */
   readonly environmentHeatEffectAt: (position: IHexCoordinate) => number;
   /** Win-condition predicate — gates the End-phase advance. */
@@ -109,17 +120,6 @@ function lockStragglers(
   return next;
 }
 
-/** The rolls the ending phase calls for on a flawed cooling system. */
-function checkCoolingAtPhaseEnd(
-  context: IInteractiveSessionPhaseContext,
-  session: IGameSession,
-): IGameSession {
-  return checkFlawedCooling(
-    session,
-    context.diceRollerForResolvers() ?? missingDiceRoller,
-  );
-}
-
 /**
  * Run the phase-transition branch for the session's current `GamePhase`
  * and write the resulting session back onto the coordinator. This is the
@@ -147,11 +147,14 @@ export function advanceInteractiveSessionPhase(
         undefined,
         context.d6RollerForResolvers(),
       );
-      if (sequencedTurns) {
+      // The winner chooses next. With more than two sides nobody does: the
+      // roll has set the order, and movement starts.
+      if (sequencedTurns && !session.currentState.firstMover) {
         context.setSession(session);
         return;
       }
     }
+    session = bringReinforcements(session, context.grid?.());
     session = advancePhase(session);
     session = rollSessionStuckRecovery(
       session,
@@ -162,22 +165,62 @@ export function advanceInteractiveSessionPhase(
     return;
   }
 
+  // In thin air the damage is committed first, so that its breaches belong to
+  // this phase and the passes after it see them. So it is with passengers, who
+  // may have to leave a wreck.
+  const settle = (next: IGameSession): IGameSession => {
+    if (!breachesHulls(next) && !next.currentState.passengers) return next;
+    context.setSession(next);
+    return context.getSession();
+  };
+
   // Check before spending any dice or applying any pending effects.
   if (sequencedTurns && !canAdvancePhase(session))
     throw new Error('Unit activations pending');
 
   if (phase === GamePhase.Movement) {
     // Lock any units that haven't been locked yet
-    if (!sequencedTurns) session = lockStragglers(session, lockMovement);
-    // Swarmed units that jumped try to shake their squads off.
-    session = resolveJumpShakeOff(session, {
+    if (!sequencedTurns)
+      session = lockStragglers(session, (board, unitId) =>
+        lockMovementOrFlyOn(
+          board,
+          unitId,
+          context.grid?.(),
+          context.d6RollerForResolvers() ?? missingDiceRoller,
+        ),
+      );
+    // Swarmed units that jumped or dropped may be rid of their squads.
+    session = resolveSwarmsAfterMovement(session, {
       d6Roller: context.d6RollerForResolvers() ?? missingDiceRoller,
       grid: context.grid?.(),
     });
-    // Per `add-combat-morale-and-withdrawal`: a withdrawing unit that
+    session = settle(session);
+    session = searchForMines(
+      session,
+      context.d6RollerForResolvers() ?? missingDiceRoller,
+    );
+    session = burnUnitsInFire(
+      session,
+      context.d6RollerForResolvers() ?? missingDiceRoller,
+      context.grid?.(),
+    );
+    // Artillery of earlier turns comes down before anyone fires.
+    const shelled = resolveIncomingArtillery(
+      session,
+      () => context.diceRollerForResolvers() ?? missingDiceRoller,
+      context.grid?.(),
+    );
+    if (shelled !== session) session = settle(checkAndQueueDamagePSRs(shelled));
+    // A withdrawing unit that
     // moved onto its target edge exits here via `UnitRetreated`.
-    session = checkCoolingAtPhaseEnd(context, session);
+    session = settlePhaseEnd(
+      session,
+      context.diceRollerForResolvers() ?? missingDiceRoller,
+      context.movementByUnit,
+      context.grid?.(),
+    );
     session = runMoraleAndWithdrawalPass(session);
+    session = applyMissionExits(session);
     session = advancePhase(session);
     context.setSession(session);
     return;
@@ -186,27 +229,28 @@ export function advanceInteractiveSessionPhase(
   if (phase === GamePhase.WeaponAttack) {
     // Lock any units that haven't been locked yet
     if (!sequencedTurns) session = lockStragglers(session, lockAttack);
-    session = resolveWeaponPhaseAttacks(
-      session,
-      context.diceRollerForResolvers(),
-      context.weaponRosters,
-      context.grid?.(),
-    );
-    // Squads already attached hit their hosts in this phase.
-    session = resolveSwarmDamage(
-      session,
-      context.d6RollerForResolvers() ?? missingDiceRoller,
-      context.grid?.(),
-    );
-    // Per `wire-piloting-skill-rolls` § 2: after weapon damage has
+    session = resolveWeaponPhaseAttacks(session, {
+      diceRoller: context.diceRollerForResolvers(),
+      d6Roller: context.d6RollerForResolvers() ?? missingDiceRoller,
+      weaponRosters: context.weaponRosters,
+      physicalContexts: context.physicalContextByUnit,
+      grid: context.grid?.(),
+    });
+    session = settle(session);
+    // After weapon damage has
     // accumulated via the reducer, scan every unit and enqueue a
     // `TwentyPlusPhaseDamage` PSR on any that crossed 20 damage.
     // Resolution deliberately waits for the End phase.
     session = checkAndQueueDamagePSRs(session);
-    // Per `add-combat-morale-and-withdrawal`: weapon-phase destruction
+    // Weapon-phase destruction
     // / vital crits feed the morale pass, which may break a side and
     // trip the Forced Withdrawal check.
-    session = checkCoolingAtPhaseEnd(context, session);
+    session = settlePhaseEnd(
+      session,
+      context.diceRollerForResolvers() ?? missingDiceRoller,
+      context.movementByUnit,
+      context.grid?.(),
+    );
     session = runMoraleAndWithdrawalPass(session);
     session = advancePhase(session);
     context.setSession(session);
@@ -214,21 +258,28 @@ export function advanceInteractiveSessionPhase(
   }
 
   if (phase === GamePhase.PhysicalAttack) {
-    // Per `wire-bot-ai-helpers-and-capstone`: resolve any
+    // Resolve any
     // PhysicalAttackDeclared events for the current turn before
     // advancing — without this, declarations made by `runAITurn`
     // would silently expire when the phase rolls over.
-    session = resolveAllPhysicalAttacks(
+    const grid = context.grid?.();
+    const struck = resolveAllPhysicalAttacks(
       session,
       context.physicalContextByUnit(),
       context.diceRollerForResolvers(),
-      context.grid?.(),
+      grid,
     );
-    // Per `wire-piloting-skill-rolls` § 5: physical-attack damage can
+    session = settle(struck);
+    // Physical-attack damage can
     // also breach the 20+ threshold. Queue any new damage PSRs before
     // the phase flips so they resolve in the End phase.
     session = checkAndQueueDamagePSRs(session);
-    session = checkCoolingAtPhaseEnd(context, session);
+    session = settlePhaseEnd(
+      session,
+      context.diceRollerForResolvers() ?? missingDiceRoller,
+      context.movementByUnit,
+      context.grid?.(),
+    );
     session = runMoraleAndWithdrawalPass(session);
     session = advancePhase(session);
     context.setSession(session);
@@ -236,14 +287,7 @@ export function advanceInteractiveSessionPhase(
   }
 
   if (phase === GamePhase.Heat) {
-    // Per `wire-heat-generation-and-effects` task 5 (water cooling):
-    // `resolveHeatPhase` accepts an optional `getWaterDepth`
-    // provider. `IHex.terrain` is a plain `string` here (no
-    // structured depth), so we parse the `water:N` convention (used
-    // by future water-tagged hexes) and return 0 for any terrain
-    // that doesn't match. Existing grids use `'clear'` → bonus 0.
-    //
-    // Per `add-sp-combat-determinism` design D7: derive the MaxTech
+    // Derive the MaxTech
     // heat-scale critical-location roller from the same injected
     // stream as every other resolver here. When no roller was
     // injected (roller-less direct constructions), pass `undefined`
@@ -252,16 +296,22 @@ export function advanceInteractiveSessionPhase(
     // drive phases through this same call.
     const heatD6Roller = context.d6RollerForResolvers();
     session = resolveHeatPhase(session, context.diceRollerForResolvers(), {
-      getWaterDepth: (_unitId, position) => context.waterDepthAt(position),
       getEnvironmentHeatEffect: (_unitId, position) =>
         context.environmentHeatEffectAt(position),
+      board: context.grid?.(),
       maxTechCriticalLocationRoller: heatD6Roller
         ? createLocationIndexRollerFromD6(heatD6Roller)
         : undefined,
     });
+    session = settle(session);
+    session = checkSearchlights(
+      session,
+      context.diceRollerForResolvers() ?? missingDiceRoller,
+    );
     session = runMoraleAndWithdrawalPass(session);
     session = advancePhase(session);
     context.setSession(session);
+    session = context.getSession();
     // The coordinator finalizes a capped round as soon as End is entered.
     // Drain the same end-of-round effects before that check can close it.
     if (
@@ -272,7 +322,15 @@ export function advanceInteractiveSessionPhase(
   }
 
   if (session.currentState.phase === GamePhase.End) {
-    // Per `wire-piloting-skill-rolls` § 7: drain the PSR queue for
+    const grid = context.grid?.();
+    const sinceEnd = session.events.length;
+    const blown = resolveDemolition(session, {
+      d6Roller: context.d6RollerForResolvers() ?? missingDiceRoller,
+      grid,
+    });
+    applyChangedSessionTerrain(grid, session, blown);
+    session = blown;
+    // Drain the PSR queue for
     // every unit. Failures invoke `applyFall` (→ `UnitFell` +
     // `PilotHit`) and clear the remaining queue on that unit.
     // A session with no injected roller cannot resolve a roll: it throws
@@ -282,26 +340,54 @@ export function advanceInteractiveSessionPhase(
       context.diceRollerForResolvers() ?? missingDiceRoller,
       context.grid?.(),
     );
+    session = settle(session);
     session = rollSessionControlRolls(
       session,
       context.d6RollerForResolvers() ?? missingDiceRoller,
+      context.grid?.(),
     );
     session = rollSessionPilotWakeUps(
       session,
       context.d6RollerForResolvers() ?? missingDiceRoller,
     );
-    // Per `add-combat-morale-and-withdrawal`: the End-phase morale +
+    session = resolveSuffocation(
+      session,
+      context.d6RollerForResolvers() ?? missingDiceRoller,
+    );
+    session = resolveAirExposure(
+      session,
+      context.d6RollerForResolvers() ?? missingDiceRoller,
+    );
+    // The End-phase morale +
     // forced-withdrawal pass runs before the game-over guard so a
     // forced withdrawal that empties the board is reflected in the
     // victory check this same advance.
-    session = checkCoolingAtPhaseEnd(context, session);
+    session = settlePhaseEnd(
+      session,
+      context.diceRollerForResolvers() ?? missingDiceRoller,
+      context.movementByUnit,
+      context.grid?.(),
+    );
     session = runMoraleAndWithdrawalPass(session);
+    session = runSessionObjectivePass(session);
     // The End-phase advance is gated on `isGameOver`, which inspects
     // the coordinator's live session. The PSR drain above can itself
     // trip the win condition, so the post-drain session MUST be
     // committed before the guard runs — matching the pre-extraction
     // behaviour where `this.session` was reassigned in place.
+    const board = context.grid?.();
+    const d6 = context.d6RollerForResolvers() ?? missingDiceRoller;
+    // A building that was blown up or burned down falls on whoever is in it.
+    const burned = collapseBuildings(
+      endTurnFires(session, d6, board),
+      sinceEnd,
+      d6,
+      board,
+    );
+    applyChangedSessionTerrain(board, session, burned);
+    session = burned;
     context.setSession(session);
+    session = context.getSession();
     if (!context.isGameOver()) {
       session = advancePhase(session);
     }

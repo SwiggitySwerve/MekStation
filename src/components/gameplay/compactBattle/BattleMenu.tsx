@@ -1,5 +1,5 @@
 /**
- * Compact battle menu: help, optional browser fullscreen and a confirmed exit
+ * Compact battle menu: help and a confirmed exit
  * back to Games. Concede, withdraw and closing the menu belong to the shell
  * that hosts it, which also owns the interactive session.
  */
@@ -11,26 +11,27 @@ import { AppIcon } from '@/components/ui/AppIcon';
 
 import type { IBattleFullscreen } from './useBattleFullscreen';
 
+import {
+  BATTLE_MENU_ITEM as ITEM,
+  GAMES_ROUTE,
+  GmToolsLink,
+} from './GmToolsLink';
+
 export interface IBattleMenuProps {
   readonly additionalActions?: React.ReactNode;
   readonly fullscreen: IBattleFullscreen;
   readonly onHelp: () => void;
   readonly open?: boolean;
-  readonly iconOnly?: boolean;
-  readonly showFullscreen?: boolean;
 }
 
-const GAMES_ROUTE = '/gameplay/games';
 const FULLSCREEN_REFUSED =
   'Fullscreen is not available here. The battle still fits this screen.';
 
-const ITEM = `border-tactical-border bg-tactical-surface-raised text-tactical-text hover:bg-tactical-surface-hover min-h-11 w-full cursor-pointer rounded-md border px-3 text-left text-sm font-medium transition-colors ${FOCUS_RING}`;
 const DANGER_ITEM = `border-tactical-danger bg-tactical-danger/15 text-tactical-text-strong hover:bg-tactical-danger/25 min-h-11 w-full cursor-pointer rounded-md border px-3 text-left text-sm font-semibold transition-colors ${FOCUS_RING}`;
 
 export function BattleFullscreenButton({
   fullscreen,
-  iconOnly,
-}: Pick<IBattleMenuProps, 'fullscreen' | 'iconOnly'>): React.ReactElement {
+}: Pick<IBattleMenuProps, 'fullscreen'>): React.ReactElement {
   const [fullscreenMessage, setFullscreenMessage] = useState<string | null>(
     null,
   );
@@ -63,11 +64,6 @@ export function BattleFullscreenButton({
             name={fullscreen.active ? 'fullscreen-exit' : 'fullscreen'}
             size="inline"
           />
-          {!iconOnly && (
-            <span>
-              {fullscreen.active ? 'Exit fullscreen' : 'Enter fullscreen'}
-            </span>
-          )}
         </button>
       )}
       {fullscreenMessage && (
@@ -84,8 +80,6 @@ export function BattleMenu({
   fullscreen,
   onHelp,
   open = true,
-  iconOnly = false,
-  showFullscreen = true,
 }: IBattleMenuProps): React.ReactElement {
   return (
     <div
@@ -100,18 +94,13 @@ export function BattleMenu({
         aria-label="Help"
         title="Help"
       >
-        <AppIcon name="info" className="inline-block size-4" />{' '}
-        {!iconOnly && 'Help'}
+        <AppIcon name="info" className="inline-block size-4" />
       </button>
-      {showFullscreen && open && (
-        <BattleFullscreenButton fullscreen={fullscreen} iconOnly={iconOnly} />
-      )}
       {additionalActions ?? (
-        <LeaveLocalBattle
-          fullscreen={fullscreen}
-          iconOnly={iconOnly}
-          open={open}
-        />
+        <>
+          <GmToolsLink iconOnly />
+          <LeaveLocalBattle fullscreen={fullscreen} open={open} />
+        </>
       )}
     </div>
   );
@@ -119,9 +108,8 @@ export function BattleMenu({
 
 function LeaveLocalBattle({
   fullscreen,
-  iconOnly,
   open,
-}: Pick<IBattleMenuProps, 'fullscreen' | 'iconOnly' | 'open'>) {
+}: Pick<IBattleMenuProps, 'fullscreen' | 'open'>) {
   const router = useRouter();
   const confirmTitleId = useId();
 
@@ -214,8 +202,7 @@ function LeaveLocalBattle({
       className={ITEM}
       onClick={() => setConfirmingExit(true)}
     >
-      <AppIcon name="arrow-left" className="inline-block size-4" />{' '}
-      {!iconOnly && 'Back to Games'}
+      <AppIcon name="arrow-left" className="inline-block size-4" />
     </button>
   );
 }

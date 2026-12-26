@@ -10,6 +10,7 @@ import {
   buildConservativeC3NetworkStateFromUnits,
   evaluateConservativeC3NetworkFormationFromUnits,
 } from '../automaticFormation';
+import { canUnitParticipateInC3 } from '../stateHydration';
 import { C3I_MAX_UNITS, C3_NOVA_MAX_UNITS, type C3UnitRole } from '../types';
 
 function buildUnit(
@@ -65,6 +66,26 @@ describe('evaluateConservativeC3NetworkFormationFromUnits', () => {
     expect(
       result.state?.networks[0].members.map((member) => member.role),
     ).toEqual(['master', 'slave']);
+  });
+
+  it.each([
+    ['on its way out by an order', { isWithdrawing: true }, 2],
+    ['on its way out by itself', { isRetreating: true }, 2],
+    ['off the board', { isRetreating: true, hasRetreated: true }, 1],
+  ])('links a unit %s', (_name, leaving, linked) => {
+    const units = {
+      c3iA: buildUnit('c3iA', GameSide.Player, ['c3i']),
+      c3iB: { ...buildUnit('c3iB', GameSide.Player, ['c3i']), ...leaving },
+    };
+    const { state } = evaluateConservativeC3NetworkFormationFromUnits(units);
+    expect(
+      (state?.networks[0]?.members ?? []).filter(
+        ({ operational }) => operational,
+      ),
+    ).toHaveLength(linked);
+    expect(canUnitParticipateInC3(units.c3iB, 'c3i', undefined)).toBe(
+      linked > 1,
+    );
   });
 
   it('forms a single unambiguous mounted C3i peer network', () => {

@@ -3,12 +3,12 @@
  *
  * GET lists the grants on a campaign this server owns (including revoked
  * ones, which carry `revokedAt`). POST issues a new grant. DELETE
- * revokes one by `grantId`.
+ * revokes one by `grantId`, and removes its holder from the running co-op
+ * session as Remove Player does.
  *
- * TWO independent gates, because they answer different questions and
- * conflating them was finding #21:
+ * TWO independent gates, because they answer different questions:
  *
- * - D2 authority (`not-source`): does THIS SERVER own the campaign as a
+ * - Source authority (`not-source`): does THIS SERVER own the campaign as a
  *   source? A property of the campaign. Every browser this server serves
  *   reads the same answer, co-op guests included, so it authorizes
  *   nobody on its own.
@@ -18,14 +18,13 @@
  *   another participant's access - so it is gated on the same durable
  *   `campaign_session_participant` seat the campaign socket admits on.
  *
- * Before the caller gate existed this route was fully unauthenticated:
- * any client that knew a campaign id could read every grantee's
- * principal id, issue itself a grant, or revoke another player's access.
+ * Without the caller gate, any client that knew a campaign id could read
+ * every grantee's principal id, issue itself a grant, or revoke another
+ * player's access.
  *
  * The refusal reasons map to distinct statuses so a caller can tell "you
  * do not own this" from "there is no such campaign" from "that request
- * was malformed" - collapsing them is the failure mode task 1.5 removed
- * from the neighbouring routes.
+ * was malformed".
  *
  * The issuer's PRIVATE key never reaches this route: the client signs
  * the token with its unlocked vault identity and this endpoint only pins
@@ -65,6 +64,7 @@ function statusForRefusal(reason: CampaignShareRefusalReason): number {
   if (reason === 'not-source') return 403;
   if (reason === 'not-campaign-gm') return 403;
   if (reason === 'solo-workspace') return 403;
+  if (reason === 'player-not-removed') return 409;
   if (reason === 'campaign-unreadable') return 500;
   return 400;
 }
@@ -113,12 +113,11 @@ export default async function handler(
     // Identity first, for every verb including the read: the roster IS
     // the private material here, so an unauthenticated GET is the leak.
     //
-    // Except on a campaign with no participants, where there is nobody
-    // to authorize against and a self-issued token would pass anyway
-    // (finding #33, the #29 boundary - the service comment carries the
-    // reasoning and the named exposure). Demanding a token there would
-    // be a check that refuses only callers who have not bothered to mint
-    // one, which is friction wearing a gate's clothes.
+    // Except on a campaign with no participants, where there is nobody to
+    // authorize against and a self-issued token would pass anyway (the service
+    // comment carries the reasoning and the named exposure). Demanding a token
+    // there would be a check that refuses only callers who have not bothered to
+    // mint one, which is friction wearing a gate's clothes.
     const gated = campaignHasAnyActiveSeat(id);
     const auth = await authenticateRequest(
       req,
@@ -176,7 +175,13 @@ export default async function handler(
           res.status(400).json({ error: 'missing grantId' });
           return;
         }
-        const revoked = revokeShareGrant(db, id, grantId, nowIso, callerId);
+        const revoked = await revokeShareGrant(
+          db,
+          id,
+          grantId,
+          nowIso,
+          callerId,
+        );
         if (revoked.kind !== 'ok') {
           res
             .status(statusForRefusal(revoked.reason))

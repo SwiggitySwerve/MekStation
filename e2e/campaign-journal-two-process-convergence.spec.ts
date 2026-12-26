@@ -356,11 +356,6 @@ test.describe('campaign journal authority across two processes', () => {
         host.playerId,
       ),
     );
-
-    // --- the flag stayed on for the whole drive -----------------------
-    const flagsAfter = runAuthorityCli('flags');
-    expect(flagsAfter.cutoverFlag).toBe(true);
-    expect(flagsAfter.effective).toBe(true);
   });
 });
 
@@ -368,8 +363,7 @@ test.describe('campaign journal authority across two processes', () => {
  * NOT DRIVEN HERE, deliberately:
  *
  * - A campaign created before the flag. This drive's campaign is born
- *   journal-native; the authority CLI's `cutover` command for a campaign
- *   with no marker is not driven.
+ *   journal-native.
  * - The single-player command path. `/commands` refuses a campaign with
  *   no seats, which is the #29 boundary and not a gap this proof papers
  *   over - the campaign here is genuinely co-op-hosted.

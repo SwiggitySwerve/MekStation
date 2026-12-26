@@ -1,6 +1,5 @@
 /**
- * The BattleMech record-sheet preview and printed sheet carry no C-bill figure,
- * and CalculationService exposes no unported calculateCost method.
+ * The BattleMech record-sheet preview and printed sheet carry no C-bill figure.
  *
  * The retired mech cost formula did not match MegaMek (Atlas AS7-D 2.55M vs
  * 9.63M: no equipment cost, flat 1.25 multiplier, simplified engine/gyro terms),
@@ -11,7 +10,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { getCalculationService } from '@/services/construction/CalculationService';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { getRecordSheetService } from '@/services/printing/RecordSheetService';
@@ -56,10 +54,6 @@ describe('BattleMech record-sheet preview: unit C-Bill cost is retired', () => {
   beforeAll(async () => {
     await getEquipmentLookupService().initialize();
     await getEquipmentRegistry().initialize();
-  });
-
-  it('does not expose calculateCost on CalculationService', () => {
-    expect('calculateCost' in getCalculationService()).toBe(false);
   });
 
   it('projects no cost into the preview or its unit config', () => {

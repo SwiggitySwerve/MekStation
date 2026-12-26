@@ -20,14 +20,15 @@ import { Money } from '@/types/campaign/Money';
 
 import { campaignDayStores } from '../../campaign/__tests__/campaignDayStores.test-helpers';
 import { ActionLedger } from '../ActionLedger';
+import { registerGmTimeCascadeInterventionImplementer } from '../GmTimeCascadeInterventionImplementer';
 import {
   applyGmTimeCascadeProjectedEffects,
+  projectTimeCascadeEffectsForRecord,
+} from '../GmTimeCascadeProjection';
+import {
   approveGmCascadePreview,
   createGmCascadePreview,
-  projectInterventionRecordForGm,
   projectInterventionRecordForPlayer,
-  projectTimeCascadeEffectsForRecord,
-  registerGmTimeCascadeInterventionImplementer,
 } from '../index';
 import { InterventionLedger } from '../InterventionLedger';
 
@@ -111,7 +112,6 @@ function makePayload(
       hiddenNotes: 'Secret contract timing branch stays private.',
     },
     visibleToPlayerIds: overrides.visibleToPlayerIds,
-    conflicts: overrides.conflicts,
   };
 }
 
@@ -348,15 +348,6 @@ describe('GM time cascade intervention implementer', () => {
 
   it('records action-ledger projections while redacting GM-private context', () => {
     const actionLedger = new ActionLedger();
-    actionLedger.appendNormalAction({
-      id: 'player-action-1',
-      actorId: 'player-1',
-      domain: 'campaign',
-      action: 'advance-time-request',
-      targetRefs: ['campaign:campaign-1:currentDate'],
-      publicEffect: { summary: 'Player requested campaign time advance.' },
-      createdAt: '2026-06-22T00:04:00.000Z',
-    });
 
     const approved = approveCommand({
       command: makeCommand(
@@ -368,7 +359,6 @@ describe('GM time cascade intervention implementer', () => {
       actionLedger,
     });
     const playerRecord = projectInterventionRecordForPlayer(approved.record);
-    const gmRecord = projectInterventionRecordForGm(approved.record);
     const playerActions = actionLedger.projectForPlayer();
     const gmActions = actionLedger.projectForGm();
 
@@ -377,18 +367,15 @@ describe('GM time cascade intervention implementer', () => {
       days: 1,
       toDate: '3025-02-03T00:00:00.000Z',
     });
-    expect(gmRecord.privateMetadata).toMatchObject({
-      reason: 'Hidden time correction reason.',
-    });
-    expect(playerActions).toHaveLength(2);
-    expect(playerActions[1]).toMatchObject({
+    expect(playerActions).toHaveLength(1);
+    expect(playerActions[0]).toMatchObject({
       recordKind: 'gm-intervention',
       interventionRecordId: approved.record.id,
       publicEffect: {
         summary: 'Campaign date corrected by one day.',
       },
     });
-    expect(gmActions[1]).toMatchObject({
+    expect(gmActions[0]).toMatchObject({
       privateMetadata: {
         hiddenNotes: 'Secret contract timing branch stays private.',
       },

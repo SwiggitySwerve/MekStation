@@ -1,12 +1,10 @@
 import type React from 'react';
 
 import type { IGameOutcome } from '@/lib/battle-session';
-import type {
-  IQuickGameInstance,
-  IQuickGameUnit,
-} from '@/types/quickgame/QuickGameInterfaces';
+import type { IQuickGameInstance } from '@/types/quickgame/QuickGameInterfaces';
 
 import { Card } from '@/components/ui';
+import { quickGameScenario } from '@/lib/quick-game/quickGameScenarios';
 import { GameEventType } from '@/types/gameplay';
 
 interface ResultExplanation {
@@ -81,12 +79,14 @@ export function buildResultExplanation(
     game.victoryReason,
   );
   const turnsPlayed = outcome?.turnsPlayed ?? game.turn;
-  const playerDestroyed =
-    outcome?.playerUnitsDestroyed ?? countDestroyed(game.playerForce.units);
-  const opponentDestroyed =
-    outcome?.opponentUnitsDestroyed ??
-    countDestroyed(game.opponentForce?.units ?? []);
-  const casualtiesLabel = `${playerDestroyed} friendly / ${opponentDestroyed} enemy`;
+  // Only the recorded battle says who was destroyed.
+  const casualtiesLabel = outcome
+    ? `${outcome.playerUnitsDestroyed} friendly / ${outcome.opponentUnitsDestroyed} enemy`
+    : '—';
+  const { label, mission } = quickGameScenario(game.scenarioConfig);
+  const decidedBy = mission
+    ? `The ${label} mission or destroyed forces decide this battle.`
+    : 'Quick Game resolves the objective by destroyed forces, withdrawals, or the turn-limit end state.';
 
   return {
     outcomeLabel,
@@ -95,7 +95,7 @@ export function buildResultExplanation(
     casualtiesLabel,
     summary: `${outcomeLabel} after ${formatTurnCount(
       turnsPlayed,
-    )}. End condition: ${endCondition}. Quick Game resolves the objective by destroyed forces, withdrawals, or the turn-limit end state.`,
+    )}. End condition: ${endCondition}. ${decidedBy}`,
   };
 }
 
@@ -142,8 +142,4 @@ function formatEndCondition(
 
 function formatTurnCount(turnsPlayed: number): string {
   return `${turnsPlayed} ${turnsPlayed === 1 ? 'turn' : 'turns'}`;
-}
-
-function countDestroyed(units: readonly IQuickGameUnit[]): number {
-  return units.filter((unit) => unit.isDestroyed).length;
 }

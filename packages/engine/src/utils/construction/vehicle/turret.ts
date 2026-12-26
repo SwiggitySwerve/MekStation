@@ -21,7 +21,7 @@ import { formatTonnage, tonnageDifference } from '@/utils/physical/tonnage';
 import { ceilComponentTons, isValidWeight } from '@/utils/physical/weightUtils';
 import { isOverWeightCap } from '@/utils/validation/unitWeight';
 
-import { isVehicleArmorEquipment } from './itemSlots';
+import { isNativeMegaMekArmorTypeId } from '../catalogWeight';
 import { roundSupportComponentWeight } from './supportRounding';
 
 /**
@@ -38,9 +38,7 @@ export function getInstalledVehicleTurretType(
   return type === TurretType.DUAL ? TurretType.SINGLE : type;
 }
 
-// =============================================================================
 // Turret Weight Computation
-// =============================================================================
 
 /**
  * Compute turret structure weight from the weight of equipment mounted in it.
@@ -178,7 +176,7 @@ export function isSponsonMechanismPayload(mount: {
     mount.isSponsonMounted &&
     !mount.isAmmunition &&
     !HEAT_SINK_EQUIPMENT_IDS.includes(mount.id) &&
-    !isVehicleArmorEquipment(mount.id)
+    !isNativeMegaMekArmorTypeId(mount.id)
   );
 }
 
@@ -330,9 +328,7 @@ export function computeVehicleTurretMechanismWeight(
   };
 }
 
-// =============================================================================
 // Turret Eligibility
-// =============================================================================
 
 /** S10/S12: explicit per-turret allowance, never a total pod budget.
  * Tank.java:3135-3169; TestTank.java:182-234,842-879 (48fcb2f6).
@@ -377,7 +373,7 @@ export interface TurretEligibilityResult {
 }
 
 /**
- * Validate that a turret configuration is legal for the given motion type and tonnage.
+ * Validate that a turret configuration is legal for the given motion type.
  *
  * Emits VAL-VEHICLE-TURRET errors for:
  * - Non-chin turret (single or dual) on VTOLs
@@ -386,7 +382,6 @@ export interface TurretEligibilityResult {
 export function validateTurretEligibility(
   turretType: TurretType,
   motionType: GroundMotionType,
-  _tonnage: number,
 ): TurretEligibilityResult {
   const errors: Array<{ ruleId: string; message: string }> = [];
   const isVTOL = motionType === GroundMotionType.VTOL;
@@ -436,6 +431,27 @@ export function validateTurretEligibility(
   };
 }
 
+/** The error when the mechanism or the declared turret mass cannot be compared. */
+export function unusableTurretMassErrors(
+  turretType: TurretType,
+  currentTurretWeight: number | null,
+  issues: readonly string[],
+): Array<{ ruleId: string; message: string }> {
+  const usable =
+    !issues.length &&
+    (turretType === TurretType.NONE ||
+      currentTurretWeight === null ||
+      isValidWeight(currentTurretWeight));
+  return usable
+    ? []
+    : [
+        {
+          ruleId: 'VAL-VEHICLE-TURRET',
+          message: `Turret mass is incomplete or invalid${issues.length ? `: ${issues.join('; ')}` : ''}`,
+        },
+      ];
+}
+
 /**
  * Validate the 10% turret weight rule for a turret configuration.
  *
@@ -457,19 +473,12 @@ export function validateTurretWeight(
     equipmentWeight,
   });
   const expected = result.weight;
-  if (
-    result.issues.length ||
-    (turretType !== TurretType.NONE &&
-      currentTurretWeight !== null &&
-      !isValidWeight(currentTurretWeight))
-  ) {
-    return [
-      {
-        ruleId: 'VAL-VEHICLE-TURRET',
-        message: `Turret mass is incomplete or invalid${result.issues.length ? `: ${result.issues.join('; ')}` : ''}`,
-      },
-    ];
-  }
+  const unusable = unusableTurretMassErrors(
+    turretType,
+    currentTurretWeight,
+    result.issues,
+  );
+  if (unusable.length) return unusable;
   if (turretType === TurretType.NONE) return errors;
   // MekStation local policy override: compare mechanism tonnage in integer
   // hundredths rather than an ad-hoc 0.001 t epsilon (packages/engine/src/utils/physical/tonnage.ts).

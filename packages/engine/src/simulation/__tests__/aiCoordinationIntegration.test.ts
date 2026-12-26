@@ -75,14 +75,12 @@ function unit(
 }
 
 const ELITE: IBotBehavior = {
-  retreatThreshold: 0.3,
   retreatEdge: 'nearest',
   safeHeatThreshold: 13,
   tier: 'Elite',
 };
 
 const VETERAN: IBotBehavior = {
-  retreatThreshold: 0.3,
   retreatEdge: 'nearest',
   safeHeatThreshold: 13,
   tier: 'Veteran',
@@ -301,31 +299,6 @@ describe('Veteran-tier determinism — coordination wiring is inert', () => {
       new SeededRandom(2026),
       VETERAN,
     ).playMovementPhase(mover, grid, capability, allUnits);
-
-    expect(withCtx).toEqual(withoutCtx);
-  });
-
-  it('Veteran attack decisions are identical with and without a lance context', () => {
-    const attacker = unit({
-      unitId: 'a',
-      position: { q: 0, r: 0 },
-      weapons: [weapon({ damage: 5 })],
-    });
-    const t1 = unit({ unitId: 't1', position: { q: 0, r: 3 } });
-    const t2 = unit({ unitId: 't2', position: { q: 0, r: 5 } });
-    const allUnits = [attacker, t1, t2];
-
-    const plan = planTurn([attacker], [t1, t2]);
-    const ctx: IAILanceContext = { plan, lancemates: [attacker] };
-
-    const withCtx = new BotPlayer(
-      new SeededRandom(2026),
-      VETERAN,
-    ).playAttackPhase(attacker, allUnits, ctx);
-    const withoutCtx = new BotPlayer(
-      new SeededRandom(2026),
-      VETERAN,
-    ).playAttackPhase(attacker, allUnits);
 
     expect(withCtx).toEqual(withoutCtx);
   });

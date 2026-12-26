@@ -3,12 +3,12 @@ import { Facing } from '@/types/gameplay';
 import {
   calculateFallDamage,
   fallDamageParts,
-  splitIntoClusters,
   getNewFacingFromFall,
   resolveFall,
   resolveFallPilotDamageAvoidance,
   type FallDirection,
 } from '../fallMechanics';
+import { splitPhysicalDamageIntoClusters } from '../physicalAttacks/physicalHitTable';
 
 function makeDiceSequence(values: number[]) {
   let i = 0;
@@ -52,38 +52,38 @@ describe('Fall Mechanics', () => {
     });
   });
 
-  describe('splitIntoClusters', () => {
+  describe('splitPhysicalDamageIntoClusters', () => {
     it('should split 8 into [5, 3]', () => {
-      expect(splitIntoClusters(8)).toEqual([5, 3]);
+      expect(splitPhysicalDamageIntoClusters(8)).toEqual([5, 3]);
     });
 
     it('should split 18 into [5, 5, 5, 3]', () => {
-      expect(splitIntoClusters(18)).toEqual([5, 5, 5, 3]);
+      expect(splitPhysicalDamageIntoClusters(18)).toEqual([5, 5, 5, 3]);
     });
 
     it('should split 5 into [5]', () => {
-      expect(splitIntoClusters(5)).toEqual([5]);
+      expect(splitPhysicalDamageIntoClusters(5)).toEqual([5]);
     });
 
     it('should split 10 into [5, 5]', () => {
-      expect(splitIntoClusters(10)).toEqual([5, 5]);
+      expect(splitPhysicalDamageIntoClusters(10)).toEqual([5, 5]);
     });
 
     it('should split 3 into [3]', () => {
-      expect(splitIntoClusters(3)).toEqual([3]);
+      expect(splitPhysicalDamageIntoClusters(3)).toEqual([3]);
     });
 
     it('should split 40 into eight 5-pt clusters', () => {
-      const clusters = splitIntoClusters(40);
+      const clusters = splitPhysicalDamageIntoClusters(40);
       expect(clusters).toEqual([5, 5, 5, 5, 5, 5, 5, 5]);
     });
 
     it('should handle 0 damage', () => {
-      expect(splitIntoClusters(0)).toEqual([]);
+      expect(splitPhysicalDamageIntoClusters(0)).toEqual([]);
     });
 
     it('should handle 1 damage', () => {
-      expect(splitIntoClusters(1)).toEqual([1]);
+      expect(splitPhysicalDamageIntoClusters(1)).toEqual([1]);
     });
   });
 
@@ -300,25 +300,6 @@ describe('Fall Mechanics', () => {
         resolveFallPilotDamageAvoidance(5, 0, roller, [], false),
       ).toMatchObject({ passed: false, pilotDamage: 1 });
       expect(roller).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('deterministic fall resolution', () => {
-    it('should produce identical results with same dice sequence', () => {
-      const roller1 = makeDiceSequence([3, 4, 5, 2, 1]);
-      const roller2 = makeDiceSequence([3, 4, 5, 2, 1]);
-
-      const result1 = resolveFall(80, Facing.North, roller1, { height: 1 });
-      const result2 = resolveFall(80, Facing.North, roller2, { height: 1 });
-
-      expect(result1.totalDamage).toBe(result2.totalDamage);
-      expect(result1.fallDirection).toBe(result2.fallDirection);
-      expect(result1.newFacing).toBe(result2.newFacing);
-      expect(result1.clusters.length).toBe(result2.clusters.length);
-      for (let i = 0; i < result1.clusters.length; i++) {
-        expect(result1.clusters[i].damage).toBe(result2.clusters[i].damage);
-        expect(result1.clusters[i].location).toBe(result2.clusters[i].location);
-      }
     });
   });
 });

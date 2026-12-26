@@ -1,8 +1,5 @@
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import {
-  BAArmorType,
-  BAChassisType,
-  BAManipulator,
   BAWeightClass,
   BA_VALIDATION_RULES,
   BA_WEIGHT_CLASS_LIMITS,
@@ -10,11 +7,7 @@ import {
 import { measureBlkSourceMass } from '@/utils/construction/blkSourceMass';
 import { constructionWeightErrors } from '@/utils/validation/nativeConstructionMass';
 
-import {
-  assessTrooperMass,
-  computeTrooperMass,
-  validateTrooperMass,
-} from '../mass';
+import { assessTrooperMass, validateTrooperMass } from '../mass';
 import { deriveBattleArmorSourceMass } from '../sourceMassAdapter';
 
 // Pinned MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587
@@ -84,7 +77,6 @@ describe('Battle Armor mass precision and editor/native agreement', () => {
     const passAtCap = validateTrooperMass(750, BAWeightClass.LIGHT);
     expect(passAtCap.isValid).toBe(true);
     expect(passAtCap.errors).toEqual([]);
-    expect(passAtCap.breakdown.totalMass).toBe(750);
 
     const passSubHalfKg = validateTrooperMass(750.49, BAWeightClass.LIGHT);
     expect(passSubHalfKg.isValid).toBe(true);
@@ -95,21 +87,18 @@ describe('Battle Armor mass precision and editor/native agreement', () => {
 
     const failAt751 = validateTrooperMass(751, BAWeightClass.LIGHT);
     expect(failAt751.isValid).toBe(false);
-    expect(failAt751.breakdown.totalMass).toBe(751);
     expect(failAt751.errors).toEqual([
       `${BA_VALIDATION_RULES.VAL_BA_CLASS}: Light class trooper mass 751 kg exceeds maximum 750 kg`,
     ]);
 
     const failAt754 = validateTrooperMass(754, BAWeightClass.LIGHT);
     expect(failAt754.isValid).toBe(false);
-    expect(failAt754.breakdown.totalMass).toBe(754);
     expect(failAt754.errors).toEqual([
       `${BA_VALIDATION_RULES.VAL_BA_CLASS}: Light class trooper mass 754 kg exceeds maximum 750 kg`,
     ]);
 
     const failAt755 = validateTrooperMass(755, BAWeightClass.LIGHT);
     expect(failAt755.isValid).toBe(false);
-    expect(failAt755.breakdown.totalMass).toBe(755);
     expect(failAt755.errors).toEqual([
       `${BA_VALIDATION_RULES.VAL_BA_CLASS}: Light class trooper mass 755 kg exceeds maximum 750 kg`,
     ]);
@@ -154,74 +143,6 @@ describe('Battle Armor mass precision and editor/native agreement', () => {
     );
     expect(unknownClass.isValid).toBe(false);
     expect(unknownClass.errors[0]).toMatch(/^VAL-BA-CLASS:/);
-  });
-
-  it('preserves exact per-suit kg sums in computeTrooperMass without 10 kg rounding', () => {
-    const breakdown750 = computeTrooperMass({
-      armorPoints: 6, // 300 kg
-      armorType: BAArmorType.STANDARD,
-      chassisType: BAChassisType.BIPED,
-      leftManipulator: BAManipulator.NONE,
-      rightManipulator: BAManipulator.NONE,
-      weapons: [],
-      equipment: [
-        {
-          equipmentId: 'custom-gear',
-          name: 'Custom Gear',
-          location: 'Body' as never,
-          massKg: 450,
-          slotsUsed: 1,
-        },
-      ],
-    });
-    expect(breakdown750.totalMass).toBe(750);
-    expect(
-      validateTrooperMass(breakdown750.totalMass, BAWeightClass.LIGHT).isValid,
-    ).toBe(true);
-
-    const breakdown751 = computeTrooperMass({
-      armorPoints: 6,
-      armorType: BAArmorType.STANDARD,
-      chassisType: BAChassisType.BIPED,
-      leftManipulator: BAManipulator.NONE,
-      rightManipulator: BAManipulator.NONE,
-      weapons: [],
-      equipment: [
-        {
-          equipmentId: 'custom-gear',
-          name: 'Custom Gear',
-          location: 'Body' as never,
-          massKg: 451,
-          slotsUsed: 1,
-        },
-      ],
-    });
-    expect(breakdown751.totalMass).toBe(751);
-    expect(
-      validateTrooperMass(breakdown751.totalMass, BAWeightClass.LIGHT).isValid,
-    ).toBe(false);
-
-    const breakdown754 = computeTrooperMass({
-      armorPoints: 6,
-      armorType: BAArmorType.STANDARD,
-      chassisType: BAChassisType.BIPED,
-      leftManipulator: BAManipulator.NONE,
-      rightManipulator: BAManipulator.NONE,
-      weapons: [],
-      equipment: [
-        {
-          equipmentId: 'custom-gear',
-          name: 'Custom Gear',
-          location: 'Body' as never,
-          massKg: 454,
-          slotsUsed: 1,
-        },
-      ],
-    });
-    expect(breakdown754.totalMass).toBe(754);
-    expect(
-      validateTrooperMass(breakdown754.totalMass, BAWeightClass.LIGHT).isValid,
-    ).toBe(false);
   });
 
   it('matches native sourceMassAdapter + constructionWeightErrors on 750 kg vs 751 kg / 754 kg while preserving exact per-suit and squad sums', () => {

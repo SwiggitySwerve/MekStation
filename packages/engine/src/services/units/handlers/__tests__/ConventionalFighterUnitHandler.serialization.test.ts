@@ -6,36 +6,18 @@
  */
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
-import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
 
-import { AerospaceLocation } from '@/types/construction/UnitLocation';
-import { RulesLevel } from '@/types/enums/RulesLevel';
-import { TechBase } from '@/types/enums/TechBase';
-import { WeightClass } from '@/types/enums/WeightClass';
-import {
-  ConventionalFighterEngineType,
-  AerospaceCockpitType,
-} from '@/types/unit/AerospaceInterfaces';
-import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import {
-  ConventionalFighterUnitHandler,
-  createConventionalFighterHandler,
-} from '../ConventionalFighterUnitHandler';
+import { ConventionalFighterUnitHandler } from '../ConventionalFighterUnitHandler';
 // ============================================================================
-import {
-  createMockBlkDocument,
-  createLightFighterDocument,
-  createMediumFighterDocument,
-  createHeavyFighterDocument,
-} from './ConventionalFighterUnitHandler.test-helpers';
+import { createMockBlkDocument } from './ConventionalFighterUnitHandler.test-helpers';
 
 describe('ConventionalFighterUnitHandler', () => {
   let handler: ConventionalFighterUnitHandler;
 
   beforeEach(() => {
-    handler = createConventionalFighterHandler();
+    handler = new ConventionalFighterUnitHandler();
   });
 
   describe('serialization', () => {
@@ -125,61 +107,15 @@ describe('ConventionalFighterUnitHandler', () => {
         expect(serializeResult.data?.serialized?.rulesLevel).toBeDefined();
       });
     });
-
-    describe('deserialize', () => {
-      it('should return failure result (not implemented)', () => {
-        const serialized: ISerializedUnit = {
-          id: 'test-id',
-          chassis: 'Test',
-          model: 'T-1',
-          unitType: String(UnitType.CONVENTIONAL_FIGHTER),
-          configuration: 'Conventional Fighter (ICE)',
-          techBase: 'Inner Sphere',
-          rulesLevel: 'Standard',
-          era: 'Succession Wars',
-          year: 3025,
-          tonnage: 50,
-          engine: { type: 'ICE', rating: 200 },
-          gyro: { type: 'Standard' },
-          cockpit: 'Standard',
-          structure: { type: 'Standard' },
-          armor: {
-            type: 'Standard',
-            allocation: { nose: 16, leftWing: 12, rightWing: 12, aft: 8 },
-          },
-          heatSinks: { type: 'Single', count: 0 },
-          movement: { walk: 6, jump: 0 },
-          equipment: [],
-          criticalSlots: {},
-        };
-
-        const result = handler.deserialize(serialized);
-        expect(result.success).toBe(false);
-        expect(
-          result.error!.errors.some((e) => e.includes('not yet implemented')),
-        ).toBe(true);
-      });
-    });
   });
 
   // ============================================================================
-  // Factory Function Tests
+  // Instance Tests
   // ============================================================================
 
-  describe('createConventionalFighterHandler', () => {
-    it('should create a new handler instance', () => {
-      const newHandler = createConventionalFighterHandler();
-      expect(newHandler).toBeInstanceOf(ConventionalFighterUnitHandler);
-    });
-
-    it('should create independent instances', () => {
-      const handler1 = createConventionalFighterHandler();
-      const handler2 = createConventionalFighterHandler();
-      expect(handler1).not.toBe(handler2);
-    });
-
+  describe('new ConventionalFighterUnitHandler', () => {
     it('should have correct properties on created instance', () => {
-      const newHandler = createConventionalFighterHandler();
+      const newHandler = new ConventionalFighterUnitHandler();
       expect(newHandler.unitType).toBe(UnitType.CONVENTIONAL_FIGHTER);
       expect(newHandler.displayName).toBe('Conventional Fighter');
     });
@@ -231,20 +167,6 @@ describe('ConventionalFighterUnitHandler', () => {
       const result = handler.parse(doc);
       expect(result.success).toBe(true);
       expect(result.data?.unit?.equipment).toHaveLength(0);
-    });
-
-    it('should parse all fighter weight classes correctly', () => {
-      const lightResult = handler.parse(createLightFighterDocument());
-      const mediumResult = handler.parse(createMediumFighterDocument());
-      const heavyResult = handler.parse(createHeavyFighterDocument());
-
-      expect(lightResult.success).toBe(true);
-      expect(mediumResult.success).toBe(true);
-      expect(heavyResult.success).toBe(true);
-
-      expect(lightResult.data?.unit?.weightClass).toBe(WeightClass.LIGHT);
-      expect(mediumResult.data?.unit?.weightClass).toBe(WeightClass.MEDIUM);
-      expect(heavyResult.data?.unit?.weightClass).toBe(WeightClass.HEAVY);
     });
   });
 });

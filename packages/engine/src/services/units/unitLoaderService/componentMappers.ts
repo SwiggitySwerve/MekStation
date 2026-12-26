@@ -25,10 +25,6 @@ import { EngineType } from '@/types/construction/EngineType';
 import { GyroType, getNativeGyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import {
-  type InternalStructureType,
-  mapSerializedStructureType,
-} from '@/types/construction/InternalStructureType';
-import {
   TechBaseMode,
   type IUnitTechBaseIdentity,
   resolveUnitChassisTechBase,
@@ -127,16 +123,6 @@ export function mapGyroType(typeStr: string): GyroType {
   }
 
   return GyroType.STANDARD;
-}
-
-/**
- * Map structure type string to InternalStructureType enum
- */
-export function mapStructureType(
-  typeStr: string,
-  techBase: TechBase,
-): InternalStructureType {
-  return mapSerializedStructureType(typeStr, techBase);
 }
 
 /**
@@ -248,11 +234,7 @@ export function mapTechBase(techBaseStr: string): TechBase {
   if (normalized === 'CLAN') {
     return TechBase.CLAN;
   }
-  if (normalized === 'MIXED') {
-    return TechBase.INNER_SPHERE; // Mixed defaults to IS base
-  }
-
-  return TechBase.INNER_SPHERE;
+  return TechBase.INNER_SPHERE; // Mixed defaults to IS base
 }
 
 /**
@@ -509,17 +491,6 @@ export function mapMechLocation(locationStr: string): MechLocation | undefined {
   return locationMap[normalized];
 }
 
-/**
- * Set armor value for a specific location in IArmorAllocation
- */
-function setArmorValue(
-  result: IArmorAllocation,
-  location: MechLocation,
-  value: number,
-): void {
-  result[location] = value;
-}
-
 function isSplitArmorValue(value: unknown): value is {
   front: number;
   rear: number;
@@ -556,7 +527,7 @@ function applyArmorAllocationEntry(
   }
 
   if (typeof value === 'number') {
-    setArmorValue(result, location, value);
+    result[location] = value;
     return;
   }
 
@@ -564,7 +535,7 @@ function applyArmorAllocationEntry(
     return;
   }
 
-  setArmorValue(result, location, value.front);
+  result[location] = value.front;
   setRearArmorValue(result, location, value.rear);
 }
 

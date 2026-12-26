@@ -21,7 +21,6 @@
  * @module stores/campaign/campaignBayActions
  */
 
-import type { IInventoryProjectionSources } from '@/lib/campaign/inventory/projectCampaignInventory';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
@@ -31,75 +30,60 @@ import { projectCampaignInventory } from '@/lib/campaign/inventory/projectCampai
 import { partIdFor } from '@/lib/campaign/partIdentity';
 import { addInventoryItem } from '@/lib/campaign/partsInventory';
 import {
+  inWorkOrder,
+  isActiveRepairTicket,
+} from '@/lib/campaign/repair/repairTicketLifecycle';
+import {
   isSalvageUnitEnrolled,
   salvageAcceptanceStatus,
   salvageBayEntries,
   salvageLotId,
   type ISalvageBayEntry,
 } from '@/lib/campaign/salvage/salvageAcceptance';
+import { declineIsFinal } from '@/lib/campaign/salvage/salvageRepayment';
 
 import type { MaybePromise } from './useCampaignStore.types';
 
+import { applyCampaignMutation } from './campaignCommandActions';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
 import {
   enrollSalvageUnit,
   type ISalvageEnrollmentResult,
 } from './salvageUnitEnrollment';
-import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
-import { useCampaignRosterStore } from './useCampaignRosterStore';
 // Importing the campaign-store module registers the store accessor as a
 // side effect (`registerCampaignStoreAccessor` runs at module load), so
 // `getCampaignStoreForRoster()` resolves without this module calling the
 // `useCampaignStore` accessor (which the React-hooks lint rule forbids
 // outside a component).
 import './useCampaignStore';
+import { useCampaignRosterStore } from './useCampaignRosterStore';
 
 // =============================================================================
 // Campaign Mutation Surface
 // =============================================================================
 
-/** Campaign narrowed to the repair-queue / salvage write surface. */
-type ICampaignWithBays = ICampaign & IInventoryProjectionSources;
-
 /**
- * Apply a campaign mutation through the live campaign store and mark the
- * campaign dirty so the persistence store's debounced auto-save fires
- * (design D6). Shared by every bay action.
+ * Apply a bay mutation and re-project the inventory with it. The projection
+ * is normally recomputed by the day step's `inventoryProjectionProcessor`;
+ * without this the bays and the running salvage total would show the change
+ * only after the next day (design D5).
  *
  * @param mutate - pure transform producing the next campaign extension fields
  */
-function applyCampaignMutation(
-  mutate: (campaign: ICampaignWithBays) => Partial<ICampaign>,
+function applyBayMutation(
+  mutate: (campaign: ICampaign) => Partial<ICampaign>,
 ): void {
-  const store = getCampaignStoreForRoster();
-  if (!store) return;
-  const campaign = store.getState().campaign as ICampaignWithBays | null;
-  if (!campaign) return;
-
-  const updates = mutate(campaign);
-  // Merge the mutation onto the campaign so the inventory re-projection
-  // below sees the new `repairQueue` / `salvageAllocations` state.
-  const mutated = { ...campaign, ...updates } as ICampaignWithBays;
-
-  // The frozen `ICampaignInventory` is a derived projection — it is
-  // normally recomputed by the day-advancement `inventoryProjectionProcessor`.
-  // A bay mutation between days must re-project so the bay surfaces and the
-  // running salvage-value total reflect the change immediately rather than
-  // waiting for the next day (design D5 — the total is a pure projection).
-  const rosterPilots = useCampaignRosterStore.getState().pilots;
-  const inventory = projectCampaignInventory(
-    mutated,
-    rosterPilots,
-    new Date().toISOString(),
-  );
-
-  store.getState().updateCampaign({
-    ...updates,
-    campaignInventory: inventory,
-  } as Partial<ICampaign>);
-  // Route through the persistence store so the debounced auto-save picks
-  // up the change (design D6). No direct server write.
-  useCampaignPersistenceStore.getState().markDirty();
+  applyCampaignMutation((campaign) => {
+    const updates = mutate(campaign);
+    return {
+      ...updates,
+      campaignInventory: projectCampaignInventory(
+        { ...campaign, ...updates },
+        useCampaignRosterStore.getState().pilots,
+        new Date().toISOString(),
+      ),
+    } as Partial<ICampaign>;
+  });
 }
 
 // =============================================================================
@@ -117,11 +101,10 @@ export interface IReorderResult {
 /**
  * Reorder the repair queue by writing fresh `priority` ordinals.
  *
- * The caller supplies the desired ticket-id order (the post-drag order
- * of one unit's group, or the whole queue). Each id in `orderedTicketIds`
- * receives an ascending ordinal (0, 1, 2, …) on its `IRepairTicket`;
- * tickets not named keep their existing `priority`. Ticket content is
- * untouched — only work order changes (design D3).
+ * The caller supplies the desired ticket-id order of one unit's group. The
+ * named tickets share out, in that order, the places they already hold in the
+ * work order, so the other units' tickets keep theirs. Every open ticket gets
+ * its place as `priority`; ticket content is untouched.
  *
  * Marks the campaign dirty so the persistence store auto-saves
  * (design D6 — the reorder mutates the live `ICampaign`).
@@ -133,20 +116,23 @@ export function reorderRepairTicketPriority(
 ): IReorderResult {
   let applied = false;
 
-  applyCampaignMutation((campaign) => {
+  applyBayMutation((campaign) => {
     const queue = campaign.repairQueue ?? [];
-    // Map ticket id → its new ordinal. Tickets absent from the request
-    // keep whatever priority they already carried.
-    const ordinalById = new Map<string, number>();
-    orderedTicketIds.forEach((ticketId, index) => {
-      ordinalById.set(ticketId, index);
-    });
+    const order = inWorkOrder(queue.filter(isActiveRepairTicket)).map(
+      ({ ticketId }) => ticketId,
+    );
+    const moved = orderedTicketIds.filter((id) => order.includes(id));
+    if (moved.length === 0) return {};
+    applied = true;
+    const named = new Set(moved);
+    let next = 0;
+    const placeOf = new Map(
+      order.map((id, place) => [named.has(id) ? moved[next++] : id, place]),
+    );
 
     const nextQueue: IRepairTicket[] = queue.map((ticket) => {
-      const ordinal = ordinalById.get(ticket.ticketId);
-      if (ordinal === undefined) return ticket;
-      applied = true;
-      return { ...ticket, priority: ordinal };
+      const priority = placeOf.get(ticket.ticketId);
+      return priority === undefined ? ticket : { ...ticket, priority };
     });
 
     return { repairQueue: nextQueue } as Partial<ICampaign>;
@@ -165,11 +151,6 @@ export function reorderRepairTicketPriority(
  * two terminal decisions.)
  */
 export type SalvageDecision = 'accepted' | 'declined';
-
-/**
- * Result of a salvage accept/decline request.
- */
-export type ISalvageDecisionResult = ISalvageEnrollmentResult;
 
 /**
  * Map the bay UI's `accepted | declined` decision onto the engine's
@@ -195,13 +176,16 @@ function salvageInventoryItem(entry: ISalvageBayEntry): IPartsInventoryItem {
     source: 'salvage',
     acquiredAt: new Date().toISOString(),
     unitId: candidate.unitId,
+    ...(candidate.unitTonnage !== undefined && {
+      unitTonnage: candidate.unitTonnage,
+    }),
     location: candidate.location,
   };
 }
 
 const pendingSalvageDecisions = new Map<
   string,
-  Promise<ISalvageDecisionResult>
+  Promise<ISalvageEnrollmentResult>
 >();
 
 /**
@@ -220,7 +204,7 @@ const pendingSalvageDecisions = new Map<
 export function setSalvageItemStatus(
   partId: string,
   decision: SalvageDecision,
-): MaybePromise<ISalvageDecisionResult> {
+): MaybePromise<ISalvageEnrollmentResult> {
   const campaign = getCampaignStoreForRoster()?.getState().campaign;
   if (!campaign) return { applied: false, reason: 'No campaign is loaded.' };
   if (campaign.coopSession?.mode === 'guest')
@@ -244,6 +228,15 @@ export function setSalvageItemStatus(
     salvageAcceptanceStatus(campaign, entry) === 'accepted'
   )
     return { applied: false, reason: 'This part is already in stores.' };
+  if (
+    decision === 'accepted' &&
+    candidate.status === 'declined' &&
+    declineIsFinal(campaign, campaign.salvageAllocations![allocationId])
+  )
+    return {
+      applied: false,
+      reason: 'The contract has ended, so declined salvage stays declined.',
+    };
   const nextStatus = decisionToCandidateStatus(decision, candidate.source);
   const key = `${campaign.id}\0${partId}`;
   const pending = pendingSalvageDecisions.get(key);
@@ -262,7 +255,7 @@ export function setSalvageItemStatus(
   }
   if (pending) return pending;
 
-  const mutate = (campaign: ICampaignWithBays): Partial<ICampaign> => {
+  const mutate = (campaign: ICampaign): Partial<ICampaign> => {
     const allocation = campaign.salvageAllocations![allocationId];
     return {
       salvageAllocations: {
@@ -288,20 +281,15 @@ export function setSalvageItemStatus(
   };
 
   if (decision === 'accepted' && candidate.source === 'unit') {
-    const updates = mutate(campaign);
-    const campaignInventory = projectCampaignInventory(
-      { ...campaign, ...updates },
-      useCampaignRosterStore.getState().pilots,
-      new Date().toISOString(),
-    );
-    const result = enrollSalvageUnit(campaign, candidate, {
-      ...updates,
-      campaignInventory,
-    } as Partial<ICampaign>).finally(() => pendingSalvageDecisions.delete(key));
+    const result = enrollSalvageUnit(
+      campaign,
+      candidate,
+      mutate(campaign),
+    ).finally(() => pendingSalvageDecisions.delete(key));
     pendingSalvageDecisions.set(key, result);
     return result;
   }
-  applyCampaignMutation(mutate);
+  applyBayMutation(mutate);
 
   return { applied: true };
 }

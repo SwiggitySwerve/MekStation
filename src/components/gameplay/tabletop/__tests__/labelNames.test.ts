@@ -29,6 +29,18 @@ describe('deriveLabelNames', () => {
     side,
   });
 
+  it('marks the unit the computer plays, in the short name too', () => {
+    const names = deriveLabelNames([
+      wasp('a'),
+      { ...wasp('b'), playedBy: 'computer' as const },
+    ]);
+    expect(names.get('a')?.full).toBe('Wasp 1');
+    expect(names.get('b')).toMatchObject({
+      full: 'Wasp 2 (AI)',
+      short: 'Wasp 2 (AI)',
+    });
+  });
+
   it('numbers same-design units per side by unit id, not array order', () => {
     const forward = deriveLabelNames([wasp('b'), wasp('a')]);
     const reversed = deriveLabelNames([wasp('a'), wasp('b')]);

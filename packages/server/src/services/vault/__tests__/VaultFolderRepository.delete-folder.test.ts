@@ -243,100 +243,6 @@ describe('VaultFolderRepository', () => {
     });
   });
 
-  describe('isItemInFolder', () => {
-    it('should return true when item is in folder', async () => {
-      const folder = await repository.createFolder('Units');
-      await repository.addItemToFolder(folder.id, 'unit-123', 'unit');
-
-      const result = await repository.isItemInFolder(
-        folder.id,
-        'unit-123',
-        'unit',
-      );
-
-      expect(result).toBe(true);
-    });
-
-    it('should return false when item is not in folder', async () => {
-      const folder = await repository.createFolder('Units');
-
-      const result = await repository.isItemInFolder(
-        folder.id,
-        'unit-123',
-        'unit',
-      );
-
-      expect(result).toBe(false);
-    });
-
-    it('should return false for wrong item type', async () => {
-      const folder = await repository.createFolder('Mixed');
-      await repository.addItemToFolder(folder.id, 'id-123', 'unit');
-
-      const result = await repository.isItemInFolder(
-        folder.id,
-        'id-123',
-        'pilot',
-      );
-
-      expect(result).toBe(false);
-    });
-  });
-
-  describe('moveItem', () => {
-    it('should move item between folders', async () => {
-      const folder1 = await repository.createFolder('From');
-      const folder2 = await repository.createFolder('To');
-      await repository.addItemToFolder(folder1.id, 'unit-123', 'unit');
-
-      const result = await repository.moveItem(
-        'unit-123',
-        'unit',
-        folder1.id,
-        folder2.id,
-      );
-
-      expect(result).toBe(true);
-
-      const items1 = await repository.getFolderItems(folder1.id);
-      const items2 = await repository.getFolderItems(folder2.id);
-
-      expect(items1).toHaveLength(0);
-      expect(items2).toHaveLength(1);
-      expect(items2[0].itemId).toBe('unit-123');
-    });
-
-    it('should return false when item not in source folder', async () => {
-      const folder1 = await repository.createFolder('From');
-      const folder2 = await repository.createFolder('To');
-
-      const result = await repository.moveItem(
-        'unit-123',
-        'unit',
-        folder1.id,
-        folder2.id,
-      );
-
-      expect(result).toBe(false);
-    });
-
-    it('should update assigned_at timestamp', async () => {
-      const folder1 = await repository.createFolder('From');
-      const folder2 = await repository.createFolder('To');
-      await repository.addItemToFolder(folder1.id, 'unit-123', 'unit');
-
-      const itemsBefore = await repository.getFolderItems(folder1.id);
-      const originalAssignedAt = itemsBefore[0].assignedAt;
-
-      await new Promise((resolve) => setTimeout(resolve, 10));
-
-      await repository.moveItem('unit-123', 'unit', folder1.id, folder2.id);
-
-      const itemsAfter = await repository.getFolderItems(folder2.id);
-      expect(itemsAfter[0].assignedAt).not.toBe(originalAssignedAt);
-    });
-  });
-
   describe('removeItemFromAllFolders', () => {
     it('should remove item from all folders', async () => {
       const folder1 = await repository.createFolder('Folder 1');
@@ -397,16 +303,6 @@ describe('VaultFolderRepository', () => {
     });
 
     it('should return new instance after reset', () => {
-      const instance1 = getVaultFolderRepository();
-      resetVaultFolderRepository();
-      const instance2 = getVaultFolderRepository();
-
-      expect(instance1).not.toBe(instance2);
-    });
-  });
-
-  describe('resetVaultFolderRepository', () => {
-    it('should clear the singleton', () => {
       const instance1 = getVaultFolderRepository();
       resetVaultFolderRepository();
       const instance2 = getVaultFolderRepository();

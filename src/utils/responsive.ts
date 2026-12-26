@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 
-import { BREAKPOINTS as LAYOUT_BREAKPOINTS, TOUCH } from '@/constants/layout';
+import { BREAKPOINTS as LAYOUT_BREAKPOINTS } from '@/constants/layout';
 
 /**
  * Tailwind-keyed breakpoints derived from the canonical layout constants.
@@ -36,9 +36,3 @@ export function useMediaQuery(query: string): boolean {
 
   return matches;
 }
-
-/**
- * WCAG 2.5.5 minimum touch target size in px.
- * @see packages/engine/src/constants/layout.ts
- */
-export const MIN_TOUCH_TARGET = TOUCH.MIN_TARGET_SIZE;

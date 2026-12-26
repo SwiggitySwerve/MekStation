@@ -45,10 +45,14 @@ describe('abbreviateEquipmentName', () => {
     );
   });
 
-  it('should abbreviate pulse laser types', () => {
-    expect(abbreviateEquipmentName('Large Pulse Laser')).toBe('LPL Laser');
-    expect(abbreviateEquipmentName('Medium Pulse Laser')).toBe('MPL Laser');
-    expect(abbreviateEquipmentName('Small Pulse Laser')).toBe('SPL Laser');
+  it.each([
+    'Large Pulse Laser',
+    'Medium Pulse Laser',
+    'Small Pulse Laser',
+    'LB 2-X AC',
+    'LB 10-X AC',
+  ])('keeps %s, which fits a slot and tells the sizes apart', (name) => {
+    expect(abbreviateEquipmentName(name)).toBe(name);
   });
 
   it('should abbreviate Ultra AC to UAC', () => {
@@ -64,10 +68,11 @@ describe('abbreviateEquipmentName', () => {
     expect(abbreviateEquipmentName('Heat Sink')).toBe('HS');
   });
 
-  it('should abbreviate jump jets', () => {
-    expect(abbreviateEquipmentName('Jump Jet')).toBe('JJ');
-    // Improved Jump Jet becomes "Improved JJ" because Jump Jet -> JJ runs
-    expect(abbreviateEquipmentName('Improved Jump Jet')).toBe('Improved JJ');
+  it('should keep the names of jump jets, which fit a slot', () => {
+    expect(abbreviateEquipmentName('Jump Jet')).toBe('Jump Jet');
+    expect(abbreviateEquipmentName('Improved Jump Jet')).toBe(
+      'Improved Jump Jet',
+    );
   });
 
   it('should abbreviate electronics', () => {
@@ -89,11 +94,6 @@ describe('abbreviateEquipmentName', () => {
     expect(abbreviateEquipmentName('Extended Range Medium Laser (Clan)')).toBe(
       'ER Medium Laser (C)',
     );
-  });
-
-  it('should return unchanged name if no abbreviations apply', () => {
-    expect(abbreviateEquipmentName('Medium Laser')).toBe('Medium Laser');
-    expect(abbreviateEquipmentName('AC/10')).toBe('AC/10');
   });
 
   it('should be case insensitive for (Clan) abbreviation', () => {

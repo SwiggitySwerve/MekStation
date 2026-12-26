@@ -8,14 +8,11 @@ import {
   formatCombatAmmoDelta,
 } from '@/utils/gameplay/tacticalMapProjection.combatExplanation';
 
+import { formatDamageValue } from './HexCell.labels';
 import {
   combatProjectionSourceMetadata,
   tacticalProjectionDataAttributes,
 } from './HexMapDisplay.tacticalProjectionAttributes';
-
-function formatDamageValue(value: number): string {
-  return Number.isInteger(value) ? `${value}` : value.toFixed(1);
-}
 
 function formatWeaponImpact(impact: ICombatWeaponImpact): string {
   const ammo =

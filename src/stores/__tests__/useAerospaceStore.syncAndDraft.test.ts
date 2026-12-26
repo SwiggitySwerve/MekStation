@@ -36,16 +36,13 @@ import {
 } from '@/types/unit/AerospaceInterfaces';
 import { BayType } from '@/types/unit/CapitalShipInterfaces';
 import {
-  aerospaceEngineRatingForDesign,
-  aerospaceEngineTypeForEngine,
-  aerospaceSafeThrustForRating,
   createDefaultAerospaceState,
-  engineTypeForAerospaceEngine,
   type AerospaceState,
 } from '@/unit-editor/aerospaceState';
 import { pickPersistedAerospaceState } from '@/unit-editor/unitDraftPersistence';
 import { getEditorDraftFingerprint } from '@/unit-editor/unitSaveStateAdapters';
 import { computeAerospaceEditorMass } from '@/utils/construction/aerospace/editorMass';
+import { engineTypeForAerospaceEngine } from '@/utils/construction/aerospace/engineRating';
 
 function loadCatalogAerospaceState(fileName: string, id?: string) {
   const raw = JSON.parse(
@@ -181,16 +178,6 @@ describe('aerospace engineType / aerospaceEngineType synchronization', () => {
       AerospaceEngineType.FUEL_CELL,
     );
     expect(store.getState().fuelPoints).toBe(300);
-
-    expect(aerospaceEngineTypeForEngine(EngineType.XXL)).toBe(
-      AerospaceEngineType.FUSION,
-    );
-    expect(aerospaceEngineTypeForEngine(EngineType.FISSION)).toBe(
-      AerospaceEngineType.FUSION,
-    );
-    expect(aerospaceEngineTypeForEngine(EngineType.COMPACT)).toBe(
-      AerospaceEngineType.COMPACT_FUSION,
-    );
   });
 });
 
@@ -331,25 +318,6 @@ describe('pinned MegaMek design rating and thrust ownership (48fcb2f64)', () => 
     // 100t ASF at safeThrust 4: rating = (4 - 2) * 100 = 200, SI = max(10, 4) = 10
     expect(afterSwitch.engineRating).toBe(200);
     expect(afterSwitch.structuralIntegrity).toBe(10);
-
-    // Direct owner helpers match boundary values
-    expect(
-      aerospaceEngineRatingForDesign({
-        aerospaceSubType: AerospaceSubType.AEROSPACE_FIGHTER,
-        tonnage: 45,
-        safeThrust: 5,
-        cockpitType: AerospaceCockpitType.PRIMITIVE,
-      }),
-    ).toBe(165);
-    expect(
-      aerospaceSafeThrustForRating({
-        aerospaceSubType: AerospaceSubType.AEROSPACE_FIGHTER,
-        tonnage: 45,
-        engineRating: 165,
-        cockpitType: AerospaceCockpitType.PRIMITIVE,
-        safeThrust: 0,
-      }),
-    ).toBe(5);
   });
 });
 

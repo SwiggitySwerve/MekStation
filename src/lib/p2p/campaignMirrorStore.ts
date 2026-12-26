@@ -7,16 +7,9 @@
  * solely by host-broadcast `ICampaignEvent`s through the single
  * `applyCampaignEvent` reducer.
  *
- * The "guest cannot append" contract: any local code path that tries to
- * mutate campaign state on the guest fails loudly with a structured
- * rejection. A guest "spend" button must instead send an
- * `ICampaignIntent` to the host and wait for the resulting broadcast
- * event — CO1 ships the transport; CO2 wires the button.
- *
- * Mirror identification: the campaign is a
- * mirror when a host peer is recorded, a local guest peer is recorded,
- * and they differ. A solo campaign records no host peer and is never a
- * mirror — its local mutations proceed normally.
+ * The store has no action that spends, hires or edits: a guest button
+ * sends an `ICampaignIntent` to the host and waits for the resulting
+ * broadcast event.
  */
 
 import { create } from 'zustand';
@@ -47,90 +40,6 @@ export interface ICampaignMirrorPeers {
   readonly guestPeerId: string;
 }
 
-/**
- * True when the local peer is the GUEST in a shared campaign — a host
- * peer is recorded, a guest peer is recorded, they differ, and the
- * local peer is the guest. A solo campaign (no peers recorded) returns
- * false, so this helper is safe to call on any campaign.
- */
-export function isCampaignMirror(
-  peers: ICampaignMirrorPeers | null | undefined,
-  localPeerId: string | null | undefined,
-): boolean {
-  if (!peers || !localPeerId) return false;
-  if (!peers.hostPeerId || !peers.guestPeerId) return false;
-  if (peers.hostPeerId === peers.guestPeerId) return false;
-  if (peers.hostPeerId === localPeerId) return false;
-  return peers.guestPeerId === localPeerId;
-}
-
-// =============================================================================
-// Mirror append guard
-// =============================================================================
-
-/**
- * Reasons a campaign mirror rejects a local append/mutation attempt.
- * Stable strings for tests and the guest UI's `peer-rejected` surface.
- */
-export type CampaignMirrorRejection = 'mirror-readonly' | 'no-campaign';
-
-/**
- * Thrown by `assertCampaignMirrorWritable` when a local code path tries
- * to mutate a guest mirror directly. Carries the structured `reason` so
- * a consumer can `try / catch` and surface a `peer-rejected` toast
- * without leaking unstructured strings. The campaign-tier analogue of
- * `MirrorAppendForbiddenError`.
- */
-export class CampaignMirrorForbiddenError extends Error {
-  readonly reason: CampaignMirrorRejection;
-
-  constructor(reason: CampaignMirrorRejection, message?: string) {
-    super(message ?? `Campaign mirror cannot be mutated locally: ${reason}`);
-    this.name = 'CampaignMirrorForbiddenError';
-    this.reason = reason;
-  }
-}
-
-/**
- * Decision helper: returns `null` when the local peer is allowed to
- * mutate campaign state (solo campaign, or the host), or a structured
- * rejection when the mutation would corrupt a guest mirror. Read-only —
- * it does not throw, so the UI can swap a "Spend" button for "Send to
- * host" rather than crash.
- *
- * The campaign-tier analogue of `describeMirrorAppendRejection`.
- */
-export function describeCampaignMirrorRejection(input: {
-  readonly campaign: ICampaignAuthoritativeState | null;
-  readonly peers: ICampaignMirrorPeers | null | undefined;
-  readonly localPeerId: string | null | undefined;
-}): CampaignMirrorRejection | null {
-  if (!input.campaign) return 'no-campaign';
-  if (!isCampaignMirror(input.peers, input.localPeerId)) return null;
-  return 'mirror-readonly';
-}
-
-/**
- * Hard guard for any local campaign-mutation path on a co-op campaign.
- * Call this at the top of a local commit path; it throws
- * `CampaignMirrorForbiddenError` when the campaign is a guest mirror so
- * the mutation fails loudly (spec scenario "Guest-side local mutation
- * is rejected"). A solo campaign passes the guard silently (spec
- * scenario "Solo campaign is not a mirror").
- *
- * The campaign-tier analogue of `assertMirrorAppendForbidden`.
- */
-export function assertCampaignMirrorWritable(input: {
-  readonly campaign: ICampaignAuthoritativeState | null;
-  readonly peers: ICampaignMirrorPeers | null | undefined;
-  readonly localPeerId: string | null | undefined;
-}): void {
-  const reason = describeCampaignMirrorRejection(input);
-  if (reason !== null) {
-    throw new CampaignMirrorForbiddenError(reason);
-  }
-}
-
 // =============================================================================
 // Mirror store
 // =============================================================================
@@ -148,12 +57,6 @@ interface CampaignMirrorState {
   localPeerId: string | null;
   /** Highest event sequence applied — drives resync from the last seq. */
   lastSequence: number;
-  /**
-   * True when the host has disconnected: the mirror is frozen (it is
-   * already read-only) and the guest UI shows a paused banner (design
-   * D6 / spec scenario "Host disconnect pauses the session").
-   */
-  paused: boolean;
 }
 
 interface CampaignMirrorActions {
@@ -186,14 +89,6 @@ interface CampaignMirrorActions {
    * that arrived interleaved with live events still converges.
    */
   applyEvent: (event: ICampaignEvent) => ICampaignAuthoritativeFold | null;
-  /**
-   * Apply an ordered batch of events (a replay stream or a resync
-   * tail). Each event funnels through `applyEvent`, so the same
-   * ordering and de-duplication guarantees hold.
-   */
-  applyEvents: (events: readonly ICampaignEvent[]) => void;
-  /** Mark the session paused — the host disconnected (design D6). */
-  pause: () => void;
   /** Reset the mirror (leaving a campaign / test teardown). */
   reset: () => void;
 }
@@ -205,7 +100,6 @@ const INITIAL_STATE: CampaignMirrorState = {
   peers: null,
   localPeerId: null,
   lastSequence: -1,
-  paused: false,
 };
 
 /**
@@ -225,7 +119,6 @@ export const useCampaignMirrorStore = create<CampaignMirrorStore>()((set) => ({
       localPeerId,
       campaign: null,
       lastSequence: -1,
-      paused: false,
     });
   },
 
@@ -249,7 +142,6 @@ export const useCampaignMirrorStore = create<CampaignMirrorStore>()((set) => ({
       return {
         campaign: next.state,
         lastSequence: next.lastSequence,
-        paused: false,
       };
     });
     return accepted;
@@ -277,21 +169,6 @@ export const useCampaignMirrorStore = create<CampaignMirrorStore>()((set) => ({
       };
     });
     return accepted;
-  },
-
-  applyEvents: (events: readonly ICampaignEvent[]): void => {
-    // Apply in ascending sequence order so an interleaved replay burst
-    // still converges. `applyEvent` de-dupes per-event.
-    const ordered = [...events].sort(
-      (left, right) => left.sequence - right.sequence,
-    );
-    for (const event of ordered) {
-      useCampaignMirrorStore.getState().applyEvent(event);
-    }
-  },
-
-  pause: (): void => {
-    set({ paused: true });
   },
 
   reset: (): void => {

@@ -1,13 +1,13 @@
 /**
- * Replay manifest types — discriminated union covering every replay source
- * the engine produces. Per add-replay-library (replay-library spec —
- * IReplayManifestEntry Discriminated Union): one entry shape per
- * `ReplaySource` so the central `simulation-reports/replay-index.json`
- * can be filtered, narrowed, and rendered with source-specific metadata.
+ * Replay manifest types — discriminated union covering every replay source the
+ * engine produces. Replay-library spec "IReplayManifestEntry Discriminated
+ * Union": one entry shape per `ReplaySource` so the central
+ * `simulation-reports/replay-index.json` can be filtered, narrowed, and
+ * rendered with source-specific metadata.
  *
- * Council #4 ruled an enum-discriminated union (Option C hybrid) over a
- * flat shape with optional fields because TypeScript can enforce that
- * "swarm entries always have configName" while a flat shape cannot.
+ * This is an enum-discriminated union rather than a flat shape with optional
+ * fields because TypeScript can enforce that "swarm entries always have
+ * configName" while a flat shape cannot.
  */
 
 import type { ScenarioTemplateType } from '@/types/encounter/EncounterInterfaces';
@@ -76,13 +76,18 @@ export interface IQuickReplayManifestEntry extends IReplayManifestEntryBase {
 }
 
 /**
- * PvP match record. Reserved for future use — `InMemoryMatchStore` is
- * dev-only today and has no durable persistence. Manifest shape pre-defined
- * so the future PvP write path plugs in without spec churn.
+ * A hosted match between players, saved by the server when it ends. Stored
+ * under `simulation-reports/pvp/`. The library has no viewer, so the entry
+ * names both sides and never says who won from one side's view.
  */
 export interface IPvPReplayManifestEntry extends IReplayManifestEntryBase {
   readonly replaySource: ReplaySource.PvP;
+  /** Everyone who faced them, side by side; empty when unknown. */
   readonly opponentName: string;
+  /** The players of the `player` side; absent when unknown. */
+  readonly playerName?: string;
+  /** In a free-for-all, who won; `winner` only knows the first two sides. */
+  readonly winnerName?: string;
   readonly matchId: string;
 }
 
@@ -100,11 +105,9 @@ export interface ICampaignReplayManifestEntry extends IReplayManifestEntryBase {
 
 /**
  * Encounter session record. Stored under `simulation-reports/encounter/`.
- * Persisted by the encounter session terminal-state hook on completion
- * (added by `link-encounters-to-replays` PR 2). The summary fields are
- * baked at write-time so a force renamed/deleted post-write does not
- * change the historical row — see proposal §"Why summary strings, not
- * force IDs" for the immutability rationale.
+ * Persisted by the encounter session terminal-state hook on completion.
+ * The summary fields are strings, not force IDs, baked at write-time so
+ * a force renamed/deleted post-write does not change the historical row.
  */
 export interface IEncounterReplayManifestEntry extends IReplayManifestEntryBase {
   readonly replaySource: ReplaySource.Encounter;

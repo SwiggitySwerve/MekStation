@@ -5,7 +5,7 @@ import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
 import { AerospaceStatusBar } from '@/components/customizer/aerospace/AerospaceStatusBar';
 import { createAerospaceHandler } from '@/services/units/handlers/AerospaceUnitHandler';
-import { createConventionalFighterHandler } from '@/services/units/handlers/ConventionalFighterUnitHandler';
+import { ConventionalFighterUnitHandler } from '@/services/units/handlers/ConventionalFighterUnitHandler';
 import { createDropShipHandler } from '@/services/units/handlers/DropShipUnitHandler';
 import { FixedWingSupportUnitHandler } from '@/services/units/handlers/FixedWingSupportUnitHandler';
 import { createJumpShipHandler } from '@/services/units/handlers/JumpShipUnitHandler';
@@ -42,6 +42,7 @@ function makeBlk(overrides: Partial<IBlkDocument>): IBlkDocument {
     tonnage: 50,
     safeThrust: 5,
     fuel: 400,
+    crew: 3,
     structuralIntegrity: 5,
     heatsinks: 10,
     sinkType: 0,
@@ -260,7 +261,7 @@ describe('aerospace weight class parity (pinned MegaMek 48fcb2f64 EntityWeightCl
       aeroHandler.parse(makeBlk({ tonnage: 100 })).data?.unit.weightClass,
     ).toBe(WeightClass.HEAVY);
 
-    const cfHandler = createConventionalFighterHandler();
+    const cfHandler = new ConventionalFighterUnitHandler();
     expect(
       cfHandler.parse(
         makeBlk({

@@ -5,10 +5,12 @@ import type { IHexCoordinate, IUnitToken } from '@/types/gameplay';
 import { isTokenVisibleToViewer } from '@/components/gameplay/fogVisibility';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { TokenUnitType, VehicleMotionType } from '@/types/gameplay';
+import { plural } from '@/utils/formatting/plural';
 
 import {
   battleArmorPassengerHostId,
   battleArmorPassengerSlot,
+  formatTokenHex,
 } from './BattleArmorPassengerBadges';
 import { tokenCombatProjectionData } from './UnitTokenForType.state';
 
@@ -33,13 +35,6 @@ export function tokenTweenPath(
 export function createAnimationDoneHandler(
   movementAnimationId: string | undefined,
 ): () => void {
-  return () => completeAnimation(movementAnimationId);
-}
-
-export function createAnimationCleanup(
-  movementAnimationId: string | undefined,
-): (() => void) | undefined {
-  if (!movementAnimationId) return undefined;
   return () => completeAnimation(movementAnimationId);
 }
 
@@ -156,6 +151,12 @@ export function formatTokenAriaLabel({
       ? `source position ${formatTokenHex(sourcePosition)}`
       : null,
     visibleToViewer ? `facing ${token.facing}` : null,
+    visibleToViewer && token.secondaryFacing !== undefined
+      ? `torso facing ${token.secondaryFacing}`
+      : null,
+    token.plannedTorso !== undefined
+      ? `torso about to turn to ${token.plannedTorso}`
+      : null,
     ...tokenTypeLabelParts(token),
     token.isActiveUnit && !token.isDestroyed ? 'active unit' : null,
     token.isProne && !token.isDestroyed ? 'prone' : null,
@@ -242,6 +243,9 @@ function tokenTypeLabelParts(token: IUnitToken): readonly string[] {
         token.frontTurretFacing !== undefined
           ? `front turret facing ${token.frontTurretFacing}`
           : null,
+        token.passengersAboard
+          ? `${plural(token.passengersAboard, 'unit')} aboard`
+          : null,
       ].filter((part): part is string => Boolean(part));
     }
     default:
@@ -268,10 +272,6 @@ function formatVehicleMotionTypeLabel(
     default:
       return null;
   }
-}
-
-function formatTokenHex(hex: IHexCoordinate): string {
-  return `${hex.q},${hex.r}`;
 }
 
 function completeAnimation(movementAnimationId: string | undefined): void {

@@ -6,11 +6,11 @@ import {
 } from '@/types/gameplay';
 import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
 
+import { buildDefaultComponentDamageState } from '../componentDamage';
 import { createPSRResolvedEvent } from '../gameEvents';
-import { serializeEvents } from '../gameEvents/serialization';
+import { serializeEvent } from '../gameEvents/serialization';
 import { createGameSession, startGame } from '../gameSession';
 import { attemptStandUp, resolvePendingPSRs } from '../gameSessionPSR';
-import { createDefaultComponentDamage } from '../gameSessionPSRResolution';
 import { createDamagePSR } from '../pilotingSkillRolls';
 
 function damagedSession(prone = true): IGameSession {
@@ -36,7 +36,10 @@ function damagedSession(prone = true): IGameSession {
         mek: {
           ...session.currentState.units.mek,
           prone,
-          componentDamage: { ...createDefaultComponentDamage(), gyroHits: 2 },
+          componentDamage: {
+            ...buildDefaultComponentDamageState(),
+            gyroHits: 2,
+          },
           pendingPSRs: [createDamagePSR('mek')],
         },
       },
@@ -53,18 +56,18 @@ const dice = () => ({
 
 describe('session PSR automatic failure writers', () => {
   it('preserves the existing finite PSR payload bytes, including key order', () => {
-    const event = createPSRResolvedEvent(
-      'game',
-      1,
-      1,
-      GamePhase.End,
-      'mek',
-      5,
-      6,
-      0,
-      true,
-      'Damage',
-    );
+    const event = createPSRResolvedEvent({
+      gameId: 'game',
+      sequence: 1,
+      turn: 1,
+      phase: GamePhase.End,
+      unitId: 'mek',
+      targetNumber: 5,
+      roll: 6,
+      modifiers: 0,
+      passed: true,
+      reason: 'Damage',
+    });
     expect(JSON.stringify(event.payload)).toBe(
       '{"unitId":"mek","targetNumber":5,"roll":6,"modifiers":0,"passed":true,"reason":"Damage"}',
     );
@@ -83,7 +86,7 @@ describe('session PSR automatic failure writers', () => {
       passed: false,
     });
     expect(resolved[0].payload).not.toHaveProperty('targetNumber');
-    expect(() => serializeEvents(next.events)).not.toThrow();
+    expect(() => next.events.map((e) => serializeEvent(e))).not.toThrow();
     expect(
       next.events.some((event) => event.type === GameEventType.UnitFell),
     ).toBe(true);
@@ -102,7 +105,7 @@ describe('session PSR automatic failure writers', () => {
     });
     expect(resolved?.payload).not.toHaveProperty('targetNumber');
     expect(roller).not.toHaveBeenCalled();
-    expect(() => serializeEvents(next.events)).not.toThrow();
+    expect(() => next.events.map((e) => serializeEvent(e))).not.toThrow();
     expect(
       next.events.some((event) => event.type === GameEventType.UnitStood),
     ).toBe(false);

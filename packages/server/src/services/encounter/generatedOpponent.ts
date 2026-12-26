@@ -11,7 +11,7 @@
 import Database from 'better-sqlite3';
 import { existsSync } from 'node:fs';
 
-import { defaultDbPath as matchDbPath } from '@/lib/multiplayer/server/DurableMatchStore';
+import { defaultDbPath as matchDbPath } from '@/lib/multiplayer/server/matchDatabaseFile';
 import { getForceRepository } from '@/services/forces/ForceRepository';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 

@@ -3,7 +3,10 @@ import type {
   IInterventionLedgerPreview,
 } from '@/types/interventions';
 
+import { locationNames } from '@/lib/campaign/repair/repairLabels';
 import { formatCBills } from '@/types/campaign/Money';
+
+import { isRecord, readString } from './gmInterventionHelpers';
 
 export function buildPreviewMetadata(
   preview: IInterventionLedgerPreview,
@@ -27,7 +30,7 @@ export function buildPreviewMetadata(
       preview.afterSummary ?? firstSummary(events, summarizeAfterEvent),
     resultingStateSummary:
       preview.resultingStateSummary ??
-      publicSummary(preview.publicEffect) ??
+      readString(preview.publicEffect, 'summary') ??
       preview.reason,
     redactionPolicy:
       preview.redactionPolicy ??
@@ -52,12 +55,6 @@ function changedStateRefs(publicEffect: unknown): readonly string[] {
   return Array.isArray(maybeRefs)
     ? maybeRefs.filter((ref): ref is string => typeof ref === 'string')
     : [];
-}
-
-function publicSummary(publicEffect: unknown): string | undefined {
-  return isRecord(publicEffect)
-    ? readString(publicEffect, 'summary')
-    : undefined;
 }
 
 function firstSummary(
@@ -122,12 +119,12 @@ function summarizeTicket(
   value: Record<string, unknown> | undefined,
 ): string | undefined {
   if (!ticketId) return undefined;
-  if (!value) return `Repair ticket ${ticketId}: missing`;
+  if (!value) return 'No repair';
   const status = readString(value, 'status') ?? 'unknown';
   const remainingHours = readNumber(value, 'remainingHours');
   const suffix =
     remainingHours === undefined ? '' : `, ${remainingHours}h remaining`;
-  return `Repair ticket ${ticketId}: ${status}${suffix}`;
+  return `Repair ${status.replaceAll('-', ' ')}${suffix}`;
 }
 
 function summarizeProcessed(
@@ -135,10 +132,10 @@ function summarizeProcessed(
   value: Record<string, unknown> | undefined,
 ): string | undefined {
   if (!matchId) return undefined;
-  if (!value) return `Salvage allocation ${matchId}: missing`;
-  return `Salvage allocation ${matchId}: processed=${String(
-    readBoolean(value, 'processed') ?? false,
-  )}`;
+  if (!value) return 'No salvage';
+  return readBoolean(value, 'processed')
+    ? 'Salvage handled'
+    : 'Salvage not handled yet';
 }
 
 function summarizeUnitState(
@@ -148,9 +145,11 @@ function summarizeUnitState(
   if (!unitId) return undefined;
   const combatState = readRecord(value, 'combatState');
   const ready = readBoolean(combatState, 'combatReady');
-  return ready === undefined
-    ? `Unit ${unitId}: state checked`
-    : `Unit ${unitId}: combatReady=${String(ready)}`;
+  if (ready === undefined) return 'Unit checked';
+  const said = ready ? 'Unit ready' : 'Unit not ready';
+  // A unit can fight on without a side torso, so what is lost stands with it.
+  const lost = readStrings(combatState, 'destroyedLocations');
+  return lost.length > 0 ? `${said}, ${locationNames(lost)} destroyed` : said;
 }
 
 function summarizeSessionUnit(
@@ -181,10 +180,11 @@ function readRecord(
   return isRecord(entry) ? entry : undefined;
 }
 
-function readString(value: unknown, key: string): string | undefined {
-  if (!isRecord(value)) return undefined;
-  const entry = value[key];
-  return typeof entry === 'string' ? entry : undefined;
+function readStrings(value: unknown, key: string): readonly string[] {
+  const entry = isRecord(value) ? value[key] : undefined;
+  return Array.isArray(entry)
+    ? entry.filter((each): each is string => typeof each === 'string')
+    : [];
 }
 
 function readNumber(value: unknown, key: string): number | undefined {
@@ -199,10 +199,6 @@ function readBoolean(value: unknown, key: string): boolean | undefined {
   if (!isRecord(value)) return undefined;
   const entry = value[key];
   return typeof entry === 'boolean' ? entry : undefined;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
 }
 
 function uniqueRefs(refs: readonly string[]): readonly string[] {

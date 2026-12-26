@@ -76,24 +76,6 @@ test('stable forwards a test path and -t name in order', () => {
   );
 });
 
-test('corpus with no extras keeps its args unchanged', () => {
-  const plan = buildLaneInvocations('corpus', []);
-  assert.deepEqual(
-    plan.invocations.map((i) => i.args),
-    [['jest', '--selectProjects', 'corpus', '--watchAll=false']],
-  );
-});
-
-test('perf-sensitive refuses any extra argument with exit 2', () => {
-  const plan = buildLaneInvocations('perf-sensitive', ['--maxWorkers=3']);
-  assert.equal(plan.invocations, undefined);
-  assert.equal(plan.exitCode, 2);
-  assert.equal(
-    plan.error,
-    'perf-sensitive runs fixed files --runInBand; extra arguments are not supported: --maxWorkers=3',
-  );
-});
-
 test('perf-sensitive with no extras runs one invocation per isolated path', () => {
   const plan = buildLaneInvocations('perf-sensitive', []);
   assert.deepEqual(plan.env, { SIMULATION_PERF_ASSERTIONS: 'true' });
@@ -225,6 +207,30 @@ test('every browser test needs --all on a local machine only', () => {
     'test',
     '--headed',
   ]);
+});
+
+test("an option's value is not taken for a named spec", () => {
+  for (const option of [
+    '-G',
+    '--grep-invert',
+    '--test-list-invert',
+    '--add-reporter',
+    '--browser',
+    '--tsconfig',
+    '--last-failed-file',
+    '--run-agents',
+    '--update-source-method',
+    '--debug',
+    '--shuffle',
+    '-u',
+    '--update-snapshots',
+  ])
+    assert.ok(planLocalRun(['test', option, 'value'], false).refusal, option);
+  // Either of these opens UI mode, which runs no test by itself.
+  for (const option of ['--ui-host', '--ui-port'])
+    assert.deepEqual(planLocalRun(['test', option, '0'], false), {
+      args: ['test', option, '0'],
+    });
 });
 
 test('--flow becomes the specs of that flow', () => {

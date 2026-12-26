@@ -5,6 +5,19 @@
 
 import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactTypes';
 import type { IActiveBranchHead } from '@/lib/events/journal/EventHistoryExpectedHead';
+import type { ISideLearned } from '@/types/gameplay/FogRewind';
+import type { GamePhase } from '@/types/gameplay/GameSessionInterfaces';
+
+/** One point a battle can go back to: the end of a whole order. */
+export interface IGmRewindPoint {
+  /** The last event the battle would keep. */
+  readonly revision: number;
+  /** Where the order that ends here began. */
+  readonly orderFirstRevision: number;
+  /** The turn and phase the battle resumes in. */
+  readonly turn: number;
+  readonly phase: GamePhase;
+}
 
 /**
  * Every way a preview can be refused. A closed set, so a caller can
@@ -24,13 +37,7 @@ export type GmCombatRewindPreviewRefusal =
   | 'match-completed'
   /** The branch machinery has no effective head for this match at all. */
   | 'no-authoritative-history'
-  /**
-   * The match runs with fog of war, whose projection depends on engine
-   * state a preview caller does not hold. Emitted by the ROUTE, never by
-   * this module - the module cannot see the match config. In the union
-   * anyway so callers branch on ONE closed vocabulary, the same way
-   * `actor-mismatch` is named here but unproducible by this caller.
-   */
+  /** The match hides information, and its host plays on a side of it. */
   | 'fog-preview-unsupported'
   /** The head the GM named is not the one the authority holds. */
   | 'STALE_BRANCH'
@@ -38,7 +45,9 @@ export type GmCombatRewindPreviewRefusal =
   | 'STALE_GENERATION'
   /** The target sits outside the branch it would truncate. */
   | 'rewind-target-above-head'
-  | 'rewind-target-below-branch-base';
+  | 'rewind-target-below-branch-base'
+  /** The target would keep only part of an order. */
+  | 'rewind-target-inside-order';
 
 export type GmCombatRewindPreviewResult =
   | {
@@ -49,6 +58,11 @@ export type GmCombatRewindPreviewResult =
       readonly priorHead: IActiveBranchHead;
       readonly changedViewerIds: readonly string[];
       readonly entries: readonly IAffectedArtifact[];
+      /**
+       * Only with hidden information: each side that learned something after
+       * the target. Its players will still remember it.
+       */
+      readonly learned?: readonly ISideLearned[];
     }
   | {
       readonly kind: 'refused';
@@ -71,6 +85,7 @@ export const GM_COMBAT_REWIND_COMMIT_REFUSALS = [
   'STALE_GENERATION',
   'rewind-target-above-head',
   'rewind-target-below-branch-base',
+  'rewind-target-inside-order',
   'candidate-verification-failed',
   'generation-exhausted',
   'correction-lease-held',

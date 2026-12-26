@@ -53,7 +53,12 @@ const settings = {
   ...operationSettings,
   radius: 4,
   turnLimit: 3,
-  opponentRef: 'locust-lct-1v',
+};
+
+/** The aircraft meets guns that reach its altitude. */
+const opponentRef: Record<Family, string> = {
+  vehicles: 'locust-lct-1v',
+  aerospace: 'marauder-mad-3r',
 };
 
 function catalogUnit(ref: string) {
@@ -131,6 +136,7 @@ async function playTwoMissions(
       access,
       prepareSoloOperation(access, {
         ...settings,
+        opponentRef: opponentRef[family],
         commandId,
         rosterUnitIds: ['alpha'],
         expected: desk.head,
@@ -207,15 +213,15 @@ function comparable(play: Awaited<ReturnType<typeof playTwoMissions>>) {
 }
 
 it.each([
-  ['vehicles', 'vehicles:manticore-heavy-tank'],
-  ['aerospace', 'aerospace:stuka-stu-k5'],
+  ['vehicles', 'vehicles:manticore-heavy-tank', 14],
+  ['aerospace', 'aerospace:stuka-stu-k5', 3],
 ] as const)(
   'carries the damage of a saved %s unit to its next battle as the catalog unit does',
-  async (family, catalogRef) => {
+  async (family, catalogRef, firstSeed) => {
     const catalogPlay = await inSoloDatabase(() =>
       findSoloBattle({
         needs: 'alpha damaged and deployable after the first mission',
-        firstSeed: 1,
+        firstSeed,
         play: (seed) =>
           playTwoMissions(family, catalogRef, 'canonical', seed).then(
             (play) => ({ seed, play }),

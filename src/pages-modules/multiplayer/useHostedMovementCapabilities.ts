@@ -10,11 +10,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import type { NetworkedMovementCapabilities } from '@/lib/multiplayer/hostedMovementPlan';
-import type {
-  GameSide,
-  IGameSession,
-} from '@/types/gameplay/GameSessionInterfaces';
+import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
   DEFAULT_HOSTED_MOVEMENT_PORTS,
@@ -23,12 +19,13 @@ import {
   hostedMovementOpeningKey,
   type AssignedCatalogKnowledge,
   type IHostedMovementPorts,
+  type ViewerSides,
 } from '@/lib/multiplayer/hostedMovementCapabilities';
 
 export interface IUseHostedMovementCapabilitiesInput {
   readonly session: IGameSession | null;
   /** The viewer's verified side; null for a spectator or an unseated viewer. */
-  readonly viewer: GameSide | null;
+  readonly viewer: ViewerSides;
   /** Null while the assigned-copy list is still being read. */
   readonly assigned: AssignedCatalogKnowledge | null;
   readonly ports?: IHostedMovementPorts;
@@ -37,7 +34,7 @@ export interface IUseHostedMovementCapabilitiesInput {
 interface IOpening {
   readonly key: string;
   readonly session: IGameSession;
-  readonly viewer: GameSide | null;
+  readonly viewer: ViewerSides;
   readonly assigned: AssignedCatalogKnowledge;
 }
 
@@ -93,10 +90,4 @@ export function useHostedBattleRoster({
   }, [key, ports]);
 
   return derived !== null && derived.key === key ? derived.roster : undefined;
-}
-
-export function useHostedMovementCapabilities(
-  input: IUseHostedMovementCapabilitiesInput,
-): NetworkedMovementCapabilities | undefined {
-  return useHostedBattleRoster(input)?.capabilities;
 }

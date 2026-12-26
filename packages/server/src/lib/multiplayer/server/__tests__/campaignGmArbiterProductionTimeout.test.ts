@@ -13,7 +13,6 @@ import type {
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
-import { _resetActiveCoopHosts } from '@/lib/campaign/coop/coopHostRegistry';
 import {
   _resetCoopRuntimeSessions,
   openCoopRuntimeSession,
@@ -148,7 +147,6 @@ function timeoutDecision(socket: MockWireSocket, proposalId: string): boolean {
 
 describe('production GM arbiter proposal timeout', () => {
   afterEach(() => {
-    _resetActiveCoopHosts();
     _resetCoopRuntimeSessions();
     jest.useRealTimers();
   });
@@ -168,7 +166,7 @@ describe('production GM arbiter proposal timeout', () => {
       matchId: MATCH_ID,
       verifiedPlayerId: 'pid_host',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
     await bindCampaignSyncConnection({
       socket: guestSocket,
@@ -176,7 +174,7 @@ describe('production GM arbiter proposal timeout', () => {
       matchId: MATCH_ID,
       verifiedPlayerId: 'pid_guest',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
     hostSocket.inbound({
       kind: 'CampaignJoin',

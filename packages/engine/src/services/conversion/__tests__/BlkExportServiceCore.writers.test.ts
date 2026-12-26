@@ -7,30 +7,12 @@ import {
 } from '../BlkExportServiceCore.writers';
 
 describe('BlkExportServiceCore.writers', () => {
-  // ============================================================================
-  // tag() — primitive used everywhere; must produce the exact 3-line shape
-  // ============================================================================
   describe('tag()', () => {
     it('wraps the value in <name>...</name> with the value on its own line', () => {
       expect(tag('Tonnage', '40')).toBe('<Tonnage>\n40\n</Tonnage>');
     });
-
-    it('preserves multiline values (e.g. armor blocks) exactly as-is', () => {
-      expect(tag('Armor', '10\n10\n10\n10')).toBe(
-        '<Armor>\n10\n10\n10\n10\n</Armor>',
-      );
-    });
-
-    it('preserves spaces in tag names', () => {
-      expect(tag('Front Equipment', 'PPC\nMedium Laser')).toBe(
-        '<Front Equipment>\nPPC\nMedium Laser\n</Front Equipment>',
-      );
-    });
   });
 
-  // ============================================================================
-  // writeLicenseHeader() — must emit the BLK-style "#"-prefixed preamble
-  // ============================================================================
   describe('writeLicenseHeader()', () => {
     it('emits the Creative Commons license preamble', () => {
       const lines: string[] = [];
@@ -63,9 +45,6 @@ describe('BlkExportServiceCore.writers', () => {
     });
   });
 
-  // ============================================================================
-  // writeProtoMechEquipment() — Head/Torso/Main Gun/LA/RA/Legs order
-  // ============================================================================
   describe('writeProtoMechEquipment()', () => {
     it('groups equipment by location and emits in the canonical order', () => {
       const unit = {

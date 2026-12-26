@@ -4,56 +4,26 @@
  */
 
 import {
-  Facing,
   GameEventType,
   GamePhase,
-  GameSide,
-  type IGameState,
   type IMinefieldChangedPayload,
-  MovementType,
   PSRTrigger,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
 import {
-  createUnit,
-  createState,
   scriptedD6Random,
   createDominoChargeGrid,
   runPhaseWithState,
   damageEventsFor,
   resolvedPayload,
   expectPendingPSR,
+  createDominoChargeState,
 } from './physicalAttackRunner.behavior.test-helpers';
 
 it('queues represented terrain and building PSR fallout for domino displacement destinations', () => {
-  const baseState = createState();
-  const state: IGameState = {
-    ...baseState,
-    units: {
-      ...baseState.units,
-      'player-1': {
-        ...baseState.units['player-1'],
-        facing: Facing.South,
-        movementThisTurn: MovementType.Run,
-        hexesMovedThisTurn: 5,
-        piloting: 0,
-      },
-      'domino-blocker': createUnit(
-        'domino-blocker',
-        GameSide.Opponent,
-        { q: 1, r: 1 },
-        { pilotConscious: false },
-      ),
-      'domino-tail': createUnit(
-        'domino-tail',
-        GameSide.Opponent,
-        { q: 1, r: 2 },
-        { pilotConscious: false, tonnage: 55 },
-      ),
-    },
-  };
+  const state = createDominoChargeState({ tail: { tonnage: 55 } });
   const grid = createDominoChargeGrid();
   const hexes = new Map(grid.hexes);
   const rubbleHex = hexes.get('1,2');
@@ -128,10 +98,6 @@ it('queues represented terrain and building PSR fallout for domino displacement 
   expect(result.units['domino-blocker'].pendingPSRs).not.toContainEqual(
     expect.objectContaining({ reasonCode: PSRTrigger.EnteringRubble }),
   );
-  expectPendingPSR(result, 'domino-tail', PSRTrigger.BuildingCollapse, {
-    reason: 'Building collapse',
-    triggerSource: PSRTrigger.BuildingCollapse,
-  });
   expectPendingPSR(result, 'domino-blocker', PSRTrigger.DominoEffect);
   expectPendingPSR(result, 'domino-tail', PSRTrigger.DominoEffect);
   expect(physicalPsrPayloads).toContainEqual(
@@ -147,11 +113,28 @@ it('queues represented terrain and building PSR fallout for domino displacement 
       reasonCode: PSRTrigger.EnteringRubble,
     }),
   );
-  expect(physicalPsrPayloads).toContainEqual(
+  // The last one goes through the building's wall.
+  expect(
+    events
+      .filter((event) => event.type === GameEventType.PSRResolved)
+      .map((event) => event.payload),
+  ).toContainEqual(
+    expect.objectContaining({
+      unitId: 'domino-tail',
+      reasonCode: PSRTrigger.EnteringBuilding,
+    }),
+  );
+  expect(events).toContainEqual(
+    expect.objectContaining({
+      type: GameEventType.TerrainChanged,
+      payload: expect.objectContaining({ hex: { q: 1, r: 3 } }),
+    }),
+  );
+  // The ground floor of a building carries any load.
+  expect(physicalPsrPayloads).not.toContainEqual(
     expect.objectContaining({
       unitId: 'domino-tail',
       reasonCode: PSRTrigger.BuildingCollapse,
-      triggerSource: PSRTrigger.BuildingCollapse,
     }),
   );
   expect(physicalPsrPayloads).not.toContainEqual(
@@ -163,10 +146,8 @@ it('queues represented terrain and building PSR fallout for domino displacement 
 });
 
 it('applies represented coordinate minefield fallout when domino displacement enters a state minefield', () => {
-  const baseState = createState();
   const mineCoord = { q: 1, r: 3 };
-  const state: IGameState = {
-    ...baseState,
+  const state = createDominoChargeState({
     minefields: {
       '1,3': {
         type: 'conventional',
@@ -175,29 +156,7 @@ it('applies represented coordinate minefield fallout when domino displacement en
         source: 'scenario',
       },
     },
-    units: {
-      ...baseState.units,
-      'player-1': {
-        ...baseState.units['player-1'],
-        facing: Facing.South,
-        movementThisTurn: MovementType.Run,
-        hexesMovedThisTurn: 5,
-        piloting: 0,
-      },
-      'domino-blocker': createUnit(
-        'domino-blocker',
-        GameSide.Opponent,
-        { q: 1, r: 1 },
-        { pilotConscious: false },
-      ),
-      'domino-tail': createUnit(
-        'domino-tail',
-        GameSide.Opponent,
-        { q: 1, r: 2 },
-        { pilotConscious: false },
-      ),
-    },
-  };
+  });
   const { events, result } = runPhaseWithState(
     'charge',
     state,

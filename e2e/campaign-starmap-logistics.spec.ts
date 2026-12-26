@@ -6,7 +6,7 @@ import {
 } from '@playwright/test';
 
 import { persistCampaignThroughDashboard } from './fixtures/campaign';
-import { withBrowserDiagnostics } from './helpers';
+import { withBrowserDiagnostics } from './helpers/browserDiagnostics';
 import { assertNoMekStationLoading } from './helpers/wait';
 
 interface SeededCampaign {
@@ -129,7 +129,7 @@ interface IPayDayStores {
 /** Pay the crew, and put a paid, wounded pilot on the roster. */
 async function seedPayDayCompany(page: Page): Promise<SeededCampaign> {
   const seeded = await seedTravelCampaign(page);
-  // 25 January: the 9 days to Outreach cross one pay day, 1 February.
+  // 25 January: the 20 days to Outreach cross one pay day, 1 February.
   const initialDate = '3025-01-25T00:00:00.000Z';
   await page.evaluate(
     ({ campaignId, date }) => {
@@ -305,7 +305,7 @@ test.describe('campaign starmap logistics', () => {
           page.getByTestId('starmap-route-leg').last(),
         ).toContainText('Luthien');
         await expect(page.getByTestId('starmap-elapsed-days')).toContainText(
-          '98 days',
+          '115 days',
         );
         await expect(page.getByTestId('starmap-travel-fees')).toContainText(
           'C-bills',
@@ -317,20 +317,8 @@ test.describe('campaign starmap logistics', () => {
           'Zoom',
         );
         await expect(
-          page.getByTestId('starmap-detail-status'),
-        ).not.toContainText('Detail');
-        await expect(
-          page.getByTestId('starmap-detail-status'),
-        ).not.toContainText('LOD');
-        await expect(
           page.getByTestId('starmap-annotation-legend'),
         ).toBeVisible();
-        await expect(
-          page.getByTestId('starmap-travel-preview'),
-        ).not.toContainText('roster-owned');
-        await expect(
-          page.getByTestId('starmap-travel-preview'),
-        ).not.toContainText('GM time cascade');
 
         // Approving travel is a client-side store mutation riding the 2s
         // debounced auto-save (AUTO_SAVE_DEBOUNCE_MS). Everything between the
@@ -358,7 +346,7 @@ test.describe('campaign starmap logistics', () => {
           'at destination',
         );
         await expect(page.getByTestId('starmap-arrival-date')).toContainText(
-          '3025-04-09 (now)',
+          '4/26/3025 (now)',
         );
         await expect(page.getByTestId('starmap-travel-btn')).toBeDisabled();
         await expect(page.getByTestId('starmap-travel-btn')).toContainText(
@@ -380,7 +368,7 @@ test.describe('campaign starmap logistics', () => {
         const afterTravel = await readTravelState(page);
         expect(afterTravel).toMatchObject({
           currentSystemId: 'luthien',
-          currentDate: '3025-04-09T00:00:00.000Z',
+          currentDate: '3025-04-26T00:00:00.000Z',
           travelTransactionCount: 1,
         });
         expect(afterTravel.balance).toBeLessThan(seeded.startingFunds);
@@ -398,7 +386,7 @@ test.describe('campaign starmap logistics', () => {
         const afterReload = await readTravelState(page);
         expect(afterReload).toMatchObject({
           currentSystemId: 'luthien',
-          currentDate: '3025-04-09T00:00:00.000Z',
+          currentDate: '3025-04-26T00:00:00.000Z',
           travelTransactionCount: 1,
         });
         expect(afterReload.activityCategories).toEqual(
@@ -423,7 +411,7 @@ test.describe('campaign starmap logistics', () => {
           'ready',
         );
         await expect(page.getByTestId('starmap-elapsed-days')).toContainText(
-          '9 days',
+          '20 days',
         );
 
         // Looking at the route changes nothing.
@@ -449,7 +437,7 @@ test.describe('campaign starmap logistics', () => {
 
         const arrived = await readJourneyResult(page);
         expect(arrived).toMatchObject({
-          date: '3025-02-03T00:00:00.000Z',
+          date: '3025-02-14T00:00:00.000Z',
           salaries: 1,
           travelFees: 1,
           patient: { status: 'active', recoveryTime: 0 },

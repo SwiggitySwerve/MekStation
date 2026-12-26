@@ -1,8 +1,6 @@
 /** Battle armor swarms a 'Mech in its own hex. */
-import type { IGameEvent, IGameSession } from '@/types/gameplay';
+import type { IGameSession } from '@/types/gameplay';
 
-import { acceptAttributedReplayEvent } from '@/lib/events/replay/ReplayEventAcceptance';
-import { bindLegacyJsonImage } from '@/lib/events/replay/ReplayLegacySourceAdapters';
 import { requestAIMovement, type IAIPlayer } from '@/simulation/ai/IAIPlayer';
 import {
   Facing,
@@ -12,17 +10,15 @@ import {
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import {
-  swarmDamage,
   swarmHitLocation,
-  swarmStatusLines,
+  holdStatusLines,
 } from '@/utils/gameplay/battlearmor/swarm';
+import { swarmDamage } from '@/utils/gameplay/battlearmor/swarmDamage';
 import { dislodgeByFall } from '@/utils/gameplay/battlearmor/swarmDislodge';
 import { resolveJumpShakeOff } from '@/utils/gameplay/battlearmor/swarmSession';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 import { createMovementDeclaredEvent } from '@/utils/gameplay/gameEvents';
-import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
 import { appendEvent } from '@/utils/gameplay/gameSession';
-import { deriveState } from '@/utils/gameplay/gameState';
 import { movementStackingDecision } from '@/utils/gameplay/movement/stacking';
 import {
   calculatePhysicalToHit,
@@ -33,6 +29,7 @@ import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 
 import { createMinimalGrid, toAIUnitState } from '../GameEngine.helpers';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { expectReloads } from './expectReloads';
 
 const SQUAD = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
 
@@ -107,32 +104,11 @@ const units = (battle: ICatalogBattle) => session(battle).currentState.units;
 /** A battle in which the squad has just attached to the Atlas. */
 function attached(): ICatalogBattle {
   const battle = catalogBattle(SQUAD, 0);
-  battle.session.advancePhase();
   battle.session.applyPhysicalAttack('attacker', 'target', 'swarm');
   // An attack roll of 12; each die is the first of a pair.
   battle.load([6, 3, 6, 3]);
   battle.session.advancePhase();
   return battle;
-}
-
-/** The battle's events read back as a saved log and folded again. */
-function expectReloads(battle: ICatalogBattle): void {
-  const { id, events, currentState } = session(battle);
-  const stored = events.map(
-    (event) =>
-      JSON.parse(
-        JSON.stringify(prepareEventForSerialization(event)),
-      ) as IGameEvent,
-  );
-  expect(deriveState(id, stored)).toEqual(currentState);
-  for (const event of stored) {
-    expect(() =>
-      acceptAttributedReplayEvent(
-        bindLegacyJsonImage('match-log-idb', 2, event),
-        'match-log-idb',
-      ),
-    ).not.toThrow();
-  }
 }
 
 it('attaches, cannot be shot, and damages its host every turn', () => {
@@ -141,9 +117,9 @@ it('attaches, cannot be shot, and damages its host every turn', () => {
     state: { swarmingUnitId: 'target' },
   });
   expect(units(battle).target.swarmedByUnitId).toBe('attacker');
-  expect(swarmStatusLines(units(battle).target, session(battle).units)).toEqual(
-    [expect.stringMatching(/^Swarmed by /)],
-  );
+  expect(holdStatusLines(units(battle).target, session(battle).units)).toEqual([
+    expect.stringMatching(/^Swarmed by /),
+  ]);
 
   battle.nextWeaponPhase();
   const damage = swarmDamage(units(battle).attacker);
@@ -164,17 +140,20 @@ it('attaches, cannot be shot, and damages its host every turn', () => {
     false,
   );
   expect(units(battle).target.armor.center_torso).toBe(before - damage);
-  expectReloads(battle);
+  expectReloads(session(battle));
 });
 
-it('rides its host and takes no turn of its own to move or fire', () => {
+it('rides its host and has a turn in the weapon phase only, to let go', () => {
   const battle = attached();
   battle.nextWeaponPhase();
   const { attacker, target } = units(battle);
   expect(attacker.position).toEqual(target.position);
   expect(isPhaseActivationEligible(attacker, GamePhase.Movement)).toBe(false);
-  expect(isPhaseActivationEligible(attacker, GamePhase.WeaponAttack)).toBe(
+  expect(isPhaseActivationEligible(attacker, GamePhase.PhysicalAttack)).toBe(
     false,
+  );
+  expect(isPhaseActivationEligible(attacker, GamePhase.WeaponAttack)).toBe(
+    true,
   );
   const now = session(battle);
   const moved = appendEvent(
@@ -228,30 +207,31 @@ it('does not draw the computer to move toward, face or flee the rider', () => {
   );
 });
 
-it('lets go when ordered', () => {
+it('lets go when ordered, and does no damage that turn', () => {
   const battle = attached();
   battle.nextWeaponPhase();
-  battle.session.advancePhase();
-  expect(session(battle).currentState.phase).toBe(GamePhase.PhysicalAttack);
+  expect(session(battle).currentState.phase).toBe(GamePhase.WeaponAttack);
   battle.session.applyPhysicalAttack('attacker', 'target', 'stop-swarm');
   battle.session.advancePhase();
+  expect(
+    session(battle).events.some(
+      ({ type }) => type === GameEventType.SwarmDamage,
+    ),
+  ).toBe(false);
   expect(units(battle).target.swarmedByUnitId).toBeUndefined();
   expect(units(battle).attacker.combatState).not.toHaveProperty(
     'state.swarmingUnitId',
   );
-  expectReloads(battle);
+  expectReloads(session(battle));
 });
 
 it('is brushed off by an arm', () => {
   const battle = catalogBattle(SQUAD, 0);
-  battle.session.advancePhase();
   battle.session.applyPhysicalAttack('attacker', 'target', 'swarm');
   battle.load([6, 3, 6, 3]);
   battle.session.advancePhase();
   battle.nextWeaponPhase();
   battle.session.advancePhase();
-  // The squad, first to act, gives no order.
-  battle.session.completePhysicalAttack('attacker');
   battle.session.applyPhysicalAttack(
     'target',
     'attacker',

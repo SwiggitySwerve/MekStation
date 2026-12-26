@@ -63,6 +63,12 @@ export interface IRepairPartRequirement {
   readonly partId: string;
   /** How many of this part the ticket consumes */
   readonly quantity: number;
+  /**
+   * The part a refit takes off such a unit (`spareSystem.ts`). One of them in
+   * stores does the whole job in place of the quantity above. Absent in older
+   * tickets.
+   */
+  readonly spare?: string;
   /** True once the part has been reserved from inventory or salvage */
   readonly matched: boolean;
   /** Optional source bin/lot the part was matched from */
@@ -131,7 +137,7 @@ export interface IRepairTicket {
 
   /**
    * Player-set repair-order ordinal, written by the Repair Bay UI's
-   * priority-reorder action (`add-campaign-bay-ui` CP2a, design D3).
+   * priority-reorder action.
    *
    * Lower numbers are worked first. Absent until the player reorders
    * the queue; the day-advancement repair processor reads this ordinal

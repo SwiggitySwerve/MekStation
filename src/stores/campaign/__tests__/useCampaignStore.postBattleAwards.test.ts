@@ -146,12 +146,13 @@ describe('PR3b G1/G2: a day-pipeline grant is saved only once the day stands', (
     await expectNextLoadReplacesFromSqlite(held, pilotId);
   });
 
-  it('G2 co-op host: a load answered before the host answers keeps the grant, and the save stores it', async () => {
-    const { store, held, host, pilotId } = await buildWorld('liveHost');
+  it('G2 co-op: a load answered while the day save is out keeps the grant, and the save stores it', async () => {
+    const { store, held, server, pilotId } = await buildWorld('coop');
+    server.holdPuts = true;
 
     const pending = store.getState().advanceDay();
     await flush();
-    expect(host.sent.map((i) => i.kind)).toEqual(['AdvanceDay']);
+    expect(server.heldPuts).toHaveLength(1);
     expect(both(pilotId)).toEqual({ vault: BATTLE_GRANTS, sqlite: {} });
 
     const { load, get } = await loadServedNow(held);
@@ -159,7 +160,7 @@ describe('PR3b G1/G2: a day-pipeline grant is saved only once the day stands', (
     await load;
     expect(earned(vaultPilot(pilotId))).toEqual(BATTLE_GRANTS);
 
-    host.commit();
+    server.heldPuts[0]('ok');
     expect(await pending).not.toBeNull();
     await drain(held);
 
@@ -170,8 +171,9 @@ describe('PR3b G1/G2: a day-pipeline grant is saved only once the day stands', (
     expect(pilotPuts(held, pilotId)).toHaveLength(1);
   });
 
-  it('G2 co-op host refusal: the grant is dropped even after a load replaced the vault, and the mark clears', async () => {
-    const { store, held, host, pilotId } = await buildWorld('liveHost');
+  it('G2 co-op, the day save fails: the grant is dropped even after a load replaced the vault, and the mark clears', async () => {
+    const { store, held, server, pilotId } = await buildWorld('coop');
+    server.holdPuts = true;
 
     const pending = store.getState().advanceDay();
     await flush();
@@ -180,7 +182,7 @@ describe('PR3b G1/G2: a day-pipeline grant is saved only once the day stands', (
     await answer(get);
     await load;
 
-    host.refuse();
+    server.heldPuts[0]('fail');
     expect(await pending).toBeNull();
     await drain(held);
 
@@ -212,7 +214,7 @@ async function reloadAfterFailedCampaignSave(
     outcomeApplyErrors: {},
   });
   useCampaignRosterStore.setState({ pilots: [battleRosterEntry(pilotId)] });
-  usePilotStore.setState({ pilots: [] });
+  usePilotStore.setState({ pilots: [], vaultLoaded: false });
   const load = usePilotStore.getState().loadPilots();
   await drain(held);
   await load;

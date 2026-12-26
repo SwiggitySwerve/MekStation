@@ -8,7 +8,7 @@
  * load the server runtime and what answers the remaining HTTP requests.
  *
  * Plain CommonJS so server.js can require it from the standalone image,
- * which copies the package sources verbatim.
+ * which ships this file as it is.
  *
  *   - Upgrade routing: we parse the request URL once, dispatch
  *     /api/multiplayer/socket through the WS server, and call
@@ -19,6 +19,8 @@
  *     in the query string is refused rather than accepted.
  *   - The `?seed=N` debug dice seed is refused in production: it is
  *     client-supplied and would let the caller pick the server's dice.
+ *   - Stopping: SIGTERM and SIGINT finish what was begun, then exit 0. A
+ *     container's first process gets no default for either signal.
  *   - The home door (homeDoor.ts) is a second listener the host may open for
  *     one battle. It has its own, narrower rules; this listener's do not change.
  */
@@ -29,6 +31,7 @@ const { parse: parseQuery } = require('node:querystring');
 const { assertPortNotReserved } = require('./reservedPorts.js');
 const {
   WS_PROTOCOL_VERSION,
+  WS_SIGN_IN_REFUSED,
   readCredentialProtocol,
   traceSocket,
   verifyWireToken,
@@ -133,8 +136,7 @@ function resolveListener({ packaged }) {
  * there so a misconfigured deployment is still visible.
  */
 function readDebugDiceSeed(parsedUrl, matchId) {
-  const rawSeed = parsedUrl.query.seed;
-  const seedString = Array.isArray(rawSeed) ? rawSeed[0] : rawSeed;
+  const seedString = firstQueryValue(parsedUrl.query.seed);
   if (typeof seedString !== 'string' || seedString.length === 0) {
     return undefined;
   }
@@ -164,6 +166,13 @@ const WS_UPGRADE_PATH = '/api/multiplayer/socket';
 const WS_MAX_PAYLOAD_BYTES = 1024 * 1024;
 const E2E_READY_PATH = '/__playwright_e2e_ready__';
 const HOME_DOOR_PORT = 3816;
+// Shorter than the ten seconds a container has before it is killed.
+const STOP_LIMIT_MS = 5000;
+const CLOSE_SERVICE_RESTART = 1012;
+// How long nobody must have asked for anything before the server loads the unit
+// list by itself, and when it does so even if the requests never pause.
+const QUIET_MS = 500;
+const UNIT_LIST_LATEST_MS = 10_000;
 
 /**
  * The path and query of a request target, as sent and not normalized. A proxy
@@ -188,9 +197,7 @@ function parseRequestUrl(target = '/') {
 
 function isE2EReadyRequest(parsedUrl) {
   if (parsedUrl.pathname !== E2E_READY_PATH) return false;
-  const requestRunId = Array.isArray(parsedUrl.query.runId)
-    ? parsedUrl.query.runId[0]
-    : parsedUrl.query.runId;
+  const requestRunId = firstQueryValue(parsedUrl.query.runId);
   return (
     process.env.NEXT_PUBLIC_E2E_MODE === 'true' &&
     typeof process.env.PLAYWRIGHT_E2E_RUN_ID === 'string' &&
@@ -241,6 +248,7 @@ function prepareMultiplayerRuntime(runtimeModule) {
     campaignSessionMembership:
       runtimeModule.createCampaignSessionMembershipPort(),
     attachHomeDoor: runtimeModule.attachHomeDoor,
+    finishHostedWork: runtimeModule.finishHostedWork,
   };
 }
 
@@ -280,13 +288,16 @@ function sendTerminalSocketFrame(ws, matchId, code, reason, closeCode = 1011) {
 }
 
 /**
- * Recover the multiplayer runtime, then listen. Resolves with the server once
- * listening has been requested.
+ * Recover the multiplayer runtime if there is anything to recover, then listen.
+ * Resolves with the server once listening has been requested.
  *
  *   - `loadSameHostGuard` returns sameHostGuard.ts. A server that cannot load
  *     the rule cannot enforce its boundary, so a failure stops the boot.
  *   - `loadServerRuntime` returns customServerRuntime.ts. A failure is logged
  *     and leaves HTTP up; the socket then answers `runtime-unavailable`.
+ *   - `loadSoloStart` returns soloStart.ts. With it the server runtime is loaded
+ *     at start only when a shared game waits for it, and otherwise by the first
+ *     player whose credential is good, or when the host opens the home door.
  *   - `guardEveryRequest` applies the same-host rule to every HTTP request,
  *     for a server with no pages. Otherwise only API requests are judged.
  *   - `handleRequest(req, res, parsedUrl)` answers every other HTTP request.
@@ -299,6 +310,7 @@ async function startMultiplayerHttpServer({
   packaged,
   loadSameHostGuard,
   loadServerRuntime,
+  loadSoloStart,
   guardEveryRequest = false,
   handleRequest,
   handleUpgrade = () => false,
@@ -312,10 +324,64 @@ async function startMultiplayerHttpServer({
     process.exit(1);
   }
 
+  // Until there is a server, leaving is all there is to do.
+  let stop = () => process.exit(0);
+  const onSignal = () => stop();
+  process.on('SIGTERM', onSignal);
+  process.on('SIGINT', onSignal);
+  // From the first signal on: nothing new is taken in.
+  let stopping = false;
+  const unanswered = new Set();
+  let lastAnswered = 0;
+  /** Answer a request, unless the server is stopping. */
+  async function answer(req, res, parsedUrl) {
+    if (stopping) {
+      res.writeHead(503, { Connection: 'close' });
+      res.end();
+      return;
+    }
+    unanswered.add(res);
+    res.once('close', () => {
+      unanswered.delete(res);
+      lastAnswered = performance.now();
+    });
+    await handleRequest(req, res, parsedUrl);
+  }
+
   let multiplayerRuntime = null;
   function loadMultiplayerRuntime() {
-    multiplayerRuntime ??= prepareMultiplayerRuntime(loadServerRuntime());
+    if (!multiplayerRuntime) {
+      multiplayerRuntime = prepareMultiplayerRuntime(loadServerRuntime());
+      // Closed until the host opens it. Its guests reach the same handler and
+      // the same socket checks as this listener, after the door's own.
+      multiplayerRuntime.attachHomeDoor?.({
+        port: HOME_DOOR_PORT,
+        handleRequest: (req, res) => answer(req, res, parseRequestUrl(req.url)),
+        acceptSocket: (req, socket, head, matchId, token) => {
+          configureMpUpgradeSocket(socket);
+          const url = parseRequestUrl(req.url);
+          attachVerifiedMpUpgrade(req, socket, head, url, matchId, token);
+        },
+      });
+    }
     return multiplayerRuntime;
+  }
+
+  // Set once recovery has run, which is before any socket is served.
+  let readyRuntime = null;
+  let runtimeLoad = null;
+  /**
+   * Load the runtime and recover its matches, once: callers at the same time
+   * share one load. A failure is logged, and the next caller tries again.
+   */
+  function loadRecoveredRuntime() {
+    runtimeLoad ??= recoverRuntime().catch((err) => {
+      runtimeLoad = null;
+      // eslint-disable-next-line no-console
+      console.error('[mp-boot] runtime load failed', err);
+      throw err;
+    });
+    return runtimeLoad;
   }
 
   /** Judge one request at the entry. Returns the refusal reason, or null. */
@@ -334,9 +400,11 @@ async function startMultiplayerHttpServer({
     return verdict.reason;
   }
 
-  // The boot sweep's queued checkpoint writes, run once we listen.
+  // The boot sweep's queued checkpoint writes, run once we listen. A sweep
+  // after that has no one waiting for the listener and writes as it goes.
+  let listening = false;
   let writeDeferredCheckpoints = null;
-  try {
+  async function recoverRuntime() {
     const runtime = loadMultiplayerRuntime();
     // Clear any fault sentinel left behind by an ABORTED earlier run
     // before anything can trip over it (finding #72). Sentinels are
@@ -352,13 +420,31 @@ async function startMultiplayerHttpServer({
     // Checkpoint writes wait for the listener (see listen below): they
     // are a cache, and recovery is what reconnecting players wait on.
     const boot = await runtime.bootstrapMultiplayerServer({
-      deferCheckpointWrites: true,
+      deferCheckpointWrites: !listening,
     });
     writeDeferredCheckpoints = boot?.writeDeferredCheckpoints ?? null;
-  } catch (err) {
-    // eslint-disable-next-line no-console
-    console.error('[mp-boot] runtime load failed', err);
+    readyRuntime = runtime;
   }
+
+  /** Start without the runtime when it has nothing to do yet. */
+  async function startWithoutRuntime() {
+    if (!loadSoloStart) return false;
+    try {
+      const soloStart = loadSoloStart();
+      if (!(await soloStart.startWithoutMatchServer())) return false;
+      soloStart.attachLateHomeDoor(loadRecoveredRuntime);
+      // eslint-disable-next-line no-console
+      console.log('[mp-boot] no shared game waits; match server on demand');
+      return true;
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('[mp-boot] solo start failed', err);
+      return false;
+    }
+  }
+  // A failure is logged and leaves HTTP up.
+  if (!(await startWithoutRuntime()))
+    await loadRecoveredRuntime().catch(() => {});
 
   const server = createServer(async (req, res) => {
     try {
@@ -385,7 +471,7 @@ async function startMultiplayerHttpServer({
         sendWebSocketUpgradeRequired(res);
         return;
       }
-      await handleRequest(req, res, parsedUrl);
+      await answer(req, res, parsedUrl);
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error('Error handling request', req.url, err);
@@ -471,7 +557,8 @@ async function startMultiplayerHttpServer({
       });
     }
     try {
-      const runtime = loadMultiplayerRuntime();
+      const runtime = readyRuntime;
+      if (!runtime) throw new Error('the multiplayer runtime did not load');
       const bindPromise = isCampaignSync
         ? runtime.bindCampaignSyncConnection({
             socket: ws,
@@ -520,6 +607,52 @@ async function startMultiplayerHttpServer({
   });
 
   /**
+   * Finish what was begun and exit: give up the port, take no more orders,
+   * wait for the requests and orders under way, and tell the players' clients
+   * that the service restarts, on which they connect again. Each owner of a
+   * database closes it on the process's exit event. After STOP_LIMIT_MS, or on
+   * a second signal, it leaves at once; that is no worse than a crash, which
+   * the next start repairs.
+   */
+  stop = async () => {
+    if (stopping) process.exit(1);
+    stopping = true;
+    console.log('[mp-boot] stopping');
+    const limit = setTimeout(() => {
+      console.warn('[mp-boot] stopped before everything had finished');
+      process.exit(0);
+    }, STOP_LIMIT_MS);
+    server.close();
+    for (const ws of wss.clients) ws.pause();
+    await Promise.all(
+      [...unanswered].map(
+        (res) => new Promise((done) => res.once('close', done)),
+      ),
+    );
+    await readyRuntime?.finishHostedWork().catch((err) => {
+      console.error('[mp-boot] a hosted game did not finish its work', err);
+    });
+    await Promise.all(
+      [...wss.clients].map((ws) => {
+        // A player who leaves pauses the battle; this is the server leaving.
+        ws.removeAllListeners('close');
+        // Orders sent since are dropped, but read: data left unread can cost
+        // the player the close code.
+        ws.removeAllListeners('message');
+        ws.resume();
+        ws.close(CLOSE_SERVICE_RESTART, 'server-restart');
+        return new Promise((done) => ws._socket.end(() => done()));
+      }),
+    );
+    clearTimeout(limit);
+    process.exit(0);
+  };
+  server.once('close', () => {
+    process.off('SIGTERM', onSignal);
+    process.off('SIGINT', onSignal);
+  });
+
+  /**
    * Apply the raw-socket settings required before a multiplayer upgrade.
    */
   function configureMpUpgradeSocket(socket) {
@@ -537,6 +670,19 @@ async function startMultiplayerHttpServer({
   }
 
   /**
+   * Open the socket only to close it with WS_SIGN_IN_REFUSED: a browser hides
+   * the status of a refused upgrade from the page, which could then not tell a
+   * refused sign-in from a server it cannot reach. No handler is bound, so
+   * nothing the client sends is read.
+   */
+  function refuseSignIn(req, socket, head) {
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      ws.on('error', () => ws.terminate());
+      ws.close(WS_SIGN_IN_REFUSED, 'sign-in-refused');
+    });
+  }
+
+  /**
    * Verify a multiplayer token, attach request metadata, and complete WS setup.
    */
   function attachVerifiedMpUpgrade(
@@ -547,17 +693,17 @@ async function startMultiplayerHttpServer({
     matchId,
     token,
   ) {
+    if (stopping) {
+      rejectUpgrade(socket, '503 Service Unavailable');
+      return;
+    }
     if (!matchId || !token) {
       // Missing either parameter — 400 over the raw socket so a
       // browser sees a meaningful error instead of a hung handshake.
       rejectUpgrade(socket, '400 Bad Request');
       return;
     }
-    // Wave 2: cryptographically verify the bearer token before
-    // upgrading. On failure, return 401 over the raw socket so the
-    // client sees a clean rejection (the handshake never completes,
-    // so there's no WS frame to send — this is the standard ws
-    // server pattern).
+    // Verify the bearer token before anything else is done for it.
     const channel = firstQueryValue(parsedUrl.query.channel);
     const expectedScope =
       channel === 'campaign'
@@ -575,7 +721,10 @@ async function startMultiplayerHttpServer({
       console.warn(
         `[mp-socket] upgrade rejected matchId=${matchId} reason=${verification.reason}`,
       );
-      rejectUpgrade(socket, '401 Unauthorized');
+      // A campaign's page sends its waiting orders as soon as the socket
+      // opens, so its refusal stays outside.
+      if (channel === 'campaign') rejectUpgrade(socket, '401 Unauthorized');
+      else refuseSignIn(req, socket, head);
       return;
     }
     // eslint-disable-next-line no-console
@@ -592,23 +741,25 @@ async function startMultiplayerHttpServer({
     if (debugSeed !== undefined) {
       req._mpDiceSeed = debugSeed;
     }
-    wss.handleUpgrade(req, socket, head, (ws) => {
-      wss.emit('connection', ws, req);
-    });
+    // Only now, behind a good credential, may a request load the runtime. The
+    // handshake waits for it, so no frame arrives before a handler is bound.
+    const dropSocket = () => socket.destroy();
+    socket.on('error', dropSocket);
+    loadRecoveredRuntime()
+      // The connection handler tells the player.
+      .catch(() => {})
+      .then(() => {
+        socket.off('error', dropSocket);
+        wss.handleUpgrade(req, socket, head, (ws) => {
+          wss.emit('connection', ws, req);
+        });
+      })
+      .catch((err) => {
+        // eslint-disable-next-line no-console
+        console.error('Upgrade error', err);
+        socket.destroy();
+      });
   }
-
-  // Closed until the host opens it. Its guests reach the same handler and the
-  // same socket checks as this listener, after the door's own.
-  multiplayerRuntime?.attachHomeDoor?.({
-    port: HOME_DOOR_PORT,
-    handleRequest: (req, res) =>
-      handleRequest(req, res, parseRequestUrl(req.url)),
-    acceptSocket: (req, socket, head, matchId, token) => {
-      configureMpUpgradeSocket(socket);
-      const url = parseRequestUrl(req.url);
-      attachVerifiedMpUpgrade(req, socket, head, url, matchId, token);
-    },
-  });
 
   server.on('upgrade', async (req, socket, head) => {
     try {
@@ -658,7 +809,29 @@ async function startMultiplayerHttpServer({
       }
     }
   });
+
+  /**
+   * Ask for the unit list, so that the first player who opens a list does not
+   * wait for its code and data. Loading holds up every other answer, so the
+   * first page goes first, with all its parts: between two of them the server
+   * is idle too, only not for long. A failure costs only the head start.
+   */
+  function loadUnitListWhenQuiet(latest) {
+    const now = performance.now();
+    const pause = unanswered.size > 0 ? 0 : now - lastAnswered;
+    if (pause < QUIET_MS && now < latest) {
+      const wait = Math.min(QUIET_MS - pause, latest - now);
+      setTimeout(loadUnitListWhenQuiet, wait, latest).unref();
+      return;
+    }
+    httpGet(
+      { host: '127.0.0.1', port, path: '/api/catalog', agent: false },
+      (res) => res.resume(),
+    ).on('error', () => {});
+  }
+
   server.listen({ port, host: hostname }, () => {
+    listening = true;
     if (packaged) {
       const addr = server.address();
       // prettier-ignore
@@ -682,14 +855,9 @@ async function startMultiplayerHttpServer({
         console.error('[mp-boot] deferred checkpoint writes failed', err);
       });
     }
-    // The first BattleMech list computes about 4,300 live Battle Values.
-    // Ask for it now, so a player who opens a list does not wait for that;
-    // the work yields to other requests. A failure costs only the head start.
     if (packaged) {
-      httpGet(
-        { host: '127.0.0.1', port, path: '/api/catalog', agent: false },
-        (res) => res.resume(),
-      ).on('error', () => {});
+      lastAnswered = performance.now();
+      loadUnitListWhenQuiet(lastAnswered + UNIT_LIST_LATEST_MS);
     }
   });
   return server;

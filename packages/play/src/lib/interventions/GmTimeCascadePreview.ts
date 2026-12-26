@@ -3,7 +3,6 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type {
   IGmTimeCascadeInterventionCommandPayload,
-  IGmTimeCascadeInterventionConflictInput,
   IGmTimeCascadeInterventionState,
   IGmTimeCascadeProjectedEffect,
 } from '@/types/interventions';
@@ -15,25 +14,18 @@ import {
   departForSystem,
 } from '@/lib/starmap/starmapTravelPreview';
 
-import type { CampaignAffectedFamily } from './GmCampaignAffectedFamilies';
-
+import { CAMPAIGN_ROOT_FIELDS } from './GmCampaignAffectedFamilies';
 import {
-  CAMPAIGN_ROOT_FIELDS,
-  declareAffectedFamilies,
-} from './GmCampaignAffectedFamilies';
+  campaignFieldRef,
+  campaignRef,
+  failure,
+} from './gmInterventionHelpers';
 import { rosterChanges } from './GmTimeJumpEffects';
 
 export interface IGmTimeCascadeProjectedEffectResult {
   readonly effect: IGmTimeCascadeProjectedEffect;
   readonly changedStateRefs: readonly string[];
-  /**
-   * The domains this correction affects, named from the closed
-   * vocabulary (task 16.1). Derived from `changedStateRefs`, so the
-   * two cannot disagree about what moved.
-   */
-  readonly affectedFamilies: readonly CampaignAffectedFamily[];
   readonly summary: string;
-  readonly conflicts: readonly IGmTimeCascadeInterventionConflictInput[];
 }
 
 export interface IGmTimeCascadeProjectedEffectFailure {
@@ -54,14 +46,6 @@ export function buildGmTimeCascadeProjectedEffect(
   stores: ICampaignDayStores,
 ): IGmTimeCascadeProjectedEffectResult | IGmTimeCascadeProjectedEffectFailure {
   const { correction } = payload;
-  if (correction.family !== 'time-advance') {
-    return failure(
-      'time-cascade-family-invalid',
-      'Unsupported time cascade correction family.',
-      [campaignRef(state.id)],
-    );
-  }
-
   if (!Number.isInteger(correction.days) || correction.days <= 0) {
     return failure(
       'time-cascade-days-invalid',
@@ -125,11 +109,9 @@ export function buildGmTimeCascadeProjectedEffect(
     );
   }
   const people = rosterChanges(state.id, jump.rosterBefore, jump.rosterAfter);
-  const conflicts = normalizeConflicts(payload.conflicts);
   const changedStateRefs = uniqueRefs([
     ...computeChangedStateRefs(state, jump.campaign),
     ...people.map((effect) => effect.ref),
-    ...conflicts.flatMap((conflict) => conflict.affectedRefs ?? []),
   ]);
   const summary =
     payload.publicSummary ??
@@ -142,10 +124,8 @@ export function buildGmTimeCascadeProjectedEffect(
     });
 
   return {
-    affectedFamilies: declareAffectedFamilies(state.id, changedStateRefs),
     summary,
     changedStateRefs,
-    conflicts,
     effect: {
       type: 'gm.campaign.time_cascade_applied',
       domain: 'time',
@@ -169,14 +149,6 @@ export function buildGmTimeCascadeProjectedEffect(
       publicSummary: summary,
     },
   };
-}
-
-function campaignRef(campaignId: string): string {
-  return `campaign:${campaignId}`;
-}
-
-export function campaignFieldRef(campaignId: string, field: string): string {
-  return `campaign:${campaignId}:${field}`;
 }
 
 /** `state` as it leaves for the jump's destination, or why it cannot. */
@@ -206,15 +178,6 @@ function depart(
     );
   }
   return { campaign: departForSystem(state, trip) };
-}
-
-function normalizeConflicts(
-  conflicts: IGmTimeCascadeInterventionCommandPayload['conflicts'] | undefined,
-): readonly IGmTimeCascadeInterventionConflictInput[] {
-  return (conflicts ?? []).filter(
-    (conflict) =>
-      isNonEmptyString(conflict.code) && isNonEmptyString(conflict.message),
-  );
 }
 
 function computeChangedStateRefs(
@@ -272,18 +235,6 @@ function buildPublicSummary(input: {
   return `${dateSummary} Campaign location changed from ${input.fromSystemId ?? 'terra'} to ${input.toSystemId}.`;
 }
 
-function failure(
-  code: string,
-  reason: string,
-  affectedRefs: readonly string[],
-): IGmTimeCascadeProjectedEffectFailure {
-  return { code, reason, affectedRefs };
-}
-
 function uniqueRefs(refs: readonly string[]): readonly string[] {
   return Array.from(new Set(refs));
-}
-
-function isNonEmptyString(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0;
 }

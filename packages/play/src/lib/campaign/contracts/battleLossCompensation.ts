@@ -7,6 +7,7 @@ import type { IBattleLossOffer } from '@/types/campaign/BattleLossOffer';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { isBeyondRepair } from '@/lib/finances/beyondRepair';
 import { unitPriceMultiplier } from '@/lib/finances/equipmentPrice';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { unitSaleValue } from '@/lib/finances/unitSaleValue';
@@ -20,14 +21,25 @@ import type { IDayEvent } from '../dayPipeline';
 
 import { localMarketRefusal } from '../markets/offerLifecycle';
 import { campaignWithoutUnit } from '../markets/unitDeparture';
-import { isBeyondRepair, recoverWreck } from '../repair/beyondRepair';
+import { recoverWreck } from '../repair/beyondRepair';
 import { buildTicketsFromUnitState } from '../repair/repairQueueBuilder';
 import { isActiveRepairTicket } from '../repair/repairTicketLifecycle';
-import { scaledShare } from './contractPayOptions';
+import { scaledShare, termsUnderOptions } from './contractPayOptions';
 import { battleLossShare } from './contractTerms';
 
+const PAYMENT_PREFIX = 'tx-battle-loss-';
+
 const paymentId = (matchId: string, unitId: string): string =>
-  `tx-battle-loss-${matchId}-${unitId}`;
+  `${PAYMENT_PREFIX}${matchId}-${unitId}`;
+
+/** Whether the ledger has a payment for this unit's wreck, from any battle. */
+export const isBattleLossPaid = (
+  transactions: readonly { readonly id: string }[],
+  unitId: string,
+): boolean =>
+  transactions.some(
+    ({ id }) => id.startsWith(PAYMENT_PREFIX) && id.endsWith(`-${unitId}`),
+  );
 
 /** Whether the campaign still has this unit as something to give up for good. */
 function isLost(campaign: ICampaign, unitId: string): boolean {
@@ -71,11 +83,13 @@ export function offerBattleLosses<T extends ICampaign>({
     isContract(contract) && !isContractInert(contract)
       ? contract.terms
       : undefined;
-  const share = scaledShare(
-    terms,
-    'battleLoss',
-    terms ? battleLossShare(terms.agreed.support) : 0,
-  );
+  const share = terms
+    ? scaledShare(
+        termsUnderOptions(before.options, terms),
+        'battleLoss',
+        battleLossShare(terms.agreed.support),
+      )
+    : 0;
   if (!share || !contractId) return { campaign: after, events };
 
   for (const { delta, rosterUnitId: unitId } of plan.writes) {
@@ -149,8 +163,9 @@ export function openBattleLossOffers(
 }
 
 /**
- * Why a wreck cannot be sold or refitted: its offer waits for a choice, or an
- * older save shows that the employer paid for it and left it on the roster.
+ * Why a wreck cannot be sold or refitted: its offer waits for a choice, it was
+ * left on a field the enemy held, or an older save shows that the employer paid
+ * for it and left it on the roster.
  */
 export function wreckClaimRefusal(
   campaign: ICampaign,
@@ -158,7 +173,10 @@ export function wreckClaimRefusal(
 ): string | undefined {
   if (openBattleLossOffers(campaign).some((offer) => offer.unitId === unitId))
     return 'Choose first on the campaign page: take the employer’s money or keep the wreck.';
-  const matchId = campaign.unitCombatStates?.[unitId]?.lastCombatOutcomeId;
+  const state = campaign.unitCombatStates?.[unitId];
+  if (state?.leftOnField && isLost(campaign, unitId))
+    return 'This wreck was left on a field the enemy held, so it is no longer yours to sell or refit.';
+  const matchId = state?.lastCombatOutcomeId;
   return matchId &&
     isLost(campaign, unitId) &&
     campaign.finances.transactions.some(
@@ -205,7 +223,8 @@ export function keepBattleLossWreck(
 ): Partial<ICampaign> & Pick<ICampaign, 'forces'> {
   const maxState = campaign.unitMaxStates?.[unitId];
   const lost = campaign.unitCombatStates[unitId];
-  const state = lost && recoverWreck(lost, maxState);
+  const state =
+    lost && recoverWreck({ ...lost, leftOnField: undefined }, maxState);
   const known = new Set(campaign.repairQueue?.map(({ ticketId }) => ticketId));
   const tickets =
     state && maxState

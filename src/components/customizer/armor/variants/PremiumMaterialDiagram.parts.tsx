@@ -1,131 +1,15 @@
 import React from 'react';
 
-import type { MechLocation } from '@/types/construction';
-import type { LocationArmorData } from '@/types/construction/LocationArmorData';
-import type { MechConfigType } from '@/types/construction/MechConfigType';
+import { darkenColor } from '@/utils/armor/armorColors';
 
-import { darkenColor, lightenColor } from '@/utils/armor/armorColors';
-
-import type { ResolvedPosition } from '../shared/layout';
+import type { BaseArmorLocationProps } from '../shared/ArmorVariantRenderHelpers';
 
 import { ArmorLocationInteractionGroup } from '../shared/ArmorLocationInteractionGroup';
+import { NumberBadge } from '../shared/LocationRenderer';
 import {
   buildPremiumLocationModel,
   type PremiumLocationModel,
 } from './PremiumMaterialDiagram.location';
-
-interface NumberBadgeProps {
-  x: number;
-  y: number;
-  value: number;
-  color: string;
-  size?: number;
-}
-
-function NumberBadge({
-  x,
-  y,
-  value,
-  color,
-  size = 24,
-}: NumberBadgeProps): React.ReactElement {
-  const radius = size / 2;
-
-  return (
-    <g>
-      <circle
-        cx={x}
-        cy={y}
-        r={radius + 2}
-        fill="none"
-        stroke={lightenColor(color, 0.2)}
-        strokeWidth={1.5}
-        opacity={0.6}
-      />
-      <circle
-        cx={x}
-        cy={y}
-        r={radius}
-        fill={darkenColor(color, 0.3)}
-        stroke={color}
-        strokeWidth={1}
-      />
-      <circle
-        cx={x}
-        cy={y - radius * 0.3}
-        r={radius * 0.6}
-        fill="url(#armor-metallic)"
-        opacity={0.5}
-      />
-      <text
-        x={x}
-        y={y + size * 0.15}
-        textAnchor="middle"
-        fontSize={size * 0.55}
-        fontWeight="bold"
-        fill="white"
-        style={{ textShadow: '0 1px 2px rgba(0,0,0,0.5)' }}
-      >
-        {value}
-      </text>
-    </g>
-  );
-}
-
-interface DotIndicatorProps {
-  x: number;
-  y: number;
-  fillPercent: number;
-  color: string;
-  dots?: number;
-  dotSize?: number;
-  gap?: number;
-}
-
-function DotIndicator({
-  x,
-  y,
-  fillPercent,
-  color,
-  dots = 5,
-  dotSize = 4,
-  gap = 2,
-}: DotIndicatorProps): React.ReactElement {
-  const filledDots = Math.ceil((fillPercent / 100) * dots);
-  const totalWidth = dots * dotSize + (dots - 1) * gap;
-  const startX = x - totalWidth / 2;
-
-  return (
-    <g>
-      {Array.from({ length: dots }).map((_, i) => {
-        const isFilled = i < filledDots;
-        return (
-          <circle
-            key={i}
-            cx={startX + i * (dotSize + gap) + dotSize / 2}
-            cy={y}
-            r={dotSize / 2}
-            fill={isFilled ? color : '#334155'}
-            stroke={isFilled ? lightenColor(color, 0.2) : '#475569'}
-            strokeWidth={0.5}
-            className="transition-all duration-200"
-          />
-        );
-      })}
-    </g>
-  );
-}
-
-interface PremiumLocationProps {
-  location: MechLocation;
-  position: ResolvedPosition;
-  data?: LocationArmorData;
-  isSelected: boolean;
-  isHovered: boolean;
-  onClick: () => void;
-  onHover: (hovered: boolean) => void;
-  configType?: MechConfigType;
-}
 
 interface PremiumLocationSectionProps {
   model: PremiumLocationModel;
@@ -212,17 +96,6 @@ function PremiumFrontSection({
         color={model.frontColor}
         size={model.frontBadgeSize}
       />
-
-      {model.showFrontDots && (
-        <DotIndicator
-          x={model.center.x}
-          y={pos.y + model.frontSectionHeight - 10}
-          fillPercent={model.frontPercent}
-          color={model.frontColor}
-          dots={model.frontDotCount}
-          dotSize={model.frontDotSize}
-        />
-      )}
 
       {model.cornerRivetPoints.map((point) => (
         <circle
@@ -313,15 +186,6 @@ function PremiumRearSection({
         color={model.rearColor}
         size={model.rearBadgeSize}
       />
-
-      <DotIndicator
-        x={model.center.x}
-        y={model.dividerY + model.rearSectionHeight - 8}
-        fillPercent={model.rearPercent}
-        color={model.rearColor}
-        dots={4}
-        dotSize={3}
-      />
     </>
   );
 }
@@ -360,15 +224,13 @@ export function PremiumLocation({
   isHovered,
   onClick,
   onHover,
-  configType = 'biped',
-}: PremiumLocationProps): React.ReactElement {
+}: BaseArmorLocationProps): React.ReactElement {
   const model = buildPremiumLocationModel({
     location,
     position,
     data,
     isSelected,
     isHovered,
-    configType,
   });
 
   return (

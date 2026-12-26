@@ -15,7 +15,6 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 
 import { rollMargin } from '../rollReadout';
-export { ShotCoverKind } from '@/lib/battle-session/planning/shotCover';
 
 /**
  * What a resolved shot meant for the viewer, read only from events they

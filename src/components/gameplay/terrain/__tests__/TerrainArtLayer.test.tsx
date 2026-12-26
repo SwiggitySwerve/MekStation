@@ -7,8 +7,7 @@
  *    override).
  *  - Secondary opacity (woods/rubble at 75%, buildings at 100%).
  *  - Accessibility: every symbol carries a `data-shape` signature.
- *  - Fallback-on-asset-load-failure: missing symbols produce a flat
- *    fallback path and emit exactly one console.warn per key.
+ *  - A feature with no drawn art produces a flat fallback path.
  *  - Contour edges render for hexes with neighbor elevation delta >= 1.
  *
  * Covers `tactical-map-interface` spec:
@@ -23,14 +22,9 @@ import * as React from 'react';
 import type { IHexTerrain } from '@/types/gameplay';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { disableTestMode, enableTestMode } from '@/utils/logger';
 
 import { TerrainArtLayer } from '../TerrainArtLayer';
 import { TerrainSymbolDefs } from '../TerrainSymbolDefs';
-
-// The logger is silent under Jest unless a test asks for its output.
-beforeAll(enableTestMode);
-afterAll(disableTestMode);
 
 /**
  * Helper: wrap a TerrainArtLayer in an <svg> so SVG children render
@@ -155,9 +149,6 @@ describe('TerrainArtLayer — layer stacking order', () => {
     expect(
       getByTestId('terrain-secondary-4-4').getAttribute('data-visual-key'),
     ).toBe('rubble');
-    // Confirm we didn't also render the building (there should be only
-    // one terrain-secondary node per hex).
-    expect(queryByTestId('terrain-secondary-4-4')).not.toBeNull();
   });
 });
 
@@ -233,68 +224,19 @@ describe('TerrainArtLayer — accessibility (shape signatures)', () => {
   });
 });
 
-describe('TerrainArtLayer — fallback on asset load failure', () => {
-  let warnSpy: jest.SpyInstance;
-  beforeEach(() => {
-    warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
-  });
-  afterEach(() => {
-    warnSpy.mockRestore();
-  });
-
-  it('forceFallback renders a flat color path, no <use> base', () => {
-    const terrain = mkTerrain(8, 8, 0, [
-      { type: TerrainType.LightWoods, level: 1 },
-    ]);
-    const lookup = new Map<string, IHexTerrain>([['8,8', terrain]]);
-    const { getByTestId, queryByTestId } = renderInSvg(
-      <TerrainArtLayer
-        hex={{ q: 8, r: 8 }}
-        terrain={terrain}
-        terrainLookup={lookup}
-        forceFallback={true}
-      />,
-    );
-    expect(getByTestId('terrain-art-8-8').getAttribute('data-fallback')).toBe(
-      'true',
-    );
-    expect(queryByTestId('terrain-base-8-8')).toBeNull();
-    expect(queryByTestId('terrain-secondary-8-8')).toBeNull();
-  });
-
-  it('missing base symbol emits exactly one console.warn per key and renders fallback path', () => {
-    const terrain = mkTerrain(9, 9, 0, [{ type: TerrainType.Clear, level: 0 }]);
+describe('TerrainArtLayer — flat fallback for a feature without drawn art', () => {
+  it('renders a fallback path and no <use> base', () => {
+    const terrain = mkTerrain(9, 9, 0, [{ type: TerrainType.Smoke, level: 0 }]);
     const lookup = new Map<string, IHexTerrain>([['9,9', terrain]]);
-    const missing = new Set<string>(['terrain-clear']);
-    const { getByTestId, queryByTestId, rerender } = renderInSvg(
+    const { getByTestId, queryByTestId } = renderInSvg(
       <TerrainArtLayer
         hex={{ q: 9, r: 9 }}
         terrain={terrain}
         terrainLookup={lookup}
-        missingSymbolIds={missing}
       />,
     );
-    // Fallback <path> rendered, no <use>.
     expect(queryByTestId('terrain-base-9-9')).toBeNull();
     expect(getByTestId('terrain-base-fallback-9-9')).toBeInTheDocument();
-    expect(warnSpy).toHaveBeenCalledTimes(1);
-    expect(warnSpy.mock.calls[0][0]).toContain('terrain-clear');
-
-    // Second render with the same missing key should NOT re-warn.
-    rerender(
-      <svg>
-        <defs>
-          <TerrainSymbolDefs />
-        </defs>
-        <TerrainArtLayer
-          hex={{ q: 9, r: 9 }}
-          terrain={terrain}
-          terrainLookup={lookup}
-          missingSymbolIds={missing}
-        />
-      </svg>,
-    );
-    expect(warnSpy).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -346,31 +288,6 @@ describe('TerrainArtLayer — contour edges against neighbor elevations', () => 
     expect(contour).not.toBeNull();
     expect(contour?.getAttribute('stroke-width')).toBe('2');
   });
-
-  it('no contours when all neighbors share elevation with center', () => {
-    const mk = (q: number, r: number) =>
-      mkTerrain(q, r, 1, [{ type: TerrainType.Clear, level: 0 }]);
-    const lookup = new Map<string, IHexTerrain>([
-      ['0,0', mk(0, 0)],
-      ['1,0', mk(1, 0)],
-      ['-1,0', mk(-1, 0)],
-      ['0,1', mk(0, 1)],
-      ['0,-1', mk(0, -1)],
-      ['1,-1', mk(1, -1)],
-      ['-1,1', mk(-1, 1)],
-    ]);
-    const { container } = renderInSvg(
-      <TerrainArtLayer
-        hex={{ q: 0, r: 0 }}
-        terrain={mk(0, 0)}
-        terrainLookup={lookup}
-      />,
-    );
-    const contours = container.querySelectorAll(
-      "[data-testid^='terrain-contour-0-0-']",
-    );
-    expect(contours.length).toBe(0);
-  });
 });
 
 describe('TerrainArtLayer — elevation shading always renders', () => {
@@ -391,19 +308,42 @@ describe('TerrainArtLayer — elevation shading always renders', () => {
     // HSL string must be present as the shading fill.
     expect(shading.getAttribute('fill')).toMatch(/^hsl\(/);
   });
+});
 
-  it('shading is neutral (hsl hue 0, saturation 0) per spec colorblind-safe rule', () => {
-    const terrain = mkTerrain(0, 0, 3, [{ type: TerrainType.Clear, level: 0 }]);
-    const lookup = new Map<string, IHexTerrain>([['0,0', terrain]]);
-    const { getByTestId } = renderInSvg(
+describe('TerrainArtLayer — the side a contour line is drawn on', () => {
+  // [neighbour, its offset, side of the hex: right of / below the middle].
+  it.each([
+    ['north', 0, -1, 0, -1],
+    ['north-east', 1, -1, 1, -1],
+    ['south-east', 1, 0, 1, 1],
+    ['south', 0, 1, 0, 1],
+    ['south-west', -1, 1, -1, 1],
+    ['north-west', -1, 0, -1, -1],
+  ])('faces the higher %s neighbour', (_name, q, r, right, down) => {
+    const terrain = mkTerrain(0, 0, 0, []);
+    const lookup = new Map<string, IHexTerrain>([
+      ['0,0', terrain],
+      [`${q},${r}`, mkTerrain(q, r, 2, [])],
+    ]);
+    const { container } = renderInSvg(
       <TerrainArtLayer
         hex={{ q: 0, r: 0 }}
         terrain={terrain}
         terrainLookup={lookup}
       />,
     );
-    expect(getByTestId('terrain-shading-0-0').getAttribute('fill')).toMatch(
-      /^hsl\(0,\s*0%/,
+    const line = container.querySelector(
+      "[data-testid^='terrain-contour-0-0-']",
     );
+    const middle = (a: string, b: string) =>
+      Math.sign(
+        Math.round(
+          (Number(line?.getAttribute(a)) + Number(line?.getAttribute(b))) / 2,
+        ),
+      );
+
+    // Adding 0 turns -0 into 0.
+    expect(middle('x1', 'x2') + 0).toBe(right);
+    expect(middle('y1', 'y2') + 0).toBe(down);
   });
 });

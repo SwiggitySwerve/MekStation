@@ -7,27 +7,8 @@
 import { FiringArc, type CombatLocation } from '@/types/gameplay';
 
 import {
-  FRONT_HIT_LOCATION_TABLE,
-  LEFT_HIT_LOCATION_TABLE,
-  RIGHT_HIT_LOCATION_TABLE,
-  REAR_HIT_LOCATION_TABLE,
-  getHitLocationTable,
-  rollD6,
-  roll2d6,
   createDiceRoll,
-  determineHitLocation,
   determineHitLocationFromRoll,
-  isLegLocation,
-  isCriticalLocation,
-  isHeadHit,
-  usesRearArmor,
-  PUNCH_HIT_LOCATION_TABLE,
-  KICK_HIT_LOCATION_TABLE,
-  determinePunchLocation,
-  determineKickLocation,
-  distributeClusterHits,
-  groupHitsByLocation,
-  getLocationDisplayName,
   getStandardLocations,
   getAllLocations,
 } from '../hitLocation';
@@ -84,25 +65,6 @@ describe('getAllLocations', () => {
     expect(locations).toContain('right_arm');
     expect(locations).toContain('left_leg');
     expect(locations).toContain('right_leg');
-  });
-});
-
-describe('isLegLocation', () => {
-  it('should return true for left_leg', () => {
-    expect(isLegLocation('left_leg')).toBe(true);
-  });
-
-  it('should return true for right_leg', () => {
-    expect(isLegLocation('right_leg')).toBe(true);
-  });
-
-  it('should return false for non-leg locations', () => {
-    expect(isLegLocation('head')).toBe(false);
-    expect(isLegLocation('center_torso')).toBe(false);
-    expect(isLegLocation('left_arm')).toBe(false);
-    expect(isLegLocation('right_arm')).toBe(false);
-    expect(isLegLocation('left_torso')).toBe(false);
-    expect(isLegLocation('right_torso')).toBe(false);
   });
 });
 

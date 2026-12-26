@@ -1,5 +1,5 @@
 /**
- * Locked door bodies for `CampaignMatchHost` (finding #78).
+ * Locked door bodies for `CampaignMatchHost`.
  *
  * WHY THEY LIVE HERE. The host file is the public door surface and the
  * single-writer lock. Adding the reconcile batch door pushed it past
@@ -142,11 +142,17 @@ export async function openLocked(
   }
 }
 
-/** A journey is judged against the star map, which is a download of its own. */
-async function loadStarMapForJourney(
+/**
+ * A journey is judged against the star map and a signed contract dated by it.
+ * The map is a download of its own.
+ */
+export async function loadStarMapFor(
   intent: CampaignHostCommand,
 ): Promise<void> {
-  if (intent.kind === 'AdvanceDay' && intent.payload.travelToSystemId) {
+  if (
+    intent.kind === 'AcceptContract' ||
+    (intent.kind === 'AdvanceDay' && intent.payload.travelToSystemId)
+  ) {
     await loadStarMap();
   }
 }
@@ -172,7 +178,7 @@ export async function handleIntentLocked(
     intent,
   );
   if (retry) return retry;
-  await loadStarMapForJourney(intent);
+  await loadStarMapFor(intent);
 
   // Guest-facing path: derived events are attributed to the guest
   // author. CO1 has one host/guest pair and no player id on the intent,
@@ -212,7 +218,7 @@ export async function applyHostIntentLocked(
     intent,
   );
   if (retry) return answered(retry);
-  await loadStarMapForJourney(intent);
+  await loadStarMapFor(intent);
   const validation = validateCampaignIntent(
     intent,
     host.readState(),
@@ -233,7 +239,6 @@ export async function applyHostIntentLocked(
 export async function creditSalvagePoolLocked(
   host: ICampaignMatchHostLockedContext,
   value: number,
-  reason: string,
 ): Promise<CampaignIntentResult> {
   if (host.isClosed()) return sessionClosed();
   if (!(value > 0) || !Number.isFinite(value)) {
@@ -243,7 +248,6 @@ export async function creditSalvagePoolLocked(
       reason: 'malformed-intent',
     };
   }
-  void reason;
   const outcome = await host.commitEvents([
     {
       type: 'SalvageAllocated',
@@ -267,7 +271,6 @@ export async function applyRosterUnitChangeLocked(
   campaignId: string,
   change: CampaignRosterChangeKind,
   unit: ICampaignRosterUnitChange,
-  intentTag: string,
 ): Promise<CampaignIntentResult> {
   if (host.isClosed()) return sessionClosed();
   if (campaignId !== host.campaignId) {
@@ -277,7 +280,6 @@ export async function applyRosterUnitChangeLocked(
       reason: 'campaign-mismatch',
     };
   }
-  void intentTag;
   const outcome = await host.commitEvents([
     {
       type: 'RosterUnitChanged',
@@ -344,7 +346,6 @@ class CampaignMissionLaunchRefusal extends Error {
     readonly code:
       | 'COOP_MISSION_INVALID_SESSION'
       | 'COOP_MISSION_LEGACY_RECEIPT'
-      | 'COOP_MISSION_JOURNAL_REQUIRED'
       | 'COOP_MISSION_STALE_HEAD',
   ) {
     super(code);
@@ -363,9 +364,6 @@ export async function announceMissionLaunchedLocked(
   }
   if (receipt.deployingPlayerIds === undefined) {
     throw new CampaignMissionLaunchRefusal('COOP_MISSION_LEGACY_RECEIPT');
-  }
-  if (!host.eventStore.appendCommandBatch) {
-    throw new CampaignMissionLaunchRefusal('COOP_MISSION_JOURNAL_REQUIRED');
   }
   const outcome = await host.commitEvents(
     [

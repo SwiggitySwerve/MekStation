@@ -4,6 +4,8 @@
  * Defines interfaces for combat vehicles, VTOLs, and support vehicles.
  */
 
+import type { IMountedWeaponQuirks } from '@/types/equipment/MountedEquipment';
+
 import type {
   SuperHeavyVehicleLocation,
   VehicleLocation,
@@ -15,9 +17,7 @@ import type { VehicleSourceIdentity } from './VehicleSerialization';
 
 import { UnitType } from './BattleMechInterfaces';
 
-// ============================================================================
 // Turret Configuration
-// ============================================================================
 
 /**
  * Turret type enumeration
@@ -60,14 +60,14 @@ export interface IVehicleAllowanceSourceContext extends IVehicleTurretSourceCont
   readonly baseChassisFireConWeight?: number;
 }
 
-// ============================================================================
 // Vehicle Equipment
-// ============================================================================
 
 /**
  * Vehicle-mounted equipment item
  */
 export interface IVehicleMountedEquipment extends IUnitMountedEquipmentIdentity {
+  /** Design quirks of this weapon; see serialization/carriedWeaponQuirks. */
+  readonly weaponQuirks?: IMountedWeaponQuirks;
   /** Preserve source BV identity only while this resolved mount is unchanged. */
   readonly sourceIdentity?: Readonly<VehicleSourceIdentity>;
   /** Explicit kind survives canonical IDs shared by ammunition and launchers. */
@@ -93,9 +93,7 @@ export interface IVehicleMountedEquipment extends IUnitMountedEquipmentIdentity 
   readonly linkedAmmoId?: string;
 }
 
-// ============================================================================
 // Combat Vehicle Interface
-// ============================================================================
 
 /**
  * Interface for combat vehicles (tanks, APCs, etc.)
@@ -191,9 +189,7 @@ export interface IVehicle
   readonly bvBreakdown?: import('@/utils/construction/vehicle/vehicleBV').IVehicleBVBreakdown;
 }
 
-// ============================================================================
 // VTOL Interface
-// ============================================================================
 
 /**
  * Interface for VTOL (Vertical Take-Off and Landing) vehicles
@@ -238,9 +234,7 @@ export interface IVTOL
   readonly bvBreakdown?: import('@/utils/construction/vehicle/vehicleBV').IVehicleBVBreakdown;
 }
 
-// ============================================================================
 // Support Vehicle Interface
-// ============================================================================
 
 /**
  * Support vehicle size class
@@ -329,9 +323,7 @@ export interface ISupportVehicle
   readonly bvBreakdown?: import('@/utils/construction/vehicle/vehicleBV').IVehicleBVBreakdown;
 }
 
-// ============================================================================
 // Vehicle Unit Discriminated Union
-// ============================================================================
 
 /**
  * Canonical vehicle unit shape across all three vehicle subtypes.
@@ -347,10 +339,6 @@ export interface ISupportVehicle
  * runs against them.
  */
 export type IVehicleUnit = IVehicle | IVTOL | ISupportVehicle;
-
-// ============================================================================
-// Type Guards
-// ============================================================================
 
 /**
  * Check if unit is a combat vehicle

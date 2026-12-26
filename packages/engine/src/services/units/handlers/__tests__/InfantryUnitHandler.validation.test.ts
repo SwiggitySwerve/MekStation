@@ -4,15 +4,6 @@
  * Comprehensive tests for Infantry BLK parsing, validation, calculations, and serialization
  */
 
-import { IBlkDocument } from '@/types/formats/BlkFormat';
-import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import {
-  InfantryArmorKit,
-  InfantrySpecialization,
-} from '@/types/unit/PersonnelInterfaces';
-import { calculateInfantryBVFromUnit } from '@/utils/construction/infantry';
-
 import {
   type InfantryUnitHandler,
   createInfantryHandler,
@@ -20,12 +11,7 @@ import {
 // ============================================================================
 import {
   createMockBlkDocument,
-  createJumpInfantryDocument,
-  createMechanizedInfantryDocument,
   createFieldGunInfantryDocument,
-  createAntiMechInfantryDocument,
-  createAugmentedInfantryDocument,
-  createClanInfantryDocument,
 } from './InfantryUnitHandler.test-helpers';
 
 describe('InfantryUnitHandler', () => {
@@ -201,17 +187,6 @@ describe('InfantryUnitHandler', () => {
         expect(editorGuns(Array(3).fill('Light Field Gun')).errors).toEqual([
           'Insufficient troopers to operate the field guns!',
         ]);
-      });
-
-      it('should pass if squad size accommodates field gun crew', () => {
-        const doc = createFieldGunInfantryDocument();
-        const result = handler.parse(doc);
-        expect(result.success).toBe(true);
-
-        const validation = handler.validate(result.data!.unit);
-        expect(
-          validation.errors.some((e) => e.includes('requires more crew')),
-        ).toBe(false);
       });
     });
   });

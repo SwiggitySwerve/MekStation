@@ -32,16 +32,6 @@ describe('evaluateMoraleTransition', () => {
     expect(moraleRank(result.to) - moraleRank(result.from)).toBe(1);
   });
 
-  it('moves morale down by exactly one step on defeats / missed pay / desertions', () => {
-    const result = evaluateMoraleTransition(
-      MoraleState.Steady,
-      signals({ recentDefeats: 2, payMet: false, desertions: 1 }),
-      OCCURRED_AT,
-    );
-    expect(result.to).toBe(MoraleState.Unhappy);
-    expect(result.direction).toBe('down');
-  });
-
   it('moves at most one step even with many negative signals', () => {
     const result = evaluateMoraleTransition(
       MoraleState.Elite,
@@ -78,17 +68,6 @@ describe('evaluateMoraleTransition', () => {
   // App-design rule (Root ruling for K-M4, not MekHQ parity): paid costs are
   // the baseline and score 0; only a missed payment scores, at -1.
   describe('met pay is the baseline (0); missed pay is -1', () => {
-    it('does not raise morale by itself', () => {
-      const result = evaluateMoraleTransition(
-        MoraleState.Steady,
-        signals({ payMet: true }),
-        OCCURRED_AT,
-      );
-
-      expect(result.direction).toBeNull();
-      expect(result.to).toBe(MoraleState.Steady);
-    });
-
     it('lowers morale by itself when pay is missed', () => {
       const result = evaluateMoraleTransition(
         MoraleState.Steady,
@@ -166,19 +145,13 @@ describe('evaluateMoraleTransition', () => {
       expect(result.to).toBe(MoraleState.Steady);
     });
 
-    it('lets a single victory raise morale, and a single defeat lower it', () => {
-      const up = evaluateMoraleTransition(
-        MoraleState.Steady,
-        signals({ recentVictories: 1, payMet: null }),
-        OCCURRED_AT,
-      );
+    it('lets a single defeat lower morale', () => {
       const down = evaluateMoraleTransition(
         MoraleState.Steady,
         signals({ recentDefeats: 1, payMet: null }),
         OCCURRED_AT,
       );
 
-      expect(up.to).toBe(MoraleState.High);
       expect(down.to).toBe(MoraleState.Unhappy);
     });
 

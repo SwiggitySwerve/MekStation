@@ -9,6 +9,7 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 
+import { isLargeSupportVehicle } from './engine';
 import { hasSixSideVehicleHull } from './structure';
 
 export type VehicleArmorLocation =
@@ -164,66 +165,28 @@ export interface IGetMaxVehicleArmorInput {
 
 /** Null means no independent location maximum, matching pinned MML. */
 export function getMaxVehicleArmorForLocation(
-  input: IGetMaxVehicleArmorForLocationInput | number,
-  ...legacy:
-    | []
-    | [
-        location: VehicleArmorLocation,
-        hasTurret: boolean,
-        isVTOL: boolean,
-        hasSecondaryTurret?: boolean,
-      ]
+  input: IGetMaxVehicleArmorForLocationInput,
 ): number | null {
-  const [location, hasTurret, isVTOL, hasSecondaryTurret] = legacy as [
-    VehicleArmorLocation,
-    boolean,
-    boolean,
-    boolean | undefined,
-  ];
-  const eventInput: IGetMaxVehicleArmorForLocationInput =
-    typeof input === 'number'
-      ? {
-          tonnage: input,
-          location,
-          profile: { hasTurret, isVTOL, hasSecondaryTurret },
-        }
-      : input;
   if (
-    !getVehicleArmoredLocations(eventInput.profile).some(
-      (installed) => installed === eventInput.location,
+    !getVehicleArmoredLocations(input.profile).some(
+      (installed) => installed === input.location,
     )
   )
     return 0;
-  return eventInput.location === VTOLLocation.ROTOR
-    ? VTOL_MAX_ROTOR_ARMOR
-    : null;
+  return input.location === VTOLLocation.ROTOR ? VTOL_MAX_ROTOR_ARMOR : null;
 }
 
 /** The class-total limit never depends on the number of faces or turrets. */
-export function getMaxVehicleArmor(
-  input: IGetMaxVehicleArmorInput | number,
-  ...legacy:
-    | []
-    | [hasTurret: boolean, isVTOL: boolean, hasSecondaryTurret?: boolean]
-): number {
-  const [hasTurret, isVTOL, hasSecondaryTurret] = legacy as [
-    boolean,
-    boolean,
-    boolean | undefined,
-  ];
-  const eventInput: IGetMaxVehicleArmorInput =
-    typeof input === 'number'
-      ? { tonnage: input, profile: { hasTurret, isVTOL, hasSecondaryTurret } }
-      : input;
-  return eventInput.profile.isSupport
+export function getMaxVehicleArmor(input: IGetMaxVehicleArmorInput): number {
+  return input.profile.isSupport
     ? getSupportVehicleMaxTotalArmor(
-        eventInput.profile.motionType ??
-          (eventInput.profile.isVTOL
+        input.profile.motionType ??
+          (input.profile.isVTOL
             ? GroundMotionType.VTOL
             : GroundMotionType.TRACKED),
-        eventInput.tonnage,
+        input.tonnage,
       )
-    : getTankMaxTotalArmor(eventInput.tonnage);
+    : getTankMaxTotalArmor(input.tonnage);
 }
 
 /**
@@ -252,8 +215,7 @@ const SUPPORT_ARMOR_PER_TON: Readonly<Record<GroundMotionType, number>> = {
   [GroundMotionType.HYDROFOIL]: 0.334,
 };
 
-/** A naval support vehicle over this weight is Large (`EntityWeightClass.java:94-95,371-377`: 300 t). */
-const NAVAL_MEDIUM_SUPPORT_MAX_TONS = 300;
+/** Of a Large naval support vehicle (`EntityWeightClass.java:94-95,371-377`). */
 const LARGE_NAVAL_SUPPORT_ARMOR_PER_TON = 0.05;
 
 /**
@@ -270,7 +232,7 @@ export function getSupportVehicleMaxTotalArmor(
     motionType === GroundMotionType.SUBMARINE ||
     motionType === GroundMotionType.HYDROFOIL;
   const factor =
-    isNaval && tonnage > NAVAL_MEDIUM_SUPPORT_MAX_TONS
+    isNaval && isLargeSupportVehicle(tonnage, motionType)
       ? LARGE_NAVAL_SUPPORT_ARMOR_PER_TON
       : SUPPORT_ARMOR_PER_TON[motionType];
   return 4 + Math.trunc(tonnage * factor);

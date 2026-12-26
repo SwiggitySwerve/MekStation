@@ -1,13 +1,10 @@
+import type { IBattleModifier } from '@/types/scenario';
+
 import { ModifierEffect, ScenarioObjectiveType } from '@/types/scenario';
 
-import { defineBattleModifier } from './modifierDefinition';
-
-export const TIME_PRESSURE = defineBattleModifier({
+export const TIME_PRESSURE: IBattleModifier = {
   id: 'time_pressure',
   name: 'Time Pressure',
-  descriptionParts: [
-    'External factors require a quick resolution. The turn limit is reduced by 3 turns.',
-  ],
   effect: ModifierEffect.Negative,
   applicability: {
     weight: 10,
@@ -25,14 +22,13 @@ export const TIME_PRESSURE = defineBattleModifier({
     },
   },
   tags: ['time', 'pressure', 'difficulty'],
-});
+  description:
+    'External factors require a quick resolution. The turn limit is reduced by 3 turns.',
+};
 
-export const EXTENDED_ENGAGEMENT = defineBattleModifier({
+export const EXTENDED_ENGAGEMENT: IBattleModifier = {
   id: 'extended_engagement',
   name: 'Extended Engagement',
-  descriptionParts: [
-    'No time pressure allows for a longer engagement. Turn limit increased by 5 turns.',
-  ],
   effect: ModifierEffect.Positive,
   applicability: {
     weight: 8,
@@ -49,4 +45,6 @@ export const EXTENDED_ENGAGEMENT = defineBattleModifier({
     },
   },
   tags: ['time', 'extension', 'help'],
-});
+  description:
+    'No time pressure allows for a longer engagement. Turn limit increased by 5 turns.',
+};

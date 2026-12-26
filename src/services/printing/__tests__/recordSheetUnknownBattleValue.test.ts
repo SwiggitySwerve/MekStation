@@ -11,7 +11,6 @@ import type { IUnitConfig } from '@/services/printing/recordsheet/types';
 import type { IRecordSheetData } from '@/types/printing';
 
 import { resetMmDataAssetService } from '@/services/assets/MmDataAssetService';
-import { extractHeader } from '@/services/printing/recordsheet/dataExtractors';
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
 import { bindAerospace } from '@/services/printing/svgRecordSheetRenderer/aerospace/bindings';
 import { bindBattleArmor } from '@/services/printing/svgRecordSheetRenderer/battlearmor/bindings';
@@ -159,21 +158,6 @@ const MECH_TEMPLATE =
   '<svg xmlns="http://www.w3.org/2000/svg" width="576" height="756"><text id="type"/><text id="bv"/></svg>';
 
 describe('header extraction keeps an unknown BV absent', () => {
-  it.each(UNKNOWN_BV)('%s BV is absent, not 0', (_label, battleValue) => {
-    const header = extractHeader({ ...identity, battleValue });
-    expect(header).not.toHaveProperty('battleValue');
-  });
-
-  it('keeps a real computed BV of 0', () => {
-    expect(extractHeader({ ...identity, battleValue: 0 }).battleValue).toBe(0);
-  });
-
-  it('keeps a computed BV', () => {
-    expect(extractHeader({ ...identity, battleValue: 1234 }).battleValue).toBe(
-      1234,
-    );
-  });
-
   it.each(UNKNOWN_BV)(
     'every family drops a %s BV from its extracted header',
     (_label, battleValue) => {

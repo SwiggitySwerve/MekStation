@@ -24,12 +24,12 @@ import {
   selectActiveLoans,
   selectBalance,
   selectBillablePilotCount,
-  selectDailyCostProjection,
   selectLoans,
   selectPersonnelMarket,
   selectTransactionLedger,
   selectVisibleContractOffers,
 } from '../campaignCommandSelectors';
+import { selectDailyCostProjection } from '../dailyCostProjection';
 
 describe('campaignCommandSelectors', () => {
   describe('fresh campaign — empty projections', () => {
@@ -123,17 +123,15 @@ describe('campaignCommandSelectors', () => {
       expect(selectActiveLoans(populated())).toHaveLength(1);
     });
 
-    it('sums the active-loan daily repayment', () => {
-      // 1,000,000 * 1.1 / 100 = 11,000 / day.
-      expect(selectActiveLoanDailyRepayment(populated())).toBeCloseTo(11_000);
-    });
-
     it('includes loan repayment in the daily-cost projection', () => {
-      const projection = selectDailyCostProjection(populated(), 0);
-      expect(projection.loanRepayment).toBeCloseTo(11_000);
-      expect(projection.total).toBeCloseTo(
-        projection.salaries + projection.maintenance + 11_000,
-      );
+      const projection = selectDailyCostProjection(populated(), [], new Map());
+      expect(projection.perDay).toContainEqual({
+        id: 'loan-repayment',
+        label: 'Loan Repayment',
+        amount: 11_000,
+      });
+      expect(projection.total).toBe(11_000);
+      expect(projection.perDay).toHaveLength(1);
     });
 
     it('hides declined offers from the visible contract market', () => {

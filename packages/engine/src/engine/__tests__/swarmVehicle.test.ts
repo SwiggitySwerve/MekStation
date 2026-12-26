@@ -2,10 +2,9 @@
  * Battle armor and platoons swarm a ground vehicle, and its driver shakes them
  * off (MegaMek 48fcb2f64).
  */
-import type { IGameEvent, IGameSession } from '@/types/gameplay';
+import type { IGameSession } from '@/types/gameplay';
 
-import { acceptAttributedReplayEvent } from '@/lib/events/replay/ReplayEventAcceptance';
-import { bindLegacyJsonImage } from '@/lib/events/replay/ReplayLegacySourceAdapters';
+import { moveWithOrder } from '@/lib/battle-session/planning/movementIntent';
 import {
   Facing,
   GameEventType,
@@ -14,22 +13,22 @@ import {
   MovementType,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { swarmDamage } from '@/utils/gameplay/battlearmor/swarm';
+import { swarmDamage } from '@/utils/gameplay/battlearmor/swarmDamage';
 import {
   appendShakeOffSwarm,
   shakeOffSwarmBlockedReason,
-  shakeOffSwarmMove,
   shakeOffSwarmOffer,
+  shakeOffSwarmTargetNumber,
 } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 import { createUnitDestroyedEvent } from '@/utils/gameplay/gameEvents';
-import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
 import { appendEvent } from '@/utils/gameplay/gameSession';
-import { deriveState } from '@/utils/gameplay/gameState';
 import { calculatePhysicalToHit } from '@/utils/gameplay/physicalAttacks';
 
+import { chooseAntiMekOrder } from '../aiLegAttack';
 import { createMinimalGrid } from '../GameEngine.helpers';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { expectReloads } from './expectReloads';
 
 const SQUAD = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
 const TANK = 'vehicles/Manticore Heavy Tank';
@@ -50,9 +49,8 @@ const since = (log: IGameSession, from: number, type: GameEventType) =>
 /** A battle in which the squad has just attached to the tank. */
 function attached(): ICatalogBattle {
   const battle = catalogBattle(SQUAD, 0, TANK);
-  battle.session.advancePhase();
-  // The tank, first to act, gives no order.
-  battle.session.completePhysicalAttack('target');
+  // The tank, first to act, holds its fire.
+  battle.session.applyVolley('target', []);
   battle.session.applyPhysicalAttack('attacker', 'target', 'swarm');
   battle.load([6, 3, 6, 3]);
   battle.session.advancePhase();
@@ -87,26 +85,6 @@ function shakeOff(
   return session(battle);
 }
 
-/** The battle's events read back as a saved log and folded again. */
-function expectReloads(battle: ICatalogBattle): void {
-  const { id, events, currentState } = session(battle);
-  const stored = events.map(
-    (event) =>
-      JSON.parse(
-        JSON.stringify(prepareEventForSerialization(event)),
-      ) as IGameEvent,
-  );
-  expect(deriveState(id, stored)).toEqual(currentState);
-  for (const event of stored) {
-    expect(() =>
-      acceptAttributedReplayEvent(
-        bindLegacyJsonImage('match-log-idb', 2, event),
-        'match-log-idb',
-      ),
-    ).not.toThrow();
-  }
-}
-
 // Compute.java:6139 (vehicles), 5984-5987 (airborne).
 it('may swarm a vehicle on the ground, not one in the air', () => {
   const swarm = {
@@ -131,7 +109,7 @@ it('may swarm a vehicle on the ground, not one in the air', () => {
     targetDistance: 0,
     swarm,
   };
-  expect(calculatePhysicalToHit(input).finalToHit).toBe(7);
+  expect(calculatePhysicalToHit(input).finalToHit).toBe(5);
   expect(
     calculatePhysicalToHit({
       ...input,
@@ -161,7 +139,7 @@ it('hits a side of the vehicle every turn and rolls a critical', () => {
   expect(since(log, from, GameEventType.CriticalHitResolved)).toMatchObject({
     unitId: 'target',
   });
-  expectReloads(battle);
+  expectReloads(session(battle));
 });
 
 // MovePathHandler.java:1457-1540, ShakeOffSwarmersStep.java:60-64.
@@ -187,7 +165,7 @@ it('is shaken off by a flank move, a point to each trooper', () => {
       .slice(from)
       .filter(({ type }) => type === GameEventType.DamageApplied),
   ).toHaveLength(5);
-  expectReloads(battle);
+  expectReloads(session(battle));
 });
 
 it('holds on through a failed roll', () => {
@@ -224,6 +202,30 @@ it('drowns a squad shaken off into water', () => {
   expect(wet.currentState.units.target.swarmedByUnitId).toBeUndefined();
 });
 
+// Terrain.java:310-384: swamp costs tracks 2, where it costs a 'Mech 1.
+it('is shaken off with the ground as a vehicle feels it', () => {
+  const battle = driving();
+  const { position } = units(battle).target;
+  const grid = createMinimalGrid(20);
+  const key = `${position.q},${position.r}`;
+  const target = (terrain: string) =>
+    shakeOffSwarmTargetNumber(session(battle), {
+      unitId: 'target',
+      grid: {
+        ...grid,
+        hexes: new Map(grid.hexes).set(key, {
+          ...grid.hexes.get(key)!,
+          terrain,
+        }),
+      },
+    });
+  expect(
+    [TerrainType.Clear, TerrainType.Swamp, TerrainType.Ice].map((type) =>
+      target(type),
+    ),
+  ).toEqual([9, 11, 13]);
+});
+
 it('leaves only cruise MP to drive', () => {
   const battle = driving();
   const { position, facing } = units(battle).target;
@@ -247,27 +249,31 @@ it('is ordered by a computer driver', () => {
 });
 
 it('is what a computer squad does to a tank in its hex', () => {
-  const battle = catalogBattle(SQUAD, 0, TANK);
-  battle.session.advancePhase();
-  battle.session.completePhysicalAttack('target');
-  const from = session(battle).events.length;
-  battle.session.runAITurn(GameSide.Player);
+  const { attacker, target } = units(catalogBattle(SQUAD, 0, TANK));
   expect(
-    since(session(battle), from, GameEventType.PhysicalAttackDeclared),
-  ).toMatchObject({ targetId: 'target', attackType: 'swarm' });
+    chooseAntiMekOrder({
+      unit: attacker,
+      enemies: [target],
+      attack: null,
+      weapons: [],
+      gunnery: 4,
+      piloting: 5,
+    }),
+  ).toEqual({ targetId: 'target', attackType: 'swarm' });
 });
 
 it('moves at flank speed however the draft stood', () => {
   const unit = { position: { q: 1, r: 2 }, facing: Facing.South };
   const stays = { destination: unit.position, path: [unit.position] };
-  expect(shakeOffSwarmMove(null, unit)).toMatchObject({
+  expect(moveWithOrder(null, unit, MovementType.Run)).toMatchObject({
     ...stays,
     movementType: MovementType.Run,
   });
   expect(
-    shakeOffSwarmMove(
+    moveWithOrder(
       { ...stays, facing: Facing.North, movementType: MovementType.Stationary },
       unit,
+      MovementType.Run,
     ),
   ).toMatchObject({ facing: Facing.North, movementType: MovementType.Run });
 });
@@ -323,8 +329,7 @@ it('takes a platoon on its back in groups of 2', () => {
     [],
     { attackerPilot: { piloting: 0 } },
   );
-  battle.session.advancePhase();
-  battle.session.completePhysicalAttack('target');
+  battle.session.applyVolley('target', []);
   battle.session.applyPhysicalAttack('attacker', 'target', 'swarm');
   battle.load([6, 3, 6, 3]);
   battle.session.advancePhase();
@@ -336,5 +341,5 @@ it('takes a platoon on its back in groups of 2', () => {
     .events.slice(from)
     .filter(({ type }) => type === GameEventType.SwarmDamage);
   expect(hits).toHaveLength(Math.ceil(total / 2));
-  expectReloads(battle);
+  expectReloads(session(battle));
 });

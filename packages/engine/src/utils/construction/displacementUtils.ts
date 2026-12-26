@@ -15,10 +15,6 @@ import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { getFixedSlotNames } from '@/utils/construction/slotOperations/topology';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 /**
  * Result of displacement detection
  */
@@ -28,10 +24,6 @@ export interface DisplacementResult {
   /** Locations where displacement occurred */
   readonly affectedLocations: readonly MechLocation[];
 }
-
-// =============================================================================
-// Slot Calculation Helpers
-// =============================================================================
 
 /**
  * Get the slot indices that will be occupied by system components for a given configuration.
@@ -85,25 +77,12 @@ function getNewlyRequiredSlots(
   return newlyRequired;
 }
 
-// =============================================================================
-// Displacement Detection
-// =============================================================================
-
 /**
  * Find equipment that will be displaced when changing the engine type or rating
  * and/or the gyro type.
  *
  * Equipment is displaced if it occupies slots that the new configuration requires
  * for system components (engine, gyro) that weren't required by the old configuration.
- *
- * @param equipment - Current equipment list
- * @param oldEngineType - Current engine type
- * @param oldEngineRating - Current engine rating
- * @param newEngineType - New engine type to switch to
- * @param newEngineRating - New engine rating
- * @param oldGyroType - Current gyro type
- * @param newGyroType - New gyro type to switch to
- * @returns Displacement result with affected equipment IDs and locations
  */
 export function getDisplacedEquipment(
   equipment: readonly IMountedEquipmentInstance[],
@@ -139,19 +118,17 @@ export function getDisplacedEquipment(
       continue;
     }
 
-    // Find equipment in this location that occupies newly required slots
+    // Find equipment with a part here (primary, split or spread) on a newly
+    // required slot
     for (const eq of equipment) {
-      if (eq.location !== location || !eq.slots) {
-        continue;
-      }
-
-      // Check if any of the equipment's slots overlap with newly required slots
-      for (const slot of eq.slots) {
-        if (newlyRequired.has(slot)) {
-          displacedIds.add(eq.instanceId);
-          affectedLocations.add(location);
-          break; // No need to check other slots of this equipment
-        }
+      const hit = getSlotParts(eq).some(
+        (part) =>
+          part.location === location &&
+          part.slots.some((slot) => newlyRequired.has(slot)),
+      );
+      if (hit) {
+        displacedIds.add(eq.instanceId);
+        affectedLocations.add(location);
       }
     }
   }
@@ -164,14 +141,6 @@ export function getDisplacedEquipment(
 
 /**
  * Find equipment displaced by a change of engine type or rating.
- *
- * @param equipment - Current equipment list
- * @param oldEngineType - Current engine type
- * @param oldEngineRating - Current engine rating
- * @param newEngineType - New engine type to switch to
- * @param newEngineRating - New engine rating
- * @param gyroType - Current gyro type (unchanged)
- * @returns Displacement result
  */
 export function getEquipmentDisplacedByEngineChange(
   equipment: readonly IMountedEquipmentInstance[],
@@ -194,13 +163,6 @@ export function getEquipmentDisplacedByEngineChange(
 
 /**
  * Find equipment displaced specifically by a gyro type change.
- *
- * @param equipment - Current equipment list
- * @param engineType - Current engine type (unchanged)
- * @param engineRating - Current engine rating (unchanged)
- * @param oldGyroType - Current gyro type
- * @param newGyroType - New gyro type to switch to
- * @returns Displacement result
  */
 export function getEquipmentDisplacedByGyroChange(
   equipment: readonly IMountedEquipmentInstance[],
@@ -285,7 +247,13 @@ export function applyDisplacement(
 
   return equipment.map((eq) =>
     displacedSet.has(eq.instanceId)
-      ? { ...eq, location: undefined, slots: undefined }
+      ? {
+          ...eq,
+          location: undefined,
+          slots: undefined,
+          splitSlots: undefined,
+          spreadSlots: undefined,
+        }
       : eq,
   );
 }

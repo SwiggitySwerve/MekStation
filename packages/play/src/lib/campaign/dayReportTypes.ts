@@ -2,30 +2,20 @@
  * Day Report Types - Shared types and constants for day advancement
  *
  * Holds the event/report interfaces and cost constants consumed by the
- * day-advancement processor chain. Extracted from `dayAdvancement.ts`
- * (decompose refactor) so that the individual phase modules and the
- * pipeline coordinator can depend on a single, dependency-light type
- * module rather than on the coordinator file itself.
+ * day-advancement processor chain.
  *
  * @module lib/campaign/dayReportTypes
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { MissionStatus } from '@/types/campaign/enums/MissionStatus';
+import type { TransactionType } from '@/types/campaign/enums/TransactionType';
 import type { Money } from '@/types/campaign/Money';
 
-// =============================================================================
-// Constants
-// =============================================================================
-
-/** Default daily salary per person in C-bills */
-export const DEFAULT_DAILY_SALARY = 50;
-
-export { DEFAULT_DAILY_MAINTENANCE } from '@/lib/finances/FinanceService';
-
-// =============================================================================
-// Report Types
-// =============================================================================
+export {
+  DEFAULT_DAILY_MAINTENANCE,
+  DEFAULT_DAILY_SALARY,
+} from '@/lib/finances/FinanceService';
 
 /**
  * Event describing a person who completed healing.
@@ -64,11 +54,15 @@ export interface DailyCostBreakdown {
   /** Total maintenance costs */
   readonly maintenance: Money;
   /**
-   * Summed daily repayment of all active campaign loans (CP2b —
-   * `add-campaign-command-ui`, design D4). Zero when the campaign has
-   * no active loans. Included in `total`.
+   * Summed daily repayment of all active campaign loans. Zero when the
+   * campaign has no active loans. Included in `total`.
    */
   readonly loanRepayment: Money;
+  /** Every other bill of the day: overhead, food, taxes, rent. */
+  readonly otherBills?: readonly {
+    readonly type: TransactionType;
+    readonly amount: Money;
+  }[];
   /** Total daily costs */
   readonly total: Money;
   /** Number of personnel paid */

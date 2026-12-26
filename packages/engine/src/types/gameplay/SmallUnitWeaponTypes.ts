@@ -5,6 +5,8 @@ export interface ISmallUnitWeaponFacts {
    * trooper of a squad, one trooper, or a squad support weapon.
    */
   readonly carriedBy: 'platoon' | 'fieldGun' | 'squad' | 'trooper' | 'support';
+  /** The location of the one trooper who carries it. */
+  readonly trooper?: string;
   /** Set on infantry weapons only: these resolve with `resolvePlatoonFire`. */
   readonly damagePerTrooper?: number;
   /** +1D6 against conventional infantry. */
@@ -23,6 +25,10 @@ export interface ISmallUnitWeaponFacts {
   readonly mountDamage?: number;
   /** D6 a beast adds at range 0 against conventional infantry. */
   readonly mountBurstDice?: number;
+  /** What grapplers or climbing claws take off a leg or swarm attack. */
+  readonly prostheticAntiMek?: number;
+  /** A weapon that harms only conventional infantry. */
+  readonly nonPenetrating?: true;
   readonly isMissile?: boolean;
   /** Missiles per launcher. */
   readonly rackSize?: number;

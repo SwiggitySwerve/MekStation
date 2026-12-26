@@ -15,6 +15,7 @@ import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IPilot } from '@/types/pilot';
 
 import { settledRoster } from '@/lib/campaign/battle/settledRoster';
+import { withoutLapsedCommanders } from '@/lib/campaign/campaignForces';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import {
   deserializeCampaignBody,
@@ -25,18 +26,31 @@ import {
   planBattleOutcome,
   type IBattleOutcomePlan,
 } from '@/lib/campaign/processors/planBattleOutcome';
+import { battleResultForSide } from '@/types/gameplay/BattleResult';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 
-/** A hosted battle names its units by their roster ids. */
+/**
+ * A hosted battle names its units by their roster ids. `crews` is the match's
+ * record of who was aboard each vehicle at launch; an outcome that already
+ * names its units keeps them.
+ */
 export function withRosterUnits(
   outcome: IAppliedCombatOutcome,
+  crews: Readonly<Record<string, readonly string[]>> = {},
 ): IAppliedCombatOutcome {
+  if (outcome.unitManifest) return outcome;
   return {
     ...outcome,
     unitManifest: Object.fromEntries(
       outcome.unitDeltas
         .filter((delta) => delta.side === GameSide.Player)
-        .map(({ unitId }) => [unitId, { rosterUnitId: unitId }]),
+        .map(({ unitId }) => {
+          const crewIds = crews[unitId];
+          return [
+            unitId,
+            { rosterUnitId: unitId, ...(crewIds && { crewIds }) },
+          ];
+        }),
     ),
   };
 }
@@ -50,8 +64,8 @@ export interface ICoopBattlePlan {
 /**
  * The record's body with `outcome` applied by the planner every battle uses.
  * Salvage and repairs follow with the next campaign day, as they do when the
- * host's browser applies the battle. Throws when the battle cannot be put on
- * the record as a whole.
+ * host's browser applies the battle. A unit sold since the launch is not
+ * brought back. Throws when the battle cannot be put on the record as a whole.
  */
 export function planCoopBattle(
   record: SerializedCampaign,
@@ -67,17 +81,27 @@ export function planCoopBattle(
     campaign: deserializeCampaignBody(body),
     outcome: withRosterUnits(outcome),
     roster: before,
+    units: old.units,
     pilots,
     nowIso,
     writesVault: true,
   });
-  if (plan.effects.quarantineRecords.length > 0)
-    throw new Error('A unit of the battle is not on the campaign roster');
-  const next = serializeCampaign(plan.campaign);
   const roster = before.map((pilot) => ({
     ...pilot,
     ...plan.pilotPatches.get(pilot.pilotId),
   }));
+  const next = serializeCampaign({
+    ...plan.campaign,
+    forces: withoutLapsedCommanders(
+      plan.campaign.forces,
+      {
+        units: old.units,
+        pilots: roster,
+        vaultPilot: (id) => pilots.find((pilot) => pilot.id === id) ?? null,
+      },
+      nowIso,
+    ),
+  });
   return {
     body: {
       ...body,
@@ -95,7 +119,7 @@ export function planCoopBattle(
 }
 
 /**
- * The battles `after` counts and `before` did not, each with the final
+ * The battles `after` counts and `before` did not, each with its result, the final
  * payments and the pilot experience that came with them. Two battles saved
  * together report the experience twice and the pay once.
  */
@@ -128,11 +152,17 @@ export function newBattleResults(
       xp,
       campaignXpEarned,
     }));
-  return battles.map((battleId, index) => ({
-    battleId,
-    contractPay: index === 0 ? contractPay : 0,
-    pilots,
-  }));
+  return battles.map((battleId, index) => {
+    const outcome = after.recentlyAppliedOutcomes?.find(
+      ({ matchId }) => matchId === battleId,
+    );
+    return {
+      battleId,
+      ...(outcome && { result: battleResultForSide(outcome.report.winner) }),
+      contractPay: index === 0 ? contractPay : 0,
+      pilots,
+    };
+  });
 }
 
 /** The roster changes a battle result carries, keyed by pilot id. */

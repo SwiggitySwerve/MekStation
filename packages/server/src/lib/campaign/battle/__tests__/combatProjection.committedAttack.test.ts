@@ -1,8 +1,7 @@
 /**
- * The committed attack projection has one owner. The engine's projection
- * export reads it, and the solo battle board forecasts from it.
+ * The committed attack projection has one owner. The engine's attack
+ * declaration reads it, and the solo battle board forecasts from it.
  */
-import { deriveCommittedAttackProjection } from '@/engine/InteractiveSession.actions.attackProjection';
 import {
   open,
   opponentId,
@@ -40,7 +39,7 @@ function ppcVolley() {
 }
 
 describe('projectCommittedAttack', () => {
-  it('is the engine’s committed attack projection', () => {
+  it('projects every weapon of an attackable volley', () => {
     const volley = ppcVolley();
     const projection = projectCommittedAttack(volley);
     expect(projection?.attackable).toBe(true);
@@ -51,7 +50,6 @@ describe('projectCommittedAttack', () => {
         option.toHitNumber,
       ]),
     ).toEqual(volley.input.weaponIds.map((id) => [id, true, 4]));
-    expect(deriveCommittedAttackProjection(volley)).toStrictEqual(projection);
   });
 
   it('has no projection without a grid that holds the target hex', () => {

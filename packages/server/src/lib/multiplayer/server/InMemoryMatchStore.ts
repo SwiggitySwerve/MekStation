@@ -28,6 +28,7 @@ import {
   RoomCodeCollisionError,
   MatchNotFoundError,
   MatchStoreSequenceCollisionError,
+  type IHomeGuestBook,
   type IMatchMeta,
   type IMatchMetaPatch,
   type IMatchCombatOutcomeOutbox,
@@ -39,30 +40,26 @@ import {
 import { hasCommittedGameEnded } from '@/lib/multiplayer/server/matchTerminalEvent';
 import { normalizeRoomCode } from '@/lib/p2p/roomCodes';
 import { assertMatchCreateStatus } from '@/types/multiplayer/MatchStatus';
-import { itemAt } from '@/utils/indexed';
 import { logger } from '@/utils/logger';
 
+import { InMemoryHomeGuestBook } from './homeGuestBook';
 import {
-  firstNonContiguousSequence,
-  matchCommandFingerprint,
+  rejectMalformedBatch,
+  buildCommandReceipt,
   matchesCommandFingerprint,
-  commandRequestFields,
   matchesCommandRequest,
   reusesSupersededCommand,
 } from './matchCommandBatch';
 import { lobbyMatchMeta, metaRevision, patchMatchMeta } from './matchRoomCodes';
-
-// =============================================================================
-// Store
-// =============================================================================
 
 export class InMemoryMatchStore
   extends InMemoryStoreCapabilityPorts
   implements IMatchStore, IPublicationOutboxStore
 {
   private readonly records = new Map<string, IMatchRecord>();
+  readonly homeGuests: IHomeGuestBook = new InMemoryHomeGuestBook();
   /**
-   * Wave 3b: secondary index `normalizedRoomCode -> matchId`. Updated
+   * Secondary index `normalizedRoomCode -> matchId`. Updated
    * on every meta mutation that touches `roomCode`. Cleared when the
    * match transitions to `active`/`completed` so an invite stops
    * resolving once the match starts.
@@ -117,7 +114,6 @@ export class InMemoryMatchStore
       supersededOutcomes: [],
       started: null,
       baseline: null,
-      importedLegacy: false,
       closed: false,
     });
     if (meta.roomCode) {
@@ -144,8 +140,8 @@ export class InMemoryMatchStore
   };
 
   /**
-   * Append a whole command atomically (umbrella task 2.2 - the in-memory
-   * store as a CONTRACT-COMPATIBLE dev/test adapter).
+   * Append a whole command atomically (the in-memory
+   * store is a CONTRACT-COMPATIBLE dev/test adapter).
    *
    * Deliberately identical in behaviour to `DurableMatchStore`, and
    * proven so by a shared contract suite rather than by inspection. A
@@ -163,22 +159,9 @@ export class InMemoryMatchStore
   ): Promise<MatchBatchAppendResult> => {
     const rec = this.records.get(matchId);
     if (!rec) throw new MatchNotFoundError(matchId);
-    if (batch.events.length === 0) {
-      // An empty batch would commit a receipt for a command that did
-      // nothing, and a later retry would then "succeed" having still
-      // done nothing.
-      return { kind: 'empty-batch' };
-    }
-    const offending = firstNonContiguousSequence(batch);
-    if (offending !== null) {
-      return {
-        kind: 'non-contiguous',
-        expectedRevision: batch.expectedRevision,
-        offendingSequence: offending,
-      };
-    }
+    const malformed = rejectMalformedBatch(batch);
+    if (malformed !== null) return malformed;
 
-    const fingerprint = matchCommandFingerprint(batch);
     // Identity FIRST, exactly as the durable store orders it: a retry
     // that arrives after someone else moved the stream is still a
     // retry, and reporting it as a revision conflict would send the
@@ -222,20 +205,7 @@ export class InMemoryMatchStore
     }
 
     const committedAt = new Date().toISOString();
-    const first = itemAt(batch.events, 0).sequence;
-    const last = itemAt(batch.events, batch.events.length - 1).sequence;
-    const receipt: IMatchCommandReceipt = {
-      commandId: batch.commandId,
-      actorId: batch.actorId,
-      matchId,
-      firstRevision: first,
-      lastRevision: last,
-      eventCount: batch.events.length,
-      fingerprint,
-      expectedPostStateDigest: batch.expectedPostStateDigest ?? null,
-      committedAt,
-      ...commandRequestFields(batch),
-    };
+    const receipt = buildCommandReceipt(matchId, batch, committedAt);
     for (const event of batch.events) {
       rec.events.push(event);
       rec.sequences.add(event.sequence);
@@ -295,6 +265,15 @@ export class InMemoryMatchStore
       }
     }
     return latest;
+  };
+
+  getCommandActors = async (matchId: string): Promise<readonly string[]> => {
+    const rec = this.records.get(matchId);
+    if (!rec) throw new MatchNotFoundError(matchId);
+    const actors = Array.from(rec.receipts.values())
+      .filter(({ commandId }) => commandId !== `create:${matchId}`)
+      .map(({ actorId }) => actorId);
+    return Array.from(new Set(actors));
   };
 
   /**
@@ -407,11 +386,6 @@ export class InMemoryMatchStore
     rec.baseline = baseline;
   };
 
-  hasImportedLegacyStream = (matchId: string): boolean => {
-    const rec = this.records.get(matchId);
-    return rec?.importedLegacy === true;
-  };
-
   /** See `IPublicationOutboxStore.listPendingPublications`. */
   listPendingPublications = async (
     matchId: string,
@@ -487,7 +461,7 @@ export class InMemoryMatchStore
     const nextMeta = patchMatchMeta(before, patch);
     this.assertRoomCodeAvailable(nextMeta);
     rec.meta = deepFreeze(eventStorageCopy(nextMeta));
-    // Wave 3b: keep the roomCode index in sync. Invite codes are valid
+    // Keep the roomCode index in sync. Invite codes are valid
     // ONLY while the match is in `lobby` status (per spec 4.4).
     if (before.roomCode && before.roomCode !== rec.meta.roomCode) {
       this.roomCodeIndex.delete(normalizeRoomCode(before.roomCode));
@@ -527,7 +501,7 @@ export class InMemoryMatchStore
 
   /**
    * Enumerate every tracked match, optionally filtered by `status`.
-   * `add-matchmaking-and-spectator` (M3, design D2): the joinable-lobby
+   * The joinable-lobby
    * and spectatable-match queries read through this method. A `closed`
    * record reports its `completed` meta — consistent with `getMatchMeta`.
    */
@@ -541,7 +515,7 @@ export class InMemoryMatchStore
   };
 
   /**
-   * `add-matchmaking-and-spectator` (M3): expose the same recovery hook
+   * Expose the same recovery hook
    * `DurableMatchStore` has so `isRecoverableMatchStore` is consistent
    * across stores. The in-memory store has nothing to recover after a
    * process restart, but a test-time store CAN hold `active` matches.

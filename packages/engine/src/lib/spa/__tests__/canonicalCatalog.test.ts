@@ -4,16 +4,9 @@
 
 import {
   CANONICAL_SPA_LIST,
-  areSPAIdsValid,
   canonicalizeSPAIds,
   getAllSPAs,
-  getFlaws,
-  getOriginOnlySPAs,
-  getPurchasableSPAs,
   getSPADefinition,
-  getSPAsByCategory,
-  getSPAsBySource,
-  getSPAsForPipeline,
   resolveSPAId,
 } from '../';
 
@@ -100,6 +93,14 @@ describe('getSPADefinition', () => {
     expect(getSPADefinition('does_not_exist')).toBeNull();
   });
 
+  it.each(['constructor', 'toString', '__proto__'])(
+    'treats the object property name %s as unknown',
+    (id) => {
+      expect(resolveSPAId(id)).toBeNull();
+      expect(getSPADefinition(id)).toBeNull();
+    },
+  );
+
   it('resolves legacy System A id (natural_aptitude → aptitude_gunnery)', () => {
     const def = getSPADefinition('natural_aptitude');
     expect(def?.id).toBe('aptitude_gunnery');
@@ -118,10 +119,6 @@ describe('getSPADefinition', () => {
 });
 
 describe('resolveSPAId', () => {
-  it('returns the canonical id unchanged when input is canonical', () => {
-    expect(resolveSPAId('iron_man')).toBe('iron_man');
-  });
-
   it('maps System A legacy ids', () => {
     expect(resolveSPAId('fast_learner')).toBe('aptitude_gunnery');
   });
@@ -135,51 +132,9 @@ describe('filters', () => {
   it('getAllSPAs returns the full list', () => {
     expect(getAllSPAs().length).toBe(CANONICAL_SPA_LIST.length);
   });
-
-  it('getSPAsByCategory returns only the requested category', () => {
-    const gunnery = getSPAsByCategory('gunnery');
-    expect(gunnery.length).toBeGreaterThan(0);
-    expect(gunnery.every((s) => s.category === 'gunnery')).toBe(true);
-  });
-
-  it('getSPAsBySource returns only the requested source', () => {
-    const camOps = getSPAsBySource('CamOps');
-    expect(camOps.length).toBeGreaterThan(0);
-    expect(camOps.every((s) => s.source === 'CamOps')).toBe(true);
-  });
-
-  it('getSPAsForPipeline returns only SPAs touching that pipeline', () => {
-    const toHit = getSPAsForPipeline('to-hit');
-    expect(toHit.length).toBeGreaterThan(0);
-    expect(toHit.every((s) => s.pipelines.includes('to-hit'))).toBe(true);
-  });
-
-  it('getPurchasableSPAs excludes flaws and null-cost abilities', () => {
-    const purchasable = getPurchasableSPAs();
-    expect(purchasable.every((s) => s.xpCost !== null && !s.isFlaw)).toBe(true);
-  });
-
-  it('getFlaws returns only flaws', () => {
-    const flaws = getFlaws();
-    expect(flaws.length).toBeGreaterThan(0);
-    expect(flaws.every((s) => s.isFlaw)).toBe(true);
-  });
-
-  it('getOriginOnlySPAs returns only origin-only abilities', () => {
-    const origin = getOriginOnlySPAs();
-    expect(origin.every((s) => s.isOriginOnly)).toBe(true);
-  });
 });
 
 describe('id canonicalization helpers', () => {
-  it('areSPAIdsValid accepts mixed canonical + legacy ids', () => {
-    expect(areSPAIdsValid(['weapon_specialist', 'iron-man'])).toBe(true);
-  });
-
-  it('areSPAIdsValid rejects any unknown id in the list', () => {
-    expect(areSPAIdsValid(['weapon_specialist', 'nope'])).toBe(false);
-  });
-
   it('canonicalizeSPAIds maps legacy ids to canonical form and drops unknowns', () => {
     expect(
       canonicalizeSPAIds([

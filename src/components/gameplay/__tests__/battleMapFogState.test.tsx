@@ -3,7 +3,7 @@
  *
  * `battleMapFogEffects.test.tsx` pins what an unseen unit shows when an
  * event arrives. These tests pin what happens afterwards:
- * - an attack seen in full stops drawing once an end drops into fog;
+ * - an attack seen in full ends at the last hex seen once an end drops into fog;
  * - a unit that comes back into view shows its current state (shutdown,
  *   restart, pilot) without replaying what happened in fog;
  * - a render React discards leaves no witnessed verdict behind;
@@ -116,7 +116,7 @@ afterEach(() => {
 });
 
 describe('an attack seen in full, then an end drops into fog', () => {
-  it('stops drawing instead of following the unseen end’s live hex', () => {
+  it('ends at the last hex seen instead of following the unseen end’s live hex', () => {
     const events = [
       gameEvent('seen', GameEventType.AttackResolved, {
         attackerId: 'own',
@@ -140,13 +140,14 @@ describe('an attack seen in full, then an end drops into fog', () => {
 
     view.rerender(layer([OWN, ENEMY_GHOST]));
 
-    expect(screen.queryByTestId('attack-effect-event-seen')).toBeNull();
-    const live = hexToPixel(LIVE_HEX);
-    expect(
-      view.container.querySelector(
-        `[data-end-x="${live.x}"][data-end-y="${live.y}"]`,
-      ),
-    ).toBeNull();
+    const endsAt = (hex: IHexCoordinate) => {
+      const { x, y } = hexToPixel(hex);
+      return view.container.querySelector(
+        `[data-end-x="${x}"][data-end-y="${y}"]`,
+      );
+    };
+    expect(endsAt(GHOST_HEX)).toBeInTheDocument();
+    expect(endsAt(LIVE_HEX)).toBeNull();
   });
 });
 

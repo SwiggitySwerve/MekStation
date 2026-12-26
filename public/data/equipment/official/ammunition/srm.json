@@ -119,7 +119,23 @@
       "battleValue": 3,
       "isExplosive": true,
       "introductionYear": 2365,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "ammo-srm-4",
@@ -136,7 +152,23 @@
       "battleValue": 5,
       "isExplosive": true,
       "introductionYear": 2365,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "ammo-srm-6",
@@ -153,7 +185,23 @@
       "battleValue": 7,
       "isExplosive": true,
       "introductionYear": 2365,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-ammo-srm-1",
@@ -182,6 +230,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-1",
         "Java ammoType:rackSize SRM:1",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -211,6 +275,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-3",
         "Java ammoType:rackSize SRM:3",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -240,6 +320,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-5",
         "Java ammoType:rackSize SRM:5",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -269,6 +365,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Streak SRM 2 Ammo",
         "Java ammoType:rackSize SRM_STREAK:2",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -299,6 +411,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Streak SRM 4 Ammo",
         "Java ammoType:rackSize SRM_STREAK:4",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -329,6 +457,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Streak SRM 6 Ammo",
         "Java ammoType:rackSize SRM_STREAK:6",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -351,6 +495,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Streak SRM 1 Ammo",
         "Java ammoType:rackSize SRM_STREAK:1",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -373,6 +533,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Streak SRM 3 Ammo",
         "Java ammoType:rackSize SRM_STREAK:3",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -395,6 +571,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Streak SRM 5 Ammo",
         "Java ammoType:rackSize SRM_STREAK:5",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -412,7 +604,23 @@
       "battleValue": 3,
       "isExplosive": true,
       "introductionYear": 2365,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "ammo-srm-4-primitive",
@@ -429,7 +637,23 @@
       "battleValue": 5,
       "isExplosive": true,
       "introductionYear": 2365,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "ammo-srm-6-primitive",
@@ -446,7 +670,23 @@
       "battleValue": 7,
       "isExplosive": true,
       "introductionYear": 2365,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clanimpammosrm2",
@@ -465,7 +705,23 @@
       "introductionYear": 2817,
       "special": [],
       "extinctionYear": 2828,
-      "reintroductionYear": 3080
+      "reintroductionYear": 3080,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "climpammosrm4",
@@ -484,7 +740,23 @@
       "introductionYear": 2817,
       "special": [],
       "extinctionYear": 2828,
-      "reintroductionYear": 3080
+      "reintroductionYear": 3080,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "impammosrm6",
@@ -503,7 +775,23 @@
       "introductionYear": 2817,
       "special": [],
       "extinctionYear": 2828,
-      "reintroductionYear": 3080
+      "reintroductionYear": 3080,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "ba-srm1",
@@ -522,7 +810,8 @@
       "isExplosive": true,
       "introductionYear": 3045,
       "clanIntroductionYear": 2860,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "ba-srm2",
@@ -541,7 +830,8 @@
       "isExplosive": true,
       "introductionYear": 3045,
       "clanIntroductionYear": 2860,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "ba-srm3",
@@ -560,7 +850,8 @@
       "isExplosive": true,
       "introductionYear": 3045,
       "clanIntroductionYear": 2860,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "ba-srm4",
@@ -579,7 +870,8 @@
       "isExplosive": true,
       "introductionYear": 3045,
       "clanIntroductionYear": 2860,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "ba-srm5",
@@ -598,7 +890,8 @@
       "isExplosive": true,
       "introductionYear": 3045,
       "clanIntroductionYear": 2860,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "ba-srm6",
@@ -617,7 +910,8 @@
       "isExplosive": true,
       "introductionYear": 3045,
       "clanIntroductionYear": 2860,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "ba-advanced-srm-1",
@@ -635,7 +929,8 @@
       "battleValue": 2,
       "isExplosive": true,
       "introductionYear": 3056,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "ba-advanced-srm-2",
@@ -653,7 +948,8 @@
       "battleValue": 4,
       "isExplosive": true,
       "introductionYear": 3056,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "ba-advanced-srm-3",
@@ -671,7 +967,8 @@
       "battleValue": 6,
       "isExplosive": true,
       "introductionYear": 3056,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "ba-advanced-srm-4",
@@ -689,7 +986,8 @@
       "battleValue": 8,
       "isExplosive": true,
       "introductionYear": 3056,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "ba-advanced-srm-5",
@@ -707,7 +1005,8 @@
       "battleValue": 10,
       "isExplosive": true,
       "introductionYear": 3056,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "ba-advanced-srm-6",
@@ -725,7 +1024,608 @@
       "battleValue": 12,
       "isExplosive": true,
       "introductionYear": 3056,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
+    },
+    {
+      "id": "ammo-srm-2-ax",
+      "name": "SRM 2 Acid Ammo",
+      "category": "SRM",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "EXPERIMENTAL",
+      "compatibleWeaponIds": ["srm-2"],
+      "shotsPerTon": 25,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 13500,
+      "battleValue": 3,
+      "isExplosive": true,
+      "introductionYear": 3053,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-2 Acid",
+        "Java ammoType:rackSize SRM:2",
+        "Java munitions: M_AX_HEAD"
+      ]
+    },
+    {
+      "id": "ammo-srm-4-ax",
+      "name": "SRM 4 Acid Ammo",
+      "category": "SRM",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "EXPERIMENTAL",
+      "compatibleWeaponIds": ["srm-4"],
+      "shotsPerTon": 12,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 13500,
+      "battleValue": 5,
+      "isExplosive": true,
+      "introductionYear": 3053,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-4 Acid",
+        "Java ammoType:rackSize SRM:4",
+        "Java munitions: M_AX_HEAD"
+      ]
+    },
+    {
+      "id": "ammo-srm-6-ax",
+      "name": "SRM 6 Acid Ammo",
+      "category": "SRM",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "EXPERIMENTAL",
+      "compatibleWeaponIds": ["srm-6"],
+      "shotsPerTon": 7,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 13500,
+      "battleValue": 7,
+      "isExplosive": true,
+      "introductionYear": 3053,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-6 Acid",
+        "Java ammoType:rackSize SRM:6",
+        "Java munitions: M_AX_HEAD"
+      ]
+    },
+    {
+      "id": "ammo-srm-2-primitive-ax",
+      "name": "Primitive Prototype SRM 2 Acid Ammo",
+      "category": "SRM",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "EXPERIMENTAL",
+      "compatibleWeaponIds": ["primitive-prototype-srm-2"],
+      "shotsPerTon": 19,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 27000,
+      "battleValue": 3,
+      "isExplosive": true,
+      "introductionYear": 3053,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-2 Primitive Acid",
+        "Java ammoType:rackSize SRM_PRIMITIVE:2",
+        "Java munitions: M_AX_HEAD"
+      ]
+    },
+    {
+      "id": "ammo-srm-4-primitive-ax",
+      "name": "Primitive Prototype SRM 4 Acid Ammo",
+      "category": "SRM",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "EXPERIMENTAL",
+      "compatibleWeaponIds": ["primitive-prototype-srm-4"],
+      "shotsPerTon": 9,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 27000,
+      "battleValue": 5,
+      "isExplosive": true,
+      "introductionYear": 3053,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-4 Primitive Acid",
+        "Java ammoType:rackSize SRM_PRIMITIVE:4",
+        "Java munitions: M_AX_HEAD"
+      ]
+    },
+    {
+      "id": "ammo-srm-6-primitive-ax",
+      "name": "Primitive Prototype SRM 6 Acid Ammo",
+      "category": "SRM",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "EXPERIMENTAL",
+      "compatibleWeaponIds": ["primitive-prototype-srm-6"],
+      "shotsPerTon": 5,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 27000,
+      "battleValue": 7,
+      "isExplosive": true,
+      "introductionYear": 3053,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-6 Primitive Acid",
+        "Java ammoType:rackSize SRM_PRIMITIVE:6",
+        "Java munitions: M_AX_HEAD"
+      ]
+    },
+    {
+      "id": "ammo-mml-3-srm-ax",
+      "name": "MML 3 SRM Acid Ammo",
+      "category": "SRM",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "EXPERIMENTAL",
+      "compatibleWeaponIds": ["mml-3"],
+      "shotsPerTon": 16,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 13500,
+      "battleValue": 4,
+      "isExplosive": true,
+      "introductionYear": 3053,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo MML-3 SRM Acid",
+        "Java ammoType:rackSize MML:3",
+        "Java munitions: M_AX_HEAD"
+      ]
+    },
+    {
+      "id": "ammo-mml-5-srm-ax",
+      "name": "MML 5 SRM Acid Ammo",
+      "category": "SRM",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "EXPERIMENTAL",
+      "compatibleWeaponIds": ["mml-5"],
+      "shotsPerTon": 10,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 13500,
+      "battleValue": 6,
+      "isExplosive": true,
+      "introductionYear": 3053,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo MML-5 SRM Acid",
+        "Java ammoType:rackSize MML:5",
+        "Java munitions: M_AX_HEAD"
+      ]
+    },
+    {
+      "id": "ammo-mml-7-srm-ax",
+      "name": "MML 7 SRM Acid Ammo",
+      "category": "SRM",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "EXPERIMENTAL",
+      "compatibleWeaponIds": ["mml-7"],
+      "shotsPerTon": 7,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 13500,
+      "battleValue": 8,
+      "isExplosive": true,
+      "introductionYear": 3053,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo MML-7 SRM Acid",
+        "Java ammoType:rackSize MML:7",
+        "Java munitions: M_AX_HEAD"
+      ]
+    },
+    {
+      "id": "ammo-mml-9-srm-ax",
+      "name": "MML 9 SRM Acid Ammo",
+      "category": "SRM",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "EXPERIMENTAL",
+      "compatibleWeaponIds": ["mml-9"],
+      "shotsPerTon": 5,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 13500,
+      "battleValue": 11,
+      "isExplosive": true,
+      "introductionYear": 3053,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo MML-9 SRM Acid",
+        "Java ammoType:rackSize MML:9",
+        "Java munitions: M_AX_HEAD"
+      ]
+    },
+    {
+      "id": "ammo-srm-2-inferno",
+      "name": "SRM 2 Inferno Ammo",
+      "category": "SRM",
+      "variant": "Inferno",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["srm-2"],
+      "shotsPerTon": 50,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 13500,
+      "battleValue": 3,
+      "isExplosive": true,
+      "introductionYear": 2380,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-2 Inferno",
+        "Java ammoType:rackSize SRM:2",
+        "Java munitions: M_INFERNO"
+      ]
+    },
+    {
+      "id": "ammo-srm-4-inferno",
+      "name": "SRM 4 Inferno Ammo",
+      "category": "SRM",
+      "variant": "Inferno",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["srm-4"],
+      "shotsPerTon": 25,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 13500,
+      "battleValue": 5,
+      "isExplosive": true,
+      "introductionYear": 2380,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-4 Inferno",
+        "Java ammoType:rackSize SRM:4",
+        "Java munitions: M_INFERNO"
+      ]
+    },
+    {
+      "id": "ammo-srm-6-inferno",
+      "name": "SRM 6 Inferno Ammo",
+      "category": "SRM",
+      "variant": "Inferno",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["srm-6"],
+      "shotsPerTon": 15,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 13500,
+      "battleValue": 7,
+      "isExplosive": true,
+      "introductionYear": 2380,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-6 Inferno",
+        "Java ammoType:rackSize SRM:6",
+        "Java munitions: M_INFERNO"
+      ]
+    },
+    {
+      "id": "clan-ammo-srm-2-inferno",
+      "name": "SRM 2 (Clan) Inferno Ammo",
+      "category": "SRM",
+      "variant": "Inferno",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-srm-2"],
+      "shotsPerTon": 50,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 13500,
+      "battleValue": 3,
+      "isExplosive": true,
+      "introductionYear": 2380,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-2 (Clan) Inferno",
+        "Java ammoType:rackSize SRM:2",
+        "Java munitions: M_INFERNO"
+      ]
+    },
+    {
+      "id": "clan-ammo-srm-4-inferno",
+      "name": "SRM 4 (Clan) Inferno Ammo",
+      "category": "SRM",
+      "variant": "Inferno",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-srm-4"],
+      "shotsPerTon": 25,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 13500,
+      "battleValue": 5,
+      "isExplosive": true,
+      "introductionYear": 2380,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-4 (Clan) Inferno",
+        "Java ammoType:rackSize SRM:4",
+        "Java munitions: M_INFERNO"
+      ]
+    },
+    {
+      "id": "clan-ammo-srm-6-inferno",
+      "name": "SRM 6 (Clan) Inferno Ammo",
+      "category": "SRM",
+      "variant": "Inferno",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-srm-6"],
+      "shotsPerTon": 15,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 13500,
+      "battleValue": 7,
+      "isExplosive": true,
+      "introductionYear": 2380,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-6 (Clan) Inferno",
+        "Java ammoType:rackSize SRM:6",
+        "Java munitions: M_INFERNO"
+      ]
+    },
+    {
+      "id": "ammo-srm-2-fragmentation",
+      "name": "SRM 2 Fragmentation Ammo",
+      "category": "SRM",
+      "variant": "Fragmentation",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["srm-2"],
+      "shotsPerTon": 50,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 54000,
+      "battleValue": 3,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "extinctionYear": 2790,
+      "reintroductionYear": 3054,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-2 Fragmentation",
+        "Java ammoType:rackSize SRM:2",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    },
+    {
+      "id": "ammo-srm-4-fragmentation",
+      "name": "SRM 4 Fragmentation Ammo",
+      "category": "SRM",
+      "variant": "Fragmentation",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["srm-4"],
+      "shotsPerTon": 25,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 54000,
+      "battleValue": 5,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "extinctionYear": 2790,
+      "reintroductionYear": 3054,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-4 Fragmentation",
+        "Java ammoType:rackSize SRM:4",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    },
+    {
+      "id": "ammo-srm-6-fragmentation",
+      "name": "SRM 6 Fragmentation Ammo",
+      "category": "SRM",
+      "variant": "Fragmentation",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["srm-6"],
+      "shotsPerTon": 15,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 54000,
+      "battleValue": 7,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "extinctionYear": 2790,
+      "reintroductionYear": 3054,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-6 Fragmentation",
+        "Java ammoType:rackSize SRM:6",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    },
+    {
+      "id": "clan-ammo-srm-2-fragmentation",
+      "name": "SRM 2 (Clan) Fragmentation Ammo",
+      "category": "SRM",
+      "variant": "Fragmentation",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-srm-2"],
+      "shotsPerTon": 50,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 54000,
+      "battleValue": 3,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-2 (Clan) Fragmentation",
+        "Java ammoType:rackSize SRM:2",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    },
+    {
+      "id": "clan-ammo-srm-4-fragmentation",
+      "name": "SRM 4 (Clan) Fragmentation Ammo",
+      "category": "SRM",
+      "variant": "Fragmentation",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-srm-4"],
+      "shotsPerTon": 25,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 54000,
+      "battleValue": 5,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-4 (Clan) Fragmentation",
+        "Java ammoType:rackSize SRM:4",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    },
+    {
+      "id": "clan-ammo-srm-6-fragmentation",
+      "name": "SRM 6 (Clan) Fragmentation Ammo",
+      "category": "SRM",
+      "variant": "Fragmentation",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-srm-6"],
+      "shotsPerTon": 15,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 54000,
+      "battleValue": 7,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-6 (Clan) Fragmentation",
+        "Java ammoType:rackSize SRM:6",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    },
+    {
+      "id": "ammo-srm-2-tandem-charge",
+      "name": "SRM 2 Tandem-Charge Ammo",
+      "category": "SRM",
+      "variant": "Tandem-Charge",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "EXPERIMENTAL",
+      "compatibleWeaponIds": ["srm-2"],
+      "shotsPerTon": 25,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 135000,
+      "battleValue": 6,
+      "isExplosive": true,
+      "introductionYear": 2757,
+      "extinctionYear": 2784,
+      "reintroductionYear": 3062,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-2 Tandem-Charge",
+        "Java ammoType:rackSize SRM:2",
+        "Java munitions: M_TANDEM_CHARGE"
+      ]
+    },
+    {
+      "id": "ammo-srm-4-tandem-charge",
+      "name": "SRM 4 Tandem-Charge Ammo",
+      "category": "SRM",
+      "variant": "Tandem-Charge",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "EXPERIMENTAL",
+      "compatibleWeaponIds": ["srm-4"],
+      "shotsPerTon": 12,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 135000,
+      "battleValue": 10,
+      "isExplosive": true,
+      "introductionYear": 2757,
+      "extinctionYear": 2784,
+      "reintroductionYear": 3062,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-4 Tandem-Charge",
+        "Java ammoType:rackSize SRM:4",
+        "Java munitions: M_TANDEM_CHARGE"
+      ]
+    },
+    {
+      "id": "ammo-srm-6-tandem-charge",
+      "name": "SRM 6 Tandem-Charge Ammo",
+      "category": "SRM",
+      "variant": "Tandem-Charge",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "EXPERIMENTAL",
+      "compatibleWeaponIds": ["srm-6"],
+      "shotsPerTon": 7,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 135000,
+      "battleValue": 14,
+      "isExplosive": true,
+      "introductionYear": 2757,
+      "extinctionYear": 2784,
+      "reintroductionYear": 3062,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-6 Tandem-Charge",
+        "Java ammoType:rackSize SRM:6",
+        "Java munitions: M_TANDEM_CHARGE"
+      ]
+    },
+    {
+      "id": "clan-ammo-srm-2-tandem-charge",
+      "name": "SRM 2 (Clan) Tandem-Charge Ammo",
+      "category": "SRM",
+      "variant": "Tandem-Charge",
+      "techBase": "CLAN",
+      "rulesLevel": "UNOFFICIAL",
+      "compatibleWeaponIds": ["clan-srm-2"],
+      "shotsPerTon": 25,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 135000,
+      "battleValue": 6,
+      "isExplosive": true,
+      "introductionYear": 2757,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-2 (Clan) Tandem-Charge",
+        "Java ammoType:rackSize SRM:2",
+        "Java munitions: M_TANDEM_CHARGE"
+      ]
+    },
+    {
+      "id": "clan-ammo-srm-4-tandem-charge",
+      "name": "SRM 4 (Clan) Tandem-Charge Ammo",
+      "category": "SRM",
+      "variant": "Tandem-Charge",
+      "techBase": "CLAN",
+      "rulesLevel": "UNOFFICIAL",
+      "compatibleWeaponIds": ["clan-srm-4"],
+      "shotsPerTon": 12,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 135000,
+      "battleValue": 10,
+      "isExplosive": true,
+      "introductionYear": 2757,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-4 (Clan) Tandem-Charge",
+        "Java ammoType:rackSize SRM:4",
+        "Java munitions: M_TANDEM_CHARGE"
+      ]
+    },
+    {
+      "id": "clan-ammo-srm-6-tandem-charge",
+      "name": "SRM 6 (Clan) Tandem-Charge Ammo",
+      "category": "SRM",
+      "variant": "Tandem-Charge",
+      "techBase": "CLAN",
+      "rulesLevel": "UNOFFICIAL",
+      "compatibleWeaponIds": ["clan-srm-6"],
+      "shotsPerTon": 7,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 135000,
+      "battleValue": 14,
+      "isExplosive": true,
+      "introductionYear": 2757,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-6 (Clan) Tandem-Charge",
+        "Java ammoType:rackSize SRM:6",
+        "Java munitions: M_TANDEM_CHARGE"
+      ]
     }
   ],
   "$schema": "../_schema/ammunition-schema.json"

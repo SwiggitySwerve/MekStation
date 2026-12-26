@@ -1,6 +1,5 @@
 /**
- * Combat vehicle and represented-system-state baseline schema pack
- * (replay-safety PR 9A).
+ * Combat vehicle and represented-system-state baseline schema pack.
  *
  * Strict concrete v1 payload schemas for the nine vehicle/system-state
  * discriminants the frozen schema-pack-inventory row assigns to this
@@ -15,8 +14,6 @@
  * immobilization causes, and VTOL crash altitude/fall-damage figures
  * all validate from stored payload — no catalog, clock, or RNG lookup
  * (the contract test pins the import surface).
- *
- * Not wired to production replay until the task-11 composition proof.
  */
 
 import { z } from 'zod';
@@ -25,6 +22,8 @@ import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { Facing } from '@/types/gameplay/HexGridInterfaces';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
+
+import { baselinePack, combatBaselineSchemaId } from './baselinePack';
 
 /** The nine vehicle/system-state discriminants this pack owns. */
 export type CombatVehicleEventType =
@@ -45,7 +44,7 @@ const COMBAT_VEHICLE_PAYLOAD_SCHEMAS = {
     .object({
       unitId: z.string(),
       heatLevel: finiteNumber,
-      // STORED FORM (replay-safety PR 18): the live auto-shutdown path
+      // STORED FORM: the live auto-shutdown path
       // (heat >= 30) passes Infinity, which JSON-serializes to null -
       // genuine current history stores targetNumber: null there.
       targetNumber: finiteNumber.nullable(),
@@ -136,24 +135,4 @@ export const COMBAT_VEHICLE_EVENT_TYPES: readonly GameEventType[] =
  * for composition into a `ReplaySchemaRegistry`.
  */
 export const COMBAT_VEHICLE_BASELINE_SCHEMA_PACK: readonly IReplayEventSchemaRegistration[] =
-  Object.freeze(
-    (
-      Object.entries(COMBAT_VEHICLE_PAYLOAD_SCHEMAS) as readonly [
-        GameEventType,
-        z.ZodType,
-      ][]
-    ).map(([eventType, schema]) =>
-      Object.freeze({
-        eventType,
-        targetSchemaVersion: 1,
-        schemas: [
-          {
-            schemaVersion: 1,
-            schemaId: `combat.${eventType}.v1`,
-            parse: (payload: unknown) => schema.parse(payload),
-          },
-        ],
-        transitions: [],
-      }),
-    ),
-  );
+  baselinePack(COMBAT_VEHICLE_PAYLOAD_SCHEMAS, combatBaselineSchemaId);

@@ -5,6 +5,7 @@ import * as path from 'path';
 
 import type { IDesktopSettings } from '../../types/BaseTypes';
 
+import { sqliteCode } from './pageDataFile';
 import { ZipFile } from './zipFile';
 
 export interface IExportDatabases {
@@ -16,8 +17,8 @@ export interface IExportDatabases {
 
 export interface IExportSources {
   readonly appVersion: string;
-  /** What the page keeps in browser storage, as text. */
-  readonly browserData: string;
+  /** A file with what the page keeps in browser storage, as text. */
+  readonly browserDataFile: string;
   readonly databases: IExportDatabases;
   readonly settings: IDesktopSettings;
   readonly userDataPath: string;
@@ -43,6 +44,8 @@ const SECRETS: Readonly<Record<string, string>> = {
   solo_campaign_owners:
     'UPDATE solo_campaign_owners SET credential_hash = NULL',
   mp_device_signing_key: 'DELETE FROM mp_device_signing_key',
+  mp_home_guests: 'DELETE FROM mp_home_guests',
+  mp_away_games: `UPDATE mp_away_games SET session = ''`,
 };
 
 const ALWAYS_LEFT_OUT = [
@@ -50,12 +53,22 @@ const ALWAYS_LEFT_OUT = [
   'Share link codes',
   'Campaign sign-ins',
   'The key this computer signs battle records with',
+  'Keys of friends who joined your games over the home network',
+  'Your sign-ins to games on a friend’s computer',
   'Window position, folder locations and recent files',
 ];
 
 /** Files in the data folder that belong to the app itself. */
 export const APP_FILE = /^(desktop-settings|recent-files)-[0-9a-f]{32}\.json/;
 export const SIDECAR = /-(wal|shm|journal)$/;
+
+/** The replay library's folder, below the server's REPLAY_LIBRARY_ROOT. */
+export const REPLAYS_DIR = 'simulation-reports';
+/** In the library: the older recordings this computer already copied there. */
+export const COPIED_REPLAYS_FILE = 'older-replays-copied.json';
+/** The library's files an export holds, named from its folder with `/`. */
+export const REPLAY_FILE =
+  /^(replay-index\.json|([\w-]+\/){1,2}[\w-]+\.jsonl)$/;
 
 /**
  * Writes everything of the player's to one zip file. The file appears under
@@ -107,20 +120,23 @@ async function writeExport(
   const leftOut = [...ALWAYS_LEFT_OUT];
   const copy = path.join(staging, 'copy.db');
 
-  for (const [name, source] of [
-    ['mekstation.db', databases.main],
-    ['multiplayer-matches.db', databases.matches],
+  for (const [name, source, holds] of [
+    ['mekstation.db', databases.main, 'Campaigns, units and pilots'],
+    ['multiplayer-matches.db', databases.matches, 'Multiplayer matches'],
   ] as const) {
     // The server creates each database on first use.
     if (!(await exists(source))) {
-      leftOut.push(`${name}: nothing saved yet`);
+      leftOut.push(`${holds}: none saved yet`);
       continue;
     }
     try {
       await copyDatabase(source, copy);
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      throw new Error(`${name} could not be copied: ${reason}`);
+      console.error(`Could not export ${name}:`, error);
+      if (!isDamaged(error)) throw error;
+      throw new Error(
+        `${holds} could not be read. The stored data may be damaged.`,
+      );
     }
     await zip.addFile(`databases/${name}`, copy);
   }
@@ -148,6 +164,11 @@ async function writeExport(
     await zip.addFile(`files/${name}`, file);
   }
 
+  const library = path.join(sources.userDataPath, REPLAYS_DIR);
+  for (const name of await replayFiles(library)) {
+    await zip.addFile(`replays/${name}`, path.join(library, name));
+  }
+
   const {
     dataDirectory: _dataDirectory,
     defaultSaveDirectory: _defaultSaveDirectory,
@@ -155,7 +176,7 @@ async function writeExport(
     ...settings
   } = sources.settings;
   await zip.addText('settings.json', JSON.stringify(settings, null, 2));
-  await zip.addText('browser-data.json', sources.browserData);
+  await zip.addFile('browser-data.json', sources.browserDataFile);
   await zip.addText(
     'export-info.json',
     JSON.stringify(
@@ -222,6 +243,14 @@ const RESTORES: Readonly<Record<string, (columns: string) => string>> = {
   mp_device_signing_key: (columns) =>
     `INSERT OR IGNORE INTO main.mp_device_signing_key (${columns})
      SELECT ${columns} FROM before.mp_device_signing_key`,
+  mp_away_games: (columns) =>
+    `INSERT OR REPLACE INTO main.mp_away_games (${columns})
+     SELECT ${columns} FROM before.mp_away_games`,
+  // Only for games the imported data holds.
+  mp_home_guests: (columns) =>
+    `INSERT OR IGNORE INTO main.mp_home_guests (${columns})
+     SELECT ${columns} FROM before.mp_home_guests
+     WHERE match_id IN (SELECT match_id FROM main.mp_matches)`,
 };
 
 /**
@@ -258,10 +287,23 @@ async function copyDatabase(source: string, target: string): Promise<void> {
   }
 }
 
+class DamagedError extends Error {}
+
+/** SQLite's own numbers for a damaged file and for one that is no database. */
+const SQLITE_DAMAGED: readonly (number | null)[] = [11, 26];
+
+function isDamaged(error: unknown): boolean {
+  return (
+    error instanceof DamagedError || SQLITE_DAMAGED.includes(sqliteCode(error))
+  );
+}
+
 export function assertIntact(database: DatabaseSync): void {
   const [result] = database.prepare('PRAGMA integrity_check').all();
   if (result?.integrity_check !== 'ok') {
-    throw new Error(`it is damaged (${String(result?.integrity_check)})`);
+    throw new DamagedError(
+      `it is damaged (${String(result?.integrity_check)})`,
+    );
   }
 }
 
@@ -294,6 +336,15 @@ async function userFiles(dataPath: string): Promise<string[]> {
         !SIDECAR.test(name)
       );
     })
+    .sort();
+}
+
+/** The recordings and the index of a replay library; none without a folder. */
+export async function replayFiles(library: string): Promise<string[]> {
+  if (!(await exists(library))) return [];
+  return (await fs.readdir(library, { recursive: true }))
+    .map((name) => name.split(path.sep).join('/'))
+    .filter((name) => REPLAY_FILE.test(name))
     .sort();
 }
 

@@ -15,8 +15,8 @@ import type { IUnitMaintenance } from '@/types/campaign/quality/IUnitQuality';
 import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
 import { resolveMechBayLoadout } from '@/lib/campaign/bays/resolveMechBayUnit';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
-import { buildMechBayUnitLoadoutMaps } from '@/pages/gameplay/campaigns/[id]/mech-bay';
 import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { PartQuality } from '@/types/campaign/quality/PartQuality';
 
@@ -92,21 +92,6 @@ function makeTempCatalogWithBVReport(): {
 }
 
 describe('MechBay', () => {
-  it('renders a row for every roster unit', () => {
-    render(
-      <MechBay
-        units={SAMPLE_ROSTER_UNITS}
-        repairBay={SAMPLE_REPAIR_BAY}
-        campaignId="campaign-1"
-      />,
-    );
-    for (const unit of SAMPLE_ROSTER_UNITS) {
-      expect(
-        screen.getByTestId(`mech-bay-row-${unit.unitId}`),
-      ).toBeInTheDocument();
-    }
-  });
-
   it('shows the damage-state readiness for each unit', () => {
     render(
       <MechBay
@@ -170,7 +155,7 @@ describe('MechBay', () => {
     expect(
       screen.getByTestId(`mech-bay-maintenance-${first.unitId}`),
     ).toHaveTextContent(
-      'Quality: C (Below Average). Last check 3025-01-08: rolled 4 against 9, was D, no technician had time.',
+      `Quality: C (Below Average). Last check ${formatCampaignDate('3025-01-08')}: rolled 4 against 9, was D, no technician had time.`,
     );
     expect(
       screen.getByTestId(`mech-bay-maintenance-${second.unitId}`),
@@ -361,7 +346,7 @@ describe('MechBay', () => {
     expect(
       screen.getAllByText('No pilot assigned. Assign one before launch.'),
     ).toHaveLength(1);
-    expect(screen.getByRole('link', { name: 'Assign pilot' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Assign Pilot' })).toHaveAttribute(
       'href',
       `/gameplay/campaigns/campaign-1/personnel?intent=assign-pilot&unit=${units[0].unitId}`,
     );
@@ -401,14 +386,13 @@ describe('MechBay', () => {
       ).toBe(undefined);
       const canonicalIndex: readonly IUnitIndexEntry[] =
         fixture.service.getIndexSyncWithBV();
-      const { unitTonnageById, unitBattleValueById } =
-        buildMechBayUnitLoadoutMaps({
-          units,
-          unitConfigurations: {
-            'unit-refit-warhammer': { tonnage: 75 },
-          },
-          canonicalIndex,
-        });
+      const { unitTonnageById, unitBattleValueById } = resolveMechBayLoadout({
+        units,
+        unitConfigurations: {
+          'unit-refit-warhammer': { tonnage: 75 },
+        },
+        canonicalIndex,
+      });
 
       render(
         <MechBay

@@ -6,38 +6,23 @@
  */
 
 import {
-  GamePhase,
-  GameStatus,
   GameSide,
-  GameEventType,
   LockState,
   Facing,
   MovementType,
   type IGameConfig,
   type IGameUnit,
   type IGameSession,
-  IGameEvent,
   type IHexCoordinate,
 } from '@/types/gameplay';
 
 import {
   createGameSession,
   startGame,
-  endGame,
-  appendEvent,
-  getEventsForTurn,
-  getEventsForPhase,
-  getNextPhase,
   advancePhase,
-  canAdvancePhase,
-  roll2d6,
   rollInitiative,
   declareMovement,
   lockMovement,
-  lockAttack,
-  replayToSequence,
-  replayToTurn,
-  generateGameLog,
 } from '../gameSession';
 
 // =============================================================================
@@ -103,10 +88,6 @@ function createMovementPhaseSession(): IGameSession {
   // Advance to movement phase
   session = advancePhase(session);
   return session;
-}
-
-function createWeaponAttackPhaseSession(): IGameSession {
-  return advancePhase(createMovementPhaseSession());
 }
 
 // =============================================================================
@@ -210,7 +191,7 @@ describe('declareMovement', () => {
     expect(moved.currentState.units['player-1'].hexesMovedThisTurn).toBe(8);
   });
 
-  it('should generate heat', () => {
+  it('should record the heat of the move, which waits for the Heat phase', () => {
     const session = createMovementPhaseSession();
     const initialHeat = session.currentState.units['player-1'].heat;
 
@@ -225,7 +206,8 @@ describe('declareMovement', () => {
       4,
     );
 
-    expect(moved.currentState.units['player-1'].heat).toBe(initialHeat + 4);
+    expect(moved.events.at(-1)?.payload).toMatchObject({ heatGenerated: 4 });
+    expect(moved.currentState.units['player-1'].heat).toBe(initialHeat);
   });
 
   it('should set lock state to Planning', () => {
@@ -343,7 +325,3 @@ describe('lockMovement', () => {
     );
   });
 });
-
-// =============================================================================
-// replayToSequence Tests
-// =============================================================================

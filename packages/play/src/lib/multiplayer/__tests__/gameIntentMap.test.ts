@@ -17,15 +17,13 @@ import {
   declarePhysicalIntent,
   ejectIntent,
   endPhaseIntent,
-  goProneIntent,
+  changeAltitudeIntent,
   passActivationIntent,
   requestSpotIntent,
   standIntent,
   clearTurretJamIntent,
   switchStealthArmorIntent,
-  torsoTwistIntent,
   toServerIntent,
-  withdrawIntent,
 } from '../gameIntentMap';
 import { hostedBattleIntent } from '../hostedBattleIntent';
 
@@ -60,63 +58,6 @@ describe('toServerIntent — declareMovement', () => {
     });
     const wire = toServerIntent(intent);
     expect(wire).toMatchObject({ kind: 'Move', facing: 1 });
-  });
-
-  it('maps same-hex facing changes through the Move wire payload', () => {
-    const intent = declareMovementIntent(PEER, {
-      unitId: 'player-1',
-      to: { q: 0, r: 0 },
-      facing: 5,
-      movementType: 'walk',
-    });
-
-    expect(toServerIntent(intent)).toEqual({
-      kind: 'Move',
-      unitId: 'player-1',
-      to: { q: 0, r: 0 },
-      facing: 5,
-      movementType: 'walk',
-    });
-  });
-
-  it('maps TacOps Evade through the Move wire payload', () => {
-    const intent = declareMovementIntent(PEER, {
-      unitId: 'player-1',
-      to: { q: 1, r: 0 },
-      facing: 2,
-      movementType: 'evade',
-    });
-
-    const wire = toServerIntent(intent);
-
-    expect(wire).toEqual({
-      kind: 'Move',
-      unitId: 'player-1',
-      to: { q: 1, r: 0 },
-      facing: 2,
-      movementType: 'evade',
-    });
-    expect(IntentPayloadSchema.safeParse(wire).success).toBe(true);
-  });
-
-  it('maps TacOps Sprint through the Move wire payload', () => {
-    const intent = declareMovementIntent(PEER, {
-      unitId: 'player-1',
-      to: { q: 2, r: 0 },
-      facing: 2,
-      movementType: 'sprint',
-    });
-
-    const wire = toServerIntent(intent);
-
-    expect(wire).toEqual({
-      kind: 'Move',
-      unitId: 'player-1',
-      to: { q: 2, r: 0 },
-      facing: 2,
-      movementType: 'sprint',
-    });
-    expect(IntentPayloadSchema.safeParse(wire).success).toBe(true);
   });
 
   it('maps optional hullDownEntryAttempt booleans while preserving omission semantics', () => {
@@ -242,13 +183,31 @@ describe('toServerIntent stand', () => {
 
 describe('toServerIntent go-prone', () => {
   it('maps a go-prone intent to a GoProne wire payload', () => {
-    const wire = toServerIntent(goProneIntent(PEER, { unitId: 'player-1' }));
+    const wire = toServerIntent({
+      type: 'goProne',
+      payload: { unitId: 'player-1' },
+      authorPeerId: PEER,
+    });
     expect(wire).toEqual({ kind: 'GoProne', unitId: 'player-1' });
     expect(IntentPayloadSchema.safeParse(wire).success).toBe(true);
   });
+});
 
-  it('returns null for go-prone without a unit id', () => {
-    expect(toServerIntent(goProneIntent(PEER, { unitId: '' }))).toBeNull();
+describe('toServerIntent change altitude', () => {
+  it('maps an altitude order to a ChangeAltitude wire payload', () => {
+    const order = {
+      kind: 'ChangeAltitude',
+      unitId: 'player-1',
+      direction: 'up',
+    } as const;
+    const wire = toServerIntent(hostedBattleIntent(PEER, order));
+    expect(wire).toEqual(order);
+    expect(IntentPayloadSchema.safeParse(wire).success).toBe(true);
+    expect(
+      toServerIntent(
+        changeAltitudeIntent(PEER, { unitId: '', direction: 'up' }),
+      ),
+    ).toBeNull();
   });
 });
 
@@ -282,12 +241,14 @@ describe('toServerIntent movement enhancement activation', () => {
 
 describe('toServerIntent torso twist', () => {
   it('maps a torso twist intent to a TorsoTwist wire payload', () => {
-    const wire = toServerIntent(
-      torsoTwistIntent(PEER, {
+    const wire = toServerIntent({
+      type: 'torsoTwist',
+      payload: {
         unitId: 'player-1',
         secondaryFacing: 1,
-      }),
-    );
+      },
+      authorPeerId: PEER,
+    });
     expect(wire).toEqual({
       kind: 'TorsoTwist',
       unitId: 'player-1',
@@ -297,12 +258,14 @@ describe('toServerIntent torso twist', () => {
   });
 
   it('normalizes torso twist secondary facing into 0-5', () => {
-    const wire = toServerIntent(
-      torsoTwistIntent(PEER, {
+    const wire = toServerIntent({
+      type: 'torsoTwist',
+      payload: {
         unitId: 'player-1',
         secondaryFacing: -1,
-      }),
-    );
+      },
+      authorPeerId: PEER,
+    });
     expect(wire).toMatchObject({
       kind: 'TorsoTwist',
       secondaryFacing: 5,
@@ -311,9 +274,11 @@ describe('toServerIntent torso twist', () => {
 
   it('returns null for torso twist without a unit id', () => {
     expect(
-      toServerIntent(
-        torsoTwistIntent(PEER, { unitId: '', secondaryFacing: 1 }),
-      ),
+      toServerIntent({
+        type: 'torsoTwist',
+        payload: { unitId: '', secondaryFacing: 1 },
+        authorPeerId: PEER,
+      }),
     ).toBeNull();
   });
 });
@@ -490,14 +455,12 @@ describe('toServerIntent — endPhase / concede', () => {
     expect(IntentPayloadSchema.safeParse(wire).success).toBe(true);
   });
 
-  it('returns null for eject without a unit id', () => {
-    expect(toServerIntent(ejectIntent(PEER, { unitId: '' }))).toBeNull();
-  });
-
   it('maps withdraw to the Withdraw wire payload', () => {
-    const wire = toServerIntent(
-      withdrawIntent(PEER, { unitId: 'player-1', edge: 'north' }),
-    );
+    const wire = toServerIntent({
+      type: 'withdraw',
+      payload: { unitId: 'player-1', edge: 'north' },
+      authorPeerId: PEER,
+    });
     expect(wire).toEqual({
       kind: 'Withdraw',
       unitId: 'player-1',
@@ -508,12 +471,14 @@ describe('toServerIntent — endPhase / concede', () => {
 
   it('returns null for withdraw without a valid edge', () => {
     expect(
-      toServerIntent(
-        withdrawIntent(PEER, {
+      toServerIntent({
+        type: 'withdraw',
+        payload: {
           unitId: 'player-1',
           edge: 'nearest' as never,
-        }),
-      ),
+        },
+        authorPeerId: PEER,
+      }),
     ).toBeNull();
   });
 
@@ -522,6 +487,12 @@ describe('toServerIntent — endPhase / concede', () => {
       concedeIntent(PEER, { side: GameSide.Opponent }),
     );
     expect(wire).toEqual({ kind: 'Concede', side: 'opponent' });
+    expect(IntentPayloadSchema.safeParse(wire).success).toBe(true);
+  });
+
+  it('concedes for a third side too', () => {
+    const wire = toServerIntent(concedeIntent(PEER, { side: GameSide.Third }));
+    expect(wire).toEqual({ kind: 'Concede', side: 'side-3' });
     expect(IntentPayloadSchema.safeParse(wire).success).toBe(true);
   });
 

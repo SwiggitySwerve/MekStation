@@ -1,8 +1,9 @@
+import Link from 'next/link';
 import React from 'react';
 
 import type { BreadcrumbItem } from '@/components/ui';
-import type { ICoopLaunchReadiness } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 import type { IMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
+import type { ArrivalOf } from '@/lib/campaign/readiness/useMissionArrivals';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 
@@ -10,18 +11,28 @@ import { CampaignAvailabilityFooter } from '@/components/campaign/CampaignAvaila
 import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { CoopAccessEndedNotice } from '@/components/campaign/coop/CoopAccessEndedNotice';
+import { SettleCoopBattleButton } from '@/components/campaign/coop/SettleCoopBattleButton';
 import { SharedBattleRulesPanelConnected } from '@/components/campaign/coop/SharedBattleRulesPanelConnected';
 import { Button, Notice, PageLayout } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import {
+  type ICoopLaunchReadiness,
+  type CoopCampaign,
+} from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { buildCampaignCustomizerHref } from '@/lib/campaign/customizer/campaignCustomizerRoute';
+import { battleSetup } from '@/lib/campaign/encounter/buildEncounterFromScenario';
 import { RulesLevel } from '@/types/enums/RulesLevel';
+import { titleWords } from '@/utils/formatting/titleWords';
 import { generateUUID } from '@/utils/uuid';
 
-import type { CoopCampaign } from './missionLaunchPage.launch';
-
 import { MissionReadinessPanel } from '../../../components/campaign/missionLaunchReadinessPanel';
+import { ArrivalNotes, arrivalSummary, chanceFacts } from './ArrivalNotes';
 import { battleFacts } from './missionContractDisplay';
+import { groundWords, MissionGroundControl } from './MissionGroundControl';
+import { MissionHiddenControl } from './MissionHiddenControl';
+import { type MissionGround, missionMap } from './missionLaunchPage.helpers';
 import { MissionRefitReturnStatus } from './MissionRefitReturnStatus';
 
 interface ISinglePlayerMissionLaunchSurfaceProps {
@@ -37,10 +48,30 @@ interface ISinglePlayerMissionLaunchSurfaceProps {
   readonly onLaunch: () => void;
   readonly onToggleRosterUnit: (unitId: string) => void;
   readonly readinessProjection: IMissionReadinessProjection;
+  /** The battle's air leaves the player nobody to send. */
+  readonly nobodyCanFight: boolean;
+  /** Absent when everybody starts on the map. */
+  readonly arrivalOf?: ArrivalOf;
+  /** The chosen forces that have yet to roll as reinforcements. */
+  readonly toRoll: Parameters<typeof chanceFacts>[0];
+  /** The reinforcement rolls the player has yet to read. */
+  readonly rollResults?: React.ReactNode;
 }
 
 interface ICoopMissionLaunchSurfaceProps {
   readonly battle?: IContractBattle;
+  /** The ground the host chose; null: the mission's own. */
+  readonly ground: MissionGround | null;
+  readonly onGroundChange: (ground: MissionGround | null) => void;
+  /** Units the players send, 0 until all have picked. */
+  readonly playerUnits: number;
+  /** What the battle hides; empty for nothing. */
+  readonly hidden: string;
+  readonly onHiddenChange: (hidden: string) => void;
+  /** The control of who starts on the map, or for a guest the host's choice. */
+  readonly arrival?: React.ReactNode;
+  /** For a guest: the words of the ground the host chose, if any. */
+  readonly hostGround?: string;
   readonly breadcrumbs: BreadcrumbItem[];
   readonly isLaunching: boolean;
   readonly dayAdvanceInFlight: boolean;
@@ -50,15 +81,54 @@ interface ICoopMissionLaunchSurfaceProps {
   readonly children: React.ReactNode;
   readonly missionDisplayName: string;
   readonly onLaunch: () => void;
+  /** Launches the mission and lets the server fight it. */
+  readonly onSettle: () => Promise<void>;
   readonly readiness: ICoopLaunchReadiness;
   /** The name of a player who has not picked yet, when it is known. */
   readonly waitingFor?: string;
   /** Plain-language server refusal of this player's last pick. */
   readonly participationRefusal?: string | null;
-  /** True while a refusal leaves this player's pick unconfirmed. */
+  /** True while the server has not confirmed this player's pick. */
   readonly participationUnconfirmed?: boolean;
+  /** True while it is read whom the battle's air would kill. */
+  readonly checkingAir: boolean;
+  /** A picked force holds a unit the battle's air would kill. */
+  readonly airBarsForce: boolean;
+  readonly nobodyCanFight: boolean;
   /** Changes when the shared rules should be read again. */
   readonly rulesPrompts?: number;
+  /** For a guest: what became of the mission's last launch, if anything. */
+  readonly battleNotice?: React.ReactNode;
+  /** For a guest: the mission is launched, so there is nothing to wait for. */
+  readonly battleOpen: boolean;
+}
+
+/** Where to go when the air of a battle leaves nobody to send. */
+function NobodyCanFight({
+  campaign,
+}: {
+  readonly campaign: ICampaign;
+}): React.ReactElement {
+  return (
+    <Notice tone="warning" data-testid="launch-nobody-can-fight">
+      None of your units can fight in the air of this battle.{' '}
+      {campaign.coopSession?.mode === 'guest' ? (
+        'The host can decline the battle.'
+      ) : (
+        <>
+          Decline the battle on the{' '}
+          <Link
+            prefetch={false}
+            className="text-accent underline"
+            href={`/gameplay/campaigns/${encodeURIComponent(campaign.id)}/missions`}
+          >
+            Missions Page
+          </Link>
+          , or bring a unit that can.
+        </>
+      )}
+    </Notice>
+  );
 }
 
 function directLaunchButtonLabel({
@@ -84,6 +154,10 @@ export function SinglePlayerMissionLaunchSurface({
   onLaunch,
   onToggleRosterUnit,
   readinessProjection,
+  nobodyCanFight,
+  arrivalOf,
+  toRoll,
+  rollResults,
 }: ISinglePlayerMissionLaunchSurfaceProps): React.ReactElement {
   return (
     <PageLayout
@@ -91,6 +165,7 @@ export function SinglePlayerMissionLaunchSurface({
       subtitle={`${loadedCampaign.name} - ${missionDisplayName}`}
       maxWidth="wide"
       breadcrumbs={breadcrumbs}
+      hideBreadcrumbsOnPhone
     >
       <CampaignNavigation
         campaignId={loadedCampaign.id}
@@ -100,8 +175,11 @@ export function SinglePlayerMissionLaunchSurface({
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           <MissionRefitReturnStatus customizerResult={customizerResult} />
+          {nobodyCanFight && <NobodyCanFight campaign={loadedCampaign} />}
+          {rollResults}
 
           <MissionReadinessPanel
+            arrivalOf={arrivalOf}
             projection={readinessProjection}
             onToggleUnit={onToggleRosterUnit}
             buildCustomizeHref={(unitId) =>
@@ -133,8 +211,22 @@ export function SinglePlayerMissionLaunchSurface({
                   label: 'Units Selected',
                   value: `${readinessProjection.selectedUnits.length} / ${readinessProjection.units.length}`,
                 },
-                ...(battle ? battleFacts(battle, loadedCampaign.forces) : []),
+                ...(arrivalOf
+                  ? [
+                      {
+                        label: 'Arrival',
+                        value: arrivalSummary(readinessProjection, arrivalOf),
+                      },
+                    ]
+                  : []),
+                ...chanceFacts(toRoll),
+                ...(battle ? battleFacts(battle, loadedCampaign) : []),
               ]}
+            />
+            <ArrivalNotes
+              arrivals={readinessProjection.selectedRosterUnitIds.map(
+                (unitId) => arrivalOf?.(unitId) ?? 'start',
+              )}
             />
             <Notice className="mt-3" data-testid="mission-launch-error">
               {launchError}
@@ -171,6 +263,13 @@ export function SinglePlayerMissionLaunchSurface({
 
 export function CoopMissionLaunchSurface({
   battle,
+  ground,
+  onGroundChange,
+  playerUnits,
+  hidden,
+  onHiddenChange,
+  arrival,
+  hostGround,
   breadcrumbs,
   isLaunching,
   dayAdvanceInFlight,
@@ -179,18 +278,34 @@ export function CoopMissionLaunchSurface({
   children,
   missionDisplayName,
   onLaunch,
+  onSettle,
   readiness,
   waitingFor,
   participationRefusal = null,
   participationUnconfirmed = false,
+  checkingAir,
+  airBarsForce,
+  nobodyCanFight,
   rulesPrompts,
+  battleNotice,
+  battleOpen,
 }: ICoopMissionLaunchSurfaceProps): React.ReactElement {
   const { allChosen, canLaunch, noDeploy, tooManyDeploy } = readiness;
   const sessionId = getCoopMatchId(loadedCampaign.coopSession);
   const guest = loadedCampaign.coopSession.mode === 'guest';
+  const ownGround = titleWords(missionMap(battle).terrain);
+  const chosenGround = guest ? hostGround : ground && groundWords(ground);
+  const groundText =
+    chosenGround ??
+    (guest ? `${ownGround}, Unless the Host Changes It` : ownGround);
   const disabled =
     isLaunching ||
-    (!guest && (!canLaunch || dayAdvanceInFlight || participationUnconfirmed));
+    (!guest &&
+      (!canLaunch ||
+        dayAdvanceInFlight ||
+        participationUnconfirmed ||
+        checkingAir ||
+        airBarsForce));
 
   return (
     <PageLayout
@@ -198,12 +313,14 @@ export function CoopMissionLaunchSurface({
       subtitle={`${loadedCampaign.name} - ${missionDisplayName}`}
       maxWidth="wide"
       breadcrumbs={breadcrumbs}
+      hideBreadcrumbsOnPhone
     >
       <CampaignNavigation
         campaignId={loadedCampaign.id}
         currentPage="missions"
         coopSession={loadedCampaign.coopSession}
       />
+      <CoopAccessEndedNotice coopSession={loadedCampaign.coopSession} />
 
       <div className="mt-6 space-y-4">
         {sessionId && (
@@ -217,10 +334,50 @@ export function CoopMissionLaunchSurface({
           <CampaignFactList
             className="max-w-xl"
             data-testid="coop-launch-battle"
-            facts={battleFacts(battle, loadedCampaign.forces)}
+            facts={battleFacts(battle, loadedCampaign, () => groundText)}
           />
         )}
+        {guest && !battle && (
+          <p
+            data-testid="coop-guest-ground"
+            className="border-border-theme-subtle text-text-theme-secondary max-w-xl rounded border px-3 py-2 text-sm font-medium"
+          >
+            Ground · {groundText}
+          </p>
+        )}
+        {!guest && (
+          <>
+            <MissionGroundControl
+              ground={ground}
+              own={ownGround}
+              map={missionMap(battle, ground, playerUnits)}
+              mission={
+                battle &&
+                battleSetup(battle).victoryConditions.find(
+                  (condition) => condition.mission,
+                )?.mission
+              }
+              playerUnits={playerUnits}
+              disabled={isLaunching}
+              onChange={onGroundChange}
+            />
+            <MissionHiddenControl
+              hidden={hidden}
+              disabled={isLaunching}
+              onChange={onHiddenChange}
+            />
+          </>
+        )}
+        {arrival}
+        {nobodyCanFight && <NobodyCanFight campaign={loadedCampaign} />}
         {children}
+
+        {airBarsForce ? (
+          <Notice tone="warning" data-testid="coop-launch-air-bars-force">
+            A deploying force holds a unit that cannot fight in this
+            battle&apos;s air. Pick another force, or move the unit out.
+          </Notice>
+        ) : null}
 
         {!allChosen ? (
           <p
@@ -252,7 +409,8 @@ export function CoopMissionLaunchSurface({
 
         <Notice data-testid="coop-launch-error">{launchError}</Notice>
 
-        {guest ? (
+        {battleNotice}
+        {guest && !battleOpen ? (
           <p className="text-text-theme-secondary text-sm">
             The host starts this mission.
           </p>
@@ -262,22 +420,29 @@ export function CoopMissionLaunchSurface({
             The campaign clock is advancing.
           </p>
         ) : null}
-        <Button
-          variant="primary"
-          data-testid={guest ? 'coop-join-mission' : 'coop-launch-mission'}
-          disabled={disabled}
-          isLoading={isLaunching}
-          aria-busy={isLaunching}
-          onClick={onLaunch}
-        >
-          {isLaunching
-            ? guest
-              ? 'Joining Mission...'
-              : 'Launching Mission...'
-            : guest
-              ? 'Join Mission'
-              : 'Launch Mission'}
-        </Button>
+        {!battleOpen && (
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <Button
+              variant="primary"
+              data-testid={guest ? 'coop-join-mission' : 'coop-launch-mission'}
+              disabled={disabled}
+              isLoading={isLaunching}
+              aria-busy={isLaunching}
+              onClick={onLaunch}
+            >
+              {isLaunching
+                ? guest
+                  ? 'Joining Mission...'
+                  : 'Launching Mission...'
+                : guest
+                  ? 'Join Mission'
+                  : 'Launch Mission'}
+            </Button>
+            {!guest && (
+              <SettleCoopBattleButton disabled={disabled} onSettle={onSettle} />
+            )}
+          </div>
+        )}
       </div>
       <CampaignAvailabilityFooter
         campaignId={loadedCampaign.id}

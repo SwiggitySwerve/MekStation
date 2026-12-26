@@ -2,6 +2,7 @@ import type {
   IComponentDamageState,
   IGameSession,
   IGameUnit,
+  IHexCoordinate,
   IHexGrid,
   IPendingPSR,
   IPSRResolvedPayload,
@@ -9,21 +10,27 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
+import { GamePhase, PSRTrigger } from '@/types/gameplay';
 import { entryAt, itemAt } from '@/utils/indexed';
 
+import { buildDefaultComponentDamageState } from './componentDamage';
 import { type D6Roller, type DiceRoller } from './diceTypes';
 import { createPSRResolvedEvent, createUnitStuckEvent } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
+import { isGyroDestroyedForType } from './gyroRules';
+import { queueLostLegPSRs } from './lostLegFall';
+import { duringItsMove } from './movement/quadVee';
 import { failedBogDownGrantsJumpUnstick } from './movement/stuckState';
 import { canFall } from './movement/terrainPsrTriggers';
 import {
-  isGyroDestroyed,
   type IPSRBatchResult,
   type IPSRResult,
   resolveAllPSRs,
 } from './pilotingSkillRolls';
 import { projectPsrResolutionTarget } from './pilotingSkillRolls/eventTargets';
+import { type IRollGround } from './pilotingSkillRolls/ground';
 import { buildPsrUnitModifierInputs } from './pilotingSkillRolls/unitModifierInputs';
+import { effectiveSessionGrid } from './sessionTerrain';
 import { appendUnitFall, type IUnitFall } from './unitFall';
 
 /**
@@ -42,6 +49,7 @@ interface IPsrUnitResolutionContext {
   readonly componentDamage: IComponentDamageState;
   readonly d6Roller: D6Roller;
   readonly grid?: IHexGrid;
+  readonly ground: NonNullable<IRollGround>;
   /** Runs after a failed roll is recorded, before the fall or the bog-down. */
   readonly beforeFailure?: (session: IGameSession) => IGameSession;
   /** Read after `beforeFailure`: how this fall differs from the queued check. */
@@ -63,18 +71,44 @@ interface IPsrFallReason {
 
 /**
  * Roll every check the units still owe. `grid` is the live board; without it
- * a fall reads the board the battle recorded.
+ * the roll and the fall read the board the battle recorded.
  */
 export function resolvePendingPSRs(
   session: IGameSession,
   diceRoller: DiceRoller,
   grid?: IHexGrid,
 ): IGameSession {
-  let currentSession = session;
+  return resolveOwedPSRs(session, diceRoller, grid, () => true);
+}
+
+/**
+ * Fell every standing 'Mech that lost a leg, at the end of the phase it lost it
+ * in. Its other checks go with the fall; those of other units stay queued.
+ */
+export function fallFromLostLegs(
+  session: IGameSession,
+  diceRoller: DiceRoller,
+  grid?: IHexGrid,
+): IGameSession {
+  return resolveOwedPSRs(session, diceRoller, grid, (pending) =>
+    pending.some(({ reasonCode }) => reasonCode === PSRTrigger.LegDestroyed),
+  );
+}
+
+/** Roll the checks of each unit whose queue is `due`, lost legs included. */
+function resolveOwedPSRs(
+  session: IGameSession,
+  diceRoller: DiceRoller,
+  grid: IHexGrid | undefined,
+  due: (pending: readonly IPendingPSR[]) => boolean,
+): IGameSession {
+  let currentSession = queueLostLegPSRs(session);
   const { turn, phase } = currentSession.currentState;
   const unitIds = Object.keys(currentSession.currentState.units);
 
   for (const unitId of unitIds) {
+    if (!due(currentSession.currentState.units[unitId]?.pendingPSRs ?? []))
+      continue;
     const context = createPsrUnitResolutionContext(
       currentSession,
       unitId,
@@ -92,10 +126,11 @@ export function resolvePendingPSRs(
 }
 
 /**
- * Roll the unit's last queued check at once, with the same modifiers and
- * events as `resolvePendingPSRs`. On a failure `beforeFailure` runs after the
- * roll and before what the failure does. A unit that cannot fall rolls
- * nothing and keeps the check queued.
+ * Roll the unit's last queued check at once, or those `due`, with the same
+ * modifiers and events as `resolvePendingPSRs`. On a failure `beforeFailure` runs after the
+ * roll and before what the failure does. The ground is that of `hex`, or of the
+ * hex the unit is in. A unit that cannot fall rolls nothing and keeps the check
+ * queued.
  */
 export function resolvePSRNow(
   session: IGameSession,
@@ -103,7 +138,9 @@ export function resolvePSRNow(
     readonly unitId: string;
     readonly d6Roller: D6Roller;
     readonly grid?: IHexGrid;
-    readonly beforeFailure: (session: IGameSession) => IGameSession;
+    readonly hex?: IHexCoordinate;
+    readonly due?: (pending: readonly IPendingPSR[]) => readonly IPendingPSR[];
+    readonly beforeFailure?: (session: IGameSession) => IGameSession;
     readonly fallOverride?: () => IFallOverride | undefined;
   },
 ): IGameSession {
@@ -116,11 +153,16 @@ export function resolvePSRNow(
     turn,
     phase,
     grid,
+    duringItsMove,
   );
   if (!context) return session;
+  const { hex, due = (pending) => pending.slice(-1) } = options;
+  const pendingPSRs = due(context.pendingPSRs);
+  if (pendingPSRs.length === 0) return session;
   return resolvePendingPsrForUnit(session, {
     ...context,
-    pendingPSRs: context.pendingPSRs.slice(-1),
+    ground: { ...context.ground, hex },
+    pendingPSRs,
     beforeFailure,
     fallOverride,
   });
@@ -133,9 +175,10 @@ function createPsrUnitResolutionContext(
   turn: number,
   phase: IGameSession['currentState']['phase'],
   grid: IHexGrid | undefined,
+  seen: (unit: IUnitGameState) => IUnitGameState = (unit) => unit,
 ): IPsrUnitResolutionContext | undefined {
-  const unitState = entryAt(session.currentState.units, unitId);
-  if (unitState.destroyed) return undefined;
+  const unitState = seen(entryAt(session.currentState.units, unitId));
+  if (unitState.destroyed || unitState.hasEjected) return undefined;
 
   const pendingPSRs = unitState.pendingPSRs ?? [];
   if (pendingPSRs.length === 0) return undefined;
@@ -144,7 +187,15 @@ function createPsrUnitResolutionContext(
   if (!unit) return undefined;
   // Only a standing Mek rolls: a prone one has already fallen
   // (MegaMek 48fcb2f64 TWGameManager.java:18360).
-  if (!canFall({ ...unitState, unitType: unitState.unitType ?? unit.unitType }))
+  // A QuadVee that changes mode can fall until the phase ends (QuadVee.java:401-405).
+  const convertingNow =
+    phase === GamePhase.Movement && unitState.convertedThisTurn === true;
+  if (
+    !canFall(
+      { ...unitState, unitType: unitState.unitType ?? unit.unitType },
+      convertingNow ? { convertingNow } : undefined,
+    )
+  )
     return undefined;
 
   return {
@@ -155,23 +206,10 @@ function createPsrUnitResolutionContext(
     unit,
     pendingPSRs,
     componentDamage:
-      unitState.componentDamage ?? createDefaultComponentDamage(),
+      unitState.componentDamage ?? buildDefaultComponentDamageState(),
     d6Roller,
     grid,
-  };
-}
-
-export function createDefaultComponentDamage(): IComponentDamageState {
-  return {
-    engineHits: 0,
-    gyroHits: 0,
-    sensorHits: 0,
-    lifeSupport: 0,
-    cockpitHit: false,
-    actuators: {},
-    weaponsDestroyed: [],
-    heatSinksDestroyed: 0,
-    jumpJetsDestroyed: 0,
+    ground: { grid: effectiveSessionGrid(session, grid) },
   };
 }
 
@@ -187,12 +225,22 @@ function resolvePendingPsrForUnit(
   session: IGameSession,
   context: IPsrUnitResolutionContext,
 ): IGameSession {
-  if (isGyroDestroyed(context.componentDamage)) {
+  if (
+    isGyroDestroyedForType(
+      context.componentDamage,
+      context.unitState.gyroType ?? context.unit.gyroType,
+      { optionalRules: session.config.optionalRules },
+    )
+  ) {
     return resolveDestroyedGyroPsr(session, context);
   }
 
   return resolveBatchedPsr(session, context);
 }
+
+/** The skill of who drives now. */
+const pilotingOf = ({ unit, unitState }: IPsrUnitResolutionContext): number =>
+  unitState.piloting ?? unit.piloting;
 
 function resolveDestroyedGyroPsr(
   session: IGameSession,
@@ -203,7 +251,7 @@ function resolveDestroyedGyroPsr(
 
   currentSession = appendUnitFall(currentSession, {
     unitId: context.unitId,
-    pilotingTarget: context.unit.piloting + DESTROYED_GYRO_FALL_MODIFIER,
+    pilotingTarget: pilotingOf(context) + DESTROYED_GYRO_FALL_MODIFIER,
     d6Roller: context.d6Roller,
     grid: context.grid,
     drop: context.pendingPSRs[0]?.fallDrop,
@@ -239,14 +287,19 @@ function resolveBatchedPsr(
   session: IGameSession,
   context: IPsrUnitResolutionContext,
 ): IGameSession {
-  const batchResult = resolveAllPSRs(
-    context.unit.piloting,
-    context.pendingPSRs,
-    context.componentDamage,
-    context.unitState.pilotWounds,
-    context.d6Roller,
-    buildPsrUnitModifierInputs(context.unitState, context.unit),
-  );
+  const batchResult = resolveAllPSRs({
+    pilotingSkill: pilotingOf(context),
+    pendingPSRs: context.pendingPSRs,
+    componentDamage: context.componentDamage,
+    pilotWounds: context.unitState.pilotWounds,
+    diceRoller: context.d6Roller,
+    ...buildPsrUnitModifierInputs(
+      context.unitState,
+      context.ground,
+      context.unit,
+    ),
+    optionalRules: session.config.optionalRules,
+  });
 
   let currentSession = appendBatchedPsrResults(session, context, batchResult);
   currentSession = appendClearedPsrResults(
@@ -311,21 +364,17 @@ function appendBatchedPsrAftermath(
     return appendUnitStuckForPsrFailure(failedSession, context, batchResult);
   }
 
-  if (batchResult.unitFell) {
-    const failed = firstFailedPsr(batchResult);
-    return appendUnitFall(failedSession, {
-      unitId: context.unitId,
-      pilotingTarget:
-        context.unit.piloting + (failed ? psrModifierTotal(failed) : 0),
-      d6Roller: context.d6Roller,
-      grid: context.grid,
-      drop: failed?.psr.fallDrop,
-      ...fallReasonForFailedPsr(context, batchResult),
-      ...context.fallOverride?.(),
-    });
-  }
-
-  return session;
+  const failed = firstFailedPsr(batchResult);
+  return appendUnitFall(failedSession, {
+    unitId: context.unitId,
+    pilotingTarget:
+      pilotingOf(context) + (failed ? psrModifierTotal(failed) : 0),
+    d6Roller: context.d6Roller,
+    grid: context.grid,
+    drop: failed?.psr.fallDrop,
+    ...fallReasonForFailedPsr(context, batchResult),
+    ...context.fallOverride?.(),
+  });
 }
 
 function appendPsrResolved(

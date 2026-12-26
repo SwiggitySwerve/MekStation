@@ -10,9 +10,8 @@ import {
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
 import { TechBase } from '@/types/enums/TechBase';
 import { calculateIntegralHeatSinks } from '@/utils/construction/engineCalculations';
-import { filterOutArmorSlots } from '@/utils/equipment/armorSlotUtils';
+import { isFrameSlotId } from '@/utils/equipment/frameSlots';
 import { filterOutHeatSinks } from '@/utils/equipment/heatSinkEquipmentUtils';
-import { filterOutInternalStructure } from '@/utils/equipment/internalStructureSlotUtils';
 import { filterOutJumpJets } from '@/utils/equipment/jumpJetUtils';
 
 export type RefitItem = UnitState['equipment'][number];
@@ -22,8 +21,7 @@ export const isHeatSink = (item: RefitItem): boolean =>
 export const isJumpJet = (item: RefitItem): boolean =>
   filterOutJumpJets([item]).length === 0;
 /** Endo Steel, Ferro-Fibrous and the like: slots, not parts. */
-const isFrameSlot = (item: RefitItem) =>
-  filterOutInternalStructure(filterOutArmorSlots([item])).length === 0;
+const isFrameSlot = (item: RefitItem) => isFrameSlotId(item.equipmentId);
 /** RefitClassGrader.isMyomer. */
 const isMyomer = ({ equipmentId }: RefitItem) =>
   /triple-strength-myomer|industrial-tsm|super-cooled-myomer|^tsm/.test(
@@ -47,7 +45,8 @@ const engineSinks = (design: UnitState) =>
     calculateIntegralHeatSinks(design.engineRating, design.engineType),
   );
 
-const hasMyomer = (design: UnitState) =>
+/** The special myomers of a design, each kind once. */
+export const myomerKinds = (design: UnitState): readonly string[] =>
   Array.from(
     new Set([
       ...design.equipment
@@ -55,9 +54,8 @@ const hasMyomer = (design: UnitState) =>
         .map(({ equipmentId }) => equipmentId),
       ...(design.enhancement === MovementEnhancementType.TSM ? ['tsm'] : []),
     ]),
-  )
-    .sort()
-    .join();
+  ).sort();
+const hasMyomer = (design: UnitState) => myomerKinds(design).join();
 
 /** Actuators an arm can lack; every arm has the upper ones. */
 const ARM_PARTS = [

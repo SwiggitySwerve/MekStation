@@ -1,6 +1,5 @@
 /**
- * SQLite correction-lease store (add-authoritative-history-branches
- * task 2.1; design D2).
+ * SQLite correction-lease store.
  *
  * Borrowed-handle adapter over migration 24's single table, the same idiom
  * as `SQLiteEventHistoryBranchStore`: it never opens or migrates a
@@ -25,7 +24,7 @@
  *   strictly higher epoch, in one transaction, so the partial unique index
  *   never sees two active rows and the epoch ladder never reuses a rung.
  * - **Every refusal is typed and appends nothing.** A stale head, a held
- *   lease, a stranger's renewal and a taken-over owner each get their own
+ *   lease, a stranger's release and a taken-over owner each get their own
  *   code, and each is raised before any write.
  */
 
@@ -38,7 +37,6 @@ import { validateExpectedBranchHead } from '@/lib/events/journal/EventHistoryExp
 import type {
   CorrectionLeaseStaleHeadReason,
   ICorrectionLeaseHandle,
-  ICorrectionLeaseRenewal,
   ICorrectionLeaseRequest,
   IEventHistoryClock,
   IEventHistoryCorrectionLease,
@@ -50,19 +48,12 @@ import type { SQLiteEventHistoryBranchStore } from './SQLiteEventHistoryBranchSt
 import {
   EventHistoryCorrectionLeaseError,
   SYSTEM_EVENT_HISTORY_CLOCK,
-  assertPositiveTtl,
   assertValidCorrectionLeaseRequest,
   mintCorrectionLeaseId,
 } from './EventHistoryCorrectionLeaseContract';
 import { readEffectiveStreamHead } from './EventHistoryEffectiveStreamHead';
 
 const LEASE_COLUMNS = `stream_type AS streamType, stream_id AS streamId, lease_id AS leaseId, owner, actor, reason, fencing_epoch AS fencingEpoch, expected_branch_id AS expectedBranchId, expected_revision AS expectedRevision, expected_digest AS expectedDigest, expected_generation AS expectedGeneration, acquired_at_ms AS acquiredAtMs, expires_at_ms AS expiresAtMs, state`;
-
-/** The journal head a stream answers from, or genesis when it has none. */
-interface IJournalHead {
-  readonly revision: number;
-  readonly digest: string;
-}
 
 export class SQLiteEventHistoryCorrectionLeaseStore {
   public constructor(
@@ -123,45 +114,6 @@ export class SQLiteEventHistoryCorrectionLeaseStore {
           expiresAtMs: now + request.ttlMs,
         });
       return this.requireLeaseRow(stream, leaseId);
-    })();
-  }
-
-  /**
-   * Extend a live lease's expiry. The fencing epoch is preserved (design
-   * D2): a renewal is the same permission lasting longer, not a new one,
-   * and minting an epoch here would fence a build against itself.
-   */
-  public renewCorrectionLease(
-    stream: IEventHistoryStreamRef,
-    renewal: ICorrectionLeaseRenewal,
-  ): IEventHistoryCorrectionLease {
-    assertPositiveTtl(renewal.ttlMs);
-    return this.db.transaction((): IEventHistoryCorrectionLease => {
-      const live = this.readLiveLease(stream);
-      if (
-        live === null ||
-        live.leaseId !== renewal.leaseId ||
-        live.owner !== renewal.owner
-      ) {
-        throw this.staleLease(stream, renewal.leaseId, renewal.owner);
-      }
-      const expiresAtMs = this.clock.nowMs() + renewal.ttlMs;
-      if (expiresAtMs < live.expiresAtMs) {
-        // Refused rather than clamped: silently keeping the longer expiry
-        // would tell the caller its shorter renewal took effect.
-        throw new EventHistoryCorrectionLeaseError(
-          'invalid-correction-lease-request',
-          `A renewal may only extend; ${expiresAtMs} is before the current expiry ${live.expiresAtMs}`,
-        );
-      }
-      this.db
-        .prepare(
-          `UPDATE event_history_correction_leases SET expires_at_ms = ?
-           WHERE stream_type = ? AND stream_id = ? AND lease_id = ?
-             AND state = 'active'`,
-        )
-        .run(expiresAtMs, stream.streamType, stream.streamId, live.leaseId);
-      return this.requireLeaseRow(stream, live.leaseId);
     })();
   }
 
@@ -298,7 +250,7 @@ export class SQLiteEventHistoryCorrectionLeaseStore {
     stream: IEventHistoryStreamRef,
     binding: IExpectedHeadBinding,
   ): void {
-    const head = this.readJournalHead(stream);
+    const head = readEffectiveStreamHead(this.db, this.branches, stream);
     const verdict = validateExpectedBranchHead(
       this.branches,
       stream,
@@ -321,17 +273,6 @@ export class SQLiteEventHistoryCorrectionLeaseStore {
         `Correction would bind to digest '${binding.expectedDigest}' but the head holds '${head.digest}'`,
       );
     }
-  }
-
-  /**
-   * The journal's revision and digest for this stream's effective branch.
-   * A stream with no effective branch, or no head row on the one it has,
-   * sits at revision 0 on the genesis digest - not an error and not a
-   * missing head. Both fields are required: acquisition compares
-   * binding.expectedDigest against head.digest.
-   */
-  private readJournalHead(stream: IEventHistoryStreamRef): IJournalHead {
-    return readEffectiveStreamHead(this.db, this.branches, stream);
   }
 
   private staleHead(

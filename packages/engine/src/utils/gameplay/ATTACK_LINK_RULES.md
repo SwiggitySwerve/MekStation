@@ -46,8 +46,7 @@ stay unchanged; old event folds containing these links gain corrected state.
 
 The shared break-grapple result preserves existing optional keys. The shared
 squad-removal helper preserves the historical event-fold behavior of deleting
-the target key. The battle-armor `setSwarmTarget` setter still supports assigning
-`undefined`; that existing setter's object-key behavior is deliberately retained.
+the target key.
 
 ## Represented deviations
 

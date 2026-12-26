@@ -294,6 +294,7 @@ describe('campaign repair lifecycle persistence', () => {
         campaign: before,
         ticketId:
           before.repairQueue?.find(isActiveRepairTicket)?.ticketId ?? '',
+        label: 'Atlas',
         reason: 'Table ruling',
       });
     const implementer = createGmCampaignInterventionImplementer('repair');

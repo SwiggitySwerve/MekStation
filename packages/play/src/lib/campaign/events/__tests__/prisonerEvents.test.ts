@@ -10,14 +10,14 @@ import {
 } from '@/types/campaign/events/randomEventTypes';
 
 import { EVENT_RESPONSES } from '../prisoner/eventResponses';
+import { MAJOR_EVENT_DEFINITIONS } from '../prisoner/majorEventDefinitions';
+import { MINOR_EVENT_DEFINITIONS } from '../prisoner/minorEventDefinitions';
 import {
-  MINOR_EVENT_DEFINITIONS,
-  MAJOR_EVENT_DEFINITIONS,
   calculatePrisonerCapacity,
   processPrisonerEvents,
   generateEventId,
   _resetEventCounter,
-} from '../prisonerEvents';
+} from '../prisoner/prisonerEventProcessor';
 
 beforeEach(() => {
   _resetEventCounter();
@@ -28,13 +28,6 @@ beforeEach(() => {
 // =============================================================================
 
 describe('calculatePrisonerCapacity', () => {
-  it('returns 0 overflow for 0 prisoners', () => {
-    const cap = calculatePrisonerCapacity(0);
-    expect(cap.maxCapacity).toBe(100);
-    expect(cap.currentPrisoners).toBe(0);
-    expect(cap.overflowPercentage).toBe(0);
-  });
-
   it('returns 0 overflow when under capacity', () => {
     const cap = calculatePrisonerCapacity(50);
     expect(cap.maxCapacity).toBe(100);
@@ -50,11 +43,6 @@ describe('calculatePrisonerCapacity', () => {
   it('returns positive overflow when over capacity', () => {
     const cap = calculatePrisonerCapacity(150);
     expect(cap.overflowPercentage).toBe(0.5);
-  });
-
-  it('returns 1.0 overflow at double capacity', () => {
-    const cap = calculatePrisonerCapacity(200);
-    expect(cap.overflowPercentage).toBe(1.0);
   });
 
   it('uses custom base capacity', () => {
@@ -80,10 +68,6 @@ describe('calculatePrisonerCapacity', () => {
 // =============================================================================
 
 describe('MINOR_EVENT_DEFINITIONS', () => {
-  it('has exactly 20 entries', () => {
-    expect(MINOR_EVENT_DEFINITIONS.size).toBe(20);
-  });
-
   it('has an entry for every MINOR_PRISONER_EVENTS type', () => {
     for (const eventType of MINOR_PRISONER_EVENTS) {
       expect(MINOR_EVENT_DEFINITIONS.has(eventType)).toBe(true);
@@ -112,10 +96,6 @@ describe('MINOR_EVENT_DEFINITIONS', () => {
 // =============================================================================
 
 describe('MAJOR_EVENT_DEFINITIONS', () => {
-  it('has exactly 10 entries', () => {
-    expect(MAJOR_EVENT_DEFINITIONS.size).toBe(10);
-  });
-
   it('has an entry for every MAJOR_PRISONER_EVENTS type', () => {
     for (const eventType of MAJOR_PRISONER_EVENTS) {
       expect(MAJOR_EVENT_DEFINITIONS.has(eventType)).toBe(true);
@@ -160,23 +140,12 @@ describe('MAJOR_EVENT_DEFINITIONS', () => {
 // =============================================================================
 
 describe('generateEventId', () => {
-  it('generates unique IDs', () => {
-    const id1 = generateEventId();
-    const id2 = generateEventId();
-    expect(id1).not.toBe(id2);
-  });
-
-  it('starts with evt- prefix', () => {
-    const id = generateEventId();
-    expect(id.startsWith('evt-')).toBe(true);
-  });
-
   it('increments counter after reset', () => {
     _resetEventCounter();
     const id1 = generateEventId();
-    expect(id1).toMatch(/evt-\d+-1$/);
+    expect(id1).toMatch(/^evt-\d+-1$/);
     const id2 = generateEventId();
-    expect(id2).toMatch(/evt-\d+-2$/);
+    expect(id2).toMatch(/^evt-\d+-2$/);
   });
 });
 

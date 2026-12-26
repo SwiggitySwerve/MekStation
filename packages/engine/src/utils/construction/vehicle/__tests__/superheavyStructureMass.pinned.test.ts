@@ -3,14 +3,12 @@ import { join } from 'node:path';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 import { GroundMotionType as M } from '@/types/unit/BaseUnitInterfaces';
 
 import {
   computeVehicleStructureWeight,
   VehicleStructureType as S,
 } from '../structure';
-import { computeVehicleWeightBreakdown } from '../weightComposition';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
@@ -43,23 +41,4 @@ it.each<[number, S, M, number]>([
   [81, S.STANDARD, M.WHEELED, 16.5],
 ])('charges %s-ton %s %s structure', (tonnage, type, motion, expected) => {
   expect(computeVehicleStructureWeight(tonnage, type, motion)).toBe(expected);
-});
-it('charges native Gulltoppr tracked-superheavy structure at the editor owner', () => {
-  const state = mapToVehicleState(
-    JSON.parse(
-      readFileSync(
-        join(
-          process.cwd(),
-          'public/data/units/vehicles',
-          'Gulltoppr OmniMonitor (A).json',
-        ),
-        'utf8',
-      ),
-    ),
-  );
-  expect(
-    computeVehicleWeightBreakdown(state, (id) =>
-      getEquipmentLookupService().getById(id),
-    ).structure,
-  ).toBe(38);
 });

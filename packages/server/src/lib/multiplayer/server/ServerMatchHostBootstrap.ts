@@ -5,6 +5,7 @@ import type { IGameCreatedPayload } from '@/types/gameplay';
 import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 import type {
   IGameConfig,
+  IGameSession,
   IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { IHexGrid } from '@/types/gameplay/HexGridInterfaces';
@@ -22,8 +23,19 @@ import { SeededRandom } from '@/simulation/core/SeededRandom';
 
 import { CryptoDiceRoller } from './CryptoDiceRoller';
 
+/** A battle taken from its host, with all that fighting it on needs. */
+export interface IHandedOverBattle {
+  readonly session: IGameSession;
+  readonly playerUnits: readonly IAdaptedUnit[];
+  readonly opponentUnits: readonly IAdaptedUnit[];
+  /** The branch a rewound battle is played on. */
+  readonly servedBranchId?: string;
+}
+
 export interface IMatchHostBootstrap {
   readonly sequencedTurns?: boolean;
+  /** The players still choose their units: this is only their lobby. */
+  readonly opensAtLaunch?: boolean;
   readonly matchId?: string;
   readonly mapRadius: number;
   readonly turnLimit: number;
@@ -40,6 +52,8 @@ export interface IMatchHostBootstrap {
   readonly minefields?: IGameCreatedPayload['minefields'];
   /** Frozen server-resolved settings; only `buildMatchHostBootstrapFromMeta` binds them. */
   readonly houseRules?: RecordedHouseRules;
+  /** Set when the sides do not see everything. */
+  readonly hidden?: Pick<IGameConfig, 'fogOfWar' | 'fogDetail' | 'deployRow'>;
   readonly diceSeed?: number;
   readonly journalAuthority?: boolean;
   readonly randomSeed?: number;
@@ -80,6 +94,11 @@ export function buildHostSession(bootstrap: IMatchHostBootstrap): {
     bootstrap.gameUnits,
     bootstrap.playerUnits,
     bootstrap.opponentUnits,
+    // A match of an extreme temperature keeps the platoons it was made with.
+    environmentalConditions && {
+      ...environmentalConditions,
+      temperature: 'normal',
+    },
   );
   const sourceRoller: IServerDiceRoller =
     bootstrap.diceSeed != null
@@ -111,6 +130,7 @@ export function buildHostSession(bootstrap: IMatchHostBootstrap): {
         id: bootstrap.matchId,
         houseRules: bootstrap.houseRules,
         minefields: bootstrap.minefields,
+        hidden: bootstrap.hidden,
         sequencedTurns: bootstrap.sequencedTurns,
       },
     ),

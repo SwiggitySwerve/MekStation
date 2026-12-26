@@ -8,6 +8,10 @@ import React from 'react';
 import { getPhaseDisplayName } from '@/components/gameplay/EventLogDisplay.helpers';
 import { turnSideLabel } from '@/components/gameplay/turnSequence/turnPresentation';
 import { GamePhase, GameSide } from '@/types/gameplay';
+import { isFreeForAll } from '@/utils/gameplay/battleSides';
+
+import { useBattleSides } from './battleSidesContext';
+import { EXTRA_SIDE_LOOKS, isExtraSide } from './sideLook';
 
 // =============================================================================
 // Types
@@ -93,30 +97,30 @@ function getCompactPhaseAccent(phase: GamePhase): string {
 // =============================================================================
 
 /**
- * Per `add-interactive-combat-core-ui` § 10.3: active-side token
- * colors. We surface the same blue/red palette the hex map uses for
- * unit tokens (blue-500 = Player, red-500 = Opponent) as a
- * background accent next to the turn indicator, so the banner shows
- * BOTH the current phase (existing full-width colored background)
- * AND whose side is acting without color conflicts.
+ * Active-side token colors. We surface the same blue/red palette the hex map
+ * uses for unit tokens (blue-500 = Player, red-500 = Opponent) as a background
+ * accent next to the turn indicator, so the banner shows BOTH the current phase
+ * (the banner's own color) AND whose side is acting without color conflicts.
  */
-function getActiveSideClasses(side: GameSide): {
+function getActiveSideClasses(
+  side: GameSide,
+  sides: readonly GameSide[],
+): {
   readonly dot: string;
   readonly text: string;
   readonly label: string;
 } {
-  if (side === GameSide.Player) {
+  const label = turnSideLabel(side, sides);
+  if (isExtraSide(side))
     return {
-      dot: 'bg-blue-500',
-      text: 'text-blue-100',
-      label: turnSideLabel(side),
+      dot: `${EXTRA_SIDE_LOOKS[side].varClass} bg-(--side-color)`,
+      text: 'text-white',
+      label,
     };
+  if (side === GameSide.Player) {
+    return { dot: 'bg-blue-500', text: 'text-blue-100', label };
   }
-  return {
-    dot: 'bg-red-500',
-    text: 'text-red-100',
-    label: turnSideLabel(side),
-  };
+  return { dot: 'bg-red-500', text: 'text-red-100', label };
 }
 
 /**
@@ -129,9 +133,10 @@ function defaultTurnText(
   isPlayerTurn: boolean,
   viewerSide: GameSide | null | undefined,
   compact: boolean,
+  sides: readonly GameSide[],
 ): string {
   if (viewerSide === null && activeSide !== null) {
-    const side = turnSideLabel(activeSide);
+    const side = turnSideLabel(activeSide, sides);
     if (compact)
       return phase === GamePhase.Initiative
         ? `${side} picks`
@@ -140,20 +145,12 @@ function defaultTurnText(
       ? `${side} Side Chooses Order`
       : `${side} Side's Turn`;
   }
-  return isPlayerTurn ? 'Your Turn' : "Opponent's Turn";
-}
-
-/**
- * Per `add-interactive-combat-core-ui` § 1.3: on screens narrower than
- * `lg:` (1024px) the record-sheet pane collapses into a drawer. The
- * banner hosts the toggle so the drawer control is always in the
- * persistent HUD. Optional — omitting the handler hides the button
- * and preserves the legacy banner shape for callers (PhaseBanner
- * tests, e2e) that don't opt in.
- */
-export interface PhaseBannerDrawerToggle {
-  readonly isDrawerOpen: boolean;
-  readonly onToggleDrawer: () => void;
+  if (isPlayerTurn) return 'Your Turn';
+  const named =
+    activeSide !== null && (isFreeForAll(sides) || isExtraSide(activeSide));
+  return named
+    ? `${turnSideLabel(activeSide, sides)}'s Turn`
+    : "Opponent's Turn";
 }
 
 /**
@@ -170,15 +167,23 @@ export function PhaseBanner({
   statusText,
   className = '',
   compact = false,
-  drawer,
-}: PhaseBannerProps & {
-  readonly drawer?: PhaseBannerDrawerToggle;
-}): React.ReactElement {
+}: PhaseBannerProps): React.ReactElement {
+  const sides = useBattleSides();
   const phaseColor = getPhaseColor(phase);
   const turnText =
     turnLabel ??
-    defaultTurnText(phase, activeSide, isPlayerTurn, viewerSide, compact);
-  const sideClasses = getActiveSideClasses(activeSide ?? GameSide.Player);
+    defaultTurnText(
+      phase,
+      activeSide,
+      isPlayerTurn,
+      viewerSide,
+      compact,
+      sides,
+    );
+  const sideClasses = getActiveSideClasses(
+    activeSide ?? GameSide.Player,
+    sides,
+  );
   const phaseName = phaseLabel ?? getPhaseDisplayName(phase);
   // Bravo is the engine's Opponent side. A seated player already sees
   // whose turn it is, so an absolute label could contradict "Your Turn".
@@ -211,7 +216,7 @@ export function PhaseBanner({
           <span
             className="flex shrink-0 items-center gap-1 font-semibold tracking-wide uppercase"
             data-testid="active-side-indicator"
-            data-side={activeSide === GameSide.Player ? 'player' : 'opponent'}
+            data-side={activeSide}
             aria-label={`Active side: ${sideClasses.label}`}
           >
             <span
@@ -239,18 +244,6 @@ export function PhaseBanner({
           <span className="sr-only">Turn </span>
           <span data-testid="turn-number">{turn}</span>
         </span>
-        {drawer && (
-          <button
-            type="button"
-            onClick={drawer.onToggleDrawer}
-            className="bg-surface-base hover:bg-surface-deep focus-visible:outline-accent h-6 shrink-0 rounded px-2 text-[11px] font-semibold tracking-wide uppercase focus-visible:outline focus-visible:outline-2 lg:hidden"
-            data-testid="record-sheet-drawer-toggle"
-            aria-expanded={drawer.isDrawerOpen}
-            aria-controls="record-sheet-drawer"
-          >
-            {drawer.isDrawerOpen ? 'Close Sheet' : 'Record Sheet'}
-          </button>
-        )}
       </div>
     );
   }
@@ -274,7 +267,7 @@ export function PhaseBanner({
           <span
             className="flex items-center gap-1 rounded-full bg-black/25 px-2 py-0.5 text-xs font-semibold tracking-wide uppercase"
             data-testid="active-side-indicator"
-            data-side={activeSide === GameSide.Player ? 'player' : 'opponent'}
+            data-side={activeSide}
             aria-label={`Active side: ${sideClasses.label}`}
           >
             <span
@@ -299,18 +292,6 @@ export function PhaseBanner({
         >
           {turn}
         </span>
-        {drawer && (
-          <button
-            type="button"
-            onClick={drawer.onToggleDrawer}
-            className="ml-2 rounded bg-black/25 px-3 py-1 text-xs font-semibold tracking-wide uppercase hover:bg-black/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white lg:hidden"
-            data-testid="record-sheet-drawer-toggle"
-            aria-expanded={drawer.isDrawerOpen}
-            aria-controls="record-sheet-drawer"
-          >
-            {drawer.isDrawerOpen ? 'Close Sheet' : 'Record Sheet'}
-          </button>
-        )}
       </div>
     </div>
   );

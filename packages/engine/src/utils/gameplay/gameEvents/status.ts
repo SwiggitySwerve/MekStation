@@ -16,7 +16,6 @@ export {
   createCriticalHitResolvedEvent,
 } from './statusCritical';
 export type {
-  ICreateAmmoExplosionEventInput,
   ICreateCriticalHitEventInput,
   ICreateCriticalHitResolvedEventInput,
 } from './statusCritical';
@@ -24,11 +23,9 @@ export {
   createHeatDissipatedEvent,
   createHeatGeneratedEvent,
 } from './statusHeat';
-export type {
-  ICreateHeatDissipatedEventInput,
-  ICreateHeatGeneratedEventInput,
-} from './statusHeat';
+export type { ICreateHeatGeneratedEventInput } from './statusHeat';
 export {
+  createConsciousnessRolledEvent,
   createPilotHitEvent,
   createPilotWakeUpRolledEvent,
   createUnitDestroyedEvent,

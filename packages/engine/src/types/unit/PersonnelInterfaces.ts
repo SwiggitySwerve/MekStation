@@ -21,9 +21,7 @@ import type { ProtoChassis } from './ProtoMechInterfaces';
 
 import { UnitType } from './BattleMechInterfaces';
 
-// ============================================================================
 // Battle Armor Types
-// ============================================================================
 
 /**
  * Battle Armor chassis type
@@ -61,9 +59,7 @@ export enum ManipulatorType {
   SALVAGE_ARM = 'Salvage Arm',
 }
 
-// ============================================================================
 // Battle Armor Equipment
-// ============================================================================
 
 /**
  * Battle Armor-mounted equipment item
@@ -83,9 +79,7 @@ export interface IBattleArmorMountedEquipment extends IUnitMountedEquipmentIdent
   readonly isModular: boolean;
 }
 
-// ============================================================================
 // Battle Armor Interface
-// ============================================================================
 
 /** Derived from the chassis, movement and installed equipment. */
 export interface IBattleArmorCapabilities {
@@ -196,9 +190,7 @@ export interface IBattleArmor extends ISquadUnit {
   readonly canAntiMech: boolean;
 }
 
-// ============================================================================
 // Infantry Types
-// ============================================================================
 
 /**
  * Infantry armor kit type
@@ -232,9 +224,7 @@ export enum InfantrySpecialization {
   ENGINEER = 'Engineer',
 }
 
-// ============================================================================
 // Infantry Equipment
-// ============================================================================
 
 /**
  * Infantry field gun configuration
@@ -248,9 +238,7 @@ export interface IInfantryFieldGun {
   readonly crew: number;
 }
 
-// ============================================================================
 // Infantry Interface
-// ============================================================================
 
 /**
  * Interface for conventional Infantry units
@@ -265,6 +253,10 @@ export interface IInfantry extends ISquadUnit {
   readonly damageDivisor?: number;
   /** Space suits, which keep gas out. */
   readonly sealedSuits?: boolean;
+  /** Carries demolition charges to lay in buildings. */
+  readonly demolitionCharges?: true;
+  /** Trained for hostile planets: extreme temperatures do not slow it. */
+  readonly isXct?: boolean;
   /** Adds 0.05 defensive structure BV per trooper. */
   readonly hasPheromoneEffuser?: boolean;
   /** A mountain platoon, which climbs a 'Mech more easily. */
@@ -343,6 +335,8 @@ export interface IInfantry extends ISquadUnit {
 
   /** Can make leg attacks */
   readonly canLegAttack: boolean;
+  /** Barred from swarm attacks though it may attack legs. */
+  readonly cannotSwarm?: true;
   /** Damage each trooper adds to the platoon's fire, for its swarm attack. */
   readonly damagePerTrooper?: number;
 
@@ -356,11 +350,7 @@ export interface IInfantry extends ISquadUnit {
   readonly bvBreakdown?: IInfantryBVBreakdown;
 }
 
-// ============================================================================
 // ProtoMech Interface
-// ============================================================================
-
-// ProtoMechLocation is imported from ../construction/UnitLocation
 
 /**
  * ProtoMech-mounted equipment item
@@ -442,10 +432,6 @@ export interface IProtoMech extends ISquadUnit {
    */
   readonly bvBreakdown?: IProtoMechBVBreakdown;
 }
-
-// ============================================================================
-// Type Guards
-// ============================================================================
 
 /**
  * Check if unit is Infantry

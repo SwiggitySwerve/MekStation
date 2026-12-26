@@ -8,9 +8,11 @@ import type {
 } from '@/types/gameplay';
 
 import { GamePhase } from '@/types/gameplay';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { isOperationalWeaponStatus } from '@/utils/gameplay/combatProjection';
 import { selectCombatProjectionWeapons } from '@/utils/gameplay/combatProjection.weaponSelection';
 import { hexDistance } from '@/utils/gameplay/hexMath';
+import { loadedStatus } from '@/utils/gameplay/mmlRounds';
 import { representedWeaponMountArcs } from '@/utils/gameplay/weaponMountArcs';
 import {
   firingArcToUiArc,
@@ -22,7 +24,6 @@ export interface SelectedCombatProjectionState {
   readonly isWeaponCombatProjectionEnabled: boolean;
   readonly operationalWeapons: readonly IWeaponStatus[];
   readonly projectedCombatWeapons: readonly IWeaponStatus[];
-  readonly selectedUnitWeapons: readonly IWeaponStatus[];
 }
 
 export function useSelectedCombatProjectionState({
@@ -38,8 +39,11 @@ export function useSelectedCombatProjectionState({
 }): SelectedCombatProjectionState {
   const selectedUnitWeapons = useMemo(() => {
     if (!selectedToken) return [];
-    return unitWeapons[selectedToken.unitId] ?? [];
-  }, [selectedToken, unitWeapons]);
+    const { unitId } = selectedToken;
+    return (unitWeapons[unitId] ?? []).map((weapon) =>
+      loadedStatus(weapon, usableAmmo(combatState?.units[unitId])),
+    );
+  }, [combatState, selectedToken, unitWeapons]);
   const projectedCombatWeapons = useMemo(
     () => selectCombatProjectionWeapons(selectedUnitWeapons, selectedWeaponIds),
     [selectedUnitWeapons, selectedWeaponIds],
@@ -57,22 +61,12 @@ export function useSelectedCombatProjectionState({
     [projectedCombatWeapons],
   );
 
-  return useMemo(
-    () => ({
-      hasConfiguredWeaponList,
-      isWeaponCombatProjectionEnabled,
-      operationalWeapons,
-      projectedCombatWeapons,
-      selectedUnitWeapons,
-    }),
-    [
-      hasConfiguredWeaponList,
-      isWeaponCombatProjectionEnabled,
-      operationalWeapons,
-      projectedCombatWeapons,
-      selectedUnitWeapons,
-    ],
-  );
+  return {
+    hasConfiguredWeaponList,
+    isWeaponCombatProjectionEnabled,
+    operationalWeapons,
+    projectedCombatWeapons,
+  };
 }
 
 export function useSelectedWeaponMaxRange({

@@ -34,7 +34,7 @@ import {
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { importBLKDefinition } from '@/services/units/importBLKDefinition';
 import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
-import { getCapitalShipView } from '@/services/units/unitLoaderService/capitalShipView';
+import { getCapitalShipView } from '@/services/units/unitLoaderService/capitalShipViewRegistry';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
@@ -62,7 +62,6 @@ import {
   serializeCustomAerospaceState,
 } from '@/utils/serialization/CustomUnitSerializer';
 
-import { isLibrarySaveSupported } from '../MultiUnitTabsUnitState';
 import {
   getLibrarySaveDisabledReason,
   getTabDisplayState,
@@ -133,33 +132,15 @@ const CATALOG: Record<string, readonly string[]> = {
         ].includes(id),
     ),
 };
-// Preserve the small synthetic BA row used by the existing dialog tests.
-const SYNTHETIC: Record<string, Row> = {
-  battlearmor: {
-    id: 'elemental-standard',
-    chassis: 'Elemental',
-    model: 'Standard',
-    unitType: 'Battle Armor',
-    tonnage: 1,
-    techBase: 'CLAN',
-    path: 'elemental.json',
-  },
-};
-
 function readJson(relative: string): unknown {
   return JSON.parse(fs.readFileSync(path.join('public', relative), 'utf8'));
 }
 
 const indexes: Record<string, Row[]> = {};
-const files: Record<string, unknown> = {};
 for (const [family, ids] of Object.entries(CATALOG)) {
   const rows = (readJson(`data/units/${family}/index.json`) as { units: Row[] })
     .units;
   indexes[family] = ids.map((id) => rows.find((row) => row.id === id)!);
-}
-for (const [family, row] of Object.entries(SYNTHETIC)) {
-  indexes[family] = [row];
-  files[`data/units/${family}/${row.path}`] = row;
 }
 
 const showToast = jest.fn();
@@ -173,10 +154,9 @@ beforeEach(() => {
     const family = /^data\/units\/([^/]+)\/index\.json$/.exec(relative)?.[1];
     const body = family
       ? indexes[family] && { version: 'fixture', units: indexes[family] }
-      : (files[relative] ??
-        (fs.existsSync(path.join('public', relative))
-          ? readJson(relative)
-          : undefined));
+      : fs.existsSync(path.join('public', relative))
+        ? readJson(relative)
+        : undefined;
     return body === undefined
       ? { ok: false, status: 404 }
       : { ok: true, status: 200, json: async () => body };
@@ -577,11 +557,6 @@ describe('vehicle save and reopen', () => {
       })),
     };
   }
-
-  it.each([UnitType.VEHICLE, UnitType.VTOL, UnitType.SUPPORT_VEHICLE])(
-    'allows %s library saves',
-    (type) => expect(isLibrarySaveSupported(type)).toBe(true),
-  );
 
   it.each([...groups])(
     'round trips real %s designs through JSON and the vehicle mapper',

@@ -126,15 +126,23 @@ describe('HexMapDisplay WRECK badge above shot traces', () => {
       ),
     ];
 
-    render(
+    const map = (log: typeof events) => (
       <HexMapDisplay
         mapId="map-1"
         radius={1}
         tokens={[attacker, target]}
-        events={events}
+        events={log}
         selectedHex={null}
-      />,
+      />
     );
+    // The shot must arrive after the battle opens, or no trace is drawn.
+    const start = makeEvent(
+      GameEventType.GameStarted,
+      { firstSide: GameSide.Player },
+      0,
+    );
+    const { rerender } = render(map([start]));
+    rerender(map([start, ...events]));
 
     const trace = screen.getByTestId('attack-effect-event-attack_resolved-1');
     const marker = screen.getByTestId('wreck-marker-target');

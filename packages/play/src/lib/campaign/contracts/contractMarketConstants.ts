@@ -3,8 +3,7 @@
  *
  * Holds the frozen lookup tables (contract types, employers) and the
  * numeric tuning constants (payment rates, duration/salvage ranges, group
- * weights) used across the contract market. Extracted from contractMarket.ts
- * so the generation logic stays small and these magic numbers live in one place.
+ * weights) used across the contract market.
  *
  * @module lib/campaign/contracts/contractMarketConstants
  */
@@ -26,6 +25,14 @@ export const CONTRACT_TYPES: readonly string[] = Object.freeze([
   'Escort',
 ]);
 
+export const HOUSE_EMPLOYERS: readonly string[] = Object.freeze([
+  'Davion',
+  'Steiner',
+  'Liao',
+  'Marik',
+  'Kurita',
+]);
+
 export const CLAN_EMPLOYERS: readonly string[] = Object.freeze([
   'Wolf',
   'Jade Falcon',
@@ -41,12 +48,7 @@ export const MERCENARY_EMPLOYERS: readonly string[] = Object.freeze([
  * Available employer factions for random selection.
  */
 export const EMPLOYER_FACTIONS: readonly string[] = Object.freeze([
-  // Inner Sphere Great Houses
-  'Davion',
-  'Steiner',
-  'Liao',
-  'Marik',
-  'Kurita',
+  ...HOUSE_EMPLOYERS,
   ...CLAN_EMPLOYERS,
   ...MERCENARY_EMPLOYERS,
 ]);
@@ -69,27 +71,26 @@ const EMPLOYER_YEARS: Readonly<
 };
 
 /**
- * The factions with contracts on a date. Campaigns from before a start date
- * could be chosen run on the real calendar, where no year fits, and keep all.
+ * Whether the date is one a campaign can start on. Older campaigns run on the
+ * real calendar, where no faction's years fit.
+ */
+export const isDatedCampaign = (date: Date): boolean =>
+  date.getUTCFullYear() >= EARLIEST_YEAR;
+
+/**
+ * The older faction names with contracts on a date; all of them for a campaign
+ * without a date of its own. With the star map loaded, a market offer takes
+ * factions and their years from its data (contractLocation.ts) and reads this
+ * only for the mercenary commands' share.
  */
 export function employersOn(date: Date): readonly string[] {
   const year = date.getUTCFullYear();
-  if (year < EARLIEST_YEAR) return EMPLOYER_FACTIONS;
+  if (!isDatedCampaign(date)) return EMPLOYER_FACTIONS;
   return EMPLOYER_FACTIONS.filter((faction) => {
     const { from = 0, to = Infinity } = EMPLOYER_YEARS[faction] ?? {};
     return year >= from && year <= to;
   });
 }
-
-/**
- * Placeholder BV per unit (until real BV calculator is integrated).
- */
-export const PLACEHOLDER_BV_PER_UNIT = 1000;
-
-/**
- * Payment rate: C-bills per BV point.
- */
-export const CBILLS_PER_BV = 1000;
 
 /**
  * Placeholder AtB base-pay rates in C-bills per contract month.

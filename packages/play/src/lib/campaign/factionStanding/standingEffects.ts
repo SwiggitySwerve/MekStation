@@ -191,56 +191,26 @@ const PERIODIC_SUPPORT_POINTS_MODIFIER: Record<FactionStandingLevel, number> = {
   [FactionStandingLevel.LEVEL_8]: 3,
 };
 
-/**
- * Get negotiation modifier for a faction standing level
- * @param level The faction standing level
- * @returns Modifier value from -4 to +4
- */
 export function getNegotiationModifier(level: FactionStandingLevel): number {
   return NEGOTIATION_MODIFIER[level];
 }
 
-/**
- * Get resupply weight modifier for a faction standing level
- * @param level The faction standing level
- * @returns Modifier value from 0.0 to 2.0
- */
 export function getResupplyWeightModifier(level: FactionStandingLevel): number {
   return RESUPPLY_WEIGHT_MODIFIER[level];
 }
 
-/**
- * Check if command circuit access is available at this standing level
- * @param level The faction standing level
- * @returns True if Level 7+, false otherwise
- */
 export function hasCommandCircuitAccess(level: FactionStandingLevel): boolean {
   return COMMAND_CIRCUIT_ACCESS[level];
 }
 
-/**
- * Check if the faction is outlawed at this standing level
- * @param level The faction standing level
- * @returns True if Level 0-1, false otherwise
- */
 export function isOutlawed(level: FactionStandingLevel): boolean {
   return OUTLAWED_STATUS[level];
 }
 
-/**
- * Check if batchall (clan challenges) is disabled at this standing level
- * @param level The faction standing level
- * @returns True if Level 0-2, false otherwise
- */
 export function isBatchallDisabled(level: FactionStandingLevel): boolean {
   return BATCHALL_DISABLED[level];
 }
 
-/**
- * Get recruitment modifier for a faction standing level
- * @param level The faction standing level
- * @returns Object with tickets (0-6) and rollModifier (-3 to +3)
- */
 export function getRecruitmentModifier(level: FactionStandingLevel): {
   tickets: number;
   rollModifier: number;
@@ -248,93 +218,28 @@ export function getRecruitmentModifier(level: FactionStandingLevel): {
   return RECRUITMENT_MODIFIER[level];
 }
 
-/**
- * Get barracks cost multiplier for a faction standing level
- * @param level The faction standing level
- * @returns Multiplier value from 0.75 to 3.0
- */
 export function getBarracksCostMultiplier(level: FactionStandingLevel): number {
   return BARRACKS_COST_MULTIPLIER[level];
 }
 
-/**
- * Get unit market rarity modifier for a faction standing level
- * @param level The faction standing level
- * @returns Modifier value from -3 to +3
- */
 export function getUnitMarketRarityModifier(
   level: FactionStandingLevel,
 ): number {
   return UNIT_MARKET_RARITY_MODIFIER[level];
 }
 
-/**
- * Get contract pay multiplier for a faction standing level
- * @param level The faction standing level
- * @returns Multiplier value from 0.6 to 1.2
- */
 export function getContractPayMultiplier(level: FactionStandingLevel): number {
   return CONTRACT_PAY_MULTIPLIER[level];
 }
 
-/**
- * Get start support points modifier for a faction standing level
- * @param level The faction standing level
- * @returns Modifier value from -3 to +3
- */
 export function getStartSupportPointsModifier(
   level: FactionStandingLevel,
 ): number {
   return START_SUPPORT_POINTS_MODIFIER[level];
 }
 
-/**
- * Get periodic support points modifier for a faction standing level
- * @param level The faction standing level
- * @returns Modifier value from -4 to +3
- */
 export function getPeriodicSupportPointsModifier(
   level: FactionStandingLevel,
 ): number {
   return PERIODIC_SUPPORT_POINTS_MODIFIER[level];
-}
-
-/**
- * Complete faction standing effects object
- */
-export interface FactionStandingEffects {
-  readonly negotiation: number;
-  readonly resupplyWeight: number;
-  readonly commandCircuit: boolean;
-  readonly outlawed: boolean;
-  readonly batchallDisabled: boolean;
-  readonly recruitment: { tickets: number; rollModifier: number };
-  readonly barracksCost: number;
-  readonly unitMarketRarity: number;
-  readonly contractPay: number;
-  readonly startSupportPoints: number;
-  readonly periodicSupportPoints: number;
-}
-
-/**
- * Get all faction standing effects for a given level
- * @param level The faction standing level
- * @returns Complete FactionStandingEffects object with all 11 effects
- */
-export function getAllEffects(
-  level: FactionStandingLevel,
-): FactionStandingEffects {
-  return {
-    negotiation: getNegotiationModifier(level),
-    resupplyWeight: getResupplyWeightModifier(level),
-    commandCircuit: hasCommandCircuitAccess(level),
-    outlawed: isOutlawed(level),
-    batchallDisabled: isBatchallDisabled(level),
-    recruitment: getRecruitmentModifier(level),
-    barracksCost: getBarracksCostMultiplier(level),
-    unitMarketRarity: getUnitMarketRarityModifier(level),
-    contractPay: getContractPayMultiplier(level),
-    startSupportPoints: getStartSupportPointsModifier(level),
-    periodicSupportPoints: getPeriodicSupportPointsModifier(level),
-  };
 }

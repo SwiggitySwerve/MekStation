@@ -9,10 +9,8 @@ import {
 
 import {
   BoundedProofCache,
-  BoundedProofLru,
   getSoloSnapshotProofCache,
   hashSoloJournalRowTuple,
-  SOLO_PROOF_CACHE_MAX_AUXILIARY_KEYS,
   SOLO_PROOF_CACHE_MAX_ENTRIES,
 } from '../soloJournalProofCache';
 
@@ -27,7 +25,6 @@ function sampleRow(): SQLiteEventRow {
     commandId: 'cmd-1',
     commandIndex: 0,
     eventType: 'CampaignSnapshotPublished',
-    eventVersion: 2,
     correlationId: 'cmd-1',
     actorKind: 'human',
     actorId: 'owner-1',
@@ -35,7 +32,6 @@ function sampleRow(): SQLiteEventRow {
     authorityId: 'camp-1',
     occurredAt: '2026-08-01T00:00:00.000Z',
     recordedAt: '2026-08-01T00:00:00.000Z',
-    canonicalizerVersion: 1,
     previousStreamEventDigest: null,
     eventDigest: 'a'.repeat(64),
     payloadJson: '{"campaignEvent":{"type":"CampaignSnapshotPublished"}}',
@@ -241,7 +237,7 @@ describe('soloJournalProofCache framing and bounded per-db LRU', () => {
   });
 
   it('enforces bounded second-chance admission/replacement, finite auxiliary metadata, and per-Database isolation', () => {
-    const cache = new BoundedProofLru<number>(3);
+    const cache = new BoundedProofCache<number>(3);
     expect(cache.maxEntries).toBe(3);
     expect(cache.maxAuxiliaryKeys).toBe(6);
 
@@ -278,7 +274,7 @@ describe('soloJournalProofCache framing and bounded per-db LRU', () => {
     );
 
     // Edge case: maxEntries = 1 stays strictly bounded at 1 with 0 auxiliary keys
-    const single = new BoundedProofLru<number>(1);
+    const single = new BoundedProofCache<number>(1);
     expect(single.maxAuxiliaryKeys).toBe(0);
     single.set('a', 1);
     single.set('b', 2);
@@ -301,7 +297,7 @@ describe('soloJournalProofCache framing and bounded per-db LRU', () => {
       expect(cacheA).not.toBe(cacheB);
       expect(cacheA).toBe(getSoloSnapshotProofCache(dbA));
       expect(cacheA.maxEntries).toBe(SOLO_PROOF_CACHE_MAX_ENTRIES);
-      expect(cacheA.maxAuxiliaryKeys).toBe(SOLO_PROOF_CACHE_MAX_AUXILIARY_KEYS);
+      expect(cacheA.maxAuxiliaryKeys).toBe(2 * SOLO_PROOF_CACHE_MAX_ENTRIES);
     } finally {
       dbA.close();
       dbB.close();
@@ -310,7 +306,7 @@ describe('soloJournalProofCache framing and bounded per-db LRU', () => {
 
   it('prevents the 0%-hit sequential scan cliff above capacity (513 and 520) while staying capped at 512', () => {
     for (const workingSetSize of [513, 520]) {
-      const cache = new BoundedProofLru<number>(SOLO_PROOF_CACHE_MAX_ENTRIES);
+      const cache = new BoundedProofCache<number>(SOLO_PROOF_CACHE_MAX_ENTRIES);
       const runScan = () => {
         const before = cache.stats();
         for (let i = 1; i <= workingSetSize; i += 1) {
@@ -341,7 +337,7 @@ describe('soloJournalProofCache framing and bounded per-db LRU', () => {
   });
 
   it('retains frequently used proofs across one-off scan pollution and allows turnover after a workload switch', () => {
-    const cache = new BoundedProofLru<number>(SOLO_PROOF_CACHE_MAX_ENTRIES);
+    const cache = new BoundedProofCache<number>(SOLO_PROOF_CACHE_MAX_ENTRIES);
     const scanPrefix = (prefix: string, count: number) => {
       const before = cache.stats();
       for (let i = 1; i <= count; i += 1) {
@@ -371,7 +367,7 @@ describe('soloJournalProofCache framing and bounded per-db LRU', () => {
     );
 
     // Now heat A heavily (15 passes of 300), then switch permanently to C (300)
-    const switchCache = new BoundedProofLru<number>(
+    const switchCache = new BoundedProofCache<number>(
       SOLO_PROOF_CACHE_MAX_ENTRIES,
     );
     const scanOn = (prefix: string, count: number) => {

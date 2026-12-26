@@ -12,9 +12,11 @@ const lib = require('../jest/cached-tests.js') as {
     baseArgs: string[];
     spawn: Spawn;
     limit: number;
-  }) => (
-    files: string[],
-  ) => Promise<{ exitCode: number; results: Map<string, string> }>;
+  }) => (files: string[]) => Promise<{
+    exitCode: number;
+    results: Map<string, string>;
+    explained: boolean;
+  }>;
 };
 
 const files = Array.from(
@@ -124,5 +126,69 @@ describe('createJestExecutor with batches', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+});
+
+describe('a failed run whose report explains the failure', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cached-exec-'));
+  afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const report = {
+    numFailedTestSuites: 1,
+    numRuntimeErrorTestSuites: 0,
+    wasInterrupted: false,
+    snapshot: { unchecked: 0, filesRemoved: 0 },
+    testResults: [],
+  };
+  const explained = async ({
+    status = 1 as number | null,
+    change = {} as object | null,
+    count = 21,
+    args = ['--ci', '--maxWorkers=4'],
+  } = {}) => {
+    const spawn: Spawn = (_cmd, given) => {
+      const out = given
+        .find((a) => a.startsWith('--outputFile='))!
+        .slice('--outputFile='.length);
+      if (change)
+        fs.writeFileSync(out, JSON.stringify({ ...report, ...change }));
+      return { status };
+    };
+    const run = lib.createJestExecutor({
+      root,
+      baseArgs: args,
+      spawn,
+      limit: Infinity,
+    });
+    return (await run(files.slice(0, count))).explained;
+  };
+
+  it('is accepted when tests failed and nothing else did', async () => {
+    expect(await explained()).toBe(true);
+  });
+
+  it.each([
+    ['no failed suite', { change: { numFailedTestSuites: 0 } }],
+    ['a suite that did not load', { change: { numRuntimeErrorTestSuites: 1 } }],
+    [
+      'an obsolete snapshot',
+      { change: { snapshot: { unchecked: 1, filesRemoved: 0 } } },
+    ],
+    [
+      'a removed snapshot file',
+      { change: { snapshot: { unchecked: 0, filesRemoved: 1 } } },
+    ],
+    ['an interrupted run', { change: { wasInterrupted: true } }],
+    ['a run error', { change: { runExecError: { message: 'x' } } }],
+    ['no report', { change: null }],
+    ['a killed Jest', { status: null }],
+    ['another exit code', { status: 2 }],
+    ['few enough files for one process', { count: 20 }],
+    ['an unknown number of workers', { args: ['--ci'] }],
+    ['one worker', { args: ['--ci', '--maxWorkers=1'] }],
+    ['--runInBand', { args: ['--maxWorkers=4', '--runInBand'] }],
+    ['coverage', { args: ['--maxWorkers=4', '--coverage'] }],
+  ])('is refused with %s', async (_name, options) => {
+    expect(await explained(options)).toBe(false);
   });
 });

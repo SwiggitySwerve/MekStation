@@ -11,7 +11,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
-import { getAllSPAs, isOfferedSPA } from '@/lib/spa';
+import { getAllSPAs, isOfferedSPA, spaCreationRefusal } from '@/lib/spa';
 
 import { SPAPicker } from '../SPAPicker';
 
@@ -23,9 +23,7 @@ describe('SPAPicker', () => {
     (mode) => {
       render(<SPAPicker onSelect={jest.fn()} mode={mode} availableXP={1000} />);
 
-      for (const id of ['golden_goose', 'pl_glider', 'cross_country']) {
-        expect(screen.queryByTestId(`spa-item-${id}`)).toBeNull();
-      }
+      expect(screen.queryByTestId('spa-item-hvy_lifter')).toBeNull();
       expect(screen.getByTestId('spa-item-sniper')).toBeInTheDocument();
     },
   );
@@ -153,15 +151,16 @@ describe('SPAPicker', () => {
       );
       expect(onSelect).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'maneuvering_ace' }),
-        undefined,
       );
       expect(excludedIds).toEqual([alias, 'unknown-saved-option']);
     },
   );
 
-  it('hides unaffordable SPAs in purchase mode when availableXP is set', () => {
+  it('shows unaffordable SPAs in purchase mode without offering them when availableXP is set', () => {
     // Pick the most expensive purchasable SPA, then set availableXP just below it.
-    const purchasable = allSpas.filter((s) => s.xpCost !== null && !s.isFlaw);
+    const purchasable = allSpas.filter(
+      (s) => s.xpCost !== null && !spaCreationRefusal(s, false),
+    );
     const expensive = purchasable.reduce((a, b) =>
       (a.xpCost ?? 0) >= (b.xpCost ?? 0) ? a : b,
     );
@@ -169,7 +168,8 @@ describe('SPAPicker', () => {
 
     render(<SPAPicker onSelect={jest.fn()} mode="purchase" availableXP={xp} />);
 
-    expect(screen.queryByTestId(`spa-item-${expensive.id}`)).toBeNull();
+    const row = screen.getByTestId(`spa-item-${expensive.id}`);
+    expect(within(row).getByRole('button')).toBeDisabled();
   });
 
   it('emits onSelect immediately for SPAs that do not require designation', () => {
@@ -183,8 +183,7 @@ describe('SPAPicker', () => {
     fireEvent.click(within(row).getByRole('button', { name: /Select/i }));
 
     expect(onSelect).toHaveBeenCalledTimes(1);
-    // SPAItem -> picker forwarder calls (spa, undefined) for no-designation SPAs.
-    expect(onSelect).toHaveBeenCalledWith(noDesignation, undefined);
+    expect(onSelect).toHaveBeenCalledWith(noDesignation);
   });
 
   it('opens the designation prompt then emits the chosen designation on Confirm', () => {

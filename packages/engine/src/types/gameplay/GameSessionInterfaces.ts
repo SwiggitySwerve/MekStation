@@ -49,12 +49,10 @@ export function isGameSession(obj: unknown): obj is IGameSession {
   );
 }
 
-// =============================================================================
 // Side Ownership (Networked 1v1)
-// =============================================================================
 
 /**
- * Per `add-p2p-game-session-sync` § 6.3: returns true when the local
+ * Returns true when the local
  * peer is allowed to issue commands (move, fire, lock) for the given
  * game side. Used by the combat UI to gate control affordances:
  * disable any control that would modify a unit whose side is owned by

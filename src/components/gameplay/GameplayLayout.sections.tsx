@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 
 import type {
+  IGameState,
+  GameSide,
   IGameEvent,
   IGameUnit,
   IUnitGameState,
@@ -15,7 +17,9 @@ import type {
 import { IconButton } from '@/components/ui/IconButton';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { DEFAULT_MAP_LAYER_STATE } from '@/types/gameplay';
-import { swarmStatusLines } from '@/utils/gameplay/battlearmor/swarm';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
+import { holdStatusLines } from '@/utils/gameplay/battlearmor/swarm';
+import { passengerStatusLines } from '@/utils/gameplay/transport/passengers';
 import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 
 import type { IFoggedContact } from './fogVisibility';
@@ -23,6 +27,7 @@ import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 
 import { useBattleSurface } from './compactBattle/BattleSurface';
 import { ConcedeButton } from './ConcedeButton';
+import { DeclareResultControl } from './DeclareResultControl';
 import { FoggedContactPanel } from './FoggedContactPanel';
 import { HotkeyHelpOverlay, HotkeyHintBadge } from './help/HotkeyHelpOverlay';
 import { Minimap } from './minimap/Minimap';
@@ -96,20 +101,11 @@ export function useResponsiveRecordSheet(): {
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
     const mq = window.matchMedia('(max-width: 1023.98px)');
     const update = () => setIsNarrow(mq.matches);
     update();
-    if (typeof mq.addEventListener === 'function') {
-      mq.addEventListener('change', update);
-      return () => mq.removeEventListener('change', update);
-    }
-    const legacy = mq as MediaQueryList & {
-      addListener?: (cb: () => void) => void;
-      removeListener?: (cb: () => void) => void;
-    };
-    legacy.addListener?.(update);
-    return () => legacy.removeListener?.(update);
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
   }, []);
 
   useEffect(() => {
@@ -186,7 +182,7 @@ interface RecordSheetBodyProps {
   readonly selectedUnit: IUnitGameState | null;
   readonly selectedUnitInfo: {
     readonly name: string;
-    readonly side: unknown;
+    readonly side: GameSide;
   } | null;
   readonly selectedUnitFromSession: IGameUnit | null;
   /** Set when fog hides the selected unit; `selectedUnit` is then null. */
@@ -198,8 +194,11 @@ interface RecordSheetBodyProps {
   readonly heatSinks: Record<string, number>;
   readonly unitSpas: Record<string, readonly IPilotSpaSummary[]>;
   readonly visibleEvents: readonly IGameEvent[];
-  /** Every unit of the battle, to name who swarms whom. */
+  /** Heat made this turn that the Heat phase still has to add. */
+  readonly heatToCome?: number;
+  /** Every unit of the battle, to name who swarms whom and who rides. */
   readonly roster?: readonly IGameUnit[];
+  readonly passengers?: IGameState['passengers'];
 }
 
 export function RecordSheetBody({
@@ -215,7 +214,9 @@ export function RecordSheetBody({
   heatSinks,
   unitSpas,
   visibleEvents,
+  heatToCome,
   roster,
+  passengers,
 }: RecordSheetBodyProps): React.ReactElement {
   if (selectedUnitFogContact && selectedUnitInfo) {
     return (
@@ -240,7 +241,10 @@ export function RecordSheetBody({
   const unitId = selectedUnitId ?? '';
   return (
     <RecordSheetDisplay
-      unitName={selectedUnitInfo.name}
+      // A new sheet per unit, so its counts start at that unit's history.
+      key={unitId}
+      // The sheet names the pilot on a line of its own.
+      unitName={selectedUnitFromSession.designName ?? selectedUnitInfo.name}
       designation={selectedUnitFromSession.unitRef}
       state={selectedUnit}
       maxArmor={maxArmor[unitId] || {}}
@@ -252,20 +256,23 @@ export function RecordSheetBody({
         selectedUnit,
       )}
       pilotName={pilotDisplayName(pilotNames, unitId)}
-      gunnery={selectedUnitFromSession.gunnery}
-      piloting={selectedUnitFromSession.piloting}
+      gunnery={selectedUnit.gunnery ?? selectedUnitFromSession.gunnery}
+      piloting={selectedUnit.piloting ?? selectedUnitFromSession.piloting}
       heatSinks={recordSheetHeatSinkCount(heatSinks[unitId])}
       heatDissipation={recordSheetHeatDissipation(
         heatSinks[unitId],
         selectedUnitFromSession,
         selectedUnit,
       )}
-      side={selectedUnitInfo.side as never}
-      chassis={selectedUnitInfo.name}
+      side={selectedUnitInfo.side}
       spas={selectedUnitId ? (unitSpas[selectedUnitId] ?? []) : []}
       unitId={selectedUnitId ?? undefined}
       events={visibleEvents}
-      swarmLines={swarmStatusLines(selectedUnit, roster ?? [])}
+      statusLines={[
+        ...holdStatusLines(selectedUnit, roster ?? []),
+        ...passengerStatusLines({ passengers }, unitId, roster ?? []),
+      ]}
+      heatToCome={heatToCome}
       armorPerTrooper={
         selectedUnitFromSession.battleArmorInit?.armorPointsPerTrooper
       }
@@ -352,7 +359,7 @@ export interface WithdrawalTrailingActionsProps {
   /** Session id used to build the post-battle / victory route. */
   readonly sessionId: string;
   /** Side this UI player controls. */
-  readonly playerSide: import('@/types/gameplay').GameSide;
+  readonly playerSide: GameSide;
   /** Currently selected unit, or `null` / `undefined` when none. */
   readonly selectedUnit: IUnitGameState | null | undefined;
   /** Whether it is the player's turn to act. */
@@ -385,21 +392,36 @@ export function WithdrawalTrailingActions({
           unitId={selectedUnit.id}
           isWithdrawing
           edge={selectedUnit.retreatTargetEdge}
-          enabled={false}
           onDeclareWithdrawal={() => {}}
         />
       )}
-      {ownedInPlay && !selectedUnit.isWithdrawing && isPlayerTurn && (
-        <WithdrawDisclosure
-          unitId={selectedUnit.id}
-          onDeclareWithdrawal={(unitId, edge) => {
-            interactiveSession.declareWithdrawal(unitId, edge);
-            const state = useGameplayStore.getState();
-            if (state.interactiveSession === interactiveSession)
-              state.setSession(interactiveSession.getSession());
-          }}
-        />
-      )}
+      {/* An aircraft in flight leaves by its flight orders. */}
+      {ownedInPlay &&
+        !selectedUnit.isWithdrawing &&
+        !isInFlight(selectedUnit) &&
+        isPlayerTurn && (
+          <WithdrawDisclosure
+            unitId={selectedUnit.id}
+            onDeclareWithdrawal={(unitId, edge) => {
+              interactiveSession.declareWithdrawal(unitId, edge);
+              const state = useGameplayStore.getState();
+              if (state.interactiveSession === interactiveSession)
+                state.setSession(interactiveSession.getSession());
+            }}
+          />
+        )}
+      <DeclareResultControl
+        session={interactiveSession.getSession()}
+        side={playerSide}
+        authority="alone"
+        onDeclare={(winner) => {
+          // Concede's watcher below opens the victory screen.
+          interactiveSession.declareResult(undefined, winner);
+          const state = useGameplayStore.getState();
+          if (state.interactiveSession === interactiveSession)
+            state.setSession(interactiveSession.getSession());
+        }}
+      />
       <ConcedeButton
         interactiveSession={interactiveSession}
         sessionId={sessionId}

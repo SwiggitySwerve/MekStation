@@ -1,13 +1,12 @@
 import { z } from 'zod';
 /**
- * Combat damage, heat, and critical baseline schema pack (replay-safety
- * PR 7).
+ * Combat damage, heat, and critical baseline schema pack.
  *
  * Strict concrete v1 payload schemas for the thirteen damage/heat/critical
  * discriminants the frozen schema-pack-inventory row assigns to this
  * pack: `DamageApplied`, `HeatGenerated`, `HeatDissipated`,
  * `HeatEffectApplied`, `PilotHit`, `UnitDestroyed`, `AmmoExplosion`,
- * `CriticalHit`, `CriticalHitResolved`, `LocationDestroyed`,
+ * `CriticalHit`, `CriticalHitResolved`, `LocationDestroyed`, `LocationBreached`,
  * `TransferDamage`, `ComponentDestroyed` — registered at baseline v1
  * with no transitions, keyed by the RUNTIME `GameEventType` values.
  *
@@ -28,16 +27,18 @@ import type { IGameUnit } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { UNIT_DESTROYED_CAUSES } from '@/types/gameplay/UnitDestroyedCause';
+import { MECH_CREW_ROLES } from '@/types/pilot/MechCrewType';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
+import { baselinePack } from './baselinePack';
 import {
   aerospaceCombatStateSchema,
   aerospaceDamageEventsSchema,
   refineDamageAppliedAerospace,
 } from './CombatAerospaceDamageSchemas';
 
-/** The thirteen damage/heat/critical discriminants this pack owns. */
+/** The fifteen damage/heat/critical discriminants this pack owns. */
 export type CombatDamageEventType =
   | GameEventType.DamageApplied
   | GameEventType.HeatGenerated
@@ -45,11 +46,13 @@ export type CombatDamageEventType =
   | GameEventType.HeatEffectApplied
   | GameEventType.PilotHit
   | GameEventType.PilotWakeUpRolled
+  | GameEventType.ConsciousnessRolled
   | GameEventType.UnitDestroyed
   | GameEventType.AmmoExplosion
   | GameEventType.CriticalHit
   | GameEventType.CriticalHitResolved
   | GameEventType.LocationDestroyed
+  | GameEventType.LocationBreached
   | GameEventType.TransferDamage
   | GameEventType.ComponentDestroyed;
 
@@ -74,6 +77,8 @@ const heatPayloadSchema = z
       'weapons',
       'engine_hit',
       'stealth_armor',
+      'emp_interference',
+      'shock_interference',
       'flawed_cooling',
       'environment',
       'dissipation',
@@ -90,6 +95,7 @@ const heatPayloadSchema = z
         waterBonus: finiteNumber,
         environmentalModifier: finiteNumber.optional(),
         heatGenerationReduction: finiteNumber.optional(),
+        coolantPod: finiteNumber.optional(),
       })
       .strict()
       .optional(),
@@ -115,6 +121,7 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       damage: finiteNumber,
       phaseDamage: finiteNumber.optional(),
       cowlDamage: finiteNumber.optional(),
+      mountJamRoll: finiteNumber.optional(),
       shieldAbsorbed: z
         .array(
           z
@@ -164,13 +171,22 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       source: z.enum([
         'head_hit',
         'ammo_explosion',
+        'crew_critical',
         'mech_destruction',
         'fall',
         'heat',
         'neural_feedback',
+        'myomer_booster',
+        'g_forces',
+        'suffocation',
+        'caustic_air',
+        'suicide_implants',
+        'ejection',
       ]),
       consciousnessCheckRequired: z.boolean(),
       consciousnessCheckPassed: z.boolean().optional(),
+      knockedOutRoles: z.array(z.enum(MECH_CREW_ROLES)).optional(),
+      pilotExtraHits: z.int().positive().optional(),
       edgeReroll: z.boolean().optional(),
       edgeSuperseded: z.boolean().optional(),
       edgeTrigger: z.string().optional(),
@@ -184,6 +200,19 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       targetNumber: finiteNumber,
       roll: finiteNumber,
       awake: z.boolean(),
+      crewRole: z.enum(MECH_CREW_ROLES).optional(),
+    })
+    .strict(),
+  [GameEventType.ConsciousnessRolled]: z
+    .object({
+      unitId: z.string(),
+      targetNumber: finiteNumber,
+      roll: finiteNumber,
+      awake: z.boolean(),
+      crewRole: z.enum(MECH_CREW_ROLES).optional(),
+      edgeSupersededRoll: finiteNumber.optional(),
+      edgeTrigger: z.string().optional(),
+      edgePointsRemaining: finiteNumber.optional(),
     })
     .strict(),
   [GameEventType.UnitDestroyed]: z.union([
@@ -226,9 +255,11 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       linkedCriticalWeaponId: z.string().optional(),
       linkedCriticalWeaponName: z.string().optional(),
       explosionDamage: finiteNumber.optional(),
+      cargoDamage: finiteNumber.optional(),
       effect: z.string(),
       destroyed: z.boolean(),
       clearableTurretJam: z.boolean().optional(),
+      blastFollows: z.boolean().optional(),
       missing: z.boolean().optional(),
       breached: z.boolean().optional(),
       edgePointsRemaining: finiteNumber.optional(),
@@ -241,6 +272,19 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       location: z.string(),
       cascadedTo: z.string().optional(),
       viaTransfer: z.boolean().optional(),
+      blownOff: z.literal(true).optional(),
+    })
+    .strict(),
+  [GameEventType.LocationBreached]: z
+    .object({
+      unitId: z.string(),
+      location: z.string(),
+      roll: finiteNumber.optional(),
+      target: finiteNumber.optional(),
+      edgeTrigger: z.string().optional(),
+      edgePointsRemaining: finiteNumber.optional(),
+      edgeSupersededRoll: finiteNumber.optional(),
+      held: z.literal(true).optional(),
     })
     .strict(),
   [GameEventType.TransferDamage]: z
@@ -329,24 +373,4 @@ export const COMBAT_DAMAGE_EVENT_TYPES: readonly GameEventType[] =
  * composition into a `ReplaySchemaRegistry`.
  */
 export const COMBAT_DAMAGE_BASELINE_SCHEMA_PACK: readonly IReplayEventSchemaRegistration[] =
-  Object.freeze(
-    (
-      Object.entries(COMBAT_DAMAGE_PAYLOAD_SCHEMAS) as readonly [
-        GameEventType,
-        z.ZodType,
-      ][]
-    ).map(([eventType, schema]) =>
-      Object.freeze({
-        eventType,
-        targetSchemaVersion: 1,
-        schemas: [
-          {
-            schemaVersion: 1,
-            schemaId: combatDamageSchemaId(eventType),
-            parse: (payload: unknown) => schema.parse(payload),
-          },
-        ],
-        transitions: [],
-      }),
-    ),
-  );
+  baselinePack(COMBAT_DAMAGE_PAYLOAD_SCHEMAS, combatDamageSchemaId);

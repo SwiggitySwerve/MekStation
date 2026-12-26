@@ -41,6 +41,42 @@ export function getC3TargetingBenefit(
   attackerEcmDisrupted?: boolean,
   options?: IC3TargetingOptions,
 ): IC3TargetingResult {
+  const benefit = benefitWithin(
+    attackerEntityId,
+    targetPosition,
+    weaponRangeProfile,
+    c3State,
+    attackerEcmDisrupted,
+    options,
+  );
+  if (!c3State.withoutEcm) return benefit;
+  // The Core house rule: a jammed spotter still helps when it is in a better
+  // bracket than every clear one, but only if it sees the target
+  // (CoreRulesC3.getC3RangeToUse, ComputeC3Spotter.java:140-170).
+  const jammed = benefitWithin(
+    attackerEntityId,
+    targetPosition,
+    weaponRangeProfile,
+    { networks: c3State.withoutEcm },
+    false,
+    { ...options, requireSpotterTargetLineOfSight: true },
+  );
+  return jammed.benefitApplied &&
+    (!benefit.benefitApplied ||
+      isBetterBracket(jammed.bestBracket, benefit.bestBracket))
+    ? { ...jammed, underEcm: true }
+    : benefit;
+}
+
+/** What the working links of these networks give the shot. */
+function benefitWithin(
+  attackerEntityId: string,
+  targetPosition: IHexCoordinate,
+  weaponRangeProfile: IWeaponRangeProfile,
+  c3State: IC3NetworkState,
+  attackerEcmDisrupted?: boolean,
+  options?: IC3TargetingOptions,
+): IC3TargetingResult {
   const noBenefit = (reason: string): IC3TargetingResult => ({
     benefitApplied: false,
     bestBracket: RangeBracket.OutOfRange,
@@ -162,10 +198,6 @@ export function getC3TargetingBenefit(
     denialReason: null,
   };
 }
-
-// =============================================================================
-// Helpers
-// =============================================================================
 
 /**
  * The members whose data reaches the shooter. Enemy ECM anywhere on the line

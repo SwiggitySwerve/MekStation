@@ -1,16 +1,11 @@
 import React from 'react';
 
 import {
+  ATTACK_GLOW_FILTER_ID,
   attackAnimationStyle,
   lineGeometry,
-  ReducedMotionLine,
   type LineEffectProps,
-  useEffectiveReducedMotion,
 } from './shared';
-
-export interface LaserBeamProps extends LineEffectProps {
-  readonly glowFilterId?: string;
-}
 
 export function LaserBeam({
   start,
@@ -23,24 +18,8 @@ export function LaserBeam({
   projectileCount = 1,
   staggerMs = 0,
   testId = 'attack-effect-laser',
-  reducedMotion,
-  glowFilterId = 'attack-effect-glow',
-}: LaserBeamProps): React.ReactElement {
-  const prefersReducedMotion = useEffectiveReducedMotion(reducedMotion);
+}: LineEffectProps): React.ReactElement {
   const delay = delayMs + projectileIndex * staggerMs;
-
-  if (prefersReducedMotion) {
-    return (
-      <ReducedMotionLine
-        start={start}
-        end={end}
-        color={color}
-        opacity={opacity}
-        delayMs={delay}
-        testId={testId}
-      />
-    );
-  }
 
   const geometry = lineGeometry(start, end);
   return (
@@ -71,7 +50,7 @@ export function LaserBeam({
           strokeWidth={8}
           strokeLinecap="round"
           strokeOpacity={0.35}
-          filter={`url(#${glowFilterId})`}
+          filter={`url(#${ATTACK_GLOW_FILTER_ID})`}
         />
         <line
           x1={0}

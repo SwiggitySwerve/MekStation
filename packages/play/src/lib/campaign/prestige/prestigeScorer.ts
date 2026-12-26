@@ -3,7 +3,7 @@
  *
  * Pure functions, no IO. `adjustPrestige` raises a unit's bounded prestige
  * score on victories and notable performance and lowers it on heavy damage
- * and crew loss (design D7). The score is clamped to
+ * and crew loss. The score is clamped to
  * `[PRESTIGE_MIN, PRESTIGE_MAX]` so it can never escape its bounds.
  *
  * `deriveUnitPrestigeSignal` distils an `IUnitCombatDelta` (the per-unit
@@ -27,10 +27,6 @@ import {
 } from '@/types/campaign/Prestige';
 import { UnitFinalStatus } from '@/types/combat/CombatOutcome';
 
-// =============================================================================
-// Per-Signal Deltas
-// =============================================================================
-
 /** Prestige gained when the unit's side won the battle. */
 const VICTORY_DELTA = 8;
 
@@ -48,10 +44,6 @@ const DESTROYED_DELTA = -12;
 
 /** Prestige lost when the unit's pilot was killed. */
 const CREW_LOSS_DELTA = -10;
-
-// =============================================================================
-// Prestige Signal
-// =============================================================================
 
 /**
  * The deterministic, named signal the prestige scorer consumes. Derived
@@ -107,10 +99,6 @@ export function deriveUnitPrestigeSignal(
     appliedAt,
   };
 }
-
-// =============================================================================
-// Score Adjustment
-// =============================================================================
 
 /** Clamp a raw score into the bounded prestige range. */
 function clampPrestige(raw: number): number {

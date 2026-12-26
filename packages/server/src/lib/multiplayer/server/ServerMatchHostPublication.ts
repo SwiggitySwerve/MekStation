@@ -54,13 +54,12 @@ export interface ICommitThenPublishDeps {
   readonly broadcastEvent: (message: IEventMessage) => Promise<void>;
   readonly closeMatch: () => Promise<void>;
   /**
-   * Durable publication outbox, when the store keeps one (umbrella task
-   * 7.1). Absent means the previous behaviour verbatim: no resume pass,
-   * no marking, publication straight from the in-memory events.
+   * Durable publication outbox, when the store keeps one. Absent means no
+   * resume pass, no marking, publication straight from the in-memory events.
    */
   readonly publications?: IPublicationOutboxStore;
   /**
-   * Atomic batch commit (umbrella task 7.1). When present alongside
+   * Atomic batch commit. When present alongside
    * `publications`, pass 1 commits the whole command as ONE transaction
    * that writes the events and their outbox rows together, and pass 2
    * publishes from those durable rows rather than the in-memory
@@ -99,11 +98,10 @@ export interface ICommitThenPublishDeps {
  *
  * NOT CLAIMED HERE: atomicity. The events still go down one at a time,
  * so a mid-command failure still leaves the earlier ones committed.
- * That boundary is the store adapters' `appendCommandBatch` (umbrella
- * task 3.1). What this fixes is narrower and worth stating exactly: a
- * partial commit is no longer PUBLISHED.
+ * That boundary is the store adapters' `appendCommandBatch`. What this
+ * guarantees is narrower: a partial commit is not PUBLISHED.
  *
- * With `commitBatch` supplied (umbrella 7.1), both limits above fall
+ * With `commitBatch` supplied, both limits above fall
  * away: the whole command commits in one transaction that writes the
  * events and their outbox rows together, and publication comes off
  * those durable rows via `commitBatchThenPublishFromRows`. The
@@ -154,7 +152,7 @@ export async function commitThenPublish(
     });
   }
 
-  // The batch path (umbrella 7.1): one transaction writes the events
+  // The batch path: one transaction writes the events
   // and their outbox rows together, then publication comes off those
   // durable rows. An empty command skips it - the store refuses an
   // empty batch by design, and there is nothing to publish anyway.
@@ -212,7 +210,7 @@ export async function commitThenPublish(
 
 /**
  * Build the outbox/batch slice of `commitThenPublish`'s deps from a
- * store's capabilities (umbrella 7.1).
+ * store's capabilities.
  *
  * With both capabilities and a non-empty command, the command commits
  * as ONE transaction that writes the events and their outbox rows
@@ -378,11 +376,9 @@ export interface IResumePendingPublicationsDeps {
  * closing it properly needs the per-viewer delivery cursors the outbox
  * record deliberately does not carry yet (see `IMatchPublication`).
  *
- * The fresh-delivery-number question this used to flag is answered by
- * the caller's choice of broadcast: production routes the drain through
- * the undelivered-only variant, whose per-viewer cursor check skips
- * anyone already holding the frame, so no cursor ever advances past a
- * frame its viewer did not receive. The dep stays a plain broadcast
+ * Production routes the drain through the undelivered-only variant, whose
+ * per-viewer cursor check skips anyone already holding the frame, so no
+ * cursor ever advances past a frame its viewer did not receive. The dep stays a plain broadcast
  * function so the unit suites can observe the sends directly.
  */
 export async function resumePendingPublications(

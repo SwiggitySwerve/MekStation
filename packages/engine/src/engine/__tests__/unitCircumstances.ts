@@ -51,7 +51,11 @@ export function hasShutDown(session: InteractiveSession, unitId: string): void {
   );
 }
 
-export function hasFallen(session: InteractiveSession, unitId: string): void {
+export function hasFallen(
+  session: InteractiveSession,
+  unitId: string,
+  newFacing = Facing.South,
+): void {
   recordEvent(session, ({ id, currentState: { turn, phase } }, sequence) =>
     createUnitFellEvent({
       gameId: id,
@@ -60,7 +64,7 @@ export function hasFallen(session: InteractiveSession, unitId: string): void {
       phase,
       unitId,
       fallDamage: 0,
-      newFacing: Facing.South,
+      newFacing,
       pilotDamage: 0,
     }),
   );

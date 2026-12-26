@@ -1,13 +1,14 @@
 /** The activity log entries a campaign day leaves. */
 
-import type { DayReport } from '@/lib/campaign/dayAdvancement';
 import type { IDayEvent } from '@/lib/campaign/dayPipeline';
+import type { DayReport } from '@/lib/campaign/dayReportTypes';
+import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { campaignDaysBetween } from '@/lib/campaign/campaignCalendar';
 import { formatCBills } from '@/types/campaign/Money';
 
-import type { CampaignGet, CampaignStore } from './useCampaignStore.types';
+import type { CampaignStore } from './useCampaignStore.types';
 
 import {
   appendContractPaymentActivityEntries,
@@ -25,7 +26,7 @@ export function campaignDayFor(campaign: ICampaign): number {
 }
 
 export function emitDailyActivityEntries(
-  get: CampaignGet,
+  write: CampaignStore['appendActivityLogEntry'],
   report: DayReport,
   postPipeline: { readonly dayNumber?: number },
   events: readonly IDayEvent[],
@@ -35,8 +36,8 @@ export function emitDailyActivityEntries(
     postPipeline.dayNumber?.toString() ??
     report.date.toISOString().slice(0, 10);
   const campaignId = report.campaign.id;
-  const append: CampaignStore['appendActivityLogEntry'] = (entry) =>
-    get().appendActivityLogEntry({
+  const append = (entry: IActivityLogEntry) =>
+    write({
       ...entry,
       campaignId,
       campaignDate: report.date.toISOString().slice(0, 10),
@@ -80,6 +81,17 @@ export function emitDailyActivityEntries(
     const contractId = String(data?.contractId);
     ended.set(contractId, contractPayoutEntryId(campaignId, contractId, dayId));
   }
+  // Shares of a contract that ended with a battle applied before this day step.
+  for (const { data } of events) {
+    if (!data?.paymentId || !data.contractId || ended.has(data.contractId))
+      continue;
+    const contractId = String(data.contractId);
+    const paidOn = report.date.toISOString().slice(0, 10);
+    ended.set(
+      contractId,
+      contractPayoutEntryId(campaignId, contractId, paidOn),
+    );
+  }
   const causeOf = dayEventCauses(events, campaignId, dayId, ended);
   appendContractPaymentActivityEntries(append, report.campaign, events, {
     campaignDay: dayNumber,
@@ -103,8 +115,9 @@ export function emitBattleActivityEntries(
   campaign: ICampaign,
   events: readonly IDayEvent[],
 ): void {
-  const append: typeof write = (entry) =>
-    write({
+  const entries: IActivityLogEntry[] = [];
+  const append = (entry: IActivityLogEntry) =>
+    entries.push({
       ...entry,
       campaignId: campaign.id,
       campaignDate: campaign.currentDate.toISOString().slice(0, 10),
@@ -127,10 +140,32 @@ export function emitBattleActivityEntries(
     useCampaignRosterStore.getState().units,
     causeOf,
   );
+  write(...entries);
+}
+
+/**
+ * What the day's costs were for. Bills with a line of their own (overhead,
+ * food, taxes, rent) are one amount here.
+ */
+function costParts({ costs }: DayReport): string {
+  const parts = (
+    [
+      ['salaries', costs.salaries?.amount],
+      ['maintenance', costs.maintenance?.amount],
+      ['loans', costs.loanRepayment?.amount],
+      [
+        'other bills',
+        costs.otherBills?.reduce((sum, { amount }) => sum + amount.amount, 0),
+      ],
+    ] as const
+  ).flatMap(([what, amount]) =>
+    amount ? [`${what} ${formatCBills(amount)}`] : [],
+  );
+  return parts.length ? ` (${parts.join(', ')})` : '';
 }
 
 function emitDailyCostEntry(
-  append: CampaignStore['appendActivityLogEntry'],
+  append: (entry: IActivityLogEntry) => void,
   report: DayReport,
   dayNumber: number,
   dayId: string,
@@ -145,7 +180,7 @@ function emitDailyCostEntry(
     category: 'finances',
     timestamp,
     campaignDay: dayNumber,
-    message: `Daily costs: ${formatCBills(totalAmount)}`,
+    message: `Daily costs: ${formatCBills(totalAmount)}${costParts(report)}`,
     payload: {
       event: 'daily-costs',
       amount: -totalAmount,

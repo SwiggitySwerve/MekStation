@@ -1,8 +1,7 @@
 /**
  * Joinable-lobby + spectatable-match queries over the match store.
  *
- * `add-matchmaking-and-spectator` (M3), design D2 / D7. The match
- * browser is a *query* over the durable store plus a list UI — no
+ * The match browser is a *query* over the durable store plus a list UI — no
  * separate index structure. A joinable lobby is a match in
  * `status: 'lobby'` with at least one open `kind: 'human'` seat; a
  * spectatable match is any match in `status: 'active'`.
@@ -17,9 +16,7 @@ import { isPlayingSeat, type TeamLayout } from '@/types/multiplayer/Lobby';
 
 import type { IMatchMeta, IMatchStore } from './IMatchStore';
 
-// =============================================================================
 // Projections
-// =============================================================================
 
 /**
  * Seat-occupancy summary for a browser row. `humanSeats` is the layout
@@ -68,6 +65,8 @@ export interface IMatchSide {
  */
 export interface ISpectatableMatch {
   readonly matchId: string;
+  /** Whoever asked hosts it or has a seat in it, so they can return to it. */
+  readonly own: boolean;
   /**
    * Who plays, side by side. Anybody signed in may watch and then sees the
    * names, so the list may tell two running matches apart by them.
@@ -80,14 +79,10 @@ export interface ISpectatableMatch {
   readonly createdAt: string;
 }
 
-// =============================================================================
-// Helpers
-// =============================================================================
-
 /**
  * Resolve the host's display name from a match meta. The host's
  * `IPlayerRef` lives on whichever seat the host occupies; fall back to
- * the raw host id when no seat carries a display name (e.g. a Wave 1
+ * the raw host id when no seat carries a display name (e.g. a
  * roster-only match with no seat grid).
  */
 function hostDisplayName(meta: IMatchMeta): string {
@@ -150,16 +145,14 @@ function isJoinable(meta: IMatchMeta): boolean {
   return seats.some((s) => s.kind === 'human' && !s.occupant);
 }
 
-// =============================================================================
 // Queries
-// =============================================================================
 
 /**
  * Query the match store for every joinable lobby. Returns the compact
  * `IJoinableLobby` projection per match, newest first (so a browser
  * shows fresh lobbies at the top).
  *
- * Per design D2 this is a filtered read over existing `IMatchMeta` — no
+ * This is a filtered read over existing `IMatchMeta` — no
  * new index. A full lobby (every human seat occupied) and a launched
  * match (`status: 'active'`) are both excluded by `isJoinable`.
  */
@@ -183,19 +176,36 @@ export async function getJoinableLobbies(
 }
 
 /**
- * Query the match store for every spectatable (`active`) match. Returns
- * the compact `ISpectatableMatch` projection, newest first. A match in
- * `status: 'lobby'` or `'completed'` is never returned — only a live
- * match can be observed.
+ * Query the match store for the running (`active`) matches `playerId` may
+ * return to or watch. Returns the compact `ISpectatableMatch` projection,
+ * newest first. A battle waits for its players without end, so one that nobody
+ * is connected to is listed for its own players only.
  */
 export async function getSpectatableMatches(
   store: IMatchStore,
+  {
+    playerId,
+    isAttended,
+  }: {
+    readonly playerId: string;
+    /** Whether anybody is connected to the match. */
+    readonly isAttended: (matchId: string) => boolean;
+  },
 ): Promise<readonly ISpectatableMatch[]> {
+  const isOwn = ({ hostPlayerId, seats = [] }: IMatchMeta): boolean =>
+    hostPlayerId === playerId ||
+    seats.some(
+      (seat) => isPlayingSeat(seat) && seat.occupant?.playerId === playerId,
+    );
   const activeMatches = await store.listMatches({ status: 'active' });
   return activeMatches
-    .filter((meta) => Boolean(meta.layout))
+    .filter(
+      (meta) =>
+        Boolean(meta.layout) && (isOwn(meta) || isAttended(meta.matchId)),
+    )
     .map((meta) => ({
       matchId: meta.matchId,
+      own: isOwn(meta),
       sides: sidesOf(meta),
       layout: meta.layout as TeamLayout,
       hostDisplayName: hostDisplayName(meta),

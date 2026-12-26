@@ -22,11 +22,6 @@ interface ViewProps {
   readonly selection?: UnitSelection;
 }
 
-interface CardListViewProps extends ViewProps {
-  /** Optional loader override (defaults to `customUnitApiService.getById`). */
-  readonly loadUnitDesign?: (id: string) => Promise<unknown>;
-}
-
 /**
  * One unit's checkbox. The click stops at the wrapper, so a clickable card or
  * row around it does not open the unit.
@@ -143,15 +138,13 @@ const UNAVAILABLE: CustomUnitListCardProjection = {
 export function UnitCardListView({
   units,
   selection,
-  loadUnitDesign,
-}: CardListViewProps): React.ReactElement {
+}: ViewProps): React.ReactElement {
   const router = useRouter();
   const [cards, setCards] = useState<
     Readonly<Record<string, CustomUnitListCardProjection>>
   >({});
 
   useEffect(() => {
-    const loader = loadUnitDesign ?? customUnitApiService.getById;
     const pendingUnits = units.filter((unit) => !(revisionKey(unit) in cards));
 
     if (pendingUnits.length === 0) return;
@@ -163,7 +156,7 @@ export function UnitCardListView({
         try {
           // Brings the equipment catalog, which an empty library never needs.
           const [design, { projectCustomUnitListCard }] = await Promise.all([
-            loader(unit.id),
+            customUnitApiService.getById(unit.id),
             import('@/pages-modules/units/list.projection'),
           ]);
           return [key, projectCustomUnitListCard(design)] as const;
@@ -179,7 +172,7 @@ export function UnitCardListView({
     return () => {
       cancelled = true;
     };
-  }, [units, loadUnitDesign, cards]);
+  }, [units, cards]);
 
   return (
     <div className="space-y-2">
@@ -262,7 +255,7 @@ export function UnitCardListView({
 }
 
 interface TableViewProps extends ViewProps {
-  /** Full-document navigation to a unit detail route (test seam). */
+  /** Opens a unit detail route; the app router unless a test passes its own. */
   readonly navigate?: (href: string) => void;
 }
 
@@ -280,15 +273,13 @@ function isPlainPrimaryClick(event: React.MouseEvent): boolean {
   );
 }
 
-function assignLocation(href: string): void {
-  window.location.assign(href);
-}
-
 export function UnitTableView({
   units,
   selection,
-  navigate = assignLocation,
+  navigate: given,
 }: TableViewProps): React.ReactElement {
+  const router = useRouter();
+  const navigate = given ?? ((href: string) => void router.push(href));
   return (
     <div className="bg-surface-base/30 border-border-theme-subtle/50 overflow-hidden rounded-lg border">
       <div className="overflow-x-auto">
@@ -357,13 +348,15 @@ export function UnitTableView({
                         event.preventDefault();
                         navigate(href);
                       }}
-                      className="focus-visible:ring-accent rounded-sm focus-visible:ring-2 focus-visible:outline-none"
+                      className="focus-visible:ring-accent rounded-sm focus-visible:ring-2 focus-visible:outline-none max-sm:flex max-sm:min-h-[44px] max-sm:items-center"
                     >
-                      <span className="text-text-theme-primary font-medium">
-                        {unit.chassis}
-                      </span>{' '}
-                      <span className="text-text-theme-secondary">
-                        {unit.variant}
+                      <span>
+                        <span className="text-text-theme-primary font-medium">
+                          {unit.chassis}
+                        </span>{' '}
+                        <span className="text-text-theme-secondary">
+                          {unit.variant}
+                        </span>
                       </span>
                     </Link>
                     {/* A phone has no room for the Type and Era columns. */}

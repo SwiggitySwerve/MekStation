@@ -5,7 +5,6 @@
 
 import {
   type IHexCoordinate,
-  type IRangeResult,
   RangeBracket,
   RANGE_BRACKET_DEFINITIONS,
 } from '@/types/gameplay';
@@ -13,9 +12,7 @@ import { itemAt } from '@/utils/indexed';
 
 import { hexDistance } from './hexMath';
 
-// =============================================================================
 // Range Bracket Determination
-// =============================================================================
 
 /**
  * Determine the range bracket for a given distance.
@@ -40,27 +37,7 @@ export function getRangeModifier(bracket: RangeBracket): number {
   return RANGE_BRACKET_DEFINITIONS[bracket].modifier;
 }
 
-/**
- * Calculate range between two coordinates and return full result.
- */
-export function calculateRange(
-  from: IHexCoordinate,
-  to: IHexCoordinate,
-): IRangeResult {
-  const distance = hexDistance(from, to);
-  const bracket = getRangeBracket(distance);
-  const modifier = getRangeModifier(bracket);
-
-  return {
-    distance,
-    bracket,
-    modifier,
-  };
-}
-
-// =============================================================================
 // Weapon Range Checking
-// =============================================================================
 
 /**
  * Weapon range profile.
@@ -149,17 +126,6 @@ export function bestRangeBracket(
 }
 
 /**
- * Check if a target is within a weapon's maximum range.
- */
-export function isInWeaponRange(
-  distance: number,
-  rangeProfile: IWeaponRangeProfile,
-): boolean {
-  const maxRange = rangeProfile.extreme ?? rangeProfile.long;
-  return distance <= maxRange;
-}
-
-/**
  * Get the range bracket for a weapon at a specific distance.
  * Uses weapon-specific ranges rather than standard brackets.
  */
@@ -174,23 +140,6 @@ export function getWeaponRangeBracket(
     rangeProfile.long,
     rangeProfile.extreme || undefined,
   );
-}
-
-/**
- * Calculate the range modifier for a weapon at a specific distance.
- * Uses weapon-specific ranges.
- */
-export function getWeaponRangeModifier(
-  distance: number,
-  rangeProfile: IWeaponRangeProfile,
-): number {
-  const bracket = getWeaponRangeBracket(distance, rangeProfile);
-
-  if (bracket === RangeBracket.OutOfRange) {
-    return Infinity; // Cannot fire
-  }
-
-  return getRangeModifier(bracket);
 }
 
 /**
@@ -239,92 +188,11 @@ export function strictestApplicableMinimumRange(
   }, 0);
 }
 
-/**
- * Calculate complete range information for a weapon.
- */
-export function calculateWeaponRange(
-  from: IHexCoordinate,
-  to: IHexCoordinate,
-  rangeProfile: IWeaponRangeProfile,
-): IRangeResult & { minimumRangePenalty: number; inRange: boolean } {
-  const distance = hexDistance(from, to);
-  const bracket = getWeaponRangeBracket(distance, rangeProfile);
-  const modifier = getRangeModifier(bracket);
-  const minimumRangePenalty = getMinimumRangePenalty(distance, rangeProfile);
-  const inRange = bracket !== RangeBracket.OutOfRange;
-
-  return {
-    distance,
-    bracket,
-    modifier,
-    minimumRangePenalty,
-    inRange,
-  };
-}
-
-// =============================================================================
-// Line of Sight (Basic)
-// =============================================================================
-
-// =============================================================================
 // Range Helpers
-// =============================================================================
 
 /**
  * Check if two positions are adjacent (distance 1).
  */
 export function isAdjacent(a: IHexCoordinate, b: IHexCoordinate): boolean {
   return hexDistance(a, b) === 1;
-}
-
-/**
- * Get all coordinates at exactly a specific distance.
- */
-export function getCoordinatesAtRange(
-  center: IHexCoordinate,
-  range: number,
-): readonly IHexCoordinate[] {
-  if (range === 0) {
-    return [center];
-  }
-
-  const results: IHexCoordinate[] = [];
-
-  // Walk around the ring at the specified range
-  for (let q = -range; q <= range; q++) {
-    for (
-      let r = Math.max(-range, -q - range);
-      r <= Math.min(range, -q + range);
-      r++
-    ) {
-      const coord: IHexCoordinate = { q: center.q + q, r: center.r + r };
-      if (hexDistance(center, coord) === range) {
-        results.push(coord);
-      }
-    }
-  }
-
-  return results;
-}
-
-/**
- * Get all coordinates within a maximum range (inclusive).
- */
-export function getCoordinatesInRange(
-  center: IHexCoordinate,
-  maxRange: number,
-): readonly IHexCoordinate[] {
-  const results: IHexCoordinate[] = [];
-
-  for (let q = -maxRange; q <= maxRange; q++) {
-    for (
-      let r = Math.max(-maxRange, -q - maxRange);
-      r <= Math.min(maxRange, -q + maxRange);
-      r++
-    ) {
-      results.push({ q: center.q + q, r: center.r + r });
-    }
-  }
-
-  return results;
 }

@@ -39,14 +39,6 @@ function parseArgs(argv) {
       index += 1;
       continue;
     }
-    if (argument.startsWith('--root=')) {
-      const value = argument.slice('--root='.length);
-      if (!value) {
-        throw new Error('--root requires a path.');
-      }
-      root = value;
-      continue;
-    }
     if (argument === '--help' || argument === '-h') {
       console.log(usage());
       process.exit(0);

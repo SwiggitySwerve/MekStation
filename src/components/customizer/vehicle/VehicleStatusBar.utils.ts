@@ -1,15 +1,11 @@
 import { formatTons } from '@/utils/formatting';
 import { atTonnageBoundary, tonnageDifference } from '@/utils/physical/tonnage';
+import { formatKilograms } from '@/utils/physical/unitMassFormatting';
 import { isValidWeight } from '@/utils/physical/weightUtils';
 import { type assessUnitWeight } from '@/utils/validation/unitWeight';
 
-import { formatKilograms } from '../shared/unitMassFormatting';
 import { EQUIPMENT_DATA_UNAVAILABLE_TEXT } from '../shared/unitStatStatus';
 import { type StatusLevel } from '../tabs/StatusItem';
-/** Compatibility facade; construction owns vehicle weight composition. */
-export { computeVehicleWeightBreakdown } from '@/utils/construction/vehicle/weightComposition';
-export type { VehicleWeightBreakdown } from '@/utils/construction/vehicle/weightComposition';
-
 /** Numeric formatting preserves unavailable mass instead of displaying zero. */
 export function formatVehicleWeight(
   weight: number | null,

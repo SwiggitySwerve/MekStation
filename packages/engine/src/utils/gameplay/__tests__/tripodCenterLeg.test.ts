@@ -37,7 +37,6 @@ import {
 import { WeaponCategory } from '@/types/equipment/weapons/interfaces';
 import {
   combatLocationToMechLocation,
-  Facing,
   FiringArc,
   GameEventType,
   GamePhase,
@@ -46,7 +45,6 @@ import {
   getTransferCombatLocation,
   getTransferLocation,
   isLimbLocation,
-  LockState,
   MovementType,
   PSRTrigger,
   RangeBracket,
@@ -74,10 +72,10 @@ import {
   createDiceRoll,
   determineHitLocation,
   determineHitLocationFromRoll,
-  determineKickLocation,
+  resolveKickHitFromRoll,
   getLocationDisplayName,
-  isLegLocation,
 } from '@/utils/gameplay/hitLocation';
+import { isLegLocation } from '@/utils/gameplay/legLocations';
 import {
   getProneHullDownEntryCost,
   HULL_DOWN_DESTROYED_SUPPORT_LOCATION_MP_PENALTY,
@@ -105,7 +103,7 @@ function scriptedD6(values: readonly number[]): () => number {
 
 describe('Tripod center-leg location metadata and transfer', () => {
   it('recognizes center_leg as a leg, limb, and MechLocation.CENTER_LEG', () => {
-    expect(isLegLocation('center_leg')).toBe(true);
+    expect(isLegLocation('center_leg', {})).toBe(true);
     expect(isLimbLocation(MechLocation.CENTER_LEG)).toBe(true);
     expect(combatLocationToMechLocation('center_leg')).toBe(
       MechLocation.CENTER_LEG,
@@ -270,22 +268,22 @@ describe('Tripod hit location tables (TripodMek.java:396-722)', () => {
 
   it('resolves tripod kick hit locations per arc (TripodMek.java:673-722)', () => {
     expect(
-      determineKickLocation(scriptedD6([3]), {
+      resolveKickHitFromRoll(3, {
         isTripod: true,
         arc: FiringArc.Front,
-      }).location,
+      }),
     ).toBe('center_leg');
     expect(
-      determineKickLocation(scriptedD6([2]), {
+      resolveKickHitFromRoll(2, {
         isTripod: true,
         arc: FiringArc.Left,
-      }).location,
+      }),
     ).toBe('center_leg');
     expect(
-      determineKickLocation(scriptedD6([5]), {
+      resolveKickHitFromRoll(5, {
         isTripod: true,
         arc: FiringArc.Right,
-      }).location,
+      }),
     ).toBe('center_leg');
     expect(
       determinePhysicalHitLocation('kick', scriptedD6([4]), {
@@ -367,7 +365,7 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
     },
   );
 
-  it('tripod takes a center-leg weapon hit in simulation runner, losing CL armor then structure, triggering LegDamage PSR, and transferring excess to CT', () => {
+  it('tripod takes a center-leg weapon hit in simulation runner, losing CL armor then structure, and transferring excess to CT', () => {
     const battleTripod = loadCatalogUnit('battle-tripod-r-h3l-2x'); // 60t Tripod
     const hydrated = runnerConstruction({
       runnerUnitId: 'target',
@@ -399,7 +397,7 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
       turnEvents: [],
     };
 
-    // Hit 1 strips the CL armor and deals 4 IS to CL (triggers LegDamage PSR).
+    // Hit 1 strips the CL armor and deals 4 IS to CL.
     // Ferro-Lamellor takes a fifth off the hit, rounded in the target's favour
     // (TWDamageManager.java:3492), so clArmor + 4 = 23 needs a 29-point shot.
     expect(battleTripod.armor?.type).toBe('FERRO_LAMELLOR');
@@ -427,7 +425,7 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
       weapon: weapon1,
       attackRoll: 9,
       toHitNumber: 7,
-      firingArc: 'front',
+      firingArc: FiringArc.Front,
       partialCover: false,
       d6Roller: scriptedD6([2, 3, 3, 2, 2]),
       getOrSeedManifest: () => ({}),
@@ -437,11 +435,10 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
     expect(targetAfter1.armor.center_leg).toBe(0);
     expect(targetAfter1.structure.center_leg).toBe(clStructure - 4);
     expect(targetAfter1.destroyedLocations).not.toContain('center_leg');
-    expect(
-      targetAfter1.pendingPSRs?.some(
-        (psr) => psr.reasonCode === PSRTrigger.LegDamage,
-      ),
-    ).toBe(true);
+    // Only for its 20 damage and more, not for the hurt structure.
+    expect(targetAfter1.pendingPSRs?.map((psr) => psr.reasonCode)).toEqual([
+      PSRTrigger.PhaseDamage20Plus,
+    ]);
 
     // Hit 2: destroys remaining CL structure (clStructure - 4) + 5 overflow -> transfers 5 to center_torso!
     const weapon2: IWeapon = { ...weapon1, damage: clStructure - 4 + 5 };
@@ -456,7 +453,7 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
       weapon: weapon2,
       attackRoll: 9,
       toHitNumber: 7,
-      firingArc: 'front',
+      firingArc: FiringArc.Front,
       partialCover: false,
       d6Roller: scriptedD6([4, 5, 4]), // 2d6=9 -> leg slot, leg d6=4 -> center_leg
       getOrSeedManifest: () => ({}),
@@ -578,14 +575,12 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
     const targetAfter = nextSession.currentState.units.target;
     expect(targetAfter.armor.center_leg).toBe(0);
     expect(targetAfter.structure.center_leg).toBe(clStructure - 3);
+    // 59 points ask for the roll of 20 damage, and for nothing else.
     expect(
-      nextSession.events.some(
-        (e) =>
-          e.type === GameEventType.PSRTriggered &&
-          (e.payload as { reasonCode?: string }).reasonCode ===
-            PSRTrigger.LegDamage,
-      ),
-    ).toBe(true);
+      nextSession.events
+        .filter((e) => e.type === GameEventType.PSRTriggered)
+        .map((e) => (e.payload as { reasonCode?: string }).reasonCode),
+    ).toEqual([PSRTrigger.PhaseDamage20Plus]);
   });
 
   it('partial cover absorbs a tripod center-leg hit as a miss', () => {
@@ -636,7 +631,7 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
       },
       attackRoll: 9,
       toHitNumber: 7,
-      firingArc: 'front',
+      firingArc: FiringArc.Front,
       partialCover: true,
       d6Roller: () => dice[rollsConsumed++] ?? 1, // 5 -> leg slot, 3 -> center_leg -> absorbed by partial cover
       getOrSeedManifest: () => ({}),

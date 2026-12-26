@@ -7,7 +7,7 @@ import {
   isMissileClusterWeapon,
   isStreakLauncher,
 } from '../clusterWeapons';
-import { expectedDamage } from '../damage/expectedDamage';
+import { clusterHitStats } from '../damage/expectedDamage';
 import { isIndirectFireCapable } from '../indirectFire';
 import { weaponTypeText } from '../weaponTypeText';
 
@@ -42,7 +42,7 @@ describe('weapon type of a mount on a unit named after a weapon', () => {
     };
 
     expect(isStreakLauncher(id, 'SRM 2')).toBe(false);
-    expect(expectedDamage(weapon, 1)).toBeLessThan(4);
+    expect(clusterHitStats(weapon).mean).toBeLessThan(2);
   });
 
   it('lets the LRM of a unit named Streak fire indirectly', () => {

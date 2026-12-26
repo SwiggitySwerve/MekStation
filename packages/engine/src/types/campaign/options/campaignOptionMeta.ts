@@ -34,7 +34,6 @@ export interface ICampaignOptionMeta {
   readonly step?: number;
   readonly enumValues?: readonly string[];
   readonly defaultValue: unknown;
-  readonly requiresSystem?: string;
 }
 
 /** Cached default campaign options for option metadata definitions */

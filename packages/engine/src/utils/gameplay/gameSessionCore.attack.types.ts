@@ -1,4 +1,3 @@
-import type { IAttackPreResolution } from '@/engine/attackContext';
 import type {
   IAttackDeclaredPayload,
   IGameUnit,
@@ -17,11 +16,6 @@ import type { IIndirectFireResolution } from '@/types/gameplay/IndirectFireInter
 import type { ILiveWeaponCandidate } from './attackLegality';
 import type { ILOSInterveningTerrainEffect } from './lineOfSight';
 
-export type IndirectFireResolutionInput =
-  | IIndirectFireResolution
-  | IAttackPreResolution
-  | undefined;
-
 export interface IDeclareAttackContext {
   readonly session: IGameSession;
   readonly attackerId: string;
@@ -31,7 +25,7 @@ export interface IDeclareAttackContext {
   readonly attackerRoster?: readonly ILiveWeaponCandidate[];
   readonly range: number;
   readonly rangeBracket: RangeBracket;
-  readonly indirectFireResolutionInput: IndirectFireResolutionInput;
+  readonly indirectFireResolution: IIndirectFireResolution | undefined;
   readonly targetHex?: IHexCoordinate;
   readonly grid?: IHexGrid;
   readonly targetPartialCover: boolean;
@@ -39,6 +33,7 @@ export interface IDeclareAttackContext {
   readonly targetTerrainModifier: IToHitModifierDetail | null;
   readonly selectedAMSWeaponIds?: IAttackDeclaredPayload['selectedAMSWeaponIds'];
   readonly selectedAMSWeaponMounts?: IAttackDeclaredPayload['selectedAMSWeaponMounts'];
+  readonly volleyTargetIds?: readonly string[];
 }
 
 export interface IAttackParticipants {
@@ -64,7 +59,7 @@ export type DeclareAttack = (
   weapons: readonly IWeaponAttack[],
   range: number,
   rangeBracket: RangeBracket,
-  indirectFireResolutionInput?: IndirectFireResolutionInput,
+  indirectFireResolution?: IIndirectFireResolution,
   targetHex?: IHexCoordinate,
   targetPartialCover?: boolean,
   interveningTerrainEffects?: readonly ILOSInterveningTerrainEffect[],
@@ -73,4 +68,5 @@ export type DeclareAttack = (
   selectedAMSWeaponMounts?: IAttackDeclaredPayload['selectedAMSWeaponMounts'],
   attackerRoster?: readonly ILiveWeaponCandidate[],
   grid?: IHexGrid,
+  volleyTargetIds?: readonly string[],
 ) => IGameSession;

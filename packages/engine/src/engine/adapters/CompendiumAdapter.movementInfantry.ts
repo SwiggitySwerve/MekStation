@@ -8,9 +8,10 @@ import type {
 } from '@/types/gameplay/HexGridInterfaces';
 
 import { getEquipmentEntry } from '@/utils/construction/equipmentBV/resolution';
-import { findCatalogInfantryWeapon } from '@/utils/construction/infantry/catalogInfantryWeapon';
 import { lookupDeclaredInfantryMotion } from '@/utils/construction/infantry/infantryMotionFacts';
 import { parseInfantryMount } from '@/utils/construction/infantry/infantryMounts';
+import { findInfantryWeapon } from '@/utils/construction/infantry/infantryWeaponResolver';
+import { isSlowedBySupportWeapons } from '@/utils/construction/infantry/platoonComposition';
 import { beastMountLimits } from '@/utils/gameplay/infantry/closeCombat';
 
 import {
@@ -25,6 +26,8 @@ export interface IInfantryMovementPoints {
   readonly walkMP: number;
   /** Ground MP of a squad whose `walkMP` is its UMU MP. */
   readonly landMP?: number;
+  /** Ground MP of one that flies, for when it has landed. */
+  readonly landedMP?: number;
   readonly jumpMP: number;
   readonly movementMode: MovementMotiveMode;
   readonly traits?: IInfantryMovementTraits;
@@ -51,7 +54,7 @@ export function infantryMovementFromUnitData(
  * A platoon's MP: its beast's, or its motion's with the support-weapon,
  * encumbering-armor and field-artillery reductions (MegaMek 48fcb2f64,
  * ConvInfantry.java:1125-1170 and 1739-1760). VTOL platoons fly on the
- * jump figure.
+ * jump figure and walk on the ground one (ConvInfantry.java:1999-2001).
  */
 function platoonMovement(
   unitData: Record<string, unknown>,
@@ -76,9 +79,18 @@ function platoonMovement(
 
   const secondary = recordField(unitData.secondaryWeapon);
   const perSquad = numberField(secondary, 'count') ?? 0;
-  const support =
-    perSquad > 1 &&
-    findCatalogInfantryWeapon(stringField(secondary, 'id'))?.support === true;
+  const support = isSlowedBySupportWeapons({
+    supportWeapon:
+      findInfantryWeapon({
+        id: stringField(secondary, 'id'),
+        name: stringField(secondary, 'name'),
+      })?.support === true,
+    perSquad,
+    augmentations: Array.isArray(unitData.augmentations)
+      ? unitData.augmentations
+      : [],
+    specializations: numberField(unitData, 'specializations') ?? 0,
+  });
 
   let walk = ground;
   const flags = unitData.armorFlags;
@@ -94,9 +106,17 @@ function platoonMovement(
     jumpMP = Math.max(jumpMP - 1, 0);
   }
 
-  if (vtol) return { walkMP: jumpMP, jumpMP: 0, movementMode: 'vtol' };
+  if (vtol) {
+    return { walkMP: jumpMP, landedMP: walk, jumpMP: 0, movementMode: 'vtol' };
+  }
+  const wings = support ? { support: true as const } : {};
   if (submarine) {
-    return { walkMP: umu, jumpMP: 0, movementMode: 'submarine' };
+    return {
+      walkMP: umu,
+      jumpMP: 0,
+      movementMode: 'submarine',
+      traits: { wings },
+    };
   }
   const movementMode =
     motion === 'umu'
@@ -108,7 +128,7 @@ function platoonMovement(
     walkMP: walk,
     jumpMP,
     movementMode,
-    ...footTraits(motion, artillery),
+    traits: { ...footTraits(motion, artillery), wings },
   };
 }
 
@@ -120,15 +140,13 @@ function platoonMovement(
 function footTraits(
   motion: string,
   artillery: boolean,
-): Pick<IInfantryMovementPoints, 'traits'> {
+): IInfantryMovementTraits {
   if (motion !== 'foot' && motion !== 'jump') return {};
   const legs = motion === 'foot';
   return {
-    traits: {
-      ...(legs && { legs: true }),
-      abilityMP: legs ? ['pl_masc', 'foot_cav'] : ['foot_cav'],
-      ...(artillery && { maxWalkMP: 1 }),
-    },
+    ...(legs && { legs: true }),
+    abilityMP: legs ? ['pl_masc', 'foot_cav'] : ['foot_cav'],
+    ...(artillery && { maxWalkMP: 1 }),
   };
 }
 
@@ -144,6 +162,7 @@ function beastMovement(motive: string): IInfantryMovementPoints | undefined {
   const traits: IInfantryMovementTraits = {
     ...(mount.movementMode === 'INF_LEG' && { legs: true }),
     mount: beastMountLimits(mount),
+    ...(mount.movementMode !== 'VTOL' && { wings: {} }),
   };
   if (swims && mount.secondaryGroundMP > 0) {
     return {
@@ -155,6 +174,10 @@ function beastMovement(motive: string): IInfantryMovementPoints | undefined {
   }
   return {
     traits,
+    // A flying mount walks on its ground MP (ConvInfantry.java:2093-2101).
+    ...(mount.movementMode === 'VTOL' && {
+      landedMP: mount.secondaryGroundMP,
+    }),
     walkMP: mount.movementPoints,
     jumpMP: 0,
     movementMode: swims
@@ -217,6 +240,7 @@ export function squadLoad(unitData: Record<string, unknown>) {
     stringField(unitData, 'motionType', 'motiveType'),
   );
   return {
+    clan,
     equipment,
     mounts,
     motion,
@@ -284,7 +308,12 @@ function squadMovement(
   if (motion === 'vtol') {
     // It flies on its jump MP; without any it has only its ground MP
     // (MoveStep.java:2419-2423).
-    return { walkMP: jumpMP || walk, jumpMP: 0, movementMode: 'vtol' };
+    return {
+      walkMP: jumpMP || walk,
+      landedMP: walk,
+      jumpMP: 0,
+      movementMode: 'vtol',
+    };
   }
   // It swims on its UMU MP (MoveStep.java:2404-2408) and walks on the ground
   // MP, whichever is lower on land.

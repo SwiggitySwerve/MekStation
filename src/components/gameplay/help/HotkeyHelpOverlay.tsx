@@ -3,8 +3,8 @@
  * shortcut, grouped by category (Camera, Movement, Overlays, Combat, Help).
  *
  * Why a modal rather than a tooltip:
- *   - Spec § 6 requires the overlay to open on `?`, close on Esc, and
- *     list every hotkey in one place.
+ *   - The overlay opens on `?`, closes on Esc, and lists every
+ *     hotkey in one place.
  *   - A full-screen (or near-full) modal also gives us a predictable
  *     focus trap point — pressing Esc only dismisses the overlay,
  *     not some other unrelated piece of hover UI.
@@ -15,7 +15,7 @@
  * posture, waypoint or board command behind it can act while it is open.
  *
  * First-time prompt:
- *   - Per spec § 6.4 and the "First-time prompt" scenario, we track
+ *   - We track
  *     a boolean in localStorage under `mekstation.camera.hotkeyHintSeen`.
  *     Once the user opens the overlay (or dismisses the hint), the
  *     flag is set and the hint never re-renders in any future
@@ -61,6 +61,17 @@ import {
 
 const HINT_STORAGE_KEY = 'mekstation.camera.hotkeyHintSeen';
 const COARSE_POINTER_QUERY = '(pointer: coarse)';
+
+/** Records that the camera hint has been seen. */
+function markHintSeen(): void {
+  try {
+    window.localStorage.setItem(HINT_STORAGE_KEY, '1');
+  } catch {
+    // localStorage can throw in locked-down contexts (Safari
+    // private mode, etc.). Ignoring is safe — the worst outcome is
+    // that the hint reappears next session.
+  }
+}
 
 /** 2D pinch/pan (useMapInteraction) and 3D drag orbit (orbitPointer). */
 const TOUCH_CAMERA =
@@ -268,13 +279,7 @@ export function HotkeyHelpOverlay({
   useEffect(() => {
     if (!open) return;
     if (typeof window === 'undefined') return;
-    try {
-      window.localStorage.setItem(HINT_STORAGE_KEY, '1');
-    } catch {
-      // localStorage can throw in locked-down contexts (Safari
-      // private mode, etc.). Ignoring is safe — the worst outcome is
-      // that the hint reappears next session.
-    }
+    markHintSeen();
   }, [open]);
 
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -421,22 +426,14 @@ export function HotkeyHintBadge(): React.ReactElement | null {
   useEffect(() => {
     if (!shown) return;
     const t = window.setTimeout(() => {
-      try {
-        window.localStorage.setItem(HINT_STORAGE_KEY, '1');
-      } catch {
-        // ignore — see note in HotkeyHelpOverlay useEffect
-      }
+      markHintSeen();
       setVisible(false);
     }, 8000);
     return () => window.clearTimeout(t);
   }, [shown]);
 
   const dismiss = useCallback(() => {
-    try {
-      window.localStorage.setItem(HINT_STORAGE_KEY, '1');
-    } catch {
-      // ignore
-    }
+    markHintSeen();
     setVisible(false);
   }, []);
 

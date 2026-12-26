@@ -22,15 +22,15 @@ import {
   createEmpMinefieldEffectAppliedEvent,
   createMinefieldChangedEvent,
 } from '../gameEvents/status';
-import { createPSRTriggeredEvent } from '../gameEvents/statusChecks';
 import { appendEvent } from '../gameSessionEvents';
 import {
   appendPhysicalLocationDamage,
   resolvePhysicalLocationDamage,
-} from '../gameSessionPhysicalDamageEvents';
+} from '../gameSessionPhysicalLocationDamage';
 import { checkAndQueueDamagePSRs } from '../gameSessionPSR';
 import { coordToKey } from '../hexMath';
 import { effectiveSessionGrid } from '../sessionTerrain';
+import { appendMineImplantReaction } from '../suicideImplants';
 import {
   enterMinedHex,
   enterMinedSteps,
@@ -40,7 +40,9 @@ import {
 import { revealRepresentedMinefield } from './mineState';
 import {
   type IVehicleMineInput,
-  vehicleMineBlow,
+  mineBlow,
+  mineInfernoSalvo,
+  vehicleMineInferno,
   vehicleMineMotive,
 } from './vehicleMineEvents';
 
@@ -49,10 +51,15 @@ interface ISessionMineOptions {
   readonly d6Roller: D6Roller;
 }
 
+/** `IMineHost.rollNow` against the log. */
+interface IRollNow<Log> {
+  readonly rollNow?: (log: Log, unitId: string) => Log;
+}
+
 /** Run `run` against a battle's log; `phase` is stamped on what it records. */
 export function appendMineEffects<Log extends ICombatLog>(
   log: Log,
-  { grid, d6Roller }: ISessionMineOptions,
+  { grid, d6Roller, rollNow }: ISessionMineOptions & IRollNow<Log>,
   phase: GamePhase,
   run: (host: IMineHost) => void,
 ): Log {
@@ -105,13 +112,27 @@ export function appendMineEffects<Log extends ICombatLog>(
         damageResult,
         phase,
       });
-      return damageResult.result.locationDamages;
     },
     settleMech: () => {
       current = checkAndQueueDamagePSRs(current);
     },
-    strikeVehicle: (unitId, damage) => {
-      current = vehicleMineBlow(vehicleInput(unitId), damage).reduce(
+    strikeUnit: (unitId, damage, hex) => {
+      const blow = mineBlow(vehicleInput(unitId), damage, hex);
+      current = appendMineImplantReaction(
+        blow.reduce(appendEvent, current),
+        blow,
+        { d6Roller, grid },
+        hex ?? entryAt(current.currentState.units, unitId).position,
+      );
+    },
+    infernoVehicle: (unitId) => {
+      current = vehicleMineInferno(vehicleInput(unitId)).reduce(
+        appendEvent,
+        current,
+      );
+    },
+    infernoSalvo: (unitId, missiles) => {
+      current = mineInfernoSalvo(vehicleInput(unitId), missiles).reduce(
         appendEvent,
         current,
       );
@@ -122,23 +143,13 @@ export function appendMineEffects<Log extends ICombatLog>(
         current,
       );
     },
-    queuePsr: (unitId, psr) =>
-      append((gameId, sequence, turn) =>
-        createPSRTriggeredEvent({
-          gameId,
-          sequence,
-          turn,
-          phase,
-          unitId,
-          reason: psr.reason,
-          additionalModifier: psr.additionalModifier,
-          triggerSource: psr.triggerSource,
-          basePilotingSkill:
-            sessionUnit(unitId)?.piloting ??
-            current.currentState.units[unitId]?.piloting,
-          reasonCode: psr.reasonCode,
-        }),
-      ),
+    ...(rollNow
+      ? {
+          rollNow: (unitId: string) => {
+            current = rollNow(current as Log, unitId);
+          },
+        }
+      : {}),
     emp: (effect) =>
       append((gameId, sequence, turn) =>
         createEmpMinefieldEffectAppliedEvent(

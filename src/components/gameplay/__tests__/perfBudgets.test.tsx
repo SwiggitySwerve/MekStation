@@ -8,9 +8,8 @@ import { performance } from 'node:perf_hooks';
 
 import type { IGameEvent, IUnitToken } from '@/types/gameplay';
 
-import { AttackEffectsLayer } from '@/components/gameplay/effects/AttackEffectsLayer';
 import { PersistentEffectsLayer } from '@/components/gameplay/effects/PersistentEffectsLayer';
-import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay';
+import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { FiringArcOverlay } from '@/components/gameplay/overlays/FiringArcOverlay';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import {
@@ -83,25 +82,6 @@ function event(
   };
 }
 
-function attackEvent(index: number): IGameEvent {
-  const from = { q: -14 + (index % 10), r: -10 + Math.floor(index / 10) };
-  return event(
-    `attack-${index}`,
-    GameEventType.AttackResolved,
-    {
-      attackerId: `attacker-${index}`,
-      targetId: `target-${index}`,
-      weaponId: `medium-laser-${index}`,
-      roll: 9,
-      toHitNumber: 7,
-      hit: true,
-      from,
-      to: { q: from.q + 1, r: from.r },
-    } as IGameEvent['payload'],
-    index + 1,
-  );
-}
-
 function persistentLayer(
   tokens: readonly IUnitToken[],
   events: readonly IGameEvent[],
@@ -113,14 +93,6 @@ function persistentLayer(
         events={events}
         prefersReducedMotion={false}
       />
-    </svg>
-  );
-}
-
-function attackLayer(events: readonly IGameEvent[]) {
-  return (
-    <svg>
-      <AttackEffectsLayer mapId="perf-map" events={events} tokens={[]} />
     </svg>
   );
 }
@@ -231,19 +203,6 @@ describe('Phase 7 gameplay perf budgets', () => {
 
     unmount();
     expectBudget('damage', avgFrameTime);
-  });
-
-  it('keeps 30 attack effects under the jsdom frame budget', () => {
-    const events = Array.from({ length: 30 }, (_, index) => attackEvent(index));
-    const { rerender, unmount } = render(attackLayer(events));
-    const avgFrameTime = measureFrameTime(() => {
-      act(() => {
-        rerender(attackLayer([...events]));
-      });
-    });
-
-    unmount();
-    expectBudget('attack', avgFrameTime);
   });
 
   it('keeps firing arc overlay work on a 30x30 map under the jsdom frame budget', () => {

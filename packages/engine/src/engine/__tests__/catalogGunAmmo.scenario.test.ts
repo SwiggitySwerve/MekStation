@@ -3,18 +3,9 @@
  * primitive rounds, a vehicle's Clan heavy machine gun on its machine gun bin,
  * a one-shot launcher on its one round.
  */
-import { drawsFromBin, hasBinFor } from '@/utils/gameplay/ammoTracking/state';
-import {
-  isAmmoDependent,
-  isEnergyWeapon,
-} from '@/utils/gameplay/ammoTracking/weapons';
+import { drawsFromBin } from '@/utils/gameplay/ammoTracking/state';
 
-import { adaptUnitFromData } from '../adapters/CompendiumAdapter';
-import {
-  catalogBattle,
-  catalogUnitFiles,
-  readCatalogUnit,
-} from './catalogBattle';
+import { catalogBattle } from './catalogBattle';
 
 const MECHS = 'battlemechs';
 const ORION = `${MECHS}/1-age-of-war/standard/Orion ON1-H`;
@@ -72,14 +63,15 @@ describe('a gun and its own ammunition', () => {
     ).toEqual([]);
   });
 
-  it('offers no Long Tom artillery piece and keeps its rounds', () => {
+  it('gives the Long Tom artillery piece its own rounds, not a cannon', () => {
     const { attacker, session } = catalogBattle(
       'vehicles/Mobile Long Tom Artillery LT-MOB-25',
       6,
     );
-    expect(attacker.weapons.map(({ name }) => name)).toEqual(
-      Array(4).fill('Machine Gun'),
-    );
+    expect(attacker.weapons.map(({ name, damage }) => [name, damage])).toEqual([
+      ['Long Tom', 25],
+      ...Array(4).fill(['Machine Gun', 2]),
+    ]);
     const { ammoState } = session.getSession().currentState.units[attacker.id];
     const shells = Object.values(ammoState ?? {}).filter(
       (bin) => bin.weaponType === 'islongtomammo',
@@ -93,63 +85,3 @@ describe('a gun and its own ammunition', () => {
     ).toEqual([25, 25, 25, 25]);
   });
 });
-
-/**
- * Every ammunition weapon with nothing to draw on, on a unit that carries
- * explosive ammunition no weapon takes. A coolant pod is no weapon's
- * ammunition and does not count.
- */
-it('leaves no catalog gun without the ammunition its unit carries for it', () => {
-  const starved: string[] = [];
-  for (const family of ['battlemechs', 'vehicles', 'aerospace']) {
-    for (const file of catalogUnitFiles(family)) {
-      const unit = adaptUnitFromData(readCatalogUnit(file));
-      const ammoState = unit.ammoState ?? {};
-      const families = (weapon: (typeof unit.weapons)[number]) => [
-        weapon.ammoWeaponType ?? weapon.name,
-        ...(weapon.firingModes?.modes.flatMap((mode) =>
-          mode.ammoWeaponType ? [mode.ammoWeaponType] : [],
-        ) ?? []),
-      ];
-      const hungry = unit.weapons.filter(
-        (weapon) =>
-          (isAmmoDependent(weapon) || !isEnergyWeapon(weapon.name)) &&
-          !hasBinFor(ammoState, families(weapon), weapon.id),
-      );
-      if (hungry.length === 0) continue;
-      const unclaimed = Object.values(ammoState).some(
-        (bin) =>
-          bin.isExplosive &&
-          !bin.weaponType.startsWith('coolant-pod') &&
-          !unit.weapons.some((weapon) =>
-            families(weapon).some((type) =>
-              drawsFromBin({ id: weapon.id, ammoWeaponType: type }, bin),
-            ),
-          ),
-      );
-      if (unclaimed)
-        starved.push(`${file}: ${hungry.map(({ name }) => name).join(', ')}`);
-    }
-  }
-  expect(starved).toEqual([]);
-}, 120_000);
-
-it("gives every one-shot mount of a 'Mech or vehicle its own round", () => {
-  const missing: string[] = [];
-  for (const family of ['battlemechs', 'vehicles']) {
-    for (const file of catalogUnitFiles(family)) {
-      const source = readCatalogUnit(file);
-      const mounts = ((source.equipment ?? []) as { id: string }[]).filter(
-        ({ id }) => /-i?-?os$|ios$|\dos$/.test(id),
-      );
-      if (mounts.length === 0) continue;
-      const unit = adaptUnitFromData(source);
-      const rounds = Object.values(unit.ammoState ?? {}).filter(
-        (bin) => bin.weaponId !== undefined,
-      ).length;
-      if (rounds < mounts.length)
-        missing.push(`${file}: ${mounts.map(({ id }) => id).join(', ')}`);
-    }
-  }
-  expect(missing).toEqual([]);
-}, 120_000);

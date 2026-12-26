@@ -3,8 +3,8 @@
  *
  * Pure function that walks the session event log and derives the
  * after-action report (per-unit damage dealt/received, kills, heat
- * problems, MVP nomination). Schema is versioned so Phase 3 campaign
- * integration can extend it without losing stored Phase 1 records.
+ * problems, MVP nomination). Schema is versioned so it can be extended
+ * without losing stored records.
  */
 
 import type {
@@ -19,9 +19,13 @@ import type {
 import type { BattleResult } from '@/types/gameplay/BattleResult';
 
 import { GameEventType } from '@/types/gameplay';
+import { battleSides, isFreeForAll } from '@/utils/gameplay/battleSides';
 import { crippleThreshold } from '@/utils/gameplay/objectives/crippleCondition';
-import { isRetreatVictory } from '@/utils/gameplay/objectives/retreatVictory';
+import { recordedCustomVictory } from '@/utils/gameplay/objectives/customCondition';
+import { missionResult } from '@/utils/gameplay/objectives/missionResult';
+import { isRetreatVictory } from '@/utils/gameplay/objectives/retreatCondition';
 
+import { strikesNobody } from './chainWhipHold';
 import { projectUnitPerformances } from './combatStatistics';
 
 /** Schema version literal -- bump on breaking changes to the report. */
@@ -47,7 +51,7 @@ export interface IUnitReport {
   readonly damageReceived: number;
   readonly kills: number;
   /**
-   * Per add-victory-and-post-battle-summary design D3: count of
+   * Count of
    * ShutdownCheck events for this unit during the match. Each
    * shutdown check fires when post-event heat required an
    * avoid-shutdown PSR (or a forced shutdown).
@@ -55,7 +59,7 @@ export interface IUnitReport {
   readonly heatProblems: number;
   /** Count of physical attacks declared by this unit. */
   readonly physicalAttacks: number;
-  /** XP integration is Phase 3 -- placeholder flag for the UI. */
+  /** Placeholder flag for the UI: always true. */
   readonly xpPending: true;
 }
 
@@ -78,7 +82,7 @@ export interface IPostBattleReport {
 }
 
 /**
- * Per task 8 + design D6: MVP picker with deterministic tie-break.
+ * MVP picker with deterministic tie-break.
  * Final tie-break is lexicographic unitId so duplicate-chassis sides
  * (two Atlas AS7-D) pick a stable winner regardless of input order.
  */
@@ -140,7 +144,7 @@ export function derivePostBattleReport(
     if (event.type === GameEventType.PhysicalAttackResolved) {
       const p = event.payload as IPhysicalAttackResolvedPayload;
       const attacker = reports.get(p.attackerId);
-      if (attacker) {
+      if (attacker && !strikesNobody(p)) {
         reports.set(p.attackerId, {
           ...attacker,
           physicalAttacks: attacker.physicalAttacks + 1,
@@ -172,13 +176,23 @@ export function derivePostBattleReport(
 
 type EndedReport = Pick<IPostBattleReport, 'reason' | 'winner' | 'log'>;
 
-/** How Cripple or Force Enemy Retreat ended the battle; null when neither did. */
+/** How the battle's own objective ended it; null when the plain reason says it. */
 export function crippleEndLabel(
   report: EndedReport,
   result: BattleResult = 'victory',
 ): string | null {
   const opening = report.log.find((e) => e.type === GameEventType.GameCreated)
     ?.payload as IGameCreatedPayload | undefined;
+  if (report.reason === 'objective' && opening?.mission)
+    return missionResult(
+      opening.mission,
+      report.winner,
+      // The reader's own result says which side they were on.
+      report.winner === 'draw' ||
+        (`${report.winner}` === 'player') === (result === 'victory')
+        ? 'player'
+        : 'opponent',
+    ).label;
   if (
     report.reason !== 'objective' ||
     Object.keys(opening?.objectives ?? {}).length > 0
@@ -188,19 +202,36 @@ export function crippleEndLabel(
     if (report.winner === 'draw') return 'Both Forces Withdrew';
     return result === 'defeat' ? 'Your Force Withdrew' : 'Enemy Force Withdrew';
   }
+  if (recordedCustomVictory(opening?.config?.victoryConditions)) {
+    if (report.winner === 'draw') return 'Declared a Draw';
+    return result === 'defeat'
+      ? 'Custom Objective Not Met'
+      : 'Custom Objective Met';
+  }
   if (crippleThreshold(opening?.config?.victoryConditions) === undefined)
     return null;
   if (report.winner === 'draw') return 'Both Forces Crippled';
   return result === 'defeat' ? 'Your Force Crippled' : 'Enemy Force Crippled';
 }
 
+/** With more than two sides no single concession ends the battle. */
+export function freeForAllEndLabel(
+  report: Pick<IPostBattleReport, 'reason' | 'units'>,
+): string | null {
+  return report.reason === 'concede' && isFreeForAll(battleSides(report.units))
+    ? DESTRUCTION_LABEL.victory
+    : null;
+}
+
 /** The result line of a whole report. */
 export function battleEndLabel(
-  report: EndedReport,
+  report: EndedReport & Pick<IPostBattleReport, 'units'>,
   result: BattleResult = 'victory',
 ): string {
   return (
-    crippleEndLabel(report, result) ?? victoryReasonLabel(report.reason, result)
+    crippleEndLabel(report, result) ??
+    freeForAllEndLabel(report) ??
+    victoryReasonLabel(report.reason, result)
   );
 }
 

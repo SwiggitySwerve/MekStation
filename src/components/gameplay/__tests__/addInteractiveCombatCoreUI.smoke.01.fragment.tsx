@@ -1,13 +1,8 @@
 import * as H from './addInteractiveCombatCoreUI.smoke.test-helpers';
 
 const {
-  Facing,
-  GameEventType,
-  GamePhase,
   GameSide,
   GameplayLayout,
-  React,
-  act,
   createDemoHeatSinks,
   createDemoMaxArmor,
   createDemoMaxStructure,
@@ -15,24 +10,11 @@ const {
   createDemoSession,
   createDemoUnitSpas,
   createDemoWeapons,
-  createInteractiveSessionStub,
-  createMinimalGrid,
-  createSmallLaser,
-  createWeaponPhaseSession,
-  fireEvent,
-  render,
   renderLayout,
   screen,
-  usePhysicalAttackPlanStore,
 } = H;
 
-type IDamageAppliedPayload = H.IDamageAppliedPayload;
-type IGameEvent = H.IGameEvent;
 type IGameSession = H.IGameSession;
-type IHexGrid = H.IHexGrid;
-type IWeaponStatus = H.IWeaponStatus;
-type InteractiveSession = H.InteractiveSession;
-type PhysicalAttackIntent = H.PhysicalAttackIntent;
 describe('12.1 Token selection swaps record sheet', () => {
   it("shows the selected unit's name and updates when selection changes", () => {
     // First render with player unit selected.
@@ -73,13 +55,6 @@ describe('12.1 Token selection swaps record sheet', () => {
     // Inspector exposes the opponent target view (kind === 'target')
     // rather than the friendly record sheet.
     expect(screen.getByTestId('inspector-target')).toBeTruthy();
-  });
-
-  it('shows the placeholder when no unit is selected', () => {
-    renderLayout({ selectedUnitId: null });
-    expect(screen.getByTestId('no-unit-selected')).toHaveTextContent(
-      /Select a unit to view its status/i,
-    );
   });
 
   it('projects fog-of-war token state from the session config', () => {

@@ -28,16 +28,19 @@ import type {
   RangeBracket,
 } from '@/types/gameplay';
 
-import { calculateGroundToAirAltitudeModifier } from '@/utils/gameplay/aerospace/groundToAir';
+import { flightAttackModifier } from '@/utils/gameplay/aerospace/flightAttack';
 import { buildEnvironmentalAttackModifiers } from '@/utils/gameplay/combatProjection.conditions';
 import {
   iNarcHomingModifier,
+  isTagDesignatorWeapon,
   narcPodModifier,
 } from '@/utils/gameplay/designatorMarkers';
+import { ghostTargetModifiers } from '@/utils/gameplay/electronicWarfare/ghostTargets';
 import { isGroundToGroundGameAttack } from '@/utils/gameplay/groundToGround';
+import { directMortarModifiers } from '@/utils/gameplay/indirectFire';
 import { loadedSemiGuided } from '@/utils/gameplay/indirectFireSemiGuided';
-import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
+import { isArmLocation } from '@/utils/gameplay/overheadArms';
 import { strictestApplicableMinimumRange } from '@/utils/gameplay/range';
 import { getTargetCoverInfo } from '@/utils/gameplay/terrainCover';
 import {
@@ -55,6 +58,7 @@ import {
   canAttemptIndirectWithSight,
   canWeaponsEngageWithGridLOS,
 } from './AIAttackSight';
+import { plannedLineOfSight } from './AILineOfSight';
 import { weaponAsFiredAt } from './AILoadedWeapon';
 import {
   terrainUnit,
@@ -128,7 +132,8 @@ const FALLBACK_MEDIUM_RANGE = 6;
 const FALLBACK_LONG_RANGE = 9;
 const IMPOSSIBLE_TO_HIT = 13;
 
-function clamp01(n: number): number {
+/** Between 0 and 1; 0 when it is not a number. */
+export function clamp01(n: number): number {
   if (Number.isNaN(n)) return 0;
   return Math.max(0, Math.min(1, n));
 }
@@ -185,8 +190,34 @@ function evaluateShot(
       targetUnit: { ...target, heat: ctx.target.heat },
     }),
   ];
-  const altitude = calculateGroundToAirAltitudeModifier(shooter, target);
-  if (altitude) modifiers.push(altitude);
+  const probeRelief = ctx.usesIndirectFire
+    ? indirect?.probeRelief
+    : ctx.attacker.sightByTarget?.get(ctx.target.unitId)?.probeRelief;
+  modifiers.push(...(probeRelief ?? []));
+  const followsTag =
+    weapon !== undefined &&
+    ctx.target.tagDesignated === true &&
+    loadedSemiGuided(ctx.attacker.ammoState, weapon);
+  modifiers.push(
+    ...ghostTargetModifiers(
+      ctx.attacker.sightByTarget?.get(ctx.target.unitId)?.ghostTargets,
+      {
+        isTag: weapon !== undefined && isTagDesignatorWeapon(weapon),
+        followsTag,
+      },
+    ),
+  );
+  modifiers.push(...directMortarModifiers(weapon, ctx.usesIndirectFire));
+  const flight = flightAttackModifier(
+    {
+      ...shooter,
+      position: ctx.attacker.position,
+      abilities: ctx.attacker.abilities ?? base?.abilities,
+    },
+    { ...target, position: ctx.target.position, facing: ctx.target.facing },
+    weapon?.name,
+  );
+  if (flight) modifiers.push(flight);
   if (weapon) {
     const { side, ammoState, narcHelpsToHit = false } = ctx.attacker;
     const { iNarcHomingTeams = [], narcPodTeams = [] } = ctx.target;
@@ -224,7 +255,7 @@ function evaluateShot(
         source: 'other',
       });
   }
-  const c3Bracket =
+  const c3 =
     weapon && !ctx.usesIndirectFire
       ? ctx.attacker.c3BracketsByTarget?.get(ctx.target.unitId)?.get(weapon.id)
       : undefined;
@@ -239,9 +270,10 @@ function evaluateShot(
       ctx.usesIndirectFire && !indirect,
     ),
     target: buildTargetToHitState(ctx.target, ctx.partialCover, ctx.grid),
-    rangeBracket: c3Bracket ?? rangeBracket,
+    rangeBracket: c3?.bestBracket ?? rangeBracket,
     directRangeBracket: rangeBracket,
-    c3BenefitApplied: c3Bracket !== undefined,
+    c3BenefitApplied: c3 !== undefined,
+    ...(c3?.underEcm && { c3UnderEcm: true }),
     range: ctx.distance,
     minRange: strictestApplicableMinimumRange(
       [minRange],
@@ -258,6 +290,7 @@ function evaluateShot(
           loadedSemiGuided(ctx.attacker.ammoState, weapon),
         targetTagDesignated: ctx.target.tagDesignated,
         isIndirectFire: ctx.usesIndirectFire,
+        isBlindLob: indirect?.blind,
       },
       unmarked.modifiers,
     ),
@@ -361,9 +394,10 @@ export function estimateAIAttackToHit(
   const grid = options?.grid;
   const sight = attacker.sightByTarget?.get(target.unitId);
   const los =
+    (isArmLocation(options?.weapon?.location) ? sight?.fromArms : undefined) ??
     sight?.direct ??
     (grid !== undefined
-      ? calculateLOS(attacker.position, target.position, grid)
+      ? plannedLineOfSight(attacker, target, grid)
       : undefined);
   const hasDirectLOS = los?.hasLOS ?? true;
   if (target.nativeDamageUnavailable) return impossibleEstimate(hasDirectLOS);

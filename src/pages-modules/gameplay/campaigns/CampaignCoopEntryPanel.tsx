@@ -6,19 +6,7 @@ import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignStartField } from '@/components/campaign/CampaignStartField';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { Button, Dialog, Input, Notice } from '@/components/ui';
-import {
-  connectCampaignSyncTransport,
-  type ICampaignSyncTransport,
-} from '@/lib/campaign/coop/campaignSyncTransport';
-import {
-  boundCampaignSyncTransport,
-  type ICampaignSyncSeat,
-  waitForSeatCampaignSnapshot,
-} from '@/lib/campaign/coop/campaignSyncTransportSeat';
-import {
-  readCoopCampaignToken,
-  storeCoopCampaignToken,
-} from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { createCoopCampaignMatch } from '@/lib/campaign/coop/createCoopCampaignMatch';
 import {
   type IMintedCoopCredential,
@@ -28,7 +16,6 @@ import {
   rememberCoopCredential,
 } from '@/lib/campaign/coop/localSeatCredentialStore';
 import { applyPreset } from '@/lib/campaign/presetService';
-import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import { parseRoomCode } from '@/lib/p2p/roomCodes';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -39,17 +26,16 @@ import {
   campaignStartProblem,
   DEFAULT_CAMPAIGN_START,
 } from '@/types/campaign/campaignStart';
-import { CampaignType } from '@/types/campaign/CampaignType';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 
 import { LocalSeatCredentialPanel } from '../../../components/campaign/coop/LocalSeatCredentialPanel';
+import {
+  DEFAULT_COOP_FACTION_ID,
+  defaultCoopCampaignName,
+  joinCoopCampaign,
+} from './joinCoopCampaign';
 import { LocalSeatOperatorPanel } from './LocalSeatOperatorPanel';
 
-function defaultCoopCampaignName(roomCode: string): string {
-  return `Co-op Campaign ${roomCode}`;
-}
-
-const DEFAULT_COOP_FACTION_ID = CampaignType.MERCENARY;
 const DEFAULT_COOP_PRESET = CampaignPreset.STANDARD;
 
 type CoopErrorKind = 'vault-identity' | 'generic';
@@ -59,36 +45,6 @@ function isVaultIdentityRequired(error: unknown): boolean {
     error instanceof LocalSeatRequestError &&
     error.code === 'OPERATOR_IDENTITY_REQUIRED'
   );
-}
-
-/** G2-BOOT-1: the campaign identity, never match metadata, before any socket. */
-async function resolveInviteIdentity(
-  roomCode: string,
-  wireToken: string,
-): Promise<{ matchId: string; campaignId: string }> {
-  const res = await fetch(
-    `/api/multiplayer/invites/${encodeURIComponent(roomCode)}?campaignIdentity=1`,
-    { headers: { Authorization: `Bearer ${wireToken}` }, cache: 'no-store' },
-  );
-  if (res.status === 404) {
-    throw new Error(`No active co-op campaign with room code ${roomCode}`);
-  }
-  if (!res.ok) {
-    const data = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(data.error ?? `HTTP ${res.status}`);
-  }
-  const data = (await res.json()) as Record<string, unknown>;
-  const { matchId, campaignId, status } = data;
-  if (
-    typeof matchId !== 'string' ||
-    !matchId ||
-    typeof campaignId !== 'string' ||
-    !campaignId ||
-    !['lobby', 'active', 'completed'].includes(String(status))
-  ) {
-    throw new Error(`Room code ${roomCode} did not identify a co-op campaign`);
-  }
-  return { matchId, campaignId };
 }
 
 export function CampaignCoopEntryPanel(): React.ReactElement {
@@ -154,7 +110,10 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
         'Co-op Campaign',
         DEFAULT_COOP_FACTION_ID,
         applyPreset(DEFAULT_COOP_PRESET, DEFAULT_COOP_FACTION_ID),
-        { startDate: campaignDateFrom(startDate) },
+        {
+          preset: DEFAULT_COOP_PRESET,
+          startDate: campaignDateFrom(startDate),
+        },
       );
       createdCampaignId = campaignId;
       cleanupAttempt = async () => {
@@ -164,7 +123,9 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
             { method: 'DELETE' },
           );
           if (!response.ok && response.status !== 404) {
-            throw new Error(`Server responded ${response.status}`);
+            throw new Error(
+              `MekStation answered with error ${response.status}`,
+            );
           }
           savedCampaignId = null;
         }
@@ -298,69 +259,24 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
     setJoinBusy(true);
     setJoinError(null);
     setJoinErrorKind(null);
-    let transport: ICampaignSyncTransport | null = null;
     const attempt = (joinAttempt.current = new AbortController());
     const roomCode = parsed;
     try {
       const choice = readCoopCredentialChoice();
       const auth = await mintCoopCredential(choice, password);
-      const resolved = await resolveInviteIdentity(roomCode, auth.wireToken);
-      const { matchId, campaignId } = resolved;
-      const seat: ICampaignSyncSeat = {
-        ...resolved,
-        playerId: auth.token.playerId,
-        role: 'guest',
-      };
-      attempt.signal.throwIfAborted();
-      const joined = readCoopCampaignToken(matchId);
-      if (joined && joined.playerId !== auth.token.playerId) {
-        throw new LocalSeatRequestError(0, 'IDENTITY_CHANGED');
-      }
-      storeCoopCampaignToken({
-        matchId,
-        playerId: auth.token.playerId,
-        wireToken: auth.wireToken,
-        displayName: auth.displayName,
-      });
-      rememberCoopCredential(matchId, choice, auth.token.playerId);
-      transport = connectCampaignSyncTransport({
-        expectedCampaignId: campaignId,
-        matchId,
-        role: 'guest',
-        playerId: auth.token.playerId,
-        wireToken: auth.wireToken,
+      const id = await joinCoopCampaign({
+        store,
         roomCode,
+        auth,
+        signal: attempt.signal,
+        onSeated: (matchId) =>
+          rememberCoopCredential(matchId, choice, auth.token.playerId),
       });
-      const snapshot = await waitForSeatCampaignSnapshot(
-        seat,
-        attempt.signal,
-        10_000,
-      );
-      // Re-checked after the await: adopt only through the bound seat.
-      if (!boundCampaignSyncTransport(seat)) {
-        throw new Error('The co-op connection was replaced while joining');
-      }
-      const mirrorStore = useCampaignMirrorStore.getState();
-      mirrorStore.beginMirror(
-        {
-          hostPeerId: snapshot.authorPlayerId,
-          guestPeerId: auth.token.playerId,
-        },
-        auth.token.playerId,
-      );
-      mirrorStore.applySnapshot(snapshot, 0);
-      const id = store.getState().createGuestMirrorCampaign(matchId, {
-        campaignId,
-        campaignName: defaultCoopCampaignName(roomCode),
-        factionId: DEFAULT_COOP_FACTION_ID,
-        roomCode,
-        authoritativeState: snapshot.payload.state,
-      });
+      // Somebody who left the page meanwhile stays where they went.
+      if (attempt.signal.aborted) return;
       setJoinOpen(false);
       router.push(`/gameplay/campaigns/${id}`);
     } catch (e) {
-      // Identity-guarded: closing A can never close a replacement B.
-      transport?.close();
       if (attempt.signal.aborted) return;
       setJoinError(e instanceof Error ? e.message : 'Unknown error');
       setJoinErrorKind(
@@ -464,6 +380,7 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
         isOpen={joinOpen}
         onClose={handleCloseJoinCoop}
         title="Join Co-op Campaign"
+        preventClose={joinBusy}
         hideCloseButton
         className="max-w-md"
         data-testid="join-coop-dialog"

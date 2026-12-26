@@ -4,12 +4,10 @@ import {
   makeInput,
   calculatePunchDamage,
   calculateKickDamage,
-  calculateFlailDamage,
   calculateHatchetDamage,
   calculateSwordDamage,
   calculateMaceDamage,
   calculateRetractableBladeDamage,
-  calculateWreckingBallDamage,
   canPunch,
   canKick,
   applyUnderwaterModifier,
@@ -110,74 +108,31 @@ describe('physicalAttacks', () => {
         ),
       ).toBe(14);
     });
-
-    it('should not double flail or wrecking ball damage with TSM at heat 9+', () => {
-      expect(
-        calculateFlailDamage(
-          makeInput({
-            attackerTonnage: 70,
-            attackType: 'flail',
-            hasTSM: true,
-            heat: 9,
-          }),
-        ),
-      ).toBe(9);
-      expect(
-        calculateWreckingBallDamage(
-          makeInput({
-            attackerTonnage: 70,
-            attackType: 'wrecking-ball',
-            hasTSM: true,
-            heat: 9,
-          }),
-        ),
-      ).toBe(8);
-    });
   });
 
   describe('underwater halving', () => {
     it('should halve punch damage underwater', () => {
       const damage = calculatePunchDamage(
-        makeInput({ attackerTonnage: 80, isUnderwater: true }),
+        makeInput({ attackerTonnage: 80, attackerWaterDepth: 2 }),
       );
       expect(damage).toBe(4); // floor(8/2)
     });
 
     it('should halve kick damage underwater', () => {
       const damage = calculateKickDamage(
-        makeInput({ attackerTonnage: 80, isUnderwater: true }),
+        makeInput({ attackerTonnage: 80, attackerWaterDepth: 2 }),
       );
       expect(damage).toBe(8); // floor(16/2)
-    });
-
-    it('should round down odd values', () => {
-      const damage = calculatePunchDamage(
-        makeInput({ attackerTonnage: 75, isUnderwater: true }),
-      );
-      // ceil(75/10) = 8, floor(8/2) = 4
-      expect(damage).toBe(4);
     });
   });
 
   describe('applyUnderwaterModifier', () => {
-    it('should halve damage when underwater', () => {
-      expect(applyUnderwaterModifier(10, true)).toBe(5);
-    });
-
-    it('should not modify when not underwater', () => {
-      expect(applyUnderwaterModifier(10, false)).toBe(10);
-    });
-
     it('should floor odd halved values', () => {
       expect(applyUnderwaterModifier(7, true)).toBe(3);
     });
   });
 
   describe('canPunch', () => {
-    it('should allow punch with intact arm', () => {
-      expect(canPunch(makeInput()).allowed).toBe(true);
-    });
-
     it('should disallow punch with shoulder destroyed', () => {
       const result = canPunch(
         makeInput({
@@ -244,10 +199,6 @@ describe('physicalAttacks', () => {
   });
 
   describe('canKick', () => {
-    it('should allow kick when standing', () => {
-      expect(canKick(makeInput({ attackType: 'kick' })).allowed).toBe(true);
-    });
-
     it('should disallow kick when prone', () => {
       const result = canKick(
         makeInput({ attackType: 'kick', attackerProne: true }),

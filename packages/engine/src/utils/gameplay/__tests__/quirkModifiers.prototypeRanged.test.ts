@@ -1,14 +1,12 @@
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
-
+import { buildDefaultComponentDamageState } from '../componentDamage';
 import {
   resolveCriticalHits,
   rollCriticalHits,
 } from '../criticalHitResolution';
-import { buildDefaultComponentDamageState } from '../gameSessionAttackResolutionHelpers';
 import { hydrateGameSessionFromEvents } from '../gameSessionCore';
 import { replayToSequence } from '../gameSessionReplay';
 import {
-  getPrototypeCriticalHitModifier,
+  getCriticalRollQuirkModifier,
   hasQuirk,
   QUIRK_CATALOG,
   UNIT_QUIRK_IDS,
@@ -23,7 +21,7 @@ import {
 } from './quirkModifiers.prototypeRanged.fixtures';
 
 // MegaMek48fcb2f64 TWGameManager.java:23257-23258,23290-23308.
-describe('native Prototype BattleMech ranged critical determination', () => {
+describe('Prototype and Poor Workmanship on ranged critical rolls', () => {
   it('registers the native id without aliases or duplicated penalties', () => {
     expect(UNIT_QUIRK_IDS.PROTOTYPE).toBe('prototype');
     expect(QUIRK_CATALOG.prototype).toMatchObject({
@@ -32,30 +30,30 @@ describe('native Prototype BattleMech ranged critical determination', () => {
     });
     expect(hasQuirk(['prototype_extra'], 'prototype')).toBe(false);
     for (const quirks of [['prototype'], ['prototype', 'prototype']]) {
-      expect(getPrototypeCriticalHitModifier(quirks)).toBe(2);
+      expect(getCriticalRollQuirkModifier(quirks)).toBe(2);
     }
     for (const quirks of [[], ['PROTOTYPE'], ['prototype_extra']]) {
-      expect(getPrototypeCriticalHitModifier(quirks)).toBe(0);
+      expect(getCriticalRollQuirkModifier(quirks)).toBe(0);
     }
   });
 
-  it.each([
-    undefined,
-    UnitType.BATTLEMECH,
-    UnitType.OMNIMECH,
-    UnitType.INDUSTRIALMECH,
-  ])('accepts the existing Mech family contract %s', (unitType) => {
-    expect(getPrototypeCriticalHitModifier(['prototype'], unitType)).toBe(2);
+  it('adds +1 for Poor Workmanship, on top of Prototype', () => {
+    expect(getCriticalRollQuirkModifier(['poor_work'])).toBe(1);
+    expect(getCriticalRollQuirkModifier(['poor_work', 'prototype'])).toBe(3);
+    expect(QUIRK_CATALOG.poor_work).toMatchObject({ pipelines: ['crit'] });
   });
+
   it.each([
-    UnitType.VEHICLE,
-    UnitType.AEROSPACE,
-    UnitType.BATTLE_ARMOR,
-    UnitType.PROTOMECH,
-    UnitType.INFANTRY,
-    'unknown',
-  ])('does not expand into %s', (unitType) => {
-    expect(getPrototypeCriticalHitModifier(['prototype'], unitType)).toBe(0);
+    [6, 0],
+    [7, 1],
+    [9, 2],
+  ])('Poor Workmanship reaches session and simulator at %i', (roll, count) => {
+    const session = prototypeSession(['poor_work']);
+    for (const { events } of [
+      sessionPrototypeHit(session, roll),
+      runnerPrototypeHit(session, roll),
+    ])
+      expect(criticalEvents(events)).toHaveLength(count);
   });
 
   it.each([
@@ -75,7 +73,7 @@ describe('native Prototype BattleMech ranged critical determination', () => {
         rollCriticalHits(
           'center_torso',
           () => dice[index++],
-          getPrototypeCriticalHitModifier(['prototype']),
+          getCriticalRollQuirkModifier(['prototype']),
         ).criticalHits,
       ).toBe(count);
     },
@@ -91,21 +89,11 @@ describe('native Prototype BattleMech ranged critical determination', () => {
         buildDefaultComponentDamageState(),
         roller,
         1,
-        undefined,
-        { criticalHitModifier: getPrototypeCriticalHitModifier(quirks) },
+        { target: { unitQuirks: quirks, armor: {} } },
       );
       expect(result.hits).toHaveLength(1);
       expect(roller).toHaveBeenCalledTimes(2);
     }
-  });
-
-  it('uses the actual frozen Icarus source key through the hydration owner', () => {
-    expect(sourcePrototypeQuirks).toContain('prototype');
-    expect(
-      criticalEvents(
-        sessionPrototypeHit(prototypeSession(sourcePrototypeQuirks), 6).events,
-      ),
-    ).toHaveLength(1);
   });
 
   it.each([

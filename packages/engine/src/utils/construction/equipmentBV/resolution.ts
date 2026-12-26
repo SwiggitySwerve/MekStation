@@ -24,7 +24,10 @@ import {
   preferRegistryEquipment,
 } from '../equipmentBVCatalogData';
 import {
-  loadEquipmentCatalog,
+  ammunitionIdOfMegaMekName,
+  equipmentIdOfMegaMekName,
+} from '../megaMekNames';
+import {
   loadCatalogForEquipmentId,
   loadAmmunitionCatalog,
   createCatalogIndex,
@@ -33,11 +36,6 @@ import {
 } from './catalogLoader';
 import { normalizeEquipmentId } from './normalization';
 import { applyOneShotBVHeat } from './weaponHeat';
-
-/** BVCalculator.processWeapon: apply only to the launcher linked by Artemis. */
-export function getArtemisBVMultiplier(type?: 'iv' | 'v'): number {
-  return type === 'iv' || type === 'v' ? getWeaponLinkBVMultiplier(type) : 1;
-}
 
 /** BVCalculator.java:860-876 at 48fcb2f64: only a linked launcher is modified. */
 export type BVWeaponLinkType = 'iv' | 'v' | 'proto' | 'apollo' | 'risc';
@@ -60,15 +58,15 @@ function applyBVHeatOverride(
   const subType = (entry.subType ?? '').toLowerCase();
   const name = entry.name.toLowerCase();
 
-  if (subType.includes('ultra ac') || subType === 'ultra ac') {
+  if (subType.includes('ultra ac')) {
     return baseHeat * 2;
   }
 
-  if (subType.includes('rotary ac') || subType === 'rotary ac') {
+  if (subType.includes('rotary ac')) {
     return baseHeat * 6;
   }
 
-  if (subType.includes('streak srm') || subType === 'streak srm') {
+  if (subType.includes('streak srm')) {
     return baseHeat * 0.5;
   }
 
@@ -76,7 +74,7 @@ function applyBVHeatOverride(
   if (name.includes('ultra ac') || name.includes('ultra autocannon')) {
     return baseHeat * 2;
   }
-  if (name.includes('rotary ac') || name.includes('rotary ac/')) {
+  if (name.includes('rotary ac')) {
     return baseHeat * 6;
   }
   if (name.includes('streak srm')) {
@@ -153,21 +151,21 @@ export const getEquipmentEntry = memoizeEquipmentLookup(
       equipmentId.toLowerCase().trim().replace(/\s+/g, '-'),
     );
     const pointDefense = alias ? catalog.get(alias) : undefined;
-    return pointDefense?.special?.includes('point-defense')
-      ? pointDefense
-      : undefined;
+    if (pointDefense?.special?.includes('point-defense')) return pointDefense;
+    const id = equipmentIdOfMegaMekName(equipmentId);
+    return id ? catalog.get(id) : undefined;
   },
 );
-
-export function isResolvable(equipmentId: string): boolean {
-  return getEquipmentEntry(equipmentId) !== undefined;
-}
 
 export function getAmmunitionEntry(
   ammoId: string,
 ): EquipmentCatalogEntry | undefined {
   const catalog = loadAmmunitionCatalog();
-  return catalog.get(normalizeEquipmentId(ammoId, catalog));
+  return catalog.get(
+    catalog.get(normalizeEquipmentId(ammoId, catalog))?.id ??
+      ammunitionIdOfMegaMekName(ammoId) ??
+      ammoId,
+  );
 }
 
 /** Native large-craft standard IS bins may carry an Artemis-capability label.
@@ -193,10 +191,6 @@ export function resolveAmmoBV(ammoId: string): AmmoBVResult {
     weaponType: entry.id.replace(/-ammo$/, '').replace(/^ammo-/, ''),
     resolved: true,
   };
-}
-
-export function getCatalogSize(): number {
-  return loadEquipmentCatalog().size;
 }
 
 const normalizeAmmunitionWeightName = (name: string) =>

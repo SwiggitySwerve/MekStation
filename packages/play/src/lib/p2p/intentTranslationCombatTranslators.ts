@@ -65,12 +65,6 @@ function rejectUnsupported(detail: string): IntentTranslationResult {
   return { ok: false, reason: 'unsupported-intent', detail };
 }
 
-function resolveAuthorityGrid(
-  authority: IIntentTranslationAuthorityContext | undefined,
-): IHexGrid | undefined {
-  return authority?.grid ?? authority?.movementGrid;
-}
-
 interface IMovementContext {
   readonly session: IGameSession;
   readonly grid: IHexGrid;
@@ -93,6 +87,7 @@ function validateMovementOnGrid(ctx: IMovementContext, grid: IHexGrid) {
     ...(payload.path !== undefined ? { path: payload.path } : {}),
     backward: payload.backward,
     backwardHexes: payload.backwardHexes,
+    stayProne: payload.stayProne,
     hasJustStood,
     environmentalConditions: session.config.environmentalConditions,
     optionalRules: session.config.optionalRules,
@@ -166,7 +161,7 @@ export function translateDeclareMovement(
     );
   }
 
-  const grid = resolveAuthorityGrid(authority);
+  const grid = authority?.grid;
   const rawCapability = authority?.movementByUnit?.get(payload.unitId);
   if (!grid || !authority?.movementByUnit || !rawCapability) {
     return rejectUnsupported('Host movement authority is unavailable');
@@ -183,7 +178,11 @@ export function translateDeclareMovement(
     movementByUnit: authority.movementByUnit,
     hasJustStood: hasPendingStandaloneStandUp(session, payload.unitId),
   };
-  const standUpAttempt = movementAttemptsStandUp(unit, payload.movementType);
+  const standUpAttempt = movementAttemptsStandUp(
+    unit,
+    payload.movementType,
+    payload.stayProne,
+  );
   const standUpPsr = standUpAttempt
     ? projectRosterStandUpPsr(
         unit,
@@ -191,6 +190,7 @@ export function translateDeclareMovement(
         capability,
         'normal',
         session.config.optionalRules,
+        grid,
       )
     : undefined;
   const requiresStandUpDiceRoll =
@@ -247,6 +247,7 @@ export function translateDeclareMovement(
           ...(payload.backwardHexes
             ? { backwardHexes: payload.backwardHexes }
             : {}),
+          ...(payload.stayProne ? { stayProne: true } : {}),
         },
       };
     }
@@ -264,6 +265,7 @@ export function translateDeclareMovement(
     ...(payload.path !== undefined ? { path: payload.path } : {}),
     backward: payload.backward,
     backwardHexes: payload.backwardHexes,
+    stayProne: payload.stayProne,
     diceRoller: authority.diceRoller ?? FORBID_UNCONTROLLED_DICE_ROLL,
   });
   const emittedEvents = updatedSession.events.slice(eventCountBefore);
@@ -347,7 +349,7 @@ export function translateDeclareAttack(
     };
   }
 
-  const grid = resolveAuthorityGrid(authority);
+  const grid = authority?.grid;
   if (!grid) {
     return {
       ok: false,

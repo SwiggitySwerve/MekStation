@@ -1,12 +1,5 @@
 /**
- * S4 of `adopt-combat-journal-cutover-and-gm-rewind` (task 1.4): the
- * ORDINARY restart-recovery path's journal-head consult.
- *
- * Before this seam `recoverActiveMatches` had two paths — a rewound
- * stream (`tryFoldActivatedRewindBranch`) and everything else, rebuilt
- * from `mp_match_events` with no journal read at all. That
- * second path must stop being "the legacy event table alone",
- * and this module is the consult that ends it.
+ * The ORDINARY restart-recovery path's journal-head consult.
  *
  * WHAT THE JOURNAL DECIDES HERE. Whether the stream is journal-started
  * (the derived head — S3's single source of "started", never the
@@ -19,16 +12,9 @@
  * (`store.getEvents` below), which holds exactly one line of history
  * under the two live-path ids, `root` and `main`; a rewound stream is
  * folded from the journal by `tryFoldActivatedRewindBranch` before this
- * consult runs. And the journal TAIL cannot be complete for a real
- * match anyway:
- * `ServerMatchHost.create` persists a match's opening events through
- * `appendEvent`, which is not the batch boundary S1's mirror hooks, so
- * the first command batch lands on a journal that is already behind and
- * mirrors `revision-conflict`. Seeding the mirror at creation is what
- * closes that, and it is owed by task 1.7 (S6) — shadow parity is the
- * promise it falsifies (`r4-s2-live-head-admission-review-20260915`,
- * `4_createPathFinding`). S4 is correct without the seed because a
- * stream with no head is exactly the legacy path, unchanged.
+ * consult runs. And a match whose opening events were never seeded into the
+ * journal has a tail that is behind its log. A stream with no head takes
+ * the legacy path.
  *
  * DISAGREEMENT IS A REFUSAL, NEVER A PREFERENCE. A head that exists
  * while the match log runs past it (or short of it) is S1's disclosed

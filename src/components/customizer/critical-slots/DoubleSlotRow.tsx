@@ -24,9 +24,11 @@ import {
 } from './DoubleSlotVisualHelpers';
 import { SlotContextMenuShell } from './SlotContextMenuShell';
 import { SlotEquipmentLabel } from './SlotEquipmentLabel';
+import { SlotUnassignButton } from './SlotUnassignButton';
 import {
   getMergedSlotClasses,
   isMultiSlotEquipment,
+  isSlotContinuation,
   getSlotContentClasses,
   getSlotDisplayName,
   getSlotSizeClasses,
@@ -68,7 +70,7 @@ function DoubleSlotContextMenu({
             onUnpair();
             onClose();
           }}
-          className="text-accent hover:bg-surface-raised w-full px-3 py-1.5 text-left text-sm transition-colors"
+          className="text-accent hover:bg-surface-raised w-full px-3 py-1.5 text-left text-sm transition-colors pointer-coarse:min-h-11"
         >
           Unpair
         </button>
@@ -78,7 +80,7 @@ function DoubleSlotContextMenu({
           onUnassign();
           onClose();
         }}
-        className="text-accent hover:bg-surface-raised w-full px-3 py-1.5 text-left text-sm transition-colors"
+        className="text-accent hover:bg-surface-raised w-full px-3 py-1.5 text-left text-sm transition-colors pointer-coarse:min-h-11"
       >
         Unassign All
       </button>
@@ -244,6 +246,9 @@ export const DoubleSlotRow = memo(function DoubleSlotRow({
           }}
           onDragLeave={() => setIsDragOver(false)}
           onDrop={(e) => handleDoubleSlotDrop(e, { onDrop, setIsDragOver })}
+          onKeyDown={(e) => {
+            handleDoubleSlotKeyDown(e, { ...removeState, onClick });
+          }}
           title="Two ammunition bins share this slot. Double-click or right-click to unassign both."
           aria-label={getPairDoubleSlotAriaLabel(entry, secondary)}
         >
@@ -277,6 +282,9 @@ export const DoubleSlotRow = memo(function DoubleSlotRow({
               {getSlotDisplayName(secondary)}
             </span>
           </div>
+          {isSelected && (
+            <SlotUnassignButton target="Both" onUnassign={onRemove} />
+          )}
         </div>
 
         {contextMenu && (
@@ -334,6 +342,12 @@ export const DoubleSlotRow = memo(function DoubleSlotRow({
           </span>
         )}
         <SlotEquipmentLabel slot={primary} />
+        {isSelected && canUnassign && !isSlotContinuation(primary) && (
+          <SlotUnassignButton
+            target={primary.name ?? 'Slot'}
+            onUnassign={onRemove}
+          />
+        )}
         {/* Double-slot indicator dot */}
         {entry.isDoubleSlot &&
           primary.type === 'equipment' &&

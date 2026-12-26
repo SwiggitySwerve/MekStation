@@ -17,13 +17,21 @@ export type CriticalSlotSystemContext = Pick<
   UnitState,
   'engineType' | 'engineRating' | 'gyroType' | 'armActuators' | 'cockpitType'
 > &
-  Partial<Pick<UnitState, 'configuration' | 'enhancement'>>;
+  Partial<
+    Pick<
+      UnitState,
+      | 'configuration'
+      | 'enhancement'
+      | 'armorType'
+      | 'internalStructureType'
+      | 'frankenStructure'
+    >
+  >;
 
 export type CriticalEntryKind =
   | 'armor-marker'
   | 'structure-marker'
   | 'mobility'
-  | 'configuration-system'
   | 'ammunition'
   | 'heat-sink'
   | 'bomb-bay'
@@ -35,7 +43,6 @@ export type CriticalEntryKind =
 export type CriticalEntryEffect =
   | 'placement-only'
   | 'equipment-or-ability'
-  | 'configuration-system'
   | 'unknown';
 
 export interface ICriticalSlotRecognitionInput {
@@ -45,7 +52,6 @@ export interface ICriticalSlotRecognitionInput {
   readonly tonnage?: number;
   readonly unitTechBase: TechBase;
   readonly unitTechBaseMode: TechBaseMode;
-  readonly isOmni?: boolean;
   readonly systems?: CriticalSlotSystemContext;
 }
 

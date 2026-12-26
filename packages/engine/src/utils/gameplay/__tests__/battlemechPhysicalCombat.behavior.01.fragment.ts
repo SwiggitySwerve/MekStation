@@ -47,6 +47,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
     expect(
       options.map((option) => `${option.attackType}:${option.limb ?? '-'}`),
     ).toEqual([
+      'punch:bothArms',
       'punch:leftArm',
       'punch:rightArm',
       'kick:leftLeg',

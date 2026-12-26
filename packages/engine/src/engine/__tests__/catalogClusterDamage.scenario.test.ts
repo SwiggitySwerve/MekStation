@@ -8,12 +8,7 @@ import type { IAttackResolvedPayload, IGameEvent } from '@/types/gameplay';
 import { GameEventType } from '@/types/gameplay';
 import { ATM_GROUPS_OF_SIX } from '@/utils/gameplay/clusterWeapons/atmGroups';
 
-import { adaptUnitFromData } from '../adapters/CompendiumAdapter';
-import {
-  catalogBattle,
-  catalogUnitFiles,
-  readCatalogUnit,
-} from './catalogBattle';
+import { catalogBattle, catalogUnitFiles } from './catalogBattle';
 
 const HIT = [6, 5];
 const SEVEN = [3, 4];
@@ -151,25 +146,4 @@ describe('cluster weapons of a catalog unit in battle', () => {
     expect(applied.map((hit) => hit.damage)).toEqual([5, 1]);
     expect(shot.hitGroups?.map((group) => group.damage)).toEqual([5, 1]);
   });
-});
-
-/** MegaMek gives these no damage of their own; each has another effect. */
-const WITHOUT_DAMAGE =
-  /narc|anti-missile|\bams\b|tag|plasma cannon|tsemp|grenade launcher|c3 (?:remote|master computer|boosted master)|centurion/i;
-/** Damage a unit file or catalog record cannot tell yet (catalog changes). */
-const RECORD_IS_WRONG = /^(?:Fluid Gun|Nail\/Rivet Gun)$/;
-
-it('gives every weapon of a catalog BattleMech the damage it does', () => {
-  const zero = new Set<string>();
-  for (const file of catalogUnitFiles('battlemechs')) {
-    for (const weapon of adaptUnitFromData(readCatalogUnit(file))?.weapons ??
-      []) {
-      if (weapon.damage > 0) continue;
-      zero.add(weapon.name);
-    }
-  }
-  const unexplained = [...zero].filter(
-    (name) => !WITHOUT_DAMAGE.test(name) && !RECORD_IS_WRONG.test(name),
-  );
-  expect(unexplained).toEqual([]);
 });

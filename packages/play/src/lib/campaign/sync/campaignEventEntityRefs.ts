@@ -1,7 +1,5 @@
 /**
- * Durable entity-link derivation for campaign journal events
- * (design-campaign-authority-and-sync task 5.3 — absorbed adopt PR 3,
- * journal lineage only).
+ * Durable entity-link derivation for campaign journal events.
  *
  * Every appended campaign event carries the entity refs its payload
  * names, so the journal's `readEntityHistory` resolves the same durable
@@ -9,12 +7,6 @@
  * instance, its canonical or saved-design source (split by `unitSource`),
  * pilot, contract, and the co-op session (match). This module owns
  * only the journal-level links.
- *
- * Vocabulary note: mission and encounter identities have no carrying event
- * among the seven `CampaignEventType` variants today; their entity types
- * are reserved here and MUST be stamped by whichever future event type
- * first carries them (recorded in the task receipt — no events are
- * invented for them now).
  */
 
 import type { IEntityEventRef } from '@/lib/events/journal/EventJournalContract';
@@ -31,9 +23,8 @@ export const CAMPAIGN_ENTITY_TYPES = Object.freeze({
   pilot: 'pilot',
   contract: 'contract',
   match: 'match',
-  /** Reserved: no carrying campaign event type exists yet. */
   mission: 'mission',
-  /** Reserved: no carrying campaign event type exists yet. */
+  /** Reserved: no event carries one yet; the first that does must stamp it. */
   encounter: 'encounter',
 } as const);
 

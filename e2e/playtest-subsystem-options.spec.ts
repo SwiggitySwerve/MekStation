@@ -8,6 +8,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { seedSavedCampaign } from './helpers/campaignFlow';
+import { sentText } from './helpers/sentBody';
 
 /** Does `change`, then waits for a campaign save whose body passes `holds`. */
 async function saved(
@@ -21,7 +22,7 @@ async function saved(
       one.request().method() === 'PUT' &&
       one.url().includes(`/api/campaigns/${id}`) &&
       one.ok() &&
-      holds(one.request().postData() ?? ''),
+      holds(sentText(one.request()) ?? ''),
     { timeout: 30_000 },
   );
   await change();
@@ -39,7 +40,10 @@ for (const [screen, viewport] of [
       test.slow();
       await page.setViewportSize(viewport);
       const id = await seedSavedCampaign(page, 'Options');
-      await page.getByRole('group', { name: 'Command' }).click();
+      // A phone folds all pages into one button and shows both groups open.
+      if (screen === 'phone')
+        await page.getByRole('button', { name: /^Section: Dashboard/ }).click();
+      else await page.getByRole('group', { name: 'Command' }).click();
       await page.getByRole('link', { name: 'Options', exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`/${id}/options$`));
 
@@ -99,7 +103,7 @@ for (const [screen, viewport] of [
       const reset = page.getByRole('button', { name: 'Reset Prices' });
       const question = page.getByTestId('delete-confirm-dialog');
       await reset.click();
-      await expect(question).toContainText('1 changed setting goes back');
+      await expect(question).toContainText('Group Prices: 1 set → None');
       await question.getByRole('button', { name: 'Cancel' }).click();
       await expect(clanDropShips).toHaveValue('2');
       await reset.click();
@@ -120,8 +124,8 @@ for (const [screen, viewport] of [
       const byRole = page.getByRole('checkbox', { name: 'Salaries By Role' });
       await expect(page.getByLabel('Pay Salaries')).toBeVisible();
       await expect(taxRate).toBeDisabled();
-      await expect(page.getByTestId('option-taxRate')).toContainText(
-        'Turn on Salaries By Role',
+      await expect(taxRate).toHaveAccessibleDescription(
+        /Turn on Salaries By Role/,
       );
       await byRole.check();
       await expect(taxRate).toHaveValue('10');

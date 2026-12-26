@@ -6,8 +6,9 @@
  * `lastKnown` / `hidden`, or no token at all) gets no attack effect, damage
  * number, crit, pilot, heat or persistent effect, and its accessible text
  * carries only what the fog model gives the viewer (the last-known hex, not
- * the live hex or facing). Destruction stays visible: the server fog filter
- * delivers a reduced `UnitDestroyed` for out-of-sight units.
+ * the live hex or facing). A destruction the viewer was told of stays visible
+ * after the unit goes out of sight; the fog filter delivers no
+ * `UnitDestroyed` for a unit the viewer did not know at the time.
  */
 import { act, render, renderHook, screen } from '@testing-library/react';
 import React from 'react';
@@ -251,30 +252,9 @@ describe('AttackEffectsLayer under fog', () => {
     expect(queuedEffectIds()).toEqual([]);
   });
 
-  it('ignores payload hex hints when an end is not visible', () => {
-    renderLayer(
-      [
-        attack('hinted', 'own', 'enemy', {
-          from: { q: 0, r: 0 },
-          to: LIVE_HEX,
-        }),
-      ],
-      [
-        mechToken('own', { side: GameSide.Player }),
-        fogged('enemy', 'lastKnown'),
-      ],
-    );
-    expect(screen.queryByTestId('attack-effect-event-hinted')).toBeNull();
-  });
-
   it('draws nothing for an attack whose unit has no token', () => {
     renderLayer(
-      [
-        attack('untracked', 'ghost', 'own', {
-          from: { q: 0, r: 0 },
-          to: LIVE_HEX,
-        }),
-      ],
+      [attack('untracked', 'ghost', 'own')],
       [mechToken('own', { side: GameSide.Player })],
     );
     expect(screen.queryByTestId('attack-effect-event-untracked')).toBeNull();
@@ -297,6 +277,68 @@ describe('AttackEffectsLayer under fog', () => {
     expect(
       screen.getByTestId('attack-effect-event-in-view'),
     ).toBeInTheDocument();
+  });
+
+  describe('when the shot takes out the only unit that saw the attacker', () => {
+    const own = mechToken('own', {
+      side: GameSide.Player,
+      position: { q: 0, r: 0 },
+      fogStatus: 'visible',
+    });
+    const seen = mechToken('enemy', {
+      position: GHOST_HEX,
+      fogStatus: 'visible',
+    });
+    const wreck = { ...own, isDestroyed: true };
+    const layer = (
+      events: readonly IGameEvent[],
+      tokens: readonly IUnitToken[],
+    ) => (
+      <svg>
+        <AttackEffectsLayer mapId="fog-map" events={events} tokens={tokens} />
+      </svg>
+    );
+    const last = attack('last', 'enemy', 'own', { weaponName: 'PPC' });
+    const beam = () => screen.getByTestId('attack-effect-event-last').outerHTML;
+
+    /** The shot as it is drawn while the attacker is still in view. */
+    function beamInFullView(): string {
+      const view = render(layer([last], [wreck, seen]));
+      const drawn = beam();
+      view.unmount();
+      useAnimationQueue.getState().reset();
+      return drawn;
+    }
+
+    it('still draws it, from where the attacker was last seen', () => {
+      const inView = beamInFullView();
+      const view = render(layer([], [own, seen]));
+      // Its live hex is another one by now, and stays out of the picture.
+      view.rerender(layer([last], [wreck, fogged('enemy', 'lastKnown')]));
+      expect(beam()).toBe(inView);
+    });
+
+    it('draws it to its end when the loss is told just after it', () => {
+      const inView = beamInFullView();
+      const view = render(layer([last], [own, seen]));
+      view.rerender(layer([last], [wreck, fogged('enemy', 'lastKnown')]));
+      expect(beam()).toBe(inView);
+    });
+
+    it('draws nothing from an attacker the map does not mark', () => {
+      const view = render(layer([], [own, seen]));
+      view.rerender(layer([last], [wreck, fogged('enemy', 'hidden')]));
+      expect(screen.queryByTestId('attack-effect-event-last')).toBeNull();
+      expect(queuedEffectIds()).toEqual([]);
+    });
+
+    it('draws nothing from an attacker that was out of sight before it', () => {
+      const ghost = fogged('enemy', 'lastKnown');
+      const view = render(layer([], [own, ghost]));
+      view.rerender(layer([last], [wreck, ghost]));
+      expect(screen.queryByTestId('attack-effect-event-last')).toBeNull();
+      expect(queuedEffectIds()).toEqual([]);
+    });
   });
 
   it('draws nothing for a redacted attack (hidden attacker removed)', () => {
@@ -417,7 +459,7 @@ describe('unit token effects under fog', () => {
     expect(container.querySelector('[data-testid="startup-pulse"]')).toBeNull();
   });
 
-  it('still marks a last-known contact destroyed (reduced UnitDestroyed is delivered)', () => {
+  it('marks a last-known contact destroyed if the viewer was told', () => {
     const { container } = renderToken(fogged('enemy', 'lastKnown'), [
       gameEvent('kill', GameEventType.UnitDestroyed, {
         unitId: 'enemy',
@@ -604,7 +646,6 @@ describe('isometric token label under fog', () => {
     const label = formatIsometricSceneTokenLabel({
       token,
       displayPosition: GHOST_HEX,
-      occlusionInfo: undefined,
       foregroundBoost: false,
       combatProjectionValidTarget: undefined,
     });
@@ -752,4 +793,31 @@ describe('last-known facing on the SVG board', () => {
     renderToken(fogged('enemy', 'hidden'), []);
     expect(screen.queryByTestId('last-observed-wedge-enemy')).toBeNull();
   });
+});
+
+it('marks a crew out only once nobody of it stayed awake', () => {
+  const roll = (
+    turn: number,
+    crewRole: string,
+    awake: boolean,
+  ): IGameEvent => ({
+    ...gameEvent(
+      `roll-${turn}-${crewRole}`,
+      GameEventType.ConsciousnessRolled,
+      {
+        unitId: 'enemy',
+        targetNumber: 3,
+        roll: awake ? 8 : 2,
+        awake,
+        crewRole,
+      },
+    ),
+    turn,
+  });
+  const out = (...events: IGameEvent[]) =>
+    projectEvents('enemy', events, { visibleToViewer: true }).unconscious;
+  const first = [roll(1, 'Pilot', true), roll(1, 'Gunner', false)];
+  expect(out(...first)).toBe(false);
+  expect(out(...first, roll(2, 'Pilot', false))).toBe(true);
+  expect(out(roll(1, 'Pilot', false), roll(1, 'Gunner', false))).toBe(true);
 });

@@ -49,9 +49,9 @@ export async function fillStructurePips(
   });
 
   // Check if this mech type uses pre-made pip files
-  const usePremadePips = PREMADE_PIP_TYPES.includes(mechType || 'biped');
+  const pipType = mechType || 'biped';
 
-  if (usePremadePips) {
+  if (PREMADE_PIP_TYPES.includes(pipType)) {
     // Biped: Load pre-made structure pip SVG files
     let structurePipsGroup: Element | null = svgDoc.getElementById(
       ELEMENT_IDS.CANON_STRUCTURE_PIPS,
@@ -82,7 +82,7 @@ export async function fillStructurePips(
     );
   } else {
     // Non-biped (quad, tripod, etc.): Generate pips dynamically using template rects
-    generateDynamicStructurePips(svgDoc, structure, mechType || 'quad');
+    generateDynamicStructurePips(svgDoc, structure, pipType);
   }
 }
 
@@ -122,7 +122,6 @@ async function fillBipedStructure(
       } else {
         generateStructurePipsForLocationFallback(
           doc,
-          parent,
           location,
           isSuperHeavy(tonnage),
           mode,
@@ -135,7 +134,6 @@ async function fillBipedStructure(
 /** Retain the public helper, using the same region layout as all other diagrams. */
 export function generateStructurePipsForLocationFallback(
   svgDoc: Document,
-  _parentGroup: Element,
   location: ILocationStructure,
   superheavy = false,
   mode: BipedPipMode = 'published',

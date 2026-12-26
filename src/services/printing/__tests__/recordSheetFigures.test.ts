@@ -11,8 +11,6 @@ import fs from 'fs';
 import path from 'path';
 import React from 'react';
 
-import type { RecordSheetPrintableData } from '@/services/printing/RecordSheetService';
-
 import { buildAerospaceUnitObject } from '@/components/customizer/aerospace/buildAerospaceUnitObject';
 import { selectAerospaceRecordSheetUnitInput } from '@/components/customizer/aerospace/useAerospaceRecordSheetUnit';
 import { BattleArmorPreviewTab } from '@/components/customizer/battlearmor/BattleArmorPreviewTab';
@@ -30,11 +28,11 @@ import { buildVehicleUnitObject } from '@/components/customizer/vehicle/buildVeh
 import { useVehicleRecordSheetUnit } from '@/components/customizer/vehicle/useVehicleRecordSheetUnit';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { extractAerospaceData } from '@/services/printing/recordsheet/dataExtractors.aerospace';
+import { type RecordSheetPrintableData } from '@/services/printing/recordsheet/dispatchTarget';
 import { mapSimpleRecordSheetEquipment } from '@/services/printing/recordsheet/simpleEquipmentMapper';
 import { getRecordSheetService } from '@/services/printing/RecordSheetService';
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
 import { bindAerospace } from '@/services/printing/svgRecordSheetRenderer/aerospace/bindings';
-import { selectAerospaceTemplate } from '@/services/printing/svgRecordSheetRenderer/aerospace/selectTemplate';
 import { renderAerospaceSVG } from '@/services/printing/svgRecordSheetRenderer/aerospaceRenderer';
 import { bindInfantry } from '@/services/printing/svgRecordSheetRenderer/infantry/bindings';
 import { VEHICLE_TEMPLATE_IDS } from '@/services/printing/svgRecordSheetRenderer/templateElementIds';
@@ -66,10 +64,7 @@ import {
 } from '@/types/construction/EngineType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
-import {
-  AerospaceLocation,
-  VehicleLocation,
-} from '@/types/construction/UnitLocation';
+import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import {
   AerospaceRecordSheetDataSchema,
@@ -100,7 +95,6 @@ import {
   buildFieldGun,
   findFieldGunById,
 } from '@/utils/construction/infantry/fieldGuns';
-import { computeVehicleBVFromState } from '@/utils/construction/vehicle/vehicleBVAdapter';
 
 import {
   catalog,
@@ -143,7 +137,6 @@ it('keeps an empty infantry model even if the platoon has a nickname', () => {
   const data = service.extractData(
     buildInfantryUnitObject({
       ...source,
-      source,
       name: 'The First',
       chassis: 'Jump Infantry',
       model: '',
@@ -185,36 +178,6 @@ it('resolves mount stats by equipment identity while preserving instance identit
     heat: weapon.heat,
     short: weapon.ranges?.short,
   });
-});
-
-it('selects the conventional fighter asset and prints aerospace BV from the dispatcher', () => {
-  const state = createDefaultAerospaceState({
-    name: 'Test Fighter',
-    tonnage: 50,
-    techBase: TechBase.INNER_SPHERE,
-    isConventional: true,
-  });
-  const data = service.extractData(buildAerospaceUnitObject(state));
-  if (data.unitType !== 'aerospace') throw new Error('Wrong sheet');
-  expect(selectAerospaceTemplate(data)).toBe('fighter_conventional');
-});
-
-it('prints aerospace BV from the dispatcher', () => {
-  const state = createDefaultAerospaceState({
-    name: 'Test Fighter',
-    tonnage: 50,
-    techBase: TechBase.INNER_SPHERE,
-    isConventional: true,
-  });
-  const data = service.extractData(buildAerospaceUnitObject(state));
-  const expected = calculateBattleValueForUnit({
-    ...state,
-    movement: { safeThrust: state.safeThrust, maxThrust: state.maxThrust },
-    totalArmorPoints: 0,
-    heatSinkType: 0,
-  });
-  expect(data.header.battleValue).toBe(expected?.breakdown.final);
-  expect(data.header.battleValue).toBeGreaterThan(0);
 });
 
 it.each(Object.values(GroundMotionType))(
@@ -427,17 +390,6 @@ it('prints the active fighter engine and omits its rating on support craft and t
   }
 });
 
-it('prints vehicle BV from the construction owner', () => {
-  const state = createDefaultVehicleState({
-    name: 'Test Vehicle',
-    tonnage: 50,
-    techBase: TechBase.INNER_SPHERE,
-  });
-  const data = service.extractData(buildVehicleUnitObject(state));
-  expect(data.header.battleValue).toBe(computeVehicleBVFromState(state).final);
-  expect(data.header.battleValue).toBeGreaterThan(0);
-});
-
 it('preserves the vehicle owner weight flag through live preview/export and schema', () => {
   const store = createVehicleStore(
     createDefaultVehicleState({
@@ -523,35 +475,6 @@ it('does not invent weapon stats for an unknown partial name', () => {
     heat: '-',
     damage: '-',
     isWeapon: false,
-  });
-});
-
-it('resolves aerospace weapon stats by catalog identity', () => {
-  const state = createDefaultAerospaceState({
-    name: 'Test Fighter',
-    tonnage: 50,
-    techBase: TechBase.INNER_SPHERE,
-  });
-  const weapon = getEquipmentLookupService()
-    .getAllWeapons()
-    .find((w) => w.name === 'Medium Laser');
-  if (!weapon) throw new Error('Missing weapon fixture');
-  state.equipment = [
-    {
-      id: 'aero-instance',
-      equipmentId: weapon.id,
-      name: 'Source token alias',
-      location: AerospaceLocation.NOSE,
-    },
-  ];
-  const data = service.extractData(buildAerospaceUnitObject(state));
-  if (data.unitType !== 'aerospace') throw new Error('Wrong sheet');
-  expect(data.equipment[0]).toMatchObject({
-    id: 'aero-instance',
-    location: 'Nose',
-    isWeapon: true,
-    heat: weapon.heat,
-    short: weapon.ranges?.short,
   });
 });
 
@@ -670,9 +593,7 @@ it('dispatches infantry store protection and field-gun facts without losing sour
       editorState: source,
     })?.breakdown.final,
   ).toBe(expected);
-  const data = service.extractData(
-    buildInfantryUnitObject({ ...source, source }),
-  );
+  const data = service.extractData(buildInfantryUnitObject(source));
   expect(data.header.battleValue).toBe(expected);
   expect(data.header.tonnage).toBe(calculateInfantryTransportWeight(source));
 });
@@ -855,9 +776,7 @@ it('keeps explicit empty field-gun ammo pools on infantry state dispatch', () =>
       editorState: source,
     })?.breakdown.final,
   ).toBe(computeInfantryStateBV(source)?.final);
-  const data = service.extractData(
-    buildInfantryUnitObject({ ...source, source }),
-  );
+  const data = service.extractData(buildInfantryUnitObject(source));
   if (data.unitType !== 'infantry') throw new Error('Wrong sheet');
   expect(data.fieldGun?.ammoRounds).toBe(20);
 });

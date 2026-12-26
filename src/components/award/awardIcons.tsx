@@ -7,7 +7,11 @@
 
 import React from 'react';
 
-import { AwardRarity } from '@/types/award/AwardInterfaces';
+import {
+  AwardCategory,
+  AwardRarity,
+  type IAward,
+} from '@/types/award/AwardInterfaces';
 
 import type { IconProps } from './awardIcons.types';
 
@@ -23,12 +27,7 @@ import {
   SkullIcon,
   ZapIcon,
   HeartIcon,
-  SparklesIcon,
-  FlagIcon,
-  ClockIcon,
-  UsersIcon,
   GemIcon,
-  AwardIcon,
 } from './awardIconComponents';
 
 // =============================================================================
@@ -60,37 +59,27 @@ const AWARD_ICON_MAP: Record<string, IconComponent> = {
   'award-iron-will': ShieldIcon,
   'award-unkillable': HeartIcon,
   'award-phoenix': FlameIcon,
-  'award-lucky': SparklesIcon,
-  'award-close-call': HeartIcon,
+  'award-lucky-star': StarIcon,
 
   // Campaign Awards
   'award-campaign-victor': TrophyIcon,
   'award-campaign-veteran': MedalIcon,
-  'award-liberator': FlagIcon,
-  'award-conqueror': FlagIcon,
-  'award-crusader': FlagIcon,
 
   // Service Awards
-  'award-enlisted': ClockIcon,
-  'award-career-soldier': MedalIcon,
-  'award-lifer': MedalIcon,
   'award-centurion': TrophyIcon,
-  'award-100-games': MedalIcon,
-  'award-500-games': TrophyIcon,
-  'award-1000-games': CrownIcon,
 
   // Special Awards
   'award-against-all-odds': GemIcon,
-  'award-mech-slayer': SkullIcon,
-  'award-lance-killer': UsersIcon,
-  'award-company-killer': UsersIcon,
-  'award-perfect-mission': StarIcon,
-  'award-flawless': SparklesIcon,
-  'award-clutch': ZapIcon,
   'award-last-standing': ShieldIcon,
+};
 
-  // Default
-  default: AwardIcon,
+/** Shown by an award without an entry of its own above. */
+const CATEGORY_ICONS: Record<AwardCategory, IconComponent> = {
+  [AwardCategory.Combat]: SwordsIcon,
+  [AwardCategory.Survival]: ShieldIcon,
+  [AwardCategory.Campaign]: TrophyIcon,
+  [AwardCategory.Service]: MedalIcon,
+  [AwardCategory.Special]: GemIcon,
 };
 
 // =============================================================================
@@ -98,13 +87,12 @@ const AWARD_ICON_MAP: Record<string, IconComponent> = {
 // =============================================================================
 
 /**
- * Get the icon component for an award.
- *
- * @param iconId The award's icon identifier
- * @returns The corresponding icon component
+ * The icon of an award: its own, or else the one of its category.
  */
-export function getAwardIcon(iconId: string): IconComponent {
-  return AWARD_ICON_MAP[iconId] || AWARD_ICON_MAP['default'];
+export function getAwardIcon(
+  award: Pick<IAward, 'icon' | 'category'>,
+): IconComponent {
+  return AWARD_ICON_MAP[award.icon] ?? CATEGORY_ICONS[award.category];
 }
 
 /**

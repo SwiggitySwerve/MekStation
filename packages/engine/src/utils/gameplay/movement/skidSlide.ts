@@ -3,22 +3,33 @@
  * 48fcb2f64 TWGameManager.processSkid, :4730-5520). It plans: it draws only
  * the dice of the units in the way, and applies no damage.
  */
-import type { Facing, IHex, IHexCoordinate, IHexGrid } from '@/types/gameplay';
+import type {
+  Facing,
+  IHex,
+  IHexCoordinate,
+  IHexGrid,
+  MovementTravelMode,
+} from '@/types/gameplay';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { coordToKey, hexNeighbor } from '@/utils/gameplay/hexMath';
+import { isFoliage } from '@/utils/gameplay/foliage';
+import { coordToKey, hexEquals, hexNeighbor } from '@/utils/gameplay/hexMath';
 
-import type { UnitMovementType } from './types';
+import type { pilotMovementFacts } from './costContext';
 
+import { standingBuildingOf } from '../buildingShelter';
+import { computeBuildingDamageTerrainChange } from '../damageableCover';
 import { type D6Roller, roll2d6 } from '../diceTypes';
 import { getMovementStepCostBreakdown } from './calculations';
 import { footing } from './fallDrop';
 import {
   hasTerrainFeature,
+  hasOverloadedBuildingFeature,
   terrainFeaturesFromTag,
   terrainLevelFromFeatures,
 } from './terrainFeatureQueries';
 import { isPavementSurfaceFeature } from './terrainRules';
+import { vehicleBarringFeature } from './vehicleTerrain';
 
 /** A unit that may be in the way. */
 export interface ISlideObstacle {
@@ -33,12 +44,20 @@ export interface ISlideObstacle {
 
 export interface ISlideInput {
   readonly grid: IHexGrid;
-  readonly mode: UnitMovementType;
-  /** A 'Mech takes skid damage for every hex it slides. */
+  readonly mode: MovementTravelMode;
+  /** A 'Mech on its feet. */
   readonly isMek: boolean;
+  /** Skid damage for every hex it slides; a 'Mech takes it when left out. */
+  readonly isHurt?: boolean;
   readonly tonnage: number;
+  /** What a building it runs into takes: the damage of its charge. */
+  readonly wallDamage: number;
+  /** What the vehicle and its driver change about prohibited terrain. */
+  readonly driver?: ReturnType<typeof pilotMovementFacts>;
   /** Flotation hull or fully amphibious: water does not wreck it. */
   readonly amphibious?: boolean;
+  /** Fully amphibious: MegaMek never counts its weight on a roof. */
+  readonly fullyAmphibious?: boolean;
   /** Height above the start hex of a flying VTOL or WiGE; 0 on the ground. */
   readonly altitude: number;
   readonly start: IHexCoordinate;
@@ -55,7 +74,7 @@ export interface ISlideInput {
 }
 
 export type SlideConsequence =
-  /** The next hex is off the map; the unit stops at the edge. */
+  /** The next hex is off the map; the unit leaves the battle. */
   | { readonly type: 'board_edge'; readonly hex: IHexCoordinate }
   /** Ran into a rise: damage in groups on the side facing it, and a stop. */
   | {
@@ -84,8 +103,25 @@ export type SlideConsequence =
       readonly roll: number;
       readonly hit: boolean;
     }
-  /** A building it cannot clear: stopped in front, no damage worked out. */
+  /** A fuel tank, or a building the board gives no CF: stopped in front. */
   | { readonly type: 'building'; readonly hex: IHexCoordinate }
+  /** Slid over infantry in a building: one blow. */
+  | {
+      readonly type: 'run_over';
+      readonly unitId: string;
+      readonly damage: number;
+    }
+  /** Went into the wall of a building; a flyer stays in front of it. */
+  | {
+      readonly type: 'wall';
+      readonly hex: IHexCoordinate;
+      readonly damage: number;
+      /** It hit a unit in there, so only the infantry inside feels the wall. */
+      readonly spent: boolean;
+      readonly flying: boolean;
+    }
+  /** Its weight breaks the roof it is on, and it goes down with it. */
+  | { readonly type: 'roof'; readonly hex: IHexCoordinate }
   /** A flyer ran into terrain or woods: it crashes where it is. */
   | { readonly type: 'air_crash'; readonly hex: IHexCoordinate }
   /** A flyer met a unit at its height: stopped in front, no damage. */
@@ -127,11 +163,7 @@ export function groupsOfFive(damage: number): readonly number[] {
 
 const featuresOf = (hex: IHex) => terrainFeaturesFromTag(hex.terrain);
 const isWooded = (hex: IHex) =>
-  featuresOf(hex).some(
-    ({ type, level }) =>
-      level > 0 &&
-      (type === TerrainType.LightWoods || type === TerrainType.HeavyWoods),
-  );
+  featuresOf(hex).some((feature) => feature.level > 0 && isFoliage(feature));
 const isPaved = (hex: IHex) =>
   featuresOf(hex).some(
     (feature) => feature.level > 0 && isPavementSurfaceFeature(feature),
@@ -153,11 +185,13 @@ export function planSlide(input: ISlideInput): ISlidePlan {
   const flying = input.altitude > 0;
   const height = startHex.elevation + input.altitude;
   const skims = mode === 'hover' || mode === 'wige';
-  const levelOf = (hex: IHex): number =>
+  const groundOf = (hex: IHex): number =>
     skims || flying || input.amphibious === true
       ? hex.elevation
       : footing(grid, hex.coord, hex.elevation);
   let current = startHex;
+  /** The level it slides at: the ground's, or the roof's it is on. */
+  let level = groundOf(startHex);
   let remaining = input.distance;
   let slid = 0;
 
@@ -165,27 +199,34 @@ export function planSlide(input: ISlideInput): ISlidePlan {
     const coord = hexNeighbor(current.coord, direction);
     const next = grid.hexes.get(coordToKey(coord));
     if (!next) {
+      // push_off_board is on by default (GameOptions.java:85): the unit is
+      // gone, so nothing after this happens (TWGameManager.java:4749-4783).
       consequences.push({ type: 'board_edge', hex: coord });
-      break;
+      return { entered, end: current.coord, consequences };
     }
-    const cost = getMovementStepCostBreakdown(grid, coord, mode);
+    const cost = getMovementStepCostBreakdown(
+      grid,
+      coord,
+      mode,
+      undefined,
+      isMek ? {} : input.driver,
+    );
     remaining -= 1 + (Number.isFinite(cost.terrainCost) ? cost.terrainCost : 0);
 
     if (flying) {
       const blocker = airBlocker(input, next, height);
       if (blocker) {
-        consequences.push(blocker);
+        consequences.push(...blocker);
         break;
       }
-    } else {
-      const from = levelOf(current);
-      const to = levelOf(next);
-      // A building's roof catches a unit that comes from at least as high.
-      if (buildingLevel(next) > 0 && from < to + buildingLevel(next)) {
-        consequences.push({ type: 'building', hex: coord });
-        break;
-      }
-      if (from < to && buildingLevel(next) === 0) {
+    }
+    // The hex as the slide leaves it: a wall that gives way is rubble.
+    let ground = next;
+    let through = false;
+    if (!flying) {
+      const from = level;
+      const to = groundOf(next);
+      if (from < to) {
         consequences.push({
           type: 'higher_ground',
           hex: coord,
@@ -193,15 +234,39 @@ export function planSlide(input: ISlideInput): ISlidePlan {
         });
         break;
       }
-      if (from - to > 1) {
+      // A roof catches a unit that comes from at least as high.
+      const roof = to + buildingLevel(next);
+      through = from < roof;
+      if (through && !standingBuildingOf(next.terrain)) {
+        consequences.push({ type: 'building', hex: coord });
+        break;
+      }
+      if (!through && from - roof > 1) {
         entered.push(coord);
-        consequences.push({ type: 'fall', hex: coord, levels: from - to });
+        consequences.push({ type: 'fall', hex: coord, levels: from - roof });
+        // MegaMek compares heights above each one's own ground, so a fall from
+        // open ground never loads the roof (TWGameManager.java:24852).
+        if (from - groundOf(current) >= roof - to && overloads(input, next)) {
+          consequences.push({ type: 'roof', hex: coord });
+        }
         current = next;
         break;
       }
+      level = through ? to : roof;
     }
 
-    if (!flying && meetUnits(input, coord, consequences)) {
+    const charged = !flying && meetUnits(input, coord, consequences, through);
+    if (through) {
+      consequences.push({
+        type: 'wall',
+        hex: coord,
+        damage: input.wallDamage,
+        spent: charged,
+        flying: false,
+      });
+      ground = afterWall(input, next);
+    }
+    if (charged || (through && standingBuildingOf(ground.terrain))) {
       entered.push(coord);
       current = next;
       break;
@@ -212,12 +277,22 @@ export function planSlide(input: ISlideInput): ISlidePlan {
     entered.push(coord);
     slid++;
     if (flying) continue;
+    // Its own weight on the roof (TWGameManager.java:5345-5350).
+    if (!through && overloads(input, next)) {
+      consequences.push({ type: 'roof', hex: coord });
+      break;
+    }
 
-    const alongRoad = isPaved(previous) && isPaved(next);
+    const alongRoad = isPaved(previous) && isPaved(ground);
     const wet =
       !skims && footing(grid, next.coord, next.elevation) < next.elevation;
     const sinks = wet && input.amphibious !== true;
-    if (!isMek && !alongRoad && (sinks || barsVehicle(next, mode))) {
+    if (
+      !isMek &&
+      !alongRoad &&
+      (sinks ||
+        vehicleBarringFeature(featuresOf(ground), mode, input.driver ?? {}))
+    ) {
       consequences.push({
         type: 'prohibited_terrain',
         hex: coord,
@@ -230,7 +305,7 @@ export function planSlide(input: ISlideInput): ISlidePlan {
     if (wet) break;
     if (
       !skims &&
-      hasTerrainFeature(featuresOf(next), TerrainType.Swamp) &&
+      hasTerrainFeature(featuresOf(ground), TerrainType.Swamp) &&
       !alongRoad
     ) {
       consequences.push({ type: 'bogged_down', hex: coord });
@@ -245,7 +320,7 @@ export function planSlide(input: ISlideInput): ISlidePlan {
     }
   }
   // Half the falling damage for every hex slid (processSkid :5466-5495).
-  if (isMek && slid > 0) {
+  if ((input.isHurt ?? isMek) && slid > 0) {
     consequences.push({
       type: 'skid_damage',
       groups: groupsOfFive(
@@ -256,71 +331,77 @@ export function planSlide(input: ISlideInput): ISlidePlan {
   return { entered, end, consequences };
 }
 
-/**
- * The ground a tracked, wheeled or hover vehicle cannot be on, water apart
- * (Tank.isLocationProhibited, Tank.java:838-933; a road opens all but rough
- * under tracks).
- */
-function barsVehicle(hex: IHex, mode: UnitMovementType): boolean {
-  const features = featuresOf(hex);
-  const level = (type: TerrainType) =>
-    terrainLevelFromFeatures(features, type) ?? 0;
-  const woods = Math.max(
-    level(TerrainType.HeavyWoods) > 0 ? 2 : 0,
-    level(TerrainType.LightWoods) > 0 ? 1 : 0,
+/** Whether the roof in this hex is too weak for the unit. */
+function overloads(input: ISlideInput, hex: IHex): boolean {
+  return (
+    input.fullyAmphibious !== true &&
+    hasOverloadedBuildingFeature(featuresOf(hex), input.tonnage)
   );
-  const rough = level(TerrainType.Rough);
-  const rubble = level(TerrainType.Rubble);
-  const road = level(TerrainType.Road) > 0;
-  if (mode === 'tracked') {
-    return rough > 1 || (!road && (woods > 1 || rubble > 5));
-  }
-  if (road) return false;
-  if (mode === 'wheeled') {
-    return woods > 0 || rough > 0 || rubble > 0 || level(TerrainType.Snow) > 1;
-  }
-  return mode === 'hover' && (woods > 0 || rough > 1 || rubble > 5);
 }
 
-function isAt(other: ISlideObstacle, hex: IHexCoordinate): boolean {
-  return other.position.q === hex.q && other.position.r === hex.r;
+/** A building hex once the slide has struck its wall. */
+function afterWall({ grid, wallDamage }: ISlideInput, hex: IHex): IHex {
+  const change = computeBuildingDamageTerrainChange({
+    grid,
+    coord: hex.coord,
+    damage: wallDamage,
+    attackerId: '',
+  });
+  return change ? { ...hex, terrain: change.terrain } : hex;
 }
 
-/** What stops a flying vehicle before the next hex (processSkid :4825-4900). */
+/**
+ * What stops a flying vehicle before the next hex (processSkid :4825-4900). It
+ * strikes a building and then crashes in front of it
+ * (AirborneVehicleCrashHandler.java:192-243).
+ */
 function airBlocker(
   input: ISlideInput,
   next: IHex,
   height: number,
-): SlideConsequence | undefined {
+): readonly SlideConsequence[] | undefined {
   const hex = next.coord;
   const above = height - next.elevation;
   // A WiGE rides up over ground level with it; woods stand two levels high.
   if (above < 0 || (isWooded(next) && (input.mode === 'wige' || above <= 2))) {
-    return { type: 'air_crash', hex };
+    return [{ type: 'air_crash', hex }];
   }
   if (buildingLevel(next) > 0 && buildingLevel(next) >= above) {
-    return { type: 'building', hex };
+    return standingBuildingOf(next.terrain)
+      ? [
+          {
+            type: 'wall',
+            hex,
+            damage: input.wallDamage,
+            spent: false,
+            flying: true,
+          },
+          { type: 'air_crash', hex },
+        ]
+      : [{ type: 'building', hex }];
   }
   const unit = input.obstacles.find(
     (other) =>
-      isAt(other, hex) &&
+      hexEquals(other.position, hex) &&
       (other.kind === 'mek' ? 2 : 1) + (other.altitude ?? 0) >= above,
   );
-  return unit ? { type: 'air_blocked', hex, unitId: unit.unitId } : undefined;
+  return unit ? [{ type: 'air_blocked', hex, unitId: unit.unitId }] : undefined;
 }
 
 /**
  * The units in the next hex of a ground slide, in order: each may get out of
- * the way, else a 'Mech or vehicle is charged. True when a charge hits.
+ * the way, else a 'Mech or vehicle is charged, and infantry in a building the
+ * slide goes into is run over. True when a charge hits.
  */
 function meetUnits(
   input: ISlideInput,
   hex: IHexCoordinate,
   consequences: SlideConsequence[],
+  intoBuilding: boolean,
 ): boolean {
   let stopped = false;
   for (const other of input.obstacles) {
-    if (!isAt(other, hex) || (other.altitude ?? 0) > 1) continue;
+    if (!hexEquals(other.position, hex) || (other.altitude ?? 0) > 1) continue;
     const { unitId } = other;
     if (other.canAvoid) {
       if (other.kind === 'infantry' || other.kind === 'protomek') {
@@ -335,6 +416,11 @@ function meetUnits(
           continue;
         }
       }
+    }
+    if (other.kind === 'infantry' && intoBuilding) {
+      // TWGameManager.java:5198-5222.
+      const damage = Math.round(input.tonnage / 5);
+      consequences.push({ type: 'run_over', unitId, damage });
     }
     if (other.kind !== 'mek' && other.kind !== 'vehicle') continue;
     const targetNumber = input.chargeTarget(unitId);

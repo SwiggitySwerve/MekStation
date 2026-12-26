@@ -66,13 +66,16 @@ export function createForceOperation(
 
     return { success: true, id };
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error';
-    return {
-      success: false,
-      error: message,
-      errorCode: ForceErrorCode.DatabaseError,
-    };
+    return databaseFailure(error);
   }
+}
+
+function databaseFailure(error: unknown): IForceOperationResult {
+  return {
+    success: false,
+    error: error instanceof Error ? error.message : 'Unknown error',
+    errorCode: ForceErrorCode.DatabaseError,
+  };
 }
 
 export function updateForceOperation(
@@ -133,13 +136,22 @@ export function updateForceOperation(
 
     return { success: true, id };
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error';
-    return {
-      success: false,
-      error: message,
-      errorCode: ForceErrorCode.DatabaseError,
-    };
+    return databaseFailure(error);
   }
+}
+
+/** The result of a write to one assignment, a failure when no row has its id. */
+export function assignmentWriteResult(
+  assignmentId: string,
+  changes: number,
+): IForceOperationResult {
+  return changes > 0
+    ? { success: true, id: assignmentId }
+    : {
+        success: false,
+        error: 'Assignment not found',
+        errorCode: ForceErrorCode.NotFound,
+      };
 }
 
 export function updateAssignmentOperation(
@@ -198,18 +210,15 @@ export function updateAssignmentOperation(
 
     params.push(assignmentId);
 
-    db.prepare(
-      `UPDATE force_assignments SET ${updates.join(', ')} WHERE id = ?`,
-    ).run(...params);
+    const { changes } = db
+      .prepare(
+        `UPDATE force_assignments SET ${updates.join(', ')} WHERE id = ?`,
+      )
+      .run(...params);
 
-    return { success: true, id: assignmentId };
+    return assignmentWriteResult(assignmentId, changes);
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error';
-    return {
-      success: false,
-      error: message,
-      errorCode: ForceErrorCode.DatabaseError,
-    };
+    return databaseFailure(error);
   }
 }
 
@@ -257,11 +266,6 @@ export function swapAssignmentsOperation(
 
     return { success: true };
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error';
-    return {
-      success: false,
-      error: message,
-      errorCode: ForceErrorCode.DatabaseError,
-    };
+    return databaseFailure(error);
   }
 }

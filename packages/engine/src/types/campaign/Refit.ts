@@ -9,7 +9,7 @@
  * Refit deliberately reuses — never reimplements — the existing
  * construction validation. A `proposed` order only advances to
  * `in-progress` once its `targetConfiguration` passes
- * `validateConstruction` (see `add-campaign-refit-and-prestige` design D4).
+ * `validateConstruction`.
  *
  * @module types/campaign/Refit
  */
@@ -20,9 +20,7 @@ import type { ICriticalSlotEntry } from '@/utils/gameplay/criticalHitResolution/
 import type { IPartsInventoryItem } from './PartsInventory';
 import type { IUnitMaxState } from './UnitCombatState';
 
-// =============================================================================
 // Refit Class
-// =============================================================================
 
 /**
  * How big a refit is, as MekHQ grades it: `Omni` for pods only, then A to F.
@@ -56,9 +54,7 @@ export type RefitStatus =
   | 'completed'
   | 'cancelled';
 
-// =============================================================================
 // Target Design
-// =============================================================================
 
 /** The library design a refit order was saved with, at an exact version. */
 export interface ISavedRefitDesign {
@@ -89,16 +85,31 @@ export interface IRefitTargetDesign extends ISavedRefitDesign {
   readonly parts?: readonly RefitDesignPart[];
 }
 
-// =============================================================================
 // Refit Order
-// =============================================================================
+
+/** Something a refit puts into stores when it is done. */
+export interface IRefitSpare {
+  /** Its name and id say what it fits (`spareSystem.ts`). */
+  readonly partId: string;
+  readonly partName: string;
+  readonly quantity: number;
+  /** What it was on the unit: a part damaged by then is not kept. */
+  readonly system?: 'gyro' | 'cockpit' | 'frame' | 'engine' | 'item';
+  readonly location?: string;
+  /** The slots an item filled there, which say which damage was its own. */
+  readonly slots?: readonly number[];
+  /** Tons of the unit, for a part whose name does not say what it fits. */
+  readonly unitTonnage?: number;
+  /** Points of a whole frame. */
+  readonly structure?: number;
+}
 
 /**
  * A refit order for an owned campaign unit.
  *
  * The `targetConfiguration` is the full target unit build — produced by
  * the existing construction tooling, not by refit. `estimatedCost` and
- * `estimatedHours` are fixed when the order is committed (see design D3);
+ * `estimatedHours` are fixed when the order is committed;
  * `hoursCompleted` advances each day until it reaches `estimatedHours`.
  */
 export interface IRefitOrder {
@@ -136,8 +147,23 @@ export interface IRefitOrder {
    * order is cancelled before work starts. Absent when it took nothing.
    */
   readonly storedParts?: readonly IPartsInventoryItem[];
+  /** What goes into stores when the work is done. Absent in older orders. */
+  readonly toStores?: readonly IRefitSpare[];
   /** The finished work costs the unit a quality level. Absent in older orders. */
   readonly costsQuality?: true;
+
+  /**
+   * What the technician's roll at the end adds for the class (`refitCheck.ts`).
+   * An order without it finishes without a roll, as older orders do.
+   */
+  readonly difficulty?: number;
+  /**
+   * The person who works on it (`refitTechnicians.ts`); null when nobody was
+   * free. Absent in older orders, which the best technician on duty finishes.
+   */
+  readonly technicianId?: string | null;
+  /** The roll failed: the hours started over and the next end needs no roll. */
+  readonly failedCheck?: true;
 
   /** Estimated tech-hours, fixed at commit time. */
   readonly estimatedHours: number;
@@ -156,8 +182,7 @@ export interface IRefitOrder {
 
   /**
    * Construction-validation errors surfaced when a `proposed → in-progress`
-   * advance was blocked by an invalid target (design D4). Absent on a
-   * valid order.
+   * advance was blocked by an invalid target. Absent on a valid order.
    */
   readonly validationErrors?: readonly string[];
 }

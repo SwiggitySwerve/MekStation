@@ -26,7 +26,8 @@ import {
   sectionSubtree,
   SectionId as S,
 } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
-import { recoveredMountInstanceId } from '@/services/units/unitLoaderService/mountInstanceId';
+import { describeMountStyle } from '@/components/gameplay/miniatureWorkshop/loadout/mountStyle';
+import { createSourceMountIdAllocator } from '@/services/units/unitLoaderService/mountInstanceId';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
@@ -90,7 +91,7 @@ function sourceFor(
   return donor;
 }
 
-/** Use the same slots and recovered IDs as the loader. A different facing,
+/** Use the same slots and listed IDs as the loader. A different facing,
  * an extra mount or a different design needs its own physical fit. */
 function stockPair() {
   const unit = checkedGalleryUnit(donorId, C.QUAD);
@@ -103,12 +104,12 @@ function stockPair() {
   )
     return;
   const pair = [];
+  const next = createSourceMountIdAllocator();
   for (const name of ['LEFT_TORSO', 'RIGHT_TORSO'] as const) {
     const slot = cells[name]?.indexOf('Spikes') ?? -1;
     if (slot < 0) return;
     const location = L[name],
-      slots = [slot];
-    const key = recoveredMountInstanceId('spikes', [{ location, slots }]);
+      key = next(location, 'spikes');
     pair.push({ section: S[name], key, location, slot });
   }
   return pair;
@@ -255,7 +256,9 @@ export function fitVariantSpikes(
     roster.heldTool ||
     roster.secondTool ||
     roster.unresolved.length ||
-    roster.loadout.length !== 2 ||
+    // Heat sinks and other internal gear are not on the figure.
+    roster.loadout.filter((m) => !describeMountStyle(m).style.internal)
+      .length !== 2 ||
     roster.warnings.length !== 2
   )
     return;

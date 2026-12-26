@@ -2,6 +2,7 @@ import type { StarMapTimeline } from '../../../packages/play/src/lib/starmap/sta
 
 import {
   buildStarMap,
+  type ISourceDiplomacy,
   type ISourceFaction,
   type ISourceSystem,
   systemSlug,
@@ -53,6 +54,7 @@ const build = (...worlds: ISourceSystem[]) =>
     factions: FACTIONS,
     worlds,
     jumpPoints: [{ id: 'P 1', xcood: 1, ycood: 2, spectralType: 'M9V' }],
+    diplomacy: [],
   });
 
 /** An owner timeline with faction codes in place of numbers. */
@@ -151,8 +153,8 @@ it('writes the star and when a recharge station stands', () => {
       event: [{ date: '2400-01-01', nadirCharge: false }],
     },
   );
-  expect(map.worlds[0].slice(9)).toEqual([42, [0, 1, 30000101, 0]]);
-  expect(map.worlds[1].slice(9)).toEqual([64, []]);
+  expect(map.worlds[0].slice(9, 11)).toEqual([42, [0, 1, 30000101, 0]]);
+  expect(map.worlds[1].slice(9, 11)).toEqual([64, []]);
   expect(() => build({ ...system('C'), spectralType: 'DA4' })).toThrow(
     'Unknown star',
   );
@@ -191,6 +193,72 @@ it('copies places, gravity, faction names by year and the notice', () => {
   expect(map.jumpPoints).toEqual([['P 1', 1, 2, 69]]);
 });
 
+describe('the air of the main planet', () => {
+  const MILD = { temperature: -30 };
+  const airOf = (planet: object, event?: object) => {
+    const world = system('A');
+    return build({
+      ...world,
+      planet: [
+        {
+          ...world.planet![0],
+          ...planet,
+          ...(event && { event: [{ date: '3000-01-01', ...event }] }),
+        },
+      ],
+    }).worlds[0][11];
+  };
+
+  it.each([
+    // As cold as MekHQ takes a planet without a temperature (Planet.java:82).
+    ['is deadly cold when nobody recorded it', {}, ['standard', 0, -100]],
+    [
+      'is left out when standard and breathable',
+      {
+        pressure: { source: 'x', value: 'STANDARD' },
+        atmosphere: 'BREATHABLE',
+        temperature: { source: 'x', value: 50 },
+      },
+      undefined,
+    ],
+    ['holds the pressure', { ...MILD, pressure: 'VERY_HIGH' }, ['very_high']],
+    [
+      'reads the older name of thin air',
+      { ...MILD, pressure: 'LOW' },
+      ['thin'],
+    ],
+    ['holds extreme heat', { temperature: 51 }, ['standard', 0, 51]],
+    [
+      'holds extreme cold beside poison',
+      { atmosphere: 'TAINTED_POISON', temperature: -31 },
+      ['standard', 'tainted_poison', -31],
+    ],
+    [
+      'counts no air as no poison',
+      { ...MILD, pressure: 'VACUUM', atmosphere: 'NONE' },
+      ['vacuum'],
+    ],
+    [
+      'holds the poison beside standard pressure',
+      { ...MILD, atmosphere: { source: 'x', value: 'TOXIC_POISON' } },
+      ['standard', 'toxic_poison'],
+    ],
+  ])('%s', (_, planet, air) => expect(airOf(planet)).toEqual(air));
+
+  it('is left out where the main planet is not listed', () => {
+    const world = system('A');
+    const planet = [{ ...world.planet![0], sysPos: 99 }];
+    expect(build({ ...world, planet }).worlds[0][11]).toBeUndefined();
+  });
+
+  it('refuses a word it does not know, and air that changes by date', () => {
+    expect(() => airOf({ pressure: 'SOUP' })).toThrow('Unknown pressure SOUP');
+    expect(() => airOf({ atmosphere: 'SOUP' })).toThrow('Unknown air SOUP');
+    expect(() => airOf({}, { pressure: 'THIN' })).toThrow('changes by date');
+    expect(() => airOf({}, { temperature: 60 })).toThrow('changes by date');
+  });
+});
+
 it('refuses an unknown faction and two systems with one id', () => {
   expect(() =>
     build(system('A', [{ date: '2700-01-01', faction: 'NOPE' }])),
@@ -202,4 +270,85 @@ it('refuses an unknown faction and two systems with one id', () => {
 
 it('makes an id from any name', () => {
   expect(systemSlug("Bob's Château (FS)")).toBe('bobs-chateau-fs');
+});
+
+it('writes diplomacy as dated rows and appends a guest without systems', () => {
+  const diplomacy: ISourceDiplomacy[] = [
+    {
+      wars: [
+        {
+          start: '3040-01-01',
+          end: new Date('3041-02-03T00:00:00Z'),
+          // XX has no faction file and is left out.
+          parties: [
+            { factions: ['FS', 'DC', 'XX'] },
+            { factions: ['FS', 'IND'], end: '3040-05-05' },
+          ],
+        },
+      ],
+      containedFactions: [
+        { host: 'FS', contained: 'CLAN', fraction: 0.5, opponents: ['DC'] },
+      ],
+    },
+  ];
+  const map = buildStarMap({
+    commit: 'abc',
+    notice: [],
+    factions: FACTIONS,
+    worlds: [system('A', [{ date: '2300-01-01', faction: 'FS' }])],
+    jumpPoints: [],
+    diplomacy,
+  });
+  expect(map.diplomacy).toEqual([
+    ['war', 30400101, 30410203, ['FS', 'DC']],
+    ['war', 30400101, 30400505, ['FS', 'IND']],
+    ['contained', 0, 0, ['FS', 'CLAN'], 0.5, ['DC']],
+  ]);
+  expect(map.factions.map(([code]) => code)).toEqual(['FS', 'IND', 'CLAN']);
+  expect(map.factionFacts.map(([code]) => code)).toEqual(
+    map.factions.map(([code]) => code),
+  );
+});
+
+it('rates the hiring hall of a system by its best planet', () => {
+  const map = build(
+    system(
+      'A',
+      [
+        // HPG A (5) and technology A (3) make a standard hall.
+        {
+          date: '2700-01-01',
+          faction: 'FS',
+          population: 9,
+          hpg: 'A',
+          socioIndustrial: 'A-A-A-A-A',
+        },
+        // Clans keep no hiring hall; a hall the source names overrules that.
+        { date: '2900-01-01', faction: 'CLAN' },
+        { date: '3000-01-01', hiringHall: { value: 'GREAT' } },
+      ],
+      [
+        {
+          name: 'Other',
+          sysPos: 1,
+          // HPG B (3) and technology C (1) reach 4, one short of minor.
+          event: [
+            {
+              date: '2700-01-01',
+              faction: 'FS',
+              population: 9,
+              hpg: 'B',
+              socioIndustrial: 'C-C-C-C-C',
+            },
+            { date: '2950-01-01', socioIndustrial: 'B-C-C-C-C' },
+          ],
+        },
+      ],
+    ),
+    // Nobody lives here.
+    system('B', [{ date: '2700-01-01', faction: 'FS', hpg: 'A' }]),
+  );
+  expect(map.halls).toEqual([
+    ['a', [0, 3, 29000101, 0, 29500101, 2, 30000101, 4]],
+  ]);
 });

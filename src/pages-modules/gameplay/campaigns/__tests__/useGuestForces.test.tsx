@@ -1,6 +1,8 @@
 /**
  * When a guest's page reads the saved campaign again because of a snapshot:
  * once for forces that differ from the host's, never for ones that agree.
+ * The page opens the campaign's connection when there is none, so it hears the
+ * host, and closes only a connection it opened.
  */
 import { renderHook } from '@testing-library/react';
 
@@ -8,34 +10,58 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 import type { IForce } from '@/types/campaign/Force';
 
-import { createGuestCoopSession } from '@/types/campaign/CoopSession';
+import {
+  createGuestCoopSession,
+  createHostCoopSession,
+} from '@/types/campaign/CoopSession';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 
 import { useGuestForces } from '../useGuestForces';
 
 let mockHear: (state: Partial<ICampaignAuthoritativeState>) => void;
+let mockFrame: (message: unknown) => void;
+let mockReconnecting: (reconnecting: boolean) => void;
 const mockLoad = jest.fn();
+const mockClose = jest.fn();
+const mockConnect = jest.fn();
+let mockSignedIn: boolean;
+/** Whether a connection is in the registry for the hook to follow. */
+let mockLive: boolean;
 
 jest.mock('@/lib/campaign/coop/campaignSyncTransport', () => ({
-  campaignSnapshotFromMessage: (message: unknown) => message,
+  campaignSnapshotFromMessage: (message: { payload?: unknown }) =>
+    message.payload ? message : null,
+  getActiveCampaignSyncTransport: () => (mockLive ? {} : null),
+  connectStoredCampaignSyncTransport: (options: unknown) => {
+    mockConnect(options);
+    mockLive = true;
+    return { close: mockClose };
+  },
 }));
 jest.mock('@/lib/campaign/coop/campaignSyncTransportSeat', () => ({
   followCampaignSyncSeat: (
     _seat: unknown,
     attach: (transport: unknown) => () => void,
-  ) =>
-    attach({
+  ) => {
+    if (!mockLive) return () => undefined;
+    return attach({
       onFrame: (listener: (message: unknown) => void) => {
+        mockFrame = listener;
         mockHear = (state) =>
           listener({
             payload: { state: { campaignId: 'camp', ...state } },
           });
         return () => undefined;
       },
-    }),
+      onReconnecting: (listener: (reconnecting: boolean) => void) => {
+        mockReconnecting = listener;
+        return () => undefined;
+      },
+    });
+  },
 }));
 jest.mock('@/lib/campaign/coop/coopCampaignAuthTokenStore', () => ({
-  readCoopCampaignToken: () => ({ playerId: 'guest' }),
+  readCoopCampaignToken: () => (mockSignedIn ? { playerId: 'guest' } : null),
 }));
 jest.mock('@/lib/campaign/coop/coopRuntimeSession', () => ({
   getCoopMatchId: () => 'match',
@@ -87,7 +113,13 @@ function guest(held: ICampaign['forces']) {
   return (next: ICampaign['forces']) => view.rerender({ of: next });
 }
 
-beforeEach(() => mockLoad.mockReset());
+beforeEach(() => {
+  mockLoad.mockReset();
+  mockClose.mockReset();
+  mockConnect.mockReset();
+  mockSignedIn = true;
+  mockLive = false;
+});
 
 describe('a guest following the host forces', () => {
   it.each([
@@ -102,7 +134,7 @@ describe('a guest following the host forces', () => {
     };
     mockHear(told);
     expect(mockLoad).toHaveBeenCalledTimes(1);
-    expect(mockLoad).toHaveBeenCalledWith('camp');
+    expect(mockLoad).toHaveBeenCalledWith('camp', expect.any(AbortSignal));
     show(forces(after));
     mockHear(told);
     expect(mockLoad).toHaveBeenCalledTimes(1);
@@ -128,9 +160,66 @@ describe('a guest following the host forces', () => {
     expect(mockLoad).not.toHaveBeenCalled();
   });
 
+  it('reads when the host only says that the forces changed', () => {
+    guest(forces());
+    mockFrame({ kind: 'CampaignForcesChanged', matchId: 'match', ts: 'now' });
+    expect(mockLoad).toHaveBeenCalledWith('camp', expect.any(AbortSignal));
+    mockFrame({ kind: 'GameMasterActed', matchId: 'match', ts: 'now' });
+    expect(mockLoad).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads when a dropped connection is back', () => {
+    guest(forces());
+    mockReconnecting(true);
+    expect(mockLoad).not.toHaveBeenCalled();
+    mockReconnecting(false);
+    expect(mockLoad).toHaveBeenCalledTimes(1);
+  });
+
   it('takes nothing from a snapshot that says nothing about command', () => {
     guest(forces({ commanderId: 'ari', parentForceId: 'company' }));
     mockHear({ forceUnits: FORCE_UNITS });
     expect(mockLoad).not.toHaveBeenCalled();
+  });
+});
+
+describe('a guest page with no connection yet', () => {
+  const page = (coopSession: ICampaign['coopSession']) =>
+    renderHook(() =>
+      useGuestForces({
+        id: 'camp',
+        coopSession,
+        forces: forces(),
+      } as unknown as ICampaign),
+    );
+
+  it('opens the stored one and closes it with the page', () => {
+    const view = page(createGuestCoopSession('s', 'ROOM'));
+    expect(mockConnect).toHaveBeenCalledTimes(1);
+    expect(mockConnect).toHaveBeenCalledWith({
+      expectedCampaignId: 'camp',
+      matchId: 'match',
+      role: 'guest',
+      roomCode: 'ROOM',
+    });
+    view.unmount();
+    expect(mockClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a connection open that another part of the page opened', () => {
+    mockLive = true;
+    page(createGuestCoopSession('s', 'ROOM')).unmount();
+    expect(mockClose).not.toHaveBeenCalled();
+  });
+
+  it('opens none for the host', () => {
+    page(createHostCoopSession('s', 'ROOM'));
+    expect(mockConnect).not.toHaveBeenCalled();
+  });
+
+  it('opens none without a sign-in', () => {
+    mockSignedIn = false;
+    page(createGuestCoopSession('s', 'ROOM'));
+    expect(mockConnect).not.toHaveBeenCalled();
   });
 });

@@ -18,6 +18,7 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { SupportVehicleSizeClass } from '@/types/unit/VehicleInterfaces';
 import { AMS_WEAPON_IDS } from '@/utils/equipment/equipmentConstants';
+import { parseMountSourceSize } from '@/utils/equipment/equipmentSize';
 
 import { getSupportVehicleSizeClass } from './engine';
 import { combatVehicleItemSlots } from './itemSlots';
@@ -27,7 +28,6 @@ import {
   type VehicleMountFigure,
   type VehicleMountedWeightState,
 } from './mountedWeight';
-import { getMountSourceSize } from './variableEquipmentMass';
 
 export interface VehicleCrewState extends VehicleMountedWeightState {
   readonly tonnage: number;
@@ -80,7 +80,7 @@ function additionalNonGunner(
       if (mount.weight === null) return null;
       crew += Math.trunc(mount.weight);
     } else if (mount.id.startsWith('mash-equipment')) {
-      crew += 5 * Math.trunc(getMountSourceSize(mount.sourceId));
+      crew += 5 * Math.trunc(parseMountSourceSize(mount.sourceId));
     } else if (/mobilefieldbase$/.test(mount.id)) {
       crew += 5;
     } else if (/fieldkitchen$/.test(mount.id)) {
@@ -253,14 +253,6 @@ export function maxExtraCrewSeats(
   return state.unitType === UnitType.SUPPORT_VEHICLE
     ? 0
     : combatVehicleItemSlots(state.tonnage);
-}
-
-/**
- * Crew carries no separate tonnage entry; its mass is part of the vehicle's
- * construction (unchanged no-op kept for API symmetry).
- */
-export function computeCrewWeight(_crewSize: number): number {
-  return 0;
 }
 
 /** The derived crew every read point uses; null while it cannot be derived. */

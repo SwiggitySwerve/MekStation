@@ -7,6 +7,7 @@
 
 import { StoreApi } from 'zustand';
 
+import { DRAFT_PREFIX } from '@/services/persistence/customizerDraftKeys';
 import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
 import {
   VehicleStore,
@@ -25,7 +26,7 @@ const vehicleRegistry = createStoreRegistry<
   VehicleState,
   CreateVehicleOptions
 >({
-  storageKeyPrefix: 'megamek-vehicle',
+  storageKeyPrefix: DRAFT_PREFIX.vehicle,
   registryName: 'VehicleStoreRegistry',
   createStore: createVehicleStore,
   createNewStore: createNewVehicleStore,
@@ -48,18 +49,6 @@ export function getVehicleStore(
   return vehicleRegistry.get(vehicleId);
 }
 
-export function hasVehicleStore(vehicleId: string): boolean {
-  return vehicleRegistry.has(vehicleId);
-}
-
-export function getAllVehicleIds(): string[] {
-  return vehicleRegistry.getAllIds();
-}
-
-export function getVehicleStoreCount(): number {
-  return vehicleRegistry.getCount();
-}
-
 export function createAndRegisterVehicle(
   options: CreateVehicleOptions,
 ): StoreApi<VehicleStore> {
@@ -79,10 +68,6 @@ export function hydrateOrCreateVehicle(
 
 export function unregisterVehicleStore(vehicleId: string): boolean {
   return vehicleRegistry.unregister(vehicleId);
-}
-
-export function deleteVehicle(vehicleId: string): boolean {
-  return vehicleRegistry.delete(vehicleId);
 }
 
 export function clearAllVehicleStores(clearStorage = false): void {

@@ -3,10 +3,10 @@ import type { IGameSession, IHexGrid } from '@/types/gameplay';
 import { GamePhase } from '@/types/gameplay';
 import { entryAt } from '@/utils/indexed';
 
+import { buildDefaultComponentDamageState } from './componentDamage';
 import { type D6Roller, defaultD6Roller } from './diceTypes';
 import { createPSRResolvedEvent, createPSRTriggeredEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
-import { createDefaultComponentDamage } from './gameSessionPSRResolution';
 import {
   createStuckRecoveryPSR,
   rollStuckRecoveryPSR,
@@ -32,47 +32,54 @@ export function rollSessionStuckRecovery(
     const gameUnit = next.units.find((entry) => entry.id === unitId);
     if (!gameUnit) continue;
     const unit = entryAt(next.currentState.units, unitId);
+    const piloting = unit.piloting ?? gameUnit.piloting;
     const { turn } = next.currentState;
     const psr = createStuckRecoveryPSR(grid, unitId, unit);
 
     next = appendEvent(
       next,
-      createPSRTriggeredEvent(
-        next.id,
-        next.events.length,
+      createPSRTriggeredEvent({
+        gameId: next.id,
+        sequence: next.events.length,
         turn,
-        GamePhase.Movement,
+        phase: GamePhase.Movement,
         unitId,
-        psr.reason,
-        psr.additionalModifier,
-        psr.triggerSource,
-        gameUnit.piloting,
-        psr.reasonCode,
-      ),
+        reason: psr.reason,
+        additionalModifier: psr.additionalModifier,
+        triggerSource: psr.triggerSource,
+        basePilotingSkill: piloting,
+        reasonCode: psr.reasonCode,
+      }),
     );
 
     const result = rollStuckRecoveryPSR({
       unit,
       psr,
-      piloting: gameUnit.piloting,
-      componentDamage: unit.componentDamage ?? createDefaultComponentDamage(),
+      piloting,
+      componentDamage:
+        unit.componentDamage ?? buildDefaultComponentDamageState(),
       d6Roller,
+      grid,
+      optionalRules: next.config.optionalRules,
     });
     next = appendEvent(
       next,
-      createPSRResolvedEvent(
-        next.id,
-        next.events.length,
+      createPSRResolvedEvent({
+        gameId: next.id,
+        sequence: next.events.length,
         turn,
-        GamePhase.Movement,
+        phase: GamePhase.Movement,
         unitId,
-        result.targetNumber,
-        result.roll,
-        result.modifiers.reduce((total, modifier) => total + modifier.value, 0),
-        result.passed,
-        psr.reason,
-        psr.reasonCode,
-      ),
+        targetNumber: result.targetNumber,
+        roll: result.roll,
+        modifiers: result.modifiers.reduce(
+          (total, modifier) => total + modifier.value,
+          0,
+        ),
+        passed: result.passed,
+        reason: psr.reason,
+        reasonCode: psr.reasonCode,
+      }),
     );
   }
   return next;

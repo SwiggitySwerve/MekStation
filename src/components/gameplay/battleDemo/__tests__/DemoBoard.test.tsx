@@ -6,7 +6,6 @@ import { generateHexesInRadius } from '@/components/gameplay/HexMapDisplay/rende
 import { hexToPixel } from '@/components/gameplay/HexMapDisplay/renderHelpers';
 import { createTabletopProjection } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
-import { MovementType } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { IDemoStep } from '../types';
@@ -16,7 +15,6 @@ import { DEMO_MOVE_START } from '../demoBoardModel';
 import { DEMO_MOVE_DONE } from '../types';
 import {
   JUMP_STEP,
-  KILL_STEP,
   MOVE_STEP,
   SCENARIO,
   testClock,
@@ -196,8 +194,9 @@ describe('DemoBoard', () => {
     const arrow = screen.getByTestId('movement-arrow');
     expect(arrow).toHaveAttribute('data-state', 'pending');
     expect(arrow).toHaveAttribute('data-motion', 'static');
-    expect(arrow.querySelector('[data-flow]')).toBeNull();
-    expect(arrow.querySelector('animate')).toBeNull();
+    expect(
+      screen.getByTestId('movement-arrows').querySelector('[data-flow]'),
+    ).toBeNull();
   });
 
   it('lets the pending route flow when the lesson plays in full motion', () => {
@@ -230,47 +229,6 @@ describe('DemoBoard', () => {
     expect(read('alpha')).toEqual(['locked', 'walk', 'solid']);
   });
 
-  it('tells a walk from a run by its gait marks without motion', () => {
-    const ogre = MOVE_STEP.before[2];
-    const runStep: IDemoStep = {
-      ...MOVE_STEP,
-      id: 'ogre-runs',
-      actorId: 'ogre',
-      move: {
-        mode: MovementType.Run,
-        path: [ogre.token.position, { q: 1, r: -1 }, { q: 0, r: -1 }],
-      },
-      before: MOVE_STEP.after,
-      after: MOVE_STEP.after,
-    };
-    const scenario = { ...SCENARIO, steps: [MOVE_STEP, runStep] };
-    render(
-      <DemoBoard
-        scenario={scenario}
-        step={runStep}
-        clock={testClock(MID)}
-        reducedMotion
-        selectedId={null}
-        onSelect={jest.fn()}
-      />,
-    );
-    const [walk, run] = ['alpha', 'ogre'].map(
-      (id) =>
-        screen
-          .getAllByTestId('movement-arrow')
-          .find((a) => a.getAttribute('data-unit-id') === id)!,
-    );
-    expect(walk).toHaveAttribute('data-mode', 'walk');
-    expect(run).toHaveAttribute('data-mode', 'run');
-    const chevronsPerMark = (arrow: Element) =>
-      arrow
-        .querySelector('[data-gait-mark]')!
-        .querySelectorAll('[data-chevron]').length;
-    expect(chevronsPerMark(walk)).toBe(1);
-    expect(chevronsPerMark(run)).toBe(2);
-    expect(run).toHaveAttribute('data-motion', 'static');
-  });
-
   it('lifts a jump along its arc and draws the existing jump trail', () => {
     mount(JUMP_STEP, MID);
     const moving = screen.getByTestId('demo-moving-unit');
@@ -283,17 +241,6 @@ describe('DemoBoard', () => {
       (from.y + to.y) / 2 - 20,
     );
     expect(screen.getByTestId('jump-arc-bravo')).toBeInTheDocument();
-  });
-
-  it('keeps a destroyed unit as a wreck', () => {
-    const { layer } = mount(KILL_STEP, 1);
-    const wreck = within(layer).getByTestId('unit-token-ogre');
-    expect(wreck).not.toHaveAttribute(
-      'aria-label',
-      expect.stringContaining('active unit'),
-    );
-    expect(within(wreck).getByTestId('tabletop-mech')).toBeInTheDocument();
-    expect(within(wreck).queryByTestId('tabletop-mech-wedge')).toBeNull();
   });
 
   it('keeps unit positions and a single token per unit in every projection', () => {

@@ -4,9 +4,9 @@ import type {
   ICampaignEvent,
 } from '@/types/campaign/CampaignSync';
 import type { GmArbitrationMode } from '@/types/campaign/CoopCampaign';
+import type { MissionHostChoices } from '@/types/multiplayer/Protocol';
 
 import { sourceRowMarketIntentContext } from '@/lib/campaign/authority/campaignSourceMarketContext';
-import { registerActiveCoopHost } from '@/lib/campaign/coop/coopHostRegistry';
 import {
   foldMissionForces,
   missionForcesOf,
@@ -38,12 +38,16 @@ import {
   savedCampaignStaysHome,
 } from '@/lib/multiplayer/server/campaignParticipationFreshness';
 import { CampaignSyncSession } from '@/lib/multiplayer/server/CampaignSyncSession';
+import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
 
 import type { CampaignEventStoreDurability } from './getCampaignEventStore';
 
 import { createDurableCampaignProgressionReaders } from './campaignProgressionReaders.durable';
 import { selectCampaignEventStore } from './getCampaignEventStore';
-import { getDefaultMatchStore } from './getDefaultMatchStore';
+import {
+  getDefaultMatchStore,
+  openDatabaseOfDurableMatches,
+} from './getDefaultMatchStore';
 
 const MAX_RECONCILED_BATTLE_IDS = 2048;
 
@@ -88,6 +92,16 @@ export interface ICampaignHostRegistryEntry {
   readonly getParticipationRecords: (
     missionId: string,
   ) => readonly ICampaignParticipationRecord[];
+  /**
+   * What the host chose for a mission's battle, while this session runs. The
+   * host's page holds the choices and says them again when it connects.
+   */
+  readonly getHostChoices: (missionId: string) => MissionHostChoices;
+  /** Returns whether they changed. */
+  readonly setHostChoices: (
+    missionId: string,
+    choices: MissionHostChoices,
+  ) => boolean;
   readonly advanceRevision: (next: number) => void;
   readonly setActiveBranch: (next: string | null) => void;
   readonly hasReconciledBattle: (matchId: string) => boolean;
@@ -117,6 +131,7 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
   private missionForces: MissionForces;
   private currentRevision: number;
   private currentActiveBranch: string | null;
+  private readonly hostChoices = new Map<string, MissionHostChoices>();
   private readonly reconciledBattleIds = new Set<string>();
   private readonly endedListeners = new Set<() => void>();
   private connections = 0;
@@ -133,7 +148,6 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
     readonly arbiter: CampaignGmArbiter;
     readonly eventStoreDurability: CampaignEventStoreDurability;
     readonly events: readonly ICampaignEvent[];
-    readonly unregisterActiveHost: () => void;
     readonly onIdle: () => void;
   }) {
     this.matchId = input.matchId;
@@ -144,7 +158,6 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
     this.syncSession = input.syncSession;
     this.arbiter = input.arbiter;
     this.eventStoreDurability = input.eventStoreDurability;
-    this.unregisterActiveHost = input.unregisterActiveHost;
     this.onIdle = input.onIdle;
     this.campaignId = input.host.campaignId;
     this.hostPlayerId = input.host.getHostPlayerId();
@@ -161,8 +174,6 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
   get activeBranch(): string | null {
     return this.currentActiveBranch;
   }
-
-  private readonly unregisterActiveHost: () => void;
 
   getParticipationRecords = (
     missionId: string,
@@ -181,6 +192,21 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
       forceUnits: forceUnits ?? {},
     }).filter((record) =>
       participationIsFresh(record, rosterUnits ?? {}, staysHome),
+    );
+  };
+
+  getHostChoices = (missionId: string): MissionHostChoices =>
+    this.hostChoices.get(missionId) ?? {};
+
+  setHostChoices = (
+    missionId: string,
+    { ground, later }: MissionHostChoices,
+  ): boolean => {
+    const before = this.getHostChoices(missionId);
+    this.hostChoices.set(missionId, { ground, later });
+    return (
+      before.ground !== ground ||
+      JSON.stringify(before.later) !== JSON.stringify(later)
     );
   };
 
@@ -271,7 +297,6 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
   close = (): void => {
     this.stopIdleTimer();
     this.endedListeners.clear();
-    this.unregisterActiveHost();
     this.arbiter.close();
     this.host.close();
     this.reconciledBattleIds.clear();
@@ -325,7 +350,7 @@ export class CampaignHostRegistry {
       // K14b: hires and acceptances are judged against the market the
       // campaign's saved row holds. With no database there is no saved
       // market, and the host refuses both rather than trust the caller.
-      // 2.3.61: the marker the saved-row rewrite (U35e) branches on.
+      // 2.3.61: the marker the saved-row rewrite branches on.
       ...(sqliteReady()
         ? {
             intentContext: sourceRowMarketIntentContext(
@@ -366,7 +391,6 @@ export class CampaignHostRegistry {
       snapshot.arbitrationMode ?? 'host-review',
       { proposalTimeoutMs: PRODUCTION_PROPOSAL_TIMEOUT_MS },
     );
-    const unregisterActiveHost = registerActiveCoopHost(host);
     const entry: CampaignHostRegistryEntry = new CampaignHostRegistryEntry({
       matchId,
       roomCode,
@@ -377,7 +401,6 @@ export class CampaignHostRegistry {
       arbiter,
       eventStoreDurability: eventStore.durability,
       events: await host.getEventLog().getCampaignEvents(0),
-      unregisterActiveHost,
       onIdle: () => {
         void this.releaseIdle(entry);
       },
@@ -439,8 +462,9 @@ export class CampaignHostRegistry {
     let meta;
     try {
       meta = await this.matches().getMatchMeta(matchId);
-    } catch {
-      return null;
+    } catch (error) {
+      if (isMatchNotFound(error)) return null;
+      throw error;
     }
     if (!meta.coopCampaign || meta.coopSessionEndedAt) {
       return null;
@@ -480,6 +504,10 @@ export class CampaignHostRegistry {
    * from the session is being fought: its result still has to come back.
    */
   endSession = async (matchId: string): Promise<EndCampaignSessionResult> => {
+    // An ended session is not opened again, so a battle that waits goes first.
+    const { settleSessionMissions } = await import('./coopBattleSettlement');
+    await settleSessionMissions(this.matches(), matchId);
+    // Last before the write: a mission can be launched while that settles.
     if (await this.hasActiveBattle(matchId)) return 'battle-in-progress';
     await this.matches().updateMatchMeta(matchId, {
       status: 'completed',
@@ -498,8 +526,9 @@ export class CampaignHostRegistry {
     try {
       const meta = await this.matches().getMatchMeta(matchId);
       return meta.coopSessionEndedAt !== undefined;
-    } catch {
-      return false;
+    } catch (error) {
+      if (isMatchNotFound(error)) return false;
+      throw error;
     }
   };
 
@@ -523,6 +552,11 @@ export class CampaignHostRegistry {
     this.dispose(entry.matchId);
   };
 
+  /** Let go of a session opened for a moment, unless somebody has joined it. */
+  releaseUnattended = (matchId: string): void => {
+    if (this.entries.get(matchId)?.isUnattended()) this.dispose(matchId);
+  };
+
   private hasActiveBattle = async (sessionId: string): Promise<boolean> =>
     (await this.matches().listMatches({ status: 'active' })).some(
       (match) => match.coopMission?.sessionId === sessionId,
@@ -536,6 +570,15 @@ export class CampaignHostRegistry {
     if (!entry) return;
     entry.close();
     this.entries.delete(matchId);
+  };
+
+  /** Resolves when no campaign has a commit under way. */
+  whenIdle = async (): Promise<void> => {
+    await Promise.all(
+      Array.from(this.entries.values(), ({ host }) =>
+        host.runBatchExclusive(async () => undefined),
+      ),
+    );
   };
 
   size = (): number => this.entries.size;
@@ -561,9 +604,11 @@ type GlobalCampaignHostRegistrySlot = typeof globalThis & {
  * separate from Next's API bundle; both graphs reach the same instance
  * through that key, so the entry the match create route registers (Next's
  * API graph) is the entry bindCampaignSyncConnection finds (the socket
- * runtime's tsx graph), as getMatchHostRegistry does for match hosts.
+ * runtime's tsx graph), as getMatchHostRegistry does for match hosts. The
+ * calling graph's database is opened, as for the match store.
  */
 export function getCampaignHostRegistry(): CampaignHostRegistry {
+  openDatabaseOfDurableMatches();
   const global = globalThis as GlobalCampaignHostRegistrySlot;
   let registry = global[CAMPAIGN_HOST_REGISTRY_SLOT_KEY];
   if (!registry) {

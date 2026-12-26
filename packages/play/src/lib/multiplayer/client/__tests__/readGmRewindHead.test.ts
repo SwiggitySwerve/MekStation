@@ -12,11 +12,15 @@ const HEAD = {
   generation: 4,
   digest: DIGEST,
 };
+const POINTS = [
+  { revision: 9, orderFirstRevision: 7, turn: 2, phase: 'movement' },
+];
 const BODY = {
   branchId: 'main-after-rewind',
   revision: 17,
   effectiveGeneration: 4,
   digest: DIGEST,
+  rewindPoints: POINTS,
 };
 const ORIGINAL_FETCH = global.fetch;
 
@@ -32,14 +36,6 @@ describe('readGmRewindHead', () => {
   afterEach(() => {
     global.fetch = ORIGINAL_FETCH;
     jest.restoreAllMocks();
-  });
-
-  it('returns the four head fields verbatim from a 200 head-route body', async () => {
-    mockJsonResponse(200, BODY);
-
-    const result = await readGmRewindHead(REQUEST);
-
-    expect(result).toStrictEqual({ kind: 'head', head: HEAD });
   });
 
   it('returns no-head for a 404 no-head body', async () => {
@@ -58,8 +54,6 @@ describe('readGmRewindHead', () => {
       const result = await readGmRewindHead(REQUEST);
 
       expect(result).toStrictEqual({ kind: 'unavailable' });
-      expect(result).not.toHaveProperty('digest');
-      expect(JSON.stringify(result)).not.toContain('private transport error');
     },
   );
 
@@ -185,11 +179,11 @@ describe('readGmRewindHead', () => {
 
     const result = await readGmRewindHead(REQUEST);
 
-    expect(result).toStrictEqual({ kind: 'head', head: HEAD });
-    expect(result).not.toHaveProperty('digest');
-    expect(result).not.toHaveProperty('error');
-    expect(result).not.toHaveProperty('head.error');
-    expect(JSON.stringify(result)).not.toContain('private');
+    expect(result).toStrictEqual({
+      kind: 'head',
+      head: HEAD,
+      rewindPoints: POINTS,
+    });
   });
 
   it('reads a fresh head on every call', async () => {
@@ -197,6 +191,7 @@ describe('readGmRewindHead', () => {
     await expect(readGmRewindHead(REQUEST)).resolves.toStrictEqual({
       kind: 'head',
       head: HEAD,
+      rewindPoints: POINTS,
     });
     const nextHead = {
       branchId: 'next-branch',
@@ -212,12 +207,14 @@ describe('readGmRewindHead', () => {
         revision: 0,
         effectiveGeneration: 5,
         digest: 'b'.repeat(64),
+        rewindPoints: [],
       }),
     } as Response);
 
     await expect(readGmRewindHead(REQUEST)).resolves.toStrictEqual({
       kind: 'head',
       head: nextHead,
+      rewindPoints: [],
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });

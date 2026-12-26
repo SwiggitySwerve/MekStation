@@ -20,9 +20,9 @@ import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 import { generateRandomForce } from '@/services/encounter/randomForceGenerator';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { deriveSwarmUnitCounts } from '@/simulation/runner/swarmUnitCounts';
-import { Era } from '@/types/enums/Era';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
+import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 /** Build a minimal IUnitIndexEntry fixture. */
@@ -97,34 +97,6 @@ describe('deriveSwarmUnitCounts (audit E-8)', () => {
     expect(counts).toEqual({
       player: configuredCountA + 1,
       opponent: configuredCountB,
-    });
-    expect(counts.player).not.toBe(configuredCountA);
-  });
-
-  it('no-retry path: derived counts equal the configured counts', () => {
-    const catalog = buildPT010Catalog();
-    const random = new SeededRandom(2026);
-
-    const forceA = generateRandomForce({
-      bvBudget: 10_000,
-      bvTolerance: 0.3,
-      count: 3,
-      sideId: 'player',
-      random,
-      catalog,
-    });
-    const forceB = generateRandomForce({
-      bvBudget: 10_000,
-      bvTolerance: 0.3,
-      count: 3,
-      sideId: 'opfor',
-      random,
-      catalog,
-    });
-
-    expect(deriveSwarmUnitCounts(forceA, forceB)).toEqual({
-      player: 3,
-      opponent: 3,
     });
   });
 

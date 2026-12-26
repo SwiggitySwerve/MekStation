@@ -6,7 +6,7 @@
 
 import type { ICampaignSyncTransport } from '@/lib/campaign/coop/campaignSyncTransport';
 import type { IPendingProposal } from '@/lib/multiplayer/server/CampaignGmArbiter';
-import type { useCampaignStore } from '@/stores/campaign/useCampaignStore';
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type {
   ICampaignAuthoritativeState,
   ICampaignEvent,
@@ -17,12 +17,11 @@ import type {
 } from '@/types/campaign/CoopCampaign';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
-import { projectAuthoritativeStateOntoCampaign } from '@/lib/campaign/coop/campaignMirrorProjection';
+import { campaignDaysBetween } from '@/lib/campaign/campaignCalendar';
 import {
   getActiveCampaignSyncTransport,
   subscribeActiveCampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
-import { installProjectedServerCampaign } from '@/stores/campaign/campaignStoreAccessor';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { INVALID_CAMPAIGN_INTENT } from '@/types/campaign/CampaignSync';
 
@@ -50,33 +49,6 @@ export function refusalFromFrame(
     return { code: message.code, action: message.recoveryAction ?? null };
   }
   return message.kind === 'CampaignEvent' ? null : undefined;
-}
-
-/**
- * Projects authoritative state onto the campaign store through the pure
- * function every viewer uses (design D9): the host's view is a grant
- * property, not a hosting property, so it has no host-specific path.
- *
- * `serverState` installs the projection as server state rather than an
- * edit, so it does not mark the record dirty (2.3.45): a baseline or
- * checkpoint the server sent is not something the host has to save, and a
- * dirty flag here made the host's next day advance save first, publishing
- * a checkpoint the guests had not acknowledged when the advance arrived.
- */
-export function projectStateOntoCampaignStore(
-  store: ReturnType<typeof useCampaignStore>,
-  campaignId: string,
-  state: ICampaignAuthoritativeState | null,
-  serverState = false,
-): void {
-  const projected = projectAuthoritativeStateOntoCampaign(
-    store.getState().campaign,
-    campaignId,
-    state,
-  );
-  if (!projected) return;
-  if (serverState) installProjectedServerCampaign(store, projected);
-  else store.setState({ campaign: projected });
 }
 
 /**
@@ -108,6 +80,29 @@ export function savedRowBehindBaseline(event: ICampaignEvent): boolean {
   );
 }
 
+/**
+ * Whether a committed event tells the host's page nothing it does not show: it
+ * changes nothing of the shared state, or it is a day the page is on already.
+ * The host's own day is on the page before its save is sent, and the event of
+ * it follows the save. Projecting it would mark the saved campaign as changed,
+ * and put the shared state from before the day over it where the campaign has
+ * no shared log that sends the new one ahead.
+ */
+export function tellsHostNothingNew(
+  event: ICampaignEvent,
+  before: ICampaignAuthoritativeState | null,
+  after: ICampaignAuthoritativeState | null,
+  campaign: ICampaign | null,
+): boolean {
+  if (after === before) return true;
+  if (event.type !== 'CampaignDayAdvanced' || !campaign?.campaignStartDate)
+    return false;
+  const { campaignStartDate, currentDate } = campaign;
+  return (
+    campaignDaysBetween(campaignStartDate, currentDate) >= event.payload.newDay
+  );
+}
+
 /** Replaces any pending entry for the same proposal with `entry`. */
 export function upsertPendingProposal(
   current: readonly IPendingProposal[],
@@ -131,20 +126,29 @@ export function removePendingProposal(
 
 /** What the guest panel shows about its mirror. */
 export function guestMirrorSummaryOf(input: {
+  /** The host removed this player or withdrew their access. */
+  readonly accessEnded: boolean;
   readonly mirrorCampaign: ICampaignAuthoritativeState | null;
-  readonly mirrorPaused: boolean;
-  readonly mirrorLastSequence: number;
+  /** This window's own connection is being restored. */
+  readonly reconnecting: boolean;
+  /** The server said the game master is not connected. */
+  readonly gmAway: boolean;
   readonly hasToken: boolean;
 }): NonNullable<CampaignCoopRouteSurfaceProps['guestMirrorSummary']> {
-  const { mirrorCampaign, mirrorPaused, hasToken } = input;
+  const { mirrorCampaign, hasToken } = input;
   return {
-    status: mirrorPaused
-      ? 'paused'
-      : mirrorCampaign
-        ? 'synced'
-        : hasToken
-          ? 'connecting'
-          : 'missing-token',
+    // Without a connection of its own the guest cannot know about the GM.
+    status: input.accessEnded
+      ? 'access-ended'
+      : input.reconnecting
+        ? 'reconnecting'
+        : input.gmAway
+          ? 'paused'
+          : mirrorCampaign
+            ? 'synced'
+            : hasToken
+              ? 'connecting'
+              : 'missing-token',
     balance: mirrorCampaign?.balance,
     salvagePool: mirrorCampaign?.salvagePool,
     // Every unit of the company, destroyed ones included.
@@ -154,8 +158,6 @@ export function guestMirrorSummaryOf(input: {
     destroyedUnitCount: Object.values(mirrorCampaign?.rosterUnits ?? {}).filter(
       (unit) => unit.status === 'destroyed',
     ).length,
-    pilotCount: mirrorCampaign ? Object.keys(mirrorCampaign.pilots).length : 0,
-    lastSequence: input.mirrorLastSequence,
   };
 }
 
@@ -190,6 +192,13 @@ function rejectedProposal(
   };
 }
 
+/**
+ * Sends a proposal and answers with the GM's decision. One the server turned
+ * away because the GM is not connected is sent again when they are back, also
+ * across a lost connection of this window: the server never took it, and it
+ * says after every join whether the GM is there. Rejects when the server
+ * turned it away while it was rebuilding the campaign.
+ */
 export function submitGuestProposalOverTransport(
   transport: ICampaignSyncTransport,
   proposal: IGuestProposal,
@@ -202,26 +211,56 @@ export function submitGuestProposalOverTransport(
   }
   ids.add(proposal.proposalId);
   submittedProposalIds.set(transport, ids);
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     let settled = false;
+    let waitsForGm = false;
     let offFrame = (): void => undefined;
     let offError = (): void => undefined;
     let offClose = (): void => undefined;
     let offActive = (): void => undefined;
-    const finish = (result: GuestProposalResult): void => {
+    const stop = (settle: () => void): void => {
       if (settled) return;
       settled = true;
       offFrame();
       offError();
       offClose();
       offActive();
-      resolve(result);
+      settle();
     };
+    const finish = (result: GuestProposalResult): void =>
+      stop(() => resolve(result));
     const disconnected = (): void => {
       finish(rejectedProposal(proposal.proposalId, 'session-closed'));
     };
     try {
       offFrame = transport.onFrame((message) => {
+        if (
+          message.kind === 'Error' &&
+          message.code === 'MATCH_PAUSED' &&
+          message.intentId === proposal.proposalId
+        ) {
+          waitsForGm = true;
+          return;
+        }
+        if (
+          message.kind === 'Error' &&
+          message.code === 'PROJECTION_REBUILDING' &&
+          message.intentId === proposal.proposalId
+        ) {
+          stop(() =>
+            reject(
+              new Error(
+                'the server is rebuilding the campaign. Propose it again in a moment.',
+              ),
+            ),
+          );
+          return;
+        }
+        if (message.kind === 'MatchResumed' && waitsForGm) {
+          waitsForGm = false;
+          transport.sendProposal(proposal);
+          return;
+        }
         if (
           message.kind !== 'CampaignDecision' ||
           message.proposalId !== proposal.proposalId ||
@@ -230,7 +269,9 @@ export function submitGuestProposalOverTransport(
           return;
         finish(message.result as GuestProposalResult);
       });
-      offError = transport.onError(disconnected);
+      offError = transport.onError(() => {
+        if (!waitsForGm) disconnected();
+      });
       offClose = transport.onClose?.(disconnected) ?? offClose;
       if (!settled) {
         offActive = subscribeActiveCampaignSyncTransport(

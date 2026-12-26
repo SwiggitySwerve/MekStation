@@ -17,8 +17,6 @@ import {
 } from './facts.mjs';
 import {
   GateError,
-  baselinePath,
-  baselineSetsPath,
   buildBaseline,
   defaultRules,
   evaluate,
@@ -597,6 +595,20 @@ test('a narrowed or short run fails closed instead of reading as removed units',
   });
   assert.equal(short.exitCode, 2);
   assert.equal(short.failClosed[0].reason, 'RUN_INCOMPLETE');
+});
+
+test('a receipt that is not JSON fails closed with a report, not a crash', (t) => {
+  const runDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-receipt-'));
+  t.after(() => fs.rmSync(runDir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(runDir, 'receipt.json'), '{"measure":"load"');
+  fs.writeFileSync(path.join(runDir, FACTS_FILE), '');
+  t.mock.method(console, 'log', () => {});
+  assert.equal(main(['--measure', 'load', '--run-dir', runDir]), 2);
+  const report = JSON.parse(
+    fs.readFileSync(path.join(runDir, 'gate', 'gate-report.json'), 'utf8'),
+  );
+  assert.equal(report.failClosed[0].reason, 'RUN_INCOMPLETE');
+  assert.match(report.failClosed[0].message, /receipt\.json is not JSON/);
 });
 
 // --- facts provenance -------------------------------------------------------------------------------------
@@ -1376,25 +1388,6 @@ const vehicleBaselineFiles = (units) =>
     }),
     'vehicles',
   );
-
-test('battlemech baseline paths keep their names; other families get their own files', () => {
-  assert.equal(
-    baselinePath('load'),
-    'config/parity-runtime/baseline-load.json',
-  );
-  assert.equal(
-    baselineSetsPath('reopen', 'battlemechs'),
-    'config/parity-runtime/baseline-reopen.sets.ndjson',
-  );
-  assert.equal(
-    baselinePath('reopen', 'vehicles'),
-    'config/parity-runtime/baseline-vehicles-reopen.json',
-  );
-  assert.equal(
-    baselineSetsPath('reopen', 'vehicles'),
-    'config/parity-runtime/baseline-vehicles-reopen.sets.ndjson',
-  );
-});
 
 test('a vehicle baseline is gated with the vehicle fact table, its sets checked through the sidecar', () => {
   const files = vehicleBaselineFiles(vehicleUnits());

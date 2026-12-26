@@ -9,14 +9,23 @@ import type {
   ICampaignEncounterLaunchProgress,
 } from '@/lib/campaign/encounter/launchCampaignEncounter';
 import type { IExpectedBranchHead } from '@/lib/events/journal/EventHistoryExpectedHead';
+import type {
+  IMatchConfig,
+  IMatchMeta,
+} from '@/lib/multiplayer/server/IMatchStore';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { IEncounter } from '@/types/encounter';
+import type { HiddenInformation } from '@/utils/gameplay/hiddenInformation';
 
+import { openBattles } from '@/lib/campaign/contracts/contractBattles';
 import { composeCoopEncounter } from '@/lib/campaign/coop/composeCoopEncounter';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
-import { coopMissionMatchConfig } from '@/lib/campaign/coop/coopMissionMatchConfig';
-import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
+import {
+  coopMissionEncounterSettings,
+  coopMissionMatchConfig,
+} from '@/lib/campaign/coop/coopMissionMatchConfig';
+import { currentCoopMissionMatch } from '@/lib/campaign/coop/coopMissionMatchId';
 import {
   createHostedEncounterApiLauncher,
   type IHostedEncounterLaunchTarget,
@@ -27,25 +36,28 @@ import { readCampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLau
 /**
  * Co-op mission launch path (CO2).
  *
- * Per design D1, a co-op campaign mission launch is *composition* (build
+ * A co-op campaign mission launch is *composition* (build
  * one encounter from two rosters) plus *routing* (send it through the
  * existing `ServerMatchHost` server-authoritative combat loop) — NOT a
  * new combat path. This module is the routing step:
  *
  *   1. compose the co-op encounter from both players' force
  *      contributions via `composeCoopEncounter` — this is where a
- *      zero-`deploy` launch is BLOCKED (design D2);
+ *      zero-`deploy` launch is BLOCKED;
  *   2. create the hosted mission match on the server, materialise the
  *      repository encounter through `launchCampaignEncounter`, and link it
  *      to that accepted match (`POST /api/encounters/:id/hosted-link`), so
  *      the co-op encounter runs on the authoritative `ServerMatchHost` and
- *      no second local session is minted (design D1 / spec "Co-op
+ *      no second local session is minted (spec "Co-op
  *      encounter runs through the existing combat host").
+ *
+ * A mission whose match already exists is not composed or created again:
+ * `prepareCoopMissionLaunch` only opens its encounter and links it.
  *
  * The composed `ICoopEncounterComposition` is returned alongside the
  * launch result so the caller can route each deploying player to the
  * map and each `command-hq` player to the campaign-management surfaces
- * (design D2 / spec "Per-Mission Participation Choice").
+ * (spec "Per-Mission Participation Choice").
  *
  * @module lib/campaign/coop/launchCoopMission
  */
@@ -62,6 +74,7 @@ import {
   selectUnitReadiness,
   type ISelectUnitReadinessInput,
 } from '@/lib/campaign/readiness/selectUnitReadiness';
+import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { contractBattleIds } from '@/types/campaign/Mission';
 
 import {
@@ -80,18 +93,28 @@ export interface LaunchCoopMissionAdmission {
     readonly expectedHead: IExpectedBranchHead;
     /** Battles the contract already counts; each one is a match of its own. */
     readonly battlesFought?: number;
+    /** Battles a correction took off the campaign. */
+    readonly lostBattles?: readonly string[];
+    /** Hidden information, as the game master chose it for this battle. */
+    readonly hidden?: HiddenInformation;
+    /** The game master lets other forces arrive later in this battle. */
+    readonly forcesArriveLater?: boolean;
     readonly fetchImpl?: typeof fetch;
   };
 }
+
+/** Which mission of which hosted session, and how far its contract is. */
+type CoopMissionIdentity = Pick<
+  NonNullable<LaunchCoopMissionAdmission['mission']>,
+  'campaignId' | 'sessionId' | 'missionId' | 'battlesFought' | 'lostBattles'
+>;
 
 /** Transient receipt only: never serialized into a campaign. */
 export interface ICoopMissionLaunchProgress extends ICampaignEncounterLaunchProgress {
   missionMatchId?: string;
 }
 
-// =============================================================================
 // Result
-// =============================================================================
 
 /**
  * The outcome of a co-op mission launch — a discriminated union over
@@ -116,24 +139,23 @@ export type LaunchCoopMissionResult =
     }
   | {
       readonly ok: false;
-      /** Set when the composition itself was rejected (design D2). */
+      /** Set when the composition itself was rejected. */
       readonly compositionRejection?: CoopCompositionRejection;
       /** Human-readable failure reason. */
       readonly error: string;
       /** An uncertain remote response or local failure can resume the captured request. */
       readonly retryable?: boolean;
+      /** The forces the server rolled for; nothing is launched yet. */
+      readonly rolled?: readonly string[];
     };
 
-// =============================================================================
 // Launch
-// =============================================================================
 
 /**
  * Launch a co-op campaign mission with both players' forces.
  *
  * @param baseEncounter - the single-force encounter from the
- *   `add-campaign-combat-loop` mission→encounter bridge
- *   (`buildEncounterFromScenario`)
+ *   mission→encounter bridge (`buildEncounterFromScenario`)
  * @param contributions - one `ICoopForceContribution` per player,
  *   carrying the force and the player's `deploy` / `command-hq` choice
  * @param service - explicit service (defaults to the browser HTTP adapter)
@@ -166,7 +188,7 @@ export async function launchCoopMission(
 
   // Step 1 — compose the co-op encounter. A zero-`deploy` launch is
   // BLOCKED here with a typed rejection; no encounter is created
-  // (design D2 / spec "Mission with no deploying player is blocked").
+  // (spec "Mission with no deploying player is blocked").
   const composed = composeCoopEncounter(baseEncounter, contributions);
   if (!composed.ok) {
     return {
@@ -186,11 +208,8 @@ export async function launchCoopMission(
         error: 'Co-op campaign authorization is unavailable',
       };
     }
-    const selectedUnits = new Map(
-      (admission.selectedUnits ?? []).map((unit) => [unit.unitId, unit]),
-    );
     const unitBootstrap = composed.composition.coopSeats.map((seat) => {
-      const selected = selectedUnits.get(seat.unitId);
+      const selected = selectedById.get(seat.unitId);
       if (!selected?.unitRef) {
         throw new Error(
           `Co-op mission unit ${seat.unitId} has no unit reference`,
@@ -206,11 +225,16 @@ export async function launchCoopMission(
     const body: CreateCoopMissionMatchBody = {
       config: {
         mapRadius: matchConfig.mapRadius,
+        terrain: matchConfig.terrain,
+        mapNumber: matchConfig.mapNumber,
+        board: matchConfig.board,
         turnLimit: matchConfig.turnLimit,
-        fogOfWar: false,
+        ...(mission.hidden ?? { fogOfWar: false }),
         optionalRules: [...matchConfig.optionalRules],
         crippleThreshold: matchConfig.crippleThreshold,
         forceRetreat: matchConfig.forceRetreat,
+        customObjective: matchConfig.customObjective,
+        mission: matchConfig.mission,
         environmentalConditions: matchConfig.environmentalConditions,
         minefields: matchConfig.minefields,
         contractId: baseEncounter.campaignMeta?.contractId,
@@ -224,6 +248,7 @@ export async function launchCoopMission(
         sessionId: mission.sessionId,
         missionId: mission.missionId,
         expectedHead: mission.expectedHead,
+        ...(mission.forcesArriveLater && { forcesArriveLater: true as const }),
         contributions: contributions.map((contribution) => ({
           forceId: contribution.force.id,
           choice: contribution.participation,
@@ -246,6 +271,7 @@ export async function launchCoopMission(
       );
       const reply = (await response.json().catch(() => ({}))) as {
         readonly missionMatchId?: unknown;
+        readonly rolled?: readonly string[];
         readonly code?: unknown;
         readonly error?: unknown;
       };
@@ -254,19 +280,6 @@ export async function launchCoopMission(
     let created: Awaited<ReturnType<typeof create>>;
     try {
       created = await create(body);
-      // A mission started earlier, whose local step failed, is known to the
-      // server by the campaign head it was accepted at. Ask again with it.
-      if (created.reply.code === 'COOP_MISSION_IDENTITY_CONFLICT') {
-        const expectedHead = await readStartedMissionHead(
-          mission,
-          token.wireToken,
-        );
-        if (expectedHead)
-          created = await create({
-            ...body,
-            coopCampaign: { ...body.coopCampaign, expectedHead },
-          });
-      }
     } catch (error) {
       return {
         ok: false,
@@ -277,6 +290,12 @@ export async function launchCoopMission(
     }
     const { response, reply } = created;
     if (!response.ok) {
+      // Only the server knows which unit it is, so its own words are shown.
+      if (
+        reply.code === 'COOP_MISSION_DESIGN_UNAVAILABLE' &&
+        typeof reply.error === 'string'
+      )
+        return { ok: false, error: reply.error };
       const reason =
         typeof reply.code === 'string'
           ? reply.code
@@ -289,6 +308,13 @@ export async function launchCoopMission(
         error: `Mission creation refused (${response.status} ${reason})`,
       };
     }
+    if (reply.rolled)
+      return {
+        ok: false,
+        retryable: false,
+        rolled: reply.rolled,
+        error: 'The reinforcements have rolled. Launch the mission again.',
+      };
     if (typeof reply.missionMatchId !== 'string') {
       return {
         ok: false,
@@ -309,8 +335,8 @@ export async function launchCoopMission(
   }
 
   // Remote creation is deliberately first. A stale/create refusal leaves no
-  // local artifact; if the local link later fails, retrying this byte-identical
-  // payload relies on the route's durable idempotency before linking again.
+  // local artifact; if the local link later fails, the same page retries this
+  // byte-identical payload, and a reloaded page opens the started match.
   // An injected service keeps the older local-launch test seam.
   let launcher = service;
   if (!launcher) {
@@ -352,36 +378,144 @@ export async function launchCoopMission(
   };
 }
 
-/** The campaign head an existing match of this mission was accepted at. */
-async function readStartedMissionHead(
-  mission: NonNullable<LaunchCoopMissionAdmission['mission']>,
-  wireToken: string,
-): Promise<IExpectedBranchHead | undefined> {
-  const matchId = coopMissionMatchId(
-    mission.campaignId,
-    mission.sessionId,
-    mission.missionId,
-    mission.battlesFought,
-  );
-  const response = await (mission.fetchImpl ?? fetch)(
-    `/api/multiplayer/matches/${matchId}`,
-    {
+/** A mission's match that the server already holds. */
+interface IStartedCoopMission {
+  readonly matchId: string;
+  readonly status: IMatchMeta['status'];
+  /** The settings the battle was started with. */
+  readonly config: IMatchConfig;
+}
+
+/**
+ * The match this mission's next battle already has on the server, asked for by
+ * its deterministic id, or null when none was started, and the ids of matches
+ * closed without a result. A reloaded page holds no receipt of its own launch.
+ */
+async function readStartedCoopMission(mission: CoopMissionIdentity): Promise<{
+  readonly started: IStartedCoopMission | null;
+  readonly closed: readonly string[];
+}> {
+  const token = readCoopCampaignToken(mission.sessionId);
+  if (!token) return { started: null, closed: [] };
+  const read = async (matchId: string) => {
+    const response = await fetch(`/api/multiplayer/matches/${matchId}`, {
       signal: AbortSignal.timeout(15_000),
-      headers: { Authorization: `Bearer ${wireToken}` },
-    },
-  );
-  if (!response.ok) return undefined;
-  const payload = (await response.json()) as {
-    readonly meta?: {
-      readonly coopMission?: { readonly acceptedHead?: IExpectedBranchHead };
-    };
+      headers: { Authorization: `Bearer ${token.wireToken}` },
+    });
+    if (response.status === 404) return null;
+    const reply = response.ok
+      ? ((await response.json()) as {
+          readonly meta?: IMatchMeta;
+          readonly outcome?: unknown;
+        })
+      : {};
+    if (!reply.meta) throw new Error('The match could not be read.');
+    return { meta: reply.meta, hasResult: reply.outcome !== undefined };
   };
-  return payload.meta?.coopMission?.acceptedHead;
+  const { matchId, match, closed } = await currentCoopMissionMatch(
+    mission,
+    read,
+    ({ meta, hasResult }) => meta.status === 'completed' && !hasResult,
+  ).catch(() => {
+    throw new Error(
+      'Could not read whether this mission already started. Try again.',
+    );
+  });
+  const receipt = match?.meta.coopMission;
+  return {
+    started:
+      match &&
+      receipt?.campaignId === mission.campaignId &&
+      receipt.sessionId === mission.sessionId &&
+      receipt.missionId === mission.missionId
+        ? { matchId, status: match.meta.status, config: match.meta.config }
+        : null,
+    closed,
+  };
+}
+
+/** The encounter already linked to a match, if any. */
+async function readLinkedEncounter(
+  matchId: string,
+): Promise<string | undefined> {
+  const response = await fetch('/api/encounters', {
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok)
+    throw new Error('Could not read the host encounter. Try again.');
+  const { encounters } = (await response.json()) as {
+    readonly encounters: readonly IEncounter[];
+  };
+  return encounters.find((entry) => entry.gameSessionId === matchId)?.id;
+}
+
+/**
+ * Make the started match's encounter and link it. Catalog, readiness, forces
+ * and match creation were decided when the battle started, so picks and
+ * options changed since are not read. A failure is not retryable here: the
+ * next attempt reads the match again, and the server keeps one encounter.
+ */
+async function openStartedCoopMission(
+  started: IStartedCoopMission,
+  mission: CoopMissionIdentity,
+  encounter: IEncounter,
+): ReturnType<CoopMissionLaunchOperation> {
+  const { matchId, config } = started;
+  const refused = (error: string) => ({
+    ok: false as const,
+    retryable: false,
+    error,
+  });
+  const opened = (encounterId: string | undefined) => ({
+    ok: true as const,
+    encounterId,
+    gameSessionId: matchId,
+    missionMatchId: matchId,
+  });
+  if (started.status === 'completed') {
+    // The link route accepts only an active match.
+    const linked = await readLinkedEncounter(matchId);
+    return linked
+      ? opened(linked)
+      : refused(
+          "This mission's battle has already ended. Its result is on the campaign, or will be when you open the campaign again.",
+        );
+  }
+  const hosted = hostedLaunchTarget(mission, matchId);
+  if (!hosted.ok) return refused(hosted.error);
+  const launcher = createHostedEncounterApiLauncher(hosted.target);
+  let sent = false;
+  const link = (id: string) => {
+    sent = true;
+    return launcher.launchEncounter(id, {
+      campaignId: mission.campaignId,
+      contractId: config.contractId,
+      scenarioId: config.scenarioId,
+    });
+  };
+  const launched = await launchCampaignEncounter(
+    coopMissionEncounterSettings(config, encounter),
+    { ...launcher, launchEncounter: link },
+  );
+  if (!launched.success)
+    return refused(launched.error ?? 'Failed to launch co-op encounter');
+  // An encounter already linked was not sent above. Send the link again: the
+  // server changes nothing, and announces the launch if the guests missed it.
+  if (!sent && launched.encounterId) {
+    const again = await link(launched.encounterId);
+    if (!again.success)
+      return refused(again.error ?? 'Failed to launch co-op encounter');
+  }
+  return launched.gameSessionId === matchId
+    ? opened(launched.encounterId)
+    : refused(
+        'The encounter is linked to a different battle. Resync the campaign.',
+      );
 }
 
 /** The browser default links to the accepted match with the current GM bearer. */
 function hostedLaunchTarget(
-  mission: LaunchCoopMissionAdmission['mission'],
+  mission: CoopMissionIdentity | undefined,
   missionMatchId: string | undefined,
 ):
   | { readonly ok: true; readonly target: IHostedEncounterLaunchTarget }
@@ -458,6 +592,8 @@ interface IPrepareCoopMissionLaunchInput {
     readonly units: readonly IRosterUnitProjection[];
     readonly pilots: ISelectUnitReadinessInput['pilots'];
   };
+  readonly hidden?: HiddenInformation;
+  readonly forcesArriveLater?: boolean;
   readonly beforeLaunch: () => void;
   readonly launch: typeof launchCoopMission;
 }
@@ -471,15 +607,42 @@ export async function prepareCoopMissionLaunch({
   contributions,
   selectedUnits,
   roster,
+  hidden,
+  forcesArriveLater,
   beforeLaunch,
   launch,
 }: IPrepareCoopMissionLaunchInput): Promise<CoopMissionLaunchOperation> {
   if (!campaign.missions.has(missionKey))
     throw new Error('The mission is no longer available. Resync the campaign.');
+  const mission = campaign.missions.get(missionKey);
+  const battlesFought = contractBattleIds(mission).length;
+  const lostBattles = lostBattleIds(campaign);
+  const identity = {
+    campaignId: campaign.id,
+    sessionId: matchId,
+    missionId: missionKey,
+    ...(battlesFought > 0 ? { battlesFought } : {}),
+    ...(lostBattles.length > 0 ? { lostBattles } : {}),
+  };
+  const { started, closed } = await readStartedCoopMission(identity);
+  // The match id does not name the battle, and the page saves the encounter
+  // under the battle picked. Without contract battles the scenario id is a
+  // placeholder that moves once an encounter is recorded, so it is not compared.
+  if (
+    started &&
+    openBattles(mission).length > 0 &&
+    started.config.scenarioId !== encounter.campaignMeta?.scenarioId
+  )
+    return async () => ({
+      ok: false as const,
+      retryable: false,
+      error:
+        'Another battle of this contract has already started. Finish it first.',
+    });
   const recorded = await readRecordedCoopEncounter(
-    campaign.missions.get(missionKey)?.scenarioIds ?? [],
+    mission?.scenarioIds ?? [],
     undefined,
-    contractBattleIds(campaign.missions.get(missionKey)),
+    [...contractBattleIds(mission), ...lostBattles, ...closed],
   );
   if (recorded)
     return async () => ({
@@ -488,6 +651,12 @@ export async function prepareCoopMissionLaunch({
       gameSessionId: undefined,
       missionMatchId: undefined,
     });
+  // A started battle wins over whatever this page would send now.
+  if (started)
+    return () => {
+      beforeLaunch();
+      return openStartedCoopMission(started, identity, encounter);
+    };
   const progress: ICoopMissionLaunchProgress = {};
   const catalog = await fetchCanonicalCatalogSnapshot();
   const byId = new Map(roster.units.map((unit) => [unit.unitId, unit]));
@@ -513,30 +682,23 @@ export async function prepareCoopMissionLaunch({
     sessionId: matchId,
   });
   assertOwnedForcesCurrent(ownedForces);
-  for (const contribution of contributions.filter(
-    (entry) => entry.participation === 'deploy',
-  )) {
-    for (const unitId of contribution.force.unitIds) {
-      const unit = byId.get(unitId);
-      if (!unit)
-        throw new Error('Deploying unit is missing from the campaign roster.');
-      const readiness = selectUnitReadiness({
-        unit,
-        campaign,
-        pilots: roster.pilots,
-        authority: launchHead.readinessAuthority,
-      });
-      const blocker = readiness.reasons.find(
-        (reason) => reason.severity === 'blocker',
-      );
-      if (blocker) throw new Error(blocker.message);
-    }
+  for (const unitId of deployingIds) {
+    const unit = byId.get(unitId);
+    if (!unit)
+      throw new Error('Deploying unit is missing from the campaign roster.');
+    const readiness = selectUnitReadiness({
+      unit,
+      campaign,
+      pilots: roster.pilots,
+      authority: launchHead.readinessAuthority,
+    });
+    const blocker = readiness.reasons.find(
+      (reason) => reason.severity === 'blocker',
+    );
+    if (blocker) throw new Error(blocker.message);
   }
 
   const revision = launchHead.kind === 'head' ? launchHead.revision : undefined;
-  const battlesFought = contractBattleIds(
-    campaign.missions.get(missionKey),
-  ).length;
   return () => {
     beforeLaunch();
     return launch(
@@ -558,15 +720,14 @@ export async function prepareCoopMissionLaunch({
         ...(launchHead.kind === 'head'
           ? {
               mission: {
-                campaignId: campaign.id,
-                sessionId: matchId,
-                missionId: missionKey,
+                ...identity,
+                hidden,
+                forcesArriveLater,
                 expectedHead: {
                   branchId: launchHead.branchId,
                   revision: launchHead.revision,
                   effectiveGeneration: launchHead.effectiveGeneration,
                 },
-                ...(battlesFought > 0 ? { battlesFought } : {}),
               },
             }
           : {}),

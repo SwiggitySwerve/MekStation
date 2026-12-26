@@ -8,7 +8,7 @@
 
 import type { IFinances } from '@/types/campaign/IFinances';
 
-import { signFor } from '@/lib/campaign/fastForward/invariants/ledger';
+import { signFor } from '@/lib/finances/transactionSign';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
@@ -70,6 +70,19 @@ export function financePeriodFor(
   }
 }
 
+/** The UTC day of a saved instant, which is a string in an older save. */
+const campaignDay = (date: Date): string =>
+  new Date(date).toISOString().slice(0, 10);
+
+/** Whether an entry of this date belongs to the period. */
+export const isInFinancePeriod = (
+  date: Date,
+  { from, to }: IFinancePeriod,
+): boolean => {
+  const day = campaignDay(date);
+  return !(from && day < campaignDay(from)) && !(to && day > campaignDay(to));
+};
+
 /**
  * Sum the ledger over a period. The closing balance is the current balance
  * with every later transaction undone, so starting funds sit in the opening
@@ -79,8 +92,6 @@ export function summarizeFinancePeriod(
   finances: Pick<IFinances, 'balance' | 'transactions'>,
   { from, to }: IFinancePeriod,
 ): IFinancePeriodSummary {
-  const campaignDay = (date: Date): string =>
-    new Date(date).toISOString().slice(0, 10);
   const first = from && campaignDay(from);
   const last = to && campaignDay(to);
 

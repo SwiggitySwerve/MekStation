@@ -6,10 +6,8 @@ import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
 import {
   BayType,
-  type ICapitalCrewConfiguration,
   type ICrewQuarters,
   type IGravityDeck,
-  type ITransportBay,
   KFDriveType,
   QuartersType,
 } from '@/types/unit/CapitalShipInterfaces';
@@ -17,11 +15,11 @@ import {
 import { legacyGravDecks } from '../capitalSourceRules';
 import {
   DEFAULT_CAPITAL_TRANSPORT_BAY_RULES,
-  parseCapitalTransporterString,
   type ITransportBayTypeRule,
 } from './transportBayParsing';
+import { getRawTagString } from './unitHandlerShared';
 
-const WARSHIP_TRANSPORT_BAY_RULES: readonly ITransportBayTypeRule[] = [
+export const WARSHIP_TRANSPORT_BAY_RULES: readonly ITransportBayTypeRule[] = [
   { tokens: ['dropship'], type: BayType.DROPSHIP },
   ...DEFAULT_CAPITAL_TRANSPORT_BAY_RULES,
 ];
@@ -29,7 +27,7 @@ const WARSHIP_TRANSPORT_BAY_RULES: readonly ITransportBayTypeRule[] = [
 export function parseKFDriveType(
   rawTags: Record<string, string | string[]>,
 ): KFDriveType {
-  const driveType = getStringFromRaw(rawTags, 'kfdrivetype')?.toLowerCase();
+  const driveType = getRawTagString(rawTags, 'kfdrivetype')?.toLowerCase();
   if (driveType === 'compact') return KFDriveType.COMPACT;
   return KFDriveType.STANDARD;
 }
@@ -58,50 +56,6 @@ export function parseGravityDecks(
   );
 }
 
-export function parseCrewConfiguration(
-  document: IBlkDocument,
-): ICapitalCrewConfiguration {
-  return {
-    crew: document.crew || 0,
-    officers: document.officers || 0,
-    gunners: document.gunners || 0,
-    pilots: 4,
-    marines: document.marines || 0,
-    battleArmor: document.battlearmor || 0,
-    passengers: document.passengers || 0,
-    other: document.otherpassenger || 0,
-  };
-}
-
-export function parseTransportBays(
-  document: IBlkDocument,
-): readonly ITransportBay[] {
-  const bays: ITransportBay[] = [];
-  const transporters = document.transporters || [];
-  let bayNumber = 1;
-
-  for (const transporter of transporters) {
-    const parsed = parseTransporterString(transporter, bayNumber);
-    if (parsed) {
-      bays.push(parsed);
-      bayNumber++;
-    }
-  }
-
-  return bays;
-}
-
-function parseTransporterString(
-  transporter: string,
-  bayNumber: number,
-): ITransportBay | null {
-  return parseCapitalTransporterString(
-    transporter,
-    bayNumber,
-    WARSHIP_TRANSPORT_BAY_RULES,
-  );
-}
-
 export function parseQuarters(
   document: IBlkDocument,
 ): readonly ICrewQuarters[] {
@@ -123,28 +77,10 @@ export function parseQuarters(
   return quarters;
 }
 
-export function getStringFromRaw(
-  rawTags: Record<string, string | string[]>,
-  key: string,
-): string | undefined {
-  const value = rawTags[key];
-  if (Array.isArray(value)) return value[0];
-  return value;
-}
-
-export function getBooleanFromRaw(
-  rawTags: Record<string, string | string[]>,
-  key: string,
-): boolean | undefined {
-  const value = getStringFromRaw(rawTags, key);
-  if (value === undefined) return undefined;
-  return value?.toLowerCase() === 'true' || value === '1';
-}
-
 export function getNumericFromRaw(
   rawTags: Record<string, string | string[]>,
   key: string,
 ): number {
-  const value = getStringFromRaw(rawTags, key);
+  const value = getRawTagString(rawTags, key);
   return value ? parseInt(value, 10) : 0;
 }
