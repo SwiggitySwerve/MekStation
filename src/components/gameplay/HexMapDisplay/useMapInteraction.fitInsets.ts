@@ -14,6 +14,17 @@ export interface ViewportFrame {
 const FIT_INSET_SELECTOR = '[data-map-fit-inset]';
 const LABEL_INSET_SELECTOR = '[data-map-label-inset]';
 
+function intersectsViewport(box: ViewportFrame, width: number, height: number) {
+  return (
+    box.width > 0 &&
+    box.height > 0 &&
+    box.x < width &&
+    box.x + box.width > 0 &&
+    box.y < height &&
+    box.y + box.height > 0
+  );
+}
+
 /**
  * The part of a `width` x `height` viewport the map's overlays leave
  * clear. Each overlay that reaches into the viewport is cut off with a
@@ -31,14 +42,7 @@ export function insetFitViewport(
   let left = 0;
   let right = 0;
   for (const o of overlays) {
-    const reaches =
-      o.width > 0 &&
-      o.height > 0 &&
-      o.x < width &&
-      o.x + o.width > 0 &&
-      o.y < height &&
-      o.y + o.height > 0;
-    if (!reaches) continue;
+    if (!intersectsViewport(o, width, height)) continue;
     const strips = [
       { edge: 'top', area: (o.y + o.height) * width },
       { edge: 'bottom', area: (height - o.y) * width },
@@ -110,18 +114,56 @@ export function measureLabelInsets(
   return overlays.length ? [...controls, ...overlays] : controls;
 }
 
-/**
- * The marked overlays inside `root`, as rects relative to the viewport's
- * client rect.
- */
-export function measureFitInsets(
-  root: ParentNode | null | undefined,
-  viewport: { readonly left: number; readonly top: number },
-): ViewportFrame[] {
-  if (!root) return [];
-  return Array.from(root.querySelectorAll(FIT_INSET_SELECTOR))
+function finishedDetails(root: Element) {
+  return root
+    .closest('[data-battle-root][data-finished][data-panel="details"]')
+    ?.querySelector(':scope > [data-battle-panel="details"]');
+}
+
+function playerDetails(root: Element) {
+  const panel = finishedDetails(root);
+  if (!panel) return null;
+  const role =
+    panel.querySelector<HTMLElement>('[data-viewer-role]')?.dataset.viewerRole;
+  return role === 'host-gm' || role === 'guest-player' ? panel : null;
+}
+
+interface IFitViewport {
+  readonly left: number;
+  readonly top: number;
+  readonly width?: number;
+  readonly height?: number;
+}
+
+/** A concession can replace the live order controls with floating Details.
+ * Fit around the sheet when it covers the field. A dock outside the map
+ * takes no space. Include the result when a phone turns with Details open. */
+export function measureFitFrame(root: ParentNode, viewport: IFitViewport) {
+  const { width = 0, height = 0 } = viewport;
+  const details = root instanceof Element && playerDetails(root);
+  const includeResult =
+    height > width ||
+    (details && details.parentElement?.dataset.battleRoot === 'compact');
+  const selector = includeResult
+    ? `${FIT_INSET_SELECTOR}, [data-battle-root][data-finished]:is(:not([data-panel]), [data-panel="details"]) [data-battle-result]`
+    : FIT_INSET_SELECTOR;
+  const insets = Array.from(root.querySelectorAll(selector))
     .flatMap((el) => insetElements(el, 'fit'))
     .map((el) => relativeFrame(el, viewport));
+  if (details) {
+    const sheet = relativeFrame(details, viewport);
+    if (intersectsViewport(sheet, width, height)) insets.push(sheet);
+  }
+  // A dock also moves the rotation buttons up. Keep their new positions
+  // even though the dock itself is already outside the map viewport.
+  return { insets, refitDetails: !!details };
+}
+
+export function measureFitInsets(
+  root: ParentNode | null | undefined,
+  viewport: IFitViewport,
+): ViewportFrame[] {
+  return root ? measureFitFrame(root, viewport).insets : [];
 }
 
 /** A hosted order can grow without a viewport resize. Watch the edge
@@ -150,10 +192,12 @@ export function observeFitInsets(
     if (battle) {
       children?.observe(battle, {
         attributeFilter: battle.hasAttribute('data-finished')
-          ? ['data-finished', 'data-panel']
+          ? ['data-finished', 'data-panel', 'data-battle-root']
           : ['data-finished'],
       });
     }
+    const details = finishedDetails(root);
+    if (details) sizes?.observe(details);
     for (const overlay of labelOverlays(root)) {
       const group = overlay.getAttribute('data-map-label-inset') === 'group';
       sizes?.observe(overlay);

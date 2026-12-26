@@ -37,6 +37,8 @@ import {
   type UnitOwners,
 } from '@/lib/multiplayer/unitCommand';
 
+import { PauseRecoveryHost } from './NetworkedMenuOutlet';
+
 // =============================================================================
 // Loading state
 // =============================================================================
@@ -221,6 +223,7 @@ export function MatchPauseOverlay({
   children,
 }: IMatchPauseOverlayProps): React.ReactElement {
   const seconds = useGraceCountdown(info);
+  const [recovery, setRecovery] = useState<HTMLDivElement | null>(null);
   const notice = useRef<HTMLDivElement>(null);
   // The viewport and all its previous focus targets are inert during a pause.
   useEffect(() => {
@@ -259,6 +262,7 @@ export function MatchPauseOverlay({
       className="bg-surface-deep/80 absolute inset-0 z-20 flex flex-col items-center justify-center-safe overflow-y-auto p-3 text-center [overflow-wrap:anywhere] backdrop-blur-sm focus-visible:outline-none [&:focus-visible>h2]:underline [&:focus-visible>h2]:underline-offset-4 [&>*]:shrink-0"
     >
       <h2 className="text-xl font-semibold text-amber-200">Match Paused</h2>
+      {rejoin && <div className="contents" ref={setRecovery} />}
       {info.reason !== 'peer-pending' && (
         <p
           data-testid="match-pause-reason"
@@ -301,7 +305,9 @@ export function MatchPauseOverlay({
         </p>
       )}
       {matchOptions}
-      {rejoin}
+      <PauseRecoveryHost.Provider value={recovery}>
+        {rejoin}
+      </PauseRecoveryHost.Provider>
       {footer}
     </div>
   );
@@ -367,6 +373,8 @@ export function MissionTakeOver({
 
 export interface IMatchClosedPanelProps {
   readonly info: IMatchClosedInfo;
+  /** A room header already provides the appropriate exit for this device. */
+  readonly showHubLink?: boolean;
   /** How the battle ended, in place of the server's plain word. */
   readonly result?: React.ReactNode;
 }
@@ -414,6 +422,7 @@ function closedText(info: IMatchClosedInfo): {
  */
 export function MatchClosedPanel({
   info,
+  showHubLink = true,
   result,
 }: IMatchClosedPanelProps): React.ReactElement {
   const { title, text } = closedText(info);
@@ -432,13 +441,15 @@ export function MatchClosedPanel({
           </p>
         </>
       )}
-      <Link
-        href="/multiplayer"
-        data-testid="match-closed-hub-link"
-        className="mt-5 inline-block rounded bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500"
-      >
-        Back to Multiplayer
-      </Link>
+      {showHubLink && (
+        <Link
+          href="/multiplayer"
+          data-testid="match-closed-hub-link"
+          className="mt-5 inline-block rounded bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500"
+        >
+          Back to Multiplayer
+        </Link>
+      )}
     </section>
   );
 }

@@ -848,6 +848,94 @@ describe.each([390, 1440])('full Locust range at %i px', (width) => {
   );
 });
 
+it.each([
+  ['details', false, 'full'],
+  [null, false, 'full'],
+  [null, true, 'arrow'],
+  ['details', true, 'arrow'],
+  ['roster', false, 'arrow'],
+] as const)(
+  'keeps finished names below the usual zoom threshold on the player board and in Details (%s, spectator %s)',
+  (panel, spectating, detail) => {
+    const surface = {
+      serverMode: 'hosted',
+      panel,
+      spectating,
+      finished: {},
+      canFocus: () => false,
+      focusedId: null,
+    } as unknown as IBattleSurface;
+    const units = [
+      mech({ unitId: 'atlas', name: 'Atlas AS7-D', position: { q: 0, r: 3 } }),
+      mech({
+        unitId: 'marauder',
+        name: 'Marauder MAD-3R',
+        side: GameSide.Opponent,
+        position: { q: 0, r: -3 },
+      }),
+      mech({
+        unitId: 'hidden',
+        name: 'Locust LCT-1V',
+        side: GameSide.Opponent,
+        fogStatus: 'hidden',
+      }),
+    ];
+    const { getAllByTestId, queryByText } = render(
+      <BattleSurface.Provider value={surface}>
+        <svg>
+          <TabletopLabels
+            tokens={units}
+            projection={projection}
+            scale={0.36}
+            visibleRect={{ x: -540, y: -710, width: 1080, height: 1420 }}
+          />
+        </svg>
+      </BattleSurface.Provider>,
+    );
+    const tags = getAllByTestId('tabletop-label');
+    expect(tags).toHaveLength(2);
+    for (const tag of tags) expect(tag).toHaveAttribute('data-detail', detail);
+    expect(queryByText('Locust')).toBeNull();
+    if (detail === 'full') {
+      expect(queryByText('Atlas')).toBeInTheDocument();
+      expect(queryByText('Marauder')).toBeInTheDocument();
+    }
+  },
+);
+
+it('keeps the name of a finished unit that a notice hides completely', () => {
+  const surface = {
+    serverMode: 'hosted',
+    panel: 'details',
+    spectating: false,
+    finished: {},
+    canFocus: () => false,
+    focusedId: null,
+  } as unknown as IBattleSurface;
+  const notice = { x: -200, y: -40, width: 400, height: 80 };
+  const { getByTestId, getByText } = render(
+    <BattleSurface.Provider value={surface}>
+      <svg>
+        <TabletopLabels
+          tokens={[
+            mech({
+              unitId: 'atlas',
+              name: 'Atlas AS7-D',
+              position: { q: 0, r: 0 },
+            }),
+          ]}
+          projection={projection}
+          scale={0.36}
+          visibleRect={{ x: -1170, y: -540, width: 2340, height: 1080 }}
+          overlayKeepouts={[notice]}
+        />
+      </svg>
+    </BattleSurface.Provider>,
+  );
+  expect(getByTestId('tabletop-label')).toHaveAttribute('data-detail', 'full');
+  expect(getByText('Atlas')).toBeInTheDocument();
+});
+
 // A notice can lie over a whole piece on a short landscape board. No line can
 // reach the piece then, but a piece that still shows needs its connector.
 it.each([

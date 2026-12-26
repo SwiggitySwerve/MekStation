@@ -282,3 +282,135 @@ it('moves a fully on-screen hosted destination out from under the round controls
     header.y + header.height,
   );
 });
+
+const hostInsets = (height: number) => [
+  { x: 8, y: 8, width: 44, height: 200 },
+  { x: 147, y: height - 52, width: 96, height: 44 },
+  { x: 113.875, y: 8, width: 162.25, height: 44 },
+  { x: 338, y: 8, width: 44, height: 200 },
+  { x: 8, y: height - 96, width: 140.390625, height: 44 },
+  { x: 120.90625, y: 58, width: 148.1875, height: 146 },
+  { x: 8, y: 216, width: 248, height: height - 320 },
+];
+
+// The guest has no banner, and Details is wider and lower.
+const guestInsets = [
+  { x: 8, y: 8, width: 44, height: 200 },
+  { x: 147, y: 615, width: 96, height: 44 },
+  { x: 113.875, y: 8, width: 162.25, height: 44 },
+  { x: 338, y: 8, width: 44, height: 200 },
+  { x: 8, y: 571, width: 140.390625, height: 44 },
+  { x: 109.203125, y: 58, width: 171.578125, height: 92 },
+  { x: 8, y: 404.3125, width: 336, height: 158.6875 },
+];
+
+// The network banner leaves a 598 or 599 px field. The result and Details
+// leave a strip only 12 px high, but there is room beside both rectangles.
+it.each([
+  {
+    height: 598,
+    radius: 8,
+    hexes: [
+      { q: -6, r: 2 },
+      { q: 0, r: 8 },
+    ],
+  },
+  {
+    height: 599,
+    radius: 8,
+    hexes: [
+      { q: -6, r: 2 },
+      { q: 0, r: 8 },
+    ],
+  },
+  {
+    height: 598,
+    radius: 5,
+    hexes: [
+      { q: 5, r: 0 },
+      { q: -5, r: 0 },
+    ],
+  },
+  {
+    height: 599,
+    radius: 8,
+    hexes: [
+      { q: 8, r: -2 },
+      { q: -8, r: 2 },
+    ],
+  },
+  // Neighbours on the edge of the map: the pan limit rules out most offsets.
+  {
+    height: 598,
+    radius: 5,
+    hexes: [
+      { q: -5, r: 0 },
+      { q: -5, r: 1 },
+    ],
+  },
+  {
+    height: 598,
+    radius: 8,
+    hexes: [
+      { q: -8, r: 0 },
+      { q: -8, r: 4 },
+    ],
+  },
+  // Guest: the pan limit pushed the first slide back under a control.
+  {
+    height: 667,
+    radius: 5,
+    hexes: [
+      { q: -3, r: -2 },
+      { q: -2, r: 5 },
+    ],
+  },
+])(
+  'keeps both pieces clear of the finished sheet at height $height on a radius $radius map ($hexes)',
+  ({ height, radius, hexes }) => {
+    const viewport = { width: 390, height };
+    const viewBox = buildMapViewBox(radius);
+    const insets = height > 600 ? guestInsets : hostInsets(height);
+    const fit = fitBoardCamera(
+      { hexes, viewBox, viewport, layers, insets },
+      'fixed',
+    )!;
+    expect(fit.rotation).toBe(0);
+    const k = Math.min(viewport.width / viewBox.width, height / viewBox.height);
+    const { pan, zoom } = fit.target;
+    const pad = (HEX_WIDTH * k * zoom) / 2;
+    for (const hex of hexes) {
+      const p = projectMapPoint(
+        hexToPixel(hex.q, hex.r),
+        'tabletop',
+        fit.rotation,
+      );
+      const x = viewport.width / 2 + (p.x * zoom + pan.x) * k;
+      const y = height / 2 + (p.y * zoom + pan.y) * k;
+      expect(
+        Math.min(x, viewport.width - x, y, height - y),
+      ).toBeGreaterThanOrEqual(pad - 1e-6);
+      expect(
+        insets.filter(
+          (r) =>
+            x + pad >= r.x &&
+            x - pad <= r.x + r.width &&
+            y + pad >= r.y &&
+            y - pad <= r.y + r.height,
+        ),
+      ).toEqual([]);
+    }
+  },
+);
+
+it('keeps the whole board when a full overlay leaves no placement at any scale', () => {
+  expect(
+    fitBoardCamera(
+      {
+        ...landscape,
+        insets: [{ x: 0, y: 0, ...viewport }],
+      },
+      'fixed',
+    )?.target,
+  ).toEqual({ pan: { x: 0, y: 0 }, zoom: 1 });
+});

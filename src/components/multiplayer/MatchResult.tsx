@@ -25,13 +25,17 @@ import {
   type IPostBattleReport,
 } from '@/utils/gameplay/postBattleReport';
 
+export const GUEST_EXIT = 'You can close this tab.';
+
 export function MatchResult({
   session,
   side,
   sideNames,
+  homeGuest = isAtHomeDoor(),
   overBoard = false,
 }: {
   readonly session: IGameSession;
+  readonly homeGuest?: boolean;
   /** Null for somebody who only watched. */
   readonly side: GameSide | null;
   readonly sideNames: LobbySideNames;
@@ -83,7 +87,9 @@ export function MatchResult({
           </>
         )}
       </p>
-      {!isAtHomeDoor() && (
+      {homeGuest ? (
+        <p className="text-text-theme-primary mt-1 text-sm">{GUEST_EXIT}</p>
+      ) : (
         <Link
           href={`/replay-library?replay=${encodeURIComponent(session.id)}`}
           prefetch={false}

@@ -155,6 +155,7 @@ import {
   useSharedScreen,
   type ISharedScreen,
 } from './sharedScreen';
+import { ViewerSideLabel } from './SidePanel';
 import {
   quietBattleStatus,
   TacticalLifecycleStateBanner,
@@ -170,6 +171,8 @@ export interface INetworkedGameSurfaceProps {
   readonly fitViewport?: boolean;
   /** Hub navigation and room identity stay available before and during play. */
   readonly roomHeader?: React.ReactNode;
+  /** The lobby retains this for the tab, even when the page marker expires. */
+  readonly homeGuest?: boolean;
   /** Host controls beside the paused board's waiting message. */
   readonly rejoin?: React.ReactNode;
   readonly compactAvailability?: boolean;
@@ -333,6 +336,7 @@ function NetworkedBattle({
   mirrorSession: receivedSession,
   fitViewport = false,
   roomHeader,
+  homeGuest,
   rejoin,
   compactAvailability,
   mirrorEvents,
@@ -639,9 +643,11 @@ function NetworkedBattle({
         {roomHeader}
         <MatchClosedPanel
           info={closedInfo}
+          showHubLink={!roomHeader}
           result={
             mirrorSession?.currentState.result && (
               <MatchResult
+                homeGuest={homeGuest}
                 session={mirrorSession}
                 side={localSide}
                 sideNames={sideNames}
@@ -927,7 +933,10 @@ function NetworkedBattle({
     <MarkAwayList {...awayProps} awaited={awaited} />
   );
   const authority = !runsBattle && (
-    <NetworkedAuthorityStrip projection={authorityProjection} />
+    <NetworkedAuthorityStrip
+      projection={authorityProjection}
+      completed={completed}
+    />
   );
   // Keep the same projected permissions in the shared and standalone panels.
   const canCorrect = playsAsHost || (runsBattle && !completed);
@@ -985,6 +994,7 @@ function NetworkedBattle({
     const boardSide = localSide ?? GameSide.Player;
     const peer = mirrorSession.sideOwners?.[boardSide] ?? boardSide;
     const quiet = quietBattleStatus(feedback);
+    const showStatus = !completed || feedback.state !== 'live';
     const lifecycle = (
       <TacticalLifecycleStateBanner
         posture={feedback}
@@ -1052,13 +1062,18 @@ function NetworkedBattle({
               >
                 {!paused && roomHeader}
                 {authority}
+                {!shared && localSide && wonBy?.[localSide] && (
+                  <ViewerSideLabel side={localSide} name={wonBy[localSide]} />
+                )}
                 {presenceCheck}
                 {!choosingResult && guidance && <p>{guidance}</p>}
                 {!completed && !spectator && orders(undefined, true)}
                 {revealPanel}
                 {details}
                 {choosingResult && guidance && <p>{guidance}</p>}
-                {quiet && <div className={styles.quietStatus}>{lifecycle}</div>}
+                {quiet && showStatus && (
+                  <div className={styles.quietStatus}>{lifecycle}</div>
+                )}
               </aside>
             }
             notice={
@@ -1066,6 +1081,7 @@ function NetworkedBattle({
                 {/* A campaign mission shows its own result. */}
                 {completed && !unitOwners && (
                   <MatchResult
+                    homeGuest={homeGuest}
                     overBoard
                     session={mirrorSession}
                     side={spectator ? null : localSide}
@@ -1075,7 +1091,9 @@ function NetworkedBattle({
                 {shared?.turnOf && !completed && (
                   <SharedTurn side={shared.turnOf} />
                 )}
-                <BoardStatus quiet={quiet}>{lifecycle}</BoardStatus>
+                {showStatus && (
+                  <BoardStatus quiet={quiet}>{lifecycle}</BoardStatus>
+                )}
                 <MenuOutlet host={voteRow}>{openVote}</MenuOutlet>
                 {results.notice}
                 {/* The board and Match Details share a single description.
