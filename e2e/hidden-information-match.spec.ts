@@ -16,7 +16,7 @@ import {
   type TestInfo,
 } from '@playwright/test';
 
-import { chooseUnit } from './helpers/createMatch';
+import { chooseUnit, createMatch } from './helpers/createMatch';
 import {
   advancePhase,
   deferToOtherSeat,
@@ -166,15 +166,20 @@ async function hostMatch(
   page: Page,
   displayName: string,
   beforeCreate?: () => Promise<void>,
+  hidden = true,
 ): Promise<string> {
   await page.goto('/multiplayer');
   await page.getByLabel('Vault Password').fill(PASSWORD);
   await page.getByLabel('Display name').fill(displayName);
   await page.getByLabel('Map radius').fill('8');
   await page.getByLabel('Turn limit').fill('5');
-  await page.getByLabel('Hidden Information').selectOption('identified');
+  await page
+    .getByLabel('Hidden Information')
+    .selectOption(hidden ? 'identified' : '');
   await beforeCreate?.();
-  await page.getByRole('button', { name: 'Create Match' }).click();
+  // In an open match the host chooses the units before the lobby.
+  if (hidden) await page.getByRole('button', { name: 'Create Match' }).click();
+  else await createMatch(page);
   await page.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {
     timeout: 90_000,
   });
@@ -742,6 +747,91 @@ test('a host who only watches goes back, and each side sees what it had seen the
     for (const page of [again.first, again.winner]) await walkForward(page);
     await expect(unit(alpha.page, THEIRS)).toBeVisible({ timeout: 15_000 });
     await expect(unit(bravo.page, MINE)).toBeVisible({ timeout: 15_000 });
+  } finally {
+    await Promise.all(seats.map(({ page }) => page.context().close()));
+    if (identities.length > 0)
+      await request.delete('/api/e2e/vault-identity', {
+        headers: HEADERS,
+        data: { ids: identities },
+      });
+  }
+});
+
+test('a host who only watches an open battle goes back, and everybody is told', async ({
+  browser,
+  request,
+}, info) => {
+  test.setTimeout(240_000);
+  const master = await openSeat(browser);
+  const alpha = await openSeat(browser);
+  const bravo = await openSeat(browser);
+  const seats = [master, alpha, bravo];
+  const identities: string[] = [];
+  const dialog = master.page.getByRole('dialog', {
+    name: 'Rewind This Battle?',
+  });
+  const point = dialog.getByLabel('Go Back To');
+  const confirm = dialog.getByTestId('gm-rewind-confirm');
+  const back = master.page.getByRole('button', { name: 'Rewind Battle…' });
+  /** A new phase closes the panel. */
+  const openPanel = () =>
+    master.page.getByRole('button', { name: /Correct or Rewind/ }).click();
+  try {
+    identities.push(await identity(request, 'Game Master'));
+    const roomCode = await hostMatch(
+      master.page,
+      'Game Master',
+      undefined,
+      false,
+    );
+    identities.push(await identity(request, 'Player Bravo'));
+    await joinMatch(bravo.page, roomCode);
+    await ready(bravo.page, 'bravo-1');
+    await master.page.getByRole('button', { name: 'Leave Seat' }).click();
+    identities.push(await identity(request, 'Player Alpha'));
+    await joinMatch(alpha.page, roomCode);
+    await ready(alpha.page, 'alpha-1');
+    await master.page.getByRole('button', { name: 'Launch match' }).click();
+    for (const { page } of seats)
+      for (const name of ['Atlas', 'Marauder'])
+        await expect(page.getByText(name, { exact: true }).first()).toBeVisible(
+          { timeout: 30_000 },
+        );
+
+    await advancePhase(alpha.page, bravo.page);
+    const { winner, first } = await deferToOtherSeat(alpha.page, bravo.page);
+    await openPanel();
+    await back.click();
+    await expect(confirm).toBeEnabled({ timeout: 15_000 });
+    const before = await point.inputValue();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await master.page.keyboard.press('Escape');
+    for (const page of [first, winner]) await walkForward(page);
+
+    await openPanel();
+    await expect(back).toBeVisible();
+    await pictures(info, master.page, 'open-rewind-button');
+    await back.click();
+    await expect(confirm).toBeEnabled({ timeout: 15_000 });
+    await point.selectOption(before);
+    await expect(confirm).toBeEnabled({ timeout: 15_000 });
+    await expect(dialog.getByTestId('gm-rewind-learned')).toHaveCount(0);
+    await pictures(info, master.page, 'open-rewind-dialog');
+    await confirm.click();
+    await expect(dialog).toContainText('The battle was taken back.', {
+      timeout: 30_000,
+    });
+    await dialog.getByRole('button', { name: 'Close' }).click();
+
+    for (const { page } of [alpha, bravo])
+      await expect(
+        page.getByText('The game master went back to Turn 1, Initiative.'),
+      ).toBeVisible({ timeout: 15_000 });
+    await pictures(info, alpha.page, 'open-rewind-told');
+
+    // The battle goes on from there.
+    const again = await deferToOtherSeat(alpha.page, bravo.page);
+    for (const page of [again.first, again.winner]) await walkForward(page);
   } finally {
     await Promise.all(seats.map(({ page }) => page.context().close()));
     if (identities.length > 0)
