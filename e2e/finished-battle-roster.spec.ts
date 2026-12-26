@@ -717,18 +717,40 @@ for (const [ending, hostOutcome, guestOutcome] of [
     }
   });
 
+async function expectClearDetails(page: Page) {
+  await expectClearBoard(page, battlePanel(page));
+  const rotations = page.getByRole('button', {
+    name: /^Rotate tabletop camera/,
+  });
+  await expect(rotations).toHaveCount(2);
+  const names = await fullUnitNames(page);
+  for (const items of [names, page.getByTestId(/^unit-token-/)]) {
+    await expect(items).toHaveCount(2);
+    await expectNoOverlap(
+      [
+        { label: 'Rotate left', locator: rotations.first() },
+        { label: 'Rotate right', locator: rotations.last() },
+        { label: 'First unit', locator: items.first() },
+        { label: 'Second unit', locator: items.last() },
+      ],
+      'Finished camera controls',
+    );
+  }
+}
+
 for (const device of ['phone', 'desktop'])
   test(`${device} Match Details keeps both units clear after Hold Position and concession @game @multiplayer`, async ({
     browser,
     request,
   }) => {
     test.setTimeout(120_000);
-    const host = await browser.newPage({ viewport: DESKTOP });
-    const guest = await browser.newPage({
+    const options = {
       viewport: DESKTOP,
       hasTouch: device === 'phone',
       isMobile: device === 'phone',
-    });
+    };
+    const host = await browser.newPage(options);
+    const guest = await browser.newPage(options);
     let ids: readonly string[] = [];
     try {
       const { identityIds } = await launchOneVersusOne({
@@ -745,7 +767,8 @@ for (const device of ['phone', 'desktop'])
       });
       ids = identityIds;
       if (device === 'phone') {
-        await guest.setViewportSize({ width: 390, height: 844 });
+        for (const page of [host, guest])
+          await page.setViewportSize({ width: 390, height: 844 });
         // Rejoin during Movement with the phone’s initial camera.
         await guest.reload();
       }
@@ -761,12 +784,12 @@ for (const device of ['phone', 'desktop'])
       await expect(guest.getByTestId('match-result')).toContainText('DEFEAT');
       const panel = battlePanel(guest);
       await expect(panel).toHaveAttribute('data-battle-panel', 'details');
-      await expectClearBoard(guest, panel);
+      await expectClearDetails(guest);
       await closeBattlePanel(guest);
       await expectClearUnitNames(guest);
       for (const player of [guest, host]) {
         await openBattleDetails(player, 'Match Details');
-        await expectClearBoard(player, battlePanel(player));
+        await expectClearDetails(player);
         await closeBattlePanel(player);
         await expectClearUnitNames(player);
       }

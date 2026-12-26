@@ -120,17 +120,15 @@ function finishedDetails(root: Element) {
     ?.querySelector(':scope > [data-battle-panel="details"]');
 }
 
-function floatingDetails(root: Element, portrait: boolean) {
+function playerDetails(root: Element, portrait: boolean) {
   const panel = finishedDetails(root);
   if (!panel) return null;
   const desktop = panel.parentElement?.dataset.battleRoot === 'desktop';
-  const role = panel
-    .querySelector('[data-viewer-role]')
-    ?.getAttribute('data-viewer-role');
-  return (role === 'guest-player' && (portrait || desktop)) ||
-    (role === 'host-gm' && desktop)
-    ? panel
-    : null;
+  if (!portrait && !desktop) return null;
+  const role =
+    panel.querySelector<HTMLElement>('[data-viewer-role]')?.dataset.viewerRole;
+  if (role !== 'host-gm' && role !== 'guest-player') return null;
+  return { panel, docked: role === 'host-gm' && !desktop };
 }
 
 interface IFitViewport {
@@ -152,11 +150,14 @@ export function measureFitFrame(root: ParentNode, viewport: IFitViewport) {
   const insets = Array.from(root.querySelectorAll(selector))
     .flatMap((el) => insetElements(el, 'fit'))
     .map((el) => relativeFrame(el, viewport));
-  const panel = root instanceof Element && floatingDetails(root, portrait);
-  const sheet = panel && relativeFrame(panel, viewport);
-  const floating = !!sheet && intersectsViewport(sheet, width, height);
-  if (floating) insets.push(sheet);
-  return { insets, floating };
+  const details = root instanceof Element && playerDetails(root, portrait);
+  if (details && !details.docked) {
+    const sheet = relativeFrame(details.panel, viewport);
+    if (intersectsViewport(sheet, width, height)) insets.push(sheet);
+  }
+  // A dock also moves the rotation buttons up. Keep their new positions
+  // even though the dock itself is already outside the map viewport.
+  return { insets, refitDetails: !!details };
 }
 
 export function measureFitInsets(
