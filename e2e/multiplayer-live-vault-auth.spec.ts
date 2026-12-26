@@ -1104,7 +1104,7 @@ test.describe('multiplayer live vault-auth flow', () => {
       for (const page of [hostPage, guestPage]) {
         await expect(await reviewShots(page)).toContainText('1 of');
         await expect(page.getByTestId('phase-name')).toHaveText(
-          /^(Melee|Player wins|Opponent wins|Draw)$/,
+          /^(Melee|Alpha wins|Bravo wins|Draw)$/,
         );
       }
       await checkPlayerBoard(first);
@@ -1228,7 +1228,7 @@ test.describe('multiplayer live vault-auth flow', () => {
       }
       for (const page of [hostPage, guestPage]) {
         await expect(page.getByTestId('phase-name')).toHaveText(
-          outcome === 'Melee' ? 'Player wins' : outcome,
+          outcome === 'Melee' ? 'Alpha wins' : outcome,
         );
         await expect(battlePhase(page)).toHaveAccessibleDescription(
           'Battle complete.',

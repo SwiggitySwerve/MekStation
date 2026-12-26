@@ -706,6 +706,8 @@ function NetworkedBattle({
   // Playable surface
   // ---------------------------------------------------------------------------
 
+  // A campaign mission has no result card and keeps the plain side names.
+  const wonBy = unitOwners ? undefined : sideNames;
   const finished = completed && fitViewport;
   const phase = (
     <PhaseBanner
@@ -718,7 +720,7 @@ function NetworkedBattle({
           ? ownership.activeSide
           : (ownership.activeSide ?? GameSide.Player)
       }
-      phaseLabel={finished || alternating ? turnStage(state) : undefined}
+      phaseLabel={finished || alternating ? turnStage(state, wonBy) : undefined}
       turnLabel={
         finished
           ? 'Complete'
@@ -919,6 +921,7 @@ function NetworkedBattle({
             }
             gate={gate}
             commandedBy={crew.commandedBy}
+            sideNames={wonBy}
             playerAdapted={playerAdapted}
             movementCapabilities={movementCapabilities}
             onOrder={(order) => {

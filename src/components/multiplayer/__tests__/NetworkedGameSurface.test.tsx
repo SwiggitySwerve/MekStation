@@ -540,7 +540,7 @@ describe('NetworkedGameSurface — lifecycle', () => {
           within(result).getByRole('link', { name: 'Watch Replay' }),
         ).toBeVisible();
         expect(screen.getByTestId('phase-name')).toHaveTextContent(
-          /^Player wins$/,
+          /^Alpha wins$/,
         );
         expect(banner).not.toHaveTextContent(/Shooting|Melee|left/i);
         for (const id of [

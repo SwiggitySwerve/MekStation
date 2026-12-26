@@ -55,6 +55,7 @@ export interface IServerBattleProps {
   readonly movementCapabilities?: ReadonlyMap<string, IMovementCapability>;
   readonly gate: CommandAvailability;
   readonly commandedBy?: IServerBattleControls['commandedBy'];
+  readonly sideNames?: IServerBattleControls['sideNames'];
   readonly onOrder: (order: CampaignAction) => void;
   readonly onOpponent?: () => void;
   readonly mode: IServerBattleControls['mode'];
@@ -184,6 +185,7 @@ function ProjectedBattle({
   gate,
   waitingFor,
   commandedBy,
+  sideNames,
   viewerId,
   mode,
   paused,
@@ -316,6 +318,7 @@ function ProjectedBattle({
         mode,
         viewerId,
         commandedBy,
+        sideNames,
         paused,
         watching,
         detailsAction,
