@@ -27,6 +27,8 @@ export interface IExportSources {
 export interface IExportOptions {
   /** Set for the copy MekStation keeps itself before it replaces the data. */
   readonly ownBackup?: boolean;
+  /** Battles that hide something and still run; the file gets none of them. */
+  readonly hiddenMatches?: readonly string[];
 }
 
 export interface IExportSummary {
@@ -78,7 +80,7 @@ export const REPLAY_FILE =
 export async function exportUserData(
   sources: IExportSources,
   destination: string,
-  { ownBackup = false }: IExportOptions = {},
+  { ownBackup = false, hiddenMatches = [] }: IExportOptions = {},
 ): Promise<IExportSummary> {
   const { databases, userDataPath } = sources;
   const target = path.resolve(destination);
@@ -98,7 +100,12 @@ export async function exportUserData(
     const handle = await fs.open(partial, 'wx', 0o600);
     let summary: IExportSummary;
     try {
-      summary = await writeExport(sources, staging, new ZipFile(handle));
+      summary = await writeExport(
+        sources,
+        staging,
+        new ZipFile(handle),
+        hiddenMatches,
+      );
       await handle.sync();
     } finally {
       await handle.close();
@@ -115,9 +122,13 @@ async function writeExport(
   sources: IExportSources,
   staging: string,
   zip: ZipFile,
+  hiddenMatches: readonly string[],
 ): Promise<IExportSummary> {
   const { databases } = sources;
   const leftOut = [...ALWAYS_LEFT_OUT];
+  if (hiddenMatches.length > 0) {
+    leftOut.push('Battles with hidden information that are not over yet');
+  }
   const copy = path.join(staging, 'copy.db');
 
   for (const [name, source, holds] of [
@@ -130,7 +141,7 @@ async function writeExport(
       continue;
     }
     try {
-      await copyDatabase(source, copy);
+      await copyDatabase(source, copy, hiddenMatches);
     } catch (error) {
       console.error(`Could not export ${name}:`, error);
       if (!isDamaged(error)) throw error;
@@ -143,7 +154,11 @@ async function writeExport(
 
   for (const [index, source] of databases.olderMatches.entries()) {
     try {
-      await copyDatabase(await stageClosed(source, staging), copy);
+      await copyDatabase(
+        await stageClosed(source, staging),
+        copy,
+        hiddenMatches,
+      );
     } catch (error) {
       console.error(`Could not export ${source}:`, error);
       leftOut.push(`Older matches that could not be read: ${source}`);
@@ -255,10 +270,14 @@ const RESTORES: Readonly<Record<string, (columns: string) => string>> = {
 
 /**
  * Copies a database that may be open and in use, with SQLite's own backup so
- * the newest writes are included. Secrets are removed from the copy, which
- * must then pass SQLite's integrity check.
+ * the newest writes are included. Secrets and the hidden matches are removed
+ * from the copy, which must then pass SQLite's integrity check.
  */
-async function copyDatabase(source: string, target: string): Promise<void> {
+async function copyDatabase(
+  source: string,
+  target: string,
+  hiddenMatches: readonly string[],
+): Promise<void> {
   await fs.rm(target, { force: true });
   const original = new DatabaseSync(source, { readOnly: true, timeout: 5000 });
   try {
@@ -278,6 +297,7 @@ async function copyDatabase(source: string, target: string): Promise<void> {
     for (const [table, removal] of Object.entries(SECRETS)) {
       if (hasTable.get(table)) copy.exec(removal);
     }
+    if (hiddenMatches.length > 0) removeMatches(copy, hiddenMatches);
     // One self-contained file, without the bytes of deleted rows.
     copy.exec('PRAGMA journal_mode = DELETE');
     copy.exec('VACUUM');
@@ -285,6 +305,43 @@ async function copyDatabase(source: string, target: string): Promise<void> {
   } finally {
     copy.close();
   }
+}
+
+/** The columns that name a match: its own rows, its journal, its GM drafts. */
+const MATCH_COLUMNS = ['match_id', 'stream_id', 'campaign_session_id'];
+
+/**
+ * Removes every row of these matches. The journal refuses deletions by
+ * triggers, which are taken off for it and put back.
+ */
+function removeMatches(copy: DatabaseSync, matchIds: readonly string[]): void {
+  const triggers = copy
+    .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger'")
+    .all();
+  for (const { name } of triggers) copy.exec(`DROP TRIGGER "${name}"`);
+  const columns = copy
+    .prepare(
+      `SELECT t.name AS name, c.name AS key
+         FROM sqlite_master AS t, pragma_table_info(t.name) AS c
+        WHERE t.type = 'table'`,
+    )
+    .all();
+  const ids = JSON.stringify(matchIds);
+  for (const { name, key } of columns) {
+    if (!MATCH_COLUMNS.includes(String(key))) continue;
+    copy
+      .prepare(
+        `DELETE FROM "${name}" WHERE "${key}" IN (SELECT value FROM json_each(?))`,
+      )
+      .run(ids);
+  }
+  // These name only the event they belong to.
+  for (const table of ['event_journal_entity_refs', 'event_journal_causations'])
+    if (columns.some(({ name }) => name === table))
+      copy.exec(
+        `DELETE FROM ${table} WHERE event_id NOT IN (SELECT event_id FROM event_journal_events)`,
+      );
+  for (const { sql } of triggers) copy.exec(String(sql));
 }
 
 class DamagedError extends Error {}

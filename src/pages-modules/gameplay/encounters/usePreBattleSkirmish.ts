@@ -18,6 +18,7 @@ import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGa
 import { EncounterStatus, type IEncounter } from '@/types/encounter';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { sameNormalizedUnitIdentity } from '@/types/unit/UnitReference';
+import { soloHiddenOpening } from '@/utils/gameplay/hiddenInformation';
 import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 import {
   projectAssignedPilotAbilities,
@@ -192,15 +193,24 @@ async function createInteractiveSkirmishSession(
     ...(victoryConditions.length > 0 ? { victoryConditions } : {}),
     optionalRules: config.optionalRules ?? encounter.optionalRules,
   };
+  const hidden = soloHiddenOpening(
+    encounter.mapConfig.hiddenInformation,
+    launchConfig.mapRadius,
+  );
   const grid = createEncounterGrid({
     radius: launchConfig.mapRadius,
     terrain: launchConfig.terrainPreset,
     mapNumber: encounter.mapConfig.mapNumber,
     board: encounter.mapConfig.board,
     mission: recordedMission(launchConfig.victoryConditions),
+    deployRow: hidden?.deployRow,
   });
   const seed = resolveSkirmishLaunchSeed(seedOverride);
-  const session = buildFromSkirmishConfig(launchConfig, { seed, grid });
+  const session = buildFromSkirmishConfig(launchConfig, {
+    seed,
+    grid,
+    hidden,
+  });
   const [playerAdapted, opponentAdapted] = await Promise.all([
     Promise.all(
       config.player.units.map((unit) => adaptSelection(unit, GameSide.Player)),
@@ -225,6 +235,7 @@ async function createInteractiveSkirmishSession(
     optionalRules: session.config.optionalRules,
     minefields: launchConfig.minefields,
     minefieldSetting: encounter.mapConfig.minefields,
+    hidden,
     environmentalConditions,
     grid,
   });

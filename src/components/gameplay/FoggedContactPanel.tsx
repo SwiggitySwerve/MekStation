@@ -116,6 +116,16 @@ export function FoggedContactPanel({
           Turn {seenOnTurn}
         </ContactRow>
       )}
+      {inSight?.flight && (
+        <ContactRow label="Altitude" testId="fogged-contact-altitude">
+          {inSight.flight.altitude || 'On the Ground'}
+        </ContactRow>
+      )}
+      {!!inSight?.flight?.altitude && (
+        <ContactRow label="Velocity" testId="fogged-contact-velocity">
+          {inSight.flight.velocity}
+        </ContactRow>
+      )}
       {typeof inSight?.armorPercent === 'number' && (
         <ContactRow label="Armor" testId="fogged-contact-armor">
           About {inSight.armorPercent}%

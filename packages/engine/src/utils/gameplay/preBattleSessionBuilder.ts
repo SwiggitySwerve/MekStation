@@ -9,6 +9,7 @@
  */
 
 import type { SPAUnitType } from '@/types/pilot/SPADesignation';
+import type { soloHiddenOpening } from '@/utils/gameplay/hiddenInformation';
 
 import {
   GameSide,
@@ -116,6 +117,8 @@ interface ISkirmishLaunchOpening {
   readonly seed: number;
   /** The launched map; its non-default terrain is recorded. */
   readonly grid: IHexGrid;
+  /** What the player may know of the enemy; absent: everything. */
+  readonly hidden?: ReturnType<typeof soloHiddenOpening>;
 }
 
 /** Recorded when a skirmish names no victory condition. */
@@ -254,7 +257,7 @@ export function buildFromSkirmishConfig(
       ...(config.victoryConditions ?? SKIRMISH_VICTORY_CONDITIONS),
     ],
     optionalRules: [...(config.optionalRules ?? [])],
-    ...(opening ? { seed: opening.seed } : {}),
+    ...(opening ? { seed: opening.seed, ...opening.hidden } : {}),
   };
 
   return createGameSession(gameConfig, [...playerUnits, ...opponentUnits], {

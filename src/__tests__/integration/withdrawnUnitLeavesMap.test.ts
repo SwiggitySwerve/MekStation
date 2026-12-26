@@ -71,7 +71,6 @@ const BOARDS: Record<string, (session: IGameSession) => readonly IUnitToken[]> =
         playerSide: GameSide.Player,
         localFogPlayerId: 'player',
         visibilityState: { ...session.currentState, sideOwners: null },
-        fogContactMemory: new Map(),
       }),
     solo: (session) =>
       buildSoloTokens(session, {

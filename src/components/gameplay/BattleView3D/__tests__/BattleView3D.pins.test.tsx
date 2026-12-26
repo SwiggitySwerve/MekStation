@@ -8,6 +8,7 @@ import React from 'react';
 import * as THREE from 'three';
 
 import type { IHexTerrain } from '@/types/gameplay';
+import type { IFogContact, IFogViewState } from '@/types/gameplay/FogView';
 
 import { TerrainType } from '@/types/gameplay';
 
@@ -47,15 +48,30 @@ jest.mock('react-use-measure', () => ({
 }));
 
 const written: string[] = [];
+const drawn: unknown[] = [];
+/** The first stroke of the shared `eye` drawing. */
+const EYE_LID = 'M2 12s4-8 10-8 10 8 10 8-4 8-10 8S2 12 2 12Z';
+// jsdom has no Path2D.
+class Path {
+  constructor(readonly d: string) {}
+}
 const getContext = HTMLCanvasElement.prototype.getContext;
 beforeAll(() => {
+  Object.assign(globalThis, { Path2D: Path });
   HTMLCanvasElement.prototype.getContext = (() => ({
     measureText: (text: string) => ({ width: text.length * 20 }),
     strokeText() {},
+    beginPath() {},
+    arc() {},
+    fill() {},
+    roundRect() {},
+    setTransform() {},
+    stroke: (path?: unknown) => drawn.push(path),
     fillText: (text: string) => written.push(text),
   })) as unknown as typeof getContext;
 });
 afterAll(() => {
+  Reflect.deleteProperty(globalThis, 'Path2D');
   HTMLCanvasElement.prototype.getContext = getContext;
 });
 
@@ -70,7 +86,10 @@ const lake: IHexTerrain = {
   features: [{ type: TerrainType.Water, level: 2 }],
 };
 
-function view(pins: readonly IMapPin[]) {
+function view(
+  pins: readonly IMapPin[],
+  contacts: IFogViewState['contacts'] = {},
+) {
   return (
     <MapPinsContext.Provider
       value={{ pins, place: jest.fn(), remove: jest.fn() }}
@@ -79,6 +98,7 @@ function view(pins: readonly IMapPin[]) {
         radius={2}
         hexTerrain={[hill, lake]}
         tokens={[]}
+        fogView={{ contacts, activeSide: null, activeUnitId: null }}
         headingStep={0}
         reducedMotion
         onHeadingChange={jest.fn()}
@@ -124,4 +144,36 @@ it('stands each pin on the ground or water of its hex, with its name', async () 
   act(() => rerender(view([pins[1]])));
   await waitFor(() => expect(pin(1, 0)).toBeUndefined());
   expect(pin(-1, 0)).toBeDefined();
+});
+
+it('marks the hex of a unit the game master showed until it is found', async () => {
+  const told: IFogContact = {
+    detail: 'contact',
+    seen: false,
+    turn: 3,
+    told: true,
+    lastKnown: { position: hill.coordinate, facing: 0 },
+  };
+  const { told: _, ...found } = told;
+  const mark = (unitId: string) =>
+    mockDrawn.scene?.getObjectByName(`told-contact-${unitId}`);
+  const { rerender } = render(view([], { shown: told, found }));
+  await waitFor(() => expect(mark('shown')).toBeDefined());
+  expect(mark('found')).toBeUndefined();
+  const at = hexToWorld(hill.coordinate);
+  const { x, y, z } = mark('shown')!.position;
+  expect([x, z]).toEqual([at.x, at.z]);
+  expect(y).toBeGreaterThan(3 * LEVEL_HEIGHT);
+  // The eye of the flat map's mark is drawn.
+  expect(drawn).toContainEqual(expect.objectContaining({ d: EYE_LID }));
+
+  // It never takes a click meant for the unit or the ground under it.
+  const down = new THREE.Raycaster(
+    new THREE.Vector3(at.x, 20, at.z),
+    new THREE.Vector3(0, -1, 0),
+  );
+  expect(down.intersectObject(mark('shown')!, true)).toEqual([]);
+
+  act(() => rerender(view([], { shown: { ...found, seen: true } })));
+  await waitFor(() => expect(mark('shown')).toBeUndefined());
 });

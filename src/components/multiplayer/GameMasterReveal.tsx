@@ -2,6 +2,7 @@ import React, { useMemo, useRef } from 'react';
 
 import type { GameSide, IGameSession } from '@/types/gameplay';
 
+import { FOG_DETAIL_LABEL } from '@/components/gameplay/fogDetailLabels';
 import { Button } from '@/components/ui/Button';
 import { Disclosure } from '@/components/ui/Disclosure';
 import { LogSign } from '@/components/ui/Log';
@@ -14,12 +15,6 @@ import {
 } from '@/types/gameplay/FogView';
 import { battleSides } from '@/utils/gameplay/battleSides';
 
-const DETAIL_LABEL: Readonly<Record<FogDetail, string>> = {
-  contact: 'Position',
-  identified: 'Rough Condition',
-  exact: 'Everything',
-};
-
 /** What the side knows of one unit: in sight, seen earlier, or not found. */
 function KnownSign({
   contact,
@@ -28,7 +23,7 @@ function KnownSign({
 }): React.ReactElement {
   if (!contact)
     return <LogSign icon="unavailable" word="Not Found" title="Not Found" />;
-  const known = DETAIL_LABEL[contact.detail];
+  const known = FOG_DETAIL_LABEL[contact.detail];
   if (contact.seen)
     return (
       <>
@@ -138,7 +133,7 @@ export function GameMasterReveal({
                           disabled={disabled}
                           onClick={() => onReveal(unit.id, detail, learner)}
                         >
-                          {DETAIL_LABEL[detail]}
+                          {FOG_DETAIL_LABEL[detail]}
                         </Button>
                       ))}
                     </div>
