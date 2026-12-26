@@ -44,6 +44,7 @@ import {
   type IAftermath,
   isMoveDamage,
 } from './replayLogFolds';
+import { checkReasons } from './replayLogReasons';
 
 /** A row over a run of events: the event it is worded by and the last it tells. */
 interface IRunRow {
@@ -141,6 +142,7 @@ export function moveRowParts(
             : name,
         result: [
           roll,
+          ...checkReasons(events, check),
           check.passed ? 'Passed' : 'Failed',
           check.altitudeLost ? `Altitude -${check.altitudeLost}` : '',
         ]
