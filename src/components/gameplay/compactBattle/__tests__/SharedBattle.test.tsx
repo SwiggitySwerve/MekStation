@@ -158,7 +158,7 @@ it.each([390, 1440])(
       expect(within(orders).queryByText('W Walk · R Run')).toBeNull();
       fireEvent.click(orders);
       expect(orders).not.toHaveClass('primaryMove');
-      // The open tools hold their own Pass, so this button only names Move.
+      // The quick tools hold their own Pass, so this button only names Move.
       expect(within(orders).getByText('Move')).toBeVisible();
       expect(orders).not.toHaveTextContent('or Pass');
       expect(within(orders).getByText('W Walk · R Run')).toBeVisible();
@@ -196,6 +196,24 @@ it.each([390, 1440])(
     ).toEqual({ kind: 'Pass', unitId: playerId });
   },
 );
+
+it.each([
+  [3, 'Movement · W Walk · R Run · J Jump'],
+  [0, 'Movement · W Walk · R Run'],
+])('explains the jump letter for a unit with %i jump MP', (jumpMP, key) => {
+  const peer = hosted(reach(GamePhase.Movement));
+  render(
+    <NetworkedGameSurface
+      {...peer}
+      playerAdapted={peer.playerAdapted.map((unit) => ({ ...unit, jumpMP }))}
+    />,
+  );
+  const orders = screen.getByTestId('compact-orders');
+  expect(orders).toHaveAccessibleDescription(key);
+  fireEvent.click(orders);
+  // The visible line stays short enough for a phone.
+  expect(within(orders).getByText('W Walk · R Run')).toBeVisible();
+});
 
 it('announces whose turn it is and keeps the phase action unavailable while waiting', () => {
   const peer = hosted(reach(GamePhase.WeaponAttack, opponentId));

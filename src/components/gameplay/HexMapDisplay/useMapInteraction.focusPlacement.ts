@@ -267,7 +267,8 @@ const VIEW_ZOOM_STEPS = 24;
  * cannot, or null when no step has room. It tries the overview's own scale,
  * then closer, since a closer view can put the points on different sides of a
  * control, and pulls back only if neither works. Room can come and go between
- * scales, so it tries each step instead of halving the range.
+ * scales, so it tries each step instead of halving the range. The pan stays
+ * within the camera's own limit.
  */
 export function nearestClearView({
   points,
@@ -301,7 +302,8 @@ export function nearestClearView({
     viewport.height / (k * (high.y - low.y + 2 * HEX_SIZE)),
   );
   for (const end of [limit, ZOOM_MIN]) {
-    for (let step = 0; step <= VIEW_ZOOM_STEPS; step++) {
+    // The way out starts one step on: zoom 1 was the first one tried.
+    for (let step = end === ZOOM_MIN ? 1 : 0; step <= VIEW_ZOOM_STEPS; step++) {
       const zoom = 1 + ((end - 1) * step) / VIEW_ZOOM_STEPS;
       if (zoom < ZOOM_MIN || zoom > limit) continue;
       const scale = k * zoom;

@@ -351,27 +351,21 @@ export function fitCameraToHexes({
       y: (placed.y - preferred.y) / k,
     };
     const pan = slide && clampPanToViewBox(slide, 1, viewBox);
+    const slid = pan ? { zoom: 1, pan } : whole;
     // The pan limit can push a piece back under the control it slid out from.
-    const held = pan && (pan.x !== slide.x || pan.y !== slide.y);
-    if (!pan || held) {
-      const slid = pan ? { zoom: 1, pan } : whole;
-      if (focus || aiming || framed.some(isDestination)) return slid;
-      const found = nearestClearView({
+    const kept = pan && pan.x === slide.x && pan.y === slide.y;
+    if (kept || focus || aiming || framed.some(isDestination)) return slid;
+    const cap = Math.min(maxZoom, tokenCapZoom);
+    return (
+      nearestClearView({
         points,
         insets,
         viewport,
         viewBox,
         k,
-        maxZoom: Math.min(maxZoom, tokenCapZoom),
-      });
-      return found
-        ? {
-            zoom: found.zoom,
-            pan: clampPanToViewBox(found.pan, found.zoom, viewBox),
-          }
-        : slid;
-    }
-    return { zoom: 1, pan };
+        maxZoom: cap,
+      }) ?? slid
+    );
   }
   let zoom = clamp(
     Math.min(fitZoom, tokenCapZoom, maxZoom),
