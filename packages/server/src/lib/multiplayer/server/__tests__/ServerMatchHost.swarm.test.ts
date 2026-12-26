@@ -9,9 +9,16 @@ import { physicalOptionsByTarget } from '@/lib/battle-session/planning/physicalA
 import {
   declareMovementIntent,
   declarePhysicalIntent,
+  endPhaseIntent,
   passActivationIntent,
 } from '@/lib/multiplayer/gameIntentMap';
-import { Facing, GameEventType, GamePhase, GameSide } from '@/types/gameplay';
+import {
+  Facing,
+  GameEventType,
+  GamePhase,
+  GameSide,
+  GameStatus,
+} from '@/types/gameplay';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSession';
 
@@ -25,9 +32,11 @@ it.each([
   ['platoon', 'infantry/clan-foot-point-anti-mech-flamer', ATLAS],
   // The same orders against a tank, which then shakes the squad off instead.
   ['squad', ELEMENTALS, 'vehicles/Manticore Heavy Tank'],
+  // The Atlas leaves the map with the squad on it, and the battle can end.
+  ['squad', ELEMENTALS, ATLAS, true],
 ])(
   "carries a %s's swarm from %s onto %s to both players",
-  async (kind, source, hostSource) => {
+  async (kind, source, hostSource, leaves = false) => {
     const vehicle = hostSource !== ATLAS;
     const { host, session, phase, send, advanceTo, mirrors } =
       await openHostedBattle({
@@ -210,6 +219,37 @@ it.each([
           session().currentState.units.atlas.swarmedByUnitId,
         );
       }
+      await host.closeMatch();
+      return;
+    }
+    if (leaves) {
+      await send(GUEST, {
+        type: 'withdraw',
+        payload: { unitId: 'atlas', edge: 'south' },
+        authorPeerId: GUEST,
+      });
+      const atlas = () => session().currentState.units.atlas;
+      while (atlas().position.r < 8) {
+        await advanceTo(GamePhase.WeaponAttack);
+        await advanceTo(GamePhase.Movement);
+        expectLink('squad', 'atlas');
+        const { q, r } = atlas().position;
+        await send(
+          GUEST,
+          declareMovementIntent(GUEST, {
+            unitId: 'atlas',
+            to: { q, r: Math.min(8, r + 5) },
+            facing: Facing.South,
+            movementType: 'run',
+          }),
+        );
+        expect(atlas().position.r).toBeGreaterThan(r);
+      }
+      expectLink('squad', 'atlas');
+      await send(HOST, endPhaseIntent(HOST));
+      expect(atlas().hasRetreated).toBe(true);
+      expectLink();
+      expect(session().currentState.status).toBe(GameStatus.Completed);
       await host.closeMatch();
       return;
     }

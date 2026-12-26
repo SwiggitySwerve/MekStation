@@ -41,7 +41,10 @@ import {
   type IPhysicalAttackContext,
 } from '@/utils/gameplay/gameSession';
 import { rollSessionControlRolls } from '@/utils/gameplay/gameSessionControlRolls';
-import { canAdvancePhase } from '@/utils/gameplay/gameSessionCore';
+import {
+  canAdvancePhase,
+  enterNextPhase,
+} from '@/utils/gameplay/gameSessionCore';
 import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHeat.helpers';
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
 import { resolveIncomingArtillery } from '@/utils/gameplay/hexAttackResolution';
@@ -174,7 +177,8 @@ export function advanceInteractiveSessionPhase(
     return context.getSession();
   };
 
-  // Check before spending any dice or applying any pending effects.
+  // Check before spending any dice or applying any pending effects, and only
+  // here: those effects can set a unit free that has no turn in this phase.
   if (sequencedTurns && !canAdvancePhase(session))
     throw new Error('Unit activations pending');
 
@@ -221,7 +225,7 @@ export function advanceInteractiveSessionPhase(
     );
     session = runMoraleAndWithdrawalPass(session);
     session = applyMissionExits(session);
-    session = advancePhase(session);
+    session = enterNextPhase(session);
     context.setSession(session);
     return;
   }
@@ -252,7 +256,7 @@ export function advanceInteractiveSessionPhase(
       context.grid?.(),
     );
     session = runMoraleAndWithdrawalPass(session);
-    session = advancePhase(session);
+    session = enterNextPhase(session);
     context.setSession(session);
     return;
   }
@@ -281,7 +285,7 @@ export function advanceInteractiveSessionPhase(
       context.grid?.(),
     );
     session = runMoraleAndWithdrawalPass(session);
-    session = advancePhase(session);
+    session = enterNextPhase(session);
     context.setSession(session);
     return;
   }
