@@ -60,8 +60,8 @@ export function waitTarget(url?: string): { matchId?: string } | null {
   return readHomeEntry(url.slice(WAIT.length));
 }
 
-export function waitLocation(matchId?: string): string {
-  return matchId ? WAIT_GAME + encodeURIComponent(matchId) : WAIT;
+export function waitLocation(matchId: string): string {
+  return WAIT_GAME + encodeURIComponent(matchId);
 }
 
 export function codeEntry(path?: string): boolean {
@@ -119,6 +119,7 @@ export async function join(
   address: string,
   close: (reason: string) => Promise<void>,
   savedReturn: boolean,
+  browserDeviceId: () => string | undefined,
 ): Promise<void> {
   const form = await readDoorForm(req);
   if (!form) {
@@ -143,7 +144,7 @@ export async function join(
   if (!(await mayEnterGame(game, guests.returning(earlier))))
     // The right code identified this battle, even on a first visit to /.
     return writeEntryPage(res, 409, BATTLE_STARTED, '', game.matchId);
-  const admitted = await guests.admit(name, earlier);
+  const admitted = await guests.admit(name, earlier, browserDeviceId());
   if (!admitted) return retry(429, GUEST_LIST_FULL);
   sendToGame(res, game, admitted.session);
 }

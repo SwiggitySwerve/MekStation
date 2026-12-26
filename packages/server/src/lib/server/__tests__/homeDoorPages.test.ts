@@ -139,6 +139,9 @@ it('points to a name-only request without inferring who holds the selected seat'
   show((res) => writeEntryPage(res, 200, '', '', 'battle-A'));
   const form = document.querySelector('form')!;
   const ask = form.querySelector(askAction)!;
+  expect(ask).toHaveAccessibleDescription(
+    /Ask to Join.*open lobby or a campaign/i,
+  );
   expect(ask.nextElementSibling).toHaveTextContent(
     /Returning.*Ask to Join.*request a move/i,
   );
@@ -191,7 +194,7 @@ it('explains a stopped wait without attributing a decline or losing the game', (
   expect(show((res) => writeRefusal(res, 'battle-A'))).toBe(403);
   expect(document.querySelector('h1')).toHaveTextContent('Request Unavailable');
   expect(document.body).toHaveTextContent(
-    /couldn’t confirm approval.*stop waiting.*Ask the host.*invitation.*Home Network.*Returning\?/i,
+    /couldn’t confirm approval.*stop waiting.*Ask to Join again.*open lobby or a campaign.*Returning\?/i,
   );
   expect(document.querySelector('h1 + p')).toHaveTextContent(
     /^We couldn’t confirm approval/,

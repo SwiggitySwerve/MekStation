@@ -37,7 +37,11 @@ import { DOOR_GUEST_HEADER } from './homeDoorCampaign';
 import { hasOtherGame, ownsBookmark, sessionOf } from './homeDoorCookies';
 import { answerDesign } from './homeDoorDesignPage';
 import { createDesignShelf } from './homeDoorDesigns';
-import { deviceRequest, deviceRoute } from './homeDoorDeviceHttp';
+import {
+  deviceRequest,
+  deviceRoute,
+  rememberedBrowser,
+} from './homeDoorDeviceHttp';
 import { createDeviceRequests, type IDeviceRequests } from './homeDoorDevices';
 import {
   codeEntry,
@@ -199,6 +203,7 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
         peerAddress(req) ?? '',
         close,
         target.path === RETURN_TO_GAME,
+        () => rememberedBrowser(req, seats.devices)?.deviceId,
       );
     const guest = await returningGuest(seats, session);
     if (guest === 'not-playing')

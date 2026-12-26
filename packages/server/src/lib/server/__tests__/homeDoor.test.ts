@@ -18,6 +18,7 @@ import { WebSocket, WebSocketServer } from 'ws';
 
 import {
   deviceChallenge,
+  DEVICE_PICKUP_MS,
   DEVICE_REQUEST_MS,
   DEVICE_WAIT_MS,
   HOME_RECORD_FEATURE_HEADER,
@@ -805,9 +806,10 @@ describe('Allow on the home network', () => {
   async function ask(name: string, cookie = '') {
     const reply = await post('ask', { name }, cookie);
     expect(reply.status).toBe(303);
-    expect(reply.headers.location).toBe('/door/wait');
+    const wait = reply.headers.location!;
+    expect(wait).toBe(`/door/wait?game=${status().matchId}`);
     const Cookie = cookies(reply);
-    const waiting = await send(port, 'GET', '/door/wait', { Cookie });
+    const waiting = await send(port, 'GET', wait, { Cookie });
     expect(waiting.status).toBe(200);
     const request = status().requests?.find((r) => r.displayName === name);
     if (!request) throw new Error('missing request');
@@ -815,7 +817,7 @@ describe('Allow on the home network', () => {
     expect(JSON.stringify(status())).not.toContain(
       Cookie.split(';')[0].split('=')[1],
     );
-    return { Cookie, requestId: request.requestId };
+    return { Cookie, requestId: request.requestId, wait };
   }
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -1158,6 +1160,45 @@ describe('Allow on the home network', () => {
     }
   });
 
+  it.each([1, 7])(
+    'keeps the approved guest’s place on a code retry beside %i namesakes',
+    async (count) => {
+      const { code } = status();
+      for (let i = 0; i < count; i++) await session(port, code, 'Bea');
+      const { Cookie, requestId, wait } = await ask('Bea');
+      expect(
+        await door.decide(matchId, { action: 'allow', requestId }),
+      ).toEqual({ ok: true });
+      const before = status().guests;
+      expect(before).toHaveLength(count + 1);
+      const approved = before[count];
+      jest.spyOn(Date, 'now').mockReturnValue(Date.now() + DEVICE_PICKUP_MS);
+      const refused = await send(port, 'GET', wait, { Cookie });
+      expect(refused.status).toBe(403);
+      expect(refused.body).toContain(`href="/?game=${matchId}"`);
+      const retry = (value: string) =>
+        post(
+          'return',
+          { name: 'Bea', code: value, returnMatchId: matchId },
+          Cookie,
+        );
+      expect((await retry('wrong')).status).toBe(401);
+      const joined = await retry(code);
+      expect(joined.status).toBe(303);
+      expect(joined.headers.location).toBe(BOARD);
+      expect(status().guests).toEqual(before);
+      expect((await identity(port, cookies(joined))).playerId).toBe(
+        approved.playerId,
+      );
+      // The device alone cannot replace the guest once the place is collected.
+      const other = await retry(code);
+      expect(other.status).toBe(count === 7 ? 429 : 303);
+      expect((await identity(port, cookies(joined))).playerId).toBe(
+        approved.playerId,
+      );
+    },
+  );
+
   it('keeps the browser ticket through the last possible approval and pickup', async () => {
     const reply = await post('ask', { name: 'Bea' });
     const ticket = reply.headers['set-cookie']?.find((line) =>
@@ -1216,7 +1257,7 @@ describe('Allow on the home network', () => {
     ).toBe(403);
     expect(status().devices).toEqual([]);
     expect((await post('ask', { name: 'Bea' }, Cookie)).headers.location).toBe(
-      '/door/wait',
+      `/door/wait?game=${matchId}`,
     );
   });
 

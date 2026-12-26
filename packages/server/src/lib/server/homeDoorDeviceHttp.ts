@@ -50,6 +50,16 @@ function browser(req: IncomingMessage) {
   return value && /^[\w-]{43}$/.test(value) ? value : undefined;
 }
 
+export function rememberedBrowser(
+  req: IncomingMessage,
+  devices: IDeviceRequests,
+): { value: string; deviceId: string } | undefined {
+  const value = browser(req);
+  if (!value) return undefined;
+  const deviceId = devices.browserDeviceId(digest(value));
+  return deviceId ? { value, deviceId } : undefined;
+}
+
 function raw(value: string, length: number) {
   const bytes = Buffer.from(value, 'base64');
   return bytes.length === length && bytes.toString('base64') === value
@@ -99,7 +109,9 @@ function answer(
   if (result.kind !== 'waiting') return writeRefusal(res, returnMatchId);
   const { ticket, word } = result;
   if (!browserSecret) return writeJson(res, 202, { ticket, word });
-  redirect(res, waitLocation(returnMatchId), [
+  // Even a first Ask now has a chosen game. Keep its retry on /door/return,
+  // where the browser sends its /door/ device cookie with a code submission.
+  redirect(res, waitLocation(game.matchId), [
     cookie(DEVICE, browserSecret, SESSION_AGE_MS),
     cookie(TICKET, ticket, DEVICE_WAIT_MS),
   ]);
@@ -178,12 +190,10 @@ export async function deviceRequest(
       await devices.request({ kind: 'mekstation', proof, displayName: name }),
     );
   }
-  const earlier = browser(req);
   // Never promote a caller-chosen secret into a remembered credential.
   const value =
-    earlier && devices.knowsBrowser(digest(earlier))
-      ? earlier
-      : randomBytes(32).toString('base64url');
+    rememberedBrowser(req, devices)?.value ??
+    randomBytes(32).toString('base64url');
   return answer(
     res,
     game,

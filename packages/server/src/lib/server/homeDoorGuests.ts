@@ -64,11 +64,12 @@ export interface IDoorGuests {
   /**
    * Let a guest in under a new session secret, or null when the door is full.
    * Call only after the code was right. A kept session of this game brings
-   * back its player; any other guest is new.
+   * back its player. Otherwise only a missed pickup on this device can be reused.
    */
   admit(
     displayName: string,
     returningSession?: string,
+    deviceId?: string,
   ): Promise<{ session: string; guest: IDoorGuest } | null>;
   /** Only an uncollected place on this device can be reissued on a retry. */
   grant(
@@ -161,6 +162,16 @@ export function createDoorGuests({
     return Date.now() < until ? { ...kept, until } : undefined;
   }
 
+  // Share the same rule for Ask and a correct invitation code. Only the
+  // requesting device can retry its uncollected place on this listener.
+  function uncollected(deviceId: string) {
+    expire();
+    const pending = Array.from(sessions).find(
+      ([, entry]) => entry.unclaimedFor === deviceId,
+    );
+    return pending && keptGuest(pending[0]);
+  }
+
   function remember(
     session: string,
     identity: Omit<IKeptGuest, 'sessionDigest'>,
@@ -248,20 +259,15 @@ export function createDoorGuests({
       return wrongInAll >= TRIES_IN_ALL ? 'close-door' : 'wrong';
     },
 
-    admit(displayName, returningSession) {
-      return issue(displayName, keptGuest(returningSession));
+    admit(displayName, returningSession, deviceId) {
+      const returning = keptGuest(returningSession);
+      if (returning || !deviceId) return issue(displayName, returning);
+      const pending = uncollected(deviceId);
+      return issue(displayName, pending, pending ? deviceId : undefined);
     },
 
     grant(displayName, deviceId, delivery) {
-      // An expired pickup ticket cannot be used again. A new request from
-      // the approved device can still use its uncollected lobby or campaign
-      // place. Never choose a player by name or replace a collected place.
-      expire();
-      const pending = Array.from(sessions).find(
-        ([, entry]) => entry.unclaimedFor === deviceId,
-      );
-      const kept = pending && keptGuest(pending[0]);
-      return issue(displayName, kept, deviceId, delivery);
+      return issue(displayName, uncollected(deviceId), deviceId, delivery);
     },
 
     collect(session, playerId) {

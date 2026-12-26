@@ -24,7 +24,7 @@ import {
   GUEST_LIST_FULL,
   DEVICE_WAIT_MS,
 } from '@/lib/multiplayer/homeDoorDevices';
-import { DIFFERENT_GAME } from '@/lib/multiplayer/homeDoorGame';
+import { BATTLE_STARTED, DIFFERENT_GAME } from '@/lib/multiplayer/homeDoorGame';
 import {
   DISPLAY_NAME_MAX_LENGTH,
   playName,
@@ -344,6 +344,7 @@ export function AwayGames({
     autoComplete: 'off',
     onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
       if (!entry) setEntry('draft');
+      if (error === BATTLE_STARTED && key !== 'name') setError(null);
       setForm({ ...typed, [key]: event.target.value });
     },
   });
@@ -362,14 +363,20 @@ export function AwayGames({
       ? 'Ask again without a code or use the current Home Network code.'
       : 'Enter the current Home Network code.';
   const retryAsk = canAsk && mismatch && !form.code.trim();
+  const started = formError === BATTLE_STARTED;
   const requestProblem =
+    started ||
     formError === DEVICE_APPROVAL_UNCONFIRMED ||
     formError === DEVICE_TRY_LATER ||
     formError === GUEST_LIST_FULL;
   const codeFirst = Boolean(formError && !mismatch && !requestProblem);
-  const source = selected
-    ? 'Check the address under Home Network on the host’s screen.'
-    : 'Find the address and code under Home Network on your friend’s computer.';
+  const source = started
+    ? canAsk
+      ? 'Choose Ask to Join so the host can move your seat here.'
+      : 'Open the host’s game page in a browser and request a seat move.'
+    : selected
+      ? 'Check the address under Home Network on the host’s screen.'
+      : 'Find the address and code under Home Network on your friend’s computer.';
   const explainRequest = !formError && !lacksPassword;
   const progress = retried ? 'Retrying…' : 'Joining…';
   const retryCode = mismatch && !retryAsk;
@@ -402,8 +409,9 @@ export function AwayGames({
     homePrimary &&
     (requestProblem || !hasReturn || multiple || Boolean(title)) &&
     !codeFirst &&
-    !form.code.trim();
+    (started || !form.code.trim());
   const joinPrimary =
+    !started &&
     homePrimary &&
     Boolean(ready) &&
     (!mismatch || listed?.state === 'needs-code');
@@ -694,6 +702,7 @@ export function AwayGames({
               aria-label={formTitle}
               onSubmit={(event) => {
                 event.preventDefault();
+                if (started) return;
                 setRetried(Boolean(mismatch));
                 void run(async () => {
                   setPassword('');
@@ -752,7 +761,7 @@ export function AwayGames({
                     formError ? `${instructions} home-result` : 'home-result'
                   }
                   fullWidth
-                  disabled={busy}
+                  disabled={busy || started}
                 >
                   {busy && !returning ? progress : joinLabel}
                 </Button>

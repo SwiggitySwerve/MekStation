@@ -6,6 +6,10 @@
 import type { ServerResponse } from 'node:http';
 
 import {
+  DEVICE_RETRY_HELP,
+  INVITATION_CODE_HELP,
+} from '@/lib/multiplayer/homeDoorDevices';
+import {
   ASK_TO_JOIN,
   BATTLE_STARTED,
   RETURN_TO_GAME,
@@ -123,7 +127,9 @@ export function writeEntryPage(
 ${nameHint ? `<p id="required" class="hint required">${nameHint}</p>` : ''}`;
   const introduction =
     !problem && !code
-      ? '<p id="intro">Enter your name. Use an invitation code or ask the host.</p>'
+      ? returnMatchId
+        ? `<p id="intro">Enter your name and choose Ask to Join. ${INVITATION_CODE_HELP}</p>`
+        : '<p id="intro">Enter your name. Use an invitation code or ask the host.</p>'
       : '';
   const ask = `<button type="submit" form="entry" formaction="${ASK_TO_JOIN}" formnovalidate${started ? '' : ` aria-describedby="${introduction ? 'intro ' : ''}returning"`}>${started ? 'Request My Seat' : 'Ask to Join'}</button>`;
   const input = `<input id="code" name="code"${retryCode ? ' class="retry"' : ''} autocomplete="off" autocapitalize="characters" required maxlength="16" ${codeAttributes} aria-describedby="${codeError ? 'problem ' : ''}code-hint"${codeError ? ' aria-invalid="true" autofocus' : ''}>`;
@@ -229,7 +235,7 @@ export function writeRefusal(
     403,
     `<h1>Request Unavailable</h1>
 <p>We couldn’t confirm approval. You can stop waiting.</p>
-<p>Ask the host for a new invitation or the code under Home Network.</p>
+<p>${DEVICE_RETRY_HELP}</p>
 <a href="${homeEntry(returnMatchId)}">Back to Join Options</a>
 ${RETURN_HELP}`,
   );

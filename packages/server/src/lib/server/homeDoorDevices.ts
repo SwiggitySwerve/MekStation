@@ -265,8 +265,8 @@ export function createDeviceRequests(
       challenges.delete(nonce);
       return pending?.name === name;
     },
-    knowsBrowser(proof: string) {
-      return !!book.device('browser', proof);
+    browserDeviceId(proof: string) {
+      return book.device('browser', proof)?.deviceId;
     },
     async request(visit: IVisit): Promise<DoorAdmission> {
       const meta = await getDefaultMatchStore().getMatchMeta(matchId);
@@ -359,7 +359,7 @@ export interface IDeviceRequests {
   admitRequest(address: string): boolean;
   challenge(name: string): { nonce: string; matchId: string };
   consume(nonce: string, name: string): boolean;
-  knowsBrowser(proof: string): boolean;
+  browserDeviceId(proof: string): string | undefined;
   request(visit: IVisit): Promise<DoorAdmission>;
   check(ticket: string, kind: HomeDeviceKind, proof?: string): DoorAdmission;
   decide(action: HomeDoorDeviceAction): ReturnType<IHomeDoor['decide']>;

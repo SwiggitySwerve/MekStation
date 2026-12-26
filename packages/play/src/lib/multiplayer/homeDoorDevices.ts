@@ -4,9 +4,11 @@ export const DEVICE_REQUEST_MS = 2 * 60_000;
 export const DEVICE_PICKUP_MS = 2 * 60_000;
 export const DEVICE_WAIT_MS = DEVICE_REQUEST_MS + DEVICE_PICKUP_MS;
 
+export const INVITATION_CODE_HELP =
+  'A code works for an open lobby or a campaign.';
+export const DEVICE_RETRY_HELP = `Choose Ask to Join again. ${INVITATION_CODE_HELP}`;
 /** Decline, timeout and a missed pickup have the same public reply. */
-export const DEVICE_APPROVAL_UNCONFIRMED =
-  'We couldn’t confirm approval. Choose Ask to Join again. A code works for an open lobby or a campaign.';
+export const DEVICE_APPROVAL_UNCONFIRMED = `We couldn’t confirm approval. ${DEVICE_RETRY_HELP}`;
 export const GUEST_LIST_FULL = 'No more players can join.';
 export const DEVICE_TRY_LATER = 'Too many requests. Try again in two minutes.';
 

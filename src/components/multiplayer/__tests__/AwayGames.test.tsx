@@ -13,7 +13,7 @@ import {
   DEVICE_APPROVAL_UNCONFIRMED,
   DEVICE_WAIT_MS,
 } from '@/lib/multiplayer/homeDoorDevices';
-import { DIFFERENT_GAME } from '@/lib/multiplayer/homeDoorGame';
+import { BATTLE_STARTED, DIFFERENT_GAME } from '@/lib/multiplayer/homeDoorGame';
 import { useIdentityStore } from '@/stores/useIdentityStore';
 
 import { AwayGames } from '../AwayGames';
@@ -103,12 +103,40 @@ it('joins, opens the game in the browser and lists it', async () => {
   expect(screen.getByLabelText('Invitation Code')).toHaveValue('');
 });
 
+it('offers a seat request instead of repeating a valid code for a running battle', async () => {
+  refusal = BATTLE_STARTED;
+  render(<AwayGames />);
+  fillAndJoin();
+  expect(await screen.findByText(BATTLE_STARTED)).toBeVisible();
+  const ask = screen.getByRole('button', { name: 'Ask to Join' });
+  const code = screen.getByRole('button', { name: 'Join With Code' });
+  expect(ask).toAppearBefore(code);
+  expect(ask).toHaveClass('bg-accent');
+  expect(ask).toHaveAccessibleDescription(
+    /browser you joined with.*move your seat/i,
+  );
+  expect(code).not.toHaveClass('bg-accent');
+  expect(code).toBeDisabled();
+  refusal = null;
+  waiting = true;
+  fireEvent.click(ask);
+  expect(await screen.findByTestId('away-check-word')).toBeVisible();
+  expect(posted.at(-1)).toEqual({
+    action: 'ask',
+    name: 'Robin',
+    address: '192.168.1.20',
+  });
+});
+
 it('shows the reason when the host refuses', async () => {
   refusal = 'That code is not right.';
   const onJoined = jest.fn();
   render(<AwayGames onJoined={onJoined} />);
   fillAndJoin();
   expect(await screen.findByText(refusal)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Join With Code' })).toHaveClass(
+    'bg-accent',
+  );
   expect(onJoined).not.toHaveBeenCalled();
   expect(window.open).not.toHaveBeenCalled();
 });
