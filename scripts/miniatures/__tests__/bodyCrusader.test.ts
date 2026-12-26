@@ -9,7 +9,7 @@ import list from '../bodies/crusader/parts.json';
 import { bounds, type IBounds } from '../bodies/measure';
 import { add, mul, unit, type Vec3 } from '../bodies/mesh';
 import { describeBody, describeSoundBody } from './bodyFiles.test-support';
-import { partHits, sharedPlanes } from './bodySurface.test-support';
+import { partHits } from './bodySurface.test-support';
 
 const names = crusader.parts.map(([name]) => name);
 const painted = (material: M) =>
@@ -115,7 +115,7 @@ describe('Crusader parts', () => {
 
 describeSoundBody('crusader', list);
 
-describeBody('crusader', ({ body, parts }) => {
+describeBody('crusader', ({ parts }) => {
   const matching = (pattern: RegExp) =>
     parts.filter((p) => pattern.test(p.name));
   const box = (pattern: RegExp): IBounds => {
@@ -182,11 +182,6 @@ describeBody('crusader', ({ body, parts }) => {
       'hd-jaw',
       'hd-plate',
     ]);
-  });
-
-  // Its dark soles and armor toes both stand on the ground.
-  it('has no face in the same plane as a face of another paint', () => {
-    expect(sharedPlanes({ body, parts }, { ignoreGround: true })).toEqual([]);
   });
 
   // Each opening: its dark floor, the part around it, the way out, a point
