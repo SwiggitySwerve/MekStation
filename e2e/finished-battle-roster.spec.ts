@@ -229,6 +229,21 @@ async function finishWithVolley(page: Page, units: Map<string, string>) {
         const marauder = units.get('Marauder')!;
         const phase = 'weapon_attack';
         const events = [
+          // Enter shooting with existing torso damage. Losing the head alone
+          // can leave this unit in the top band for total armor remaining.
+          {
+            type: 'damage_applied',
+            phase: 'movement',
+            actorId: marauder,
+            payload: {
+              unitId: marauder,
+              location: 'center_torso',
+              damage: 8,
+              armorRemaining: 27,
+              structureRemaining: 23,
+              locationDestroyed: false,
+            },
+          },
           {
             type: 'phase_changed',
             payload: { fromPhase: 'movement', toPhase: phase },
@@ -255,8 +270,21 @@ async function finishWithVolley(page: Page, units: Map<string, string>) {
               roll: 10,
               toHitNumber: 6,
               hit: true,
-              location: 'center_torso',
+              location: 'head',
               damage: 20,
+            },
+          },
+          {
+            type: 'damage_applied',
+            actorId: marauder,
+            payload: {
+              sourceUnitId: atlas,
+              unitId: marauder,
+              location: 'head',
+              damage: 20,
+              armorRemaining: 0,
+              structureRemaining: 0,
+              locationDestroyed: true,
             },
           },
           {
@@ -264,7 +292,7 @@ async function finishWithVolley(page: Page, units: Map<string, string>) {
             actorId: marauder,
             payload: {
               unitId: marauder,
-              cause: 'ct_destroyed',
+              cause: 'head_destroyed',
               killerUnitId: atlas,
             },
           },
@@ -320,11 +348,21 @@ async function checkLoss(page: Page, friendly: boolean, info: TestInfo) {
       );
       await expect(panel.getByTestId('record-sheet-destroyed')).toBeVisible();
       await expect(panel.getByTestId('location-armor-head')).toBeVisible();
+      await expect(panel.getByTestId('location-armor-center_torso')).toHaveText(
+        '27/35',
+      );
+      await expect(panel.getByTestId('location-armor-head')).toHaveText('0/9');
+      await expect(panel.getByTestId('location-structure-head')).toHaveText(
+        '0/3',
+      );
     } else {
       await expect(panel.getByTestId('inspector-unit-name')).toContainText(
         'Marauder',
       );
       await expect(panel.getByTestId('inspector-damage-band')).toBeVisible();
+      await expect(panel.getByTestId('inspector-damage-band')).toHaveText(
+        'Lightly Damaged',
+      );
       await expect(panel.getByTestId('inspector-status-flags')).toContainText(
         'Destroyed',
       );
