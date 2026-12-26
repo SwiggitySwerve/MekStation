@@ -138,22 +138,36 @@ export function validateBattleRecount(record: SerializedCampaign): void {
   const pilots = readBattlePilots(getPilotRepository(), record.body);
   if (!waiting.every((outcome) => canRecount(outcome, record.body)))
     throw new BattleCorrectionError('The battle result is incomplete.');
-  const checkQueue = (apply: typeof planSavedBattle) => {
+  const roster = record.body.rosterProjection;
+  const checkQueue = (
+    apply: typeof planSavedBattle,
+    rosterIds?: ReadonlySet<string>,
+  ) => {
     let trial = record;
     for (const outcome of waiting) {
       const { body, plan } = apply(trial, outcome, pilots, record.savedAt);
       if (plan.summary.skippedDuplicate)
         throw new BattleCorrectionError('The waiting battle already counted.');
+      // The planner omits computer allies and quarantined units from writes.
+      if (
+        rosterIds &&
+        plan.summary.unitsUpdated.some((id) => !rosterIds.has(id))
+      )
+        throw new BattleCorrectionError(
+          'The battle names a unit missing from the roster.',
+        );
       trial = { ...trial, body };
       validateSave(trial);
     }
   };
-  checkQueue(planSavedBattle);
+  // Only the recorded mapping can be checked against the saved roster.
+  // A browser launch can use session ids unrelated to the roster ids.
+  checkQueue(
+    planSavedBattle,
+    roster && new Set(roster.units.map((unit) => unit.unitId)),
+  );
   // Without an applied manifest, a host can also count the battle by
   // roster id. That path can apply damage the browser would quarantine.
-  if (
-    record.body.rosterProjection &&
-    waiting.some((result) => !result.unitManifest)
-  )
+  if (roster && waiting.some((result) => !result.unitManifest))
     checkQueue(planCoopBattle);
 }

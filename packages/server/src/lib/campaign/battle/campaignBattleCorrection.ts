@@ -53,7 +53,10 @@ import { GameSide } from '@/types/gameplay';
 import type { ICampaignJournalEnvelope } from '../sync/JournalCampaignEventStore';
 
 import { checkCampaign } from '../authority/campaignHealth';
-import { getOrCreateHostInstanceId } from '../authority/campaignHostInstance';
+import {
+  getOrCreateHostInstanceId,
+  readHostInstanceId,
+} from '../authority/campaignHostInstance';
 import { saveCampaignRecordThroughJournal } from '../authority/campaignRecordJournalSave';
 import { readCombatOutcomeReceipt } from '../sync/campaignCombatOutcomeInbox';
 import { battleConsequences } from './countedBattles';
@@ -68,7 +71,13 @@ export function savedBody({
   outcomes,
   pilots,
 }: ICampaignBattleSave): SerializedCampaignBody {
-  const hydrated = hydrateCampaignRecord(record, record.instanceId);
+  // A v1 row predates both identity fields. Use this host for migration
+  // only then, so a partial replica cannot be backfilled as a source.
+  const hostInstanceId =
+    record.instanceId === undefined && record.authority === undefined
+      ? readHostInstanceId(getSQLiteService().getDatabase())
+      : record.instanceId;
+  const hydrated = hydrateCampaignRecord(record, hostInstanceId ?? '');
   if (
     hydrated.kind === 'failed' ||
     hydrated.record.authority.role !== 'source' ||

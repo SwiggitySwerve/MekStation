@@ -129,3 +129,49 @@ it('keeps an unresolved launch unit available for quarantine', () => {
     recount({ unresolved: true, candidates: ['possible'] }),
   ).not.toThrow();
 });
+
+it.each(['applied', 'launch'])(
+  'checks the %s damage target against the saved roster',
+  (source) => {
+    function trial(rosterUnitId: string) {
+      const units = { ours: { rosterUnitId } };
+      const waiting = {
+        ...battle,
+        unitManifest: source === 'applied' ? units : undefined,
+      };
+      const campaign = campaignFixture({
+        pendingBattleOutcomes: [waiting],
+        battleUnitManifests:
+          source === 'launch'
+            ? {
+                [battle.matchId]: {
+                  units,
+                  complete: true,
+                  recordedOn: battle.capturedAt,
+                },
+              }
+            : undefined,
+      });
+      validateBattleRecount(
+        buildSerializedCampaign(campaign, 'device', 1, {
+          campaignId: campaign.id,
+          units: [
+            {
+              unitId: 'roster',
+              unitName: 'Locust',
+              unitRef: 'locust-lct-1v',
+              chassisVariant: 'LCT-1V',
+              readiness: 'Ready',
+            },
+          ],
+          pilots: [],
+          missions: [],
+          activeMissionId: null,
+          missionCount: 0,
+        }),
+      );
+    }
+    expect(() => trial('roster')).not.toThrow();
+    expect(() => trial('missing-unit')).toThrow('roster');
+  },
+);
