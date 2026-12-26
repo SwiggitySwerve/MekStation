@@ -8,6 +8,7 @@ import {
 import { SHAKE_OFF_SWARM_REASON } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { FIRE_CHECK_REASON } from '@/utils/gameplay/unitsInFire';
 
+import { openingSign } from '../BattleLogWords';
 import { replayLog } from '../replayLogRows';
 
 const T = GameEventType;
@@ -108,6 +109,25 @@ it('tells a hit on an enemy not known exactly without what is left of it', () =>
   expect(rows([opening, shown(2, 'trooper_1')])).toEqual([
     'Trooper 1 damaged: 2 damage',
   ]);
+});
+
+it('tells what the game master showed in one short row with the eye', () => {
+  const revealed = (id: number, payload: object) =>
+    event(id, T.UnitRevealed, { unitId: 'o1', ...payload });
+  const log = replayLog([
+    opening,
+    revealed(1, { detail: 'contact' }),
+    revealed(2, { detail: 'identified' }),
+    revealed(3, { detail: 'exact', toSide: GameSide.Player }),
+  ]).flatMap((turn) => turn.rows);
+  expect(
+    log.slice(1).map(({ actor, text, result }) => [actor?.name, text, result]),
+  ).toEqual([
+    ['Locust', 'Shown (GM)', 'Position'],
+    ['Locust', 'Shown (GM)', 'Rough Condition'],
+    ['Locust', 'Shown (GM) to Player', 'Everything'],
+  ]);
+  expect(openingSign(log[1].text)?.icon).toBe('eye');
 });
 
 it('says that an old recording did not apply a blow to a vehicle', () => {

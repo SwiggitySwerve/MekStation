@@ -15,11 +15,13 @@ import type {
   IPhysicalAttackResolvedPayload,
   IPilotHitPayload,
   ISpottingDeclaredPayload,
+  IUnitRevealedPayload,
   IViewedSpotterPayload,
 } from '@/types/gameplay';
 
 import { criticalOutcome } from '@/components/gameplay/damageFeedback';
 import { isCompleteSentence } from '@/components/gameplay/EventLogDisplay.conditionText';
+import { FOG_DETAIL_LABEL } from '@/components/gameplay/fogDetailLabels';
 import { rollComparison } from '@/components/gameplay/rollReadout';
 import { deriveLabelNames } from '@/components/gameplay/tabletop/labelNames';
 import {
@@ -296,6 +298,17 @@ function rowParts(
             ? 'Hit cover'
             : 'Miss',
         muted: !shot.hit,
+      };
+    }
+    case GameEventType.UnitRevealed: {
+      const { unitId, detail, toSide } = event.payload as IUnitRevealedPayload;
+      const to =
+        toSide && ` to ${turnSideLabel(toSide, recordedSides(events))}`;
+      return {
+        icon: 'status',
+        actor: unit(unitId),
+        text: `Shown (GM)${to ?? ''}`,
+        result: FOG_DETAIL_LABEL[detail],
       };
     }
     case GameEventType.GmCorrectionApplied:
