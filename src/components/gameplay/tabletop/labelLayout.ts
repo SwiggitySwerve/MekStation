@@ -34,16 +34,25 @@
  * drawn over a neighbour's plate.
  */
 
+import type { IUnitToken } from '@/types/gameplay';
+
 import {
   candidatesFor,
   preferredNamedPlacement,
   type ICandidate,
 } from './labelCandidates';
 import { chipSize } from './labelMetrics';
-import { labelMarkerFootprint, rectsOverlap } from './labelReserve';
 import {
+  LABEL_KEEPOUT_GAP_PX,
+  labelMarkerFootprint,
+  rectsOverlap,
+} from './labelReserve';
+import { labelRoutes, leaderLanes, type ILabelRoutes } from './labelRoute';
+import {
+  verticalLeader,
   leaderFor,
   leaderMeets,
+  leaderSpans,
   modelBox,
   offsetRect,
   rectInside,
@@ -93,6 +102,25 @@ export {
   type ILabelRect,
   type LabelTextMeasure,
 } from './labelTypes';
+
+/** True when this token's tag carries the chosen-target marker. */
+export function isChosenTarget(token: IUnitToken, id: string | null): boolean {
+  return id !== null && token.unitId === id && !token.isDestroyed;
+}
+
+/** Lower places first: selected, active, primary then secondary target. */
+export function tabletopLabelPriority(
+  token: IUnitToken,
+  focus?: string | null,
+): number {
+  if (focus === token.unitId) return -1;
+  if (token.isSelected) return 0;
+  if (token.isDestroyed) return 5;
+  if (token.isActiveUnit) return 1;
+  if (token.isActiveTarget) return 2;
+  if (token.isSecondaryTarget) return 3;
+  return 4;
+}
 
 /**
  * Place every item's tag. Returned in paint order: lowest priority first so
@@ -171,12 +199,13 @@ export function layoutTabletopScene(
     reservedChips.delete(item.id);
     const footprint = (rect: ILabelRect): ILabelRect =>
       item.marked ? labelMarkerFootprint(rect) : rect;
+    const otherModels = Array.from(modelRects.values()).filter(
+      (box) => box !== modelRects.get(item.id),
+    );
     const blocked = (rect: ILabelRect, detail: LabelDetail): boolean => {
       const covers = footprint(rect);
       if (occupied.some((o) => rectsOverlap(o, covers))) return true;
-      for (const [id, box] of Array.from(modelRects)) {
-        if (id !== item.id && rectsOverlap(box, rect)) return true;
-      }
+      if (otherModels.some((box) => rectsOverlap(box, rect))) return true;
       if (detail !== LabelDetail.Arrow) {
         for (const chipRect of Array.from(reservedChips.values())) {
           if (rectsOverlap(chipRect, rect)) return true;
@@ -186,19 +215,40 @@ export function layoutTabletopScene(
     };
     const fits = (rect: ILabelRect, detail: LabelDetail): boolean =>
       shows(footprint(rect)) && !blocked(rect, detail);
-    /** Leader back to the model, dropped where it would strike a chip. */
-    const leaderTo = (slot: LabelSlot, rect: ILabelRect) => {
+    const leaderObstacles = metrics.nearbyNames
+      ? [...keepouts, ...occupied, ...otherModels]
+      : keepouts;
+    const lanes = leaderLanes(item.anchor, model, leaderObstacles);
+    const leaderTo = (slot: LabelSlot, rect: ILabelRect, refine = false) => {
+      if (
+        metrics.nearbyNames &&
+        (slot === LabelSlot.Below || slot === LabelSlot.AboveHigh)
+      ) {
+        return verticalLeader(
+          rect,
+          item.anchor,
+          model,
+          leaderObstacles,
+          refine,
+          lanes.reaches,
+        );
+      }
       const leader = leaderFor(slot, rect, item.anchor, model);
-      return leader && leaderMeets(leader, keepouts) ? null : leader;
+      return leader && leaderMeets(leader, leaderObstacles) ? null : leader;
     };
     const meetsKeepout = (rect: ILabelRect): boolean => {
-      const covers = footprint(rect);
-      return keepouts.some((k) => rectsOverlap(k, covers));
+      const cover = footprint(rect);
+      const gap =
+        metrics.nearbyNames && !item.interactive
+          ? LABEL_KEEPOUT_GAP_PX
+          : undefined;
+      return keepouts.some((k) => rectsOverlap(k, cover, gap));
     };
     const place = (
       candidate: ICandidate,
       slot: LabelSlot,
       rect: ILabelRect,
+      refine = false,
     ): ILabelPlacement => ({
       id: item.id,
       detail: candidate.detail,
@@ -206,7 +256,7 @@ export function layoutTabletopScene(
       rect,
       wellSize: candidate.wellSize,
       plate: candidate.plate,
-      leader: leaderTo(slot, rect),
+      leader: leaderTo(slot, rect, refine),
       overlapped: false,
       priority: item.priority,
     });
@@ -224,9 +274,29 @@ export function layoutTabletopScene(
         item.anchor,
       );
     const candidates = candidatesFor(item, chip, measureText);
+    const routed = (view: ILabelRect) => {
+      const box = modelRects.get(item.id)!;
+      let routes: ILabelRoutes | null = null;
+      return (candidate: ICandidate): ILabelPlacement | null => {
+        routes ??= labelRoutes(box, leaderObstacles, view);
+        const plan = routes.plan(
+          candidate.width,
+          candidate.height,
+          (rect) => fits(rect, candidate.detail) && !meetsKeepout(rect),
+        );
+        if (!plan) return null;
+        const slot =
+          plan.rect.y > item.anchor.y ? LabelSlot.Below : LabelSlot.AboveHigh;
+        return {
+          ...place(candidate, slot, plan.rect),
+          leader: plan.leader,
+        };
+      };
+    };
 
     let placement: ILabelPlacement | null = null;
     if (keepouts.length > 0) {
+      const box = modelRects.get(item.id)!;
       placement = preferredNamedPlacement(
         candidates,
         rectFor,
@@ -235,8 +305,16 @@ export function layoutTabletopScene(
         place,
         (!!item.protectCosts || (!!item.focused && !!item.interactive)) &&
           viewport !== null,
+        metrics.nearbyNames,
+        item.interactive && viewport ? routed(viewport) : undefined,
+        keepouts.some((keepout) => rectInside(box, keepout, 0)),
+        lanes,
       );
     }
+    // The live search already tried clear direction chips. If even a chip
+    // cannot fit, retain the model's own facing dart instead of painting
+    // through a price or another name at the original anchor.
+    if (!placement && metrics.nearbyNames && keepouts.length) continue;
     for (const candidate of placement ? [] : candidates) {
       for (const slot of candidate.slots) {
         const rect = rectFor(candidate, slot);
@@ -267,7 +345,16 @@ export function layoutTabletopScene(
       };
     }
     placed.push(placement);
-    occupied.push(footprint(placement.rect));
+    const cover = footprint(placement.rect);
+    // Leave room for the selected outline between adjacent live names.
+    occupied.push(
+      metrics.nearbyNames && item.interactive
+        ? { ...cover, x: cover.x - 2, width: cover.width + 4 }
+        : cover,
+    );
+    if (metrics.nearbyNames && placement.leader) {
+      occupied.push(...leaderSpans(placement.leader));
+    }
   }
 
   return { placements: [...placed].reverse(), modelRects };

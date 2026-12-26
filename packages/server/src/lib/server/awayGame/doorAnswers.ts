@@ -10,6 +10,8 @@ import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { DOOR_RECORD_PAGE } from '@/lib/multiplayer/homeDoorGame';
 
+import { WELCOME_PASS } from '../homeDoorWelcome';
+
 const text = z.string();
 const nullable = text.nullable();
 
@@ -39,7 +41,7 @@ export const gameSchema = z.object({
   battles: z.array(text.regex(/^[\w-]+$/)).max(1000),
 });
 
-export const passSchema = z.object({ pass: text.regex(/^[\w-]{43}$/) });
+export const passSchema = z.object({ pass: text.regex(WELCOME_PASS) });
 
 // Loose: the header's digest covers every field, a newer build's included.
 const headerSchema = z.looseObject({

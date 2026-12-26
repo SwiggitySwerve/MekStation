@@ -10,6 +10,7 @@ import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProj
 
 import { coordToKey, hexEquals } from '@/utils/gameplay/hexMath';
 
+import type { IMovementTrace } from '../turnSequence/movementTraceModel';
 import type { IsometricTerrainOccluderInfo } from './projection';
 
 import { HexCell } from './HexCell';
@@ -76,6 +77,7 @@ export const TabletopMovementPrices = React.memo(
   function TabletopMovementPrices({
     hexes,
     destination,
+    traces,
     tacticalMapProjectionLookup,
     hoveredHex,
     hoverMpCost,
@@ -84,11 +86,17 @@ export const TabletopMovementPrices = React.memo(
     'tacticalMapProjectionLookup' | 'hoveredHex' | 'hoverMpCost'
   > & {
     readonly hexes: readonly IHexCoordinate[];
+    readonly traces?: readonly IMovementTrace[];
     /** The heading replaces this chip. Keep its label reservation. */
     readonly destination?: IHexCoordinate | null;
   }): React.ReactElement | null {
     const tabletop = useTabletopProjection();
     if (!tabletop) return null;
+    // A visible route owns its shaft. Keep the price reservations so unit
+    // names do not jump as the pointer moves from one destination to another.
+    const crossed = new Set(
+      traces?.flatMap(({ path }) => path.slice(1, -1).map(coordToKey)),
+    );
     return (
       <g pointerEvents="none">
         {hexes.map((hex) => {
@@ -104,6 +112,7 @@ export const TabletopMovementPrices = React.memo(
             !!hoveredHex && hexEquals(hoveredHex, hex),
             hoverMpCost,
           );
+          if (cost === undefined && crossed.has(key)) return null;
           const props = {
             hex,
             movementInfo: cell.movement,

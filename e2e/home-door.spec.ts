@@ -13,6 +13,7 @@ import {
   seedIdentity,
 } from './helpers/gmTwoPlayerMatchFlow';
 import { closeDoor, openDoor, pickNetwork, picture } from './helpers/homeDoor';
+import { resumeSeatAfterRestart } from './helpers/serverRestartEvidence';
 import { battleAdvance, openBattleDetails } from './helpers/sharedBattle';
 
 const PASSWORD = 'HomeDoorPassword123!';
@@ -74,13 +75,30 @@ test('a friend joins the battle over the home network with the code', async ({
     await expect(friend.getByRole('alert')).toBeVisible();
     // The picture code opens the same page with the code filled in.
     const typed = code.replace(' ', '');
-    await friend.goto(`${url}/?code=${typed}`);
+    await friend.goto(`${url}/?code=${typed}&game=${matchId}`);
     await expect(friend.getByLabel('Code')).toHaveValue(typed);
     await picture(friend, info, 'friend-code');
     // A phone's keyboard may write the code small.
     await friend.getByLabel('Code').fill(code.toLowerCase());
     await friend.getByLabel('Your Name').fill('Robin');
+    // Lose the first seat lookup after the successful join redirect.
+    // Its retry must stay on this game even if the room code is reused.
+    await friend.route(
+      '**/api/door/identity',
+      (route) => route.abort('internetdisconnected'),
+      { times: 1 },
+    );
     await friend.getByRole('button', { name: 'Join Game' }).tap();
+    await expect(friend).toHaveURL(
+      url + '/multiplayer/lobby/' + roomCode + '?game=' + matchId,
+    );
+    await expect(
+      friend.getByRole('heading', { name: 'Waiting for the Host' }),
+    ).toBeVisible();
+    await expect(
+      friend.getByRole('link', { name: 'Enter Code' }),
+    ).toHaveAttribute('href', '/?game=' + matchId);
+    await picture(friend, info, 'interrupted-join');
 
     await expect(friend.getByText('Robin').first()).toBeVisible({
       timeout: 20_000,
@@ -146,22 +164,45 @@ test('a friend joins the battle over the home network with the code', async ({
     await expect(host.getByRole('button', { name: 'Turn Off' })).toHaveCount(0);
     await expect(friend.request.get(url)).rejects.toThrow();
 
-    // The battle waits for the friend, so the host can let them back in.
+    // Keep the phone asleep long enough to see who the host is waiting for.
+    await phone.setOffline(true);
     const again = await openDoor(host);
+    await expect(door).toContainText('Robin is away');
+    await picture(host, info, 'door-battle-away', door);
     await eve.context().clearCookies();
     await enterAsEve(again);
     await expect(eve.getByRole('alert')).toHaveText(started);
     await picture(eve, info, 'stranger-started');
-    await friend.goto(`${again.url}/?code=${again.code.replace(' ', '')}`);
-    await friend.getByLabel('Your Name').fill('Robin');
-    await friend.getByRole('button', { name: 'Join Game' }).tap();
-    await friend.waitForURL(new RegExp(`/multiplayer/lobby/${matchId}$`));
-    await expect(friend.getByTestId('networked-game-surface')).toBeVisible({
-      timeout: 60_000,
-    });
+    // The open tab finds the host by itself, without another invitation.
+    await phone.setOffline(false);
+    await resumeSeatAfterRestart(friend);
     await expect(host.getByTestId('match-pause-overlay')).toHaveCount(0);
     await expect(door).toBeHidden();
     await picture(host, info, 'door-battle-back');
+
+    // Refresh the original lobby URL even though the battle now goes by id.
+    await friend.reload();
+    await resumeSeatAfterRestart(friend);
+    await friend.close();
+    const reopened = await phone.newPage();
+    await reopened.goto(again.url);
+    await reopened.waitForURL(new RegExp(`/multiplayer/lobby/${matchId}$`));
+    await resumeSeatAfterRestart(reopened);
+
+    // Losing the session, unlike losing the connection, needs the host.
+    await phone.clearCookies({ name: /^mekstation_door_session_/ });
+    await closeDoor(request);
+    await openDoor(host);
+    await expect(
+      reopened.getByText('Ask the host to let you back in.'),
+    ).toBeVisible({
+      timeout: 30_000,
+    });
+    const enter = reopened.getByRole('link', { name: 'Enter Code' });
+    await expect(enter).toHaveAttribute('href', `/?game=${matchId}`);
+    await picture(reopened, info, 'friend-needs-code', enter);
+    await enter.click();
+    await expect(reopened.getByLabel('Code')).toBeVisible();
   } finally {
     await deleteIdentities(request, [id]);
     await Promise.all([

@@ -23,8 +23,9 @@ function freePort(): Promise<number> {
 /** Another computer: the same build with a data folder of its own. */
 export async function startOwnServer(
   dataDir: string,
+  restartPort?: number,
 ): Promise<{ url: string; server: ChildProcess }> {
-  const port = await freePort();
+  const port = restartPort ?? (await freePort());
   const server = spawn(process.execPath, [OWN_SERVER], {
     stdio: 'ignore',
     env: {

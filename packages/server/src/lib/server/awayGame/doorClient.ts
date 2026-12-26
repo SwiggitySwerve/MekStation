@@ -14,8 +14,13 @@ import type {
 } from '@/lib/multiplayer/homeDoorGame';
 
 import { lifecycleRulesRequestHeaders } from '@/lib/campaign/persistence/lifecycleReaderGate';
-import { BATTLE_STARTED } from '@/lib/multiplayer/homeDoorGame';
+import {
+  BATTLE_STARTED,
+  DIFFERENT_GAME,
+  RETURN_TO_GAME,
+} from '@/lib/multiplayer/homeDoorGame';
 
+import { welcomePath } from '../homeDoorWelcome';
 import { campaignRecordSchema, type ICampaignRecord } from './campaignCopy';
 import { isDoorAddress, type IDoorAddress } from './doorAddress';
 import {
@@ -43,6 +48,7 @@ const PROBLEMS = {
   blocked:
     'The host is not letting you in: too many wrong codes were tried, or no more players can join.',
   started: BATTLE_STARTED,
+  'different-game': DIFFERENT_GAME,
   'bad-name': 'Type a name of up to 64 characters.',
   'not-joined':
     'The host did not let you in. Join again with the code on their screen.',
@@ -84,11 +90,15 @@ export interface IDoorClientOptions extends IDoorAddress {
 }
 
 export interface IDoorClient {
-  join(form: { code: string; name: string }): Promise<DoorJoin>;
+  join(form: {
+    code: string;
+    name: string;
+    returnMatchId?: string;
+  }): Promise<DoorJoin>;
   identity(): Promise<DoorReply<IDoorIdentity>>;
   game(): Promise<DoorReply<IDoorGameInfo>>;
   /** The address that opens the game in this friend's browser, once. */
-  wayIn(): Promise<DoorReply<string>>;
+  wayIn(matchId: string): Promise<DoorReply<string>>;
   record(matchId: string, from: number): Promise<DoorReply<DoorRecordAnswer>>;
   /** The campaign's record as a guest may read it. */
   campaign(campaignId: string): Promise<DoorReply<ICampaignRecord>>;
@@ -110,6 +120,7 @@ function joinResult({ status, cookies }: IAnswer): DoorJoin {
   if (status === 401) return refused('wrong-code');
   if (status === 429) return refused('blocked');
   if (status === 400) return refused('bad-name');
+  if (status === 412) return refused('different-game');
   if (status === 409) return refused('started');
   const session = cookies
     .map((cookie) => cookie.split(';')[0] ?? '')
@@ -209,9 +220,13 @@ export function createDoorClient(options: IDoorClientOptions): IDoorClient {
   }
 
   return {
-    async join({ code, name }) {
-      const form = new URLSearchParams({ code, name }).toString();
-      const answer = await send('POST', '/door', SMALL, form);
+    async join({ code, name, returnMatchId }) {
+      const form = new URLSearchParams({ code, name });
+      // Older hosts ignore extra fields on /door. A separate endpoint makes
+      // them refuse a saved return rather than join whichever game is open.
+      if (returnMatchId !== undefined) form.set('returnMatchId', returnMatchId);
+      const path = returnMatchId === undefined ? '/door' : RETURN_TO_GAME;
+      const answer = await send('POST', path, SMALL, form.toString());
       if ('kind' in answer) return answer;
       const result = joinResult(answer);
       if (result.kind === 'joined') sessions = [result.session];
@@ -222,12 +237,12 @@ export function createDoorClient(options: IDoorClientOptions): IDoorClient {
 
     game: () => ask('GET', '/api/door/game', gameSchema),
 
-    async wayIn() {
+    async wayIn(matchId) {
       const reply = await ask('POST', '/api/door/pass', passSchema);
       return reply.kind === 'answer'
         ? {
             kind: 'answer',
-            value: `http://${host}:${port}/door/enter?pass=${reply.value.pass}`,
+            value: `http://${host}:${port}${welcomePath(reply.value.pass, matchId)}`,
           }
         : reply;
     },

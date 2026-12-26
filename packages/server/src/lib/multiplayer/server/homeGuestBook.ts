@@ -13,6 +13,9 @@ import type {
   IKeptGuest,
 } from '@/lib/multiplayer/server/IMatchStore';
 
+type StoredGuest = IKeptGuest & { readonly lastJoinedAt: string };
+type GuestName = Pick<IKeptGuest, 'playerId' | 'displayName'>;
+
 const HOME_GUEST_SCHEMA_SQL = `
   CREATE TABLE IF NOT EXISTS mp_home_guests (
     match_id        TEXT NOT NULL,
@@ -39,22 +42,31 @@ export class SqliteHomeGuestBook implements IHomeGuestBook {
   }
 
   /** The guest of this game whose newest session has this digest. */
-  find(matchId: string, sessionDigest: string): IKeptGuest | undefined {
+  find(matchId: string, sessionDigest: string): StoredGuest | undefined {
     return this.db
       .prepare(
         `SELECT player_id AS playerId, display_name AS displayName,
                 public_key AS publicKey, private_key AS privateKey,
-                session_digest AS sessionDigest
+                session_digest AS sessionDigest, last_joined_at AS lastJoinedAt
            FROM mp_home_guests WHERE match_id = ? AND session_digest = ?`,
       )
-      .get(matchId, sessionDigest) as IKeptGuest | undefined;
+      .get(matchId, sessionDigest) as StoredGuest | undefined;
+  }
+
+  list(matchId: string): GuestName[] {
+    return this.db
+      .prepare(
+        `SELECT player_id AS playerId, display_name AS displayName
+       FROM mp_home_guests WHERE match_id = ? ORDER BY rowid`,
+      )
+      .all(matchId) as GuestName[];
   }
 
   /**
    * Adds the guest, or gives a kept one its new name and session. The keys
    * and `created_at` of a kept guest stay as they were.
    */
-  keep(matchId: string, guest: IKeptGuest): void {
+  keep(matchId: string, guest: IKeptGuest): string {
     const now = new Date().toISOString();
     this.db
       .prepare(
@@ -77,6 +89,7 @@ export class SqliteHomeGuestBook implements IHomeGuestBook {
         now,
         now,
       );
+    return now;
   }
 
   /** Whether the player joined this game through the home door. */
@@ -93,29 +106,38 @@ export class SqliteHomeGuestBook implements IHomeGuestBook {
 
 /** The dev store's book: gone with the process, like its matches. */
 export class InMemoryHomeGuestBook implements IHomeGuestBook {
-  private readonly guests = new Map<string, IKeptGuest>();
+  private readonly guests = new Map<string, StoredGuest>();
 
   /** The guest of this game whose newest session has this digest. */
-  find(matchId: string, sessionDigest: string): IKeptGuest | undefined {
+  find(matchId: string, sessionDigest: string): StoredGuest | undefined {
     return this.guests.get(JSON.stringify([matchId, sessionDigest]));
   }
 
+  list(matchId: string): GuestName[] {
+    return Array.from(this.guests).flatMap(([key, { playerId, displayName }]) =>
+      (JSON.parse(key) as [string, string])[0] === matchId
+        ? [{ playerId, displayName }]
+        : [],
+    );
+  }
+
   /** Adds the guest, or replaces what was kept for the same player. */
-  keep(matchId: string, guest: IKeptGuest): void {
+  keep(matchId: string, guest: IKeptGuest): string {
     for (const [key, kept] of Array.from(this.guests)) {
       const [game] = JSON.parse(key) as [string, string];
       if (game === matchId && kept.playerId === guest.playerId)
         this.guests.delete(key);
     }
-    this.guests.set(JSON.stringify([matchId, guest.sessionDigest]), guest);
+    const lastJoinedAt = new Date().toISOString();
+    this.guests.set(JSON.stringify([matchId, guest.sessionDigest]), {
+      ...guest,
+      lastJoinedAt,
+    });
+    return lastJoinedAt;
   }
 
   /** Whether the player joined this game through the home door. */
   holds(matchId: string, playerId: string): boolean {
-    return Array.from(this.guests).some(
-      ([key, kept]) =>
-        kept.playerId === playerId &&
-        (JSON.parse(key) as [string, string])[0] === matchId,
-    );
+    return this.list(matchId).some((guest) => guest.playerId === playerId);
   }
 }

@@ -5,6 +5,7 @@ import { LogSign } from '@/components/ui/Log';
 import { LOG_KINDS } from '@/components/ui/LogKind';
 import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 
+import { COMMAND_RETURNED_TEXT } from '../EventLogDisplay.conditionText';
 import { RollText } from '../RollText';
 import {
   EXTRA_SIDE_LOOKS,
@@ -15,6 +16,7 @@ import {
 
 interface ISign {
   readonly icon: AppIconName;
+  readonly caption?: boolean;
   readonly className?: string;
   /** Where the word is the standard one, as a pattern matching just the word. */
   readonly when?: string;
@@ -103,7 +105,7 @@ const OPENING_SIGNS: Readonly<Record<string, ISign>> = {
   destroyed: { icon: 'destroyed', className: DANGER },
   'Critical hit!': { icon: 'criticals', className: DANGER },
   'Game ended': { icon: 'game-over' },
-  'Forces deployed': { icon: 'force', className: MOVE },
+  'Forces deployed': { icon: 'force', className: MOVE, caption: true },
   'Shot down': { icon: 'intercepted', className: MOVE },
   'Shut down': { icon: 'power', className: WARNING },
   'Started up': { icon: 'power', className: GOOD },
@@ -310,6 +312,12 @@ export function openingSign(
   const rest = text
     .slice(word.length)
     .replace(/^(?:[:,]| ·| at(?= -?\d))? /, '');
+  if (word === 'Initiative' && text.startsWith('Initiative: Player ')) {
+    return { ...OPENING_SIGNS[word], word, rest, caption: true };
+  }
+  if (text === COMMAND_RETURNED_TEXT) {
+    return { icon: 'sign-in', className: GOOD, word, rest };
+  }
   return { ...OPENING_SIGNS[word], word, rest };
 }
 
@@ -338,6 +346,26 @@ export function markMatches(text: string, needle: string): React.ReactNode {
       <RollText text={text.slice(cursor)} />
     </>
   );
+}
+
+/** In the drawer, distinguish the winning side from the side it chose to
+ * act first. The two coloured signs alone do not identify those sides. */
+export function initiativeResult(
+  text: string,
+  highlight?: string,
+): React.ReactNode {
+  return text.split(' · ').map((caption, index) => {
+    const sign = SIGNS[caption.replace(' goes first', ' first')];
+    return (
+      <React.Fragment key={caption}>
+        {index > 0 && ' · '}
+        <span className="inline-flex items-center gap-1 align-middle">
+          {sign && <LogSign {...sign} word="" title={caption} />}
+          <span>{highlight ? markMatches(caption, highlight) : caption}</span>
+        </span>
+      </React.Fragment>
+    );
+  });
 }
 
 /** A piece of a battle row, with an icon for every word that has one. */

@@ -172,27 +172,21 @@
 .exits > button:enabled:hover {
   background-color: var(--tactical-surface-raised);
 }
-/* Separate order authority from the result that needs both sides. */
-.resultDetails {
+/* In the shared sheet, identify the viewer before any decision. */
+.matchDetails {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-bottom: 8px;
 }
-.resultDetails [data-testid='network-command-authority-projection'] {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 2px 8px;
-  border-top: 1px solid var(--tactical-border);
-  padding-top: 8px;
-  font-size: 14px;
+.matchDetails [data-testid='network-command-authority-projection'] {
+  justify-content: space-between;
+  gap: 2px 6px;
+  border-bottom: 1px solid var(--tactical-border);
+  padding-bottom: 8px;
+  font-size: 13px;
   line-height: 1.4;
 }
-.resultDetails [data-testid='network-command-authority-path'] {
-  grid-row: 2;
-  grid-column: 1 / -1;
-}
-.resultDetails
+.matchDetails
   :is(
     [data-testid='network-command-authority-private'],
     [data-testid='network-command-authority-public-only']
@@ -201,38 +195,63 @@
   background: transparent;
   padding: 0;
 }
-/* Keep the host tools on one row below the proposal. An open correction
-   needs the full width again for its form. */
-@container battle (width < 480px) {
-  .resultDetails:has([data-testid='declare-result'][open]):has(
-      > [data-testid='networked-gm-rewind-controls']
-        + [data-testid='networked-gm-correction']:not([open])
-    ) {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: center;
-    > :not(
-      [data-testid='networked-gm-rewind-controls'],
-      [data-testid='networked-gm-correction']
-    ) {
-      grid-column: 1 / -1;
-    }
-  }
+/* Separate a proposal to the opponent from the team's concession. */
+.matchDetails [data-testid='declare-result'][open] {
+  margin-bottom: 8px;
 }
-.resultDetails [data-testid='networked-gm-rewind-controls'] {
+.gmTools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  border-top: 1px solid var(--tactical-border);
+  padding-top: 6px;
+}
+.gmTools [data-testid='networked-gm-rewind-controls'] {
+  flex: 1 1 auto;
   background: transparent;
   border: 0;
   padding: 0;
 }
-.resultDetails [data-testid='networked-gm-rewind-preview-btn'] {
+.gmTools [data-testid='networked-gm-rewind-preview-btn'] {
   width: 100%;
-  text-align: left;
-  color: var(--tactical-text-strong);
-  border-color: var(--tactical-border);
-  background: transparent;
 }
-.resultDetails [data-testid='networked-gm-rewind-preview-btn']:enabled:hover {
-  background: var(--tactical-surface-raised);
+.gmTools [data-testid='networked-gm-correction'] {
+  flex: 1 1 auto;
+  min-width: 0;
+  background: transparent;
+  border-color: var(--tactical-border-strong);
+  border-radius: 6px;
+}
+.gmTools [data-testid='networked-gm-correction'][open] {
+  flex-basis: 100%;
+}
+.gmTools [data-testid='networked-gm-correction'] > summary {
+  min-height: 42px;
+  color: var(--tactical-text-strong);
+}
+@media (min-width: 768px) and (pointer: fine) {
+  .gmTools [data-testid='networked-gm-correction'] > summary {
+    min-height: 30px;
+  }
+}
+.quietStatus > div,
+.quietStatus [data-testid='tactical-lifecycle-state'] {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: var(--tactical-text-secondary);
+  font-size: 13px;
+}
+.quietStatus [data-testid='tactical-lifecycle-state']::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  vertical-align: middle;
+  border-radius: 50%;
+  background: var(--tactical-success);
 }
 .dock {
   position: absolute;

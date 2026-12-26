@@ -9,7 +9,10 @@ import React from 'react';
 import { PENDING_ORDERS_CLEARED_NOTICE } from '@/hooks/multiplayerNotices';
 import { IntentNoticeKind } from '@/hooks/useMultiplayerSession';
 
-import { IntentErrorToast } from '../NetworkedGameSurface.overlays';
+import {
+  IntentErrorToast,
+  MatchPauseOverlay,
+} from '../NetworkedGameSurface.overlays';
 
 describe('IntentErrorToast notice kinds', () => {
   it('renders the pending-orders-cleared notice as a status without the rejection prefix', () => {
@@ -84,6 +87,31 @@ describe('IntentErrorToast notice kinds', () => {
     );
   });
 
+  it.each([
+    [IntentNoticeKind.LastOrderAccepted, 'Pass', 'Pass accepted.'],
+    [
+      IntentNoticeKind.LastOrderAccepted,
+      'Pass (1 of 2)',
+      'Order accepted. Pass (1 of 2)',
+    ],
+    [
+      IntentNoticeKind.LastOrderMissed,
+      'Pass',
+      'Pass failed. Retry if still needed.',
+    ],
+  ])('reports %s for %s and preserves dismissal', (kind, order, message) => {
+    const onDismiss = jest.fn();
+    render(
+      <IntentErrorToast kind={kind} order={order} onDismiss={onDismiss} />,
+    );
+    const notice = screen.getByRole('status');
+    expect(notice).toHaveTextContent(message);
+    fireEvent.click(
+      within(notice).getByRole('button', { name: 'Dismiss notice' }),
+    );
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the queue position with the accepted order', () => {
     render(
       <IntentErrorToast
@@ -136,4 +164,29 @@ describe('IntentErrorToast notice kinds', () => {
     render(<IntentErrorToast {...notice} order="Move" onDismiss={jest.fn()} />);
     expect(screen.getByRole(role).textContent).toBe(text);
   });
+});
+
+it('explains waiting before optional concession and rejoin help', () => {
+  render(
+    <MatchPauseOverlay
+      info={{
+        reason: 'peer-pending',
+        pendingSlots: ['alpha-1'],
+        graceRemainingMs: 0,
+        pendingExpiresAtMs: null,
+      }}
+      matchOptions={<button>Concede</button>}
+      rejoin={<button>Rejoin help</button>}
+    >
+      <button>Choose substitute</button>
+    </MatchPauseOverlay>,
+  );
+  const dialog = screen.getByRole('alertdialog', { name: 'Match Paused' });
+  expect(dialog).toHaveFocus();
+  const reassurance = within(dialog).getByText(/nobody loses/);
+  expect(screen.getByText('Choose substitute')).toAppearBefore(reassurance);
+  expect(reassurance).toAppearBefore(screen.getByText('Concede'));
+  expect(screen.getByText('Concede')).toAppearBefore(
+    screen.getByText('Rejoin help'),
+  );
 });

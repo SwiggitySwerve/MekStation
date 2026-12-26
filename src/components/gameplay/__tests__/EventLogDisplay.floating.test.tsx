@@ -8,6 +8,11 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import React, { useState } from 'react';
 
 import { EventLogDisplay } from '@/components/gameplay/EventLogDisplay';
+import { GameSide } from '@/types/gameplay';
+import {
+  createGameStartedEvent,
+  createInitiativeOrderSetEvent,
+} from '@/utils/gameplay/gameEvents';
 
 import { ACTORS, makeLog } from './EventLogDisplay.windowing.test-helpers';
 
@@ -71,6 +76,12 @@ describe('showing a row on the map', () => {
   });
 });
 
+function visibleText(row: HTMLElement) {
+  const copy = row.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll('.sr-only').forEach((node) => node.remove());
+  return copy.textContent?.replace(/\s+/g, ' ').trim();
+}
+
 describe('EventLogDisplay floating drawer', () => {
   it('shows an icon-only trigger whose count lives only in its title', () => {
     renderFloating(12);
@@ -103,6 +114,86 @@ describe('EventLogDisplay floating drawer', () => {
     expect(screen.getByTestId('event-log-content')).not.toHaveStyle({
       maxHeight: '240px',
     });
+  });
+
+  it('labels movement and both initiative rolls without guessing a winner or a first mover', () => {
+    const [roll, move] = makeLog(2);
+    renderFloating(0, {
+      events: [
+        {
+          ...roll,
+          payload: {
+            playerRoll: 9,
+            opponentRoll: 4,
+            playerModifier: 1,
+            playerTotal: 10,
+            winner: GameSide.Opponent,
+            movesFirst: GameSide.Player,
+          },
+        },
+        move,
+      ],
+    });
+    fireEvent.click(trigger());
+    const entries = screen.getAllByTestId('event-row');
+    // The opposing modifier is private. Only the recorded winner is known,
+    // and the player who won has yet to choose the acting order.
+    expect(entries[1]).toHaveAttribute(
+      'title',
+      expect.stringContaining('Opponent wins'),
+    );
+    expect(entries[1]).not.toHaveTextContent(/wins|first/);
+    expect(entries.map(visibleText)).toEqual([
+      'ATL-7K spent 2 movement points',
+      'Initiative Player 9 + 1 = 10 vs Opponent 4',
+    ]);
+  });
+
+  it('names the recorded winner and first mover beside their icons, even when visible dice suggest otherwise', () => {
+    const [roll] = makeLog(1);
+    const order = createInitiativeOrderSetEvent(
+      roll.gameId,
+      2,
+      1,
+      GameSide.Opponent,
+      GameSide.Player,
+    );
+    renderFloating(0, {
+      events: [
+        { ...roll, payload: { ...roll.payload, winner: GameSide.Opponent } },
+        order,
+      ],
+    });
+    fireEvent.click(trigger());
+    const row = screen.getByTestId('event-row');
+    expect(visibleText(row)).toBe(
+      'Initiative Player 9 vs Opponent 4 Opponent wins · Player goes first',
+    );
+    expect(row).toHaveAttribute('data-initiative-order');
+    expect(row.querySelector('[data-icon-name="first"]')).toBeInTheDocument();
+    expect(row.querySelector('[data-icon-name="trophy"]')).toBeInTheDocument();
+    fireEvent.change(search(), { target: { value: 'goes first' } });
+    expect(screen.getByTestId('event-log-search-count')).toHaveTextContent(
+      '1 of 1',
+    );
+    expect(visibleText(row)).toContain('Player goes first');
+  });
+
+  it('distinguishes grouped entries from the source event count', () => {
+    const events = [
+      createGameStartedEvent('evwin', 0, GameSide.Player),
+      ...makeLog(120),
+    ];
+    renderFloating(0, { events });
+    fireEvent.click(trigger());
+    // Only part of the history is mounted. GameStarted folds into the log.
+    expect(screen.getAllByRole('listitem').length).toBeLessThan(120);
+    expect(screen.getByTestId('event-log-count').textContent).toBe(
+      'Event Log (121)',
+    );
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription(
+      'Event Log (121) Grouped into 120 entries',
+    );
   });
 
   it('marks every visible match in context and removes the marks when cleared', () => {

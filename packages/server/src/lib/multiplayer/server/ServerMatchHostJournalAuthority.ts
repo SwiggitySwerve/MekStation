@@ -104,7 +104,7 @@ export async function resumeCommittedCommand(
         ctx,
         'DUPLICATE_INTENT',
         'legacy-command-id',
-        envelope.intentId,
+        envelope,
       );
       ctx.sendRefusal(refusal);
       return finishJournalCommand(journal, [refusal], null);
@@ -186,7 +186,7 @@ export async function resumeCommittedCommand(
       ctx,
       'INTERNAL_ERROR',
       error.message,
-      envelope.intentId,
+      envelope,
     );
     ctx.sendRefusal(refusal);
     return finishJournalCommand(journal, [refusal], null);
@@ -211,7 +211,8 @@ export async function resumeCommittedCommand(
 
 export async function commitJournalAuthorityCommand(
   ctx: IServerMatchHostIntentContext,
-  envelope: Pick<IIntent, 'playerId' | 'intentId'>,
+  envelope: Pick<IIntent, 'playerId' | 'intentId'> &
+    Partial<Pick<IIntent, 'intent'>>,
   decide: (deps: IDecideCommandBatchDeps) => ICommandDecision,
   intentFingerprint?: string,
 ): Promise<IJournalAuthorityPathResult> {
@@ -264,12 +265,7 @@ export async function commitJournalAuthorityCommand(
     decided = decide(hostDeps);
   } catch (e) {
     if (typeof rollbackDice === 'function') rollbackDice();
-    const err = errorMessage(
-      ctx,
-      'INVALID_INTENT',
-      engineRefusal(e),
-      envelope.intentId,
-    );
+    const err = errorMessage(ctx, 'INVALID_INTENT', engineRefusal(e), envelope);
     ctx.sendRefusal(err);
     return finishJournalCommand(journal, [err], null);
   }
@@ -295,7 +291,7 @@ export async function commitJournalAuthorityCommand(
       ctx,
       'INTERNAL_ERROR',
       error.message,
-      envelope.intentId,
+      envelope,
     );
     ctx.sendRefusal(refusal);
     return finishJournalCommand(journal, [refusal], null);
@@ -352,7 +348,7 @@ export async function commitJournalAuthorityCommand(
       ctx,
       'STORE_FAILURE',
       'sequence-conflict',
-      envelope.intentId,
+      envelope,
     );
     ctx.sendRefusal(err);
     return finishJournalCommand(journal, [err], {
@@ -370,7 +366,7 @@ export async function commitJournalAuthorityCommand(
       ctx,
       result.superseded ? 'STALE_BRANCH' : 'INVALID_INTENT',
       result.superseded ? 'superseded-command' : 'intent-identity-conflict',
-      envelope.intentId,
+      envelope,
     );
     ctx.sendRefusal(err);
     return finishJournalCommand(journal, [err], null);

@@ -25,6 +25,27 @@ export function SideMark({ side }: { readonly side: GameSide }) {
   );
 }
 
+/** Identify the viewer even when Match Details covers the team roster. */
+export function ViewerSideLabel({
+  side,
+  name,
+  id,
+}: {
+  readonly side: GameSide;
+  readonly name: string;
+  readonly id?: string;
+}): React.ReactElement {
+  return (
+    <span
+      id={id}
+      className="flex min-w-0 items-center gap-1.5 text-sm leading-tight font-medium"
+    >
+      <SideMark side={side} />
+      <span className="truncate">You · {name}</span>
+    </span>
+  );
+}
+
 /**
  * One side of a hosted match: its name in its colour over a list of seats.
  * The lobby and Choose Units show the same panel.

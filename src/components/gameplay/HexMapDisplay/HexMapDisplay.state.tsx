@@ -109,11 +109,11 @@ export function useHexMapDisplayState({
   const movingId = compact?.movementActor ?? null;
   // The round battle controls can stay the same size across activations.
   // Refit once when the hosted mover's choices arrive.
-  const hostedMover = movementRange.length ? hostedMoverId(compact) : null;
+  const hostedId = movementRange.length ? hostedMoverId(compact) : null;
   const cameraFitHexes = useMemo(
     () =>
-      overviewHexes(suppliedTokens, movementRange, !!edgeControls, hostedMover),
-    [suppliedTokens, edgeControls, hostedMover, movementRange],
+      overviewHexes(suppliedTokens, movementRange, !!edgeControls, hostedId),
+    [suppliedTokens, edgeControls, hostedId, movementRange],
   );
   const focusId = compact?.focusedId ?? null;
   const focusSide = spectator ? null : friendlySide;
@@ -128,6 +128,13 @@ export function useHexMapDisplayState({
       ),
     [suppliedTokens, focusId, movingId, movementRange, focusSide],
   );
+  // Match Details resizes the field. Other flyouts temporarily move its
+  // controls and must keep the camera that was underneath them.
+  const holdFrame =
+    compact?.panel === 'details'
+      ? compact.serverMode !== 'hosted' || !!compact.finished
+      : !!compact?.panel;
+  const boardFrame = holdFrame ? 'fixed' : 'adaptive';
   const interaction = useMapInteraction(
     radius,
     projectionMode,
@@ -138,14 +145,12 @@ export function useHexMapDisplayState({
       framing: focusHexes.length
         ? 'focus'
         : compact || edgeControls
-          ? compact?.panel
-            ? 'fixed'
-            : 'adaptive'
+          ? boardFrame
           : 'standard',
       focusId: focusHexes.length ? focusId : null,
-      defaultFrameKey: defaultFrameKey ?? hostedMover,
+      defaultFrameKey: defaultFrameKey ?? hostedId,
       trackControls: Boolean(edgeControls || compact),
-      holdFitInsets: Boolean(compact?.panel),
+      holdFitInsets: holdFrame,
       fitActivation: compact?.shooting?.key,
       initialFiringArcs,
     },

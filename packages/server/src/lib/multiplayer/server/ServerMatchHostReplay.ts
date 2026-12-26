@@ -53,6 +53,8 @@ import {
 import { nowIso } from '@/types/multiplayer/Protocol';
 import { buildVisibilityState } from '@/utils/gameplay/visibility';
 
+import type { IPlayerPresence } from './playerPresence';
+
 import {
   fogAccess,
   fullRecordConfig,
@@ -65,6 +67,7 @@ import {
   FOG_REFUSAL,
   socketRefusal,
 } from './fogMatchAdmission';
+import { awayFor } from './givingUp';
 import { ownPicks, picksUnitsInLobby } from './lobby/sealedPicks';
 import { lobbyUpdate } from './lobbyUpdate';
 
@@ -84,11 +87,8 @@ export interface IServerMatchHostReplayContext {
   readonly maybeResume: () => boolean;
   /** M-H3: the current pause snapshot, or null when the match runs. */
   readonly pauseSnapshot: () => IMatchPaused | null;
-  /** Whether the player has an open connection to this match. */
-  readonly isConnected: (playerId: string) => boolean;
+  readonly presence: IPlayerPresence;
   readonly playerRefs: ReadonlyMap<string, IPlayerRef>;
-  /** Connected players who are asked right now whether they are there. */
-  readonly askedPlayers: () => readonly string[];
   readonly viewerResolver: AuthorizedViewerResolver;
   readonly deliveryCursors: ViewerDeliveryCursors;
   readonly fogFrames: FogFrames;
@@ -502,13 +502,15 @@ function sendLobbyBaseline(
   viewer: IAuthorizedViewer,
   meta: IMatchMeta,
 ): boolean {
-  const update = lobbyUpdate(
+  const session = ctx.session.getSession();
+  const { away: told, ...lobby } = lobbyUpdate(
     meta,
-    ctx.session.getSession(),
-    ctx.isConnected,
+    session,
+    ctx.presence,
     ctx.playerRefs,
-    ctx.askedPlayers(),
   );
+  const away = awayFor(told, lobby.seats, session.units, viewer.principalId);
+  const update = { ...lobby, ...(away && { away }) };
   const guarded = MATCH_WIRE_PUBLICATION_BOUNDARY.guardBaseline(viewer, update);
   if (guarded.kind === 'failure') {
     closeUnprojectableSocket(ctx, socket);

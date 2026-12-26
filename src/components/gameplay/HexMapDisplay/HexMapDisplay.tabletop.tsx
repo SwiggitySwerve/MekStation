@@ -1,9 +1,9 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 
 import type { GameSide, IUnitToken } from '@/types/gameplay';
 
+import type { ILabelRect } from '../tabletop/labelTypes';
 import type { IBoardSurroundSceneryRequest } from './HexMapDisplay.boardSurroundTabletop';
-import type { ViewportFrame } from './useMapInteraction.fitInsets';
 
 import {
   showTipBadge,
@@ -33,6 +33,7 @@ import {
   type BoardSurroundLayerProps,
 } from './HexMapDisplay.boardSurroundLayer';
 import {
+  MovementMarkBounds,
   TabletopWaypointContext,
   useCompactTabletop,
   useTabletopOccupied,
@@ -40,6 +41,10 @@ import {
   useTabletopScale,
   useTabletopVisibleRect,
 } from './TabletopContext';
+import {
+  sameFitInsets,
+  type ViewportFrame,
+} from './useMapInteraction.fitInsets';
 
 export function MapSurround(
   props: Pick<BoardSurroundLayerProps, 'hexes' | 'terrainLookup' | 'viewBox'>,
@@ -101,6 +106,7 @@ export function MapHeadingPlates({
     () => (moving.size ? tokens.filter((t) => !moving.has(t.unitId)) : tokens),
     [tokens, moving],
   );
+  const marks = React.useContext(MovementMarkBounds);
   const controls = useMemo(() => {
     if (!visibleRect || !controlInsets?.length) return [];
     // The fixed controls are relative to the viewport. Labels and movement
@@ -161,10 +167,16 @@ export function MapHeadingPlates({
     occupied,
     reserved,
   ]);
-  const overlayKeepouts = useMemo(
-    () => (tip ? [...reserved, tip.rect] : reserved),
-    [reserved, tip],
-  );
+  // The screen around the map renders again after a camera change, with new
+  // objects for the same route. Equal rectangles need no second layout.
+  const lastKeepouts = useRef<readonly ILabelRect[]>([]);
+  const overlayKeepouts = useMemo(() => {
+    const next = [...reserved, ...marks, ...(tip ? [tip.rect] : [])];
+    return sameFitInsets(lastKeepouts.current, next)
+      ? lastKeepouts.current
+      : next;
+  }, [reserved, marks, tip]);
+  lastKeepouts.current = overlayKeepouts;
   const foreground = (
     <TabletopWaypointContext.Provider value={tip}>
       {waypoints && <WaypointLayer {...waypoints} />}
