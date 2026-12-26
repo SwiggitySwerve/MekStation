@@ -2,6 +2,7 @@
  * that is not defined leaves the declaration invalid and draws nothing. */
 import fs from 'fs';
 import path from 'path';
+import postcss from 'postcss';
 
 const read = (file: string): string =>
   fs.readFileSync(path.join(process.cwd(), file), 'utf8');
@@ -62,11 +63,47 @@ it('hints only at content that can still scroll below an open host invitation', 
   expect(battle).toMatch(/\.body::after\s*\{[^}]*pointer-events: none;/);
 });
 
-it('docks only the host’s taller finished details alongside the phone map', () => {
-  const battle = read(
-    'src/components/gameplay/compactBattle/CompactBattle.module.css',
-  );
-  expect(battle).toContain(
-    ".battle:is(:not([data-finished]), :has([data-viewer-role='host-gm']))",
-  );
+describe('phone Match Details dock', () => {
+  const selectors: string[] = [];
+  postcss
+    .parse(
+      read('src/components/gameplay/compactBattle/CompactBattle.module.css'),
+    )
+    .walkAtRules('container', (rule) => {
+      if (
+        rule.params !== 'battle (width < 480px) and (height >= 600px)' ||
+        rule.parent?.type !== 'rule'
+      )
+        return;
+      if (
+        rule.nodes?.some(
+          (node) =>
+            node.type === 'decl' &&
+            node.prop === 'position' &&
+            node.value === 'relative',
+        )
+      ) {
+        selectors.push(...rule.parent.selectors);
+      }
+    });
+
+  it.each([
+    ['host-gm', false, true],
+    ['guest-player', false, true],
+    ['host-gm', true, true],
+    ['guest-player', true, false],
+    ['local', false, false],
+    ['local', true, false],
+  ] as const)('for %s with finished=%s, dock=%s', (role, finished, dock) => {
+    const battle = document.createElement('div');
+    battle.className = 'battle';
+    battle.toggleAttribute('data-finished', finished);
+    battle.innerHTML = `<section class="panel" data-battle-panel="details">
+      <aside><div data-viewer-role="${role}"></div></aside>
+    </section>`;
+    const panel = battle.querySelector('section')!;
+    if (role !== 'local')
+      panel.querySelector('aside')!.dataset.testid = 'networked-surface-side';
+    expect(selectors.some((selector) => panel.matches(selector))).toBe(dock);
+  });
 });
