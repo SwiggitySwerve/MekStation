@@ -73,9 +73,6 @@ section.strip[data-battle-panel='orders'] {
   margin: 0;
   border-radius: 50%;
 }
-.strip [data-commit-name] {
-  display: none;
-}
 .strip[data-battle-panel] > header button,
 .strip [aria-label='Pass Activation'] {
   border: 2px solid transparent;
@@ -83,9 +80,6 @@ section.strip[data-battle-panel='orders'] {
   color: var(--tactical-text-strong);
   box-shadow: var(--button-rim);
   backdrop-filter: blur(5px);
-}
-.strip [aria-label='Pass Activation'] {
-  font-size: 0;
 }
 .strip [role='status']:not(:empty),
 .strip [data-testid='movement-budget-resolver-none'] {

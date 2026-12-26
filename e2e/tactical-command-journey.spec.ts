@@ -545,7 +545,7 @@ async function pickBudget(page: Page, mode: string): Promise<void> {
  */
 async function readOrdersTool(
   page: Page,
-  tool: 'Movement cost' | 'Map key',
+  tool: 'Movement Cost' | 'Movement Key',
   read: (panel: Locator) => Promise<void>,
 ): Promise<void> {
   const panel = await openOrders(page);
@@ -735,13 +735,13 @@ test.describe('tactical command journey @game @command-screen', () => {
     await page.mouse.click(pick.x, pick.y);
     await waitForComposedWaypoint(page, { destination: pick.destination });
     await pickBudget(page, 'walk');
-    await readOrdersTool(page, 'Movement cost', async (orders) => {
+    await readOrdersTool(page, 'Movement Cost', async (orders) => {
       const total = orders.getByTestId('movement-cost-ledger-total');
       await expect(total).toBeVisible();
       await expect(total).toContainText(pick.walk + ' MP');
     });
     await pickBudget(page, 'jump');
-    await readOrdersTool(page, 'Movement cost', async (orders) => {
+    await readOrdersTool(page, 'Movement Cost', async (orders) => {
       const total = orders.getByTestId('movement-cost-ledger-total');
       await expect(total).toBeVisible();
       await expect(total).toContainText(pick.jump + ' MP');
@@ -889,7 +889,7 @@ test.describe('tactical command journey @game @command-screen', () => {
       'data-route-total-mp',
       String(2 * LEG_HEXES),
     );
-    await readOrdersTool(page, 'Movement cost', async (orders) => {
+    await readOrdersTool(page, 'Movement Cost', async (orders) => {
       await expect(orders.getByTestId('movement-cost-ledger-total')).toHaveText(
         new RegExp(
           `^Jump route\\s*${2 * LEG_HEXES} MP\\s*· Landing costs ${LEG_HEXES} MP$`,
@@ -936,7 +936,7 @@ test.describe('tactical command journey @game @command-screen', () => {
         () =>
           window.__ZUSTAND_STORES__?.gameplay.getState().session?.events.length,
       );
-    await readOrdersTool(page, 'Map key', async (orders) => {
+    await readOrdersTool(page, 'Movement Key', async (orders) => {
       const key = orders.getByTestId('mp-legend');
       await expect(key).toBeVisible();
       await expect(key).toHaveAttribute('data-legend-presentation', 'key');
@@ -1028,7 +1028,7 @@ test.describe('tactical command journey @game @command-screen', () => {
     }
     expect((await readComposedLocomotion(page)).legs).toEqual([]);
     expect(await eventCount()).toBe(before.count);
-    await readOrdersTool(page, 'Movement cost', async (orders) => {
+    await readOrdersTool(page, 'Movement Cost', async (orders) => {
       await expect(
         orders.getByTestId('movement-cost-ledger-empty'),
       ).toBeVisible();
@@ -1072,7 +1072,7 @@ test.describe('tactical command journey @game @command-screen', () => {
     ).toBeLessThanOrEqual(6);
     await trigger.click();
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    await readOrdersTool(page, 'Movement cost', async (orders) => {
+    await readOrdersTool(page, 'Movement Cost', async (orders) => {
       const row = orders.getByTestId('ledger-row-turn-in-place');
       await expect(row).toBeVisible();
       await expect(row).toContainText('1 MP');
@@ -1200,7 +1200,7 @@ test.describe('tactical command journey @game @command-screen', () => {
     await waitForComposedWaypoint(page, { destination: move.destination });
 
     // The composed leg surfaces as the first Cost Ledger row (rules-derived MP).
-    await readOrdersTool(page, 'Movement cost', async (orders) => {
+    await readOrdersTool(page, 'Movement Cost', async (orders) => {
       await expect(
         orders.getByTestId('movement-cost-ledger').getByTestId('ledger-row-0'),
       ).toBeVisible();

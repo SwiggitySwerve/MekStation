@@ -25,10 +25,10 @@ import move from './MoveTools.module.css';
 import { TeamList } from './TeamList';
 
 const movementTools = [
-  { slot: 'ledger', label: 'Movement cost', icon: 'list' },
-  { slot: 'posture', label: 'Posture', icon: 'mech' },
-  { slot: 'actions', label: 'Unit actions', icon: 'settings' },
-  { slot: 'legend', label: 'Map key', icon: 'info' },
+  { slot: 'ledger', label: 'Movement Cost', word: 'Cost', icon: 'list' },
+  { slot: 'posture', label: 'Posture', word: 'Posture', icon: 'mech' },
+  { slot: 'actions', label: 'Unit Actions', word: 'Actions', icon: 'settings' },
+  { slot: 'legend', label: 'Movement Key', word: 'Key', icon: 'info' },
 ] as const;
 
 /** One panel hosts edge tools, the draft and the inspector at every size. */
@@ -106,6 +106,7 @@ export function BattlePanelContent({
       id="compact-battle-panel"
       data-testid="compact-panel"
       data-battle-panel={panel ?? undefined}
+      data-round-commit={quick || undefined}
       data-map-section={panel === 'map' ? surface.mapSection : undefined}
     >
       {!list && (
@@ -113,7 +114,7 @@ export function BattlePanelContent({
           {movement ? (
             <>
               {detail &&
-                movementTools.map(({ slot, label, icon }) => (
+                movementTools.map(({ slot, label, word, icon }) => (
                   <button
                     type="button"
                     key={slot}
@@ -124,6 +125,7 @@ export function BattlePanelContent({
                     onClick={() => panels.toggleOrders(slot)}
                   >
                     <AppIcon name={icon} className="size-5" />
+                    <span data-button-word>{word}</span>
                   </button>
                 ))}
               <button
@@ -138,6 +140,7 @@ export function BattlePanelContent({
                   name={quick ? 'more' : 'arrow-left'}
                   className="size-5"
                 />
+                <span data-button-word>{quick ? 'More' : 'Back'}</span>
               </button>
             </>
           ) : (
