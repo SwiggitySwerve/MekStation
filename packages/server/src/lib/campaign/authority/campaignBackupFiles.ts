@@ -83,11 +83,14 @@ export function readNewestCampaignBackup(
     .sort()
     .toReversed();
   for (const name of names) {
-    const file = path.join(folder, name);
+    // The build must not take the whole project along for a path it cannot know.
+    const file = path.join(/* turbopackIgnore: true */ folder, name);
     let backup: ICampaignBackup;
     try {
       backup = JSON.parse(
-        gunzipSync(fs.readFileSync(file)).toString('utf8'),
+        gunzipSync(fs.readFileSync(/* turbopackIgnore: true */ file)).toString(
+          'utf8',
+        ),
       ) as ICampaignBackup;
     } catch {
       throw new BattleCorrectionError(`The backup in ${file} is damaged.`);
