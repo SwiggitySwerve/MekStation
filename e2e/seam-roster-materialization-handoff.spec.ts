@@ -22,6 +22,7 @@
 
 import { test, expect, type APIResponse, type Page } from '@playwright/test';
 
+import { advanceDayInUi, openDashboard } from './helpers/campaignFlow';
 import {
   createSeamMaterializedRowTracker,
   createUniqueSeamCampaign,
@@ -99,6 +100,19 @@ test.afterAll(async ({}, testInfo) => {
   const baseURL = testInfo.project.use.baseURL ?? 'http://localhost:3600';
   await deleteSeamMaterializedRows(tracker, baseURL);
 });
+
+/**
+ * Remembers the forces of an encounter for the cleanup. The encounter itself
+ * stays: its battle is not over, and it keeps the link to it until then.
+ */
+async function trackForces(page: Page, encounterId: string): Promise<void> {
+  const response = await page.request.get(
+    `/api/encounters/${encodeURIComponent(encounterId)}`,
+  );
+  const { encounter } = (await response.json()) as EncounterGetResponse;
+  for (const force of [encounter.playerForce, encounter.opponentForce])
+    if (force) tracker.forceIds.add(force.forceId);
+}
 
 /** Reads the rendered `player-force-bv` text and parses its leading number. */
 async function readPlayerForceBv(page: Page): Promise<number> {
@@ -267,5 +281,92 @@ test.describe('Roster Materialization Handoff Trust Anchor', () => {
         `expected assignment for unit ${unitId} to preserve the roster's assigned pilot ${rosterPilotId}, not swap or drop it`,
       ).toBe(rosterPilotId);
     }
+  });
+
+  test("a battle's own address opens its campaign after another one", async ({
+    page,
+  }) => {
+    const first = await createUniqueSeamCampaign(page);
+    tracker.campaignIds.add(first.campaignId);
+    await openSeamMissionLaunchBriefing(page, first.campaignId);
+    await selectAllRosterUnits(page);
+    const launch = await launchSelectedRosterToPreBattle(page);
+    await trackForces(page, launch.encounterId);
+
+    const second = await createUniqueSeamCampaign(page);
+    tracker.campaignIds.add(second.campaignId);
+    expect(second.campaignId).not.toBe(first.campaignId);
+
+    await page.goto(launch.preBattleUrl);
+    await expect(page.getByTestId('pre-battle-page')).toBeVisible({
+      timeout: 20_000,
+    });
+    await page.getByTestId('play-manually-btn').click();
+    await expect(page).toHaveURL(/\/gameplay\/games\//, { timeout: 30_000 });
+    await expect(page.getByText(/roster is not loaded/)).toHaveCount(0);
+  });
+
+  test('a battle says so when another campaign has conflicting unsaved changes', async ({
+    page,
+  }) => {
+    const first = await createUniqueSeamCampaign(page);
+    tracker.campaignIds.add(first.campaignId);
+    await openSeamMissionLaunchBriefing(page, first.campaignId);
+    await selectAllRosterUnits(page);
+    const launch = await launchSelectedRosterToPreBattle(page);
+    await trackForces(page, launch.encounterId);
+
+    const second = await createUniqueSeamCampaign(page);
+    tracker.campaignIds.add(second.campaignId);
+    await openDashboard(page, second.campaignId);
+    // Another device saves the open campaign; this page does not know.
+    const url = `/api/campaigns/${second.campaignId}`;
+    const record = (await (await page.request.get(url)).json()) as {
+      readonly version: number;
+    };
+    const elsewhere = await page.request.put(url, {
+      data: {
+        envelope: {
+          ...record,
+          originDeviceId: 'another-device',
+          savedAt: new Date().toISOString(),
+        },
+        baseVersion: record.version,
+      },
+    });
+    expect(elsewhere.ok(), await elsewhere.text()).toBe(true);
+    await advanceDayInUi(page);
+
+    // Within the app, as a link would: a new page would start without the edit.
+    const openBattle = () =>
+      page.evaluate(
+        (to) =>
+          (
+            window as unknown as {
+              next: { router: { push(url: string): Promise<boolean> } };
+            }
+          ).next.router.push(to),
+        launch.preBattleUrl,
+      );
+    await openBattle();
+    await page.getByTestId('play-manually-btn').click();
+    const refusal = page.getByTestId('pre-battle-launch-error');
+    await expect(refusal).toContainText(
+      'has unsaved changes that conflict with a newer version',
+      { timeout: 20_000 },
+    );
+    await refusal.getByRole('button', { name: 'Open Campaign Save' }).click();
+    await expect(page).toHaveURL(
+      (at) =>
+        at.pathname === `/gameplay/campaigns/${second.campaignId}` &&
+        at.hash === '#campaign-save-status',
+    );
+    await expect(page.getByTestId('campaign-save-conflict')).toBeVisible();
+
+    await page.getByTestId('campaign-conflict-take-server-btn').click();
+    await expect(page.getByTestId('campaign-save-conflict')).toHaveCount(0);
+    await openBattle();
+    await page.getByTestId('play-manually-btn').click();
+    await expect(page).toHaveURL(/\/gameplay\/games\//, { timeout: 30_000 });
   });
 });

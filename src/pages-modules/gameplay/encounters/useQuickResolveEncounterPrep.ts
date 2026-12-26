@@ -1,3 +1,4 @@
+import { useRouter } from 'next/router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { IEncounter } from '@/types/encounter';
@@ -16,6 +17,7 @@ import {
   useEncounterForecast,
   type IPreparedEncounterForecast,
 } from './encounterForecast';
+import { battleFailureToast } from './openCampaignConflict';
 
 export type QuickResolvePrepResult = {
   readonly battle: IQuickResolveBattleConfig | null;
@@ -53,6 +55,7 @@ export function useQuickResolveEncounterPrep({
   /** Called when a prepared forecast no longer matches the encounter. */
   readonly onInvalidate?: () => void;
 }): QuickResolvePrepResult {
+  const router = useRouter();
   const [showQuickResolveModal, setShowQuickResolveModal] = useState(false);
   const [runCount, setRunCount] = useState(DEFAULT_RUN_COUNT);
   const [prepared, setPrepared] = useState<IPreparedEncounterForecast | null>(
@@ -88,17 +91,13 @@ export function useQuickResolveEncounterPrep({
       setShowQuickResolveModal(true);
     } catch (err) {
       logger.error('Quick Resolve setup failed:', err);
-      showToast({
-        message:
-          err instanceof Error
-            ? err.message
-            : 'Failed to prepare Quick Resolve',
-        variant: 'error',
-      });
+      showToast(
+        battleFailureToast(err, 'Failed to prepare Quick Resolve', router),
+      );
     } finally {
       setIsPreparingBattle(false);
     }
-  }, [prepare, showToast]);
+  }, [prepare, router, showToast]);
 
   const closeQuickResolveModal = useCallback(() => {
     setShowQuickResolveModal(false);

@@ -104,6 +104,8 @@ interface MissionCardProps {
   notice?: React.ReactNode;
   /** Whether that battle has to be counted before the next one starts. */
   battleOpen?: boolean;
+  /** Given while nobody can tell whether a shared battle runs; asks again. */
+  onRetryBattles?: () => void;
 }
 
 export function MissionCard({
@@ -113,6 +115,7 @@ export function MissionCard({
   next = false,
   notice,
   battleOpen = false,
+  onRetryBattles,
 }: MissionCardProps): React.ReactElement {
   const contract = isContract(mission) ? (mission as IContract) : null;
   // A contract this build cannot process is shown read-only (S1b): no launch,
@@ -126,7 +129,9 @@ export function MissionCard({
     encounterIds: running && !offersBattles ? mission.scenarioIds : [],
   });
   const started = unfinished.battles?.[0];
-  const unchecked = unfinished.incomplete && !started;
+  const recheck =
+    onRetryBattles ??
+    (unfinished.incomplete && !started ? unfinished.retry : undefined);
   const waiting =
     running &&
     contract !== null &&
@@ -251,10 +256,10 @@ export function MissionCard({
           {contract && !battleOpen && !waiting && (
             <InterdictConvoyButton contract={contract} />
           )}
-          {!offersBattles && !battleOpen && !waiting && unchecked && (
-            <UncheckedBattleNotice onRetry={unfinished.retry} />
+          {!offersBattles && !battleOpen && !waiting && recheck && (
+            <UncheckedBattleNotice onRetry={recheck} />
           )}
-          {!offersBattles && !battleOpen && !waiting && !unchecked && (
+          {!offersBattles && !battleOpen && !waiting && !recheck && (
             <>
               {extra && !started && (
                 <p className="text-text-theme-secondary order-first w-full text-[13px]">
@@ -297,7 +302,10 @@ export default function MissionsPage(): React.ReactElement {
   const shell = useCampaignPageShell('Missions');
   const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('all');
   const session = shell.campaign?.coopSession;
-  const { battles, refresh } = useCoopBattles(shell.campaign?.id, session);
+  const { battles, unchecked, refresh } = useCoopBattles(
+    shell.campaign?.id,
+    session,
+  );
 
   // Hydration fix — see PT-102 (`src/pages/gameplay/campaigns/index.tsx`).
   // Show loading state during SSR/hydration
@@ -401,6 +409,9 @@ export default function MissionsPage(): React.ReactElement {
                       campaign={campaign}
                       next={mission === nextMission && !battleOpen}
                       battleOpen={battleOpen}
+                      onRetryBattles={
+                        unchecked && !battle ? () => void refresh() : undefined
+                      }
                       notice={
                         battle ? (
                           <CoopBattleNotice

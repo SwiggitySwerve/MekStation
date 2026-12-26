@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Badge } from '@/components/ui';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 
-import { CAMPAIGN_SAVE_CARD_ID, describeSaveState } from './campaignSaveStatus';
+import { campaignSaveHref, describeSaveState } from './campaignSaveStatus';
 
 /** Shared navigation status; the dashboard card owns recovery actions. */
 export function CampaignSaveIndicator({
@@ -37,7 +37,7 @@ export function CampaignSaveIndicator({
       {heldCampaignId === campaignId && status.showInNavigation && (
         <Link
           prefetch={false}
-          href={`/gameplay/campaigns/${campaignId}#${CAMPAIGN_SAVE_CARD_ID}`}
+          href={campaignSaveHref(campaignId)}
           className={`text-text-theme-secondary focus-visible:ring-accent flex items-center gap-2 rounded text-sm focus-visible:ring-2 focus-visible:outline-none ${className}`}
           aria-label={`Campaign save: ${status.label}. ${status.unsentDetail ?? ''} View save details.`}
         >
