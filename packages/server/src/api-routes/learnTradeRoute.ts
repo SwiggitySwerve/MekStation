@@ -38,6 +38,7 @@ export const learnTradeRoute = (
   res: NextApiResponse,
 ): void =>
   spendPilotXp(req, res, {
+    what: 'trade',
     schema,
     invalid: 'Invalid trade request',
     price: ({ trade, person, campaign }, { skills }) =>

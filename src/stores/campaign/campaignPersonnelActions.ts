@@ -21,10 +21,7 @@ import {
   learnedSkills,
   tradeSkillStep,
 } from '@/lib/campaign/personnel/tradeSkills';
-import {
-  learnableTrades,
-  tradeCost,
-} from '@/lib/campaign/personnel/tradeTraining';
+import { learnableTrades } from '@/lib/campaign/personnel/tradeTraining';
 import { heldTrade } from '@/lib/campaign/personnel/vehicleCrew';
 import { staffTraining } from '@/lib/campaign/progression/serviceExperience';
 import {
@@ -221,7 +218,6 @@ export async function trainCommandSkill(
     if (!next) return 'This skill is as high as it goes.';
     if (pilots.has(pilotId)) {
       record = {
-        cost: next.cost,
         route: 'train-command-skill',
         request: {
           skill,
@@ -259,7 +255,6 @@ export async function learnTrade(
       return 'They cannot learn that trade.';
     const terms = priceTerms(campaign, entry);
     record = {
-      cost: tradeCost(entry, trade, pilot.skills, terms),
       route: 'learn-trade',
       request: {
         trade,
@@ -293,9 +288,8 @@ export async function trainTradeSkill(
         : undefined;
     if (!step || step.cost === undefined)
       return 'They cannot train that skill further.';
-    const { cost, value } = step;
+    const { value } = step;
     record = {
-      cost,
       route: 'train-trade-skill',
       request: { skill, person: tradesOf(entry), campaign: terms },
       gain: (now) => ({
@@ -354,7 +348,6 @@ export const priceTerms = (
 });
 
 export interface ITrainingPrice {
-  readonly cost: number;
   /** Under `/api/pilots/[id]/`. */
   readonly route: string;
   readonly request: object;
@@ -370,7 +363,7 @@ export interface ITrainingPrice {
  */
 export async function payFromRecord(
   pilotId: string,
-  { cost, route, request, gain, refused }: ITrainingPrice,
+  { route, request, gain, refused }: ITrainingPrice,
 ): Promise<ICommandActionResult> {
   if (payingForTraining.has(pilotId))
     return { applied: false, reason: 'Already being paid for.' };
@@ -379,7 +372,7 @@ export async function payFromRecord(
   try {
     const { success, error } = await usePilotStore
       .getState()
-      .payFromPilot(pilotId, route, request, cost);
+      .payFromPilot(pilotId, route, request);
     if (!success) return { applied: false, reason: error ?? refused };
     const roster = useCampaignRosterStore.getState();
     if (roster.campaignId === campaignId) {

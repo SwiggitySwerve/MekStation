@@ -62,7 +62,6 @@ export async function buyEdge(pilotId: string): Promise<ICommandActionResult> {
     const cost = edgeCost(campaign.options);
     if (!pilots.has(pilotId)) return { cost, gain: { edge: edge + 1 } };
     record = {
-      cost,
       route: 'buy-edge',
       request: { edge, campaign: priceTerms(campaign, entry) },
       gain: () => ({ edge: edge + 1 }),
