@@ -219,13 +219,16 @@ it.each([
   (status, target) => {
     const result = show((res) => writeBookmarkChoice(res, target, status));
     expect(result).toBe(status ?? 409);
-    expect(document.querySelector('h1')?.textContent).toBe('Check the Battle');
+    const question = document.querySelector('#check')!;
+    expect(question.querySelector('h1')).toHaveTextContent(
+      /^Check the Battle$/,
+    );
     expect(
       document.querySelector('meta[http-equiv="refresh"], form, [autofocus]'),
     ).toBeNull();
-    expect(document.querySelectorAll('a')).toHaveLength(1);
+    const link = question.querySelector('a')!;
+    expect(document.querySelectorAll('a:not(.quiet)')).toHaveLength(1);
     expect(document.body.textContent?.match(/confirm/gi)).toHaveLength(1);
-    const link = document.querySelector('a')!;
     const check = link.previousElementSibling!;
     expect(check).toHaveTextContent(
       /^Confirm the battle with the host\. Continue only if it matches\.$/,
@@ -237,37 +240,42 @@ it.each([
   },
 );
 
-it('lets an unsure guest put the choice away and bring it back on the same page', () => {
+it('leads an unsure guest to a new link, with a quiet way back to the choice', () => {
   show((res) => writeBookmarkChoice(res, confirmed));
-  const link = document.querySelector('a')!;
-  const check = link.previousElementSibling!;
-  const details = document.querySelector('details')!;
-  const exit = details.querySelector('summary')!;
-  const leave = exit.querySelector('.leave')!;
-  const back = exit.querySelector('.back')!;
-  const advice = details.querySelector('p')!;
-  expect(link.compareDocumentPosition(exit)).toBe(
-    Node.DOCUMENT_POSITION_FOLLOWING,
+  const question = document.querySelector<HTMLElement>('#check')!;
+  const later = document.querySelector<HTMLElement>('#later')!;
+  const [notNow, back] = [question, later].map(
+    (part) => part.querySelector<HTMLAnchorElement>('a.quiet')!,
   );
-  expect(details.previousElementSibling).toHaveTextContent(
+  expect(notNow).toHaveTextContent(/^Not Now$/);
+  expect(notNow.previousElementSibling).toHaveTextContent(
     /^Different battle or unsure\?$/,
   );
-  expect(leave).toHaveTextContent(/^Not Now$/);
-  expect(back).toHaveTextContent(/^Show the Choice$/);
-  expect(getComputedStyle(exit).lineHeight).toBe('44px');
-  expect(getComputedStyle(exit).backgroundColor).toBe('rgba(0, 0, 0, 0)');
-  expect(advice).toHaveTextContent(
+  // Both stay on this page and send nothing.
+  expect(notNow).toHaveAttribute('href', '#later');
+  expect(back).toHaveAttribute('href', '#check');
+  for (const link of [notNow, back]) {
+    expect(getComputedStyle(link).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(getComputedStyle(link).minHeight).toBe('44px');
+    expect(getComputedStyle(link).textAlign).toBe('left');
+  }
+  expect(later.querySelector('h1')).toHaveTextContent(/^Not Opened$/);
+  expect(later.querySelector('h1 + p')).toHaveTextContent(
     /^Ask the host for a new link\. You can close this tab\.$/,
   );
-  expect(details.querySelector('a, button, form, input')).toBeNull();
+  expect(later.lastElementChild).toBe(back);
+  expect(back).toHaveTextContent(/^Back to Check the Battle$/);
 
-  for (const away of [false, true, false]) {
-    details.open = away;
-    for (const shown of [link, check, leave]) {
-      expect(getComputedStyle(shown).display === 'none').toBe(away);
+  try {
+    for (const away of [false, true, false]) {
+      window.location.hash = away ? '#later' : '#check';
+      // jsdom keeps computed styles until the document changes.
+      document.body.toggleAttribute('data-moved');
+      expect(getComputedStyle(later).display === 'none').toBe(!away);
+      expect(getComputedStyle(question).display === 'none').toBe(away);
     }
-    expect(getComputedStyle(back).display === 'none').toBe(!away);
-    expect(link).toHaveAttribute('href', confirmed);
+  } finally {
+    window.location.hash = '';
   }
 });
 

@@ -35,7 +35,8 @@ const OUTLINED = `:is(
   form:valid button[formaction],
   form #name:invalid ~ button[formaction],
   button[formaction]:has(+ details[open] form:valid),
-  :is(.alternative,.choice) a
+  .alternative a,
+  .choice a:not(.quiet)
 )`;
 const STYLE = `
 body{font:16px/1.5 system-ui,sans-serif;background:#0c0f11;color:#f6f4ed;max-width:24rem;margin:3rem auto;padding:0 1rem;overflow-wrap:anywhere}
@@ -68,13 +69,10 @@ input{font:inherit;line-height:1.25;border-color:#87929a;background:#14181a;colo
 button,a{display:flex;align-items:center;justify-content:center;margin-top:1.25rem;font:500 .875rem/1.25rem system-ui,sans-serif;text-align:center;text-decoration:none;background:#fbbf24;color:#07121c;cursor:pointer}
 button:hover,a:hover{background:#f59e0b}
 form button + button,.alternative a{margin-top:.5rem}
-/* Not Now only folds the choice away on this page. Nothing is sent. */
-.choice details{margin:0;padding:0;border:0}
-.choice summary{list-style:none;background:transparent;text-align:center;font-size:.875rem;text-decoration:underline}
-.choice summary:hover{background:#14181a}
-.choice a + p{margin:1.5rem 0 0;text-align:center;font-size:.875rem}
-.choice details p{text-align:center}
-.choice:has(details[open]) > :not(details),.choice [open] .leave,.choice details:not([open]) .back{display:none}
+/* Not Now only swaps the two parts of this page by its address. Nothing is sent. */
+#later:not(:target),#later:target + #check{display:none}
+.choice a + p{margin:1.5rem 0 0;font-size:.875rem}
+.choice a.quiet{justify-content:start;width:fit-content;margin:0;padding:4px 0;text-align:left;text-decoration:underline;background:transparent;color:inherit}
 ${OUTLINED}{background:transparent;border-color:#87929a;color:inherit}
 ${OUTLINED}:hover{background:#14181a}
 /* Outline the intended route until both required fields are complete. */
@@ -202,14 +200,18 @@ export function writeBookmarkChoice(
   writePage(
     res,
     status,
-    `<h1>Check the Battle</h1>
-<div class="choice">
+    `<section class="choice" id="later">
+<h1>Not Opened</h1>
+<p><strong>Ask the host for a new link.</strong> You can close this tab.</p>
+<a class="quiet" href="#check">Back to Check the Battle</a>
+</section>
+<section class="choice" id="check">
+<h1>Check the Battle</h1>
 <p><strong>Confirm the battle with the host.</strong> Continue only if it matches.</p>
 <a href="${confirmedPage}">Open the Current Game</a>
 <p>Different battle or unsure?</p>
-<details><summary><span class="leave">Not Now</span><span class="back">Show the Choice</span></summary>
-<p>Ask the host for a new link. You can close this tab.</p></details>
-</div>`,
+<a class="quiet" href="#later">Not Now</a>
+</section>`,
   );
 }
 
