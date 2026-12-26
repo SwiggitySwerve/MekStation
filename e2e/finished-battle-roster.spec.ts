@@ -719,6 +719,14 @@ for (const [ending, hostOutcome, guestOutcome] of [
 
 async function expectClearDetails(page: Page) {
   await expectClearBoard(page, battlePanel(page));
+  await expectNoOverlap(
+    [
+      { label: 'Details', locator: battlePanel(page) },
+      { label: 'Forces', locator: page.getByTestId('compact-focus') },
+      { label: 'Zoom and reset', locator: page.getByTestId('compact-lens') },
+    ],
+    'Finished board controls',
+  );
   const rotations = page.getByRole('button', {
     name: /^Rotate tabletop camera/,
   });
@@ -790,6 +798,17 @@ for (const device of ['phone', 'desktop'])
       for (const player of [guest, host]) {
         await openBattleDetails(player, 'Match Details');
         await expectClearDetails(player);
+        if (device === 'phone') {
+          for (const [width, height] of [
+            [480, 844],
+            [540, 844],
+            [844, 390],
+            [390, 844],
+          ]) {
+            await player.setViewportSize({ width, height });
+            await expectClearDetails(player);
+          }
+        }
         await closeBattlePanel(player);
         await expectClearUnitNames(player);
       }

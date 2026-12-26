@@ -22,7 +22,7 @@ const TARGET_CAPTION_HEIGHT = LABEL_TARGET_MARKER.captionHeight;
 const TARGET_CAPTION_WIDTH = LABEL_TARGET_MARKER.captionWidth;
 
 export function LabelLeader({
-  leader: { from, bend, to },
+  leader: { from, bends, to },
   anchor,
   side,
 }: {
@@ -30,7 +30,7 @@ export function LabelLeader({
   readonly anchor: ILabelPoint;
   readonly side: GameSide;
 }): React.ReactElement {
-  if (!bend) {
+  if (!bends) {
     return (
       <line
         data-testid="tabletop-label-leader"
@@ -44,7 +44,7 @@ export function LabelLeader({
       />
     );
   }
-  const points = [from, bend, to]
+  const points = [from, ...bends, to]
     .map((point) => `${point.x - anchor.x},${point.y - anchor.y}`)
     .join(' ');
   return (

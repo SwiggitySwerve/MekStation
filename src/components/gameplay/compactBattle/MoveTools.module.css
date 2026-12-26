@@ -41,6 +41,30 @@ section.strip[data-battle-panel='orders'] {
   margin: 0;
   border: 0;
 }
+/* Hold and Pass are different orders. Keep a thumb from taking one for the
+   other. */
+.strip[data-battle-panel] > div > div:has(> [aria-label='Pass Activation']) {
+  margin-inline-start: 8px;
+}
+section.strip[data-battle-panel='orders']
+  :is(
+    button:not([data-budget-mode]) > [data-button-word],
+    [data-commit-name]:has([data-long-name])
+  ) {
+  font-size: 12px;
+}
+/* Outranks the row's own small print. */
+button small.gaitKey {
+  display: block;
+  font-size: 12px;
+  letter-spacing: 0;
+  color: inherit;
+}
+@container battle (width < 380px) {
+  button small.gaitKey {
+    display: none;
+  }
+}
 .strip [data-testid='movement-budget-resolver'] > span:first-child,
 .strip [data-testid='movement-lock-in-hint'],
 .strip
@@ -302,6 +326,10 @@ section.details[data-battle-panel='orders']:has(
     width: 44px;
     gap: calc(var(--tool-step) - 44px);
     cursor: ns-resize;
+  }
+  .strip[data-battle-panel] > div > div:has(> [aria-label='Pass Activation']) {
+    margin-inline-start: 0;
+    margin-block-end: 8px;
   }
   .strip[data-battle-panel] > div:empty {
     display: none;

@@ -120,15 +120,12 @@ function finishedDetails(root: Element) {
     ?.querySelector(':scope > [data-battle-panel="details"]');
 }
 
-function playerDetails(root: Element, portrait: boolean) {
+function playerDetails(root: Element) {
   const panel = finishedDetails(root);
   if (!panel) return null;
-  const desktop = panel.parentElement?.dataset.battleRoot === 'desktop';
-  if (!portrait && !desktop) return null;
   const role =
     panel.querySelector<HTMLElement>('[data-viewer-role]')?.dataset.viewerRole;
-  if (role !== 'host-gm' && role !== 'guest-player') return null;
-  return { panel, docked: role === 'host-gm' && !desktop };
+  return role === 'host-gm' || role === 'guest-player' ? panel : null;
 }
 
 interface IFitViewport {
@@ -140,19 +137,21 @@ interface IFitViewport {
 
 /** A concession can replace the live order controls with floating Details.
  * Fit around the sheet when it covers the field. A dock outside the map
- * takes no space, and short landscape phones keep their existing camera. */
+ * takes no space. Include the result when a phone turns with Details open. */
 export function measureFitFrame(root: ParentNode, viewport: IFitViewport) {
   const { width = 0, height = 0 } = viewport;
-  const portrait = height > width;
-  const selector = portrait
+  const details = root instanceof Element && playerDetails(root);
+  const includeResult =
+    height > width ||
+    (details && details.parentElement?.dataset.battleRoot === 'compact');
+  const selector = includeResult
     ? `${FIT_INSET_SELECTOR}, [data-battle-root][data-finished]:is(:not([data-panel]), [data-panel="details"]) [data-battle-result]`
     : FIT_INSET_SELECTOR;
   const insets = Array.from(root.querySelectorAll(selector))
     .flatMap((el) => insetElements(el, 'fit'))
     .map((el) => relativeFrame(el, viewport));
-  const details = root instanceof Element && playerDetails(root, portrait);
-  if (details && !details.docked) {
-    const sheet = relativeFrame(details.panel, viewport);
+  if (details) {
+    const sheet = relativeFrame(details, viewport);
     if (intersectsViewport(sheet, width, height)) insets.push(sheet);
   }
   // A dock also moves the rotation buttons up. Keep their new positions

@@ -465,7 +465,7 @@ describe('clipped movement bands', () => {
             ),
           ) * scale;
         expect(inset).toBeGreaterThanOrEqual(16);
-        expect(gap).toBeGreaterThanOrEqual(4);
+        expect(gap).toBeGreaterThanOrEqual(8);
         const owner = cells.find(
           (c) => coordToKey(c.hex) === mark.getAttribute('data-hex'),
         );

@@ -171,6 +171,8 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
       compactTabletop={compactTabletop}
       tokens={tokens}
       moving={movementAnimationsByUnit}
+      movementBands={props.movementBands}
+      movementTraces={props.movementTraces}
     >
       <div
         className={`relative isolate overflow-clip ${className}`}
@@ -349,7 +351,13 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
               <MapHeadingPlates
                 viewerSide={props.spectator ? null : friendlySide}
                 controlInsets={interaction.controlInsets}
-                waypoints={props.waypoints}
+                waypoints={
+                  props.waypoints && {
+                    ...props.waypoints,
+                    // The parent learns of a zoom one render later.
+                    zoom: interaction.zoom,
+                  }
+                }
                 traces={props.movementTraces}
                 tokens={tokens}
                 moving={movementAnimationsByUnit}

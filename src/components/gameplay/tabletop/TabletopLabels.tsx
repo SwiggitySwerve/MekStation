@@ -284,13 +284,16 @@ export function TabletopLabels({
   // Short boards can lose all nearby slots to move prices or final shots.
   const hostedMovement = !!hostedMoverId(surface);
   const protectAll = !!surface?.finished || hostedMovement;
-  // The finished host dock can shrink the field below the usual name
-  // threshold. Keep searching for clear plates for the players there too.
-  const details =
+  // Closing Details can leave an off-centre pair below the usual name
+  // threshold. Keep the same public names on the finished player board.
+  const showPlayerNames =
     surface?.serverMode === 'hosted' &&
-    surface.panel === 'details' &&
-    (!surface.finished || !surface.spectating);
-  const nearbyNames = !focus && !shooting && (hostedMovement || details);
+    (surface.finished
+      ? !surface.spectating &&
+        (surface.panel === 'details' || surface.panel === null)
+      : surface.panel === 'details');
+  const nearbyNames =
+    !focus && !shooting && (hostedMovement || showPlayerNames);
   // In a shared movement overview even a teammate's plate can intercept
   // a destination. Search past the nearby rings for every visible name.
   const canFocus = focus || hostedMovement ? surface?.canFocus : undefined;
@@ -342,7 +345,7 @@ export function TabletopLabels({
         namesAllowed:
           scale >= LABEL_NAME_MIN_SCALE ||
           priority <= 3 ||
-          (nearbyNames && details && !token.isDestroyed),
+          (nearbyNames && showPlayerNames && !token.isDestroyed),
         interactive: canFocus?.(token.unitId),
         focused: focus === token.unitId,
         protectCosts:
@@ -387,7 +390,7 @@ export function TabletopLabels({
     protectTaps,
     protectAll,
     nearbyNames,
-    details,
+    showPlayerNames,
     shooting,
     focus,
     canFocus,

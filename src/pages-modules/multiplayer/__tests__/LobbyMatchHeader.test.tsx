@@ -14,9 +14,11 @@ it('labels the room code in view and keeps the preview warning available', () =>
   expect(
     screen.getByRole('link', { name: 'Back to Multiplayer' }),
   ).toHaveAttribute('href', '/multiplayer');
-  expect(
-    screen.getByText('Preview').closest('summary'),
-  ).toHaveAccessibleDescription(getModeNotice('hosted')!.sentence);
+  const summary = screen.getByText('Preview').closest('summary');
+  expect(summary).toHaveTextContent('Hosted Preview');
+  expect(summary).toHaveAccessibleDescription(
+    getModeNotice('hosted')!.sentence,
+  );
 });
 
 it('shows no room code to a watcher', () => {
