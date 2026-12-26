@@ -237,6 +237,8 @@ export function deriveTacticalWireFacts(
   for (const event of ordered) {
     const finalization = finalizationOf(event);
     if (finalization) {
+      // A phase result remains useful until the next turn starts.
+      if (event.turn !== itemAt(ordered, 0).turn) break;
       return {
         sealedChoiceAwaitingReveal: false,
         finalizationLanded: true,
