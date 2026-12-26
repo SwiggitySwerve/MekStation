@@ -12,7 +12,7 @@ import { CoopParticipationPicker } from '../CoopParticipationPicker';
 
 describe('CoopParticipationPicker — choice', () => {
   it('marks the current choice as selected', () => {
-    render(
+    const { rerender } = render(
       <CoopParticipationPicker
         playerName="Host Commander"
         value="deploy"
@@ -27,6 +27,26 @@ describe('CoopParticipationPicker — choice', () => {
       'aria-pressed',
       'false',
     );
+    const mark = (choice: string) =>
+      screen
+        .getByTestId(`participation-${choice}`)
+        .querySelector('[data-icon-name]');
+    expect(mark('deploy')).toHaveAttribute('data-icon-name', 'check');
+    expect(mark('command-hq')).toHaveAttribute('data-icon-name', 'circle');
+    rerender(
+      <CoopParticipationPicker
+        playerName="Host Commander"
+        value="command-hq"
+        onChange={() => {}}
+      />,
+    );
+    expect(mark('command-hq')).toHaveAttribute('data-icon-name', 'check');
+    expect(mark('deploy')).toHaveAttribute('data-icon-name', 'circle');
+    expect(
+      screen
+        .getByTestId('coop-participation-picker')
+        .querySelectorAll('[data-icon-name="check"]'),
+    ).toHaveLength(1);
   });
 
   it('forwards a choice change', () => {

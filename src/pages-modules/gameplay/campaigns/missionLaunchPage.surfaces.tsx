@@ -318,157 +318,146 @@ export function CoopMissionLaunchSurface({
       <CampaignNavigation
         campaignId={loadedCampaign.id}
         currentPage="missions"
+        missionLaunch
         coopSession={loadedCampaign.coopSession}
       />
       <CoopAccessEndedNotice coopSession={loadedCampaign.coopSession} />
 
-      <div className="mt-6 space-y-4">
-        {sessionId && (
-          <SharedBattleRulesPanelConnected
-            campaignId={loadedCampaign.id}
-            sessionId={sessionId}
-            refreshKey={rulesPrompts}
-          />
-        )}
-        <div
-          className={
-            guest
-              ? 'max-w-xl space-y-4'
-              : 'grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,36rem)] lg:grid-rows-[auto_1fr] lg:gap-x-6'
-          }
-        >
-          <div className="min-w-0 space-y-4">
-            {!guest && (
-              <MissionHiddenControl
-                hidden={hidden}
-                disabled={isLaunching}
-                onChange={onHiddenChange}
-              />
-            )}
-            {nobodyCanFight && <NobodyCanFight campaign={loadedCampaign} />}
-            {children}
-          </div>
-          <div className="min-w-0 space-y-4">
-            {airBarsForce ? (
-              <Notice tone="warning" data-testid="coop-launch-air-bars-force">
-                A deploying force holds a unit that cannot fight in this
-                battle&apos;s air. Pick another force, or move the unit out.
-              </Notice>
-            ) : null}
-
-            {!allChosen ? (
-              <p
-                data-testid="coop-launch-waiting"
-                className="text-text-theme-secondary text-sm [overflow-wrap:anywhere]"
-              >
-                Waiting for {waitingFor ?? 'the other player'}&apos;s pick - the
-                launch button enables once every player chooses.
-              </p>
-            ) : null}
-
-            {noDeploy ? (
-              <Notice
-                tone="warning"
-                data-testid="coop-launch-zero-deploy-block"
-              >
-                No player chose to deploy - the mission cannot launch (at least
-                one player must take the field).
-              </Notice>
-            ) : null}
-
-            {tooManyDeploy ? (
-              <Notice tone="warning" data-testid="coop-launch-too-many-deploy">
-                Only three players can deploy on one mission. Somebody has to
-                stay in Command HQ.
-              </Notice>
-            ) : null}
-
-            <Notice data-testid="coop-participation-refusal">
-              {participationRefusal}
+      <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,36rem)] lg:grid-rows-[auto_1fr] lg:gap-x-6">
+        <div className="min-w-0 empty:hidden lg:col-start-2 lg:row-start-1">
+          {sessionId && (
+            <SharedBattleRulesPanelConnected
+              campaignId={loadedCampaign.id}
+              sessionId={sessionId}
+              refreshKey={rulesPrompts}
+              missionLaunch
+            />
+          )}
+        </div>
+        <div className="min-w-0 space-y-3 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+          {!guest && (
+            <MissionHiddenControl
+              hidden={hidden}
+              disabled={isLaunching}
+              onChange={onHiddenChange}
+            />
+          )}
+          {nobodyCanFight && <NobodyCanFight campaign={loadedCampaign} />}
+          {children}
+          {airBarsForce ? (
+            <Notice tone="warning" data-testid="coop-launch-air-bars-force">
+              A deploying force holds a unit that cannot fight in this
+              battle&apos;s air. Pick another force, or move the unit out.
             </Notice>
+          ) : null}
 
-            <Notice data-testid="coop-launch-error">{launchError}</Notice>
+          {!allChosen ? (
+            <p
+              data-testid="coop-launch-waiting"
+              className="text-text-theme-secondary text-sm [overflow-wrap:anywhere]"
+            >
+              Waiting for {waitingFor ?? 'the other player'}&apos;s pick - the
+              launch button enables once every player chooses.
+            </p>
+          ) : null}
 
-            {battleNotice}
-            {guest && !battleOpen ? (
-              <p className="text-text-theme-secondary text-sm">
-                The host starts this mission.
-              </p>
-            ) : null}
-            {dayAdvanceInFlight && !guest ? (
-              <p role="status" className="text-text-theme-secondary text-sm">
-                The campaign clock is advancing.
-              </p>
-            ) : null}
-            {!battleOpen && (
-              <div className="flex flex-wrap justify-end gap-2">
-                {!guest && (
-                  <SettleCoopBattleButton
-                    disabled={disabled}
-                    onSettle={onSettle}
-                  />
-                )}
-                <Button
-                  variant="primary"
-                  data-testid={
-                    guest ? 'coop-join-mission' : 'coop-launch-mission'
-                  }
+          {noDeploy ? (
+            <Notice tone="warning" data-testid="coop-launch-zero-deploy-block">
+              No player chose to deploy - the mission cannot launch (at least
+              one player must take the field).
+            </Notice>
+          ) : null}
+
+          {tooManyDeploy ? (
+            <Notice tone="warning" data-testid="coop-launch-too-many-deploy">
+              Only three players can deploy on one mission. Somebody has to stay
+              in Command HQ.
+            </Notice>
+          ) : null}
+
+          <Notice data-testid="coop-participation-refusal">
+            {participationRefusal}
+          </Notice>
+
+          <Notice data-testid="coop-launch-error">{launchError}</Notice>
+
+          {battleNotice}
+          {guest && !battleOpen ? (
+            <p className="text-text-theme-secondary text-sm">
+              The host starts this mission.
+            </p>
+          ) : null}
+          {dayAdvanceInFlight && !guest ? (
+            <p role="status" className="text-text-theme-secondary text-sm">
+              The campaign clock is advancing.
+            </p>
+          ) : null}
+          {!battleOpen && (
+            <div className="flex flex-wrap justify-end gap-2">
+              {!guest && (
+                <SettleCoopBattleButton
                   disabled={disabled}
-                  isLoading={isLaunching}
-                  aria-busy={isLaunching}
-                  onClick={onLaunch}
-                >
-                  {isLaunching
-                    ? guest
-                      ? 'Joining Mission...'
-                      : 'Launching Mission...'
-                    : guest
-                      ? 'Join Mission'
-                      : 'Launch Mission'}
-                </Button>
-              </div>
-            )}
-          </div>
-          <div className="min-w-0 space-y-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-            {battle && (
+                  onSettle={onSettle}
+                />
+              )}
+              <Button
+                variant="primary"
+                data-testid={
+                  guest ? 'coop-join-mission' : 'coop-launch-mission'
+                }
+                disabled={disabled}
+                isLoading={isLaunching}
+                aria-busy={isLaunching}
+                onClick={onLaunch}
+              >
+                {isLaunching
+                  ? guest
+                    ? 'Joining Mission...'
+                    : 'Launching Mission...'
+                  : guest
+                    ? 'Join Mission'
+                    : 'Launch Mission'}
+              </Button>
+            </div>
+          )}
+        </div>
+        <div className="min-w-0 space-y-3 lg:col-start-2 lg:row-start-2">
+          {battle && (
+            <CampaignPanel title="Mission Briefing">
               <CampaignFactList
-                className="max-w-xl"
+                className="[overflow-wrap:anywhere] sm:[&_dd]:text-left sm:[&>div]:grid sm:[&>div]:grid-cols-[8rem_minmax(0,1fr)]"
                 data-testid="coop-launch-battle"
                 facts={battleFacts(battle, loadedCampaign, () => groundText)}
               />
-            )}
-            {guest && !battle && (
-              <p
-                data-testid="coop-guest-ground"
-                className="border-border-theme-subtle text-text-theme-secondary max-w-xl rounded border px-3 py-2 text-sm font-medium"
-              >
-                Ground · {groundText}
-              </p>
-            )}
-            {arrival}
-            {!guest && (
-              <MissionGroundControl
-                ground={ground}
-                own={ownGround}
-                map={missionMap(battle, ground, playerUnits)}
-                mission={
-                  battle &&
-                  battleSetup(battle).victoryConditions.find(
-                    (condition) => condition.mission,
-                  )?.mission
-                }
-                playerUnits={playerUnits}
-                disabled={isLaunching}
-                onChange={onGroundChange}
-              />
-            )}
-          </div>
+            </CampaignPanel>
+          )}
+          {guest && !battle && (
+            <p
+              data-testid="coop-guest-ground"
+              className="border-border-theme-subtle text-text-theme-secondary max-w-xl rounded border px-3 py-2 text-sm font-medium"
+            >
+              Ground · {groundText}
+            </p>
+          )}
+          {arrival}
+          {!guest && (
+            <MissionGroundControl
+              ground={ground}
+              own={ownGround}
+              map={missionMap(battle, ground, playerUnits)}
+              mission={
+                battle &&
+                battleSetup(battle).victoryConditions.find(
+                  (condition) => condition.mission,
+                )?.mission
+              }
+              playerUnits={playerUnits}
+              disabled={isLaunching}
+              onChange={onGroundChange}
+            />
+          )}
         </div>
       </div>
-      <CampaignAvailabilityFooter
-        campaignId={loadedCampaign.id}
-        coopSession={loadedCampaign.coopSession}
-      />
     </PageLayout>
   );
 }

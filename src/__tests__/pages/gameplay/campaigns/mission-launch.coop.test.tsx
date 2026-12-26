@@ -2446,6 +2446,48 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     expect(screen.getByTestId('coop-launch-mission')).not.toBeDisabled();
   });
 
+  it('keeps the mission choices and refusal consequence beside the reviewed rules summary', async () => {
+    const fetchRules = jest.spyOn(global, 'fetch').mockImplementation(
+      async (url) =>
+        ({
+          ok: String(url).includes('/battle-rules?'),
+          status: 200,
+          json: async () => ({
+            campaignId: CAMPAIGN,
+            sessionId: MATCH,
+            editHead: null,
+            selection: {
+              baseId: 'mekstation',
+              baseVersion: 1,
+              overrides: {},
+              revision: 1,
+            },
+            status: 'active',
+            offerId: '6f1c7a52-6a4e-4d43-9b7a-3c1f0e2d9a11',
+            reviewed: true,
+            awaitingCount: 0,
+          }),
+        }) as Response,
+    );
+    mockGetCampaign.mockReturnValue(makeTravelCampaign());
+    try {
+      await act(async () => render(<CoopMissionLaunchPage />));
+      const rules = screen.getByTestId('shared-battle-rules');
+      expect(rules.querySelector('summary')).toHaveTextContent(
+        /Battle Rules.*Using defaults/,
+      );
+      expect(screen.getByText('Refresh Rules')).not.toBeVisible();
+      expect(screen.getByTestId('participation-deploy')).toBeVisible();
+      expect(screen.getByTestId('participation-command-hq')).toBeVisible();
+      expect(screen.getByTestId('coop-launch-battle')).toHaveTextContent(
+        /If Refused.*Counts as Lost/,
+      );
+      expect(screen.getByTestId('coop-launch-mission')).toBeVisible();
+    } finally {
+      fetchRules.mockRestore();
+    }
+  });
+
   it('reads the rules again when the server says a member reviewed them', async () => {
     const fetchRules = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: false,

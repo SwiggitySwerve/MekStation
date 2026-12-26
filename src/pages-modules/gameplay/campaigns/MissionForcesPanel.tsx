@@ -129,7 +129,7 @@ export function MissionForcesPanel({
   const reasonAtDeploy = !canDeploy && held.size > 0;
 
   return (
-    <div className="space-y-4" data-testid="mission-forces">
+    <div className="space-y-3" data-testid="mission-forces">
       <CoopParticipationPicker
         playerName={isGameMaster ? 'You (Host)' : 'You (Guest)'}
         hostHiddenInformation={isGameMaster ? hidden : undefined}
