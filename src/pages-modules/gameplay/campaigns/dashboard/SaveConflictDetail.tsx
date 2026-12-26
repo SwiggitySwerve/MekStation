@@ -60,7 +60,7 @@ export function PendingWriteConflictDetail({
     return (
       <div
         data-testid="campaign-pending-write-conflict"
-        className="border-border-theme-subtle border-y py-3"
+        className="border-border-theme-subtle max-w-md border-y py-3"
       >
         <StatList className="text-base tabular-nums">
           <div data-testid="campaign-pending-write-local">
@@ -69,7 +69,10 @@ export function PendingWriteConflictDetail({
               mono={false}
               value={
                 <>
-                  Based on <strong>version {base ?? 'unknown'}</strong>
+                  Based on{' '}
+                  <strong className="whitespace-nowrap">
+                    version {base ?? 'unknown'}
+                  </strong>
                 </>
               }
             />
@@ -86,11 +89,21 @@ export function PendingWriteConflictDetail({
               mono={false}
               value={
                 <>
-                  <strong>version {conflict.currentVersion}</strong>
-                  {higher && ' (higher)'}
+                  <strong className="whitespace-nowrap">
+                    version {conflict.currentVersion}
+                  </strong>
+                  {higher && ' · newer'}
                 </>
               }
             />
+            {server?.name &&
+              local &&
+              server.id === local.id &&
+              server.name !== local.name && (
+                <p className="mt-1 text-sm [overflow-wrap:anywhere]">
+                  Name on server · <strong>{server.name}</strong>
+                </p>
+              )}
             {!sameDates && (
               <p className="text-text-theme-secondary text-sm">
                 Campaign date {there}

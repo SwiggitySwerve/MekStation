@@ -198,7 +198,7 @@ function CampaignListOmissionsNotice({
                 href={`/gameplay/campaigns/${encodeURIComponent(id)}`}
                 prefetch={false}
                 aria-label={name || 'Unnamed Campaign'}
-                className="border-border-theme-strong/60 hover:bg-surface-raised flex min-h-11 items-center justify-between gap-2 rounded-md border px-2 py-1 md:pointer-fine:min-h-8"
+                className="border-border-theme-strong/60 hover:bg-surface-raised flex h-full min-h-11 items-center justify-between gap-2 rounded-md border px-2 py-1 md:pointer-fine:min-h-8"
               >
                 <span className="min-w-0 text-base font-semibold [overflow-wrap:anywhere]">
                   {name || 'Unnamed Campaign'}

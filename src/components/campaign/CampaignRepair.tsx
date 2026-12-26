@@ -215,7 +215,7 @@ function CampaignRecovery({
                   : 'Read Only · Original Campaign'
                 : save
                   ? 'Read Only'
-                  : 'Read Only · No Usable Save Here'}
+                  : 'Read Only · No Usable Save'}
           </h2>
           {!newer && deleteOriginal && (
             <IconButton
@@ -243,6 +243,10 @@ function CampaignRecovery({
           }
         >
           {recoveryReason(info, page)}
+          {info.damage === 'record' &&
+            !save &&
+            !copy &&
+            ' No usable save was found on the host computer.'}
           {!page && !newer && ' Changes won’t be saved here.'}
         </p>
         {newer ? (
@@ -264,6 +268,7 @@ function CampaignRecovery({
               <RepairSaveSummary
                 campaignId={campaignId}
                 saveVersion={save.version}
+                serverName={info.name}
               />
             )}
             <RecoveryAction
@@ -288,7 +293,7 @@ function CampaignRecovery({
               }
             }}
           >
-            <span>Also deletes the original’s saves.</span>
+            <span>Deleting the original also deletes its saves.</span>
             <Button
               variant="danger"
               className="enabled:text-text-theme-primary"
@@ -315,6 +320,9 @@ function CampaignRecovery({
   ) : (
     <>
       {content}
+      {!page && (!save || newer || copy || checkError) && (
+        <RepairSaveSummary campaignId={campaignId} />
+      )}
       {!dialog && error && <Notice>{error}</Notice>}
       {info && !newer && !checkError && (
         <>
@@ -382,7 +390,7 @@ function CampaignRecovery({
     <PageLayout
       title={
         info?.name ||
-        (info === undefined && !checkError ? 'Checking Saves' : 'Campaign')
+        (info === undefined && !checkError ? 'Campaign Recovery' : 'Campaign')
       }
       backLink="/gameplay/campaigns"
       backLabel="Back to Campaigns"

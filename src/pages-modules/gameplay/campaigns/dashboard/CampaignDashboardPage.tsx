@@ -98,7 +98,10 @@ import { finishedMissionCount } from './CampaignDashboardPage.utils';
 import { CampaignSaveStatusCard } from './CampaignSaveStatusCard';
 import { DailyBattleAuditFeed } from './DailyBattleAuditFeed';
 import { LegacyCombatStateFlagsBanner } from './LegacyCombatStateFlagsBanner';
-import { PendingOutcomesBanner } from './PendingOutcomesBanner';
+import {
+  hasRecoveredResults,
+  PendingOutcomesBanner,
+} from './PendingOutcomesBanner';
 
 export default function CampaignDashboardPage(): React.ReactElement {
   const router = useRouter();
@@ -448,6 +451,32 @@ export default function CampaignDashboardPage(): React.ReactElement {
       </CampaignSharePanelConnected>
     );
 
+  // Keep the actions on the same side when a long title wraps the date row.
+  const guest = campaign.coopSession?.mode === 'guest';
+  const reviewWithDay =
+    repair &&
+    !readOnly &&
+    !guest &&
+    hasRecoveredResults(pendingOutcomes, repair.lost.recountedBattleIds);
+  const dayControls = (
+    <CampaignHeaderContent
+      currentDate={campaign.currentDate}
+      onAdvanceDay={handleAdvanceDay}
+      onAdvanceWeek={handleAdvanceWeek}
+      onAdvanceMonth={handleAdvanceMonth}
+      isAdvancing={isAdvancing}
+    />
+  );
+  const results = (
+    <PendingOutcomesBanner
+      outcomes={pendingOutcomes}
+      recoveredIds={repair?.lost.recountedBattleIds}
+      applyErrors={applyErrors}
+      readOnly={readOnly}
+      guest={guest}
+    />
+  );
+
   return (
     <PageLayout
       title={campaign.name}
@@ -474,23 +503,22 @@ export default function CampaignDashboardPage(): React.ReactElement {
               )}
             </p>
           )}
-          <CampaignHeaderContent
-            currentDate={campaign.currentDate}
-            onAdvanceDay={handleAdvanceDay}
-            onAdvanceWeek={handleAdvanceWeek}
-            onAdvanceMonth={handleAdvanceMonth}
-            isAdvancing={isAdvancing}
-          />
+          {reviewWithDay ? (
+            <div
+              role="group"
+              aria-label="Advance and Review"
+              className="flex min-w-0 flex-col gap-3 max-sm:w-full"
+            >
+              {dayControls}
+              {results}
+            </div>
+          ) : (
+            dayControls
+          )}
         </>
       }
     >
-      <PendingOutcomesBanner
-        outcomes={pendingOutcomes}
-        recoveredIds={repair?.lost.recountedBattleIds}
-        applyErrors={applyErrors}
-        readOnly={readOnly}
-        guest={campaign.coopSession?.mode === 'guest'}
-      />
+      {!reviewWithDay && results}
       <CampaignNavigation
         deleteOriginal={deleteCampaign}
         campaignId={campaign.id}

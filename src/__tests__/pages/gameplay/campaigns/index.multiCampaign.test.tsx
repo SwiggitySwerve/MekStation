@@ -475,6 +475,9 @@ describe('CampaignsListPage multi-campaign backend list', () => {
     const omitted = screen.getByTestId('campaigns-list-omissions');
     expect(omitted).not.toHaveTextContent(/damage|repair/i);
     expect(within(omitted).getAllByRole('listitem')).toHaveLength(2);
+    for (const link of within(omitted).getAllByRole('link')) {
+      expect(link).toHaveClass('h-full');
+    }
     expect(
       within(omitted).getByRole('link', { name: 'Snow Owls' }),
     ).toHaveTextContent('Check Save');

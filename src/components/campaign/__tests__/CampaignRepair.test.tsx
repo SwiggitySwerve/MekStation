@@ -88,6 +88,19 @@ const press = (name: string) =>
   });
 
 describe('a campaign that cannot be opened', () => {
+  it('keeps the explanation when a pilot’s experience cannot be separated', async () => {
+    info = {
+      ...broken,
+      save: null,
+      detail: 'A pilot’s experience cannot be separated safely.',
+    };
+    await show(<DamagedCampaignPage campaignId="c" />);
+    expect(screen.getByTestId('campaign-repair-notice')).toHaveTextContent(
+      info.detail,
+    );
+    expect(screen.queryByRole('button', { name: 'Review Repair' })).toBeNull();
+  });
+
   it.each(['GET', 'POST', 'DELETE'])(
     'ignores a late %s after opening another campaign',
     async (method) => {
@@ -141,7 +154,7 @@ describe('a campaign that cannot be opened', () => {
     );
     expect(screen.queryByText(/damaged/i)).toBeNull();
     expect(
-      screen.getByRole('heading', { name: 'Checking Saves' }),
+      screen.getByRole('heading', { name: 'Campaign Recovery' }),
     ).toBeVisible();
     expect(
       screen.getByRole('link', { name: 'Back to Campaigns' }),
@@ -405,7 +418,7 @@ describe('a campaign that cannot be opened', () => {
     ).toHaveAttribute('aria-expanded', 'true');
     const deletion = screen.getByRole('button', { name: 'Delete Original' });
     expect(screen.getByTestId('campaign-repair-notice')).toHaveTextContent(
-      'Also deletes the original’s saves.',
+      'Deleting the original also deletes its saves.',
     );
     fireEvent.keyDown(deletion, { key: 'Escape' });
     expect(
@@ -427,7 +440,12 @@ describe('a campaign that cannot be opened', () => {
   it('offers nothing without a good save, and deletes only when asked twice', async () => {
     info = { ...broken, save: null };
     await show(<DamagedCampaignPage campaignId="c" />);
-    expect(screen.getByText(/No Usable Save/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Read Only · No Usable Save' }),
+    ).toBeVisible();
+    expect(screen.getByTestId('campaign-repair-notice')).toHaveTextContent(
+      /damaged.*host computer/i,
+    );
     expect(screen.getByTestId('campaign-repair-notice')).toHaveTextContent(
       /desktop host.*backup/i,
     );

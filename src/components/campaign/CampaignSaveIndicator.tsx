@@ -42,11 +42,15 @@ function useSaveIndicator(campaignId: string) {
 export function CampaignSaveIndicator({
   campaignId,
   className = 'min-h-11 px-3',
+  withRecoveryNotice = false,
 }: {
   campaignId: string;
   className?: string;
-}): React.ReactElement {
+  /** The recovery notice owns the unsent-edit link when present. */
+  withRecoveryNotice?: boolean;
+}): React.ReactElement | null {
   const { status, readOnly, conflict } = useSaveIndicator(campaignId);
+  if (withRecoveryNotice && readOnly && status?.unsentDetail) return null;
   return (
     <div
       role="status"
@@ -93,9 +97,11 @@ export function CampaignSaveIndicator({
 export function RepairSaveSummary({
   campaignId,
   saveVersion,
+  serverName,
 }: {
   campaignId: string;
-  saveVersion: number;
+  saveVersion?: number;
+  serverName?: string;
 }): React.ReactElement | null {
   const { status, readOnly, conflict } = useSaveIndicator(campaignId);
   if (!readOnly || !status?.unsentDetail) return null;
@@ -104,13 +110,26 @@ export function RepairSaveSummary({
       <div className="border-border-theme-subtle mt-3 border-t pt-2 text-base">
         <p>
           {conflict && <strong>Save conflict. </strong>}
-          Unsent edits are only in this browser. The copy starts from{' '}
-          <strong>version {saveVersion}</strong> and leaves them out.
+          Unsent edits are only in this browser.{' '}
+          {saveVersion !== undefined && (
+            <>
+              The copy starts from{' '}
+              <strong className="whitespace-nowrap">
+                server version {saveVersion}
+              </strong>{' '}
+              and leaves them out. Note your edits before opening the copy.
+            </>
+          )}
         </p>
+        {serverName && (
+          <p className="mt-1 text-sm [overflow-wrap:anywhere]">
+            Name on server · <strong>{serverName}</strong>
+          </p>
+        )}
         <Link
           prefetch={false}
           href={campaignSaveHref(campaignId)}
-          className="text-accent focus-visible:ring-accent inline-flex min-h-11 items-center rounded underline underline-offset-2 focus-visible:ring-2 md:pointer-fine:min-h-8"
+          className="focus-visible:ring-accent inline-flex min-h-11 items-center rounded text-sky-400 underline underline-offset-2 focus-visible:ring-2 md:pointer-fine:min-h-8"
         >
           {conflict ? 'Compare Saves' : 'View Save Details'}
         </Link>

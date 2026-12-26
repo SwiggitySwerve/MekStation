@@ -38,6 +38,16 @@ export interface PendingOutcomesBannerProps {
   readonly applyErrors?: Readonly<Record<string, string>>;
 }
 
+export function hasRecoveredResults(
+  outcomes: readonly ICombatOutcome[],
+  recoveredIds?: readonly string[],
+): boolean {
+  return (
+    outcomes.length > 0 &&
+    outcomes.every(({ matchId }) => recoveredIds?.includes(matchId))
+  );
+}
+
 /**
  * Render the pending-outcomes banner. Returns null when the queue is
  * empty: the dashboard re-evaluates props on every store mutation, so the
@@ -53,16 +63,14 @@ export function PendingOutcomesBanner({
   if (outcomes.length === 0) return null;
 
   const errorCount = Object.keys(applyErrors).length;
-  const recovered = outcomes.every(({ matchId }) =>
-    recoveredIds?.includes(matchId),
-  );
+  const recovered = hasRecoveredResults(outcomes, recoveredIds);
 
   return (
     <Notice
       tone={errorCount > 0 ? 'error' : 'warning'}
       className={
-        recovered
-          ? 'mb-4 flex-wrap sm:ml-auto sm:max-w-2xl [&>svg]:mt-1 [&>svg]:self-start'
+        recovered && !readOnly && !guest
+          ? 'max-w-2xl [&>svg]:mt-1 [&>svg]:self-start'
           : 'mb-6'
       }
       data-testid="pending-outcomes-banner"
@@ -84,16 +92,21 @@ export function PendingOutcomesBanner({
         </p>
       )}
       <p className="text-text-theme-secondary mt-1 text-sm">
-        {readOnly
-          ? 'You can review results here. Damage, salvage and pay require a playable campaign.'
-          : guest
-            ? 'The host advances the day to apply damage, salvage and pay.'
-            : recovered
-              ? 'Advance a day to apply damage, salvage and pay.'
-              : 'Review the results or advance a day to apply damage, salvage and pay.'}
+        {readOnly ? (
+          'You can review results here. Damage, salvage and pay require a playable campaign.'
+        ) : guest ? (
+          'The host advances the day to apply damage, salvage and pay.'
+        ) : recovered ? (
+          <>
+            Advance a day to apply damage,{' '}
+            <span className="whitespace-nowrap">salvage and pay.</span>
+          </>
+        ) : (
+          'Review the results or advance a day to apply damage, salvage and pay.'
+        )}
       </p>
       <ul
-        className={`mt-3 flex flex-wrap gap-2 ${recovered ? 'sm:justify-end' : ''}`}
+        className={`mt-3 flex flex-wrap gap-2 ${recovered ? 'justify-end' : ''}`}
       >
         {outcomes.map((outcome, index) => {
           const error = applyErrors[outcome.matchId];

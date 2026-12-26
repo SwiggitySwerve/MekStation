@@ -203,8 +203,9 @@ export function CampaignSaveStatusCard({
         heldEdits && (
           <a
             href="#campaign-repair"
-            className="text-accent inline-flex min-h-11 items-center rounded underline underline-offset-2 focus-visible:ring-2 md:pointer-fine:min-h-8"
+            className="text-text-theme-secondary hover:text-text-theme-primary inline-flex min-h-11 items-center gap-2 rounded focus-visible:ring-2 md:pointer-fine:min-h-8"
           >
+            <AppIcon name="arrow-left" size="inline" />
             Back to Recovery Options
           </a>
         )
@@ -260,7 +261,7 @@ export function CampaignSaveStatusCard({
         )
       }
     >
-      <div className="space-y-2">
+      <div className={heldEdits ? 'max-w-2xl space-y-2' : 'space-y-2'}>
         {heldEdits && (
           <>
             <div role="status" className="space-y-1 text-base">
@@ -280,8 +281,13 @@ export function CampaignSaveStatusCard({
                 className="text-text-theme-secondary text-sm"
                 data-testid="campaign-last-saved"
               >
-                Last server save · <strong>version {metadata.version}</strong> ·{' '}
-                {formatLastSaved(metadata.lastSavedAt)}
+                Last server save ·{' '}
+                <strong className="whitespace-nowrap">
+                  version {metadata.version}
+                </strong>{' '}
+                <time className="block" dateTime={metadata.lastSavedAt}>
+                  {formatLastSaved(metadata.lastSavedAt)}
+                </time>
               </p>
             )}
           </>
@@ -384,8 +390,9 @@ export function CampaignSaveStatusCard({
         )}
         {heldEdits && (
           <p className="text-text-theme-primary text-base">
-            Repair leaves out edits held only in this browser. Note any changes
-            you want to repeat before opening the copy.
+            Repair leaves out edits held only in this browser. There’s no
+            complete list of edits. Check the campaign sections you changed and
+            note what to repeat before opening the copy.
           </p>
         )}
         {launchConflict && (

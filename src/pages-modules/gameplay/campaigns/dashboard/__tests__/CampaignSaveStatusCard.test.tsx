@@ -97,8 +97,9 @@ describe('CampaignSaveStatusCard launch resync', () => {
     } as Response;
   }
 
+  const getCampaignStore = useCampaignStore;
   function liveDate(): Date | undefined {
-    return useCampaignStore().getState().campaign?.currentDate;
+    return getCampaignStore().getState().campaign?.currentDate;
   }
 
   async function clickResync(): Promise<void> {
@@ -614,9 +615,14 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
       /repair leaves out edits held only in this browser/i,
     );
     expect(card).toHaveTextContent(/note .*before opening the copy/i);
+    expect(card).toHaveTextContent(/no complete list of edits/i);
     const saved = screen.getByTestId('campaign-last-saved');
     expect(saved).toHaveTextContent(/last server save.*version 6/i);
     expect(saved).toHaveTextContent(new Date(lastSavedAt).toLocaleString());
+    expect(saved.querySelector('time')).toHaveAttribute(
+      'datetime',
+      lastSavedAt,
+    );
     expect(card).not.toHaveTextContent(
       /saving now|saving automatically|recovered unsaved changes/i,
     );
@@ -646,7 +652,7 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     const local = screen.getByTestId('campaign-pending-write-local');
     const remote = screen.getByTestId('campaign-pending-write-server');
     expect(local).toHaveTextContent(/this browser.*based on version 7/i);
-    expect(remote).toHaveTextContent(/server.*version 9.*higher/i);
+    expect(remote).toHaveTextContent(/server.*version 9.*newer/i);
     expect(card.textContent?.split(dateText(server.currentDate))).toHaveLength(
       2,
     );
@@ -654,6 +660,22 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
       card.textContent?.split(new Date(server.updatedAt).toLocaleString()),
     ).toHaveLength(2);
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('shows the actual server name for a read-only conflict when names differ', () => {
+    useCampaignStore().setState({
+      campaign: { ...server, name: 'Renamed here' },
+    });
+    render(<CampaignSaveStatusCard readOnly />);
+    expect(
+      screen.getByTestId('campaign-pending-write-server'),
+    ).toHaveTextContent(server.name);
+    expect(screen.getByTestId('campaign-save-status-card')).toHaveTextContent(
+      'Renamed here',
+    );
+    expect(screen.getByTestId('campaign-save-status-card')).toHaveTextContent(
+      /no complete list of edits/i,
+    );
   });
 
   it.each([undefined, 9, 11])(

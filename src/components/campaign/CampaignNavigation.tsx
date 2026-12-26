@@ -310,6 +310,7 @@ export function CampaignNavigation({
         // it moves nothing when it comes and goes.
         <div className="absolute -top-6 right-0">
           <CampaignSaveIndicator
+            withRecoveryNotice
             campaignId={campaignId}
             className="min-h-[44px] md:pointer-fine:min-h-6"
           />

@@ -13,6 +13,8 @@ import {
   createHostCoopSession,
 } from '@/types/campaign/CoopSession';
 
+jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
+
 import { CampaignNavigation } from '../CampaignNavigation';
 import {
   CampaignSaveIndicator,
@@ -237,13 +239,79 @@ describe('CampaignSaveIndicator in shared campaign navigation', () => {
     expect(container).toHaveTextContent(/conflict/i);
     expect(container).toHaveTextContent(/unsent.*this browser/i);
     expect(container).toHaveTextContent(
-      /copy starts from version 4.*leaves them out/i,
+      /copy starts from server version 4.*leaves them out/i,
     );
+    expect(screen.getByText(/server version 4/i)).toHaveClass(
+      'whitespace-nowrap',
+    );
+    expect(container).toHaveTextContent(/note.*before opening/i);
+    expect(container).not.toHaveTextContent(/newer|version 9/i);
     expect(screen.getByRole('link', { name: 'Compare Saves' })).toHaveAttribute(
       'href',
       `/gameplay/campaigns/${campaign.id}#campaign-save-status`,
     );
   });
+
+  it.each([true, false])(
+    'keeps exactly one details link when the read-only repair has a save (%s)',
+    async (available) => {
+      const fetchBefore = global.fetch;
+      const save = available
+        ? {
+            version: 5,
+            source: 'record',
+            date: '3025-07-04',
+            lost: {
+              from: '3025-07-04',
+              backTo: '3025-07-04',
+              recountedBattleIds: [],
+            },
+          }
+        : null;
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          repair: {
+            name: campaign.name,
+            damage: 'history',
+            detail: 'History changed.',
+            save,
+            repaired: null,
+          },
+        }),
+      });
+      try {
+        noteCampaignBlocked(campaign.id);
+        useCampaignPersistenceStore.setState({
+          saveState: 'idle',
+          dirty: true,
+          recoveredPendingWrite: true,
+        });
+        const { container } = render(
+          <CampaignNavigation
+            campaignId={campaign.id}
+            currentPage="dashboard"
+          />,
+        );
+        await screen.findByTestId('campaign-repair-notice');
+        const links = container.querySelectorAll(
+          'a[href$="#campaign-save-status"]',
+        );
+        expect(links).toHaveLength(1);
+        expect(links[0]).toHaveAttribute(
+          'href',
+          `/gameplay/campaigns/${campaign.id}#campaign-save-status`,
+        );
+        if (available) {
+          const notice = screen.getByTestId('campaign-repair-notice');
+          expect(notice).toContainElement(links[0] as HTMLElement);
+          expect(notice).toHaveTextContent(`Name on server · ${campaign.name}`);
+        } else expect(screen.queryByText('Review Repair')).toBeNull();
+      } finally {
+        global.fetch = fetchBefore;
+      }
+    },
+  );
 
   it('only warns before repair for a held write from this campaign', () => {
     noteCampaignBlocked(campaign.id);
@@ -260,7 +328,7 @@ describe('CampaignSaveIndicator in shared campaign navigation', () => {
     );
     expect(container).toHaveTextContent(/unsent.*this browser/i);
     expect(container).toHaveTextContent(
-      /copy starts from version 5.*leaves them out/i,
+      /copy starts from server version 5.*leaves them out/i,
     );
     expect(
       screen.getByRole('link', { name: 'View Save Details' }),

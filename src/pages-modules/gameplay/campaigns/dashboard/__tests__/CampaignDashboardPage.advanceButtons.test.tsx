@@ -97,16 +97,13 @@ jest.mock(
   '@/pages-modules/gameplay/campaigns/dashboard/DailyBattleAuditFeed',
   () => ({ DailyBattleAuditFeed: () => <div /> }),
 );
-jest.mock(
-  '@/pages-modules/gameplay/campaigns/dashboard/PendingOutcomesBanner',
-  () => ({ PendingOutcomesBanner: () => <div /> }),
-);
+const mockPendingOutcomes = jest.fn((): { matchId: string }[] => []);
 jest.mock(
   '@/pages-modules/gameplay/campaigns/dashboard/CampaignDashboardPage.hooks',
   () => ({
     useClientReady: () => true,
     useCampaignLaunchHead: () => null,
-    usePendingOutcomes: () => [],
+    usePendingOutcomes: () => mockPendingOutcomes(),
     useDailyBattleAudit: () => [],
     useOutcomeApplyErrors: () => ({}),
     useCampaignDayReports: () => ({
@@ -184,6 +181,7 @@ describe('CampaignDashboardPage advance buttons', () => {
   beforeEach(() => {
     Object.values(mockHandlers).forEach((handler) => handler.mockReset());
     mockPush.mockReset();
+    mockPendingOutcomes.mockReturnValue([]);
     mockCampaignStore = createCampaignStore();
     global.fetch = jest.fn(async () => ({
       ok: true,
@@ -298,36 +296,58 @@ describe('CampaignDashboardPage advance buttons', () => {
   );
 
   /** @spec docs/OWNER-DECISIONS.md#shared-history-and-repair */
-  it('identifies a playable copy by its repair record and links to the ledger', () => {
-    const original = mockCampaignStore.getState().campaign!;
-    mockCampaignStore.setState({
-      campaign: {
-        ...original,
-        battleCorrections: [
-          {
-            correctedAt: '2026-12-24T00:00:00Z',
-            repairOf: { campaignId: 'old', name: 'First Company' },
-            lost: {
-              backTo: '3025-01-01',
-              from: '3025-01-02',
-              battleIds: [],
-              recountedBattleIds: [],
-              balanceChange: 0,
-              transactions: 0,
-              pilots: [],
-              missions: [],
-              units: [],
+  it.each(['recovered', 'ordinary', null])(
+    'groups only a recovered pending result with day controls (%s)',
+    (pending) => {
+      if (pending) mockPendingOutcomes.mockReturnValue([{ matchId: pending }]);
+      const original = mockCampaignStore.getState().campaign!;
+      mockCampaignStore.setState({
+        campaign: {
+          ...original,
+          battleCorrections: [
+            {
+              correctedAt: '2026-12-24T00:00:00Z',
+              repairOf: { campaignId: 'old', name: 'First Company' },
+              lost: {
+                backTo: '3025-01-01',
+                from: '3025-01-02',
+                battleIds: [],
+                recountedBattleIds: ['recovered'],
+                balanceChange: 0,
+                transactions: 0,
+                pilots: [],
+                missions: [],
+                units: [],
+              },
             },
-          },
-        ],
-      },
-    });
-    render(<CampaignDashboardPage />);
-    expect(screen.getByText(/original.*kept/i)).toBeVisible();
-    expect(
-      screen.getByRole('link', { name: 'View Repair Details' }),
-    ).toHaveAttribute('href', `/gameplay/campaigns/${original.id}/gm-ledger`);
-  });
+          ],
+        },
+      });
+      render(<CampaignDashboardPage />);
+      expect(screen.getByText(/original.*kept/i)).toBeVisible();
+      if (pending === 'recovered') {
+        const actions = screen.getByRole('group', {
+          name: 'Advance and Review',
+        });
+        expect(actions).toContainElement(screen.getByTestId('advance-day-btn'));
+        expect(actions).toContainElement(
+          screen.getByRole('link', { name: 'Review Result' }),
+        );
+      } else {
+        if (pending)
+          expect(
+            screen.getByTestId('pending-outcomes-banner'),
+          ).toHaveTextContent('1 Pending Battle Result');
+        else expect(screen.queryByTestId('pending-outcomes-banner')).toBeNull();
+        expect(
+          screen.queryByRole('group', { name: 'Advance and Review' }),
+        ).toBeNull();
+      }
+      expect(
+        screen.getByRole('link', { name: 'View Repair Details' }),
+      ).toHaveAttribute('href', `/gameplay/campaigns/${original.id}/gm-ledger`);
+    },
+  );
 
   it.each(HEADER_BUTTONS)(
     '(B9) idle: %s reaches the page handler once per click',
