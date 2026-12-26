@@ -171,6 +171,28 @@ function primeWorld(): void {
   );
 }
 
+/**
+ * The fixture with an enemy of 'Mechs only. Every enemy here fights with a
+ * 'Mech's sheet (`makeAdaptedUnit`), so a vehicle would be one in name only.
+ */
+function buildMechFixture(
+  ...input: Parameters<typeof buildFastForwardFixture>
+): ReturnType<typeof buildFastForwardFixture> {
+  const fixture = buildFastForwardFixture(...input);
+  const { campaign } = fixture;
+  return {
+    ...fixture,
+    campaign: {
+      ...campaign,
+      options: {
+        ...campaign.options,
+        enemyMixedLances: 0,
+        enemyVehicleLances: 0,
+      },
+    },
+  };
+}
+
 // =============================================================================
 // Economy fixture (task 5.1/5.2) — combatTeamCount: 1, paid contract
 // =============================================================================
@@ -187,7 +209,7 @@ function buildPaidEconomyFixtureCampaign(): {
   readonly campaign: ICampaign;
   readonly contractId: string;
 } {
-  const fixture = buildFastForwardFixture({
+  const fixture = buildMechFixture({
     useRoleBasedSalaries: false,
     combatTeamCount: 1,
   });
@@ -292,7 +314,7 @@ interface MaintenanceDrainResult {
 async function fightAndDrainMaintenanceFixture(
   combatTeamCount: number,
 ): Promise<MaintenanceDrainResult> {
-  const fixture = buildFastForwardFixture({
+  const fixture = buildMechFixture({
     useRoleBasedSalaries: false,
     combatTeamCount,
   });
