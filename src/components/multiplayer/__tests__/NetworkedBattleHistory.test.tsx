@@ -320,6 +320,48 @@ describe('NetworkedBattleHistory', () => {
     expect(matchCount()).toMatch(/of 2/);
   });
 
+  it.each([{}, { playerModifier: 0, playerTotal: 7 }])(
+    'keeps apparent ties out of the title and search under fog with %j',
+    (shown) => {
+      const session = startSession(true);
+      const roll = createInitiativeRolledEvent(
+        session.id,
+        30,
+        1,
+        7,
+        7,
+        GameSide.Opponent,
+        GameSide.Player,
+      );
+      const order = createInitiativeOrderSetEvent(
+        session.id,
+        31,
+        1,
+        GameSide.Opponent,
+        GameSide.Player,
+      );
+      render(
+        <NetworkedBattleHistory
+          session={session}
+          events={[
+            ...session.events,
+            { ...roll, payload: { ...roll.payload, ...shown } },
+            order,
+          ]}
+        />,
+      );
+      fireEvent.click(trigger());
+      const [row] = screen.getAllByTestId('event-row');
+      expect(row).toHaveAttribute(
+        'title',
+        'Initiative: Player 7 vs Opponent 7. Opponent wins.',
+      );
+      expect(row).toHaveTextContent('Opponent wins · Player goes first');
+      searchFor('wins the tie');
+      expect(matchCount()).toBe('No Matches');
+    },
+  );
+
   it('distinguishes tied initiative from equal dice with unequal modifiers', () => {
     const session = startSession(false);
     const roll = (seq: number, player: number, bonus: number) =>
