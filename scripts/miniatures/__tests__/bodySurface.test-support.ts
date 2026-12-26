@@ -151,7 +151,8 @@ function clipped(face: Mesh[number], by: Mesh[number], normal: Vec3): Vec3[] {
 }
 
 /** Pairs of shells whose faces cover each other in one plane, facing the same
- * way, with open air in front, and the area they share. A renderer picks either
+ * way, with open air in front. Area counts whole overlap triangles with at
+ * least one exposed sample. A renderer picks either
  * face there, so an edge or a shade can flicker. The shells may belong to one
  * part. Only shells of the parts that `among` accepts are compared; the whole
  * body decides what is open air. */
@@ -198,7 +199,16 @@ export function doubledFaces(
           for (let k = 1; k + 1 < ring.length; k++) {
             const piece: Mesh[number] = [ring[0], ring[k], ring[k + 1]];
             const middle = mul(add(add(piece[0], piece[1]), piece[2]), 1 / 3);
-            if (solid(add(middle, mul(f.normal, HAIR))) === 0)
+            // A cover can hide the centre but leave an exposed strip. Probe
+            // just inside each corner too, avoiding the shared edges.
+            const out = mul(f.normal, HAIR);
+            if (
+              solid(add(middle, out)) === 0 ||
+              piece.some((p) => {
+                const inside = add(p, mul(sub(middle, p), 0.01));
+                return solid(add(inside, out)) === 0;
+              })
+            )
               area += areaOf([piece]);
           }
         }
