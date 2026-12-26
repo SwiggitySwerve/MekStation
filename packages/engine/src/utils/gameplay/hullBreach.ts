@@ -51,6 +51,7 @@ import {
 import { appendEvent } from './gameSessionCore';
 import { emitVehicleCriticalEvents } from './gameSessionVehicleCriticalResolution';
 import { isDumpingAmmo } from './gameState/ammoDump';
+import { isLegLocation } from './legLocations';
 import { buildNativeDamageBatch } from './nativeAttackHitEvents';
 import { rerollWithEdge } from './spaModifiers/edgeTriggers';
 import { airTooThin } from './thinAir';
@@ -282,9 +283,11 @@ function breach(
     return session;
   const { turn, phase } = session.currentState;
 
-  // Breached leg actuators call for the piloting rolls a critical would.
+  // Breached leg actuators call for the piloting rolls a critical would, unless
+  // the leg counts as lost: then the 'Mech falls (`lostLegPSR`).
   const psrs: CriticalHitEvent[] = [];
-  if (!unit.combatState && !unit.prone) {
+  const legLost = unit.coreBreachedLeg && isLegLocation(location, unit);
+  if (!unit.combatState && !unit.prone && !legLost) {
     for (const slot of unit.criticalSlotManifest?.[location] ?? []) {
       if (slot.actuatorType && !slot.destroyed && !slot.breached)
         applyActuatorHit(

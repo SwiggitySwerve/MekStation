@@ -99,7 +99,7 @@ Source: MegaMek 48fcb2f64a1b, `common/rules/core` against `common/rules/totalwar
 | 67  | Shields and movement                   | Full penalty                                                            | Never below 1                                                           | Rare                                  | TW                                                               | Keep                                                      |
 | 68  | Pushed into another unit               | May step to either side, costs MP                                       | Free, forward or walk back                                              | Rare                                  | Neither: pushed on in the same direction, free                   | Keep                                                      |
 | 69  | Falling onto a unit                    | Falls in order of direction                                             | Random free hex                                                         | Rare                                  | TW, for a unit that is shoved                                    | Keep                                                      |
-| 105 | Leg breached under water               | Its actuators and equipment stop working, a roll for each lost actuator | Counts as destroyed: an automatic fall, and the penalties of a lost leg | Water more dangerous for damaged legs | TW                                                               | Decided: TW, Core as an option                            |
+| 105 | Leg breached under water               | Its actuators and equipment stop working, a roll for each lost actuator | Counts as destroyed: an automatic fall, and the penalties of a lost leg | Water more dangerous for damaged legs | TW, Core offered as a house rule                                 | Done: option offered                                      |
 
 ## Melee
 
@@ -149,7 +149,6 @@ Source: MegaMek 48fcb2f64a1b, `common/rules/core` against `common/rules/totalwar
 ## Suggested picture
 
 - **Keep Total Warfare as the frame.** About 75 of the 105 lines need no decision.
-- **Open:** 105 (found on 25 December 2026).
-- **Decided and built:** 4, 5, 6, 9, 12, 15, 17, 18, 22, 27, 29 with 30, 45, 46, 48, 49, 52 with 61, 57 with 58, 59, 75, 81, 85, 89, 91 and 94. Total Warfare is the standard and the Core rule is a house rule.
+- **Decided and built:** 4, 5, 6, 9, 12, 15, 17, 18, 22, 27, 29 with 30, 45, 46, 48, 49, 52 with 61, 57 with 58, 59, 75, 81, 85, 89, 91, 94 and 105. Total Warfare is the standard and the Core rule is a house rule.
 - **Also decided and built:** 56 (a turn in the last hex asks for no roll unless the unit leaves it). It has no house rule.
 - **Decided, no switch needed:** 76. A charge is ordered after all moves.

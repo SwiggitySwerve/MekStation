@@ -18,6 +18,7 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+import { lostLocations } from '@/utils/gameplay/legDamage';
 import { recordedAltitude } from '@/utils/gameplay/physicalAttacks/unitState';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 import { lowestAltitude } from '@/utils/gameplay/vehicleAltitude';
@@ -260,7 +261,7 @@ function altitudeSubject(
     elevation: hex?.elevation,
     componentDamage: unit.componentDamage,
     gyroType: unit.gyroType,
-    destroyedLocations: unit.destroyedLocations,
+    destroyedLocations: lostLocations(unit),
     optionalRules,
   };
 }

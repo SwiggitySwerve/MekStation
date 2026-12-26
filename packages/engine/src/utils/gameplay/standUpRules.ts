@@ -13,6 +13,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { DEFAULT_COMPONENT_DAMAGE } from './componentDamage';
 import { usesCoreStandingUp } from './coreRules';
 import { isGyroDestroyedForType } from './gyroRules';
+import { isLegLost, lostLocations } from './legDamage';
 import { hasPlaytest2Rule } from './optionalRuleKeys';
 import {
   calculatePSRModifiers,
@@ -253,7 +254,7 @@ export function destroyedLegAndArmsStandBlock(
 
   const destroyed = new Set(unitState.destroyedLocations);
   const hasDestroyedLeg =
-    destroyed.has('left_leg') || destroyed.has('right_leg');
+    isLegLost(unitState, 'left_leg') || isLegLost(unitState, 'right_leg');
   const bothArmsDestroyed =
     destroyed.has('left_arm') && destroyed.has('right_arm');
 
@@ -314,7 +315,7 @@ function standUpAutomaticSuccessReason(
 
 function hasDestroyedQuadLeg(unitState: IUnitGameState): boolean {
   const destroyed = new Set(
-    unitState.destroyedLocations.map(normalizedLocationKey),
+    lostLocations({ ...unitState, isQuad: true }).map(normalizedLocationKey),
   );
   return QUAD_STAND_LEG_LOCATION_KEYS.some((location) =>
     destroyed.has(location),

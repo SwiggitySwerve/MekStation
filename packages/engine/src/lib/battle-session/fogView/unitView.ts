@@ -209,6 +209,7 @@ const STATE_FIELDS = {
   pilotingWeather: 'exact',
   coreLegDamage: 'exact',
   coreLeglessImmobile: 'exact',
+  coreBreachedLeg: 'exact',
   coreJamClearing: 'exact',
   coreAutocannonHits: 'exact',
   coreFlamers: 'exact',

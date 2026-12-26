@@ -9,6 +9,7 @@ import {
 } from '@/utils/gameplay/gameSessionPhysicalSupport';
 import { resolveWeaponsFiredForPhysicalAttack } from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 import { hexDistance } from '@/utils/gameplay/hexMath';
+import { lostLocations } from '@/utils/gameplay/legDamage';
 import { hasNativeHitTable } from '@/utils/gameplay/nativeAttackHitEvents';
 import {
   isTargetDirectlyAhead,
@@ -94,7 +95,7 @@ export function buildPhysicalAttackInput(options: {
           twoHandedZweihander: selection.declaredTwoHandedZweihander,
         },
       ),
-      attackerDestroyedLocations: unit.destroyedLocations,
+      attackerDestroyedLocations: lostLocations(unit),
       attackerUnitType: unit.unitType,
       attackerIsQuad: unit.isQuad,
       attackerIsAirborne: unit.isAirborne,

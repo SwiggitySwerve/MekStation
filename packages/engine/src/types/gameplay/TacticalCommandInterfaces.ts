@@ -308,6 +308,7 @@ export interface ITacticalCommandContext {
   /** Active unit gyro type used by damage-sensitive runtime movement gates. */
   readonly activeUnitGyroType?: string;
   /** Active unit destroyed locations used by posture commands with limb gates. */
+  /** With the legs that count as lost (`lostLocations`). */
   readonly activeUnitDestroyedLocations?: readonly string[];
   /** Active session optional-rule keys used by source-backed command gates. */
   readonly optionalRules?: readonly string[];

@@ -33,6 +33,7 @@ import {
   ppcHitDamage,
 } from '@/utils/gameplay/gameState/switchedEquipmentState';
 import { standingHeat, workingHeatSinkCapacity } from '@/utils/gameplay/heat';
+import { lostLocations } from '@/utils/gameplay/legDamage';
 import { workingMachineGunArray } from '@/utils/gameplay/machineGunArrays';
 import {
   iNarcHomingTeams,
@@ -280,8 +281,8 @@ export function projectAIUnit(
     ...(mpSpentBeforeFall(unit) > 0 && { mpSpent: mpSpentBeforeFall(unit) }),
     ...(unit.hullDown === true ? { hullDown: true } : {}),
     ...(unit.isTripod === true ? { isTripod: true } : {}),
-    ...(unit.destroyedLocations?.length > 0
-      ? { destroyedLocations: [...unit.destroyedLocations] }
+    ...(lostLocations(unit).length > 0
+      ? { destroyedLocations: [...lostLocations(unit)] }
       : {}),
     unitType: unit.unitType,
     ...(canBurn(unit) ? { canBurn: true as const } : {}),

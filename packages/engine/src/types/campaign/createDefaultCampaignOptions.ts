@@ -204,6 +204,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     coreStandingUp: false,
     coreLegRolls: false,
     coreLeglessImmobile: false,
+    coreBreachedLeg: false,
     coreStrikeProne: false,
     coreLargeInMelee: false,
     coreShieldBlows: false,

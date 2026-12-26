@@ -16,6 +16,7 @@ import {
   CORE_IMMOBILE_CHARGE,
   CORE_JAM_CLEARING,
   CORE_LARGE_IN_MELEE,
+  CORE_BREACHED_LEG,
   CORE_LEGLESS_IMMOBILE,
   CORE_LEG_DAMAGE,
   CORE_LEG_ROLLS,
@@ -131,6 +132,13 @@ export const LEGLESS_IMMOBILE: IBattleSetupRule = {
   label: "Legless 'Mechs Are Immobile",
   description:
     "A 'Mech that lost two legs, or all four of four, counts as an immobile target, which is easier to hit.",
+};
+
+export const BREACHED_LEG: IBattleSetupRule = {
+  id: CORE_BREACHED_LEG,
+  label: 'Breached Legs Are Lost',
+  description:
+    "In a vacuum or trace atmosphere, a 'Mech whose leg is breached falls, and moves, stands and kicks as if that leg were gone.",
 };
 
 export const STRIKE_PRONE: IBattleSetupRule = {
@@ -249,6 +257,7 @@ export const CORE_RULE_GROUPS: readonly IBattleRuleGroup[] = [
       LIGHTER_LEG_DAMAGE,
       ONE_ROLL_PER_LEG,
       LEGLESS_IMMOBILE,
+      BREACHED_LEG,
       EASIER_STANDING,
       SIMPLER_SEATBELT,
       EASIER_WATER,

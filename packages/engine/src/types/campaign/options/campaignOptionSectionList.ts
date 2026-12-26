@@ -271,6 +271,7 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
       { key: 'coreLegDamage' },
       { key: 'coreLegRolls' },
       { key: 'coreLeglessImmobile' },
+      { key: 'coreBreachedLeg' },
       { key: 'coreStandingUp' },
       { key: 'coreSeatbelt' },
       { key: 'coreWater' },
