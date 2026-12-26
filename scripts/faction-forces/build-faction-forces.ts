@@ -3,7 +3,7 @@
  * faction and data year, the share of every design in the table a force of that
  * faction draws from, salvage included. faction-forces.json holds an ordinary
  * force, faction-forces-rated.json what differs from it for each equipment
- * rating; the vehicles and the aircraft have both in one file.
+ * rating; the vehicles and the troops they carry have both in one file.
  */
 import {
   encodeShare,
