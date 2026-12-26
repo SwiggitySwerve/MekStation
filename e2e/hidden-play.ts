@@ -73,6 +73,14 @@ export async function playHidden(players: Page[], record: () => IMatchEvent[]) {
       continue;
     const label = await action.evaluateAll((nodes) => nodes[0]?.textContent);
     if (label == null) continue;
+    // Revealing a contact may offset a completed activation in the count.
+    // Wait for this particular unit to stop acting.
+    const active = choosing
+      ? await actor
+          .locator('[data-testid^="unit-active-marker-"]')
+          .first()
+          .getAttribute('data-testid', { timeout: 3000 })
+      : null;
     const roll = !choosing && label.includes('Roll Initiative');
     console.log(phase, players.indexOf(actor), choosing ? 'order' : 'advance');
     if (phase.includes('Shooting') && !choosing) {
@@ -106,7 +114,10 @@ export async function playHidden(players: Page[], record: () => IMatchEvent[]) {
       await expect(battlePhase(host)).not.toContainText(phase, {
         timeout: 15000,
       });
-    if (choosing) await actor.waitForTimeout(300);
+    if (active)
+      await expect(actor.getByTestId(active)).toHaveCount(0, {
+        timeout: 15000,
+      });
 
     if (
       !reloaded &&

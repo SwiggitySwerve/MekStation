@@ -16,9 +16,23 @@ async function guest(name: string, octet: number) {
     ['-n', 'sh', '-c', 'echo ready; exec sleep infinity'],
     { stdio: ['ignore', 'pipe', 'inherit'] },
   );
-  const [message] = await once(keeper.stdout, 'data');
-  if (String(message).trim() !== 'ready')
-    throw Error('Guest network did not start');
+  await new Promise<void>((resolve, reject) => {
+    const fail = (reason: string) => {
+      clearTimeout(timer);
+      reject(new Error(`Guest ${name} network failed to start: ${reason}`));
+    };
+    const timer = setTimeout(() => fail('readiness timeout'), 5000);
+    keeper.once('error', (error) => fail(error.message));
+    keeper.once('exit', (code, signal) => fail(`exit ${code ?? signal}`));
+    keeper.stdout.once('error', (error) => fail(error.message));
+    keeper.stdout.once('end', () => fail('EOF before readiness'));
+    keeper.stdout.once('data', (message) => {
+      if (String(message).trim() !== 'ready')
+        return fail('unexpected response');
+      clearTimeout(timer);
+      resolve();
+    });
+  });
   const pid = String(keeper.pid);
   const enter = ['-t', pid, '-n', '--'];
   const link = 'wire' + name;

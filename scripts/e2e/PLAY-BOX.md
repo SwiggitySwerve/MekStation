@@ -31,3 +31,14 @@ scripts/e2e/play-box.sh roster "$(git -C "$build" rev-parse HEAD)" "$build"
 | code            | Check the invalid-code message, then join with the correct code                                                                    |
 
 The host and guest A run separate standalone servers. Guest B uses a 390 × 844 touch viewport. A fourth namespace is reserved for another device. Opposing sheets can show a damage band in place of exact values. A completed match must have identical ordered SQLite event objects on the host and guest A. Save stdout and stderr to keep the evidence after the temporary data is removed.
+
+### Check the harness
+
+Run these from the same checkout. The startup test needs the built server and namespaces. It substitutes a failing guest launcher inside the private network and checks the exit status and cleanup for each case.
+
+```bash
+node --import tsx --test e2e/play-box-regressions.ts
+scripts/e2e/play-box-startup-test.sh
+```
+
+In open play the harness waits for the acting screen’s remaining count to drop. Under fog of war, it waits for the acting unit’s marker to clear because new contacts can change the count. After a completed game, all three screens must show the round and winner recorded in the final event. The pass-only battle must end at the five-turn limit.

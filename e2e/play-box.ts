@@ -12,6 +12,11 @@ import {
 import { closeDoor, openDoor } from './helpers/homeDoor';
 import { battlePhase } from './helpers/sharedBattle';
 import { playHidden } from './hidden-play';
+import {
+  checkResult,
+  pendingUnits,
+  waitForActivationChange,
+} from './play-box-checks';
 import { combatOrder, verifySheets } from './play-box-combat';
 import { nextOrder } from './play-box-orders';
 import { events, seats, receipt } from './play-box-record';
@@ -299,6 +304,7 @@ async function run() {
       if (!next) continue;
       let { action } = next;
       const { actor } = next;
+      const pending = next.choosing ? await pendingUnits(actor) : 0;
       if (combat)
         action = await combatOrder(
           actor,
@@ -362,15 +368,19 @@ async function run() {
       await expect
         .poll(() => record().length, { timeout: 10000 })
         .toBeGreaterThan(before.length);
-      const last = record().at(-1);
-      if (last?.type === 'phase_changed' && last.payload.toPhase === 'movement')
+      if (next.choosing) {
+        await waitForActivationChange(pending, () => pendingUnits(actor));
+      } else if (label.includes('Roll Initiative')) {
+        await expect(action).toBeHidden({ timeout: 15000 });
+      } else {
         await Promise.all(
-          players.map((p) =>
-            expect(p.getByTestId('phase-name')).toHaveText('Movement', {
-              timeout: 10000,
+          players.map((page) =>
+            expect(battlePhase(page)).not.toContainText(phase.split('\n')[0], {
+              timeout: 15000,
             }),
           ),
         );
+      }
       if (
         interrupted &&
         record().some(
@@ -426,9 +436,9 @@ async function run() {
   });
   expect(events('a', match.matchId)).toEqual(rows);
   const results = await Promise.all(
-    players.map((p) => battlePhase(p).innerText()),
+    players.map(async (p) => (await battlePhase(p).innerText()).split('\n')[0]),
   );
-  expect(new Set(results).size).toBe(1);
+  checkResult(rows.at(-1)!, results, scenario === 'battle');
   console.log('Matched', rows.length, 'events', results);
   if (hidden) {
     for (const page of [game, phone]) {
