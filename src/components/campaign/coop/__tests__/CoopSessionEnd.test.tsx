@@ -33,6 +33,10 @@ import {
   LocalSeatRequestError,
   mintCoopCredential,
 } from '@/lib/campaign/coop/localSeatCredentialStore';
+import {
+  openIdentity,
+  protectIdentity,
+} from '@/stores/__tests__/identity.test-helpers';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import {
   resetCampaignStore,
@@ -185,6 +189,8 @@ const toasts = (): string =>
     .mock.calls.map((call) => call[0].message)
     .join('\n');
 
+beforeEach(protectIdentity);
+
 describe('ending a co-op session', () => {
   beforeEach(() => {
     resetCampaignStore();
@@ -249,6 +255,28 @@ describe('ending a co-op session', () => {
       /battle from this session is still being fought/i,
     );
     expect(store().campaign?.coopSession?.matchId).toBe(MATCH_ID);
+  });
+
+  it('signs a host without a password in by itself before the end', async () => {
+    openIdentity();
+    const server = installServer();
+    seed(createHostCoopSession('ABC234', MATCH_ID));
+    const mint = jest.mocked(mintCoopCredential);
+    mint.mockResolvedValue({
+      wireToken: 'fresh-wire',
+      token: { playerId: 'pid_host' } as never,
+      displayName: 'Host',
+    });
+    render(<Page />);
+    fireEvent.click(screen.getByRole('button', { name: 'End Session' }));
+    expect(screen.queryByLabelText('Vault Password')).toBeNull();
+    fireEvent.click(screen.getByTestId('end-coop-session-confirm'));
+
+    await waitFor(() => expect(store().campaign?.coopSession).toBeUndefined());
+    expect(mint).toHaveBeenCalledWith('primary', undefined);
+    expect(server.calls.find((call) => call.method === 'DELETE')?.auth).toBe(
+      'Bearer fresh-wire',
+    );
   });
 
   it('asks a host whose sign-in is gone for the vault password first', async () => {

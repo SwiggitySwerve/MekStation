@@ -16,12 +16,14 @@ import type {
 
 import { sidesOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
 
+import { aeroState, isInFlight, isOffMap } from './aerospace/flightStatus';
 import { coordToKey, hexDistance, hexesInRange } from './hexMath';
 import {
   calculateOccupiedLOS,
   resolveOccupiedLineOfSightContext,
   type IOccupiedLineOfSightContext,
 } from './lineOfSight.occupied';
+import { getUnitOperability } from './unitOperability';
 import { combatStateWithRosterUnitTypes } from './unitRosterTypes';
 
 // IUnitGameState has no canonical sensor-range field today, so use the
@@ -169,8 +171,8 @@ function observerHasLineOfSight(
 }
 
 /**
- * Return true when the player owns the target unit or any owned unit has
- * line of sight to it within sensor range.
+ * Return true when the player owns the target unit or any owned unit still in
+ * the battle has line of sight to it within sensor range.
  */
 export function canPlayerSeeUnit(
   playerId: string,
@@ -191,10 +193,13 @@ export function canPlayerSeeUnit(
   let losContext: IOccupiedLineOfSightContext | undefined;
 
   for (const observer of Object.values(visibilityState.units)) {
-    if (!isUnitOwnedByPlayer(playerId, observer, visibilityState)) {
+    if (
+      (state.flightSight && !canObserve(observer)) ||
+      !isUnitOwnedByPlayer(playerId, observer, visibilityState)
+    ) {
       continue;
     }
-    if (!isWithinSensorRange(observer, target)) continue;
+    if (!isWithinSensorRange(observer, target, state)) continue;
 
     losContext ??= resolveVisibilityLineOfSightContext(visibilityState);
     if (observerHasLineOfSight(observer, target, losContext)) {
@@ -221,7 +226,7 @@ export function visibleUnitsForPlayer(
   for (const [unitId, unit] of Object.entries(visibilityState.units)) {
     if (isUnitOwnedByPlayer(playerId, unit, visibilityState)) {
       visibleIds.push(unitId);
-      ownedUnits.push(unit);
+      if (!state.flightSight || canObserve(unit)) ownedUnits.push(unit);
     } else {
       enemies.push([unitId, unit]);
     }
@@ -236,10 +241,7 @@ export function visibleUnitsForPlayer(
 
     for (const [enemyId, enemy] of enemies) {
       for (const observer of observers) {
-        if (
-          hexDistance(observer.unit.position, enemy.position) >
-          observer.sensorRange
-        ) {
+        if (sightDistance(observer.unit, enemy, state) > observer.sensorRange) {
           continue;
         }
 
@@ -293,14 +295,42 @@ export function getOwnerIdForSide(
   return assignment?.playerId ?? side;
 }
 
-/** Whether the target stands inside the observer's own sensor range. */
+/** Wrecks and units that left the map, for good or for a while, see nothing. */
+function canObserve(unit: IUnitGameState): boolean {
+  return getUnitOperability(unit).onField && !isOffMap(unit);
+}
+
+/**
+ * How far off the target is. For a unit on the ground an aircraft in flight is
+ * as near as the closest hex it flew over this turn (TW p. 107). The line of
+ * sight still goes to where it is now. MegaMek 48fcb2f64 Compute.java:4523-4528
+ * and LosEffects.java:524-526.
+ */
+function sightDistance(
+  observer: IUnitGameState,
+  target: IUnitGameState,
+  state: IGameState,
+): number {
+  if (!state.flightSight)
+    return hexDistance(observer.position, target.position);
+  const flown =
+    isInFlight(target) && !isInFlight(observer)
+      ? (aeroState(target)?.flight?.path ?? [])
+      : [];
+  return Math.min(
+    ...[target.position, ...flown].map((hex) =>
+      hexDistance(observer.position, hex),
+    ),
+  );
+}
+
+/** Whether the target is inside the observer's own sensor range. */
 export function isWithinSensorRange(
   observer: IUnitGameState,
   target: IUnitGameState,
+  state: IGameState,
 ): boolean {
-  return (
-    hexDistance(observer.position, target.position) <= getSensorRange(observer)
-  );
+  return sightDistance(observer, target, state) <= getSensorRange(observer);
 }
 
 /** The hexes of the board in which `observer` would see another unit. */

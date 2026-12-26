@@ -165,31 +165,15 @@ describe('IdentityRepository', () => {
   });
 
   describe('hasIdentity', () => {
-    it('should return true when at least one identity exists', async () => {
-      mockStatement.get.mockReturnValue({ count: 1 });
-
-      const result = await repository.hasIdentity();
-
-      expect(mockDb.prepare).toHaveBeenCalledWith(
-        'SELECT COUNT(*) as count FROM vault_identities',
+    it.each([true, false])('agrees with getActive: %p', async (exists) => {
+      mockStatement.get.mockReturnValue(
+        exists
+          ? { id: 'identity-123', encrypted_private_key: '{}' }
+          : undefined,
       );
-      expect(result).toBe(true);
-    });
 
-    it('should return true when multiple identities exist', async () => {
-      mockStatement.get.mockReturnValue({ count: 5 });
-
-      const result = await repository.hasIdentity();
-
-      expect(result).toBe(true);
-    });
-
-    it('should return false when no identities exist', async () => {
-      mockStatement.get.mockReturnValue({ count: 0 });
-
-      const result = await repository.hasIdentity();
-
-      expect(result).toBe(false);
+      expect(await repository.hasIdentity()).toBe(exists);
+      expect((await repository.getActive()) !== null).toBe(exists);
     });
   });
 

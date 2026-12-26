@@ -15,6 +15,7 @@ import { useSharedBattleRules } from './useSharedBattleRules';
 export interface ISharedBattleRulesPanelConnectedProps {
   readonly campaignId: string;
   readonly sessionId: string;
+  readonly missionLaunch?: boolean;
   /** Changes when a saved campaign frame arrives, prompting a fresh read. */
   readonly refreshKey?: unknown;
 }
@@ -23,6 +24,7 @@ export function SharedBattleRulesPanelConnected({
   campaignId,
   sessionId,
   refreshKey,
+  missionLaunch,
 }: ISharedBattleRulesPanelConnectedProps): ReactElement | null {
   const token = useMemo(() => readCoopCampaignToken(sessionId), [sessionId]);
   if (!token) return null;
@@ -32,6 +34,7 @@ export function SharedBattleRulesPanelConnected({
       campaignId={campaignId}
       token={token}
       refreshKey={refreshKey}
+      missionLaunch={missionLaunch}
     />
   );
 }
@@ -40,10 +43,12 @@ function SharedRulesForToken({
   campaignId,
   token,
   refreshKey,
+  missionLaunch,
 }: {
   readonly campaignId: string;
   readonly token: ICoopCampaignStoredToken;
   readonly refreshKey: unknown;
+  readonly missionLaunch?: boolean;
 }): ReactElement {
   const rules = useSharedBattleRules(
     {
@@ -55,6 +60,7 @@ function SharedRulesForToken({
   );
   return (
     <SharedBattleRulesPanel
+      missionLaunch={missionLaunch}
       view={rules.view}
       loadError={rules.loadError}
       actionError={rules.actionError}

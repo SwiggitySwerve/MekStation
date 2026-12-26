@@ -70,6 +70,9 @@ const NO_BODY_CALLS: Record<string, readonly string[]> = {
   'stores/campaign/correctCountedBattle.ts': ['/${route}`'],
   // Asks for the shared log; the backup's path comes back.
   'stores/campaign/campaignSharedLog.ts': ['/shared-log`'],
+  'components/campaign/CampaignRepair.tsx': ["method: 'DELETE'"],
+  // The last good save's facts in, a new campaign's id back.
+  'stores/campaign/campaignRepair.ts': ['/repair`'],
   // BattleRulesRequest in, parsed SharedRulesView out.
   'components/campaign/coop/sharedBattleRulesClient.ts': [
     '/battle-rules?sessionId=',

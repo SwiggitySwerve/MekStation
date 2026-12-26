@@ -277,7 +277,7 @@ describe('Choose Units', () => {
       ['Alpha 1', 'Bravo 1', 'Charlie 1'].map(
         (seat) => select(`${seat} Player`).selectedOptions[0]?.textContent,
       ),
-    ).toEqual(['This Computer', 'Invite', 'Invite']);
+    ).toEqual(['At This Computer', 'Invite', 'Invite']);
     pick('Bravo 1 Player', 'here');
     pick('Charlie 1 Player', 'computer');
     expect(await create()).toMatchObject({

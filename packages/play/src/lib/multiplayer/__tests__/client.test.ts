@@ -537,12 +537,7 @@ describe('multiplayer client', () => {
     );
   });
 
-  it('retries an unanswered intent with the same identity after a reconnect', () => {
-    // The scenario the identity exists for: the connection drops after
-    // submission and before any receipt. The player's command must not
-    // be silently lost, and the retry must carry the ORIGINAL id - a
-    // fresh one would let the server apply the same command twice if
-    // the first attempt did land before the socket died.
+  it('asks about an unanswered order without giving it again after a reconnect', () => {
     const f = makeMockSocketFactory();
     const client = connect(
       'ws://localhost/x',
@@ -564,7 +559,10 @@ describe('multiplayer client', () => {
     f.lastSocket().sentRaw.length = 0;
     finishReplay(f);
 
-    expect(intentIdsOn(f.lastSocket())).toEqual([sentId]);
+    expect(intentIdsOn(f.lastSocket())).toEqual([]);
+    expect(f.lastSocket().sentRaw.map((raw) => JSON.parse(raw))).toContainEqual(
+      expect.objectContaining({ kind: 'OrderInquiry', intentId: sentId }),
+    );
   });
 
   it('does not retry an intent the server already answered', () => {
@@ -652,8 +650,8 @@ describe('multiplayer client', () => {
     f.lastSocket().fireOpen();
     f.lastSocket().sentRaw.length = 0;
 
-    client.send({ kind: 'AdvancePhase' } as never);
-    client.send({ kind: 'AdvancePhase' } as never);
+    client.send({ kind: 'AdvancePhase' });
+    client.send({ kind: 'Pass', unitId: 'unit' });
 
     const ids = f
       .lastSocket()
@@ -1732,7 +1730,7 @@ describe('multiplayer client', () => {
     expect(client.lifecycle().ready).toBe(true);
   });
 
-  it('a ReplayStart without the marker keeps an unanswered intent and retries it with the same id (control for the rewind row)', () => {
+  it('a ReplayStart without the marker keeps an unanswered intent and asks about its id', () => {
     const f = makeMockSocketFactory();
     const client = connect(
       'ws://localhost/x',
@@ -1748,7 +1746,10 @@ describe('multiplayer client', () => {
 
     injectReplay(f, ['a0', 'a1']);
 
-    expect(intentIdsOn(f.lastSocket())).toEqual([sentId]);
+    expect(intentIdsOn(f.lastSocket())).toEqual([]);
+    expect(f.lastSocket().sentRaw.map((raw) => JSON.parse(raw))).toContainEqual(
+      expect.objectContaining({ kind: 'OrderInquiry', intentId: sentId }),
+    );
     expect(client.lifecycle().pendingIntentCount).toBe(1);
   });
 
@@ -1781,7 +1782,7 @@ describe('multiplayer client', () => {
     },
   );
 
-  it('quotes the original viewer head on retry and settles only the private, matching receipt', () => {
+  it('quotes the original viewer head on join and settles only the private, matching receipt', () => {
     const f = makeMockSocketFactory();
     const client = connect(
       'ws://localhost/x',
@@ -1808,7 +1809,11 @@ describe('multiplayer client', () => {
       deliveryCursor: 1,
     });
     injectReplay(f, ['a0', 'a1', 'a2'], { streamGeneration });
-    expect(JSON.parse(socket.sentRaw.at(-1)!)).toEqual(first);
+    expect(JSON.parse(socket.sentRaw.at(-1)!)).toMatchObject({
+      kind: 'OrderInquiry',
+      intentId: first.intentId,
+    });
+    expect(intentIdsOn(socket)).toEqual([]);
     const ack = {
       kind: 'IntentAck',
       matchId: 'm1',
@@ -1887,7 +1892,7 @@ describe('multiplayer client', () => {
       injectReplay(f, ['a0'], { streamGeneration });
       client.send({ kind: 'AdvancePhase' });
       const original = JSON.parse(socket.sentRaw.at(-1)!);
-      client.send({ kind: 'AdvancePhase' });
+      client.send({ kind: 'Pass', unitId: 'unit' });
       const { intentId } = original;
       const common = { matchId: 'm1', ts: nowIsoForTest() };
       const heartbeat = () => socket.inject({ ...common, kind: 'Heartbeat' });
@@ -1981,7 +1986,7 @@ describe('multiplayer client', () => {
     const streamGeneration = 'a'.repeat(32);
     injectReplay(f, ['a0'], { streamGeneration });
     client.send({ kind: 'AdvancePhase' });
-    client.send({ kind: 'AdvancePhase' });
+    client.send({ kind: 'Pass', unitId: 'unit' });
     const ids = intentIdsOn(socket);
     expect(ids).toHaveLength(2);
     socket.sentRaw.length = 0;
@@ -2449,7 +2454,7 @@ describe('multiplayer client', () => {
     expect(f.socketsCreated).toBe(41);
   });
 
-  it('sends an unanswered order once more after many failed tries, under its own id', () => {
+  it('asks for the answer after many failed tries, under the original id', () => {
     const f = makeMockSocketFactory();
     const client = connect(
       'ws://localhost/x',
@@ -2477,7 +2482,13 @@ describe('multiplayer client', () => {
     expect(orders(f.lastSocket())).toEqual([]);
     finishReplay(f);
     expect(orders(first)).toHaveLength(1);
-    expect(orders(f.lastSocket())).toEqual(orders(first));
+    expect(orders(f.lastSocket())).toEqual([]);
+    expect(f.lastSocket().sentRaw.map((raw) => JSON.parse(raw))).toContainEqual(
+      expect.objectContaining({
+        kind: 'OrderInquiry',
+        intentId: orders(first)[0],
+      }),
+    );
     client.close();
   });
 
@@ -2522,7 +2533,13 @@ describe('multiplayer client', () => {
         .filter((frame) => frame.kind === 'Intent')
         .map((frame) => frame.intentId);
     expect(orders(first)).toHaveLength(1);
-    expect(orders(next)).toEqual(orders(first));
+    expect(orders(next)).toEqual([]);
+    expect(next.sentRaw.map((raw) => JSON.parse(raw))).toContainEqual(
+      expect.objectContaining({
+        kind: 'OrderInquiry',
+        intentId: orders(first)[0],
+      }),
+    );
     expect(hung.flatMap(({ sentRaw }) => sentRaw)).toEqual([]);
     client.close();
   });

@@ -25,6 +25,7 @@ import {
   LIFECYCLE_UNSUPPORTED_CODE,
 } from '@/lib/campaign/persistence/lifecycleReaderGate';
 import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
+import { useCampaignDamageStore } from '@/stores/campaign/campaignRepair';
 import { deliverDueUnits } from '@/stores/campaign/unitDeliveryActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import {
@@ -191,6 +192,8 @@ export function useCampaignRouteLoader({
   const dirty = useCampaignPersistenceStore((state) => state.dirty);
   const saveRefusal = useCampaignPersistenceStore((state) => state.saveRefusal);
   const failedLoad = useFailedLoad();
+  const finalRefusal =
+    isFinalAnswer(failedLoad) || isLifecycleRefusalCode(saveRefusal?.code);
   const [requestedCampaignId, setRequestedCampaignId] = useState<string | null>(
     null,
   );
@@ -204,7 +207,10 @@ export function useCampaignRouteLoader({
     (id: string) => {
       // A bought unit whose arrival was not saved joins once the campaign is read.
       void Promise.resolve(loadCampaign(id)).then((loaded) => {
-        if (loaded) return deliverDueUnits(getCampaignStore().getState);
+        if (!loaded || useCampaignDamageStore.getState().damaged[id]) return;
+        const store = getCampaignStore();
+        if (store.getState().campaign?.id === id)
+          return deliverDueUnits(store.getState);
       });
     },
     [loadCampaign],
@@ -232,12 +238,9 @@ export function useCampaignRouteLoader({
     }
     // A reader-gate refusal (S1b) is final for this build: only a reload into
     // a newer one clears it, so asking again would loop without end.
-    const refusedByReaderGate = isLifecycleRefusalCode(saveRefusal?.code);
     if (
       requestedCampaignId === routeCampaignId &&
-      (saveState !== 'error' ||
-        refusedByReaderGate ||
-        (!routeMatches && isFinalAnswer(failedLoad)))
+      (saveState !== 'error' || finalRefusal)
     ) {
       return;
     }
@@ -252,17 +255,23 @@ export function useCampaignRouteLoader({
     baseVersion,
     campaign,
     dirty,
-    failedLoad,
+    finalRefusal,
     isClient,
     load,
     rehydratedCampaignId,
     requestedCampaignId,
     routeCampaignId,
-    saveRefusal,
     saveState,
   ]);
 
-  const routeMatches = !routeCampaignId || campaign?.id === routeCampaignId;
+  // A server refusal for this route takes precedence over a matching cache.
+  // A genuine browser-only 404 is an adoption offer, not a failed load.
+  const rejected =
+    requestedCampaignId === routeCampaignId &&
+    saveState === 'error' &&
+    finalRefusal;
+  const routeMatches =
+    !routeCampaignId || (campaign?.id === routeCampaignId && !rejected);
   const needsRouteLoad = Boolean(isClient && routeCampaignId && !routeMatches);
   const loadFailure = useCampaignLoadFailure(
     routeCampaignId,

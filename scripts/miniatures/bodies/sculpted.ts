@@ -32,6 +32,8 @@ const partList = z.object({
 });
 
 export interface ISculptedBody extends IPinnedInput {
+  /** Source triangle indices of parts whose contact surfaces must survive simplification. */
+  readonly keepFaces: ReadonlySet<number>;
   /** Name and triangle count of every part, in the order of the STL. */
   readonly parts: readonly (readonly [name: string, triangles: number])[];
   readonly finish: (part: string) => IVertexFinish;
@@ -41,14 +43,32 @@ export interface ISculptedBody extends IPinnedInput {
  * `-frame-` a dark joint, throat or vent, `-rim` and `-bearing` bare metal, and
  * the rest armor. The legs, `ll-` and `rl-`, stay when the torso turns, as do
  * the parts of the centre that `lower` names. */
-export function sculptedBody(list: unknown, lower: RegExp): ISculptedBody {
+export function sculptedBody(
+  list: unknown,
+  lower: RegExp,
+  attachments: readonly string[] = [],
+): ISculptedBody {
+  const parsed = partList.parse(list);
+  const requested = new Set(attachments);
+  const keepFaces = new Set<number>();
+  let offset = 0;
+  for (const [name, count] of parsed.parts) {
+    if (requested.delete(name))
+      for (let i = 0; i < count; i++) keepFaces.add(offset + i);
+    offset += count;
+  }
+  if (requested.size)
+    throw Error(
+      `Unknown attachment in ${parsed.original}: ${[...requested].join(', ')}`,
+    );
   const material = (name: string): M => {
     if (/-glass(-|$)/.test(name)) return M.Eye;
     if (/-frame-/.test(name)) return M.Frame;
     return /-(rim|bearing)(-|$)/.test(name) ? M.Weapon : M.Armor;
   };
   return {
-    ...partList.parse(list),
+    ...parsed,
+    keepFaces,
     finish: (name) => ({
       group: /^[lr]l-/.test(name) || lower.test(name) ? G.Lower : G.Upper,
       material: material(name),

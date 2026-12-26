@@ -4,7 +4,6 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
 import { battleConditions } from '@/constants/scenario/battleConditions';
-import { loadVehicleForces } from '@/constants/scenario/rats/factionForces';
 import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
 import { stagedContract } from '@/lib/campaign/contracts/__tests__/contractCompletion.fixtures';
 import { COOP_MISSION_UNIT_LIMIT } from '@/lib/campaign/coop/missionPlaces';
@@ -27,7 +26,9 @@ import {
   expectedOpponents,
   FIXTURE_AT,
   fixtureIdentity,
+  loadOpponentTables,
   missionRequest,
+  opponentAssertion,
   seedCoopCampaign,
   vesselRequest,
 } from './coopMissionCreate.fixture';
@@ -44,7 +45,7 @@ jest.mock('@/lib/campaign/encounter/battleOpponents', () => ({
   >('@/lib/campaign/encounter/battleOpponents'),
 }));
 
-beforeAll(loadVehicleForces);
+beforeAll(loadOpponentTables);
 
 describe('co-op mission create refusals leave durable state unchanged', () => {
   let fixture: Awaited<ReturnType<typeof openRouteFixture>>;
@@ -356,7 +357,7 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
       const opponents = expectedOpponents(
         fixture.entry.campaignId,
         'mission-1',
-      );
+      ).map(opponentAssertion);
       const first = opponents[0];
       assert.ok(first);
       const assertions =
@@ -524,7 +525,7 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
                     fixture.entry.campaignId,
                     'mission-1',
                   ).map((unit) => ({
-                    ...unit,
+                    ...opponentAssertion(unit),
                     unitRef: 'unknown-divergent-reference',
                   })),
                 ]

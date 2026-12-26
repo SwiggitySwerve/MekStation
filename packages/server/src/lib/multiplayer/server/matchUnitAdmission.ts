@@ -78,7 +78,8 @@ export function nameMatchUnits(
 /** Why a hosted battle cannot take this unit, or undefined. */
 async function refusal(
   unitRef: string,
-  conditions?: Partial<IEnvironmentalConditions>,
+  conditions: Partial<IEnvironmentalConditions> | undefined,
+  secret: boolean,
 ): Promise<string | undefined> {
   const { family } = parseUnitReference(unitRef);
   const name = catalogName(unitRef) ?? 'This unit';
@@ -87,17 +88,23 @@ async function refusal(
     assertCombatFamily(family);
     let adapted;
     if (isCustomCombatReference(unitRef)) {
-      adapted = await adaptUnit(unitRef, {}, readServerCustomCombatDefinition);
+      adapted = await adaptUnit(
+        unitRef,
+        { secret },
+        readServerCustomCombatDefinition,
+      );
     } else {
       const unit = getNodeCanonicalUnitService().getByIdSync(unitRef);
       if (!unit) return NOT_IN_CATALOG;
-      adapted = adaptUnitFromData(unit, family ? { family } : {});
+      adapted = adaptUnitFromData(unit, { secret, family });
     }
     if (adapted) assertSurvivesAir(name, adapted, conditions);
     return undefined;
   } catch (error) {
     if (error instanceof UnsupportedBattleUnitError) return error.message;
-    logger.warn(`[matchUnitAdmission] '${unitRef}' cannot battle`, error);
+    // The log is on the computer of a host who may play against this unit.
+    if (!secret)
+      logger.warn(`[matchUnitAdmission] '${unitRef}' cannot battle`, error);
     return `${name} cannot be used in a hosted battle yet. Choose another one.`;
   }
 }
@@ -106,15 +113,16 @@ async function refusal(
  * The units of a new match, named by their designs. Throws
  * `MatchUnitsRefusedError` with every unit that does not exist or cannot be
  * used in a battle of this temperature and air, so the player hears it before the
- * match exists.
+ * match exists. With `secret` the log records no attempt.
  */
 export async function admitMatchUnits(
   entries: readonly IMatchUnitBootstrapEntry[],
   conditions?: Partial<IEnvironmentalConditions>,
+  { secret = false }: { readonly secret?: boolean } = {},
 ): Promise<readonly IMatchUnitBootstrapEntry[]> {
   const refused: IMatchUnitRefusal[] = [];
   for (const { unitId, unitRef } of entries) {
-    const error = await refusal(unitRef, conditions);
+    const error = await refusal(unitRef, conditions, secret);
     if (error) refused.push({ unitId, error });
   }
   if (refused.length > 0) throw new MatchUnitsRefusedError(refused);

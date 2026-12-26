@@ -22,10 +22,12 @@ jest.mock('next/link', () => ({
   default: ({
     children,
     href,
+    prefetch: _prefetch,
     ...rest
   }: {
     children: React.ReactNode;
     href: string;
+    prefetch?: boolean;
   }) => (
     <a href={href} {...rest}>
       {children}
@@ -138,6 +140,13 @@ beforeEach(() => {
 
 describe('Settings Page', () => {
   describe('Basic Rendering', () => {
+    it('links back to the dashboard', () => {
+      renderSettings();
+      expect(
+        screen.getByRole('link', { name: 'Back to Dashboard' }),
+      ).toHaveAttribute('href', '/');
+    });
+
     it('renders the page title and subtitle', () => {
       renderSettings();
       expect(screen.getByText('Settings')).toBeInTheDocument();
@@ -155,6 +164,31 @@ describe('Settings Page', () => {
         TITLES,
       );
       expect(screen.queryByRole('heading', { name: 'Appearance' })).toBeNull();
+    });
+
+    it('opens every tab from the phone picker and returns focus after a choice', () => {
+      window.location.hash = '#vault';
+      renderSettings();
+      const picker = screen.getByRole('button', {
+        name: 'Section: Vault & Sharing, 3 of 8',
+      });
+      fireEvent.click(picker);
+      expect(picker).toHaveAttribute('aria-expanded', 'true');
+      const list = document.getElementById(
+        picker.getAttribute('aria-controls')!,
+      );
+      expect(list).toContainElement(
+        screen.getByRole('tablist', { name: 'Settings Sections' }),
+      );
+      expect(
+        screen.getByRole('tab', { name: 'Vault & Sharing' }),
+      ).toHaveFocus();
+      openSection('P2P Sync');
+      expect(picker).toHaveAccessibleName('Section: P2P Sync, 4 of 8');
+      expect(picker).toHaveAttribute('aria-expanded', 'false');
+      expect(picker).toHaveFocus();
+      expect(window.location.hash).toBe('#p2p-sync');
+      expect(screen.getByText('Your Display Name')).toBeVisible();
     });
 
     it('shows the appearance section alone by default', () => {

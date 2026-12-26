@@ -10,6 +10,7 @@ import {
   add,
   cross,
   dot,
+  fromIndexed,
   lerp,
   mul,
   sub,
@@ -20,10 +21,44 @@ import {
 } from '../bodies/mesh';
 import { phoenixHawk } from '../bodies/phoenixhawk';
 import list from '../bodies/phoenixhawk/parts.json';
+import { prepareSculpture, TRIANGLE_TARGETS } from '../convert';
 import { rayHits } from '../gallery/rayHits';
+import { modelTreatment, type IRecipe } from '../recipes';
 import { describeBody, describeSoundBody } from './bodyFiles.test-support';
 
 const names = phoenixHawk.parts.map(([name]) => name);
+
+describeBody('phoenixhawk', ({ raw, body }) => {
+  it('keeps the aerial tips attached at the 45-ton display scale', async () => {
+    const model = {
+      id: 'phoenix-hawk-original',
+      name: 'Phoenix Hawk',
+      original: body.original,
+      sha256: body.sha256,
+    };
+    const row: IRecipe = {
+      referenceId: 'phoenix-hawk-pxh-1',
+      sourceId: 'phoenix-hawk',
+      source: { title: '', author: '', listing: '', license: '' },
+      treatment: {
+        forward: '+y',
+        waist: 62,
+        useSourceOrigin: true,
+        cockpit: [0, 8, 86, 4, -3],
+      },
+      models: [model],
+    };
+    const profile = modelTreatment(row, 45, model);
+    const display = await prepareSculpture(
+      raw,
+      profile,
+      TRIANGLE_TARGETS.board,
+    );
+    expect(
+      attachedGroups(display.flatMap(fromIndexed)).map((g) => g.length),
+    ).toHaveLength(1);
+  });
+});
 const painted = (material: M) =>
   names.filter((name) => phoenixHawk.finish(name).material === material);
 

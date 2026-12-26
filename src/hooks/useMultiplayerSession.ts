@@ -34,10 +34,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { IReplaySurfaceBlockedEvent } from '@/lib/events/replay/ReplaySurfaceGate';
 import type {
   IClientAuth,
+  IClientLifecycleSnapshot,
   IClientLifecycleState,
   IConnectOptions,
   IMultiplayerClient,
 } from '@/lib/multiplayer/client';
+import type { ILastOrder } from '@/lib/multiplayer/lastOrder';
 import type { TacticalLifecycleProjectionSignal } from '@/lib/multiplayer/tacticalLifecycleState';
 import type {
   IGameEvent,
@@ -58,12 +60,16 @@ import {
   buildMirrorSessionGated,
   type MirrorSessionGateResult,
 } from '@/lib/multiplayer/mirrorMatchSession';
+import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { REPLAY_FIDELITY_RELOAD_REASON } from '@/types/gameplay/ReplayFidelityVersion';
 
 import type { IntentNoticeKind } from './multiplayerNotices';
 
+import { lastOrderNotice, ordersForSide } from './multiplayerNotices';
+import { useBoardSide } from './useBoardSide';
 import {
   connectMultiplayerSession,
+  type IProjectionNotice,
   resetMultiplayerConnectionState,
 } from './useMultiplayerSession.helpers';
 
@@ -95,6 +101,10 @@ export interface IMultiplayerError {
   readonly kind?: IntentNoticeKind;
   readonly code?: string;
   readonly reason?: string;
+  /** The last order in words, when this says what became of it. */
+  readonly order?: string;
+  /** A private vote belongs only to the board that sent it. */
+  readonly side?: string;
 }
 
 /**
@@ -120,6 +130,8 @@ export interface IMatchClosedInfo {
 }
 
 export interface IUseMultiplayerSessionOptions {
+  /** From authenticated mission metadata. Missions have no lobby seats. */
+  readonly verifiedMissionHostId?: string;
   /**
    * Disable auto-reconnect (pass-through to the client). Tests usually
    * set this to `false` for deterministic teardown.
@@ -228,6 +240,7 @@ export function useMultiplayerSession(
   const [events, setEvents] = useState<readonly unknown[]>([]);
   const [error, setError] = useState<IMultiplayerError | null>(null);
   const [lastSeq, setLastSeq] = useState<number>(-1);
+  const [orders, setOrders] = useState<readonly ILastOrder[]>([]);
   const [intentError, setIntentError] = useState<IMultiplayerError | null>(
     null,
   );
@@ -235,11 +248,12 @@ export function useMultiplayerSession(
   const [pausedInfo, setPausedInfo] = useState<IMatchPausedInfo | null>(null);
   const [closedInfo, setClosedInfo] = useState<IMatchClosedInfo | null>(null);
   const [offersReconnect, setOffersReconnect] = useState(false);
-  const [clientLifecycle, setClientLifecycle] = useState<IClientLifecycleState>(
+  const [snapshot, setClientLifecycle] = useState<IClientLifecycleSnapshot>(
     EMPTY_CLIENT_LIFECYCLE,
   );
-  const [projectionSignal, setProjectionSignal] =
-    useState<TacticalLifecycleProjectionSignal | null>(null);
+  const [projection, setProjectionSignal] = useState<IProjectionNotice | null>(
+    null,
+  );
   // The full, uncapped game-event log the mirror is rebuilt from. Kept
   // in React state (not just a ref) so a new event triggers a rebuild +
   // re-render; kept SEPARATE from the capped `events` tail because the
@@ -270,7 +284,18 @@ export function useMultiplayerSession(
       setWentBackTo,
     });
 
+    setOrders([]);
     return connectMultiplayerSession({
+      onOrder: (item) =>
+        setOrders((previous) => {
+          const index = previous.findIndex(
+            (other) => other.order.intentId === item.order.intentId,
+          );
+          if (index < 0) return [...previous, item];
+          const updated = [...previous];
+          updated[index] = item;
+          return updated;
+        }),
       auth,
       clientRef,
       lobbyStateRef,
@@ -343,6 +368,7 @@ export function useMultiplayerSession(
         ? { ...payload, from: shownPhase.current }
         : payload,
     );
+
     return true;
   }, []);
 
@@ -350,9 +376,43 @@ export function useMultiplayerSession(
     clientRef.current?.reconnectNow();
   }, []);
 
+  const { heldSides, side } = useBoardSide(
+    mirrorSession,
+    lobbyState?.seats ?? [],
+    auth?.playerId,
+  );
+  const noticeSide =
+    !lobbyState && auth && auth.playerId === options.verifiedMissionHostId
+      ? GameSide.Player
+      : heldSides.includes(side)
+        ? side
+        : null;
+  const visibleOrders = ordersForSide(orders, noticeSide);
+  const background =
+    projection?.side !== undefined && projection.side !== noticeSide;
+  const projectionSignal = background ? null : (projection?.signal ?? null);
+  const clientLifecycle = useMemo(() => {
+    const { pendingVoteSides = [], ...transport } = snapshot;
+    const hidden = pendingVoteSides.filter((owner) => owner !== noticeSide);
+    return {
+      ...transport,
+      pendingIntentCount: transport.pendingIntentCount - hidden.length,
+      ...(background &&
+        (status === 'ready' || status === 'paused') && {
+          backgroundRecovery: true,
+        }),
+    };
+  }, [snapshot, noticeSide, background, status]);
+  const firstOrder = visibleOrders[0];
   const clearIntentError = useCallback(() => {
-    setIntentError(null);
-  }, []);
+    if (intentError || !firstOrder) {
+      setIntentError(null);
+      return;
+    }
+    const id = firstOrder.order.intentId;
+    if (id) clientRef.current?.dismissOrder?.(id);
+    setOrders((items) => items.filter((item) => item.order.intentId !== id));
+  }, [intentError, firstOrder]);
 
   return {
     status: mirrorBlocked
@@ -378,7 +438,9 @@ export function useMultiplayerSession(
     wentBackTo,
     mirrorBlocked,
     sendGameIntent,
-    intentError,
+    intentError:
+      intentError ??
+      (firstOrder ? lastOrderNotice(firstOrder, visibleOrders.length) : null),
     reconnectNow: offersReconnect ? reconnectNow : null,
     clearIntentError,
     pausedInfo,

@@ -12,7 +12,7 @@ import type {
 
 export type MapBattleSource = Pick<
   IServerBattleControls,
-  'mode' | 'tonnageByUnit'
+  'mode' | 'tonnageByUnit' | 'viewerId'
 >;
 
 type UnitWeapons = NonNullable<GameplayLayoutProps['unitWeapons']>;

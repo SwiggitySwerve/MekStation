@@ -26,6 +26,8 @@ import { BattleViewportContext } from '@/components/common/BattleViewport';
 import { rememberRunningMatches } from '@/lib/multiplayer/client/runningMatches';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 import SpectatePage from '@/pages/multiplayer/spectate/[matchId]';
+import { protectIdentity } from '@/stores/__tests__/identity.test-helpers';
+import { useIdentityStore } from '@/stores/useIdentityStore';
 
 class MockSocket implements IClientWebSocket {
   sent: string[] = [];
@@ -154,6 +156,7 @@ describe('the spectate page after the server drops the spectator seat', () => {
   beforeEach(() => {
     mockSockets.length = 0;
     spectateReplies = [];
+    protectIdentity();
     fetchMock = jest.fn(async () => {
       const reply = spectateReplies.shift() ?? {
         status: 201,
@@ -194,7 +197,7 @@ describe('the spectate page after the server drops the spectator seat', () => {
     return { view, acquire, release };
   }
 
-  it('names the match and helps a first-time viewer beside the password', () => {
+  it('names the match beside the password', () => {
     rememberRunningMatches([
       {
         matchId: 'match-1',
@@ -209,9 +212,17 @@ describe('the spectate page after the server drops the spectator seat', () => {
     expect(screen.getByTestId('watched-match')).toHaveTextContent(
       /^Hana vs GilCreated Nov \d+, 2026/,
     );
-    expect(
-      screen.getByRole('link', { name: /set up your identity/i }),
-    ).toHaveAttribute('href', '/settings#vault');
+  });
+
+  it('watches at once with an identity without a password', async () => {
+    useIdentityStore.setState(useIdentityStore.getInitialState(), true);
+    spectateReplies.push({
+      status: 200,
+      body: { hasIdentity: true, publicIdentity: {}, hasPassword: false },
+    });
+    render(<SpectatePage />);
+    await waitFor(() => expect(mockSockets).toHaveLength(1));
+    expect(registrations(fetchMock)).toBe(1);
   });
 
   it('asks a player who signed in on the Multiplayer page for no password', async () => {

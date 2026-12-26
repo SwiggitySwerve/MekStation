@@ -20,6 +20,8 @@ import { connectedVertices } from './articulation';
 import { partition } from './partition';
 export { readStl } from './stl';
 
+export const TRIANGLE_TARGETS = { board: 8800, studio: 42000 } as const;
+
 export interface IPaintRegion {
   readonly material: M;
   readonly min: Vec3;
@@ -32,6 +34,8 @@ export interface IVertexFinish {
   readonly material: M;
 }
 export interface IModelTreatment {
+  /** Triangle indices of complete source parts to keep within the target. */
+  readonly keepFaces?: ReadonlySet<number>;
   /** Paint by whole part, for a body whose parts are named. It replaces `paint`. */
   readonly vertexFinishes?: (
     source: IIndexedMesh,
@@ -150,6 +154,7 @@ function simplify(
   input: IIndexedMesh,
   target: number,
   baseTriangles: number | undefined,
+  keepFaces: ReadonlySet<number> | undefined,
 ) {
   const reduce = (indices: Uint32Array, limit: number) =>
     indices.length > limit * 3
@@ -161,6 +166,32 @@ function simplify(
           0.012,
         )[0]
       : indices.slice();
+  // Keep the original contact faces of thin fittings. Simplify the rest
+  // together with the remaining budget and the same source vertex numbers.
+  if (
+    keepFaces?.size &&
+    target <= TRIANGLE_TARGETS.board &&
+    input.indices.length > target * 3
+  ) {
+    if (keepFaces.size >= target)
+      throw Error('No triangle budget left after retaining attachment faces');
+    const fixed = new Uint32Array(3 * keepFaces.size);
+    const rest = new Uint32Array(input.indices.length - fixed.length);
+    let f = 0,
+      r = 0;
+    for (let i = 0; i < input.indices.length; i += 3) {
+      const keep = keepFaces.has(i / 3);
+      for (let j = i; j < i + 3; j++) {
+        if (keep) fixed[f++] = input.indices[j];
+        else rest[r++] = input.indices[j];
+      }
+    }
+    const reduced = reduce(rest, target - keepFaces.size);
+    const indices = new Uint32Array(reduced.length + fixed.length);
+    indices.set(reduced);
+    indices.set(fixed, reduced.length);
+    return { indices };
+  }
   if (baseTriangles === undefined)
     return { indices: reduce(input.indices, target) };
 
@@ -186,6 +217,16 @@ export async function prepareSculpture(
   profile: IModelTreatment,
   targetTriangles: number,
 ): Promise<readonly IMiniatureSurface[]> {
+  for (const face of profile.keepFaces ?? [])
+    if (!Number.isInteger(face) || face < 0 || face >= raw.indices.length / 3)
+      throw Error(`Invalid attachment face index ${face}`);
+  if (
+    profile.keepFaces?.size &&
+    (profile.baseTriangles !== undefined ||
+      profile.baseTop !== undefined ||
+      profile.plinthTop !== undefined)
+  )
+    throw Error('Cannot retain attachment faces across a base treatment');
   if (
     profile.baseTriangles !== undefined &&
     (!Number.isSafeInteger(profile.baseTriangles) ||
@@ -210,6 +251,7 @@ export async function prepareSculpture(
     input,
     targetTriangles,
     profile.baseTriangles,
+    profile.keepFaces,
   );
   const [remap, count] = MeshoptSimplifier.compactMesh(indices);
   const positions = new Float32Array(3 * count);

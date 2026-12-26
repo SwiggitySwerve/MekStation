@@ -16,7 +16,10 @@ import type {
 } from '@/lib/multiplayer/server/IMatchStore';
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 
-import { refuseCoopStartOnLifecycleCampaign } from '@/api-routes/campaignCoopLifecycleBlock';
+import {
+  refuseCoopStartOnDamagedCampaign,
+  refuseCoopStartOnLifecycleCampaign,
+} from '@/api-routes/campaignCoopLifecycleBlock';
 import { matchSocketUrl } from '@/api-routes/multiplayerMatchReplies';
 import { refuseNewerMatchData } from '@/api-routes/refuseNewerMatchData';
 import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
@@ -45,6 +48,7 @@ import {
   isCoopMissionBody,
 } from '@/lib/multiplayer/server/coopMissionCreate';
 import { rollCoopReinforcements } from '@/lib/multiplayer/server/coopReinforcementRoll';
+import { hidesInformation } from '@/lib/multiplayer/server/fogMatchAdmission';
 import { matchMetaFor } from '@/lib/multiplayer/server/fogMatchMeta';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
@@ -190,7 +194,7 @@ function resolveHostSeatKind(
 function buildLobbyPresentation(
   body: CreateMultiplayerMatchBody,
   hostPlayerId: string,
-): { roomCode?: string; seats?: IMatchSeat[] } {
+): { roomCode?: string; seats?: IMatchSeat[]; lobbyHost?: IPlayerRef } {
   if (!body.layout) return {};
 
   const hostSeatKind = resolveHostSeatKind(body);
@@ -222,6 +226,7 @@ function buildLobbyPresentation(
   );
   return {
     roomCode: generateRoomCode(),
+    ...(own.length === 0 && body.displayName && { lobbyHost: hostRef }),
     seats: startsAtOnce(body, occupiedSeats)
       ? occupiedSeats.map((s) => ({ ...s, ready: true }))
       : occupiedSeats,
@@ -275,8 +280,7 @@ function buildMatchMeta(
       fogOfWar: body.config.fogOfWar ?? false,
     },
     layout: body.layout,
-    seats: presentation.seats,
-    roomCode: presentation.roomCode,
+    ...presentation,
     unitBootstrap,
     coopCampaign: body.coopCampaign,
   };
@@ -353,7 +357,11 @@ async function handler(
   // Fail closed before any match, seat or host exists (S1b; lifted by S6).
   if (
     body.coopCampaign &&
-    refuseCoopStartOnLifecycleCampaign(res, body.coopCampaign.campaignId)
+    (refuseCoopStartOnLifecycleCampaign(res, body.coopCampaign.campaignId) ||
+      (await refuseCoopStartOnDamagedCampaign(
+        res,
+        body.coopCampaign.campaignId,
+      )))
   ) {
     return;
   }
@@ -399,6 +407,7 @@ async function handler(
         ? await admitMatchUnits(
             body.unitBootstrap,
             body.config.environmentalConditions,
+            { secret: hidesInformation(body.config) },
           )
         : buildDefaultMatchUnitBootstrap(body.layout, body.config.mapRadius);
     // Only after admission, so a refusal names the id the client sent.

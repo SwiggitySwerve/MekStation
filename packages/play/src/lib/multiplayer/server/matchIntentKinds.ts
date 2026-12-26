@@ -53,6 +53,7 @@ export const MATCH_INTENT_KINDS = {
   TakeOver: { route: 'lobby', hostOnly: false, statuses: ['active'] },
   MarkAway: { route: 'lobby', hostOnly: false, statuses: ['active'] },
   EndAway: { route: 'lobby', hostOnly: false, statuses: ['active'] },
+  DeclineConcede: { route: 'lobby', hostOnly: false, statuses: ['active'] },
   // The host of a co-op mission gives up for everyone. A lobby has no battle
   // to lose, so the order is for a match in progress.
   ForfeitMatch: { route: 'lobby', hostOnly: true, statuses: ['active'] },
@@ -83,4 +84,13 @@ export function lobbyIntentAllowedInStatus(
 ): boolean {
   const statuses: readonly MatchStatus[] = MATCH_INTENT_KINDS[kind].statuses;
   return statuses.includes(status);
+}
+
+/** A reconnect may repeat setup, never a decision about a running battle. */
+export function isLobbySetup(kind: IIntentPayload['kind']): boolean {
+  return (
+    isLobbyIntentKind(kind) &&
+    lobbyIntentAllowedInStatus(kind, 'lobby') &&
+    !lobbyIntentAllowedInStatus(kind, 'active')
+  );
 }

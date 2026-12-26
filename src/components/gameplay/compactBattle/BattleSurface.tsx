@@ -10,7 +10,7 @@ import type { IBattleShots } from './useBattleShots';
 export const PANEL_TITLES = {
   team: 'Team units',
   roster: 'Turn order',
-  unit: 'Unit details',
+  unit: 'Unit Details',
   orders: 'Orders',
   checks: 'Piloting rolls',
   map: 'Map',
@@ -26,7 +26,11 @@ export interface IBattleSurface extends IBattleShots {
   readonly desktop?: boolean;
   /** The game master corrects units here instead of playing them. */
   readonly gmTools?: boolean;
+  readonly spectating?: boolean;
   readonly serverMode?: IServerBattleControls['mode'];
+  readonly finished?: {
+    readonly sideNames?: IServerBattleControls['sideNames'];
+  };
   readonly commandGate?: CommandAvailability;
   readonly fullscreen?: IBattleFullscreen;
   readonly turning?: boolean;
@@ -35,6 +39,8 @@ export interface IBattleSurface extends IBattleShots {
   readonly directSummaryId?: string;
   readonly feedback?: HTMLElement | null;
   readonly checks?: HTMLElement | null;
+  /** Below what the service says, so neither notice covers the other. */
+  readonly news?: HTMLElement | null;
   /** The route price the player can already see next to Lock In. */
   readonly visibleMoveBudget?: Pick<IBudgetOption, 'mode' | 'ledgerMp'>;
   readonly posture?: HTMLElement | null;
@@ -46,6 +52,8 @@ export interface IBattleSurface extends IBattleShots {
   readonly ledger?: HTMLElement | null;
   readonly legend?: HTMLElement | null;
   readonly panel: BattlePanel | null;
+  /** A team request sent from Match Details continues on the board. */
+  readonly dismissDetails?: (() => void) | undefined;
   readonly hud: React.ReactNode;
   readonly map: HTMLElement | null;
   readonly mapSection?: MapSection;
@@ -75,6 +83,7 @@ export function BattleOutlet({
     | 'commit'
     | 'feedback'
     | 'checks'
+    | 'news'
     | 'posture'
     | 'actions'
     | 'systems'

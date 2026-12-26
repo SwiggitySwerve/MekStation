@@ -7,16 +7,17 @@
  * while the board itself extends all the way to the screen edges.
  */
 import Link from 'next/link';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 
 import type { IUseMultiplayerSessionResult } from '@/hooks/useMultiplayerSession';
 
 import { useBattleViewport } from '@/components/common/BattleViewport';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
-import { Notice } from '@/components/ui';
+import { Button, Input, Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { SIGN_IN_EXPIRED, SIGN_IN_REFUSED } from '@/lib/multiplayer/client';
 import { getModeNotice } from '@/lib/multiplayer/modeAvailability';
+import { useIdentitySelector } from '@/stores/useIdentityStore';
 
 /** The head of every page around a hosted match, before the battle opens. */
 export function MatchPageHeader({
@@ -56,14 +57,100 @@ export function MatchPageHeader({
 }
 
 /**
- * Above the password form when a match closed because of the sign-in;
- * undefined when it closed for another reason or is open.
+ * Asks for the sign-in a match needs: with a password field when the identity
+ * has a password, else, after the server refused, with the button alone.
+ */
+export function MatchSignIn({
+  title,
+  children,
+  asksPassword,
+  reason,
+  action,
+  retryIdentity,
+  problem,
+  onSignIn,
+}: {
+  readonly title: string;
+  /** What the header says about the match. */
+  readonly children?: React.ReactNode;
+  readonly asksPassword: boolean;
+  /** Why a password is asked for. */
+  readonly reason: string;
+  readonly action: string;
+  /** The lobby could not check whether this player has a password. */
+  readonly retryIdentity?: boolean;
+  readonly problem: string | null;
+  /** Its failure is shown here. */
+  readonly onSignIn: (password: string) => Promise<void>;
+}): React.ReactElement {
+  const lacksPassword = useIdentitySelector((state) => state.lacksPassword);
+  const [password, setPassword] = useState('');
+  const [failure, setFailure] = useState<string | null>(null);
+  const reasonId = useId();
+  const showPassword = asksPassword && !lacksPassword;
+  const issue = failure ?? problem;
+  const describedBy =
+    showPassword || (retryIdentity && issue) ? reasonId : undefined;
+  return (
+    <div className="text-text-theme-primary mx-auto max-w-md px-4 pt-4 pb-8 md:pt-8">
+      <MatchPageHeader title={title}>{children}</MatchPageHeader>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          setFailure('');
+          onSignIn(showPassword ? password : '').catch((error: Error) =>
+            setFailure(error.message),
+          );
+        }}
+      >
+        {showPassword && (
+          <>
+            <Input
+              type="password"
+              required
+              autoComplete="current-password"
+              label="Vault Password"
+              aria-describedby={describedBy}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <p id={reasonId} className="text-text-theme-secondary mt-2 text-sm">
+              {reason}
+            </p>
+          </>
+        )}
+        {retryIdentity && issue && (
+          <Notice>
+            <span id={reasonId}>
+              {issue.replace(/, then try again\.$/, '.')}
+            </span>
+          </Notice>
+        )}
+        <Button
+          type="submit"
+          aria-describedby={describedBy}
+          variant="primary"
+          fullWidth
+          className="mt-4"
+          disabled={showPassword && !password}
+        >
+          {retryIdentity ? 'Try Again' : action}
+        </Button>
+        {!retryIdentity && <Notice className="mt-2">{issue}</Notice>}
+      </form>
+    </div>
+  );
+}
+
+/**
+ * Above the sign-in when a match closed because of it; undefined when it
+ * closed for another reason or is open.
  */
 export function signInEndedText(code: string | undefined): string | undefined {
   if (code === SIGN_IN_EXPIRED)
-    return 'Your sign-in has expired. Enter your vault password to return.';
+    return 'Your sign-in has expired. Sign in again to return.';
   if (code === SIGN_IN_REFUSED)
-    return 'The server did not accept your sign-in. Enter your vault password to return.';
+    return 'The server did not accept your sign-in. Sign in again to return.';
   return undefined;
 }
 
@@ -99,27 +186,32 @@ export function LobbyMatchHeader({
   return (
     <header
       data-testid="lobby-match-header"
-      className="mb-1 flex h-11 shrink-0 flex-nowrap items-center gap-2 text-xs"
+      className="relative flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm"
     >
       <Link
         href="/multiplayer"
-        className="text-text-theme-secondary hover:text-text-theme-primary inline-flex h-11 min-w-0 items-center truncate"
+        className="text-text-theme-secondary hover:text-text-theme-primary inline-flex min-h-11 items-center gap-1"
       >
-        Back to Multiplayer
+        <AppIcon name="arrow-left" size="inline" aria-hidden="true" />
+        Back<span className="sr-only"> to Multiplayer</span>
       </Link>
       {notice && (
-        <details className="relative shrink-0">
+        <details className="group">
           <summary
             aria-describedby={warningId}
-            className="text-text-theme-primary inline-flex h-11 cursor-pointer list-none items-center px-1 font-semibold [&::-webkit-details-marker]:hidden"
+            className="text-text-theme-secondary hover:text-text-theme-primary flex min-h-11 cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden"
           >
-            <span className="border-border-theme rounded border px-1.5 py-0.5">
-              {notice.label}
-            </span>
+            <span>{notice.label}</span>
+            <AppIcon
+              name="chevron-down"
+              size="inline"
+              className="group-open:rotate-180"
+              aria-hidden="true"
+            />
           </summary>
           <p
             id={warningId}
-            className="border-border-theme bg-surface-deep text-text-theme-secondary absolute top-full left-0 z-20 w-56 rounded border p-2 shadow-lg"
+            className="border-border-theme bg-surface-deep text-text-theme-secondary absolute top-full left-0 z-20 w-full max-w-sm rounded border p-2 shadow-lg"
           >
             {notice.sentence}
           </p>
@@ -127,10 +219,13 @@ export function LobbyMatchHeader({
       )}
       {roomCode && (
         <span
-          aria-label={`Room code ${roomCode}`}
-          className="border-border-theme bg-surface-deep text-text-theme-secondary ml-auto shrink-0 rounded border px-2 py-1 font-mono"
+          aria-label={`Local room code ${roomCode}`}
+          className="text-text-theme-secondary ml-auto"
         >
-          {roomCode}
+          Local Room Code{' '}
+          <span className="text-text-theme-primary font-mono font-semibold">
+            {roomCode}
+          </span>
         </span>
       )}
     </header>

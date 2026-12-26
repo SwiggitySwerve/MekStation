@@ -12,6 +12,7 @@ import { fogAccess } from '../fogFrames';
 import {
   CREW_MATCH,
   CrewBattle,
+  fakeTimeouts,
   refusals,
   type ICrewOptions,
 } from './coopUnitControl.test-helpers';
@@ -97,7 +98,8 @@ const computerKeeps = async (...slotIds: readonly string[]) =>
 describe('the first host of a hosted match', () => {
   it('gets the role back by returning in time, and all are told why', async () => {
     await open({ teams: true });
-    await battle.drop('host');
+    fakeTimeouts();
+    await battle.away('host');
     expect(await hostNow()).toBe('ally');
     const takeOver = { kind: 'TakeOver', slotId: 'alpha-1' } as const;
     expect(refusals(await battle.order('ally', takeOver))).toEqual([]);
@@ -297,8 +299,8 @@ describe('a first host with several seats', () => {
     ...match: Parameters<typeof openSeated>
   ) => {
     battle = await openSeated(...match);
-    if (match[1].includes('ally')) await battle.drop('ally');
-    await battle.drop('host');
+    if (match[1].includes('ally')) await battle.away('ally');
+    await battle.away('host');
     const standIn = { kind: 'TakeOver', slotId: kept } as const;
     expect(refusals(await battle.order('guest', standIn))).toEqual([]);
     await computerKeeps(given);

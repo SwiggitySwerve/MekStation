@@ -313,15 +313,7 @@ const routeProofs: readonly RouteProof[] = [
     label: 'multiplayer',
     heading: 'Multiplayer',
     affordances: [
-      {
-        label: 'vault identity recovery link',
-        role: 'link',
-        name: /Set up your identity/i,
-      },
-      {
-        label: 'password input',
-        selector: 'input[type="password"]',
-      },
+      { label: 'room code', role: 'textbox', name: 'Room Code' },
       { label: 'create match heading', role: 'heading', name: /Create match/i },
       { label: 'join match heading', role: 'heading', name: /Join match/i },
     ],

@@ -227,20 +227,21 @@ export const standaloneCatalogEntries: readonly SweptScreenEntry[] = [
     goto: '/multiplayer',
     primaryAffordances: [
       affordance({
-        label: 'vault identity recovery link',
-        role: 'link',
-        name: /Set up your identity/i,
+        label: 'room code',
+        role: 'textbox',
+        name: 'Room Code',
       }),
     ],
     overlapTargets: [
       affordance({
-        label: 'vault identity recovery link',
-        role: 'link',
-        name: /Set up your identity/i,
+        label: 'join match button',
+        role: 'button',
+        name: 'Join Match',
       }),
       affordance({
-        label: 'password input',
-        selector: 'input[type="password"]',
+        label: 'room code',
+        role: 'textbox',
+        name: 'Room Code',
       }),
     ],
   },

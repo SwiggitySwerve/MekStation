@@ -41,8 +41,8 @@ const PLAYER_OPTIONS: readonly {
   readonly label: string;
 }[] = [
   { value: 'invite', label: 'Invite' },
-  { value: 'here', label: 'This Computer' },
-  { value: 'computer', label: 'The Computer' },
+  { value: 'here', label: 'At This Computer' },
+  { value: 'computer', label: 'AI' },
 ];
 
 export function SideRoster({

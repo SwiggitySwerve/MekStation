@@ -21,6 +21,11 @@ import {
 } from '@testing-library/react';
 import React from 'react';
 
+import {
+  CAMPAIGN_LIST_OMISSIONS_HEADER,
+  encodeCampaignListOmissions,
+} from '@/lib/campaign/persistence';
+
 const mockRouterPush = jest.fn();
 jest.mock('next/router', () => ({
   useRouter: () => ({
@@ -118,6 +123,36 @@ describe('campaigns index legacy adoption offer', () => {
     mockCampaignStoreState.campaign = null;
     mockCampaignStoreState.rehydratedCampaignId = null;
     emptyServerList();
+  });
+
+  /** @spec docs/OWNER-DECISIONS.md#shared-history-and-repair */
+  it('offers only recovery for a cached record the server could not list', async () => {
+    mockCampaignStoreState.campaign = browserCampaign();
+    mockCampaignStoreState.rehydratedCampaignId = LEGACY_ID;
+    let respond!: (value: Partial<Response>) => void;
+    const delayed = new Promise<Partial<Response>>((resolve) => {
+      respond = resolve;
+    });
+    global.fetch = jest.fn().mockReturnValue(delayed);
+    render(<CampaignsListPage />);
+    expect(screen.queryByTestId(`campaign-adopt-${LEGACY_ID}`)).toBeNull();
+    await act(async () =>
+      respond({
+        ok: true,
+        json: async () => [],
+        headers: new Headers({
+          [CAMPAIGN_LIST_OMISSIONS_HEADER]: encodeCampaignListOmissions([
+            { id: LEGACY_ID, name: 'Unreadable', reason: 'corrupt' },
+          ]),
+        }),
+      }),
+    );
+    expect(screen.getByRole('link', { name: 'Unreadable' })).toHaveAttribute(
+      'href',
+      `/gameplay/campaigns/${LEGACY_ID}`,
+    );
+    expect(screen.queryByTestId(`campaign-card-${LEGACY_ID}`)).toBeNull();
+    expect(mockAdoptLegacyCampaign).not.toHaveBeenCalled();
   });
 
   it('labels a rehydrated browser copy the server does not list', async () => {

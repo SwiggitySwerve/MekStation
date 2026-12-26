@@ -120,7 +120,7 @@ const UNIT_OPTIONS = Array.from({ length: MAX_SIDE_SEATS }, (_, index) => ({
   label: String(index + 1),
 }));
 
-const PLAYER_LIMITS = `Up to ${MAX_SIDE_SEATS} units per side. At least one person must play; the computer can fill other seats. Up to ${MAX_SPECTATORS_PER_MATCH} people can watch once the battle starts.`;
+const PLAYER_LIMITS = `Up to ${MAX_SIDE_SEATS} units per side. At least one person must play; AI can fill other seats. Up to ${MAX_SPECTATORS_PER_MATCH} people can watch once the battle starts.`;
 
 /** Why the units of the larger side do not fit. */
 function tooManyUnits(draft: IMatchDraft): string {

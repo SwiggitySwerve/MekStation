@@ -103,7 +103,8 @@ function resolveTextClass(cls: string): { screen: Rgb; print: Rgb } {
     const tacticalBlock = SCREEN_CSS.slice(SCREEN_CSS.indexOf('TACTICAL HUD'));
     return {
       screen: parseColor(firstDecl(tacticalBlock, token)),
-      print: parseColor(firstDecl(PRINT_CSS, token), PRINT_CSS),
+      // Print inherits tactical aliases such as --tactical-danger from :root.
+      print: parseColor(firstDecl(PRINT_CSS + tacticalBlock, token), PRINT_CSS),
     };
   }
   const palette = /^text-([a-z]+-\d{2,3})$/.exec(cls);
@@ -196,6 +197,47 @@ describe('tactical role text contrast', () => {
         'Opposing unit:',
       ),
     ).toHaveClass('sr-only');
+  });
+
+  it.each([
+    'pristine',
+    'lightly-damaged',
+    'moderately-damaged',
+    'heavily-damaged',
+    'crippled',
+  ] as const)(
+    'shows %s armor separately from unit loss at AA contrast',
+    (damageBand) => {
+      render(
+        <TargetView projection={{ ...TARGET, damageBand, destroyed: true }} />,
+      );
+      const band = screen.getByTestId('inspector-damage-band');
+      expect(minContrast(textClassOf(band))).toBeGreaterThanOrEqual(AA);
+      expect(screen.getByText('Overall Armor')).toBeVisible();
+      expect(screen.getByText('Destroyed')).toBeVisible();
+      expect(screen.queryByTestId('inspector-armor')).toBeNull();
+    },
+  );
+
+  it('does not identify a silhouette by its damage label', () => {
+    render(
+      <TargetView
+        projection={{ ...TARGET, name: null, chassisClass: 'Light' }}
+      />,
+    );
+    expect(screen.getByText('Condition')).toBeVisible();
+    expect(screen.queryByText('Overall Armor')).toBeNull();
+  });
+
+  it('labels an exact infantry band by surviving troopers', () => {
+    render(
+      <TargetView
+        projection={{ ...TARGET, isExact: true }}
+        smallUnit={<span>Squad</span>}
+      />,
+    );
+    expect(screen.getByText('Trooper Strength')).toBeVisible();
+    expect(screen.queryByText('Overall Armor')).toBeNull();
   });
 
   it('allied unit name meets AA on every surface and names its force', () => {

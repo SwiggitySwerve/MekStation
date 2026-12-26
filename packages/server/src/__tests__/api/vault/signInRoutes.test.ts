@@ -24,8 +24,9 @@ jest.mock('@/services/vault/IdentityRepository', () => ({
   getIdentityRepository: () => ({
     getActive: async () => mockActive,
     hasIdentity: async () => mockActive !== null,
-    save: async (identity: IStoredIdentity) => {
+    saveFirst: async (identity: IStoredIdentity) => {
       mockActive = identity;
+      return true;
     },
   }),
 }));
@@ -50,6 +51,7 @@ async function send(
   const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
     method,
     headers: { host: '127.0.0.1:3001' },
+    socket: { remoteAddress: '127.0.0.1' } as never,
     ...(body && { body }),
   });
   await route(req, res);
@@ -152,7 +154,12 @@ describe('the public identity', () => {
 
       expect(await send(identityRoute, 'GET')).toEqual({
         status: 200,
-        body: { hasIdentity: true, publicIdentity },
+        body: {
+          hasIdentity: true,
+          publicIdentity,
+          hasPassword: true,
+          needsPassword: false,
+        },
       });
       expect(await send(unlockRoute, 'POST', { password: PASSWORD })).toEqual({
         status: 200,

@@ -75,6 +75,7 @@ import type { BoundAssignedDesign } from './coopMissionAssignedDesign';
 import type { IMatchHostBootstrap } from './ServerMatchHostBootstrap';
 
 import { readRecordedCatalogDesigns } from './coopMissionAssignedDesign';
+import { hidesInformation } from './fogMatchAdmission';
 import { nameMatchUnits } from './matchUnitAdmission';
 
 export const DEFAULT_SERVER_RANDOM_SEED = 0xc0ffee;
@@ -137,6 +138,7 @@ async function adaptBootstrapUnit(
   optionalRules: readonly string[],
   fatigue: boolean,
   freeForAll: boolean,
+  secret: boolean,
 ): Promise<{ readonly adapted: IAdaptedUnit; readonly gameUnit: IGameUnit }> {
   const side = entry.side as GameSide;
   const facing = startFacing(entry, side, freeForAll);
@@ -145,6 +147,7 @@ async function adaptBootstrapUnit(
       ? readServerCustomCombatDefinition
       : (id) => readServerCustomCombatDefinitionVersion(id, pinnedVersion);
   const options = {
+    secret,
     side,
     position: entry.startHex,
     facing,
@@ -297,6 +300,7 @@ export async function buildMatchHostBootstrapFromMeta(
         optionalRules,
         fatigue,
         freeForAll,
+        hidesInformation(meta.config),
       ),
     ),
   );
@@ -441,6 +445,7 @@ export async function deriveServerAdaptedUnits(
   );
   const engineById = new Map(engineUnits.map((unit) => [unit.id, unit]));
   const catalog = getNodeCanonicalUnitService();
+  const secret = hidesInformation(session.config);
   const adapted: IAdaptedUnit[] = [];
   for (const gameUnit of session.units) {
     if (isEngineRecoveredUnit(gameUnit)) {
@@ -451,6 +456,7 @@ export async function deriveServerAdaptedUnits(
     const copy = assigned.get(gameUnit.id);
     if (copy) {
       const unit = adaptAssignedConstruction(gameUnit.unitRef, copy, {
+        secret,
         side: gameUnit.side,
       });
       adapted.push({ ...unit, id: gameUnit.id });
@@ -458,14 +464,15 @@ export async function deriveServerAdaptedUnits(
     }
     const fullUnit = catalog.getByIdSync(gameUnit.unitRef);
     if (fullUnit === null) {
-      logger.warn(
-        `[matchUnitBootstrap] unit '${gameUnit.id}' (unitRef '${gameUnit.unitRef}') ` +
-          'not found in the server canonical catalog - skipping',
-      );
+      if (!secret)
+        logger.warn(
+          `[matchUnitBootstrap] unit '${gameUnit.id}' ` +
+            'not found in the server canonical catalog - skipping',
+        );
       continue;
     }
     adapted.push({
-      ...adaptUnitFromData(fullUnit, { side: gameUnit.side }),
+      ...adaptUnitFromData(fullUnit, { side: gameUnit.side, secret }),
       id: gameUnit.id,
     });
   }

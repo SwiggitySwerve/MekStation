@@ -72,6 +72,19 @@ test('E2E-40 combat rewind creates replacement branch @rewind-pack @E2E-40', asy
 }) => {
   test.setTimeout(240_000);
   await withRewindMatch(browser, request, async (match) => {
+    // The host always moves first. Only a guest who won initiative sent
+    // the End Phase order choosing that seat before the checkpoint.
+    const guestChoseOrder = match.guestTap.sent.some((raw) => {
+      const frame = JSON.parse(raw) as {
+        kind: string;
+        intent?: { kind: string; firstMover?: string };
+      };
+      return (
+        frame.kind === 'Intent' &&
+        frame.intent?.kind === 'AdvancePhase' &&
+        frame.intent.firstMover === 'player'
+      );
+    });
     const checkpoint = await holdAfterMovementCheckpoint(
       match.hostPage,
       match.guestPage,
@@ -106,15 +119,23 @@ test('E2E-40 combat rewind creates replacement branch @rewind-pack @E2E-40', asy
     await expect(pass(match.guestPage)).toHaveCount(0);
     // The other player reads it at once, and in the log after a reload.
     const { guestPage } = match;
-    await expect(guestPage.getByTestId('intent-notice-toast')).toHaveText(
+    const notice = guestPage.getByTestId('intent-notice-toast');
+    await expect(notice).toHaveText(
       'The game master went back to Turn 1, Movement.',
     );
     await guestPage.reload();
     await (await showEventLogToggle(guestPage)).click();
     await expect(
-      guestPage.getByText('Back to Turn 1, Movement (GM)'),
+      guestPage
+        .getByTestId('event-log-content')
+        .getByText('Back to Turn 1, Movement (GM)', { exact: true }),
     ).toBeVisible();
-    await expect(guestPage.getByTestId('intent-notice-toast')).toHaveCount(0);
+    // The log retains the rewind without announcing it again. The guest's
+    // earlier order survived the rewind and earns its own reload receipt.
+    await expect(notice).toHaveText(
+      guestChoseOrder ? ['Order accepted. End Phase'] : [],
+    );
+    await expect(guestPage.getByTestId('intent-error-toast')).toHaveCount(0);
   });
 });
 

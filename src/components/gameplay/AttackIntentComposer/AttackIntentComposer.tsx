@@ -35,6 +35,7 @@ import {
   GameEventType,
   type IAttackInvalidPayload,
 } from '@/types/gameplay';
+import { attackRefusalReason } from '@/utils/gameplay/attackRefusal';
 import { primaryTargetThisTurn } from '@/utils/gameplay/attackTargets';
 import {
   attackerArcContextFromUnitState,
@@ -200,9 +201,7 @@ export function AttackIntentComposer({
   // Only print the reason code. Diagnostic details may include hidden
   // coordinates or identifiers the viewer cannot inspect.
   const reason = refusal
-    ? (refusal.payload as IAttackInvalidPayload).reason
-        .replace(/([a-z])([A-Z])/g, '$1 $2')
-        .toLowerCase()
+    ? attackRefusalReason((refusal.payload as IAttackInvalidPayload).reason)
     : null;
 
   if (!active) return null;

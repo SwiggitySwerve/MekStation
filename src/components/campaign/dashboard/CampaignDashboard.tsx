@@ -20,7 +20,13 @@ import {
   ReputationCard,
 } from './CampaignDashboardCards';
 
-export function CampaignDashboard(): React.ReactElement | null {
+export function CampaignDashboard({
+  readOnly = false,
+  pendingInBanner = false,
+}: {
+  readonly readOnly?: boolean;
+  readonly pendingInBanner?: boolean;
+} = {}): React.ReactElement | null {
   const summary = useCampaignDashboardSummary();
   // Feed is the activity contract. The summary no longer carries the
   // browser FIFO, so a seated pair cannot compile local leftovers into
@@ -41,7 +47,11 @@ export function CampaignDashboard(): React.ReactElement | null {
       data-testid="campaign-dashboard"
       className="my-6 grid grid-cols-1 gap-4 lg:grid-cols-2"
     >
-      <OperationsQueueCard summary={summary.operations} />
+      <OperationsQueueCard
+        summary={summary.operations}
+        readOnly={readOnly}
+        pendingInBanner={pendingInBanner}
+      />
       <ActiveContractCard
         campaignId={summary.campaignId}
         summary={summary.activeContract}

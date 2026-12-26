@@ -31,8 +31,8 @@ import {
 import {
   GameSide,
   type IGameUnit,
-  type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 
 import atlas from '../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 
@@ -166,10 +166,12 @@ it('reads server construction, seeds the exact runtime unit, recovers it, remain
     Object.assign(malformed.payload.units[0].customUnitDefinition, patch);
     expect(gate(malformed).kind).toBe('blocked');
   }
-  const recovered = await deriveAdaptedUnitsFromSession(
-    { units } as IGameSession,
-    readServerCustomCombatDefinition,
-  );
+  const recover = () =>
+    deriveAdaptedUnitsFromSession(
+      hydrateGameSessionFromEvents(created.gameId, [created]),
+      readServerCustomCombatDefinition,
+    );
+  const recovered = await recover();
   expect(recovered[0]).toMatchObject({
     id: 'battle-instance',
     armor: { left_arm: 30 },
@@ -188,23 +190,13 @@ it('reads server construction, seeds the exact runtime unit, recovers it, remain
       },
     }).success,
   ).toBe(true);
-  expect(
-    await deriveAdaptedUnitsFromSession(
-      { units } as IGameSession,
-      readServerCustomCombatDefinition,
-    ),
-  ).toEqual(recovered);
+  expect(await recover()).toEqual(recovered);
   getUnitRepository().delete(id);
   expect(listServerCustomCombatRefs()).toEqual([]);
   await expect(
     deriveCombatSeededGameUnits([runtime], readServerCustomCombatDefinition),
   ).rejects.toThrow(/Saved custom/);
-  await expect(
-    deriveAdaptedUnitsFromSession(
-      { units } as IGameSession,
-      readServerCustomCombatDefinition,
-    ),
-  ).resolves.toEqual(recovered);
+  await expect(recover()).resolves.toEqual(recovered);
 });
 
 it('does not grant eligibility from saved metadata with missing construction or unsupported chassis topology', async () => {

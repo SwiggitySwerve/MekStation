@@ -14,7 +14,9 @@ import {
   CampaignRulesChoice,
   STALE_RULES_NOTICE,
 } from '@/components/gameplay/campaignRules/CampaignRulesChoice';
+import { formatChangeCount } from '@/components/gameplay/campaignRules/ruleDisplay';
 import { Button, LoadingState, Notice } from '@/components/ui';
+import { Disclosure } from '@/components/ui/Disclosure';
 import {
   reviewHouseRules,
   type IHouseRuleReview,
@@ -24,6 +26,8 @@ import { UNREADABLE_RULES } from './sharedBattleRulesClient';
 
 export interface ISharedBattleRulesPanelProps {
   readonly view?: SharedRulesView;
+  /** Keep reviewed rules within reach without pushing participation off screen. */
+  readonly missionLaunch?: boolean;
   readonly loadError: string;
   readonly actionError: string;
   readonly busy: boolean;
@@ -31,6 +35,8 @@ export interface ISharedBattleRulesPanelProps {
   readonly onSave: (command: SetHouseRules) => Promise<boolean>;
   readonly onAcknowledge: () => Promise<boolean>;
 }
+
+const REVIEWED = 'You reviewed these rules.';
 
 function awaitingText(count: number): string {
   if (count === 0) return 'Every member has reviewed these rules.';
@@ -48,6 +54,7 @@ function reviewOf(view: SharedRulesView): IHouseRuleReview | undefined {
 }
 
 export function SharedBattleRulesPanel({
+  missionLaunch,
   view,
   loadError,
   actionError,
@@ -56,47 +63,95 @@ export function SharedBattleRulesPanel({
   onSave,
   onAcknowledge,
 }: ISharedBattleRulesPanelProps): ReactElement {
-  const error = actionError || loadError;
+  const review = view && reviewOf(view);
+  const error =
+    actionError || loadError || (view && !review && UNREADABLE_RULES);
+  const summarized =
+    missionLaunch &&
+    !error &&
+    view?.status === 'active' &&
+    view.reviewed &&
+    review;
+  const refresh = (
+    <Button variant="secondary" onClick={onRefresh}>
+      Refresh Rules
+    </Button>
+  );
+  const content = (
+    <div className="space-y-3">
+      {!missionLaunch && <Notice>{error}</Notice>}
+      {view && review ? (
+        <SharedRules
+          view={view}
+          review={review}
+          busy={busy}
+          onSave={onSave}
+          onAcknowledge={onAcknowledge}
+          summarized={!!summarized}
+        />
+      ) : (
+        !error && <LoadingState message="Loading battle rules…" />
+      )}
+    </div>
+  );
+
+  // Keep the editor mounted when the player opens the rules or a new offer
+  // arrives. A different offer must always put review back in view.
+  if (missionLaunch) {
+    return (
+      <>
+        <Notice className="mb-2">{error}</Notice>
+        <Disclosure
+          data-testid="shared-battle-rules"
+          open={!summarized}
+          title={
+            summarized ? (
+              <span className="flex flex-wrap items-baseline gap-x-3 text-left">
+                <span className="text-text-theme-primary font-semibold">
+                  Battle Rules · {formatChangeCount(summarized.changes.length)}
+                </span>
+                <span>
+                  {view.awaitingCount > 0 && <span>{REVIEWED} </span>}
+                  {awaitingText(view.awaitingCount)}
+                </span>
+              </span>
+            ) : (
+              'Campaign Battle Rules'
+            )
+          }
+        >
+          {content}
+          <div className="mt-2 flex justify-end">{refresh}</div>
+        </Disclosure>
+      </>
+    );
+  }
   return (
     <CampaignPanel
       title="Campaign Battle Rules"
       data-testid="shared-battle-rules"
-      actions={
-        <Button variant="secondary" onClick={onRefresh}>
-          Refresh Rules
-        </Button>
-      }
+      actions={refresh}
     >
-      <div className="space-y-3">
-        <Notice>{error}</Notice>
-        {view ? (
-          <SharedRules
-            view={view}
-            busy={busy}
-            onSave={onSave}
-            onAcknowledge={onAcknowledge}
-          />
-        ) : (
-          !error && <LoadingState message="Loading battle rules…" />
-        )}
-      </div>
+      {content}
     </CampaignPanel>
   );
 }
 
 function SharedRules({
   view,
+  review,
+  summarized,
   busy,
   onSave,
   onAcknowledge,
 }: {
   readonly view: SharedRulesView;
+  readonly review: IHouseRuleReview;
+  readonly summarized: boolean;
   readonly busy: boolean;
   readonly onSave: (command: SetHouseRules) => Promise<boolean>;
   readonly onAcknowledge: () => Promise<boolean>;
 }): ReactElement {
-  const review = reviewOf(view);
-  if (!review) return <Notice>{UNREADABLE_RULES}</Notice>;
   return (
     <CampaignRulesChoice
       rules={review}
@@ -112,7 +167,9 @@ function SharedRules({
       }
       waitingNotice="Waiting for the GM to confirm the battle rules before the next battle launches."
       reviewStatus={
-        <ReviewStatus view={view} busy={busy} onAcknowledge={onAcknowledge} />
+        !summarized && (
+          <ReviewStatus view={view} busy={busy} onAcknowledge={onAcknowledge} />
+        )
       }
       staleNotice={STALE_RULES_NOTICE}
     />
@@ -131,9 +188,7 @@ function ReviewStatus({
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
       {view.reviewed ? (
-        <p className="text-text-theme-primary font-medium">
-          You reviewed these rules.
-        </p>
+        <p className="text-text-theme-primary font-medium">{REVIEWED}</p>
       ) : (
         view.offerId && (
           <Button

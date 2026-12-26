@@ -10,6 +10,7 @@ import { EventEmitter } from 'node:events';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { inspect } from 'node:util';
 
 import type {
   IIntentPayload,
@@ -20,10 +21,20 @@ import type { IUnitPick } from '@/types/multiplayer/UnitPick';
 
 import { rulesFingerprint } from '@/constants/appVersion';
 import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
+import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
+import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+import {
+  getDefaultPlayerStore,
+  _resetDefaultPlayerStore,
+} from '@/lib/multiplayer/server/InMemoryPlayerStore';
+import { setHomeDoor, type IHomeDoor } from '@/lib/server/homeDoorRegistry';
+import matchLogsRoute from '@/pages/api/matches';
 import exportRoute from '@/pages/api/matches/[id]/export';
 import headRoute from '@/pages/api/matches/[id]/head';
 import previewRoute from '@/pages/api/matches/[id]/private-preview';
+import rewindRoute from '@/pages/api/matches/[id]/rewind-commit';
 import timelineRoute from '@/pages/api/matches/[id]/timeline';
+import closedRecordsRoute from '@/pages/api/multiplayer/closed-records';
 import historyRoute from '@/pages/api/multiplayer/history';
 import historyMatchRoute from '@/pages/api/multiplayer/history/[id]';
 import inviteRoute from '@/pages/api/multiplayer/invites/[roomCode]';
@@ -39,8 +50,11 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { resetIdentityRepository } from '@/services/vault/IdentityRepository';
+import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { nowIso } from '@/types/multiplayer/Protocol';
+import { logger } from '@/utils/logger';
 
 import { bindMultiplayerSocketConnection } from '../bindMultiplayerSocketConnection';
 import { DurableMatchStore } from '../DurableMatchStore';
@@ -49,6 +63,8 @@ import {
   _setDefaultMatchStoreForTests,
   getDefaultMatchStore,
 } from '../getDefaultMatchStore';
+import { matchStreamRef } from '../history/GmCombatRewindPreview';
+import { matchRoles } from '../lobby/matchRoles';
 import {
   _resetMatchHostRegistry,
   bootstrapMultiplayerServer,
@@ -135,6 +151,9 @@ function _resetMatchHostRegistryKeepingMatches(): void {
 
 beforeEach(() => {
   directory = mkdtempSync(path.join(tmpdir(), 'sealed-picks-'));
+  resetSQLiteService();
+  resetIdentityRepository();
+  getSQLiteService({ path: path.join(directory, 'app.db') }).initialize();
   _resetRateLimitBucketsForTests();
   // The unit catalog is fetched; serve it from the repository.
   jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
@@ -155,6 +174,8 @@ beforeEach(() => {
 afterEach(() => {
   _resetMatchHostRegistry();
   _resetDefaultMatchStore();
+  _resetDefaultPlayerStore();
+  resetSQLiteService();
   jest.restoreAllMocks();
   rmSync(directory, { recursive: true, force: true });
 });
@@ -231,13 +252,15 @@ async function createLobby(body: object = {}): Promise<string> {
   return text;
 }
 
+const socketLog = { error: jest.fn(), warn: jest.fn(), log: jest.fn() };
+
 async function connect(playerId: string): Promise<Device> {
   const device = new Device();
   await bindMultiplayerSocketConnection({
     socket: device as never,
     matchId,
     verifiedPlayerId: playerId,
-    logger: { error: jest.fn(), warn: jest.fn(), log: jest.fn() },
+    logger: socketLog,
   });
   device.emit(
     'message',
@@ -316,13 +339,31 @@ const READ_ROUTES: Readonly<Record<string, NextApiHandler>> = {
   head: headRoute,
   timeline: timelineRoute,
   preview: previewRoute,
+  matchLogs: matchLogsRoute,
+  closedRecords: closedRecordsRoute,
 };
 
 /** Every answer the server gives `playerId` about this match and the others. */
 async function everythingReadBy(playerId: string): Promise<string> {
   const answers: string[] = [];
   for (const [name, route] of Object.entries(READ_ROUTES)) {
-    const { status, text } = await ask(route, playerId);
+    const { status, text } = await ask(route, playerId, {
+      query: {
+        id: matchId,
+        roomCode,
+        ...(name === 'export' && { streamType: 'match' }),
+        ...(name === 'preview' && { ref: 'private-draft' }),
+      },
+    });
+    if (name === 'export' || name === 'preview') {
+      if (playerId === STRANGER) expect(status).toBe(403);
+      else {
+        expect(status).toBe(500);
+        expect(JSON.parse(text)).toEqual({
+          error: 'fog-projection-unavailable',
+        });
+      }
+    }
     answers.push(`${name} ${status} ${text}`);
   }
   const { text } = await ask(lobbiesRoute, playerId, {
@@ -420,7 +461,7 @@ describe('before contact', () => {
     await store.updateMatchMeta(matchId, {
       sealedPicks: [
         { playerId: HOST, unit: WARHAMMER },
-        { playerId: GUEST, unit: { unitRef: 'custom:gone-design' } },
+        { playerId: GUEST, unit: { unitRef: 'custom-gone-design' } },
       ],
     });
     await ready(host, HOST, 'alpha-1');
@@ -457,12 +498,6 @@ const headOfPage = (device: Device) =>
   headOf(device.sent.map((text) => JSON.parse(text) as unknown));
 
 describe('a slow connection at the launch', () => {
-  beforeEach(() => {
-    resetSQLiteService();
-    getSQLiteService({ path: path.join(directory, 'app.db') }).initialize();
-  });
-  afterEach(resetSQLiteService);
-
   /** What a page holds is what one opened now is sent, in the same order. */
   async function expectWhole(device: Device, playerId: string) {
     const fresh = heldBy(await connect(playerId));
@@ -494,6 +529,8 @@ describe('a slow connection at the launch', () => {
     expect(heldBy(guest).size).toBe(opening);
 
     guest.bufferedAmount = 0;
+    // Receipts can also be counted on the host's computer.
+    socketLog.log.mockClear();
     // The page confirms what it holds.
     guest.emit(
       'message',
@@ -510,6 +547,7 @@ describe('a slow connection at the launch', () => {
       () => guest.messages('LobbyUpdated').at(-1)?.status === 'active',
     );
     expect(guest.sent.join('\n')).not.toMatch(HOSTS_CHOICE);
+    expect(socketLog.log.mock.calls.join('\n')).not.toContain('DeliveryAck');
     await expectWhole(guest, GUEST);
     await expectWhole(host, HOST);
   });
@@ -837,5 +875,491 @@ describe('two units for each player, one player against two', () => {
       layout,
     });
     expect(status).toBe(400);
+  });
+});
+
+describe('who does what, as the lobby says it', () => {
+  const OPEN = {
+    config: { mapRadius: 8, turnLimit: 20, fogOfWar: false },
+    unitBootstrap: [
+      { unitId: 'player-1', unitRef: WARHAMMER.unitRef, side: 'player' },
+      { unitId: 'opponent-1', unitRef: GRIFFIN.unitRef, side: 'opponent' },
+    ],
+  };
+  const rolesOf = (device: Device) =>
+    device.messages('LobbyUpdated').findLast(({ match }) => match)?.match
+      ?.roles;
+
+  // Asked of the battle itself, so the words and the rules cannot differ.
+  it.each([
+    ['the app is the referee', {}, false, [], []],
+    ['a host without a side is the game master', {}, true, [HOST], [HOST]],
+    ['nothing is hidden and the host plays', OPEN, false, [], [HOST]],
+    ['nothing is hidden and the host only leads', OPEN, true, [], [HOST]],
+  ] as const)(
+    'names whom the battle obeys when %s',
+    async (_case, body, leaves, reveals, goesBack) => {
+      await createLobby(body);
+      const host = await connect(HOST);
+      const guest = await connect(GUEST);
+      await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+      if (leaves) {
+        await send(host, HOST, { kind: 'LeaveSeat', slotId: 'alpha-1' });
+        await send(host, HOST, { kind: 'SetAiSlot', slotId: 'alpha-1' });
+      }
+      const said = rolesOf(guest);
+      expect(said).toBeDefined();
+      expect(rolesOf(host)).toEqual(said);
+      const ids = (players: readonly { readonly playerId: string }[] = []) =>
+        players.map(({ playerId }) => playerId);
+      expect(ids(said?.reveals)).toEqual(reveals);
+      expect(ids(said?.goesBack)).toEqual(goesBack);
+      expect(said?.result).toBe('rules');
+      for (const player of said?.goesBack ?? [])
+        expect(player.displayName).toBe('Hana');
+
+      if (body !== OPEN) {
+        await pick(host, HOST, 'alpha-1', WARHAMMER);
+        await pick(guest, GUEST, 'bravo-1', GRIFFIN);
+      }
+      if (!leaves) await ready(host, HOST, 'alpha-1');
+      await ready(guest, GUEST, 'bravo-1');
+      expect(await send(host, HOST, { kind: 'LaunchMatch' })).toBeUndefined();
+      const db = getSQLiteService().getDatabase();
+      const branches = new SQLiteEventHistoryBranchStore(db);
+      const stream = matchStreamRef(matchId);
+      const targetRevision = readEffectiveStreamHead(
+        db,
+        branches,
+        stream,
+      ).revision;
+      const players = [
+        [host, HOST],
+        [guest, GUEST],
+      ] as const;
+      const revealed: string[] = [];
+      for (const [device, id] of players) {
+        const refusal = await send(
+          device,
+          id,
+          {
+            kind: 'RevealUnit',
+            unitId: id === GUEST ? 'player-1' : 'opponent-1',
+            detail: 'exact',
+            toSide: id === GUEST ? GameSide.Opponent : GameSide.Player,
+          },
+          headOfPage(device),
+        );
+        if (refusal === undefined) revealed.push(id);
+      }
+      expect(revealed).toEqual(ids(said?.reveals));
+      if (!revealed.length)
+        expect(
+          await send(guest, GUEST, { kind: 'AdvancePhase' }, headOfPage(guest)),
+        ).toBeUndefined();
+      const head = readEffectiveStreamHead(db, branches, stream);
+      expect(head.revision).toBeGreaterThan(targetRevision);
+      const bodyToCommit = {
+        targetRevision,
+        expectedBranchId: head.branchId,
+        expectedRevision: head.revision,
+        expectedDigest: head.digest,
+        expectedGeneration:
+          branches.readEffectiveHead(stream)!.effectiveGeneration,
+      };
+      for (const id of [GUEST, HOST]) {
+        const { text } = await ask(rewindRoute, id, {
+          method: 'POST',
+          body: bodyToCommit,
+        });
+        expect(JSON.parse(text)).toMatchObject({
+          kind: ids(said?.goesBack).includes(id) ? 'committed' : 'refused',
+        });
+      }
+      expect(readEffectiveStreamHead(db, branches, stream).revision).toBe(
+        goesBack.length ? targetRevision : head.revision,
+      );
+    },
+  );
+
+  it.each([true, false])(
+    'requires an answer to a playing host, game master=%s',
+    async (master) => {
+      await createLobby({
+        config: {
+          mapRadius: 8,
+          turnLimit: 20,
+          fogOfWar: true,
+          customObjective: 'Hold the gate.',
+        },
+      });
+      const host = await connect(HOST);
+      const guest = await connect(GUEST);
+      await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+      if (master) {
+        await send(host, HOST, { kind: 'LeaveSeat', slotId: 'alpha-1' });
+        await send(host, HOST, { kind: 'SetAiSlot', slotId: 'alpha-1' });
+      } else {
+        await pick(host, HOST, 'alpha-1', WARHAMMER);
+        await ready(host, HOST, 'alpha-1');
+      }
+      await pick(guest, GUEST, 'bravo-1', GRIFFIN);
+      await ready(guest, GUEST, 'bravo-1');
+      for (const page of [host, guest])
+        expect(rolesOf(page)?.result).toBe(master ? 'host' : 'agreement');
+      expect(await send(host, HOST, { kind: 'LaunchMatch' })).toBeUndefined();
+      const ruling = { kind: 'DeclareResult', winner: 'draw' } as const;
+      const result = await send(host, HOST, ruling, headOfPage(host));
+      const running = getMatchHostRegistry().get(matchId)!;
+      if (master) {
+        expect(result).toBeUndefined();
+      } else {
+        expect(result).toBeDefined();
+        expect(
+          await send(
+            host,
+            HOST,
+            { ...ruling, side: 'player', winner: 'opponent' },
+            headOfPage(host),
+          ),
+        ).toBeDefined();
+        const warn = jest
+          .spyOn(logger, 'warn')
+          .mockImplementation(() => undefined);
+        const mark = host.sent.length;
+        expect(
+          await send(
+            guest,
+            GUEST,
+            { ...ruling, side: 'opponent', winner: 'player' },
+            headOfPage(guest),
+          ),
+        ).toBeDefined();
+        expect(host.sent.slice(mark)).toEqual([]);
+        expect(warn.mock.calls).toEqual([]);
+        const propose = () =>
+          send(host, HOST, { ...ruling, side: 'player' }, headOfPage(host));
+        const answer = (winner: 'draw' | null) =>
+          send(
+            guest,
+            GUEST,
+            { ...ruling, side: 'opponent', winner },
+            headOfPage(guest),
+          );
+        expect(await propose()).toBeUndefined();
+        expect(await running.recordIsClosed()).toBe(true);
+        expect(await answer(null)).toBeUndefined();
+        expect(await running.recordIsClosed()).toBe(true);
+        expect(await propose()).toBeUndefined();
+        expect(await answer('draw')).toBeUndefined();
+      }
+      expect(running.getSessionForTests().currentState.result?.winner).toBe(
+        'draw',
+      );
+    },
+  );
+
+  it('keeps a refused private vote out of the host log in an open match', async () => {
+    await createLobby(OPEN);
+    const host = await connect(HOST);
+    const guest = await connect(GUEST);
+    await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+    await ready(host, HOST, 'alpha-1');
+    await ready(guest, GUEST, 'bravo-1');
+    expect(await send(host, HOST, { kind: 'LaunchMatch' })).toBeUndefined();
+    const warn = jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    const mark = socketLog.log.mock.calls.length;
+    expect(
+      await send(guest, GUEST, { kind: 'MarkSeatAi', slotId: 'alpha-1' }),
+    ).toBeDefined();
+    expect(warn).not.toHaveBeenCalled();
+    expect(socketLog.log.mock.calls.slice(mark)).toEqual([]);
+  });
+
+  async function setPreviousHostName(): Promise<void> {
+    const profiles = getDefaultPlayerStore();
+    await profiles.getOrCreatePlayer({
+      playerId: HOST,
+      publicKey: 'key',
+      displayName: 'Previous Name',
+    });
+    await profiles.updateProfile(HOST, { displayName: 'Previous Name' });
+  }
+
+  it('keeps the name chosen by a host who started without a seat', async () => {
+    await setPreviousHostName();
+    await createLobby({ ...OPEN, hostSlots: [] });
+    await restart();
+    const host = await connect(HOST);
+    const guest = await connect(GUEST);
+    await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+    await send(host, HOST, { kind: 'SetAiSlot', slotId: 'alpha-1' });
+    await ready(guest, GUEST, 'bravo-1');
+    const leader = rolesOf(guest)?.goesBack[0]?.displayName;
+    expect(await send(host, HOST, { kind: 'LaunchMatch' })).toBeUndefined();
+    const meta = await getDefaultMatchStore().getMatchMeta(matchId);
+    const gm = meta.seats?.find((seat) => seat.occupant?.playerId === HOST);
+    expect([leader, gm?.occupant?.displayName]).toEqual(['Hana', 'Hana']);
+  });
+
+  it('keeps the chosen seat name when the host becomes game master, even on restart', async () => {
+    await setPreviousHostName();
+    await createLobby();
+    const host = await connect(HOST);
+    const guest = await connect(GUEST);
+    await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+    expect(rolesOf(guest)?.secrets?.computerOf.displayName).toBe('Hana');
+    expect(
+      await send(host, HOST, { kind: 'LeaveSeat', slotId: 'alpha-1' }),
+    ).toBeUndefined();
+    expect(rolesOf(guest)?.goesBack[0]?.displayName).toBe('Hana');
+    await restart();
+    const back = await connect(HOST);
+    expect(rolesOf(back)?.goesBack[0]?.displayName).toBe('Hana');
+    expect(
+      await send(back, HOST, { kind: 'OccupySeat', slotId: 'alpha-1' }),
+    ).toBeUndefined();
+    expect(rolesOf(back)?.secrets?.computerOf.displayName).toBe('Hana');
+  });
+
+  it('keeps a hidden custom objective in the lobby until a person can answer', async () => {
+    await createLobby({
+      config: {
+        mapRadius: 8,
+        turnLimit: 20,
+        fogOfWar: true,
+        customObjective: 'Hold the gate.',
+      },
+    });
+    const host = await connect(HOST);
+    await send(host, HOST, { kind: 'SetAiSlot', slotId: 'bravo-1' });
+    await pick(host, HOST, 'alpha-1', WARHAMMER);
+    await ready(host, HOST, 'alpha-1');
+    const refusal = await send(host, HOST, { kind: 'LaunchMatch' });
+    expect(refusal).toMatch(
+      /custom objective.*player on each side.*game master/i,
+    );
+    expect(rolesOf(host)?.launchRefusal).toBe(refusal);
+    expect(rolesOf(host)?.result).toBeUndefined();
+    expect((await getDefaultMatchStore().getMatchMeta(matchId)).status).toBe(
+      'lobby',
+    );
+    await send(host, HOST, { kind: 'SetHumanSlot', slotId: 'bravo-1' });
+    const guest = await connect(GUEST);
+    await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+    await pick(guest, GUEST, 'bravo-1', GRIFFIN);
+    await ready(guest, GUEST, 'bravo-1');
+    expect(rolesOf(host)?.launchRefusal).toBeUndefined();
+    expect(rolesOf(host)?.result).toBe('agreement');
+    expect(await send(host, HOST, { kind: 'LaunchMatch' })).toBeUndefined();
+  });
+
+  it.each(['player', 'draw'] as const)(
+    'a shared host waits for the other Bravo player to confirm %s',
+    async (winner) => {
+      await createLobby({
+        layout: '1v2',
+        hostSlots: ['alpha-1', 'bravo-1'],
+        config: { ...OPEN.config, customObjective: 'Hold the gate.' },
+        unitBootstrap: [
+          ...OPEN.unitBootstrap,
+          { unitId: 'opponent-2', unitRef: GRIFFIN.unitRef, side: 'opponent' },
+        ],
+      });
+      const host = await connect(HOST);
+      const guest = await connect(GUEST);
+      expect(
+        await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-2' }),
+      ).toBeUndefined();
+      await ready(host, HOST, 'alpha-1');
+      await ready(host, HOST, 'bravo-1');
+      await ready(guest, GUEST, 'bravo-2');
+      expect(rolesOf(host)?.result).toBe('agreement');
+      expect(await send(host, HOST, { kind: 'LaunchMatch' })).toBeUndefined();
+      const proposal = {
+        kind: 'DeclareResult',
+        side: 'player',
+        winner,
+      } as const;
+      const answer = { ...proposal, side: 'opponent' } as const;
+      expect(
+        await send(host, HOST, proposal, headOfPage(host)),
+      ).toBeUndefined();
+      expect(await send(host, HOST, answer, headOfPage(host))).toBeDefined();
+      const running = getMatchHostRegistry().get(matchId)!;
+      expect(running.getSessionForTests().currentState.result).toBeUndefined();
+      expect(
+        await send(guest, GUEST, answer, headOfPage(guest)),
+      ).toBeUndefined();
+      expect(running.getSessionForTests().currentState.result?.winner).toBe(
+        winner,
+      );
+    },
+  );
+
+  it('uses the name in the seat before the profile name', async () => {
+    await createLobby();
+    const meta = await getDefaultMatchStore().getMatchMeta(matchId);
+    expect(
+      matchRoles(
+        meta,
+        new Map([[HOST, { playerId: HOST, displayName: 'Profile' }]]),
+      )?.secrets?.computerOf.displayName,
+    ).toBe('Hana');
+  });
+
+  it('warns even a guest with MekStation that only the host keeps the running battle', async () => {
+    await createLobby();
+    const host = await connect(HOST);
+    const computer = { playerId: HOST, displayName: 'Hana' };
+    expect(rolesOf(host)?.secrets).toEqual({ computerOf: computer });
+
+    const guest = await connect(GUEST);
+    await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+    expect(rolesOf(host)?.secrets).toEqual({
+      computerOf: computer,
+    });
+    expect(rolesOf(guest)).toEqual(rolesOf(host));
+    expect(rolesOf(host)?.onlyCopyOn).toEqual(computer);
+
+    // The friend has a MekStation of their own.
+    setHomeDoor({
+      status: () => ({
+        open: true,
+        guests: [{ playerId: GUEST, ownMekStation: true }],
+      }),
+    } as unknown as IHomeDoor);
+    try {
+      await send(guest, GUEST, { kind: 'LeaveSeat', slotId: 'bravo-1' });
+      await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+      expect(rolesOf(host)?.secrets).toEqual({ computerOf: computer });
+      expect(rolesOf(host)?.onlyCopyOn).toEqual(computer);
+    } finally {
+      setHomeDoor(undefined);
+    }
+
+    await send(host, HOST, { kind: 'LeaveSeat', slotId: 'alpha-1' });
+    expect(rolesOf(guest)?.secrets).toBeUndefined();
+    expect(rolesOf(guest)?.onlyCopyOn).toEqual(computer);
+  });
+});
+
+describe('the log of the hosting computer', () => {
+  // Its chainsaw has no weapon entry. Adapting the design still succeeds.
+  const crosscut = 'crosscut-ed-x4-loggermech';
+
+  it('keeps a successful guest pick silent through launch and recovery', async () => {
+    await createLobby();
+    const host = await connect(HOST);
+    const guest = await connect(GUEST);
+    await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+    await pick(host, HOST, 'alpha-1', WARHAMMER);
+    const before = host.sent.length;
+    const warn = jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    expect(
+      await pick(guest, GUEST, 'bravo-1', { unitRef: crosscut }),
+    ).toBeUndefined();
+    expect(lastOwnPicks(guest)?.units['bravo-1']?.unitRef).toBe(crosscut);
+    expect(host.sent.slice(before)).toEqual([]);
+    const picked = warn.mock.calls.slice();
+    warn.mockClear();
+    await ready(host, HOST, 'alpha-1');
+    await ready(guest, GUEST, 'bravo-1');
+    expect(await send(host, HOST, { kind: 'LaunchMatch' })).toBeUndefined();
+    const launched = warn.mock.calls.slice();
+    warn.mockClear();
+    await restart();
+    await connect(HOST);
+    expect({ picked, launched, reopened: warn.mock.calls }).toEqual({
+      picked: [],
+      launched: [],
+      reopened: [],
+    });
+  });
+
+  it.each([true, false])(
+    'logs equipment diagnostics only for an open roster, fog=%s',
+    async (fogOfWar) => {
+      getDefaultPlayerStore();
+      const warn = jest
+        .spyOn(logger, 'warn')
+        .mockImplementation(() => undefined);
+      await createLobby({
+        layout: undefined,
+        playerIds: [HOST, GUEST],
+        config: { mapRadius: 8, turnLimit: 20, fogOfWar },
+        unitBootstrap: [
+          { unitId: 'player-1', unitRef: WARHAMMER.unitRef, side: 'player' },
+          { unitId: 'opponent-1', unitRef: crosscut, side: 'opponent' },
+        ],
+      });
+      if (fogOfWar) expect(warn).not.toHaveBeenCalled();
+      else
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringMatching(/chainsaw.*crosscut-ed-x4-loggermech/),
+        );
+    },
+  );
+
+  it('names no unit the other side chose, not even one that is refused', async () => {
+    const said: string[] = [];
+    for (const level of ['info', 'warn', 'error', 'debug'] as const) {
+      const note = (...args: readonly unknown[]) =>
+        void said.push(args.map((arg) => inspect(arg)).join(' '));
+      jest.spyOn(logger, level).mockImplementation(note);
+      jest.spyOn(console, level).mockImplementation(note);
+    }
+    socketLog.log.mockClear();
+    await createLobby();
+    const host = await connect(HOST);
+    const guest = await connect(GUEST);
+    await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+    await pick(host, HOST, 'alpha-1', WARHAMMER);
+    const before = host.sent.length;
+    const logged = said.length;
+    const reason = await pick(guest, GUEST, 'bravo-1', {
+      unitRef: 'custom-gone-design',
+    });
+    expect(reason).toContain('Choose another one');
+    expect(
+      await pick(guest, GUEST, 'bravo-1', { unitRef: 'no-such-unit' }),
+    ).toBeDefined();
+    expect(host.sent.slice(before)).toEqual([]);
+    expect(said.slice(logged)).toEqual([]);
+    jest
+      .spyOn(getNodeCanonicalUnitService(), 'getIndexEntrySync')
+      .mockImplementationOnce(() => {
+        throw new Error('Private catalog error for Griffin GRF-1N');
+      });
+    expect(await pick(guest, GUEST, 'bravo-1', GRIFFIN)).toBeDefined();
+
+    await getDefaultMatchStore().updateMatchMeta(matchId, {
+      sealedPicks: [
+        { playerId: HOST, unit: WARHAMMER, ownSlotId: 'alpha-1' },
+        {
+          playerId: GUEST,
+          unit: { unitRef: 'custom-gone-design' },
+          ownSlotId: 'bravo-1',
+        },
+      ],
+    });
+    await ready(host, HOST, 'alpha-1');
+    await ready(guest, GUEST, 'bravo-1');
+    expect(await send(host, HOST, { kind: 'LaunchMatch' })).toBeDefined();
+    await pick(guest, GUEST, 'bravo-1', GRIFFIN);
+    await ready(guest, GUEST, 'bravo-1');
+    expect(await send(host, HOST, { kind: 'LaunchMatch' })).toBeUndefined();
+    await send(host, HOST, { kind: 'AdvancePhase' }, headOfPage(host));
+    await restart();
+    await connect(HOST);
+
+    expect(said.join('\n')).not.toContain('cannot battle');
+    expect(said.join('\n')).not.toMatch(/gone-design/);
+    expect(said.join('\n')).not.toMatch(GUESTS_CHOICE);
+    const heard = socketLog.log.mock.calls.join('\n');
+    expect(heard).toContain('session joined');
+    expect(heard).not.toContain('inbound Intent');
+    expect(heard).not.toContain('intent dispatched');
+    expect(said.join('\n')).not.toContain(reason);
   });
 });

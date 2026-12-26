@@ -34,10 +34,13 @@ import {
   rejectMissingQueryString as readCampaignId,
   sendCaughtApiError as sendCampaignError,
 } from '@/api-routes/routeHelpers';
+import { NEWER_CAMPAIGN } from '@/lib/campaign/authority/campaignHealth';
 import {
   CAMPAIGN_ALREADY_ADOPTED_REASON,
   maybeAdoptLegacyCampaign,
 } from '@/lib/campaign/authority/campaignLegacyAdoption';
+import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '@/lib/campaign/persistence/campaignMigration';
+import { canLoadCampaignRecord } from '@/lib/campaign/persistence/serializeCampaign';
 import { isCampaignJournalAuthorityEnabled } from '@/lib/campaign/sync/campaignJournalAuthorityEnabled';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import {
@@ -48,6 +51,7 @@ import {
   readCampaign,
   adoptLegacyCampaignRecord,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
+import { newerCampaign } from '@/services/campaignPersistence/campaignVersion';
 import {
   CampaignAssignmentError,
   validateAssignmentClaims,
@@ -154,6 +158,19 @@ export default async function handler(
       return;
     }
 
+    if (
+      newerCampaign(db, id) ||
+      body.envelope.schemaVersion > CURRENT_CAMPAIGN_SCHEMA_VERSION
+    ) {
+      res.status(409).json({
+        error: NEWER_CAMPAIGN.detail,
+      });
+      return;
+    }
+    if (!canLoadCampaignRecord(body.envelope, id)) {
+      res.status(422).json({ error: 'The campaign cannot be read.' });
+      return;
+    }
     // Validate before the journal import can publish a marker.
     validateAssignmentClaims(body.envelope);
     // Import BEFORE creating the record, so a failed import leaves the id

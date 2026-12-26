@@ -62,6 +62,7 @@ import {
   projectReadinessAuthority,
 } from '@/lib/campaign/readiness/selectUnitReadiness';
 import { resolveCampaignSeed } from '@/lib/campaign/utils/campaignRng';
+import { needsGameMaster } from '@/lib/multiplayer/hostedResult';
 import { pinCoopCustomRevisions } from '@/lib/multiplayer/server/coopMissionCustomRevision';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
@@ -367,6 +368,20 @@ export function admitCoopMission(
   ) {
     throw new CoopMissionRefusal(400, 'COOP_MISSION_INVALID_UNITS');
   }
+  // The admitted force owners, not the campaign role, tell us whether
+  // the host will play. The computer is always the opposing side here.
+  if (
+    needsGameMaster(
+      body.config,
+      [...owners.values()].includes(entry.hostPlayerId),
+      false,
+    )
+  )
+    throw new CoopMissionRefusal(
+      409,
+      'COOP_MISSION_NEEDS_GAME_MASTER',
+      'A custom objective needs a game master. Stay in Command HQ or turn off hidden information.',
+    );
   const marker = readCampaignMigrationMarker(mission.campaignId);
   const mode = resolveCampaignAuthorityMode({
     marker: marker.kind === 'ok' ? marker.marker : null,

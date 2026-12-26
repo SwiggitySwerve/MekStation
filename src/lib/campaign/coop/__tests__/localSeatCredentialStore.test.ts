@@ -792,7 +792,7 @@ describe('LSC-2O store obligations', () => {
 
   it.each([
     ['primary', '', 'OPERATOR_DENIED'],
-    ['primary', 'x'.repeat(513), 'OPERATOR_DENIED'],
+
     ['seat1', '', 'LOCAL_SEAT_DENIED'],
     ['seat2', 'x'.repeat(513), 'LOCAL_SEAT_DENIED'],
   ])(
@@ -806,6 +806,13 @@ describe('LSC-2O store obligations', () => {
       expect(mockFetch).not.toHaveBeenCalled();
     },
   );
+
+  it('passes a legacy primary password through for co-op', async () => {
+    mockFetch.mockResolvedValue(response(mintBody()));
+    await expect(
+      feature('mintCoopCredential', 'primary', 'x'.repeat(513)),
+    ).resolves.toEqual(minted());
+  });
 
   it('O18 accepts a primary token issued ahead of the browser clock while seat mints still refuse it', async () => {
     expect(await mint('primary', future())).toEqual(minted(future()));

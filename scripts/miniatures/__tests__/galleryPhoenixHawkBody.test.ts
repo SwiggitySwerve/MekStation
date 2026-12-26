@@ -18,8 +18,6 @@ describeBodyLosses('phoenixhawk', {
   chassisId: 'phoenix-hawk-original',
   waist: 62,
   panes: ['hd-glass-canopy'],
-  // The smallest links on the hip sockets.
-  dropped: ['ct-link-0-l', 'ct-link-0-r', 'ct-link-2-l', 'ct-link-2-r'],
   losses: [
     [S.HEAD, /^hd-/],
     [S.LEFT_TORSO, /^l[ta]-/],

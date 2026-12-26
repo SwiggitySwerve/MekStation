@@ -58,13 +58,13 @@ import {
   platoonMaySwarm,
 } from '@/utils/gameplay/physicalAttacks/antiMek';
 import { projectSkirmishPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
-import { logger } from '@/utils/logger';
 
 import { calculateMovement } from './CompendiumAdapter.movement';
 import { squadLoad } from './CompendiumAdapter.movementInfantry';
 import { getWeaponData } from './CompendiumAdapter.weaponData';
 import {
   extractWeapons,
+  warnAboutEquipment,
   type AdaptableEquipmentItem,
 } from './CompendiumAdapter.weapons';
 
@@ -141,10 +141,11 @@ export function isBattleArmorDefinition(unit: IFullUnit): boolean {
 export function extractSmallUnitWeapons(
   equipment: readonly AdaptableEquipmentItem[],
   unitId: string,
+  secret = false,
 ): readonly IWeapon[] {
   const counts = new Map<string, number>();
   return (equipment as readonly SmallUnitEquipment[]).flatMap((item) =>
-    extractWeapons([item], unitId, {}).map((weapon) => {
+    extractWeapons([item], unitId, {}, { secret }).map((weapon) => {
       const count = (counts.get(weapon.mountId ?? weapon.id) ?? 0) + 1;
       counts.set(weapon.mountId ?? weapon.id, count);
       return {
@@ -331,6 +332,7 @@ export function platoonWithoutAir(fullUnit: IFullUnit): {
  */
 export function adaptInfantryConstruction(
   fullUnit: IFullUnit | IUnitContract,
+  secret = false,
 ): ISmallUnitConstruction & { readonly infantryInit: IInfantry } {
   const { definition, state } = readPlatoon(fullUnit);
   const source = infantrySource.parse(definition);
@@ -410,7 +412,10 @@ export function adaptInfantryConstruction(
     const data = getWeaponData(item.id);
     const gun = { id: item.id, location: PLATOON_LOCATION };
     // `extractWeapons` also refuses a known weapon it cannot fire.
-    if (!data || extractWeapons([gun], definition.id, {}).length === 0)
+    if (
+      !data ||
+      extractWeapons([gun], definition.id, {}, { secret }).length === 0
+    )
       unresolvedWeapons.push(item.id);
     else
       equipment.push({
@@ -741,18 +746,25 @@ export function adaptBattleArmorConstruction(
  * unit. A weapon a battle cannot mount leaves the unit with the others, and a
  * unit left without any weapon still moves and takes fire.
  */
-export function adaptSmallUnitConstruction(fullUnit: IFullUnit) {
+export function adaptSmallUnitConstruction(
+  fullUnit: IFullUnit,
+  secret = false,
+) {
   const adapted = isInfantryDefinition(fullUnit)
-    ? adaptInfantryConstruction(fullUnit)
+    ? adaptInfantryConstruction(fullUnit, secret)
     : isBattleArmorDefinition(fullUnit)
       ? adaptBattleArmorConstruction(fullUnit)
       : undefined;
   if (!adapted) return undefined;
   const { equipment, unresolvedWeapons, ...facts } = adapted;
   if (unresolvedWeapons.length > 0)
-    logger.warn(
+    warnAboutEquipment(
+      secret,
       `[CompendiumAdapter] "${fullUnit.id}" fights without ` +
         unresolvedWeapons.join(', '),
     );
-  return { ...facts, weapons: extractSmallUnitWeapons(equipment, fullUnit.id) };
+  return {
+    ...facts,
+    weapons: extractSmallUnitWeapons(equipment, fullUnit.id, secret),
+  };
 }

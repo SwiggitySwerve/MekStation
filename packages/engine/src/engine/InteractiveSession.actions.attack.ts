@@ -93,13 +93,16 @@ export function declareInteractiveSessionAttackGroup(
       shown === session
         ? request
         : { ...request, session: shown, targetHex: undefined },
+      session,
       options,
     ),
   );
 }
 
+/** `real` is the battle with no aircraft shown where the two units pass. */
 function declareAttackGroup(
   request: IApplyAttackInput,
+  real: IGameSession,
   options?: IDeclareAttackGroupOptions,
 ): IGameSession {
   const input = request.grid
@@ -123,6 +126,7 @@ function declareAttackGroup(
   const targetUnit = units[input.targetId];
   const initialInvalidSession = initialAttackInvalidSession({
     input,
+    real,
     weaponAttacks: selectedAttacks,
     attackerUnit,
     targetUnit,

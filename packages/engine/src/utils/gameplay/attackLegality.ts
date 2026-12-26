@@ -14,7 +14,6 @@
 
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IWeaponAttack } from '@/types/gameplay/CombatInterfaces';
-import type { CombatLocation } from '@/types/gameplay/CombatLocationTypes';
 import type {
   IAttackDeclaredPayload,
   IAttackInvalidPayload,
@@ -35,6 +34,7 @@ import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { flightAttackBlockedReason } from './aerospace/flightAttack';
 import { groundToAirIndirectWeaponBlockedReason } from './aerospace/groundToAir';
 import { isStrafing } from './aerospace/strafing';
+import { NO_VALID_WEAPONS } from './attackRefusal';
 import { fireTargetsThisTurn, isSecondaryTarget } from './attackTargets';
 import { microBombTargetBlockedReason } from './battlearmor/microBombs';
 import { popUpMineTargetBlockedReason } from './battlearmor/popUpMines';
@@ -727,10 +727,7 @@ export function evaluateInitialAttackLiveLegality(input: {
   }
   if (firstBlocked) return firstBlocked;
   return input.weaponAttacks.length === 0
-    ? invalidTargetFailure(
-        'No valid weapons selected for this attack',
-        input.weaponIds[0],
-      )
+    ? invalidTargetFailure(NO_VALID_WEAPONS, input.weaponIds[0])
     : undefined;
 }
 

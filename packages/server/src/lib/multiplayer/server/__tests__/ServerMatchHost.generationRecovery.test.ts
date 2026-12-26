@@ -262,7 +262,7 @@ describe('ServerMatchHost stream generation across rewinds', () => {
   });
 
   it.each([false, true])(
-    'rebuilds lost delivery numbering on unchanged history and preserves pending work (committed = %s)',
+    'rebuilds lost delivery numbering and checks the original receipt (committed = %s)',
     async (committed) => {
       await withDuel(async ({ files, host, openGuest }) => {
         const switchable = createSwitchableHost(host);
@@ -296,16 +296,23 @@ describe('ServerMatchHost stream generation across rewinds', () => {
           streamGeneration: generation,
           replacesStream: true,
         });
-        expect(guest.sentIntents()).toEqual([original, original]);
+        expect(guest.sentIntents()).toEqual([original]);
         const result = await deliverResends(recovered, guest);
         expect(result.frames.filter((frame) => frame.kind === 'Error')).toEqual(
           [],
         );
         expect(
-          guest.latest().reads.filter((frame) => frame.kind === 'IntentAck'),
-        ).toHaveLength(1);
+          guest.latest().reads.filter((frame) => frame.kind === 'OrderStatus'),
+        ).toMatchObject([
+          {
+            intentId: original.intentId,
+            result: committed ? 'accepted' : 'missed',
+          },
+        ]);
         const after = await typesIn(store);
-        expect(after).toEqual([...before, GameEventType.PhaseChanged]);
+        expect(after).toEqual(
+          committed ? [...before, GameEventType.PhaseChanged] : before,
+        );
         expect(guest.applied).toEqual(after);
         expect(guest.client.lifecycle()).toMatchObject({
           pendingIntentCount: 0,

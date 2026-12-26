@@ -56,6 +56,47 @@ const ATTENTION_SUMMARY: ICampaignOperationsSummary = {
 };
 
 describe('OperationsQueueCard', () => {
+  /** @spec docs/OWNER-DECISIONS.md#shared-history-and-repair */
+  it('marks browsing read only and keeps the ledger without repeating a banner result', () => {
+    render(
+      <OperationsQueueCard
+        readOnly
+        pendingInBanner
+        summary={{
+          ...ATTENTION_SUMMARY,
+          unresolvedCount: 1,
+          items: [
+            ATTENTION_SUMMARY.items[0],
+            {
+              id: 'choose-contract',
+              title: 'Choose a Contract',
+              priority: 'ready',
+              detail: 'A contract brings battles and pay.',
+            },
+          ],
+        }}
+      />,
+    );
+    expect(screen.queryByText('Ready')).toBeNull();
+    expect(
+      screen.getByRole('heading', { name: /View Contracts.*View Only/i }),
+    ).toBeVisible();
+    expect(screen.queryByText('Choose a Contract')).toBeNull();
+    expect(screen.queryByText('Battle Outcome Waiting')).toBeNull();
+    expect(screen.queryByText('Critical')).toBeNull();
+    expect(screen.queryByTestId('operations-queue-status')).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Open GM Ledger' }),
+    ).toHaveAttribute('href', '/gameplay/campaigns/campaign-1/gm-ledger');
+  });
+
+  it('counts only the unresolved operations still in the queue', () => {
+    render(<OperationsQueueCard pendingInBanner summary={ATTENTION_SUMMARY} />);
+    expect(screen.getByTestId('operations-queue-status')).toHaveTextContent(
+      '3 attention items',
+    );
+  });
+
   it('shows unresolved work, priority labels, and direct route links', () => {
     render(<OperationsQueueCard summary={ATTENTION_SUMMARY} />);
 

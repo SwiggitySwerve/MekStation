@@ -73,15 +73,31 @@ export function planCoopBattle(
   pilots: readonly IPilot[],
   nowIso: string,
 ): ICoopBattlePlan {
+  if (!record.body.rosterProjection)
+    throw new Error('The campaign record has no roster');
+  return planSavedBattle(record, withRosterUnits(outcome), pilots, nowIso);
+}
+
+/**
+ * Apply a waiting result with the manifest the browser will actually read.
+ * Only a hosted mission can assume its unit ids are roster ids. An older
+ * campaign without a roster still counts the battle with no roster patches.
+ */
+export function planSavedBattle(
+  record: SerializedCampaign,
+  outcome: IAppliedCombatOutcome,
+  pilots: readonly IPilot[],
+  nowIso: string,
+): ICoopBattlePlan {
   const { body } = record;
   const old = body.rosterProjection;
-  if (!old) throw new Error('The campaign record has no roster');
-  const before = old.pilots.map(deserializeRosterEntry);
+  const before = old?.pilots.map(deserializeRosterEntry) ?? [];
+  const units = old?.units ?? [];
   const plan = planBattleOutcome({
     campaign: deserializeCampaignBody(body),
-    outcome: withRosterUnits(outcome),
+    outcome,
     roster: before,
-    units: old.units,
+    units,
     pilots,
     nowIso,
     writesVault: true,
@@ -95,7 +111,7 @@ export function planCoopBattle(
     forces: withoutLapsedCommanders(
       plan.campaign.forces,
       {
-        units: old.units,
+        units,
         pilots: roster,
         vaultPilot: (id) => pilots.find((pilot) => pilot.id === id) ?? null,
       },
@@ -106,12 +122,8 @@ export function planCoopBattle(
     body: {
       ...body,
       ...next,
-      rosterProjection: settledRoster(
-        old,
-        roster,
-        plan.summary.unitsUpdated,
-        next,
-      ),
+      rosterProjection:
+        old && settledRoster(old, roster, plan.summary.unitsUpdated, next),
     },
     roster,
     plan,

@@ -8,6 +8,11 @@ import {
 } from '@testing-library/react';
 import React from 'react';
 
+import {
+  openIdentity,
+  protectIdentity,
+} from '@/stores/__tests__/identity.test-helpers';
+
 type SeatId = 'local-seat-1' | 'local-seat-2';
 interface ISeat {
   seatId: SeatId;
@@ -123,6 +128,8 @@ async function openPanel() {
   fireEvent.click(button('Manage Local Seats'));
   await waitFor(() => expect(provisionButton()).toBeEnabled());
 }
+
+beforeEach(protectIdentity);
 
 beforeEach(() => {
   store.listLocalSeats.mockReset().mockResolvedValue(seats());
@@ -469,6 +476,25 @@ describe('LocalSeatOperatorPanel', () => {
     fireEvent.click(button('Retry Refresh'));
     await waitFor(() => expect(provisionButton()).toBeEnabled());
     expect(store.listLocalSeats).toHaveBeenCalledTimes(2);
+  });
+
+  it('needs no primary password when the identity has none', async () => {
+    openIdentity();
+    store.writeLocalSeat.mockResolvedValueOnce(outcome(5, seats()));
+    await openPanel();
+    expect(screen.queryByLabelText('Primary Vault Password')).toBeNull();
+    fireEvent.change(input('Local Seat'), {
+      target: { value: 'local-seat-2' },
+    });
+    fireEvent.click(button('Revoke Seat'));
+    await waitFor(() =>
+      expect(store.writeLocalSeat).toHaveBeenCalledWith({
+        action: 'revoke',
+        seatId: 'local-seat-2',
+        expectedGeneration: 4,
+        operatorPassword: undefined,
+      }),
+    );
   });
 
   it('revokes using primary authorization only and renders the returned revoked state', async () => {

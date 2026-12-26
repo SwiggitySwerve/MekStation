@@ -85,6 +85,7 @@ export function createGameCreatedEvent(
     ...TORSO_LOSS_OPENING,
     minesMetOnTheWay: true,
     movementHeatWaits: true,
+    ...(input.config.fogOfWar ? { flightSight: true as const } : {}),
     ...(input.encounterMeta !== undefined
       ? { encounterMeta: input.encounterMeta }
       : {}),

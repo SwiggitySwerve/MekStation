@@ -9,7 +9,10 @@ import React from 'react';
 import { PENDING_ORDERS_CLEARED_NOTICE } from '@/hooks/multiplayerNotices';
 import { IntentNoticeKind } from '@/hooks/useMultiplayerSession';
 
-import { IntentErrorToast } from '../NetworkedGameSurface.overlays';
+import {
+  IntentErrorToast,
+  MatchPauseOverlay,
+} from '../NetworkedGameSurface.overlays';
 
 describe('IntentErrorToast notice kinds', () => {
   it('renders the pending-orders-cleared notice as a status without the rejection prefix', () => {
@@ -83,4 +86,107 @@ describe('IntentErrorToast notice kinds', () => {
       /^The battle has moved on\. Look again, then give the order\.$/,
     );
   });
+
+  it.each([
+    [IntentNoticeKind.LastOrderAccepted, 'Pass', 'Pass accepted.'],
+    [
+      IntentNoticeKind.LastOrderAccepted,
+      'Pass (1 of 2)',
+      'Order accepted. Pass (1 of 2)',
+    ],
+    [
+      IntentNoticeKind.LastOrderMissed,
+      'Pass',
+      'Pass failed. Retry if still needed.',
+    ],
+  ])('reports %s for %s and preserves dismissal', (kind, order, message) => {
+    const onDismiss = jest.fn();
+    render(
+      <IntentErrorToast kind={kind} order={order} onDismiss={onDismiss} />,
+    );
+    const notice = screen.getByRole('status');
+    expect(notice).toHaveTextContent(message);
+    fireEvent.click(
+      within(notice).getByRole('button', { name: 'Dismiss notice' }),
+    );
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the queue position with the accepted order', () => {
+    render(
+      <IntentErrorToast
+        kind={IntentNoticeKind.LastOrderAccepted}
+        order="Reveal Unit (1 of 2)"
+        onDismiss={jest.fn()}
+      />,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Order accepted. Reveal Unit (1 of 2)',
+    );
+  });
+
+  it('points a game master back to the available tools after a miss', () => {
+    render(
+      <IntentErrorToast
+        kind={IntentNoticeKind.LastOrderMissed}
+        order="Reveal Unit"
+        gmTools
+        onDismiss={jest.fn()}
+      />,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Reveal Unit failed. Retry in GM Tools if needed.',
+    );
+  });
+
+  it.each([
+    [
+      { kind: IntentNoticeKind.LastOrderAccepted },
+      'status',
+      'Order accepted. Move',
+    ],
+    [
+      { kind: IntentNoticeKind.LastOrderMissed },
+      'status',
+      'Move failed. Retry if still needed.',
+    ],
+    [
+      { kind: IntentNoticeKind.LastOrderUndone },
+      'status',
+      'Your order no longer counts: Move. The battle went back to an earlier point.',
+    ],
+    [
+      { code: 'INVALID_INTENT', reason: 'It is not your turn.' },
+      'alert',
+      'Your order was refused: Move. It is not your turn.',
+    ],
+  ])('says what became of the last order: %j', (notice, role, text) => {
+    render(<IntentErrorToast {...notice} order="Move" onDismiss={jest.fn()} />);
+    expect(screen.getByRole(role).textContent).toBe(text);
+  });
+});
+
+it('explains waiting before optional concession and rejoin help', () => {
+  render(
+    <MatchPauseOverlay
+      info={{
+        reason: 'peer-pending',
+        pendingSlots: ['alpha-1'],
+        graceRemainingMs: 0,
+        pendingExpiresAtMs: null,
+      }}
+      matchOptions={<button>Concede</button>}
+      rejoin={<button>Rejoin help</button>}
+    >
+      <button>Choose substitute</button>
+    </MatchPauseOverlay>,
+  );
+  const dialog = screen.getByRole('alertdialog', { name: 'Match Paused' });
+  expect(dialog).toHaveFocus();
+  const reassurance = within(dialog).getByText(/nobody loses/);
+  expect(screen.getByText('Choose substitute')).toAppearBefore(reassurance);
+  expect(reassurance).toAppearBefore(screen.getByText('Concede'));
+  expect(screen.getByText('Concede')).toAppearBefore(
+    screen.getByText('Rejoin help'),
+  );
 });

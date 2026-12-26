@@ -159,6 +159,8 @@ export type IWeaponData = Pick<
  * Options for adapting a unit from compendium data.
  */
 export interface IAdaptUnitOptions {
+  /** A warning would disclose a sealed pick, even without a unit name. */
+  readonly secret?: boolean;
   readonly family?: UnitFamily;
   /** Which side this unit fights for */
   readonly side?: import('@/types/gameplay/GameSessionInterfaces').GameSide;

@@ -6,4 +6,5 @@ import list from './parts.json';
 export const vindicator = sculptedBody(
   list,
   /^ct-(frame-(axle|hose|strut)|groin|hose|rear|tail)/,
+  ['la-hand-side-2'],
 );

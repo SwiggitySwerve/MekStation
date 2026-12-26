@@ -28,12 +28,20 @@ export function isHomeAddress(address: string): boolean {
   );
 }
 
-/** The private IPv4 addresses of this computer's real network interfaces. */
+/**
+ * Networks a container or virtual machine program makes inside this computer,
+ * by the names those programs give them. No other device in the house is on
+ * one. A plain bridge such as `br0` can be the home network itself and stays.
+ */
+const INSIDE_THIS_COMPUTER =
+  /^(?:cni|cbr|flannel|cali|cilium|kube|docker|br-[\da-f]{12}|veth|virbr|vnet|podman|lxc|lxdbr|vmnet|vboxnet|bridge1\d\d)|VirtualBox|VMware|^vEthernet \((?:WSL|Default Switch)/;
+
+/** The private IPv4 addresses on which another device could reach this one. */
 export function listHomeAddresses(
   interfaces: NodeJS.Dict<NetworkInterfaceInfo[]>,
 ): IHomeAddress[] {
   return Object.entries(interfaces).flatMap(([name, entries]) =>
-    (entries ?? [])
+    (INSIDE_THIS_COMPUTER.test(name) ? [] : (entries ?? []))
       .filter(
         (entry) =>
           entry.family === 'IPv4' &&

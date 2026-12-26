@@ -40,6 +40,7 @@ import {
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import {
+  type IClientMessage,
   type IIntent,
   type IServerMessage,
   RECONNECT_INITIAL_MS,
@@ -580,11 +581,11 @@ describe('live-path rejection across viewer surfaces', () => {
 
   it.each([
     {
-      name: 'retries an already audited rejection on the replacement key and settles the sender',
+      name: 'checks an audited rejection privately without resending it',
       becomesValid: false,
     },
     {
-      name: 'a refused id that later becomes valid is applied and keeps its rejected audit row',
+      name: 'a phase change cannot apply a refused order on reconnect or remove its audit row',
       becomesValid: true,
     },
   ])('$name', async ({ becomesValid }) => {
@@ -594,6 +595,7 @@ describe('live-path rejection across viewer surfaces', () => {
       client: IClientWebSocket;
       server: ReturnType<typeof makeSocket>;
       intents: IIntent[];
+      inquiries: string[];
     }[] = [];
     const client = connect(
       'ws://test/refusal',
@@ -602,6 +604,7 @@ describe('live-path rejection across viewer surfaces', () => {
       {
         socketFactory: () => {
           const intents: IIntent[] = [];
+          const inquiries: string[] = [];
           const transport: IClientWebSocket = {
             readyState: 1,
             onopen: null,
@@ -609,7 +612,8 @@ describe('live-path rejection across viewer surfaces', () => {
             onerror: null,
             onclose: null,
             send(raw) {
-              const frame = JSON.parse(raw) as IIntent;
+              const frame = JSON.parse(raw) as IClientMessage;
+              if (frame.kind === 'OrderInquiry') inquiries.push(frame.intentId);
               if (frame.kind === 'Intent') intents.push(frame);
             },
             close() {
@@ -623,7 +627,7 @@ describe('live-path rejection across viewer surfaces', () => {
             send(raw);
             transport.onmessage?.({ data: raw });
           };
-          bridges.push({ client: transport, server, intents });
+          bridges.push({ client: transport, server, intents, inquiries });
           return transport;
         },
       },
@@ -816,19 +820,32 @@ describe('live-path rejection across viewer surfaces', () => {
           expect.objectContaining({ kind: 'ReplayEnd' }),
         ]),
       );
-      // ReplayEnd must retry the same already-audited identity, never mint a new one.
-      expect(replacement.intents).toEqual([original]);
-      const retry = replacement.intents[0];
-      if (!retry)
-        throw new Error('ReplayEnd did not resend the pending intent');
+      expect(replacement.intents).toEqual([]);
+      expect(replacement.inquiries).toEqual([original.intentId]);
       const beforeRetry = await store.getEvents(SESSION_ID, 0);
-      if (becomesValid) {
-        expect(client.lifecycle().pendingIntentCount).toBe(1);
-        expect(errors).toEqual([]);
-        for (const observer of [socket, replacement.server, other, spectator])
-          observer.sent.length = 0;
+      replacement.server.sent.length = 0;
+      await host.handleOrderInquiry('new-key', OWNER, original.intentId);
+      // This legacy host has no authoritative command journal.
+      expect(replacement.server.sent).toEqual([
+        expect.objectContaining({
+          kind: 'OrderStatus',
+          intentId: original.intentId,
+          result: 'unconfirmed',
+        }),
+      ]);
+      expect(await store.getEvents(SESSION_ID, 0)).toEqual(beforeRetry);
+      expect(audit.readBySession(SESSION_ID)).toEqual(rejected);
+      expect(client.lifecycle().pendingIntentCount).toBe(0);
+      expect(errors).toEqual([]);
+      for (const observer of [socket, first.server, other, spectator])
+        expect(observer.sent).toEqual([]);
+      replacement.server.sent.length = 0;
+
+      // Exercise the legacy host separately. Older clients can explicitly
+      // resubmit an envelope. That must never rewrite the original audit.
+      const retry = original;
+      if (becomesValid)
         jest.setSystemTime(new Date('2026-11-11T00:00:20.000Z'));
-      }
       const retryReply = await host.handleIntent(retry, 'new-key', OWNER);
       if (becomesValid) {
         const committed = await store.getEvents(SESSION_ID, 0);

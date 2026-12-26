@@ -19,9 +19,8 @@
  * - an Intent on a superseded head is refused `STALE_BRANCH` with a
  *   `recoveryAction`, changes no authority count, and the refusal leaks
  *   no authority count either;
- * - a verified duplicate whose reply was lost is answered with a private
- *   `{ kind: 'IntentAck', matchId, ts, intentId }`, even when nothing is
- *   left to publish.
+ * - after a reply is lost, a private OrderStatus answers the inquiry
+ *   without another Intent, even when nothing is left to publish.
  *
  * Waits are event-driven (see the harness); the only timer advanced is
  * the client's own reconnect delay, on Jest fake timers.
@@ -236,7 +235,7 @@ async function withMatch(
 }
 
 describe('combat reconnect over a loopback WebSocket', () => {
-  it('answers a duplicate whose reply was lost with a private IntentAck', async () => {
+  it('answers a lost reply with a private OrderStatus', async () => {
     await withMatch(true, async (fixture) => {
       const { server, guest } = fixture;
       const [first] = server.connectionsOf(WARM_RECONNECT_GUEST);
@@ -284,21 +283,25 @@ describe('combat reconnect over a loopback WebSocket', () => {
 
       // Act: the same warm client reconnects on its own timer.
       const second = await reconnect(server, guest, first);
-      await server.until('duplicate answered', () => pendingOf(guest) === 0);
+      await server.until('inquiry answered', () => pendingOf(guest) === 0);
 
       const join = sessionJoinOn(server, second);
       const replay = lastReplayStart(server, second);
       const toGuest = framesOn(server, second.id, 'to-client');
-      const acks = framesOfKind(toGuest, 'IntentAck').filter(
+      const acks = framesOfKind(toGuest, 'OrderStatus').filter(
         (frame) => frame.intentId === intentId,
       );
+      expect(acks).toMatchObject([{ result: 'accepted' }]);
+      expect(
+        framesOfKind(framesOn(server, second.id, 'to-server'), 'OrderInquiry'),
+      ).toMatchObject([{ intentId }]);
       const resends = framesOfKind(
         framesOn(server, second.id, 'to-server'),
         'Intent',
       );
       const ackElsewhere = server.frames.filter(
         (record) =>
-          record.frame.kind === 'IntentAck' &&
+          record.frame.kind === 'OrderStatus' &&
           record.fate !== 'dropped' &&
           record.connection !== second.id,
       );
@@ -318,7 +321,7 @@ describe('combat reconnect over a loopback WebSocket', () => {
         ackKeys: acks.map((frame) => Object.keys(frame).sort()),
         ackMatch: acks.map((frame) => frame.matchId),
         ackElsewhere: ackElsewhere.length,
-        gmSawAck: framesOfKind(gmFrames, 'IntentAck').length,
+        gmSawAck: framesOfKind(gmFrames, 'OrderStatus').length,
         refusalCodes: refusals.map((frame) => frame.code),
         counts: await counts(fixture),
         replaced: guest.replaced.length,
@@ -327,9 +330,9 @@ describe('combat reconnect over a loopback WebSocket', () => {
         joinEchoesGeneration: generation,
         replayGeneration: generation,
         replacesStream: false,
-        resendIds: [intentId],
+        resendIds: [],
         ackCount: 1,
-        ackKeys: [['intentId', 'kind', 'matchId', 'ts']],
+        ackKeys: [['intentId', 'kind', 'matchId', 'result', 'ts']],
         ackMatch: [MATCH_ID],
         ackElsewhere: 0,
         gmSawAck: 0,

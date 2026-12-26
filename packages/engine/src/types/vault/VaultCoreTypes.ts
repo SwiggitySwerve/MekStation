@@ -88,6 +88,17 @@ export interface IEncryptedData {
 }
 
 /**
+ * A private key kept without a password: whoever can read the database can use
+ * it, as with the key that signs battle records.
+ */
+export interface IOpenKey {
+  algorithm: 'none';
+
+  /** The private key itself (base64) */
+  privateKey: string;
+}
+
+/**
  * Identity storage format (persisted to disk/DB)
  */
 export interface IStoredIdentity {
@@ -100,8 +111,8 @@ export interface IStoredIdentity {
   /** Public key (base64, unencrypted) */
   publicKey: string;
 
-  /** Private key (encrypted) */
-  encryptedPrivateKey: IEncryptedData;
+  /** Private key: encrypted with the password, or open when there is none */
+  encryptedPrivateKey: IEncryptedData | IOpenKey;
 
   /** Friend code */
   friendCode: string;

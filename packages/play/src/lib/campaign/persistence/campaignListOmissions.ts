@@ -3,7 +3,7 @@
  *
  * GET /api/campaigns keeps returning `ICampaignSummary[]` so existing
  * callers do not break. Rows the store cannot read are described in
- * `X-MekStation-Campaign-List-Omissions` as `{ id, reason }` only —
+ * `X-MekStation-Campaign-List-Omissions` as `{ id, name, reason }` only —
  * never the unreadable payload.
  */
 
@@ -19,6 +19,8 @@ export type CampaignListOmissionReason = 'corrupt' | 'invalid_authority';
 /** One skipped campaign: identity and cause, no payload. */
 export interface ICampaignListOmission {
   readonly id: string;
+  /** From the list's own column, which stands beside a damaged record. */
+  readonly name?: string;
   readonly reason: CampaignListOmissionReason;
 }
 
@@ -47,18 +49,29 @@ function isCampaignListOmissionReason(
 }
 
 /**
- * Encode skipped rows for the list response header. Only `id` and
- * `reason` are serialized so a corrupt payload cannot leak onto the
- * wire through this channel.
+ * Encode skipped rows for the list response header. Only `id`, `name`
+ * and `reason` are serialized so a corrupt payload cannot leak onto the
+ * wire through this channel. A header holds no letters like "ü", so the name
+ * is percent-encoded.
  */
 export function encodeCampaignListOmissions(
   omitted: readonly ICampaignListOmission[],
 ): string {
   const safe: ICampaignListOmission[] = omitted.map((entry) => ({
     id: entry.id,
+    ...(entry.name !== undefined && { name: encodeURIComponent(entry.name) }),
     reason: entry.reason,
   }));
   return JSON.stringify(safe);
+}
+
+function decodedName(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -87,14 +100,23 @@ export function decodeCampaignListOmissions(
     if (typeof entry !== 'object' || entry === null) {
       continue;
     }
-    const record = entry as { id?: unknown; reason?: unknown };
+    const record = entry as {
+      id?: unknown;
+      name?: unknown;
+      reason?: unknown;
+    };
     if (typeof record.id !== 'string' || record.id.length === 0) {
       continue;
     }
     if (!isCampaignListOmissionReason(record.reason)) {
       continue;
     }
-    omitted.push({ id: record.id, reason: record.reason });
+    const name = decodedName(record.name);
+    omitted.push({
+      id: record.id,
+      ...(name !== undefined && { name }),
+      reason: record.reason,
+    });
   }
   return omitted;
 }

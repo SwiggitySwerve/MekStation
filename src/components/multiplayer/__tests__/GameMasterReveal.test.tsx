@@ -96,6 +96,9 @@ describe('the board of the game master', () => {
   it('tells what each side knows and reveals the chosen step', () => {
     const { element, onRevealUnit } = board(OPENING);
     render(element);
+    expect(screen.getByTestId('compact-details-action')).toHaveTextContent(
+      'GM Tools',
+    );
     openPanel();
     expect(screen.getByText('What Alpha Knows')).toBeInTheDocument();
     expect(row('red-1').getByText('Not Found')).toBeInTheDocument();
@@ -155,7 +158,7 @@ it('offers the watching host of an open battle its corrections', async () => {
   const { rerender } = render(board(open).element);
   const button = () =>
     screen.queryByRole('button', { name: /Correct a Value/ });
-  expect(button()).toHaveTextContent('Game Master');
+  expect(button()).toHaveAccessibleName(/Correct a Value.*GM Tools/);
   fireEvent.click(button()!);
   fireEvent.click(screen.getByText('Correct a Value', { selector: 'summary' }));
   expect(await screen.findByLabelText('Correction')).toBeInTheDocument();

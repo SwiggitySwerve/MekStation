@@ -266,17 +266,24 @@ export type CampaignCommandCommitHook = (
   },
 ) => void;
 
+export type CampaignCommandGuard = (
+  db: Database.Database,
+  campaignId: string,
+) => boolean;
+
 /** The append below with no operation controls; its result cannot be a refusal. */
 export async function appendCampaignCommandBatch(
   journal: IEventJournal<ICampaignJournalEnvelope>,
   input: Parameters<typeof appendControlledCampaignBatch>[1],
   afterCommit?: CampaignCommandCommitHook,
+  canWrite?: CampaignCommandGuard,
 ): Promise<CampaignBatchAppendResult> {
   const result = await appendControlledCampaignBatch(
     journal,
     input,
     afterCommit,
     {},
+    canWrite,
   );
   if (result.kind === 'refused') {
     throw new Error('Only a supplied append control can refuse a batch');
@@ -341,6 +348,7 @@ async function appendControlledCampaignBatch(
   },
   afterCommit: CampaignCommandCommitHook | undefined,
   controls: ICampaignAppendControls,
+  canWrite?: CampaignCommandGuard,
 ): Promise<CampaignBatchAppendResult | ICampaignAppendRefusal> {
   const batch = toJournalBatch(input);
   const { guard, onCommitted, onNotCommitted } = controls;
@@ -354,7 +362,7 @@ async function appendControlledCampaignBatch(
   let committed: ICampaignCommittedBatch | null = null;
   let notificationError: { readonly error: unknown } | undefined;
   const result =
-    (afterCommit !== undefined || controlled) &&
+    (afterCommit !== undefined || canWrite !== undefined || controlled) &&
     journal instanceof SQLiteEventJournalWriter
       ? await journal.appendWithExtension(
           batch,
@@ -366,6 +374,10 @@ async function appendControlledCampaignBatch(
                 )
                 .get(batch.commandId) !== undefined;
             if (recorded) return append();
+            // A live host may predate the damage. Do not rewrite its row
+            // or append events even if its in-memory state is still sound.
+            if (canWrite && !canWrite(db, input.campaignId))
+              return { kind: 'integrity-conflict' } as const;
             if (guard !== undefined) {
               const refusal = guard(db);
               rejectPreparedThenable(refusal);
@@ -463,6 +475,7 @@ export class JournalCampaignEventStore implements ICampaignEventStore {
   declare recordParticipantAcknowledgement: IParticipantDeliveryCursorPort['recordParticipantAcknowledgement'];
   /** The saved-record rewrite a server binder installs; absent in a browser. */
   declare rewriteRecordAfterCommand?: CampaignCommandCommitHook;
+  declare canAppendCampaignCommand?: CampaignCommandGuard;
   /** The last head `highestSequence` read per campaign; the next read pages on from it. */
   private readonly heads = new Map<string, ICampaignJournalHead>();
 
@@ -547,6 +560,7 @@ export class JournalCampaignEventStore implements ICampaignEventStore {
       },
       this.rewriteRecordAfterCommand,
       controls,
+      this.canAppendCampaignCommand,
     );
   };
 
@@ -595,6 +609,7 @@ export class JournalCampaignEventStore implements ICampaignEventStore {
       this.journal,
       { campaignId, ...input },
       this.rewriteRecordAfterCommand,
+      this.canAppendCampaignCommand,
     );
   };
 

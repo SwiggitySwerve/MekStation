@@ -23,6 +23,7 @@ import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
 import type { openRouteFixture } from './coopMissionCreate.harness';
 
+import { getMatchHostRegistry } from '../MatchHostRegistry';
 import {
   nextFrame,
   openAnnouncementFixture,
@@ -32,6 +33,7 @@ import {
   fixtureIdentity,
 } from './coopMissionCreate.fixture';
 import { MissionReplySchema, post } from './coopMissionCreate.harness';
+import { crewSocket } from './coopUnitControl.test-helpers';
 
 const CAMPAIGN = 'hidden-mission-campaign';
 const SEED = 3141592653;
@@ -115,6 +117,67 @@ const holds = (text: string, words: readonly string[]) =>
   words.filter((word) => text.includes(word));
 
 describe('what the routes tell of a hidden mission', () => {
+  it('blocks a hidden custom mission before the playing host starts it', async () => {
+    await open();
+    const body = hiddenRequest();
+    const request = {
+      ...body,
+      config: { ...body.config, customObjective: 'Hold the gate.' },
+    };
+    const reply = await post(request, fixture.host);
+    expect(reply).toMatchObject({
+      status: 409,
+      body: {
+        code: 'COOP_MISSION_NEEDS_GAME_MASTER',
+        error: expect.stringMatching(/Command HQ.*hidden information/i),
+      },
+    });
+    // No mission was created. The host can correct the setup immediately.
+    const opened = await launch({
+      ...request,
+      config: { ...request.config, fogOfWar: false, fogDetail: undefined },
+    });
+    const meta = await fixture.store.getMatchMeta(opened.missionMatchId);
+    expect(meta.config.customObjective).toBe('Hold the gate.');
+  });
+
+  it('lets a nondeploying game master decide a hidden custom mission', async () => {
+    await open({ fieldCommander: fixtureIdentity().playerId });
+    const body = hiddenRequest();
+    const opened = await launch({
+      ...body,
+      config: { ...body.config, customObjective: 'Hold the gate.' },
+    });
+    const meta = await fixture.store.getMatchMeta(opened.missionMatchId);
+    expect(meta.coopMission?.deployingPlayerIds).not.toContain(
+      fixture.host.playerId,
+    );
+    expect(meta.config.customObjective).toBe('Hold the gate.');
+
+    const combat = getMatchHostRegistry().get(meta.matchId);
+    assert.ok(combat);
+    fixture.entry.syncSession.noteGmConnected();
+    for (const playerId of meta.playerIds)
+      expect(await combat.admitSocket(crewSocket(), playerId)).not.toBeNull();
+    const reply = await combat.handleIntent(
+      {
+        kind: 'Intent',
+        matchId: meta.matchId,
+        ts: new Date().toISOString(),
+        playerId: fixture.host.playerId,
+        intentId: 'rule',
+        intent: { kind: 'DeclareResult', winner: 'player' },
+      },
+      'route-connection',
+      fixture.host.playerId,
+    );
+    expect(reply.filter((frame) => frame.kind === 'Error')).toEqual([]);
+    expect(combat.getSessionForTests().currentState.result).toMatchObject({
+      winner: 'player',
+      reason: 'objective',
+    });
+  });
+
   it('tells players who fight nothing of the enemy, the host included', async () => {
     await open();
     const reply = await launch();

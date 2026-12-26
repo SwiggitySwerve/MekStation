@@ -21,7 +21,6 @@ import {
   setHumanSlot,
   setReady,
 } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
-import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import {
   isLobbyIntentKind,
   lobbyIntentAllowedInStatus,
@@ -37,11 +36,19 @@ import { nowIso } from '@/types/multiplayer/Protocol';
 import { oneSideEachRefusal } from '@/utils/gameplay/hiddenInformation';
 import { logger } from '@/utils/logger';
 
+import type { IPlayerPresence } from './playerPresence';
+
+import { recordIsClosed } from './fogMatchAdmission';
 import {
   disconnectedSlots,
   LAUNCH_WAITS_FOR_DISCONNECTED,
 } from './lobby/lobbyPresence';
 import { LobbyRefusal } from './lobby/lobbyRefusal';
+import {
+  lobbyPlayer,
+  resultLaunchRefusal,
+  seatsAtLaunch,
+} from './lobby/matchRoles';
 import {
   assertPickAdmitted,
   assertUnitPicked,
@@ -86,10 +93,9 @@ export interface IServerMatchHostLobbyContext extends IServerMatchHostCaptureCon
   readonly awaitedSlots: () => readonly string[];
   /** Builds the battle from the sealed choices; throws what the host reads. */
   readonly prepareBattle: (meta: IMatchMeta) => Promise<IPreparedBattle>;
-  /** Whether the player has an open connection to this match. */
-  readonly isConnected: (playerId: string) => boolean;
-  /** Connected players who are asked right now whether they are there. */
-  readonly askedPlayers: () => readonly string[];
+  readonly presence: IPlayerPresence;
+  /** Tells the players of one side, and nobody else, how the lobby is now. */
+  readonly tellSide: (meta: IMatchMeta, side: string) => void;
   /** Asks a connected player; without an answer in time they are away. */
   readonly askWhetherHere: (playerId: string) => void;
   /**
@@ -141,12 +147,12 @@ type LobbyIntentHandlers = {
 };
 
 const LOBBY_INTENT_HANDLERS: LobbyIntentHandlers = {
-  OccupySeat: (ctx, seats, envelope, intent, { config }) => ({
+  OccupySeat: (ctx, seats, envelope, intent, meta) => ({
     seats: occupySeat(
       seats,
       intent.slotId,
-      senderRef(ctx.playerRefs, envelope),
-      config.unitsPerPlayer,
+      lobbyPlayer(meta, ctx.playerRefs, envelope.playerId),
+      meta.config.unitsPerPlayer,
     ),
   }),
   LeaveSeat: (_ctx, seats, envelope, intent) => ({
@@ -181,21 +187,20 @@ const LOBBY_INTENT_HANDLERS: LobbyIntentHandlers = {
     seats: seats.slice(),
     sealedPicks: withPick(meta, envelope.playerId, intent),
   }),
-  LaunchMatch: (ctx, seats, envelope) => {
+  LaunchMatch: (ctx, seats, envelope, _intent, meta) => {
     const nextSeats = seats.slice();
     if (!canLaunch(nextSeats)) {
       throw new LobbyStateError(
         'Cannot launch: every seat must be filled and ready, with at least one player',
       );
     }
-    // A host who took no side runs the battle: the seat keeps them a member.
-    const leads = !nextSeats.some(
-      ({ occupant }) => occupant?.playerId === envelope.playerId,
-    );
+    const refusal = resultLaunchRefusal(meta);
+    if (refusal) throw new LobbyRefusal(refusal);
     return {
-      seats: leads
-        ? addSpectatorSeat(nextSeats, senderRef(ctx.playerRefs, envelope))
-        : nextSeats,
+      seats: seatsAtLaunch(
+        nextSeats,
+        lobbyPlayer(meta, ctx.playerRefs, envelope.playerId),
+      ),
       status: 'active',
       clearRoomCode: true,
     };
@@ -230,7 +235,7 @@ function deriveLobbyMutation(
   // A battle that starts without a player would only wait for them. Whoever
   // sent this order is here.
   const isHere = (playerId: string) =>
-    playerId === envelope.playerId || ctx.isConnected(playerId);
+    playerId === envelope.playerId || ctx.presence.isConnected(playerId);
   if (
     intent.kind === 'LaunchMatch' &&
     disconnectedSlots(meta, isHere).length > 0
@@ -246,6 +251,7 @@ export async function handleLobbyIntent(
   const out: IServerMessage[] = [];
   const meta = await ctx.store.getMatchMeta(ctx.matchId);
   const intent = envelope.intent;
+  const closed = recordIsClosed(meta);
 
   const reject = (
     code: 'AUTH_REJECTED' | 'INVALID_INTENT' | 'STORE_FAILURE',
@@ -254,7 +260,12 @@ export async function handleLobbyIntent(
     shown?: string,
   ): readonly IServerMessage[] => {
     const err = {
-      ...intentRefusalMessage(ctx.matchId, code, reason, envelope.intentId),
+      ...intentRefusalMessage(
+        ctx.matchId,
+        code,
+        closed || isAwayIntent(intent) ? undefined : reason,
+        envelope,
+      ),
       ...(shown === undefined ? {} : { reason: shown }),
     };
     ctx.sendRefusal(err);
@@ -327,7 +338,7 @@ export async function handleLobbyIntent(
         battle = await ctx.prepareBattle(meta);
       }
     } catch (e) {
-      if (!(e instanceof LobbyStateError))
+      if (!closed && !(e instanceof LobbyStateError))
         logger.error(
           `[ServerMatchHost ${ctx.matchId}] ${intent.kind} failed`,
           e,
@@ -365,8 +376,16 @@ export async function handleLobbyIntent(
         seats: mutation.seats,
         sealedPicks: mutation.sealedPicks ?? current.sealedPicks,
       });
+      // Save the name with the same guarded write that releases the last
+      // host seat. On taking a seat or launching, the seat holds it again.
+      const holdsHost = (seat: IMatchSeat) =>
+        seat.occupant?.playerId === current.hostPlayerId;
+      const priorHost = current.seats?.find(holdsHost)?.occupant;
+      const seated = mutation.seats.some(holdsHost);
       return {
         seats: mutation.seats,
+        ...(!seated && priorHost && { lobbyHost: priorHost }),
+        ...(seated && current.lobbyHost && { lobbyHost: undefined }),
         playerIds: lobbyPlayerIds(mutation.seats),
         sideAssignments: sideAssignmentsOfSeats(
           mutation.seats,
@@ -383,10 +402,11 @@ export async function handleLobbyIntent(
     // completed under a LaunchMatch). That is a refused intent, not a store
     // fault, so it carries the intent code and is logged, never swallowed.
     if (e instanceof InvalidMatchStatusTransitionError) {
-      logger.warn(
-        `[ServerMatchHost ${ctx.matchId}] lobby intent ${intent.kind} refused: match status changed concurrently`,
-        { from: e.from, to: e.to },
-      );
+      if (!closed)
+        logger.warn(
+          `[ServerMatchHost ${ctx.matchId}] lobby intent ${intent.kind} refused: match status changed concurrently`,
+          { from: e.from, to: e.to },
+        );
       return refuse(e);
     }
     return reject(
@@ -396,7 +416,7 @@ export async function handleLobbyIntent(
   }
 
   if (attempt.refusal !== null) {
-    if (attempt.derivations > 1) {
+    if (!closed && attempt.derivations > 1) {
       // Only a concurrent change can make the second look differ from the
       // first, so a refusal here is a lost race worth a trace.
       logger.warn(
@@ -436,8 +456,8 @@ export async function handleLobbyIntent(
   const update = lobbyUpdate(
     result.meta,
     ctx.session.getSession(),
-    ctx.isConnected,
-    ctx.askedPlayers(),
+    ctx.presence,
+    ctx.playerRefs,
     envelope.intentId,
   );
   ctx.broadcast(update);
@@ -466,7 +486,7 @@ async function handleMissionForfeit(
     : [];
   if (sides.length === 0) {
     const err = intentRefusalMessage(
-      ctx.matchId,
+      ctx,
       'INVALID_INTENT',
       meta.coopMission ? 'side-not-played' : 'only-a-mission-is-forfeited',
       intentId,
@@ -487,7 +507,7 @@ async function handleMissionForfeit(
     concedeSides(ctx.session, sides);
   } catch (e) {
     const err = intentRefusalMessage(
-      ctx.matchId,
+      ctx,
       'INVALID_INTENT',
       e instanceof Error ? e.message : 'Forfeit rejected by engine',
       intentId,
@@ -502,7 +522,7 @@ async function handleMissionForfeit(
       await ctx.store.appendEvent(ctx.matchId, event);
     } catch (e) {
       const err = intentRefusalMessage(
-        ctx.matchId,
+        ctx,
         'STORE_FAILURE',
         e instanceof Error ? e.message : 'Store append failed',
         intentId,
@@ -533,13 +553,6 @@ export function concedeSides(
   sides.forEach((side, index) => {
     if (index === 0 || !session.isGameOver()) session.concede(side);
   });
-}
-
-function senderRef(
-  playerRefs: ReadonlyMap<string, IPlayerRef>,
-  { playerId }: IIntent,
-): IPlayerRef {
-  return playerRefs.get(playerId) ?? { playerId, displayName: playerId };
 }
 
 function handleSetReady(

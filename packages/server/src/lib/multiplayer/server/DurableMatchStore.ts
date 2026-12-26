@@ -1439,9 +1439,12 @@ export class DurableMatchStore
   hasSupersededCommand = async (
     matchId: string,
     commandId: string,
+    actorId?: string,
   ): Promise<boolean> => {
     if (!this.getMatchRow(matchId)) throw new MatchNotFoundError(matchId);
-    return readSupersededCommand(this.db, matchId, commandId) !== undefined;
+    return (
+      readSupersededCommand(this.db, matchId, commandId, actorId) !== undefined
+    );
   };
 
   journalCommandIdTaken = (matchId: string, commandId: string): boolean => {
@@ -1676,21 +1679,26 @@ export class DurableMatchStore
   getEvents = async (
     matchId: string,
     fromSeq = 0,
+    throughSeq?: number,
   ): Promise<readonly IGameEvent[]> => {
     if (!this.getMatchRow(matchId)) {
       throw new MatchNotFoundError(matchId);
     }
-    return this.storedEvents(matchId, fromSeq);
+    return this.storedEvents(matchId, fromSeq, throughSeq);
   };
 
-  private storedEvents(matchId: string, fromSeq: number): IGameEvent[] {
+  private storedEvents(
+    matchId: string,
+    fromSeq: number,
+    throughSeq = Number.MAX_SAFE_INTEGER,
+  ): IGameEvent[] {
     const rows = this.db
       .prepare(
         `SELECT event_json FROM mp_match_events
-         WHERE match_id = ? AND sequence >= ?
+         WHERE match_id = ? AND sequence BETWEEN ? AND ?
          ORDER BY sequence ASC`,
       )
-      .all(matchId, fromSeq <= 0 ? 0 : fromSeq) as IEventRow[];
+      .all(matchId, fromSeq <= 0 ? 0 : fromSeq, throughSeq) as IEventRow[];
     return rows.map((r) => JSON.parse(r.event_json) as IGameEvent);
   }
 

@@ -38,6 +38,7 @@ import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 
 import { campaignAvailabilitySentenceId } from './CampaignAvailabilityFooter';
 import { CampaignBackupNotice } from './CampaignBackupNotice';
+import { CampaignRepairNotice } from './CampaignRepair';
 import { CampaignSaveIndicator } from './CampaignSaveIndicator';
 import { CoopSessionEndedWatcher } from './coop/CoopSessionEndedWatcher';
 import { PrivateActWatcher } from './coop/PrivateActWatcher';
@@ -70,8 +71,12 @@ export type CampaignPageId =
 interface CampaignNavigationProps {
   campaignId: string;
   currentPage: CampaignPageId;
+  /** Only the dashboard manages the live original. */
+  deleteOriginal?: () => Promise<void>;
   /** The page has no tab of its own and stands below `currentPage`. */
   belowCurrentPage?: boolean;
+  /** Show the complete co-op preview warning before the mission choices. */
+  missionLaunch?: boolean;
   /**
    * Co-op session metadata. When set, the navigation renders the
    * "Co-op session" badge with the local user's role (Host / Guest)
@@ -90,7 +95,9 @@ interface NavTab {
 export function CampaignNavigation({
   campaignId,
   currentPage,
+  deleteOriginal,
   belowCurrentPage = false,
+  missionLaunch = false,
   coopSession,
 }: CampaignNavigationProps): React.ReactElement {
   const hostsSession = useHostsCoopSession(coopSession);
@@ -299,13 +306,18 @@ export function CampaignNavigation({
 
   return (
     <div
-      className={`border-border-theme relative mb-6 border-b max-sm:mb-4 max-sm:border-0 ${savesHere ? 'pt-5 md:pointer-fine:pt-0' : ''}`}
+      className={`border-border-theme relative border-b max-sm:border-0 ${missionLaunch ? 'mb-3' : 'mb-6 max-sm:mb-4'} ${savesHere && !missionLaunch ? 'pt-5 md:pointer-fine:pt-0' : ''}`}
     >
       {savesHere && (
-        // In the gap above, which is 24px and with the padding 44px, so that
-        // it moves nothing when it comes and goes.
-        <div className="absolute -top-6 right-0">
+        // The launch page reserves space only while a save needs attention.
+        // Other pages keep their usual gap above navigation.
+        <div
+          className={
+            missionLaunch ? 'flex justify-end' : 'absolute -top-6 right-0'
+          }
+        >
           <CampaignSaveIndicator
+            withRecoveryNotice
             campaignId={campaignId}
             className="min-h-[44px] md:pointer-fine:min-h-6"
           />
@@ -316,6 +328,10 @@ export function CampaignNavigation({
       {coopSession && (
         <CoopCredentialRenewal matchId={getCoopMatchId(coopSession)} />
       )}
+      <CampaignRepairNotice
+        campaignId={campaignId}
+        deleteOriginal={canUseGmLedger ? deleteOriginal : undefined}
+      />
       <nav
         className="relative flex flex-wrap items-center gap-1 pb-2 max-sm:gap-2 max-sm:pb-0"
         role="navigation"
@@ -379,32 +395,45 @@ export function CampaignNavigation({
          */}
         {coopSession ? (
           <span
-            className="border-accent text-accent bg-surface-deep/60 ml-auto inline-flex items-center rounded border px-1 py-1 text-[11px] leading-4 font-semibold tracking-normal uppercase max-sm:order-first max-sm:ml-0 max-sm:basis-full sm:px-3 sm:text-xs sm:tracking-wider"
+            className={
+              missionLaunch
+                ? 'text-text-theme-primary ml-auto inline-flex flex-wrap items-baseline gap-x-3 text-sm font-semibold max-sm:basis-full'
+                : 'border-accent text-accent bg-surface-deep/60 ml-auto inline-flex items-center rounded border px-1 py-1 text-xs leading-4 font-semibold tracking-normal uppercase max-sm:order-first max-sm:ml-0 max-sm:basis-full sm:px-3 sm:tracking-wider'
+            }
             data-testid="coop-session-badge"
             aria-label={coopBadgeLabel}
           >
             {coopBadgeLabel}
             {hostsSession && coopSession.roomCode ? (
-              <span
-                className="text-text-theme-secondary ml-1 font-mono normal-case sm:ml-2"
-                data-testid="coop-session-room-code"
-              >
-                {coopSession.roomCode}
+              <span className="text-text-theme-secondary">
+                {missionLaunch && 'Room Code '}
+                <span
+                  className={
+                    missionLaunch
+                      ? 'text-text-theme-primary font-mono'
+                      : 'ml-1 font-mono normal-case sm:ml-2'
+                  }
+                  data-testid="coop-session-room-code"
+                >
+                  {coopSession.roomCode}
+                </span>
               </span>
             ) : null}
-            <span className="ml-1 inline-flex sm:hidden">
-              <ModeAvailabilityNotice
-                mode="coop"
-                compact
-                inlineBadge
-                describedBy={campaignAvailabilitySentenceId(campaignId)}
-              />
-            </span>
+            {!missionLaunch && (
+              <span className="ml-1 inline-flex sm:hidden">
+                <ModeAvailabilityNotice
+                  mode="coop"
+                  compact
+                  inlineBadge
+                  describedBy={campaignAvailabilitySentenceId(campaignId)}
+                />
+              </span>
+            )}
           </span>
         ) : null}
       </nav>
       {coopSession && (
-        <div className="hidden sm:block">
+        <div className={missionLaunch ? undefined : 'hidden sm:block'}>
           <ModeAvailabilityNotice mode="coop" />
         </div>
       )}

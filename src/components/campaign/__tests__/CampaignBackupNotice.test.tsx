@@ -5,6 +5,10 @@ import React from 'react';
 import type { ICampaignBackupInfo } from '@/types/campaign/CampaignBackup';
 
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
+import {
+  noteCampaignBlocked,
+  useCampaignDamageStore,
+} from '@/stores/campaign/campaignRepair';
 import { useCampaignSharedLogStore } from '@/stores/campaign/campaignSharedLog';
 import {
   loadCampaignBackup,
@@ -42,6 +46,7 @@ const load = jest.mocked(loadCampaignBackup);
 const restore = jest.mocked(restoreCampaignBackup);
 
 beforeEach(() => {
+  useCampaignDamageStore.setState({ damaged: {} });
   load.mockReset().mockResolvedValue(backup);
   restore.mockReset().mockResolvedValue(undefined);
   useCampaignSharedLogStore.setState({ made: { c1: backup } });
@@ -91,4 +96,17 @@ it('shows the options panel only for a campaign with a backup', async () => {
   expect(await screen.findByTestId('campaign-backup-panel')).toHaveTextContent(
     backup.file,
   );
+});
+
+/** @spec docs/OWNER-DECISIONS.md#shared-history-and-repair */
+it('keeps the backup location but closes an open restore when the campaign becomes read only', async () => {
+  const user = userEvent.setup();
+  render(<CampaignBackupNotice campaignId="c1" />);
+  await user.click(screen.getByTestId('restore-backup'));
+  expect(await screen.findByTestId('restore-backup-confirm')).toBeVisible();
+  act(() => noteCampaignBlocked('c1'));
+  expect(screen.getByRole('status')).toHaveTextContent(backup.file);
+  expect(screen.queryByTestId('restore-backup-confirm')).toBeNull();
+  expect(screen.queryByTestId('restore-backup')).toBeNull();
+  expect(restore).not.toHaveBeenCalled();
 });

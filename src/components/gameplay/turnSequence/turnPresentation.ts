@@ -116,6 +116,7 @@ interface IInitiativeScores {
 /** The same dice and modifiers appear during the decision and in history. */
 export function initiativeScores(
   roll: IInitiativeRolledPayload,
+  openBattle = false,
 ): IInitiativeScores {
   const player = score(roll.playerRoll, roll.playerModifier, roll.playerTotal);
   const opponent = score(
@@ -126,7 +127,12 @@ export function initiativeScores(
   return {
     player: player.label,
     opponent: opponent.label,
-    tied: player.total === opponent.total,
+    // Open battles omit both totals for unmodified rolls. Under fog a
+    // displayed roll can lack a private modifier, even on both sides.
+    tied:
+      player.total === opponent.total &&
+      (openBattle ||
+        (roll.playerTotal !== undefined && roll.opponentTotal !== undefined)),
   };
 }
 
@@ -175,6 +181,13 @@ function alternationCue(
   done: string,
   both: string,
 ): string {
+  // A partial roster cannot tell us which sides still have orders.
+  if (state.fogView) {
+    const { activeSide } = state.fogView;
+    return activeSide
+      ? `${viewedSide(activeSide, viewer, battleSides(state.units))} acts next.`
+      : done;
+  }
   const sides = sidesLeftToAct(state);
   if (sides.length === 0) return done;
   if (sides.length === 1)

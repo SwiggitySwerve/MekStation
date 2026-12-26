@@ -8,7 +8,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import Database from 'better-sqlite3';
 import { createMocks } from 'node-mocks-http';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -28,25 +28,18 @@ import {
 } from '@/services/persistence/SQLiteService';
 import { resetPilotRepository } from '@/services/pilots/PilotRepository';
 
-import { exportUserData } from '../../../../../../desktop/services/local/dataExport';
 import { stageImport } from '../../../../../../desktop/services/local/dataImport';
+import { countOwnableCampaigns } from '../../../../../../desktop/services/local/soloOwnership';
 import {
-  planSwap,
-  SOLO_SIGN_INS,
-  STAGING_DIR,
-  swapIn,
-} from '../../../../../../desktop/services/local/dataSwap';
-import {
-  countOwnableCampaigns,
-  soloCookies,
-} from '../../../../../../desktop/services/local/soloOwnership';
-import { DEFAULT_DESKTOP_SETTINGS } from '../../../../../../desktop/types/BaseTypes';
+  computerDatabase,
+  exportComputer,
+  importInto,
+} from '../../helpers/desktopData';
 
 const ID = 'red-thunder';
 let root: string;
 
-const databaseOf = (computer: string) =>
-  path.join(root, computer, 'data', 'mekstation.db');
+const databaseOf = (computer: string) => computerDatabase(root, computer);
 
 function shutDown() {
   resetEncounterService();
@@ -95,52 +88,12 @@ async function createCampaign(): Promise<string> {
   return credential;
 }
 
-/** Exports one computer's data and returns the file. */
-async function exportFrom(computer: string): Promise<string> {
-  const file = path.join(root, `${computer}.zip`);
-  const browserDataFile = path.join(root, `${computer}.json`);
-  await writeFile(browserDataFile, '{}');
-  await exportUserData(
-    {
-      appVersion: '1.0.0',
-      browserDataFile,
-      databases: {
-        main: databaseOf(computer),
-        matches: path.join(root, computer, 'none.db'),
-        olderMatches: [],
-      },
-      settings: DEFAULT_DESKTOP_SETTINGS,
-      userDataPath: path.join(root, computer),
-    },
-    file,
-  );
-  return file;
-}
+const exportFrom = (computer: string) => exportComputer(root, computer);
 
 /** Imports the file as the desktop app does and returns the new cookies. */
 async function importOn(computer: string, file: string, crashes = false) {
   shutDown();
-  const userData = path.join(root, computer);
-  await mkdir(userData, { recursive: true });
-  const staging = path.join(userData, STAGING_DIR);
-  await stageImport(file, staging, { versionRefusal: async () => null });
-  const journal = {
-    state: 'apply' as const,
-    items: await planSwap(userData),
-    previous: `previous-${Math.random()}`,
-    backup: '',
-  };
-  const signIns = path.join(staging, SOLO_SIGN_INS);
-  if (crashes) {
-    await expect(
-      swapIn(userData, journal, async () => {
-        throw new Error('power cut');
-      }),
-    ).rejects.toThrow('power cut');
-  }
-  await swapIn(userData, journal);
-  const cookies = await soloCookies(signIns, 'http://127.0.0.1:3001');
-  rmSync(staging, { recursive: true });
+  const cookies = await importInto(root, computer, file, crashes);
   await runOn(computer);
   return cookies;
 }

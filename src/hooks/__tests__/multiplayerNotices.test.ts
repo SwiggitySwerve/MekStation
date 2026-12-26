@@ -32,14 +32,15 @@ it('tells everybody where the game master went back to', () => {
   });
 });
 
-it('adds that orders without an answer were dropped', () => {
+it('waits for the receipts before judging unanswered orders', () => {
+  expect(PENDING_ORDERS_CLEARED_NOTICE).not.toMatch(/dropped|give them again/i);
   expect(noticeFor({ clearedPendingIntentCount: 2, wentBackTo })).toEqual({
     kind: IntentNoticeKind.WentBack,
     reason: `The game master went back to Turn 2, Movement. ${PENDING_ORDERS_CLEARED_NOTICE}`,
   });
 });
 
-it('speaks of dropped orders alone when nobody went back', () => {
+it('flags unanswered orders alone when nobody went back', () => {
   expect(noticeFor({ clearedPendingIntentCount: 1 })).toEqual({
     kind: IntentNoticeKind.PendingOrdersCleared,
     reason: PENDING_ORDERS_CLEARED_NOTICE,

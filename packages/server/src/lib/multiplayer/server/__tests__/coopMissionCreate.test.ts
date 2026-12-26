@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 
 import { battleConditions } from '@/constants/scenario/battleConditions';
-import { loadVehicleForces } from '@/constants/scenario/rats/factionForces';
 import { opponentCanFight } from '@/lib/campaign/battle/opponentCanFight';
 import * as selector from '@/lib/campaign/encounter/battleOpponents';
 import { MatchStoreSequenceCollisionError } from '@/lib/multiplayer/server/IMatchStore';
@@ -26,7 +25,9 @@ import {
   acceptFixtureParticipation,
   archiveRouteFixture,
   expectedOpponents,
+  loadOpponentTables,
   missionRequest,
+  opponentAssertion,
 } from './coopMissionCreate.fixture';
 import {
   MissionMetaSchema,
@@ -42,7 +43,7 @@ jest.mock('@/lib/campaign/encounter/battleOpponents', () => ({
   >('@/lib/campaign/encounter/battleOpponents'),
 }));
 
-beforeAll(loadVehicleForces);
+beforeAll(loadOpponentTables);
 
 describe('co-op mission create through real auth, SQLite and combat hosts', () => {
   let fixture: Awaited<ReturnType<typeof openRouteFixture>>;
@@ -139,8 +140,7 @@ describe('co-op mission create through real auth, SQLite and combat hosts', () =
     expect(events).toEqual(host.getSessionForTests().events);
   });
 
-  it('starts the troops of an enemy vehicle inside it', async () => {
-    await loadVehicleForces();
+  async function loadTroopFixture(): Promise<string> {
     const campaignId = Array.from(
       { length: 200 },
       (_, n) => `troops-${n}`,
@@ -150,6 +150,11 @@ describe('co-op mission create through real auth, SQLite and combat hosts', () =
     assert.ok(campaignId);
     await fixture.close();
     fixture = await openRouteFixture({ campaignId });
+    return campaignId;
+  }
+
+  it('starts the troops of an enemy vehicle inside it', async () => {
+    const campaignId = await loadTroopFixture();
     const response = await post(fixture.request, fixture.host);
     assert.equal(response.status, 201, JSON.stringify(response.body));
     const { matchId } = MissionReplySchema.parse(response.body);
@@ -369,7 +374,8 @@ describe('co-op mission create through real auth, SQLite and combat hosts', () =
   ])(
     'advances player -> server opponent -> next player in a player-only route-created match when $winner wins initiative',
     async ({ winner, faces }) => {
-      // Given: no fixture-injected combat roster or engine configuration.
+      // Exercise a roster with server-assigned passengers on retry.
+      if (winner === GameSide.Player) await loadTroopFixture();
       const response = await post(fixture.request, fixture.host);
       assert.equal(response.status, 201, JSON.stringify(response.body));
       const created = MissionReplySchema.parse(response.body);
@@ -502,14 +508,14 @@ describe('co-op mission create through real auth, SQLite and combat hosts', () =
           ...fixture.request,
           unitBootstrap: [
             ...fixture.request.unitBootstrap,
-            ...(metadata.unitBootstrap ?? []).filter(
-              (unit) => unit.side === 'opponent',
-            ),
+            ...(metadata.unitBootstrap ?? [])
+              .filter((unit) => unit.side === 'opponent')
+              .map(opponentAssertion),
           ],
         },
         fixture.host,
       );
-      expect(retry.status).toBe(201);
+      assert.equal(retry.status, 201, JSON.stringify(retry.body));
       const recovered = getMatchHostRegistry().get(created.matchId);
       assert.ok(recovered);
       expect(recovered).not.toBe(combat);
@@ -534,7 +540,9 @@ describe('co-op mission create through real auth, SQLite and combat hosts', () =
       ...fixture.request,
       unitBootstrap: [
         ...fixture.request.unitBootstrap,
-        ...expectedOpponents(fixture.entry.campaignId, 'mission-1'),
+        ...expectedOpponents(fixture.entry.campaignId, 'mission-1').map(
+          opponentAssertion,
+        ),
       ],
     };
     const created = await createCoopMissionMatch(

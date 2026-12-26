@@ -7,6 +7,7 @@ import type {
 } from '@/lib/campaign/hooks/useCampaignDashboardSummary';
 
 import { Badge } from '@/components/ui';
+import { plural } from '@/utils/formatting/plural';
 
 import { CampaignPanel } from '../CampaignPanel';
 import { CampaignRow } from '../CampaignRow';
@@ -28,22 +29,45 @@ const OPERATION_PRIORITY: Record<
 
 export interface IOperationsQueueCardProps {
   readonly summary: ICampaignOperationsSummary;
+  readonly readOnly?: boolean;
+  readonly pendingInBanner?: boolean;
 }
 
 export function OperationsQueueCard({
   summary,
+  readOnly,
+  pendingInBanner,
 }: IOperationsQueueCardProps): React.ReactElement {
-  const visibleItems = summary.items.slice(0, 4);
+  const pending = pendingInBanner
+    ? summary.items.find((item) => item.id === 'pending-battle-outcomes')
+    : undefined;
+  const remaining = summary.unresolvedCount - (pending ? 1 : 0);
+  const visibleItems = summary.items
+    .filter((item) => item !== pending)
+    .slice(0, 4);
 
   return (
     <CampaignPanel
       level={3}
       title="Operations Queue"
       data-testid="dashboard-card-operations-queue"
+      footer={
+        pending?.href && (
+          <Link
+            prefetch={false}
+            href={pending.href}
+            className="inline-flex min-h-8 items-center text-sky-400 hover:text-sky-200 pointer-coarse:min-h-11"
+          >
+            {pending.ctaLabel}
+          </Link>
+        )
+      }
       note={
-        summary.unresolvedCount > 0 && (
+        remaining > 0 && (
           <span data-testid="operations-queue-status">
-            {summary.statusLabel}
+            {pending
+              ? plural(remaining, 'attention item')
+              : summary.statusLabel}
           </span>
         )
       }
@@ -53,39 +77,63 @@ export function OperationsQueueCard({
           data-testid="operations-queue-empty"
           className="text-text-theme-secondary text-sm"
         >
-          No operational items are waiting.
+          {pending
+            ? 'No other operations are waiting.'
+            : 'No operational items are waiting.'}
         </p>
       ) : (
         <ul className="space-y-2">
-          {visibleItems.map((item) => (
-            <CampaignRow
-              key={item.id}
-              data-testid={`operations-queue-item-${item.id}`}
-              level={4}
-              title={item.title}
-              facts={item.detail}
-              actions={
-                <Badge
-                  size="sm"
-                  variant={OPERATION_PRIORITY[item.priority].variant}
-                  data-testid={`operations-queue-priority-${item.id}`}
-                >
-                  {OPERATION_PRIORITY[item.priority].label}
-                </Badge>
-              }
-            >
-              {item.href ? (
-                <Link
-                  prefetch={false}
-                  href={item.href}
-                  data-testid={`operations-queue-link-${item.id}`}
-                  className="mt-1 inline-block text-[13px] text-sky-400 hover:text-sky-200 pointer-coarse:py-3"
-                >
-                  {item.ctaLabel}
-                </Link>
-              ) : null}
-            </CampaignRow>
-          ))}
+          {visibleItems.map((item) => {
+            const viewOnly = readOnly && item.priority === 'ready';
+            const priority = OPERATION_PRIORITY[item.priority];
+            return (
+              <CampaignRow
+                key={item.id}
+                data-testid={`operations-queue-item-${item.id}`}
+                level={4}
+                title={
+                  viewOnly ? (
+                    <span className="flex flex-wrap items-center gap-2">
+                      {item.id === 'choose-contract'
+                        ? 'View Contracts'
+                        : item.title}
+                      <span
+                        data-testid={`operations-queue-priority-${item.id}`}
+                        className="text-amber-300"
+                      >
+                        View Only
+                      </span>
+                    </span>
+                  ) : (
+                    item.title
+                  )
+                }
+                facts={item.detail}
+                actions={
+                  !viewOnly && (
+                    <Badge
+                      size="sm"
+                      variant={priority.variant}
+                      data-testid={`operations-queue-priority-${item.id}`}
+                    >
+                      {priority.label}
+                    </Badge>
+                  )
+                }
+              >
+                {item.href ? (
+                  <Link
+                    prefetch={false}
+                    href={item.href}
+                    data-testid={`operations-queue-link-${item.id}`}
+                    className="mt-1 inline-block text-[13px] text-sky-400 hover:text-sky-200 pointer-coarse:py-3"
+                  >
+                    {item.ctaLabel}
+                  </Link>
+                ) : null}
+              </CampaignRow>
+            );
+          })}
         </ul>
       )}
     </CampaignPanel>

@@ -20,6 +20,7 @@ import { usePilotStore } from '@/stores/usePilotStore';
 import type { IDayAdvanceSnapshot } from './dayAdvanceSnapshot';
 
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
+import { matchesSavedDay } from './dayAdvanceSnapshot';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 
 interface ILostDay {
@@ -73,7 +74,7 @@ export function keepLostDayAwards(
   const stopWaiting = store.subscribe((state) => {
     const { campaign, cachedCampaignKey, dayAdvanceInFlight } = state;
     if (dayAdvanceInFlight || campaign?.id !== sent.id) return;
-    if (campaign.updatedAt === sent.updatedAt) {
+    if (matchesSavedDay(campaign, sent)) {
       dropLostDayAwards(sent.id);
       usePilotStore.setState(({ pilots }) => ({
         pilots: pilots.map((pilot) => {

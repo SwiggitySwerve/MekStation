@@ -10,9 +10,9 @@ import list from '../bodies/enforcer/parts.json';
 import { bounds, type IBounds } from '../bodies/measure';
 import { add, cross, dot, mul, sub, unit, type Vec3 } from '../bodies/mesh';
 import { partFinishes } from '../bodies/sculpted';
-import { prepareSculpture } from '../convert';
+import { prepareSculpture, TRIANGLE_TARGETS } from '../convert';
 import { describeBody, describeSoundBody } from './bodyFiles.test-support';
-import { partHits, sharedPlanes } from './bodySurface.test-support';
+import { partHits } from './bodySurface.test-support';
 
 const names = enforcer.parts.map(([name]) => name);
 const painted = (material: M) =>
@@ -115,7 +115,7 @@ describe('Enforcer parts', () => {
   });
 });
 
-describeSoundBody('enforcer', list);
+describeSoundBody('enforcer', list, { ignoreGround: false });
 
 describeBody('enforcer', ({ body, parts, raw }) => {
   const matching = (pattern: RegExp) =>
@@ -191,10 +191,6 @@ describeBody('enforcer', ({ body, parts, raw }) => {
     ).toEqual(['hd-lamp-box']);
   });
 
-  it('has no face in the same plane as a face of another paint', () => {
-    expect(sharedPlanes({ body, parts }, { ignoreGround: false })).toEqual([]);
-  });
-
   // The converter averages the normals of all faces at a corner that are less
   // than 14 degrees apart. A shallow panel or a soft edge then smears its
   // shading over the whole flat face, unless a narrow border keeps it off. The
@@ -211,7 +207,7 @@ describeBody('enforcer', ({ body, parts, raw }) => {
         pivot: [0, 0],
         height: 100,
       },
-      42000,
+      TRIANGLE_TARGETS.studio,
     );
     const leans = { left: [] as number[], right: [] as number[] };
     for (const { material, positions, normals, indices } of surfaces) {

@@ -6,13 +6,16 @@ import React from 'react';
 
 import { GameSide } from '@/types/gameplay';
 
+import type { RecordSheetLocationProjection } from './recordSheetLiveFacts';
+
 import { useBattleSides } from './battleSidesContext';
+import { useBattleSurface } from './compactBattle/BattleSurface';
 import {
   SHEET_DAMAGE_CHIP,
   SHEET_NUMBER,
   SHEET_TONE,
 } from './RecordSheetPanels.styles';
-import { EXTRA_SIDE_LOOKS, isExtraSide, sideName } from './sideLook';
+import { EXTRA_SIDE_LOOKS, isExtraSide, lobbySideName } from './sideLook';
 
 // Kebab-slug form used to detect when the designation is just
 // the unit name again in slug or verbatim form (re-audit VD-08: the rail
@@ -29,13 +32,26 @@ export function RecordSheetHeader({
   unitName,
   designation,
   destroyed,
+  locations,
   side,
 }: {
   readonly unitName: string;
   readonly designation: string;
   readonly destroyed: boolean;
+  readonly locations: RecordSheetLocationProjection;
   readonly side: GameSide | undefined;
 }): React.ReactElement {
+  const loss = !!useBattleSurface()?.finished && destroyed;
+  // List known losses without inferring which one destroyed the unit.
+  const lost =
+    loss && locations.status === 'available'
+      ? locations.rows.filter((row) => row.destroyed).map((row) => row.label)
+      : [];
+  const status = destroyed && (
+    <span className={SHEET_DAMAGE_CHIP} data-testid="record-sheet-destroyed">
+      DESTROYED
+    </span>
+  );
   const designationDuplicatesName =
     toIdentitySlug(designation) === toIdentitySlug(unitName);
   return (
@@ -50,17 +66,16 @@ export function RecordSheetHeader({
         {(side || destroyed) && (
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5 pt-0.5">
             {side && <SideBadge side={side} />}
-            {destroyed && (
-              <span
-                className={SHEET_DAMAGE_CHIP}
-                data-testid="record-sheet-destroyed"
-              >
-                DESTROYED
-              </span>
-            )}
+            {!loss && status}
           </div>
         )}
       </div>
+      {loss && (
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
+          {status}
+          {lost.length > 0 && <span>{lost.join(', ')} Lost</span>}
+        </div>
+      )}
       {!designationDuplicatesName && (
         <div
           className={`mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs ${SHEET_TONE.muted}`}
@@ -94,6 +109,7 @@ function sideBadgeClasses(side: GameSide): readonly [string, string] {
 
 function SideBadge({ side }: { readonly side: GameSide }): React.ReactElement {
   const sides = useBattleSides();
+  const names = useBattleSurface()?.finished?.sideNames;
   const [badge, dot] = sideBadgeClasses(side);
   return (
     <span
@@ -102,7 +118,7 @@ function SideBadge({ side }: { readonly side: GameSide }): React.ReactElement {
       data-side={side}
     >
       <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${dot}`} />
-      {sideName(side, sides)}
+      {lobbySideName(side, sides, names)}
     </span>
   );
 }

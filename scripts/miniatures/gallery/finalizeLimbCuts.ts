@@ -6,12 +6,15 @@ import type { GalleryTable } from './refine';
 
 import { archerCutLeftovers } from './archerCutLeftovers';
 import { atlasDishCuts } from './atlasDishCuts';
+import { centurionCuts } from './centurionCuts';
+import { cicadaCuts } from './cicadaCuts';
 import { clintHipCrownCuts } from './clintHipCrownCuts';
 import { crusaderCuts } from './crusaderCuts';
 import { cyclopsCuts } from './cyclopsCuts';
 import { dervishTorsoCuts } from './dervishTorsoCuts';
 import { enforcerCuts } from './enforcerCuts';
 import { griffinCuts } from './griffinCuts';
+import { hatchetmanCuts } from './hatchetmanCuts';
 import { jagermechTorsoCuts } from './jagermechTorsoCuts';
 import { jagermechWaistTrim } from './jagermechWaistTrim';
 import { jennerArmCuts } from './jennerArmCuts';
@@ -73,9 +76,12 @@ export function finalizeLimbCuts(
     orionCuts,
     jagermechTorsoCuts,
     jagermechWaistTrim,
+    centurionCuts,
+    cicadaCuts,
     crusaderCuts,
     enforcerCuts,
     griffinCuts,
+    hatchetmanCuts,
     phoenixHawkCuts,
     valkyrieCuts,
     vindicatorCuts,

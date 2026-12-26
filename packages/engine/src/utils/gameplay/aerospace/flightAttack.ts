@@ -178,11 +178,12 @@ function strengthLeft(unit: IUnitGameState): number {
 /**
  * The battle as `shooterId` sees it to choose its fire, and whom it may choose.
  * An aircraft gets the one unit it can strike, the weakest it flew over; with
- * none it gets the other aircraft.
+ * none it gets the other aircraft. Of the enemies it gets those `inSight`.
  */
 export function fireChoice(
   state: IGameState,
   shooterId: string,
+  inSight: (id: string) => boolean = () => true,
 ): { readonly state: IGameState; readonly mayTarget: (id: string) => boolean } {
   const { units } = state;
   const shooter = units[shooterId];
@@ -192,6 +193,7 @@ export function fireChoice(
       unit.side !== shooter.side &&
       !unit.destroyed &&
       !unit.hasRetreated &&
+      inSight(unit.id) &&
       flightAttackBlockedReason(shooter, unit) === undefined,
   );
   const ids = new Set(enemies.map(({ id }) => id));

@@ -320,11 +320,16 @@ export class InMemoryMatchStore
   hasSupersededCommand = async (
     matchId: string,
     commandId: string,
+    actorId?: string,
   ): Promise<boolean> => {
     const rec = this.records.get(matchId);
     if (!rec) throw new MatchNotFoundError(matchId);
     return rec.supersededReceipts.some(
-      (receipt) => receipt.commandId === commandId,
+      (receipt) =>
+        receipt.commandId === commandId &&
+        (actorId === undefined ||
+          (receipt.actorId === actorId &&
+            receipt.intentFingerprint !== undefined)),
     );
   };
 
@@ -418,13 +423,16 @@ export class InMemoryMatchStore
   getEvents = async (
     matchId: string,
     fromSeq = 0,
+    throughSeq = Number.MAX_SAFE_INTEGER,
   ): Promise<readonly IGameEvent[]> => {
     const rec = this.records.get(matchId);
     if (!rec) throw new MatchNotFoundError(matchId);
-    if (fromSeq <= 0) {
+    if (fromSeq <= 0 && throughSeq === Number.MAX_SAFE_INTEGER) {
       return rec.events.slice();
     }
-    return rec.events.filter((e) => e.sequence >= fromSeq);
+    return rec.events.filter(
+      (e) => e.sequence >= fromSeq && e.sequence <= throughSeq,
+    );
   };
 
   getMatchMeta = async (matchId: string): Promise<IMatchMeta> => {

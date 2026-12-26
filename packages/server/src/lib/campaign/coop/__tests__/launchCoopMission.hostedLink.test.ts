@@ -42,6 +42,7 @@ import { createContract } from '@/types/campaign/Mission';
 import {
   EncounterStatus,
   TerrainPreset,
+  VictoryConditionType,
   type IEncounter,
 } from '@/types/encounter';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
@@ -512,7 +513,10 @@ describe('launchCoopMission through the real routes', () => {
   });
 
   /** The page's first launch of the mission, as far as its link gets. */
-  function startMission(fetchImpl: typeof fetch, scenarioId = 'scenario-a') {
+  function startMission(
+    fetchImpl: typeof fetch,
+    encounter = launchEncounterFor('scenario-a'),
+  ) {
     const request = missionRequest(fixture.entry);
     const playerUnits = request.unitBootstrap;
     const identity = {
@@ -521,7 +525,7 @@ describe('launchCoopMission through the real routes', () => {
       revision: 1,
     };
     return launchCoopMission(
-      launchEncounterFor(scenarioId),
+      encounter,
       request.coopCampaign.contributions.map((entry, i) => ({
         playerId: fixture.contributors[i]?.playerId ?? `player-${i}`,
         role: i === 0 ? ('host' as const) : ('guest' as const),
@@ -633,6 +637,54 @@ describe('launchCoopMission through the real routes', () => {
     });
   });
 
+  const missionGoal = {
+    type: VictoryConditionType.Mission,
+    mission: { kind: 'base', attacker: 'player' },
+  } as const;
+  const limit = { type: VictoryConditionType.TurnLimit, turnLimit: 15 };
+  const custom = {
+    type: VictoryConditionType.Custom,
+    description: 'Hold the gate.',
+  };
+  const empty = { ...custom, description: '' };
+
+  it.each<[string, IEncounter['victoryConditions']]>([
+    ['a custom objective', [custom]],
+    ['an empty custom objective', [empty]],
+    ['a mission', [missionGoal, limit]],
+    ['a mission with a custom objective', [missionGoal, custom, limit]],
+    ['a mission with an empty custom objective', [missionGoal, empty, limit]],
+  ])(
+    'restores %s after a failed link and reload',
+    async (_name, victoryConditions) => {
+      await withRoutes(1, async (fetchImpl) => {
+        const first = await startMission(fetchImpl, {
+          ...launchEncounterFor('scenario-a'),
+          victoryConditions,
+        });
+        expect(first).toMatchObject({ ok: false, retryable: true });
+        const [pending] = encounterRows();
+        const [started] = (await fixture.store.listMatches()).filter(
+          (row) => row.coopMission,
+        );
+
+        // The reloaded page has no objective. Recover it from the accepted match.
+        expect(await reloadedLaunch()).toMatchObject({
+          ok: true,
+          encounterId: pending.id,
+          gameSessionId: started.matchId,
+        });
+        expect(encounterRows()).toEqual([
+          expect.objectContaining({
+            id: pending.id,
+            gameSessionId: started.matchId,
+            victoryConditions,
+          }),
+        ]);
+      });
+    },
+  );
+
   it('refuses a match that ended before it was ever linked', async () => {
     await withRoutes(1, async (fetchImpl) => {
       await startMission(fetchImpl);
@@ -688,7 +740,7 @@ describe('launchCoopMission through the real routes', () => {
   it('opens a started contract battle only when that battle is picked', async () => {
     const battles = ['battle-a', 'battle-b'];
     await withRoutes(1, async (fetchImpl) => {
-      await startMission(fetchImpl, 'battle-a');
+      await startMission(fetchImpl, launchEncounterFor('battle-a'));
       const before = encounterRows();
 
       expect(await reloadedLaunch('battle-b', battles)).toEqual({

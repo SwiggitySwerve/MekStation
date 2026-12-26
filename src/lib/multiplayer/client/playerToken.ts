@@ -15,8 +15,9 @@ export function buildWsUrl(matchId: string): string | null {
   return `${proto}://${window.location.host}/api/multiplayer/socket?matchId=${encodeURIComponent(matchId)}`;
 }
 
+/** Signs in; an identity without a password needs none. */
 export async function mintToken(
-  password: string,
+  password?: string,
 ): Promise<MultiplayerTokenState> {
   const res = await requestOk(
     'You could not be signed in',

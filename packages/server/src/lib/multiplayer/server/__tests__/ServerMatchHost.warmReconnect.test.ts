@@ -111,37 +111,37 @@ const CASES: readonly IWarmReconnectCase[] = [
   {
     command: 'Concede',
     mode: 'issued-after-push',
-    appended: [GameEventType.GameEnded],
+    appended: [],
     recovery: false,
   },
   {
     command: 'AdvancePhase',
     mode: 'issued-after-push',
-    appended: [GameEventType.InitiativeRolled],
+    appended: [],
     recovery: false,
   },
   {
     command: 'Concede',
     mode: 'no-rewind',
-    appended: [GameEventType.GameEnded],
+    appended: [],
     recovery: false,
   },
   {
     command: 'AdvancePhase',
     mode: 'no-rewind',
-    appended: [GameEventType.PhaseChanged],
+    appended: [],
     recovery: false,
   },
   {
     command: 'Concede',
     mode: 'unjournaled',
-    appended: [GameEventType.GameEnded],
+    appended: [],
     recovery: false,
   },
   {
     command: 'AdvancePhase',
     mode: 'unjournaled',
-    appended: [GameEventType.PhaseChanged],
+    appended: [],
     recovery: false,
   },
   { command: 'Delivered', mode: 'unjournaled', appended: [], recovery: false },
@@ -432,14 +432,15 @@ describe('ServerMatchHost warm reconnect across a GM rewind', () => {
         fidelityVersion: 4,
         issuedOnSupersededBranch: stale,
         replayStarts: mode === 'issued-after-push' ? 3 : 2,
-        // The replay does not name the order: its resend gets the receipt.
-        resends: stale || command === 'None' ? 0 : 1,
+        // A reconnect checks the receipt, including when the order never arrived.
+        resends: 0,
         storeFailure: false,
         replayedReceipt: false,
         appended: testCase.appended,
         appendedCarriesStamp: testCase.appended.length > 0,
         pending: 0,
-        originalReceiptActive: command === 'None' ? null : !stale,
+        originalReceiptActive:
+          command === 'None' ? null : command === 'Delivered' && !stale,
         counts: {
           store: storeEvents,
           host: storeEvents,

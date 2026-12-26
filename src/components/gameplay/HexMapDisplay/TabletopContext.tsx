@@ -17,6 +17,11 @@ import type { ITabletopProjection } from './tabletopProjection';
 import type { MapInteractionState } from './useMapInteraction';
 
 import {
+  layoutThresholdMarks,
+  type IMovementBandSource,
+  type IThresholdMarks,
+} from '../turnSequence/thresholdMarks';
+import {
   type IHexPlace,
   type IHexStack,
   hexPlaces,
@@ -28,6 +33,17 @@ import {
   overscanViewBox,
   type ViewBox,
 } from './useMapInteraction.camera';
+
+// The ground layer and heading plates are siblings. The ground layer hands
+// over its bands, and both use the marks placed here for the same camera.
+export const PublishMovementBands = createContext<
+  ((source: IMovementBandSource | null) => void) | null
+>(null);
+export const PlacedMovementMarks = createContext<
+  (IThresholdMarks & { readonly source: IMovementBandSource }) | null
+>(null);
+/** The screen rectangles the placed marks cover. */
+export const MovementMarkBounds = createContext<readonly ILabelRect[]>([]);
 
 export const TabletopProjectionContext =
   createContext<ITabletopProjection | null>(null);
@@ -48,6 +64,7 @@ const TabletopCompactContext = createContext(false);
 export function useCompactTabletop(): boolean {
   return useContext(TabletopCompactContext);
 }
+const NO_BOUNDS: readonly ILabelRect[] = [];
 const EMPTY_SPACING: ReadonlyMap<string, number> = new Map();
 const TabletopSpacingContext = createContext(EMPTY_SPACING);
 export function useTabletopSpacing(): ReadonlyMap<string, number> {
@@ -65,7 +82,10 @@ export function useHexStacks(): readonly IHexStack[] {
 export function useHexPlaces(): ReadonlyMap<string, IHexPlace> {
   return useContext(HexStackContext).places;
 }
-/** Committed visible viewport in svg world units; null until measured. */
+/**
+ * Committed visible viewport in svg world units; null until measured. During
+ * an ease to a hex it stays the one the ease left from.
+ */
 export const TabletopVisibleRectContext = createContext<ViewBox | null>(null);
 
 export function useTabletopProjection(): ITabletopProjection | null {
@@ -123,7 +143,8 @@ export function BoardProjectionProvider({
   readonly moving?: ReadonlyMap<string, unknown>;
   readonly children: React.ReactNode;
 }): React.ReactElement {
-  const { tabletop, viewportSize, viewBox, zoom, pan } = interaction;
+  const { tabletop, viewportSize, viewBox, zoom, pan, easeFrom } = interaction;
+  const [bands, setBands] = React.useState<IMovementBandSource | null>(null);
   const stackKey = hexStackKey(tokens, moving);
   const stack = useMemo(() => {
     const stacks = hexStacks(stackKey);
@@ -151,12 +172,30 @@ export function BoardProjectionProvider({
           viewportSize.height / viewBox.height,
         ) * zoom
       : 1;
+  // Names and marks stay where they are on the board while the camera eases
+  // to a hex, and look for their places once it arrives.
+  const placedPan = easeFrom?.zoom === zoom ? easeFrom.pan : pan;
   const visible = useMemo(
     () =>
       tabletop
-        ? tabletopVisibleRect({ pan, viewBox, zoom, viewportSize })
+        ? tabletopVisibleRect({ pan: placedPan, viewBox, zoom, viewportSize })
         : null,
-    [tabletop, pan, viewBox, zoom, viewportSize],
+    [tabletop, placedPan, viewBox, zoom, viewportSize],
+  );
+  const marks = useMemo(
+    () =>
+      bands && tabletop
+        ? {
+            source: bands,
+            ...layoutThresholdMarks(bands, {
+              projection: tabletop,
+              scale,
+              occupied,
+              viewport: visible,
+            }),
+          }
+        : null,
+    [bands, tabletop, scale, occupied, visible],
   );
   return (
     <TabletopProjectionContext.Provider value={tabletop ?? null}>
@@ -166,7 +205,17 @@ export function BoardProjectionProvider({
             <TabletopSpacingContext.Provider value={spacing}>
               <TabletopCompactContext.Provider value={compactTabletop}>
                 <HexStackContext.Provider value={stack}>
-                  {children}
+                  <PublishMovementBands.Provider
+                    value={compactTabletop ? setBands : null}
+                  >
+                    <PlacedMovementMarks.Provider value={marks}>
+                      <MovementMarkBounds.Provider
+                        value={marks?.bounds ?? NO_BOUNDS}
+                      >
+                        {children}
+                      </MovementMarkBounds.Provider>
+                    </PlacedMovementMarks.Provider>
+                  </PublishMovementBands.Provider>
                 </HexStackContext.Provider>
               </TabletopCompactContext.Provider>
             </TabletopSpacingContext.Provider>

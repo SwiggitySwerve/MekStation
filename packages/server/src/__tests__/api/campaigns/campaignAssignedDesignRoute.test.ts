@@ -22,6 +22,7 @@ import {
   readCampaign,
   saveCampaign,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
+import { readCampaignUnitConstruction } from '@/services/campaignPersistence/CampaignUnitConstructionStore';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -196,50 +197,29 @@ describe('bound copies', () => {
     ).toEqual([]);
   });
 
-  it('explains why resubmitting an unbound legacy roster cannot repair a damaged campaign', async () => {
-    const original = envelope([canonical], 1);
-    seedRow(original);
-    getSQLiteService()
-      .getDatabase()
-      .prepare('UPDATE campaigns SET payload = ? WHERE id = ?')
-      .run('{', CAMPAIGN_ID);
-    const attempt = await callId('PUT', CAMPAIGN_ID, {
-      baseVersion: 1,
-      envelope: original,
-    });
-    expect(attempt).toMatchObject({
-      status: 422,
-      json: { error: expect.stringMatching(/atlas.*campaign backup/i) },
-    });
-    expect(readCampaign(CAMPAIGN_ID).kind).toBe('corrupt');
-  });
-
-  it('allows a version-checked repair of a damaged envelope without replacing assignment evidence', async () => {
+  it('never saves over a damaged campaign and keeps its assigned designs', async () => {
     const custom = customUnit();
     seed(custom);
-    const copy = await get(query(custom));
+    const kept = () =>
+      readCampaignUnitConstruction(
+        getSQLiteService().getDatabase(),
+        CAMPAIGN_ID,
+        custom.unitId,
+      );
+    const copy = kept();
+    expect(copy).not.toBeNull();
     expect(getUnitRepository().delete(custom.unitRef!).success).toBe(true);
     getSQLiteService()
       .getDatabase()
       .prepare('UPDATE campaigns SET payload = ? WHERE id = ?')
       .run('{', CAMPAIGN_ID);
-    for (const unknown of [
-      canonical,
-      { ...custom, unitId: 'other', sourceVersion: undefined },
-    ]) {
-      const attempt = await callId('PUT', CAMPAIGN_ID, {
-        baseVersion: 1,
-        envelope: envelope([custom, unknown], 1),
-      });
-      expect(attempt.status).toBe(422);
-    }
     const answer = await callId('PUT', CAMPAIGN_ID, {
       baseVersion: 1,
       envelope: envelope([custom], 1),
     });
-    expect(answer.status).toBe(200);
-    expect(await get(query(custom))).toEqual(copy);
-    expect((await get(query(canonical))).status).toBe(404);
+    expect(answer.status).toBe(409);
+    expect(readCampaign(CAMPAIGN_ID).kind).toBe('corrupt');
+    expect(kept()).toEqual(copy);
   });
 
   it.each([

@@ -17,6 +17,15 @@
 # with the loopback publish, the server listens on 0.0.0.0 inside the
 # container, so any other container on the same Docker network can reach it
 # directly: do not attach untrusted containers to its network.
+#
+# Playing and sharing need a password here. Your browser reaches the container
+# over its network, just as another container would, and only a connection from
+# inside is let in without one. Set it in Settings before the first game. An
+# identity that came without a password, with a database from another computer,
+# gets one from inside the container:
+#   docker exec mekstation wget -qO- --header 'Content-Type: application/json' \
+#     --post-data '{"newPassword":"at least 8 characters"}' \
+#     http://127.0.0.1:3600/api/vault/identity/password
 
 version: '3.8'
 

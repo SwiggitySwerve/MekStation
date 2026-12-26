@@ -1,6 +1,20 @@
+import type { FogDetail } from '@/types/gameplay/FogView';
+
 import { Select } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
-import { HIDDEN_INFORMATION_OPTIONS } from '@/utils/gameplay/hiddenInformation';
+import {
+  HIDDEN_INFORMATION_OPTIONS,
+  hiddenInformationOf,
+} from '@/utils/gameplay/hiddenInformation';
+
+const SIGHT: Record<FogDetail, string> = {
+  contact:
+    'Each side sees the positions of enemies it spots. Unit details stay hidden.',
+  identified:
+    'After a phase in sight, you learn an enemy’s design and approximate armor.',
+  exact:
+    'Each side sees the enemies it spots. Each phase in sight reveals more, up to the full record sheet.',
+};
 
 /** One line where the host of a co-op mission can hide the enemy. */
 export function MissionHiddenControl({
@@ -13,10 +27,19 @@ export function MissionHiddenControl({
   readonly disabled: boolean;
   readonly onChange: (hidden: string) => void;
 }): React.ReactElement {
+  const { fogDetail } = hiddenInformationOf(hidden);
   return (
     <Disclosure
-      title={`Hidden Information · ${hidden ? 'On' : 'Off'}`}
-      className="border-border-theme-subtle max-w-xl rounded border"
+      title={
+        <span>
+          Hidden Information
+          <span className="group-open:hidden">
+            {' '}
+            · {fogDetail ? 'On' : 'Off'}
+          </span>
+        </span>
+      }
+      className="border-border-theme-subtle group rounded border"
       data-testid="coop-mission-hidden"
     >
       <Select
@@ -28,12 +51,20 @@ export function MissionHiddenControl({
         onChange={(event) => onChange(event.target.value)}
         options={[...HIDDEN_INFORMATION_OPTIONS]}
         description={
-          <span className="text-sm">
-            When on, the enemy stays hidden until one of your units sees it. If
-            you deploy nothing, you see everything and can reveal units, correct
-            values and rewind the battle; otherwise nobody can. If the battle is
-            fought again, the enemy can be the same.
-          </span>
+          fogDetail && (
+            <span className="block space-y-1 text-sm">
+              <span className="block">
+                <strong>Sight</strong> · {SIGHT[fogDetail]}
+              </span>
+              <span className="block">
+                <strong>Game Master</strong> · Only the host in Command HQ can
+                reveal units, correct mistakes and rewind the battle.
+              </span>
+              <span className="block">
+                <strong>Rematch</strong> · You may face the same enemy again.
+              </span>
+            </span>
+          )
         }
       />
     </Disclosure>

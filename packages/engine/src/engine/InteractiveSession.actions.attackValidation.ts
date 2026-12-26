@@ -41,8 +41,10 @@ import {
 
 import type { IApplyAttackInput } from './InteractiveSession.actions.attackTypes';
 
+/** The attacker's side must see the target now, wherever an aircraft passed. */
 function attackVisibilityBlockedReason(
   input: IApplyAttackInput,
+  real: IGameSession,
   attackerUnit: IGameSession['currentState']['units'][string],
   targetUnit: IGameSession['currentState']['units'][string],
 ): string | undefined {
@@ -57,7 +59,7 @@ function attackVisibilityBlockedReason(
   const attackerPlayerId =
     input.session.sideOwners?.[attackerUnit.side] ?? attackerUnit.side;
   const visibilityState = buildSessionVisibilityState(
-    input.session,
+    real.currentState.flightSight ? real : input.session,
     input.grid,
   );
 
@@ -70,11 +72,14 @@ function attackVisibilityBlockedReason(
 
 export function initialAttackInvalidSession({
   input,
+  real = input.session,
   weaponAttacks,
   attackerUnit,
   targetUnit,
 }: {
   readonly input: IApplyAttackInput;
+  /** The battle with no aircraft shown where the two units pass. */
+  readonly real?: IGameSession;
   readonly weaponAttacks: readonly IWeaponAttack[];
   readonly attackerUnit?: IGameSession['currentState']['units'][string];
   readonly targetUnit?: IGameSession['currentState']['units'][string];
@@ -105,6 +110,7 @@ export function initialAttackInvalidSession({
 
   const visibilityBlockedReason = attackVisibilityBlockedReason(
     input,
+    real,
     attackerUnit,
     targetUnit!,
   );

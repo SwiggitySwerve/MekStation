@@ -24,6 +24,7 @@ import {
   type SectionId,
 } from '@/components/settings';
 import { PageLayout, TabPanel, Tabs } from '@/components/ui';
+import { SectionPicker } from '@/components/ui/SectionPicker';
 import { VaultIdentitySection } from '@/components/vault/VaultIdentitySection';
 import { useAppearanceStore } from '@/stores/useAppearanceStore';
 import { useCustomizerSettingsStore } from '@/stores/useCustomizerSettingsStore';
@@ -53,6 +54,7 @@ export default function SettingsPage(): React.ReactElement {
     return () => window.removeEventListener('hashchange', showHash);
   }, []);
 
+  const position = SECTIONS.findIndex(({ id }) => id === active);
   const showSection = (id: SectionId) => {
     window.history.pushState(null, '', `#${id}`);
     setActive(id);
@@ -84,16 +86,32 @@ export default function SettingsPage(): React.ReactElement {
       <PageLayout
         title="Settings"
         subtitle="Customize your MekStation experience"
+        backLink="/"
+        backLabel="Back to Dashboard"
         maxWidth="narrow"
       >
-        <Tabs
-          idBase="settings"
-          label="Settings Sections"
-          tabs={SECTIONS}
-          active={active}
-          onChange={showSection}
-          className="mb-6"
-        />
+        <SectionPicker
+          label={SECTIONS[position]?.label ?? 'Settings'}
+          position={position + 1}
+          total={SECTIONS.length}
+          className="relative mb-3 sm:mb-6"
+        >
+          {(sections) => (
+            <div {...sections.props} className={sections.className}>
+              <Tabs
+                idBase="settings"
+                label="Settings Sections"
+                tabs={SECTIONS}
+                active={active}
+                onChange={(id) => {
+                  showSection(id);
+                  if (sections.open) sections.close();
+                }}
+                className="flex-wrap max-sm:shrink-0 max-sm:[&>button]:basis-1/2"
+              />
+            </div>
+          )}
+        </SectionPicker>
 
         <TabPanel idBase="settings" active={active} className="pb-8">
           {SECTIONS.map(({ id }) => {

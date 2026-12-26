@@ -8,7 +8,7 @@ import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 
 import { useBattleViewport } from '@/components/common/BattleViewport';
-import { Button, LoadingState, Notice } from '@/components/ui';
+import { LoadingState, Notice } from '@/components/ui';
 import {
   clearCoopCampaignToken,
   readCoopCampaignToken,
@@ -22,6 +22,7 @@ import {
 } from '@/types/multiplayer/Player';
 
 import { joinCoopCampaign } from '../gameplay/campaigns/joinCoopCampaign';
+import { BackToGame } from './BackToGame';
 import { storeMultiplayerToken } from './multiplayerAuthTokenStore';
 
 /** A guest's token lives six hours; a new one is taken well before that. */
@@ -74,15 +75,6 @@ function isGamePage(
   return (
     pathname.startsWith('/gameplay/encounters/[id]') ||
     (pathname.startsWith('/gameplay/campaigns/[id]') && query.id === campaignId)
-  );
-}
-
-/** Leave this app screen: the door sends a guest on to their game. */
-function BackToGame(): React.ReactElement {
-  return (
-    <Button onClick={() => window.location.assign('/')}>
-      Back to the Game
-    </Button>
   );
 }
 

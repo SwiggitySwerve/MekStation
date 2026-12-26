@@ -6,6 +6,7 @@ import {
   hasHistoryBranchStore,
   isHistoryBranchStoreReady,
 } from '@/lib/events/storeCapabilityPorts';
+import { hidesInformation } from '@/lib/multiplayer/server/fogMatchAdmission';
 import {
   hasMatchStreamRebuildReader,
   type IMatchMeta,
@@ -289,11 +290,12 @@ export async function driveCoopOpponent(input: {
     // A drop or a pause in mid-command only interrupts; anything else stays.
     stuck = !stale || input.current();
     if (!stale) {
-      logger.error('[CoopOpponentDriver] command failed', cause);
+      if (!hidesInformation(initial.session.getSession().config))
+        logger.error('[CoopOpponentDriver] command failed', cause);
       input.halt();
     }
     const error = errorMessage(
-      initial.matchId,
+      initial,
       stale ? 'STALE_BRANCH' : 'STORE_FAILURE',
       stale ? 'opponent-command-stale' : 'opponent-command-unavailable',
     );

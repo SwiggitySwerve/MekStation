@@ -4,7 +4,12 @@
  */
 import type { IUnitTokenInfo } from '@/lib/battle-session/unitStateToToken';
 
-import { GameSide, type IGameSession, type IHexGrid } from '@/types/gameplay';
+import {
+  GameSide,
+  GameStatus,
+  type IGameSession,
+  type IHexGrid,
+} from '@/types/gameplay';
 
 import {
   buildSessionVisibilityState,
@@ -120,7 +125,11 @@ export function deriveTokenVisibility(
     unitInfo !== undefined &&
     (contacts
       ? contacts[unitId]?.seen === true
-      : canPlayerSeeUnit(
+      : // A finished battle hides nothing, also not from a side without a unit
+        // left to look.
+        (params.visibilityState.flightSight &&
+          params.visibilityState.status === GameStatus.Completed) ||
+        canPlayerSeeUnit(
           params.localFogPlayerId,
           unitId,
           params.visibilityState,

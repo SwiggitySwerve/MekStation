@@ -22,6 +22,10 @@ import {
 } from '@/lib/campaign/coop/campaignSyncTransport';
 import * as presetService from '@/lib/campaign/presetService';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
+import {
+  openIdentity,
+  protectIdentity,
+} from '@/stores/__tests__/identity.test-helpers';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -173,6 +177,8 @@ jest.mock('@/types/multiplayer/Player', () => ({
   ...jest.requireActual('@/types/multiplayer/Player'),
   decodeTokenFromWire: jest.fn(() => mockLiveToken),
 }));
+
+beforeEach(protectIdentity);
 
 describe('CampaignCoopEntryPanel onboarding affordances', () => {
   beforeEach(() => {
@@ -631,6 +637,15 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
   });
 
   it('keeps an empty create password error generic', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        hasIdentity: true,
+        hasPassword: true,
+        publicIdentity: { displayName: 'Host' },
+      }),
+    });
     render(<CampaignCoopEntryPanel />);
     fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
 
@@ -1222,6 +1237,42 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
       ).toEqual({ matchId: MATCH, choice, playerId: 'pid_host' });
     },
   );
+
+  it('hosts without a password and shows the name first', async () => {
+    openIdentity();
+    route();
+    render(<CampaignCoopEntryPanel />);
+    expect(screen.getByTestId('device-name')).toHaveTextContent('den-pc');
+    expect(screen.queryByTestId('create-coop-password-input')).toBeNull();
+    fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
+    await waitFor(() =>
+      expect(mockRouterPush).toHaveBeenCalledWith(
+        '/gameplay/campaigns/campaign-host',
+      ),
+    );
+    expect(JSON.parse(String(mintCalls()[0][1].body))).toEqual({});
+  });
+
+  it('asks for a password to join only for a local seat, which has its own', async () => {
+    openIdentity();
+    route();
+    render(<CampaignCoopEntryPanel />);
+    openJoin();
+    expect(screen.queryByTestId('join-coop-password-input')).toBeNull();
+    choose('seat1');
+    expect(screen.getByTestId('join-coop-password-input')).toBeVisible();
+    fireEvent.click(screen.getByTestId('join-coop-submit-btn'));
+    expect(await screen.findByTestId('join-coop-error')).toHaveTextContent(
+      'Enter the password for your selected credential to join co-op.',
+    );
+    expect(mintCalls()).toHaveLength(0);
+
+    fireEvent.change(chooser(), { target: { value: 'primary' } });
+    fireEvent.click(screen.getByTestId('join-coop-submit-btn'));
+    await waitFor(() => expect(mockEntrySockets).toHaveLength(1));
+    expect(mintCalls()).toHaveLength(1);
+    expect(mintCalls()[0][0]).toBe(TOKEN_URL);
+  });
 
   it('LS03 create-host mints once through the shared adapter, sends the same bearer to the match route and binds choice primary', async () => {
     route();

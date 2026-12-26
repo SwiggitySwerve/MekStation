@@ -48,6 +48,7 @@ import {
   toJournalBatch,
   type ICampaignJournalEnvelope,
 } from '../sync/JournalCampaignEventStore';
+import { canWriteCampaignMarket } from './campaignHealth';
 import { bodyWithSignedContract } from './signedContractBody';
 import { asRecord, readStoredSourceRecord } from './storedSourceRecord';
 
@@ -409,7 +410,7 @@ export async function appendDurableAcceptContract(
   >(
     (db) => {
       const source = readCampaignSourceMarket(db, request.campaignId);
-      if (source === null) {
+      if (source === null || !canWriteCampaignMarket(db, request.campaignId)) {
         return { kind: 'refused', result: notDurable('source-record-absent') };
       }
       const offer =

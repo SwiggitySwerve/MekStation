@@ -22,6 +22,7 @@ import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
 import { commitGmCombatRewind } from '@/lib/multiplayer/client/commitGmCombatRewind';
 import { previewGmCombatRewind } from '@/lib/multiplayer/client/previewGmCombatRewind';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
+import { protectIdentity } from '@/stores/__tests__/identity.test-helpers';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import {
   decodeTokenFromWire,
@@ -311,6 +312,7 @@ describe('multiplayer spectate page - the host GM rewind control', () => {
   beforeEach(() => {
     delete mockQuery.roomCode;
     mockQuery.matchId = 'match-1';
+    protectIdentity();
     mockFetch();
     window.sessionStorage.clear();
     mockedPreview.mockReset();

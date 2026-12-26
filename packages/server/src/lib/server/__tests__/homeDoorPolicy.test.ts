@@ -52,8 +52,44 @@ describe('home door addresses', () => {
       }),
     ).toEqual([
       { name: 'eno1', address: '192.168.1.20', netmask: '255.255.255.0' },
-      { name: 'cni0', address: '10.42.0.1', netmask: '255.255.255.0' },
     ]);
+  });
+
+  it.each([
+    ['cni0', false],
+    ['docker0', false],
+    ['br-3f2a9c1b7d44', false],
+    ['virbr0', false],
+    ['veth12ab', false],
+    ['podman1', false],
+    ['flannel.1', false],
+    ['bridge100', false],
+    ['VirtualBox Host-Only Network', false],
+    ['VMware Network Adapter VMnet8', false],
+    ['vEthernet (WSL (Hyper-V firewall))', false],
+    ['vEthernet (Default Switch)', false],
+    // A bridge or a Hyper-V switch can also be the home network itself.
+    ['br0', true],
+    ['bridge0', true],
+    ['vEthernet (Home)', true],
+    ['wlp195s0', true],
+    ['en0', true],
+    ['Wi-Fi', true],
+    ['Ethernet 2', true],
+    // The host may still choose a VPN; nothing picks it alone.
+    ['wg0', true],
+  ])('offers the network %s: %s', (name, offered) => {
+    const entry = {
+      address: '192.168.1.20',
+      netmask: '255.255.255.0',
+      family: 'IPv4' as const,
+      mac: '00:00:00:00:00:00',
+      internal: false,
+      cidr: null,
+    };
+    expect(listHomeAddresses({ [name]: [entry] })).toHaveLength(
+      offered ? 1 : 0,
+    );
   });
 
   it('admits a peer only from the bound subnet', () => {
@@ -163,6 +199,10 @@ describe('home door routes', () => {
     ['GET', '/offline.html'],
     ['GET', '/__playwright_e2e_ready__'],
     ['POST', '/api/multiplayer/auth/token'],
+    ['GET', '/api/vault/identity'],
+    ['POST', '/api/vault/identity'],
+    ['PATCH', '/api/vault/identity'],
+    ['POST', '/api/vault/identity/password'],
     ['POST', '/api/multiplayer/auth/local-seats'],
     ['GET', '/api/multiplayer/socket'],
     ['GET', '/api/door/identity'],

@@ -7,8 +7,14 @@ import type { CreateCoopMissionMatchBody } from '@/lib/api/securitySchemas';
 import type {
   IMatchConfig,
   IMatchCoopCampaignRegistration,
+  IMatchUnitBootstrapEntry,
 } from '@/lib/multiplayer/server/IMatchStore';
 
+import {
+  loadAircraftForces,
+  loadRatedForces,
+  loadVehicleForces,
+} from '@/constants/scenario/rats/factionForces';
 import {
   campaignLaunchHeadPorts,
   resolveCampaignLaunchHead,
@@ -27,6 +33,7 @@ import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/cam
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { derivePlayerId } from '@/lib/multiplayer/server/playerIdFromPublicKey';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { writeCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { saveCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { bindCampaignSessionParticipant } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
@@ -44,9 +51,18 @@ import { canonicalTokenPayload } from '../auth';
 
 export const FIXTURE_AT = '2026-09-27T00:00:00.000Z';
 
+export async function loadOpponentTables(): Promise<void> {
+  await Promise.all([
+    loadStarMap(),
+    loadRatedForces(),
+    loadVehicleForces(),
+    loadAircraftForces(),
+  ]);
+}
+
 /**
  * The enemy of the default fixture's mission against the units that deploy.
- * Needs `loadVehicleForces`.
+ * Needs `loadOpponentTables`.
  */
 export function expectedOpponents(
   campaignId: string,
@@ -81,6 +97,15 @@ export function expectedOpponents(
       startAboard: opponentId(unit.ridesIn),
     }),
   }));
+}
+
+// The server assigns passengers. An opponent assertion in a request
+// contains only the unit identity, even when the stored unit rides aboard.
+export function opponentAssertion({
+  unitId,
+  unitRef,
+}: Pick<IMatchUnitBootstrapEntry, 'unitId' | 'unitRef'>) {
+  return { unitId, unitRef, side: 'opponent' as const };
 }
 
 export function archiveRouteFixture(root: string): void {

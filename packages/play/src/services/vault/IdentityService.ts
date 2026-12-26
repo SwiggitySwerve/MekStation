@@ -13,6 +13,7 @@ import type {
   IPublicIdentity,
   IKeyPair,
   IEncryptedData,
+  IOpenKey,
   IStoredIdentity,
 } from '@/types/vault';
 
@@ -363,16 +364,43 @@ export async function decryptWithPassword(
 
 // Identity Management
 
+/** A private key as it is stored: locked with the password, if there is one. */
+export async function storePrivateKey(
+  privateKey: Uint8Array<ArrayBuffer>,
+  password?: string,
+): Promise<IStoredIdentity['encryptedPrivateKey']> {
+  return password === undefined
+    ? { algorithm: 'none', privateKey: toBase64(privateKey) }
+    : encryptWithPassword(privateKey, password);
+}
+
+/** Whether this stored key can be used without a password. */
+export function isOpenKey(
+  stored: IStoredIdentity['encryptedPrivateKey'],
+): stored is IOpenKey {
+  return stored.algorithm === 'none';
+}
+
+/** The stored private key. Throws when it is locked and the password is wrong or missing. */
+export async function openPrivateKey(
+  stored: IStoredIdentity['encryptedPrivateKey'],
+  password?: string,
+): Promise<Uint8Array> {
+  if (isOpenKey(stored)) return fromBase64(stored.privateKey);
+  if (password === undefined) throw new Error('This identity has a password');
+  return decryptWithPassword(stored, password);
+}
+
 /**
- * Create a new vault identity
+ * Create a new vault identity, locked with a password when one is given
  */
 export async function createIdentity(
   displayName: string,
-  password: string,
+  password?: string,
 ): Promise<IStoredIdentity> {
   const keyPair = await generateKeyPair();
   const friendCode = encodeFriendCode(keyPair.publicKey);
-  const encryptedPrivateKey = await encryptWithPassword(
+  const encryptedPrivateKey = await storePrivateKey(
     keyPair.privateKey,
     password,
   );
@@ -391,13 +419,13 @@ export async function createIdentity(
 }
 
 /**
- * Load an identity and decrypt its private key
+ * Load an identity with its private key. One without a password takes any.
  */
 export async function unlockIdentity(
   stored: IStoredIdentity,
-  password: string,
+  password?: string,
 ): Promise<IVaultIdentity> {
-  const privateKeyBytes = await decryptWithPassword(
+  const privateKeyBytes = await openPrivateKey(
     stored.encryptedPrivateKey,
     password,
   );

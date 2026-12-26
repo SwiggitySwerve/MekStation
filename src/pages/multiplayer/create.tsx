@@ -255,7 +255,7 @@ export default function ChooseUnitsPage(): React.ReactElement {
         )}
         {nobodyPlays && (
           <Notice tone="info">
-            The computer plays every seat. Give at least one to a person.
+            AI plays every seat. Give at least one to a person.
           </Notice>
         )}
         <Notice>{error}</Notice>

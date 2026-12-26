@@ -235,6 +235,8 @@ export function useMapCameraActions({
       const step = (now: number): void => {
         const t = clamp((now - start) / CENTER_EASE_MS, 0, 1);
         const eased = 1 - (1 - t) * (1 - t);
+        // The last frame commits at rest, so the names settle with it.
+        if (t === 1) easeRafRef.current = null;
         setCamera({
           pan: {
             x: startPan.x + (targetPan.x - startPan.x) * eased,
@@ -242,11 +244,7 @@ export function useMapCameraActions({
           },
           zoom: zoomRef.current,
         });
-        if (t < 1) {
-          easeRafRef.current = requestAnimationFrame(step);
-        } else {
-          easeRafRef.current = null;
-        }
+        if (t < 1) easeRafRef.current = requestAnimationFrame(step);
       };
       easeRafRef.current = requestAnimationFrame(step);
     },

@@ -179,6 +179,7 @@ describe('/api/vault/identity/unlock', () => {
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         headers: LOOPBACK,
+        socket: { remoteAddress: '127.0.0.1' } as never,
         method: 'POST',
         body: {
           password: 'somePassword',

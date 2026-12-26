@@ -92,6 +92,83 @@ describe('splitParts', () => {
   });
 });
 
+describe('attachment faces', () => {
+  it.each([-1, 0.5, 60])(
+    'rejects invalid face %i before either conversion',
+    async (bad) => {
+      const { bytes } = body();
+      for (const target of [100, 48]) {
+        await expect(
+          prepareSculpture(
+            readStl(bytes),
+            {
+              forward: '+y',
+              waist: 50,
+              height: 100,
+              paint: [],
+              keepFaces: new Set([bad]),
+            },
+            target,
+          ),
+        ).rejects.toThrow('Invalid attachment face');
+      }
+    },
+  );
+
+  it.each([{ baseTriangles: 12 }, { baseTop: 0 }, { plinthTop: 1 }])(
+    'rejects attachment indices with a base treatment %j',
+    async (base) => {
+      const { bytes } = body();
+      await expect(
+        prepareSculpture(
+          readStl(bytes),
+          {
+            forward: '+y',
+            waist: 50,
+            height: 100,
+            paint: [],
+            keepFaces: new Set([0]),
+            ...base,
+          },
+          48,
+        ),
+      ).rejects.toThrow('base treatment');
+    },
+  );
+  it('keeps complete named parts at their original triangle offsets', () => {
+    const { list } = body();
+    const kept = sculptedBody(list, lower, ['hd-glass-1', 'rl-foot']);
+    expect([...kept.keepFaces]).toEqual([
+      ...Array.from({ length: 12 }, (_, i) => i + 12),
+      ...Array.from({ length: 12 }, (_, i) => i + 48),
+    ]);
+    expect(sculptedBody(list, lower).keepFaces.size).toBe(0);
+  });
+
+  it('rejects unknown attachment names instead of silently dropping them', () => {
+    const { list } = body();
+    expect(() => sculptedBody(list, lower, ['hd-typo'])).toThrow('hd-typo');
+  });
+
+  it('refuses a budget that would leave no room for the rest of the body', async () => {
+    const { bytes, list } = body();
+    const { keepFaces } = sculptedBody(list, lower, ['rl-foot']);
+    await expect(
+      prepareSculpture(
+        readStl(bytes),
+        {
+          forward: '+y',
+          waist: 50,
+          height: 100,
+          paint: [],
+          keepFaces,
+        },
+        12,
+      ),
+    ).rejects.toThrow('attachment');
+  });
+});
+
 describe('partFinishes', () => {
   it('paints every corner by the name of its part', () => {
     const { bytes, sculpted } = body();
@@ -170,8 +247,11 @@ it('paints a model by part name only when it is a pinned body file', () => {
     return modelTreatment(row, 30, model);
   };
   expect(treatment('0'.repeat(64)).vertexFinishes).toBeUndefined();
-  for (const { sha256 } of Object.values(SCULPTED))
+  expect(treatment('0'.repeat(64)).keepFaces).toBeUndefined();
+  for (const { sha256, keepFaces } of Object.values(SCULPTED)) {
     expect(treatment(sha256).vertexFinishes).toBeDefined();
+    expect(treatment(sha256).keepFaces).toBe(keepFaces);
+  }
 });
 
 describe('bodyFile', () => {

@@ -1,4 +1,5 @@
 /**
+ * @spec docs/miniature-weapon-mounts.md
  * The STL files of sculpted bodies are in the models repository, not here.
  * A test of a real body reads its file from the folder named in
  * MEKSTATION_MINIATURE_BODIES. It is skipped when that is not set, unless
@@ -18,6 +19,7 @@ import { splitParts, type ISculptedBody } from '../bodies/sculpted';
 import { SCULPTED } from '../bodies/sculptedBodies';
 import { findSourceFiles } from '../sourceFiles';
 import { readStl } from '../stl';
+import { sharedPlanes } from './bodySurface.test-support';
 
 /** Where the pinned STL of `body` is, or undefined when a test may skip it. */
 export function bodyFile(
@@ -62,9 +64,14 @@ export function describeBody(
   );
 }
 
-/** What holds for every sculpted body. `list` is MekStation's parts.json. */
-export function describeSoundBody(name: string, list: unknown): void {
-  describeBody(name, ({ file, parts }) => {
+/** Check the actual sculpt and the app's parts.json. The undersides of the
+ * feet are hidden against the ground. A sculpt can opt into checking them too. */
+export function describeSoundBody(
+  name: string,
+  list: unknown,
+  { ignoreGround = true }: { readonly ignoreGround?: boolean } = {},
+): void {
+  describeBody(name, ({ body, file, parts }) => {
     const mesh = parts.flatMap((p) => p.mesh);
 
     it('has the same list of parts as the models repository', () => {
@@ -82,6 +89,10 @@ export function describeSoundBody(name: string, list: unknown): void {
     it('stands on the ground, 100 high', () => {
       expect(bounds(mesh).lo[2]).toBeCloseTo(0, 4);
       expect(bounds(mesh).hi[2]).toBeCloseTo(100, 4);
+    });
+
+    it('keeps different paints off the same visible plane', () => {
+      expect(sharedPlanes({ body, parts }, { ignoreGround })).toEqual([]);
     });
 
     it('comes back from the body builder with the same bytes', () => {

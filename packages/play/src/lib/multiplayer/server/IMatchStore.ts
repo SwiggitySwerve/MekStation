@@ -47,6 +47,7 @@ import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 import type { IMatchSeat, TeamLayout } from '@/types/multiplayer/Lobby';
 import type { MatchStatus } from '@/types/multiplayer/MatchStatus';
+import type { IPlayerRef } from '@/types/multiplayer/Player';
 import type { IAwayState } from '@/types/multiplayer/Protocol';
 import type { IUnitPick } from '@/types/multiplayer/UnitPick';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
@@ -225,6 +226,8 @@ export interface IMatchMeta {
   readonly roomCode?: string;
   readonly layout?: TeamLayout;
   readonly seats?: readonly IMatchSeat[];
+  /** The host's chosen name while no seat in the lobby holds it. */
+  readonly lobbyHost?: IPlayerRef;
   readonly unitBootstrap?: readonly IMatchUnitBootstrapEntry[];
   /**
    * With hidden information: what the players chose so far, until the launch
@@ -258,6 +261,18 @@ export interface IMatchMeta {
    * Absent on rows from before it existed, and while there is nothing.
    */
   readonly away?: IAwayState;
+  /** Private acknowledgements in the existing metadata JSON. Votes have no
+   * battle event, and their ids must survive withdrawal and server restart. */
+  readonly voteReceipts?: readonly {
+    readonly playerId: string;
+    readonly intentId: string;
+    readonly kind: 'Concede' | 'DeclineConcede';
+    readonly side: string;
+    readonly proposalOnly: boolean;
+    readonly proposalNumber?: number;
+  }[];
+  /** Private per-side number retained when the last vote is withdrawn. */
+  readonly concessionNumbers?: Readonly<Record<string, number>>;
   /**
    * Compare-and-swap token for metadata writes. Every `updateMatchMeta`,
    * `updateMatchMetaIf` and `closeMatch` bumps it; an event append does not.
@@ -290,12 +305,15 @@ export type IMatchMetaPatch = Partial<
     | 'status'
     | 'config'
     | 'seats'
+    | 'lobbyHost'
     | 'layout'
     | 'unitBootstrap'
     | 'sealedPicks'
     | 'coopSessionEndedAt'
     | 'firstHost'
     | 'away'
+    | 'voteReceipts'
+    | 'concessionNumbers'
   >
 > & {
   readonly roomCode?: string | null;
@@ -664,10 +682,15 @@ export interface IMatchStore
 
   /**
    * Return all live (unsuperseded) events with sequence >= `fromSeq`
-   * (default 0) in ascending sequence order. An unknown match throws
+   * (default 0) through `throughSeq` inclusive (default all), in ascending
+   * sequence order. An unknown match throws
    * `MatchNotFoundError`.
    */
-  getEvents(matchId: string, fromSeq?: number): Promise<readonly IGameEvent[]>;
+  getEvents(
+    matchId: string,
+    fromSeq?: number,
+    throughSeq?: number,
+  ): Promise<readonly IGameEvent[]>;
 
   /**
    * Return the meta blob for a match. Throws `MatchNotFoundError` if
@@ -791,7 +814,11 @@ export interface IMatchStore
    * Optional, like `supersedeFrom`: a store that cannot supersede has no
    * archived receipts.
    */
-  hasSupersededCommand?(matchId: string, commandId: string): Promise<boolean>;
+  hasSupersededCommand?(
+    matchId: string,
+    commandId: string,
+    actorId?: string,
+  ): Promise<boolean>;
   /** Only for a fresh order after the local receipt lookup. A shared
    * journal gives command ids global scope across matches and streams. */
   journalCommandIdTaken?(matchId: string, commandId: string): boolean;

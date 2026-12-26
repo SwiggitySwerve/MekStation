@@ -161,6 +161,13 @@ export function createWarmReconnectWire(
       request.streamGeneration,
     );
     expect(client.isReady()).toBe(true);
+    for (const frame of socket.writes)
+      if (frame.kind === 'OrderInquiry')
+        await host.handleOrderInquiry(
+          socket.connectionKey,
+          options.playerId,
+          frame.intentId,
+        );
     const ack = socket.writes
       .filter((frame) => frame.kind === 'DeliveryAck')
       .at(-1);

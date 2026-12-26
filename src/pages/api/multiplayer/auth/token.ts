@@ -4,7 +4,10 @@
  * `POST /api/multiplayer/auth/token` — mint a signed `IPlayerToken` for
  * the active vault identity. The client never holds the private key
  * directly; the server unlocks the identity (using the supplied
- * password) and signs the token in-process. The wire-encoded token is
+ * password, if the identity has one) and signs the token in-process. An
+ * identity without a password signs in whoever connects from this computer
+ * and nobody else (`passwordNeeded.ts`).
+ * The wire-encoded token is
  * returned and the caller can stamp it onto the WebSocket query string
  * via the multiplayer client.
  *
@@ -14,7 +17,7 @@
  * tokens against an OAuth provider; for the capstone scope, password +
  * server-side signing is sufficient.
  *
- * Body: `{password, displayName?, ttlMs?}`.
+ * Body: `{password?, displayName?, ttlMs?}`.
  * Response: `{token: <base64-json>, playerId, displayName, publicKey}`
  *           or `{error}`.
  */
@@ -25,9 +28,11 @@ import type { IVaultIdentity } from '@/types/vault';
 
 import { consumeE2ETokenTtlOverride } from '@/api-routes/e2eTokenTtlRoute';
 import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
+import { rejectMissingPassword } from '@/lib/api/passwordNeeded';
 import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
 import {
   API_KDF_RATE_LIMIT,
+  API_OPEN_SIGN_IN_RATE_LIMIT,
   applySecurityHeaders,
   clientRateLimitKey,
   parseBody,
@@ -37,8 +42,9 @@ import {
 import { TokenIssueBodySchema } from '@/lib/api/securitySchemas';
 import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
 import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
+import { playName } from '@/services/vault/identityLimits';
 import { getIdentityRepository } from '@/services/vault/IdentityRepository';
-import { unlockIdentity } from '@/services/vault/IdentityService';
+import { isOpenKey, unlockIdentity } from '@/services/vault/IdentityService';
 import { encodeTokenForWire } from '@/types/multiplayer/Player';
 
 // =============================================================================
@@ -85,10 +91,16 @@ export default async function handler(
   if (!body) return;
   const { password, displayName, ttlMs } = body;
 
-  const limit = rateLimit(
-    clientRateLimitKey(req, 'multiplayer-auth-token'),
-    API_KDF_RATE_LIMIT,
-  );
+  const limit =
+    password === undefined
+      ? rateLimit(
+          clientRateLimitKey(req, 'multiplayer-auth-token-open'),
+          API_OPEN_SIGN_IN_RATE_LIMIT,
+        )
+      : rateLimit(
+          clientRateLimitKey(req, 'multiplayer-auth-token'),
+          API_KDF_RATE_LIMIT,
+        );
   if (!limit.ok) {
     rejectRateLimited(res, limit);
     return;
@@ -106,8 +118,13 @@ export default async function handler(
   // function scope and is GC'd after the token is signed.
   const repository = getIdentityRepository();
   const stored = await repository.getActive();
+  if (rejectMissingPassword(req, res, stored)) return;
   if (!stored) {
     res.status(404).json({ error: 'No vault identity configured' });
+    return;
+  }
+  if (password === undefined && !isOpenKey(stored.encryptedPrivateKey)) {
+    res.status(400).json({ error: 'Password is required' });
     return;
   }
 
@@ -123,7 +140,7 @@ export default async function handler(
     const token = await issuePlayerToken(identity, { ttlMs: ttl });
     const { playerId, expiresAt } = token;
 
-    const finalDisplayName = displayName ?? identity.displayName;
+    const finalDisplayName = displayName ?? playName(identity.displayName);
     // Other players see this name on the seat and in the co-op player list.
     const players = getDefaultPlayerStore();
     await players.getOrCreatePlayer({

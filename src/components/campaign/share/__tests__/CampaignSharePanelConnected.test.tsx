@@ -26,6 +26,7 @@ import type { CampaignAuthority } from '@/types/campaign/SerializedCampaign';
 
 import { CoopSessionControls } from '@/components/campaign/coop';
 import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import { protectIdentity } from '@/stores/__tests__/identity.test-helpers';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 
 import { CampaignSharePanelConnected } from '../CampaignSharePanelConnected';
@@ -209,6 +210,7 @@ describe('CampaignSharePanelConnected grants request', () => {
   ])(
     'keeps an open dialog when the save turns out to be %s',
     async (_, arrive) => {
+      protectIdentity();
       render(
         <CampaignSharePanelConnected campaignId={CAMPAIGN_ID}>
           <CoopSessionControls />

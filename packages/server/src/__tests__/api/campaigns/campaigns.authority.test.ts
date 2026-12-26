@@ -183,6 +183,7 @@ describe('Campaign D2 authority API', () => {
     expect(get.res._getStatusCode()).toBe(422);
     expect(get.res._getJSONData()).toEqual({
       error: 'stored campaign authority is invalid',
+      code: 'CAMPAIGN_DAMAGED',
       kind: 'failed',
       reason: UNKNOWN_AUTHORITY_ROLE_REASON,
     });
@@ -191,11 +192,11 @@ describe('Campaign D2 authority API', () => {
       envelope: envelopeFor('camp-typo'),
       baseVersion: stored.version,
     });
-    expect(put.res._getStatusCode()).toBe(422);
+    expect(put.res._getStatusCode()).toBe(409);
     expect(put.res._getJSONData()).toEqual(
       expect.objectContaining({
-        kind: 'failed',
-        reason: UNKNOWN_AUTHORITY_ROLE_REASON,
+        kind: 'blocked',
+        reason: 'record-damaged',
       }),
     );
     const after = JSON.parse(readStoredPayload('camp-typo')) as {

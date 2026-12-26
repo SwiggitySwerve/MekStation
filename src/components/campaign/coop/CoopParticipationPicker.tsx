@@ -18,6 +18,8 @@ import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { Notice } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
+import { hidesInformation } from '@/utils/gameplay/hiddenInformation';
 
 // =============================================================================
 // Props
@@ -26,6 +28,9 @@ import { Notice } from '@/components/ui';
 export interface CoopParticipationPickerProps {
   /** Display name of the player making the choice. */
   readonly playerName: string;
+  /** The host's setting, empty for open play. Guests have no setting. */
+  readonly hostHiddenInformation?: string;
+  readonly customObjective?: boolean;
   /** The player's current participation choice. */
   readonly value: CoopParticipationChoice;
   /** Called when the player changes their choice. */
@@ -51,22 +56,11 @@ export interface CoopParticipationPickerProps {
 interface IOption {
   readonly choice: CoopParticipationChoice;
   readonly label: string;
-  readonly description: string;
 }
 
 const OPTIONS: readonly IOption[] = [
-  {
-    choice: 'deploy',
-    label: 'Deploy onto the map',
-    description:
-      'Your force enters the encounter and you command it on the tactical map.',
-  },
-  {
-    choice: 'command-hq',
-    label: 'Remain in Command HQ',
-    description:
-      'You skip the map this mission and keep full access to campaign management while the battle runs.',
-  },
+  { choice: 'deploy', label: 'Deploy on the Map' },
+  { choice: 'command-hq', label: 'Remain in Command HQ' },
 ];
 
 // =============================================================================
@@ -78,6 +72,8 @@ const OPTIONS: readonly IOption[] = [
  */
 export function CoopParticipationPicker({
   playerName,
+  hostHiddenInformation,
+  customObjective = false,
   value,
   onChange,
   otherPlayerChoice,
@@ -86,6 +82,23 @@ export function CoopParticipationPicker({
   children,
 }: CoopParticipationPickerProps): React.ReactElement {
   const noForceId = useId();
+  const hidden = hidesInformation({ hiddenInformation: hostHiddenInformation });
+  const descriptions: Record<CoopParticipationChoice, string> =
+    hostHiddenInformation === undefined
+      ? {
+          deploy: 'Command your force on the battlefield.',
+          'command-hq': 'Manage the campaign from HQ.',
+        }
+      : {
+          deploy: hidden
+            ? 'Command your force. The app referees.'
+            : customObjective
+              ? 'Command your force and decide the result.'
+              : 'Command your force on the battlefield.',
+          'command-hq': customObjective
+            ? 'As game master, you see both sides and decide the result.'
+            : 'As game master, you see both sides.',
+        };
   // A launch is blocked when BOTH players chose `command-hq` — there is
   // no one to fight the mission.
   const wouldBlockLaunch =
@@ -94,10 +107,17 @@ export function CoopParticipationPicker({
   return (
     <CampaignPanel
       title={`${playerName} — Mission Participation`}
+      note={
+        hostHiddenInformation !== undefined &&
+        (customObjective
+          ? hidden &&
+            'For a custom objective, stay in Command HQ or turn off hidden information to deploy.'
+          : 'The rules decide the result.')
+      }
       level={3}
       data-testid="coop-participation-picker"
     >
-      <div className="space-y-2">
+      <div className="grid gap-2 xl:grid-cols-2">
         {OPTIONS.map((option) => {
           const selected = option.choice === value;
           const disabled = option.choice === 'deploy' && !canDeploy;
@@ -112,22 +132,19 @@ export function CoopParticipationPicker({
               onClick={() => onChange(option.choice)}
               className={
                 selected
-                  ? 'w-full rounded-lg border border-sky-500/60 bg-sky-600/20 p-3 text-left'
-                  : 'border-border-theme bg-surface-base/60 hover:border-border-theme w-full rounded-lg border p-3 text-left disabled:cursor-not-allowed disabled:opacity-60'
+                  ? 'flex w-full flex-col rounded-lg border border-sky-500/60 bg-sky-600/20 p-3 text-left'
+                  : 'border-border-theme bg-surface-base/60 hover:border-border-theme flex w-full flex-col rounded-lg border p-3 text-left disabled:cursor-not-allowed disabled:opacity-60'
               }
             >
-              <div
-                className={
-                  selected
-                    ? 'text-sm font-semibold text-sky-200'
-                    : 'text-text-theme-secondary text-sm font-semibold'
-                }
+              <span
+                className={`flex w-full items-center justify-between gap-2 text-sm font-semibold ${selected ? 'text-sky-200' : disabled ? 'text-text-theme-secondary' : 'text-text-theme-primary'}`}
               >
                 {option.label}
-              </div>
-              <div className="text-text-theme-secondary mt-1 text-xs">
-                {option.description}
-              </div>
+                <AppIcon name={selected ? 'check' : 'circle'} />
+              </span>
+              <span className="text-text-theme-secondary mt-1 block text-sm">
+                {descriptions[option.choice]}
+              </span>
             </button>
           );
         })}
@@ -139,7 +156,7 @@ export function CoopParticipationPicker({
         </div>
       )}
 
-      {children && <div className="mt-3">{children}</div>}
+      {children && <div className="mt-3 empty:hidden">{children}</div>}
 
       {wouldBlockLaunch && (
         <Notice

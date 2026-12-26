@@ -75,14 +75,25 @@ export function ammoConstructionFromState(
   }));
 }
 
+/** Even the number of skipped mounts can identify a concealed design. */
+export function warnAboutEquipment(secret: boolean, message: string): void {
+  if (!secret) logger.warn(message);
+}
+
 export function extractWeapons(
   equipment: readonly AdaptableEquipmentItem[],
   unitId: string,
   unitData: Record<string, unknown>,
-  technologyOf: (
-    data: IWeaponData,
-    location: string | undefined,
-  ) => IWeaponData = (data) => data,
+  {
+    technologyOf = (data) => data,
+    secret = false,
+  }: {
+    readonly technologyOf?: (
+      data: IWeaponData,
+      location: string | undefined,
+    ) => IWeaponData;
+    readonly secret?: boolean;
+  } = {},
 ): readonly IWeapon[] {
   const weapons: IWeapon[] = [];
   const idCounts = new Map<string, number>();
@@ -90,7 +101,8 @@ export function extractWeapons(
   for (const item of equipment) {
     const sourceWeaponId = equipmentWeaponId(item);
     if (!sourceWeaponId) {
-      logger.warn(
+      warnAboutEquipment(
+        secret,
         `[CompendiumAdapter] Equipment mount on unit "${unitId}" has no ` +
           'weapon id/equipmentId/name field - skipping.',
       );
@@ -110,7 +122,8 @@ export function extractWeapons(
     const launcherId = torpedoLauncherId(sourceWeaponId);
     const catalogData = getWeaponData(launcherId);
     if (!catalogData) {
-      logger.warn(
+      warnAboutEquipment(
+        secret,
         `[CompendiumAdapter] Weapon id "${sourceWeaponId}" on unit "${unitId}" ` +
           `(canonical: "${canonicalId}") has no official weapon catalog entry - ` +
           `skipping. Add it to the official catalog or WEAPON_ID_ALIASES.`,

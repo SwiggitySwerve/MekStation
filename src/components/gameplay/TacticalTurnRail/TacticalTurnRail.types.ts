@@ -52,6 +52,8 @@ export interface IRailUnit {
 }
 
 export interface PhaseAdvanceControlProps {
+  /** The other player has the turn. Keep the action unavailable and announce who acts. */
+  readonly waiting?: boolean;
   readonly label: string;
   readonly disabled: boolean;
   readonly disabledReason?: string;
@@ -112,6 +114,8 @@ export interface TacticalTurnRailProps {
    * correct store action.
    */
   readonly onUnitSelect: (unitId: string) => void;
+  /** Only finished rosters may open a known loss for read-only inspection. */
+  readonly onInspectDestroyed?: (unitId: string) => void;
   /** Optional drawer toggle for narrow viewports (mobile `record-sheet-drawer`). */
   readonly drawer?: {
     readonly isDrawerOpen: boolean;

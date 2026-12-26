@@ -54,7 +54,10 @@ function mountLocation(location: string): ProtoLocation | undefined {
  * weapons make no heat (ProtoMek.java, getHeatCapacity). A quad has no arms,
  * and only a ProtoMech with a main gun has that location.
  */
-export function adaptProtoMechConstruction(fullUnit: IFullUnit): {
+export function adaptProtoMechConstruction(
+  fullUnit: IFullUnit,
+  secret = false,
+): {
   readonly unitType: UnitType;
   readonly protoMechInit: ProtoMechInit;
   readonly armor: Record<string, number>;
@@ -80,6 +83,7 @@ export function adaptProtoMechConstruction(fullUnit: IFullUnit): {
     mounts.filter(({ id = '', name = '' }) => !isSystemMount(id, name)),
     definition.id,
     {},
+    { secret },
   ).map((weapon) => ({
     ...weapon,
     heat: 0,

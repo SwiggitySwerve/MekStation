@@ -1,0 +1,154 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { recordedRoster } from '../scripts/e2e/play-box-sheets';
+import { checkResult, waitForActivationChange } from './play-box-checks';
+import { verifyRosterViews } from './play-box-combat';
+
+const draw = {
+  type: 'game_ended',
+  turn: 5,
+  payload: { winner: 'draw', reason: 'turn_limit', turns: 5 },
+};
+const screens = (status: string) => [status, status, status];
+test('three agreeing labels still have to match the actual result', () => {
+  checkResult(draw, screens('Round 5 Draw'), true);
+  for (const label of [
+    'Round 4 Draw',
+    'Round 5 Shooting',
+    'Round 5 Alpha wins',
+  ])
+    assert.throws(() => checkResult(draw, screens(label), true));
+  const win = {
+    type: 'game_ended',
+    turn: 4,
+    payload: { winner: 'player', reason: 'destruction', turns: 4 },
+  };
+  checkResult(win, screens('Round 4 Alpha wins'), false);
+  assert.throws(() => checkResult(win, screens('Round 4 Alpha wins'), true));
+  assert.throws(() =>
+    checkResult(
+      { ...draw, payload: { ...draw.payload, reason: 'destruction' } },
+      screens('Round 5 Draw'),
+      true,
+    ),
+  );
+});
+test('a delayed mirror cannot release a second order on the same activation', async () => {
+  const readings = [4, 4, 3];
+  await waitForActivationChange(4, async () => readings.shift()!);
+  assert.equal(readings.length, 0);
+  await waitForActivationChange(1, async () => 0);
+});
+
+function recordedHits() {
+  const unit = {
+    id: 'locust',
+    side: 'opponent',
+    armorByLocation: { left_arm: 4, left_torso: 8, left_torso_rear: 2 },
+    structureByLocation: { left_arm: 3, left_torso: 5 },
+  };
+  const event = (
+    sequence: number,
+    type: string,
+    payload: Record<string, unknown>,
+  ) => ({
+    id: String(sequence),
+    actorId: 'locust',
+    gameId: 'roster',
+    timestamp: '2026-12-26T00:00:00Z',
+    sequence,
+    turn: 1,
+    phase: 'weapon_attack',
+    type,
+    payload,
+  });
+  const hits = [
+    event(0, 'game_created', {
+      units: [unit],
+      config: { mapRadius: 4, optionalRules: [] },
+      wholeTorsoLoss: true,
+    }),
+    event(1, 'damage_applied', {
+      unitId: unit.id,
+      location: 'left_arm',
+      damage: 2,
+      armorRemaining: 2,
+      structureRemaining: 3,
+      locationDestroyed: false,
+    }),
+  ];
+  return hits;
+}
+
+test('the sheet follows direct hits and the arm and rear armor lost with a torso', () => {
+  const hits = recordedHits();
+  assert.deepEqual(recordedRoster(hits).locust.cells, [
+    'location-armor-left_arm=2/4',
+    'location-armor-left_torso=8',
+    'location-armor-left_torso_rear=2',
+    'location-structure-left_arm=3',
+    'location-structure-left_torso=5',
+  ]);
+  hits.push({
+    ...hits[1],
+    id: '2',
+    sequence: 2,
+    payload: {
+      unitId: 'locust',
+      location: 'left_torso',
+      damage: 13,
+      armorRemaining: 0,
+      structureRemaining: 0,
+      locationDestroyed: true,
+    },
+  });
+  assert.deepEqual(recordedRoster(hits).locust.cells, [
+    'location-armor-left_arm=0/4',
+    'location-armor-left_torso=0/8',
+    'location-armor-left_torso_rear=0/2',
+    'location-structure-left_arm=0/3',
+    'location-structure-left_torso=0/5',
+  ]);
+});
+
+const summary = ['destroyed', 'Lightly Damaged'];
+const sheet = [
+  'destroyed',
+  'heat-value=0',
+  'location-armor-left_arm=2/4',
+  'location-armor-left_torso=8',
+  'location-armor-left_torso_rear=2',
+  'location-structure-left_arm=3',
+  'location-structure-left_torso=5',
+];
+function verifyLoss(alpha: string[], bravo: string[]) {
+  const rows = recordedHits();
+  rows.push({
+    ...rows[1],
+    id: '2',
+    sequence: 2,
+    type: 'unit_destroyed',
+    payload: { unitId: 'locust', cause: 'pilot_death' },
+  });
+  verifyRosterViews(
+    rows,
+    [{ locust: alpha }, { locust: alpha }, { locust: bravo }],
+    true,
+  );
+}
+test('the two Alpha viewers get only the band for a Bravo loss', () => {
+  verifyLoss(summary, sheet);
+  assert.throws(() => verifyLoss(sheet, summary));
+});
+test('an incorrect opposing band fails even when both viewers agree', () => {
+  assert.throws(() => verifyLoss(['destroyed', 'Pristine'], sheet));
+});
+test('a wrong armor maximum fails even when the remaining points agree', () => {
+  assert.throws(() =>
+    verifyLoss(
+      summary,
+      sheet.map((line) => line.replace('2/4', '2/8')),
+    ),
+  );
+});

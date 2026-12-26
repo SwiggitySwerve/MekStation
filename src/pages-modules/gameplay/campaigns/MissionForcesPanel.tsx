@@ -27,6 +27,10 @@ interface IMissionForcesPanelProps {
   readonly localPick: MissionForcePick;
   readonly others: readonly IMissionPlayer[];
   readonly isGameMaster: boolean;
+  /** The host's effective pick before launch, including a force kept at HQ. */
+  readonly hostChoice?: MissionForcePick['choice'];
+  readonly hidden: string;
+  readonly customObjective: boolean;
   /** "Name: why" for a unit that damage or the battle's air keeps home. */
   readonly whyStaysHome: (unitId: string) => string | undefined;
   readonly onChoose: (playerId: string, pick: MissionForcePick) => void;
@@ -50,6 +54,9 @@ export function MissionForcesPanel({
   localPick,
   others,
   isGameMaster,
+  hostChoice,
+  hidden,
+  customObjective,
   whyStaysHome,
   onChoose,
 }: IMissionForcesPanelProps): React.ReactElement {
@@ -122,9 +129,11 @@ export function MissionForcesPanel({
   const reasonAtDeploy = !canDeploy && held.size > 0;
 
   return (
-    <div className="space-y-4" data-testid="mission-forces">
+    <div className="space-y-3" data-testid="mission-forces">
       <CoopParticipationPicker
         playerName={isGameMaster ? 'You (Host)' : 'You (Guest)'}
+        hostHiddenInformation={isGameMaster ? hidden : undefined}
+        customObjective={customObjective}
         value={localPick.choice}
         onChange={(choice) => {
           if (choice === 'command-hq') onChoose(localPlayerId, { choice });
@@ -191,9 +200,17 @@ export function MissionForcesPanel({
                     }}
                   />
                 ) : (
-                  <p className="text-text-theme-primary text-sm">
-                    {name}: {pickText(record, forces)}
-                  </p>
+                  <>
+                    <p className="text-text-theme-primary text-sm [overflow-wrap:anywhere]">
+                      {name}: {pickText(record, forces, hostChoice)}
+                    </p>
+                    {record?.role === 'host' && hostChoice && (
+                      <GuestBattleRoles
+                        choice={hostChoice}
+                        customObjective={customObjective}
+                      />
+                    )}
+                  </>
                 )}
               </li>
             ))}
@@ -204,13 +221,56 @@ export function MissionForcesPanel({
   );
 }
 
+/** The host's visibility setting stays in their tab until the battle starts. */
+function GuestBattleRoles({
+  choice,
+  customObjective,
+}: {
+  readonly choice: MissionForcePick['choice'];
+  readonly customObjective: boolean;
+}): React.ReactElement {
+  return (
+    <div className="text-text-theme-secondary mt-1 space-y-1 text-sm">
+      <p>
+        The host chooses visibility before launch. Only the host sees that
+        choice here.
+      </p>
+      {choice === 'command-hq' ? (
+        <p>The host is the game master, sees both sides and can rewind.</p>
+      ) : (
+        <p>The host cannot rewind while deployed, even in open play.</p>
+      )}
+      <p>
+        <strong>With hidden information,</strong>{' '}
+        {choice === 'command-hq'
+          ? 'the rules and the host can reveal units.'
+          : customObjective
+            ? 'the host must stay in Command HQ, where they can reveal units and rewind.'
+            : 'the app referees. Only the rules reveal units.'}
+      </p>
+      <p>
+        {customObjective
+          ? 'The host decides the result of the custom objective.'
+          : 'The rules decide the result.'}
+      </p>
+    </div>
+  );
+}
+
 function pickText(
   record: ICoopParticipationRecord | undefined,
   forces: readonly IForce[],
+  hostChoice?: MissionForcePick['choice'],
 ): string {
   if (!record) return 'Not Picked Yet';
-  if (record.choice === 'command-hq') return 'Command HQ';
-  return (
-    forces.find((force) => force.id === record.forceId)?.name ?? 'Deploying'
-  );
+  if (
+    record.choice === 'command-hq' ||
+    (record.role === 'host' && hostChoice === 'command-hq')
+  )
+    return 'Command HQ';
+  const force = forces.find((entry) => entry.id === record.forceId);
+  if (!force) return 'Deploying';
+  return record.role === 'host' && hostChoice === 'deploy'
+    ? `Deploying with ${force.name}`
+    : force.name;
 }

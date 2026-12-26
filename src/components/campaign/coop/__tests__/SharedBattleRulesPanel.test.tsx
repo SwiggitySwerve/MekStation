@@ -84,12 +84,13 @@ async function settle(): Promise<void> {
   });
 }
 
-function mount(refreshKey = 0) {
+function mount(refreshKey = 0, missionLaunch = false) {
   const utils = render(
     <SharedBattleRulesPanelConnected
       campaignId={CAMPAIGN_ID}
       sessionId={SESSION_ID}
       refreshKey={refreshKey}
+      missionLaunch={missionLaunch}
     />,
   );
   return {
@@ -100,6 +101,7 @@ function mount(refreshKey = 0) {
           campaignId={CAMPAIGN_ID}
           sessionId={SESSION_ID}
           refreshKey={key}
+          missionLaunch={missionLaunch}
         />,
       ),
   };
@@ -196,6 +198,66 @@ describe('SharedBattleRulesPanelConnected', () => {
     expect(
       screen.getByText('Every member has reviewed these rules.'),
     ).toBeInTheDocument();
+  });
+
+  it('keeps launch review visible until acknowledged, then reopens for changed rules and errors', async () => {
+    const calls = installServer(
+      ok(view()),
+      ok(view({ reviewed: true, awaitingCount: 1 })),
+      ok(view({ reviewed: true, awaitingCount: 0 })),
+      { status: 409, body: { error: 'Refresh the current rules.' } },
+      ok(view({ reviewed: false, awaitingCount: 2 })),
+    );
+    const { rerenderWith } = mount(0, true);
+    await settle();
+    const rules = screen.getByTestId('shared-battle-rules');
+    expect(button('I Have Reviewed These Rules')).toBeVisible();
+    await userEvent.click(button('I Have Reviewed These Rules'));
+    await settle();
+    expect(rules.tagName).toBe('DETAILS');
+    expect(rules).not.toHaveAttribute('open');
+    expect(screen.getByText('You reviewed these rules.')).toBeVisible();
+    expect(screen.getByText(/1 member has not reviewed/)).toBeVisible();
+    expect(screen.getByText('Refresh Rules')).not.toBeVisible();
+    rerenderWith(1);
+    await settle();
+    const summary = rules.querySelector('summary')!;
+    expect(summary).toHaveTextContent(/Battle Rules.*Using defaults/);
+    expect(summary).toHaveTextContent('Every member has reviewed these rules.');
+    expect(screen.queryByText('You reviewed these rules.')).toBeNull();
+    expect(screen.queryByText(/1 member has not reviewed/)).toBeNull();
+    rerenderWith(2);
+    await settle();
+    expect(screen.getByText('Refresh the current rules.')).toBeVisible();
+    await userEvent.click(summary);
+    expect(screen.getByText('Refresh the current rules.')).toBeVisible();
+    await userEvent.click(summary);
+    await userEvent.click(button('Refresh Rules'));
+    await settle();
+    expect(button('I Have Reviewed These Rules')).toBeVisible();
+    expect(screen.queryByText('You reviewed these rules.')).toBeNull();
+    expect(
+      kinds(calls).filter((kind) => kind === 'AcknowledgeHouseRules'),
+    ).toHaveLength(1);
+  });
+
+  it('keeps the host draft when launch rules are closed and reopened', async () => {
+    installServer(
+      ok(view({ editHead: GM_HEAD, reviewed: true, awaitingCount: 0 })),
+    );
+    mount(0, true);
+    await settle();
+    const rules = screen.getByTestId('shared-battle-rules');
+    const summary = rules.querySelector('summary')!;
+    expect(summary).toBeVisible();
+    await userEvent.click(summary);
+    await userEvent.click(button('Edit Battle Rules'));
+    await userEvent.click(screen.getByRole('radio', { name: 'Stack' }));
+    await userEvent.click(summary);
+    expect(rules).not.toHaveAttribute('open');
+    await userEvent.click(summary);
+    expect(screen.getByRole('radio', { name: 'Stack' })).toBeChecked();
+    expect(button('Review Rule Changes')).toBeEnabled();
   });
 
   it('notices an automatic MekStation v1 pin for an equivalent campaign', async () => {

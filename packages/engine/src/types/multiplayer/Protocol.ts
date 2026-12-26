@@ -55,6 +55,7 @@ import {
 } from './CampaignGrantProtocol';
 import { MatchSeatSchema } from './Lobby';
 import { MATCH_STATUSES } from './MatchStatus';
+import { PlayerRefSchema } from './Player';
 import { UnitPickSchema } from './UnitPick';
 
 export {
@@ -409,6 +410,13 @@ export const ConcedeIntentSchema = z.object({
   side: z.enum(GameSide) as z.ZodType<`${GameSide}`>,
 });
 
+export const HostedConcedeIntentSchema = ConcedeIntentSchema.extend({
+  /** A delayed proposal must never count as confirmation of a loss. */
+  proposalOnly: z.literal(true).optional(),
+  /** The private proposal this player saw when answering. */
+  proposalNumber: z.number().int().positive().optional(),
+});
+
 /** GmCorrection: host only. Sets a value in the battle, on either side. */
 export const GmCorrectionIntentSchema = z.object({
   kind: z.literal('GmCorrection'),
@@ -418,6 +426,11 @@ export const GmCorrectionIntentSchema = z.object({
 /** A custom objective's result (`objectives/customVictory.ts`). */
 export const DeclareResultIntentSchema = z.object({
   kind: z.literal('DeclareResult'),
+  /** True answers a claim, false offers a draw. Older guests omit this flag. */
+  answer: z.boolean().optional(),
+  /** For agreement, count this side's offers of this result. For a null
+   * winner, count all public proposals because the order names no result. */
+  proposalNumber: z.number().int().positive().optional(),
   /** The side answering. Absent: a game master's ruling, or one person alone. */
   side: z.enum(['player', 'opponent']).optional(),
   /** Null refuses the other side's claim or takes back one's own. */
@@ -533,6 +546,18 @@ const TakeOverIntentSchema = z.object({
 /** How long a connected player has to show that they are there. */
 export const AWAY_QUESTION_MS = 30_000;
 
+/** After an answer nobody may ask about the same player again for so long. */
+export const AWAY_ANSWERED_MS = 120_000;
+
+/**
+ * How long a lost connection of a hosted match may take to come back. The
+ * battle waits at once, but until then the player counts as here.
+ */
+export const RECONNECTING_MS = 20_000;
+
+/** The `standIn` of a vote with which a player gives up for their own side. */
+export const GIVES_UP = 'gives-up';
+
 /**
  * MarkAway: the player of the seat is connected but seems not to be at their
  * page. They are asked first, and are away only when they do nothing in time.
@@ -544,6 +569,17 @@ const MarkAwayIntentSchema = z.object({
 
 /** EndAway: the sender is back. Every other order of theirs says so too. */
 const EndAwayIntentSchema = z.object({ kind: z.literal('EndAway') });
+
+/**
+ * DeclineConcede: takes back a proposal to give up for `side`, the sender's own
+ * or a teammate's. `Concede` proposes it, or agrees to it, while teammates
+ * who are here still fight.
+ */
+const DeclineConcedeIntentSchema = z.object({
+  kind: z.literal('DeclineConcede'),
+  proposalNumber: z.number().int().positive().optional(),
+  side: z.string().min(1),
+});
 
 /**
  * ForfeitMatch: only the host of a co-op mission in progress, whose side then
@@ -587,7 +623,7 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   RequestSpotIntentSchema,
   AdvancePhaseIntentSchema,
   PassIntentSchema,
-  ConcedeIntentSchema,
+  HostedConcedeIntentSchema,
   GmCorrectionIntentSchema,
   DeclareResultIntentSchema,
   EjectIntentSchema,
@@ -604,6 +640,7 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   MarkSeatAiIntentSchema,
   MarkAwayIntentSchema,
   EndAwayIntentSchema,
+  DeclineConcedeIntentSchema,
   TakeOverIntentSchema,
   ForfeitMatchIntentSchema,
   RewindRequestIntentSchema,
@@ -862,6 +899,13 @@ export function assertKnownCampaignSyncFrameKind(
 export const ClientMessageSchema = z.discriminatedUnion('kind', [
   SessionJoinSchema,
   DeliveryAckSchema,
+  // Inquiry has no order payload and cannot enter the command dispatcher.
+  z.strictObject({
+    kind: z.literal('OrderInquiry'),
+    matchId: matchIdSchema,
+    ts: tsSchema,
+    intentId: z.string().min(1).max(128),
+  }),
   IntentSchema,
   HeartbeatSchema,
   CampaignJoinSchema,
@@ -1150,8 +1194,9 @@ const CloseSchema = z.object({
 });
 
 /**
- * What the players of a running battle have agreed about those who are away.
- * Stored with the match, so that a restart asks nobody twice.
+ * What the players of a running battle have agreed about those who are away,
+ * and about giving up. Stored with the match, so that a restart asks nobody
+ * twice.
  */
 const AwayStateSchema = z.object({
   /** Players who are away although their page is connected. */
@@ -1161,8 +1206,13 @@ const AwayStateSchema = z.object({
     z.object({
       slotId: z.string().min(1),
       by: z.string().min(1),
-      /** Who should play the seat; null: its player counts as away. */
+      /**
+       * Who should play the seat; null: its player counts as away. `GIVES_UP`
+       * with the seat of the voter: told to that side alone.
+       */
       standIn: z.string().min(1).nullable(),
+      /** Only for a concession. Older votes are the first proposal. */
+      proposalNumber: z.number().int().positive().optional(),
     }),
   ),
   /**
@@ -1170,6 +1220,13 @@ const AwayStateSchema = z.object({
    * `AWAY_QUESTION_MS`. Never stored.
    */
   asked: z.array(z.string().min(1)).optional(),
+  /** Players who answered in the last `AWAY_ANSWERED_MS`. Never stored. */
+  answered: z.array(z.string().min(1)).optional(),
+  /**
+   * Players whose connection was lost in the last `RECONNECTING_MS`. They
+   * still count as here. Never stored.
+   */
+  reconnecting: z.array(z.string().min(1)).optional(),
 });
 export type IAwayState = z.infer<typeof AwayStateSchema>;
 
@@ -1180,6 +1237,23 @@ export type IAwayState = z.infer<typeof AwayStateSchema>;
  * `InteractiveSession` yet but still need to render the lobby grid, so
  * this envelope is intentionally separate from `Event`.
  */
+/** Who does what in the battle, as the server judges it before the start. */
+const MatchRolesSchema = z.object({
+  /** Who may show a side a hidden unit by hand. */
+  reveals: z.array(PlayerRefSchema),
+  /** Who may take the battle back, and so leads it. Nobody: the app referees. */
+  goesBack: z.array(PlayerRefSchema),
+  /** Set when the secrets are on the computer of somebody who plays. */
+  secrets: z.object({ computerOf: PlayerRefSchema }).optional(),
+  /** Who can settle this objective once the seats are filled. */
+  result: z.enum(['rules', 'host', 'agreement']).optional(),
+  /** Why this setup needs a change before the host can launch. */
+  launchRefusal: z.string().optional(),
+  /** Only this computer keeps the running battle. */
+  onlyCopyOn: PlayerRefSchema.optional(),
+});
+export type IMatchRoles = z.infer<typeof MatchRolesSchema>;
+
 export const LobbyUpdatedSchema = z.object({
   kind: z.literal('LobbyUpdated'),
   matchId: matchIdSchema,
@@ -1212,6 +1286,8 @@ export const LobbyUpdatedSchema = z.object({
        * and that they did, goes only to them (`OwnPicks`).
        */
       choosesUnits: z.literal(true).optional(),
+      /** Absent in co-op play. */
+      roles: MatchRolesSchema.optional(),
       /** How many units one player may bring. Absent: one. */
       unitsPerPlayer: z.number().int().positive().optional(),
     })
@@ -1393,6 +1469,14 @@ const GameMasterActedMessageSchema = z.strictObject({
 
 /** A private receipt. Event ranges and server-side request fingerprints
  * remain on the host, including when the command's events are concealed. */
+export const OrderResultSchema = z.enum([
+  'accepted',
+  'refused',
+  'missed',
+  'undone',
+  'unconfirmed',
+]);
+
 const IntentAckSchema = z.object({
   kind: z.literal('IntentAck'),
   matchId: matchIdSchema,
@@ -1406,6 +1490,14 @@ export const ServerMessageSchema = z.discriminatedUnion('kind', [
   ReplayEndSchema,
   EventMessageSchema,
   IntentAckSchema,
+  z.strictObject({
+    kind: z.literal('OrderStatus'),
+    matchId: matchIdSchema,
+    ts: tsSchema,
+    intentId: z.string().min(1).max(128),
+    result: OrderResultSchema,
+    reason: z.string().optional(),
+  }),
   HeartbeatSchema,
   ErrorMessageSchema,
   CloseSchema,
