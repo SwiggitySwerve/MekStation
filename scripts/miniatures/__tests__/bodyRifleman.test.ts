@@ -1,9 +1,10 @@
+/** @spec docs/miniature-weapon-mounts.md */
 import { attachedGroups } from '../bodies/attach';
 import { BODIES, brokenParts, repeatedParts } from '../bodies/build';
 import { bounds } from '../bodies/measure';
 import { rifleman } from '../bodies/rifleman';
 import { encodeStl, readTriangles } from '../bodies/stlFile';
-import { partHits } from './bodySurface.test-support';
+import { doubledFaces, partHits } from './bodySurface.test-support';
 
 const parts = rifleman();
 const geometry = (name: string) => parts.find((p) => p.name === name)!.mesh;
@@ -26,7 +27,7 @@ describe('Rifleman body', () => {
     expect(repeatedParts(parts)).toEqual([]);
     const stl = encodeStl(mesh);
     expect(stl.sha256).toBe(
-      '24ff6bd6621a20ca318859952e4bfc788c5d1f3ee300d012deab17ec0a7284f8',
+      'e18d0fccefa06b5236deeb07b2d0d234eef0faede26597342a845cd1235bc467',
     );
     const written = readTriangles(stl.bytes);
     expect(bounds(written).lo[2]).toBe(0);
@@ -125,6 +126,9 @@ describe('Rifleman body', () => {
       );
     },
   );
+  it('gives every open face of the arms one owner', () => {
+    expect(doubledFaces(parts, (name) => /^[lr]a-/.test(name))).toEqual([]);
+  });
   it('keeps the chin port below the window and the ribs proud of the intake floor', () => {
     const window = bounds(geometry('hd-glass'));
     expect(window.size[2]).toBeGreaterThan(14);

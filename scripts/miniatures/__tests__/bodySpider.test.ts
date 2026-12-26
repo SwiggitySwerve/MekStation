@@ -9,12 +9,13 @@ import { areaOf, bounds, check } from '../bodies/measure';
 import { add, areaVector, cross, mul, unit, type Vec3 } from '../bodies/mesh';
 import { spider } from '../bodies/spider';
 import { encodeStl, readTriangles } from '../bodies/stlFile';
-import { partHits } from './bodySurface.test-support';
+import { doubledFaces, partExtent, partHits } from './bodySurface.test-support';
 
 const parts = spider();
+const extent = partExtent(parts);
 const mesh = parts.flatMap(({ mesh }) => mesh);
 const pinned =
-  'c5ab0bd9ea5656925f784e5508ba2b32950ac56d445f8af8ab490dbfef194dec';
+  'dfd25237c409ed766ab78dad2afb418bd5b0145b409fc81f688ca4886d9bc4e9';
 
 const NAMES = {
   'ct-':
@@ -51,7 +52,7 @@ const prefixed = (prefix: string, names: string): string[] =>
   names.split(' ').map((name) => prefix + name);
 
 const middle = (name: string): Vec3 => {
-  const { lo, hi } = bounds(parts.find((p) => p.name === name)!.mesh);
+  const { lo, hi } = extent(name);
   return [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
 };
 
@@ -107,8 +108,6 @@ describe('Spider body', () => {
   });
 
   it('seats the small waist outlets beneath a split cradle', () => {
-    const extent = (name: string) =>
-      bounds(parts.find((p) => p.name === name)!.mesh);
     for (const side of ['rt-', 'lt-']) {
       const main = extent(side + 'frame-jet-lower');
       const waist = extent(side + 'frame-jet-waist');
@@ -139,10 +138,19 @@ describe('Spider body', () => {
       expect(fin).toBeLessThan(high - 3);
       expect(fin).toBeGreaterThanOrEqual(mid - 1);
       expect(fin).toBeLessThan(mid + (high - low) * 0.33);
-      const tower = bounds(parts.find((p) => p.name === side + 'tower')!.mesh);
+      const tower = extent(side + 'tower');
       expect(tower.hi[2] - high).toBeLessThan(9);
       expect(high - low).toBeGreaterThan(18);
     }
+  });
+
+  it('gives every open face of the back one owner', () => {
+    const back = new Set([
+      'ct-spine',
+      'ct-frame-pack',
+      ...['rt-', 'lt-'].flatMap((side) => prefixed(side, NAMES.back)),
+    ]);
+    expect(doubledFaces(parts, (name) => back.has(name))).toEqual([]);
   });
 
   it('rests on the flat of every sole', () => {

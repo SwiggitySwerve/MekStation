@@ -1,7 +1,7 @@
 import type { AddPart, Mesh, Point2, Vec3 } from '../mesh';
 import type { IPlane } from '../plates';
 
-import { plates, tile, Y } from '../sculpt';
+import { tile, Y } from '../sculpt';
 import {
   box,
   cutRect,
@@ -12,7 +12,7 @@ import {
   zdrum,
 } from '../shapes';
 import { drum, lathe, loft, place } from '../solids';
-import { fairing } from './forms';
+import { fairing, skin } from './forms';
 
 /** Convex cross-sections [[x, z], ...] at stations along Y, joined into one
  * flat-sided block with crisp edges. */
@@ -20,13 +20,14 @@ type Station = readonly [y: number, outline: readonly Point2[]];
 const wedge = (
   stations: readonly Station[],
   bevel = 0.28,
-  cuts: readonly IPlane[] = [],
+  cuts: IPlane[] = [],
 ): Mesh =>
-  plates(
+  skin(
     stations.flatMap(([y, outline]) =>
       outline.map(([x, z]): Vec3 => [x, y, z]),
     ),
-    { bevel, cuts, gap: 0.27, depth: 0.48, coreBevel: 0.13 },
+    bevel,
+    cuts,
   );
 
 /** Outline of a flank block: flush under the deck edge at the top, a face that
@@ -65,7 +66,7 @@ export function arm(part: AddPart, side: Side): void {
     'carriage',
     fairing(
       [
-        [-7.6, -4.2, 3, -4.4, 4.4, 0.9],
+        [-7.6, -4.2, 3, -4.45, 4.4, 0.85],
         [-5, -4.6, 3.1, -4.6, 4.7, 1.2],
         [12, -4.6, 3.1, -4.6, 4.7, 1.2],
         [19.5, -4.6, 2.4, -4.6, 5.6, 1.1],
@@ -113,7 +114,7 @@ export function arm(part: AddPart, side: Side): void {
       cuts,
     );
   add('upper-rail', [
-    ...rail(-6.95, 13.4, 0, [Y(-2.85), Y(4.05)]),
+    ...rail(-6.95, 13.35, 0, [Y(-2.9), Y(4.05)]),
     ...rail(-9.4, -7.2, 0.8, []),
   ]);
   // The solid flank below the pocket. Its top is the pocket floor.
@@ -124,13 +125,13 @@ export function arm(part: AddPart, side: Side): void {
         (y): Station => [
           y,
           [
-            [1.5, 1.1],
+            [1.42, 1.1],
             [3.2, 1],
             [6.4, -0.1],
             [7.1, -1.5],
             [7.1, -3],
             [5.95, -4],
-            [1.5, -4],
+            [1.42, -4],
           ],
         ],
       ),
@@ -171,10 +172,10 @@ export function arm(part: AddPart, side: Side): void {
   add(
     'hinge',
     [-0.6, 0.6, 1.8].flatMap((y) =>
-      box(3.1, 3.75, y - 0.34, y + 0.34, 1.25, 3.75, 0.16),
+      box(3.05, 3.75, y - 0.34, y + 0.34, 1.25, 3.75, 0.16),
     ),
   );
-  add('frame-hinge', box(2.6, 3.3, -1.25, 2.45, 1, 4, 0.18));
+  add('frame-hinge', box(2.6, 3.3, -1.25, 2.45, 1, 3.95, 0.18));
   add('axle', tile([5.2, 0.8, 0.35], [0.325, 0, 0.946], 1.7, 0.75, 0.4, 0.16));
   add('frame-vent', box(-3, 3, -7.95, -6.9, -4.2, 2.6, 0.15));
   // A round port sits low in the outer rear corner.
@@ -200,7 +201,7 @@ export function arm(part: AddPart, side: Side): void {
   ]);
   add(
     'frame-recess',
-    facePart([5.3, -9.65, -2.2], [0, -1, 0], drum(0.72, 0.2, 12)),
+    facePart([5.3, -9.6, -2.2], [0, -1, 0], drum(0.72, 0.25, 12)),
   );
   // A strip of hull shows under the flank. It deepens inboard to a keel that
   // covers the lower rim of the shoulder disc.
@@ -236,7 +237,7 @@ export function arm(part: AddPart, side: Side): void {
   // gap to the torso. The cap at the rear end sits a step lower.
   add('receiver-spine', [
     ...wedge(
-      [-7, 12].map(
+      [-7, 11.92].map(
         (y): Station => [
           y,
           [
@@ -298,14 +299,14 @@ export function arm(part: AddPart, side: Side): void {
         const end = i === 0 || i === all.length - 1;
         return (
           [
-            [1.95, 12],
-            [2.55, 12],
+            [1.95, 11.95],
+            [2.55, 11.95],
             [2.55, 13.25],
             [2.4, 13.45],
             [2.1, 13.45],
             [1.95, 13.25],
           ] as Point2[]
-        ).map(([r, y]) => [r * x, y, end ? 6.35 : 7.1 + r * z]);
+        ).map(([r, y]) => [r * x, y, end ? 6.3 : 7.1 + r * z]);
       }),
     ),
   );
@@ -337,7 +338,7 @@ export function arm(part: AddPart, side: Side): void {
       ),
     );
   }
-  add('rail', box(5.1, 6.3, 14.1, 16.3, -3.6, 2.8, 0.3));
+  add('rail', box(5.05, 6.3, 14.1, 16.3, -3.6, 2.8, 0.3));
   // Three small round ribs in each flank, at the front edge of the casing.
   const rib = lathe(
     [
