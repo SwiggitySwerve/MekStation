@@ -219,6 +219,58 @@ const endings = async () =>
     (event) => event.type === GameEventType.GameEnded,
   );
 
+it.each(['player', 'draw'] as const)(
+  'binds Agree to the original %s proposal across a pre-journal restart',
+  async (winner) => {
+    await open({ versus: true, authority: false });
+    _setCombatJournalAuthorityModeForTests('enabled');
+    await battle.restart();
+    await battle.join('guest');
+    await battle.join('host');
+    expect(battle.host.isJournalAuthorityEnabled()).toBe(false);
+    expect(refusals(await say('host', 'player', winner))).toEqual([]);
+    const original = {
+      kind: 'Intent',
+      ts: new Date().toISOString(),
+      playerId: 'guest',
+      matchId: battle.host.matchId,
+      intentId: 'late-answer',
+      intent: {
+        kind: 'DeclareResult',
+        side: 'opponent',
+        winner,
+        answer: true,
+        proposalNumber: 1,
+      },
+    } as const;
+    expect(refusals(await say('host', 'player', null))).toEqual([]);
+    expect(refusals(await say('host', 'player', winner))).toEqual([]);
+    await battle.restart();
+    await battle.join('guest');
+    await battle.join('host');
+    const reply = await battle.host.handleIntent(
+      original,
+      'guest-connection',
+      'guest',
+      'socket',
+    );
+    expect(refusals(reply)).toHaveLength(1);
+    // Older pages could send Agree with or without the answer flag.
+    const { proposalNumber: _number, ...unversioned } = original.intent;
+    expect(refusals(await battle.order('guest', unversioned))).toHaveLength(1);
+    expect(refusals(await say('guest', 'opponent', winner))).toHaveLength(1);
+    expect(battle.state.victoryProposal).toEqual({ by: 'player', winner });
+    expect(await endings()).toHaveLength(0);
+    expect(
+      refusals(
+        await battle.order('guest', { ...original.intent, proposalNumber: 2 }),
+      ),
+    ).toEqual([]);
+    expect(battle.state.result?.winner).toBe(winner);
+    expect(await endings()).toHaveLength(1);
+  },
+);
+
 it('never turns a late Agree into surrender on a pre-journal save', async () => {
   await open({ versus: true, authority: false });
   _setCombatJournalAuthorityModeForTests('enabled');

@@ -1054,7 +1054,24 @@ describe('who does what, as the lobby says it', () => {
     },
   );
 
-  it('keeps the chosen seat name when the host becomes game master, even on restart', async () => {
+  it('keeps a refused private vote out of the host log in an open match', async () => {
+    await createLobby(OPEN);
+    const host = await connect(HOST);
+    const guest = await connect(GUEST);
+    await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+    await ready(host, HOST, 'alpha-1');
+    await ready(guest, GUEST, 'bravo-1');
+    expect(await send(host, HOST, { kind: 'LaunchMatch' })).toBeUndefined();
+    const warn = jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    const mark = socketLog.log.mock.calls.length;
+    expect(
+      await send(guest, GUEST, { kind: 'MarkSeatAi', slotId: 'alpha-1' }),
+    ).toBeDefined();
+    expect(warn).not.toHaveBeenCalled();
+    expect(socketLog.log.mock.calls.slice(mark)).toEqual([]);
+  });
+
+  async function setPreviousHostName(): Promise<void> {
     const profiles = getDefaultPlayerStore();
     await profiles.getOrCreatePlayer({
       playerId: HOST,
@@ -1062,6 +1079,26 @@ describe('who does what, as the lobby says it', () => {
       displayName: 'Previous Name',
     });
     await profiles.updateProfile(HOST, { displayName: 'Previous Name' });
+  }
+
+  it('keeps the name chosen by a host who started without a seat', async () => {
+    await setPreviousHostName();
+    await createLobby({ ...OPEN, hostSlots: [] });
+    await restart();
+    const host = await connect(HOST);
+    const guest = await connect(GUEST);
+    await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+    await send(host, HOST, { kind: 'SetAiSlot', slotId: 'alpha-1' });
+    await ready(guest, GUEST, 'bravo-1');
+    const leader = rolesOf(guest)?.goesBack[0]?.displayName;
+    expect(await send(host, HOST, { kind: 'LaunchMatch' })).toBeUndefined();
+    const meta = await getDefaultMatchStore().getMatchMeta(matchId);
+    const gm = meta.seats?.find((seat) => seat.occupant?.playerId === HOST);
+    expect([leader, gm?.occupant?.displayName]).toEqual(['Hana', 'Hana']);
+  });
+
+  it('keeps the chosen seat name when the host becomes game master, even on restart', async () => {
+    await setPreviousHostName();
     await createLobby();
     const host = await connect(HOST);
     const guest = await connect(GUEST);
@@ -1256,7 +1293,7 @@ describe('the log of the hosting computer', () => {
     expect(said.join('\n')).not.toMatch(/gone-design/);
     expect(said.join('\n')).not.toMatch(GUESTS_CHOICE);
     const heard = socketLog.log.mock.calls.join('\n');
-    expect(heard).toContain('inbound SessionJoin');
+    expect(heard).toContain('session joined');
     expect(heard).not.toContain('inbound Intent');
     expect(heard).not.toContain('intent dispatched');
     expect(said.join('\n')).not.toContain(reason);

@@ -63,7 +63,12 @@ tell that the other side has entries.
   game master without a side may rule alone. A proposal leaves the record
   closed until the battle ends. A computer cannot agree, so with hidden
   information the lobby needs either a player on each side or a game
-  master. Agree requires a matching proposal. Concede is a separate order.
+  master. In a hidden co-op mission with a custom objective the host must
+  stay in Command HQ. Concede is a separate order.
+- Agree applies only to the proposal the player saw. Both sides count how
+  often that side has proposed that result, using only public proposals.
+  Older guests can still answer with a current viewer head. Without either
+  reference, a repeated proposal needs an answer from an updated page.
 - Artillery that lands on a later turn is ordered in secret, and the turn it
   lands is not told. Where the shell comes down is told to everyone, without
   who fired it unless that unit is in sight.

@@ -8,7 +8,10 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 import type { IMatchRoles } from '@/types/multiplayer/Protocol';
 
-import { hostedResultOptions } from '@/lib/multiplayer/hostedResult';
+import {
+  hostedResultOptions,
+  needsGameMaster,
+} from '@/lib/multiplayer/hostedResult';
 import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 
 import { leadsFoggedMatch } from '../fogFrames';
@@ -47,21 +50,13 @@ export function resultLaunchRefusal({
   hostPlayerId,
   seats = [],
 }: IMatchMeta): string | undefined {
-  if (
-    config.customObjective === undefined ||
-    !config.fogOfWar ||
-    seats.some((seat) => seat.kind === 'human' && !seat.occupant)
-  )
+  if (seats.some((seat) => seat.kind === 'human' && !seat.occupant))
     return undefined;
-  const options = hostedResultOptions(hostPlayerId, {
-    seats,
-    hidden: config.fogOfWar,
-  });
-  return !options.both &&
-    seats.some(
-      (seat) =>
-        seat.kind === 'human' && seat.occupant?.playerId === hostPlayerId,
-    )
+  const hostPlays = seats.some(
+    (seat) => seat.kind === 'human' && seat.occupant?.playerId === hostPlayerId,
+  );
+  const { both } = hostedResultOptions(hostPlayerId, { seats });
+  return needsGameMaster(config, hostPlays, both)
     ? 'A custom objective needs a player on each side or a game master. Remove AI or leave your seat.'
     : undefined;
 }

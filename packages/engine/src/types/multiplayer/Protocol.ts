@@ -421,6 +421,8 @@ export const DeclareResultIntentSchema = z.object({
   kind: z.literal('DeclareResult'),
   /** An Agree must still match the proposal. Older guests omit this flag. */
   answer: z.literal(true).optional(),
+  /** Which occurrence of this side's claim the other side agreed to. */
+  proposalNumber: z.number().int().positive().optional(),
   /** The side answering. Absent: a game master's ruling, or one person alone. */
   side: z.enum(['player', 'opponent']).optional(),
   /** Null refuses the other side's claim or takes back one's own. */

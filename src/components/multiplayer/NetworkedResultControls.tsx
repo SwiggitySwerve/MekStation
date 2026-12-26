@@ -14,7 +14,10 @@ import {
 } from '@/components/gameplay/DeclareResultControl';
 import { isExtraSide } from '@/components/gameplay/sideLook';
 import { declareResultIntent } from '@/lib/multiplayer/gameIntentMap';
-import { hostedResultOptions } from '@/lib/multiplayer/hostedResult';
+import {
+  currentProposalNumber,
+  hostedResultOptions,
+} from '@/lib/multiplayer/hostedResult';
 import { GameSide } from '@/types/gameplay';
 
 export interface INetworkedResultInput {
@@ -74,7 +77,11 @@ export function networkedResultControls({
         declareResultIntent(playerId, {
           side: `${speaker}`,
           winner: winner === null ? null : `${winner}`,
-          ...(answer && winner !== null && { answer: true as const }),
+          ...(answer &&
+            winner !== null && {
+              answer: true as const,
+              proposalNumber: currentProposalNumber(session),
+            }),
         }),
       );
   const by = session.currentState.victoryProposal?.by;

@@ -18,7 +18,10 @@ import type {
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
-import { hostedResultOptions } from '@/lib/multiplayer/hostedResult';
+import {
+  currentProposalNumber,
+  hostedResultOptions,
+} from '@/lib/multiplayer/hostedResult';
 import {
   AuthorizedViewerError,
   type AuthorizedViewerResolver,
@@ -733,7 +736,7 @@ async function refuseForeignUnitCommand(
     return refuseGivingUp(intent.side);
   }
   if (intent.kind === 'DeclareResult') {
-    const { side, winner } = intent;
+    const { side, winner, proposalNumber } = intent;
     const options = hostedResultOptions(verifiedPrincipalId, {
       seats: meta.seats,
       sideAssignments,
@@ -741,7 +744,8 @@ async function refuseForeignUnitCommand(
       hidden: meta.config.fogOfWar,
     });
     if (side === undefined) {
-      if (intent.answer) return refuse('no-matching-claim');
+      if (intent.answer || proposalNumber !== undefined)
+        return refuse('no-matching-claim');
       return hostsAsWatcher(meta, verifiedPrincipalId) ||
         (options.alone && verifiedPrincipalId === meta.hostPlayerId)
         ? null
@@ -753,15 +757,25 @@ async function refuseForeignUnitCommand(
     // An older guest also names the enemy when agreeing. Without a live
     // proposal that order must never become a concession, even on an old
     // save with no viewer head. Only Concede gives up the battle.
+    const claim = session.currentState.victoryProposal;
+    const agrees = claim && claim.by !== side && claim.winner === winner;
+    if (agrees) {
+      // Older guests quote only the viewer head, checked at admission.
+      // With neither reference only the first such claim is unambiguous.
+      if (proposalNumber === undefined && ctx.viewerHead) return null;
+      return (proposalNumber ?? 1) === currentProposalNumber(session)
+        ? null
+        : refuse(
+            'replaced-claim',
+            'That proposal changed. Reload the battle and answer again.',
+          );
+    }
     if (
       intent.answer ||
+      proposalNumber !== undefined ||
       (winner !== null && winner !== 'draw' && winner !== side)
-    ) {
-      const claim = session.currentState.victoryProposal;
-      return claim && claim.by !== side && claim.winner === winner
-        ? null
-        : refuse('no-matching-claim');
-    }
+    )
+      return refuse('no-matching-claim');
     if (winner === null) return null;
     return options.both
       ? null

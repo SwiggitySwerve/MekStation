@@ -262,7 +262,7 @@ export async function handleLobbyIntent(
       ...intentRefusalMessage(
         ctx.matchId,
         code,
-        closed ? undefined : reason,
+        closed || isAwayIntent(intent) ? undefined : reason,
         envelope.intentId,
       ),
       ...(shown === undefined ? {} : { reason: shown }),

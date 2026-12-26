@@ -1,11 +1,19 @@
 /** Who may speak for each side of a hosted custom objective. */
-import type { ISideAssignment } from '@/lib/multiplayer/server/IMatchStore';
+import type {
+  IMatchConfig,
+  ISideAssignment,
+} from '@/lib/multiplayer/server/IMatchStore';
+import type {
+  IGameSession,
+  IVictoryProposalChangedPayload,
+} from '@/types/gameplay';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import {
   sideAssignmentsOfSeats,
   sidesOfPlayer,
 } from '@/lib/multiplayer/server/sideAssignments';
+import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { isPlayingSeat } from '@/types/multiplayer/Lobby';
 
 /**
@@ -49,4 +57,38 @@ export function hostedResultOptions(
     // Only the host may use this exception, in open play against the computer.
     alone: !hidden && !both && (mission || sides.length === 1),
   };
+}
+
+/** Only a neutral host can decide a hidden objective without an opponent. */
+export function needsGameMaster(
+  config: Pick<IMatchConfig, 'customObjective' | 'fogOfWar'>,
+  hostPlays: boolean,
+  bothSidesHavePlayers: boolean,
+): boolean {
+  return (
+    config.customObjective !== undefined &&
+    config.fogOfWar === true &&
+    hostPlays &&
+    !bothSidesHavePlayers
+  );
+}
+
+/**
+ * Number each occurrence of the same public claim, including after reload.
+ * A fogged page sees every proposal, but its event ids and positions are
+ * different from the server's. Never send a position in the full record.
+ */
+export function currentProposalNumber({
+  currentState,
+  events,
+}: IGameSession): number {
+  const claim = currentState.victoryProposal;
+  if (!claim) return 0;
+  let number = 0;
+  for (const event of events) {
+    if (event.type !== GameEventType.VictoryProposalChanged) continue;
+    const { by, winner } = event.payload as IVictoryProposalChangedPayload;
+    if (by === claim.by && winner === claim.winner) number++;
+  }
+  return number;
 }

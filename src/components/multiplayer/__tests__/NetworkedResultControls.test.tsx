@@ -69,6 +69,7 @@ it('lets two players on one device agree', () => {
     side: 'opponent',
     winner: 'player',
     answer: true,
+    proposalNumber: 1,
   });
 });
 
