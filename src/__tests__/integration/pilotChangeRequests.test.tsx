@@ -279,6 +279,22 @@ describe('creating a campaign', () => {
     expect(onRoster()).toEqual(stored());
   });
 
+  it('enters nobody twice when the store does not hold the pilots to rename', async () => {
+    jest
+      .mocked(ensureCampaignUnitMaxStates)
+      .mockRejectedValueOnce(new Error('Preparation failed'));
+    await create(['a', 'b']);
+    usePilotStore.setState({ pilots: [] });
+    breakNext('PUT', false, 500);
+    await create(['b', 'a']);
+    expect(succeeded()).toBe(false);
+    expect(stored()).toHaveLength(2);
+
+    await create(['b', 'a']);
+    expect(succeeded()).toBe(true);
+    expect(onRoster()).toEqual(stored());
+  });
+
   it.each([
     ['delete', 'DELETE', ['b']],
     ['rename', 'PUT', ['b', 'a']],

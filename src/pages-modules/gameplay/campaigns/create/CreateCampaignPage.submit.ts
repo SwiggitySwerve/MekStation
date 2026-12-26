@@ -109,16 +109,23 @@ function normalizePilotNamesForSubmit(
   }));
 }
 
-/** False when the pilot is gone; fails when the server refused the change. */
+/**
+ * False when the pilot is gone: the store drops one the server no longer has.
+ * Fails when the server refused the change for another reason.
+ */
 async function changeEntered(
   { name, vaultPilotId }: RegisteredSelectedPilot,
   change: Promise<boolean>,
 ): Promise<boolean> {
+  const isShown = () =>
+    usePilotStore.getState().pilots.some(({ id }) => id === vaultPilotId);
+  const wasShown = isShown();
   if (await change) return true;
-  const { error, pilots } = usePilotStore.getState();
-  if (pilots.some(({ id }) => id === vaultPilotId))
-    throw new Error(error ?? `Failed to change ${name} in the pilot vault.`);
-  return false;
+  if (wasShown && !isShown()) return false;
+  throw new Error(
+    usePilotStore.getState().error ??
+      `Failed to change ${name} in the pilot vault.`,
+  );
 }
 
 /**

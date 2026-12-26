@@ -163,6 +163,9 @@ describe('campaign wizard creation recovery', () => {
     const deletePilot = jest
       .spyOn(usePilotStore.getState(), 'deletePilot')
       .mockResolvedValue(true);
+    const updatePilot = jest
+      .spyOn(usePilotStore.getState(), 'updatePilot')
+      .mockResolvedValue(true);
     const submission = input();
     failSave = true;
     await submitCampaignCreation(submission);
@@ -185,6 +188,9 @@ describe('campaign wizard creation recovery', () => {
 
     // Nobody is entered in the vault twice, and the one left out is gone.
     expect(deletePilot.mock.calls).toEqual([['vault-a']]);
+    expect(updatePilot.mock.calls).toEqual([
+      ['vault-b', { name: 'MechWarrior 1' }],
+    ]);
     expect(
       createPilots.mock.calls.map(([options]) =>
         options.map(({ identity }) => identity.name),
