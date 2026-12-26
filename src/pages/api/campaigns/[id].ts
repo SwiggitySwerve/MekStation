@@ -392,12 +392,14 @@ async function handler(
         res.status(404).json({ error: 'not found' });
         return;
       }
+      const damage = isDoorGuest(req) ? null : checkCampaign(id).damage;
+      const update = damage?.damage === 'newer' ? damage.detail : undefined;
       if (result.kind === 'corrupt') {
         // Explicit, intentional error surface for a corrupt stored
         // payload — never an unhandled JSON.parse throw (audit W5.2).
         // `/repair` offers the last good save; no PUT overwrites the row.
         res.status(500).json({
-          error: 'stored campaign record is corrupt',
+          error: update ?? 'stored campaign record is corrupt',
           // The repair is this computer's, not a friend's at the home door.
           ...(!isDoorGuest(req) && { code: CAMPAIGN_DAMAGED_CODE }),
         });
@@ -407,24 +409,27 @@ async function handler(
         // D2 fails closed: an unparseable role is not quietly read as
         // source. Distinct from corrupt JSON (500) and from not-found.
         res.status(422).json({
-          error: 'stored campaign authority is invalid',
+          error: update ?? 'stored campaign authority is invalid',
           kind: 'failed',
           reason: result.reason,
           ...(!isDoorGuest(req) && { code: CAMPAIGN_DAMAGED_CODE }),
         });
         return;
       }
-      if (!isDoorGuest(req)) {
-        const { damage } = checkCampaign(id);
-        if (damage?.damage === 'record') {
-          res.status(500).json({
-            error: damage.detail,
-            code: CAMPAIGN_DAMAGED_CODE,
-          });
-          return;
-        }
-        if (damage) res.setHeader(CAMPAIGN_DAMAGED_HEADER, damage.damage);
+      // checkCampaign stops at a newer version. Check that the page can
+      // still load it before sending the record for read-only viewing.
+      if (
+        damage?.damage === 'record' ||
+        (damage?.damage === 'newer' &&
+          !canLoadCampaignRecord(result.record, id))
+      ) {
+        res.status(500).json({
+          error: damage.detail,
+          code: CAMPAIGN_DAMAGED_CODE,
+        });
+        return;
       }
+      if (damage) res.setHeader(CAMPAIGN_DAMAGED_HEADER, damage.damage);
       // A reader that cannot process the contracts in this record is not
       // handed them (S1b). The 404/500/422 answers above carry no body.
       if (

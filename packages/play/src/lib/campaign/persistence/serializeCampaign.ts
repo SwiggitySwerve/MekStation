@@ -7,6 +7,7 @@
  * `Date`s, `Money` restored as `Money`.
  */
 
+import type { CampaignGoneBack } from '@/types/campaign/BattleCorrection';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { CampaignType } from '@/types/campaign/CampaignType';
@@ -307,7 +308,76 @@ export function deserializeCampaignBody(
   } as ICampaign);
 }
 
-/** The page loader owns the shape. Validate without reserializing and dropping unknown fields. */
+const isObject = (value: unknown): boolean =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+
+const isIdList = (ids: unknown): boolean =>
+  Array.isArray(ids) && ids.every((id) => typeof id === 'string');
+
+/** Both restores and corrections feed the history view and close lost battles. */
+function canLoadCorrection(entry: CampaignGoneBack): boolean {
+  if (
+    typeof entry?.correctedAt !== 'string' ||
+    typeof entry.lost?.backTo !== 'string' ||
+    typeof entry.lost.from !== 'string' ||
+    !isIdList(entry.lost.battleIds) ||
+    !isIdList(entry.lost.recountedBattleIds)
+  )
+    return false;
+  if ('matchId' in entry)
+    return (
+      typeof entry.matchId === 'string' &&
+      isObject(entry.before) &&
+      isObject(entry.after)
+    );
+  return (
+    entry.repairOf === undefined ||
+    (typeof entry.repairOf?.campaignId === 'string' &&
+      typeof entry.repairOf.name === 'string')
+  );
+}
+
+/** The dashboard can receive a cached campaign before the server answers. */
+export function canLoadCampaignDashboard(
+  input: Pick<SerializedCampaignBody, 'options' | 'battleCorrections'>,
+): boolean {
+  return (
+    isObject(input.options) &&
+    (input.battleCorrections === undefined ||
+      (Array.isArray(input.battleCorrections) &&
+        input.battleCorrections.every(canLoadCorrection)))
+  );
+}
+
+/** Money defaults a missing amount to zero and rounds to cents. A page must
+ * be able to save again without changing a single stored ledger amount. */
+function keepsLedgerAmounts(
+  saved: SerializedFinances,
+  next: SerializedFinances,
+): boolean {
+  const unchanged = (amount: number, after: number | undefined): boolean =>
+    Number.isFinite(amount) && amount === after;
+  return (
+    unchanged(saved.balance, next.balance) &&
+    saved.transactions.every((entry, i) =>
+      unchanged(entry.amount, next.transactions[i]?.amount),
+    ) &&
+    (saved.loans ?? []).every((loan, i) => {
+      const after = next.loans?.[i];
+      return (
+        !!after &&
+        unchanged(loan.principal, after.principal) &&
+        unchanged(loan.monthlyPayment, after.monthlyPayment) &&
+        unchanged(loan.remainingPrincipal, after.remainingPrincipal)
+      );
+    })
+  );
+}
+
+/**
+ * Exercise the page loader and its next save without replacing the original body.
+ * @spec docs/OWNER-DECISIONS.md#shared-history-and-repair
+ */
 export function canLoadCampaignBody(body: SerializedCampaignBody): boolean {
   try {
     if (
@@ -317,21 +387,17 @@ export function canLoadCampaignBody(body: SerializedCampaignBody): boolean {
       typeof body.factionId !== 'string' ||
       typeof body.currentDate !== 'string' ||
       !Number.isFinite(body.finances?.balance) ||
-      !body.factionStandings ||
-      typeof body.factionStandings !== 'object' ||
-      Array.isArray(body.factionStandings)
+      !isObject(body.factionStandings) ||
+      !Array.isArray(body.forces) ||
+      !canLoadCampaignDashboard(body)
     )
       return false;
-    // A Date can be constructed from invalid text. Exercise the page's
-    // next save as well as its load, without replacing the stored body.
+    // Invalid dates can be constructed but fail on the next save.
     const campaign = deserializeCampaignBody(body);
-    serializeCampaign(campaign);
+    const next = serializeCampaign(campaign);
+    if (!keepsLedgerAmounts(body.finances, next.finances)) return false;
     for (const force of campaign.forces.values()) {
-      if (
-        typeof force?.id !== 'string' ||
-        !Array.isArray(force.unitIds) ||
-        force.unitIds.some((id) => typeof id !== 'string')
-      )
+      if (typeof force?.id !== 'string' || !isIdList(force.unitIds))
         return false;
     }
     for (const standing of Object.values(campaign.factionStandings)) {
