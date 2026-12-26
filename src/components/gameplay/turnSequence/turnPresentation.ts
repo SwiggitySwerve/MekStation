@@ -116,6 +116,7 @@ interface IInitiativeScores {
 /** The same dice and modifiers appear during the decision and in history. */
 export function initiativeScores(
   roll: IInitiativeRolledPayload,
+  openBattle = false,
 ): IInitiativeScores {
   const player = score(roll.playerRoll, roll.playerModifier, roll.playerTotal);
   const opponent = score(
@@ -126,7 +127,12 @@ export function initiativeScores(
   return {
     player: player.label,
     opponent: opponent.label,
-    tied: player.total === opponent.total,
+    // Open battles omit both totals for unmodified rolls. Under fog a
+    // displayed roll can lack a private modifier, even on both sides.
+    tied:
+      player.total === opponent.total &&
+      (openBattle ||
+        (roll.playerTotal !== undefined && roll.opponentTotal !== undefined)),
   };
 }
 

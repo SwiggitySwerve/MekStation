@@ -465,6 +465,8 @@ export interface IIntentErrorToastProps {
   readonly reason?: string;
   /** The last order in words, when the notice says what became of it. */
   readonly order?: string;
+  /** Recovered receipts stay in the queue alongside the final result. */
+  readonly completed?: boolean;
   /** The game master can open the tools on this board. */
   readonly gmTools?: boolean;
   readonly onDismiss: () => void;
@@ -505,15 +507,20 @@ function lastOrderSentence(
   kind: IntentNoticeKind | undefined,
   order: string,
   gmTools: boolean,
+  completed: boolean,
 ): React.ReactNode {
   switch (kind) {
     case IntentNoticeKind.LastOrderUnconfirmed:
       return `Could not verify your order: ${order}. Check the battle before trying again.`;
     case IntentNoticeKind.LastOrderAccepted:
-      if (order === 'Pass') return <strong>Pass accepted.</strong>;
+      if (!completed && order === 'Pass')
+        return <strong>Pass accepted.</strong>;
       return (
         <>
-          <strong className="block sm:inline">Order accepted.</strong> {order}
+          <strong className="block sm:inline">
+            {completed ? 'Earlier order accepted.' : 'Order accepted.'}
+          </strong>{' '}
+          {order}
         </>
       );
     case IntentNoticeKind.LastOrderMissed:
@@ -542,6 +549,7 @@ export function IntentErrorToast({
   code,
   reason,
   order,
+  completed = false,
   gmTools = false,
   onDismiss,
 }: IIntentErrorToastProps): React.ReactElement {
@@ -568,7 +576,7 @@ export function IntentErrorToast({
         }
       >
         <span data-code={code}>
-          {order && lastOrderSentence(kind, order, gmTools)}
+          {order && lastOrderSentence(kind, order, gmTools, completed)}
           {informational ? (
             reason
           ) : (
