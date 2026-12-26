@@ -5,6 +5,8 @@
 
 import type { ServerResponse } from 'node:http';
 
+import { RETURN_TO_GAME } from '@/lib/multiplayer/homeDoorGame';
+
 export const PAGE_HEADERS = {
   'Content-Type': 'text/html; charset=utf-8',
   'Content-Security-Policy':
@@ -54,6 +56,7 @@ export function writeEntryPage(
   status: number,
   problem = '',
   code = '',
+  returnMatchId?: string,
 ): void {
   writePage(
     res,
@@ -62,7 +65,8 @@ export function writeEntryPage(
 <p>Returning? Use the browser you joined with to find your seat.</p>
 <p>${code ? 'The code is filled in. Type your name to join.' : 'Ask the host for the code under Home Network. Enter it and your name below.'}</p>
 ${problem ? `<p class="problem" role="alert">${problem}</p>` : ''}
-<form method="post" action="/door">
+<form method="post" action="${returnMatchId ? RETURN_TO_GAME : '/door'}">
+${returnMatchId ? `<input type="hidden" name="returnMatchId" value="${encodeURIComponent(returnMatchId)}">` : ''}
 <label for="code">Code</label><input id="code" name="code" autocomplete="off" autocapitalize="characters" required maxlength="16"${code && ` value="${code}"`}>
 <label for="name">Your Name</label><input id="name" name="name" autocomplete="nickname" required maxlength="64">
 <button type="submit">Join Game</button>
@@ -73,10 +77,11 @@ ${problem ? `<p class="problem" role="alert">${problem}</p>` : ''}
 export function writeBookmarkChoice(
   res: ServerResponse,
   confirmedPage: string,
+  status = 409,
 ): void {
   writePage(
     res,
-    409,
+    status,
     `<h1>Check the Battle</h1>
 <p>This link may be for a different battle. Ask the host which battle is open.</p>
 <p>If it’s the wrong one, close this page and ask for a new link.</p>

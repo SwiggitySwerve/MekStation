@@ -12,6 +12,7 @@ import type { AwayGameState, IAwayGame } from '@/lib/multiplayer/awayGame';
 import { Button, buttonClasses, Input, Notice } from '@/components/ui';
 import { LogSign } from '@/components/ui/Log';
 import { KindSign } from '@/components/ui/LogKind';
+import { DIFFERENT_GAME } from '@/lib/multiplayer/homeDoorGame';
 import {
   DISPLAY_NAME_MAX_LENGTH,
   playName,
@@ -184,6 +185,7 @@ export function AwayGames({
     readonly address: string;
     readonly code: string;
     readonly name?: string;
+    readonly returnMatchId?: string;
   }>({ address: '', code: '' });
   const form = { name: playName(deviceName), ...typed };
   const [returning, setReturning] = useState<string | null>(null);
@@ -237,12 +239,17 @@ export function AwayGames({
       void run(() => openGame(game.matchId), game.matchId);
     } else if (game.state === 'needs-code') {
       setError(null);
-      setForm({ address: game.address, name: game.displayName, code: '' });
+      setForm({
+        address: game.address,
+        name: game.displayName,
+        code: '',
+        returnMatchId: game.matchId,
+      });
       codeField.current?.focus();
     }
   }
 
-  const field = (key: keyof typeof form) => ({
+  const field = (key: 'address' | 'code' | 'name') => ({
     variant: 'compact' as const,
     value: form[key],
     required: true,
@@ -293,7 +300,9 @@ export function AwayGames({
           event.preventDefault();
           void run(async () => {
             const { game } = await ask<{ game: IAwayGame }>(form);
-            setForm({ ...typed, code: '' });
+            if (form.returnMatchId && game.matchId !== form.returnMatchId)
+              throw new Error(DIFFERENT_GAME);
+            setForm({ address: form.address, name: form.name, code: '' });
             await openGame(game.matchId);
           });
         }}
@@ -334,6 +343,20 @@ export function AwayGames({
         >
           {busy && !returning ? 'Joining…' : 'Join Game'}
         </Button>
+        {form.returnMatchId && (
+          <Button
+            type="button"
+            variant="secondary"
+            fullWidth
+            disabled={busy}
+            onClick={() => {
+              setError(null);
+              setForm({ address: '', code: '' });
+            }}
+          >
+            Join a Different Game
+          </Button>
+        )}
       </form>
       <Notice tone="warning" className="mt-3">
         {!games.some((game) => game.matchId === returning) && error}

@@ -8,7 +8,12 @@ import type { IDoorGuests } from './homeDoorGuests';
 
 import { seatCookies, sessionOf } from './homeDoorCookies';
 import { readBody, redirect } from './homeDoorHttp';
-import { writeEntryPage, writeRefusal, writeWayIn } from './homeDoorPages';
+import {
+  writeBookmarkChoice,
+  writeEntryPage,
+  writeRefusal,
+  writeWayIn,
+} from './homeDoorPages';
 import { mayEnterGame } from './homeDoorPlayers';
 import {
   confirmedBattlePage,
@@ -29,6 +34,7 @@ export async function join(
   res: ServerResponse,
   address: string,
   close: (reason: string) => Promise<void>,
+  savedReturn: boolean,
 ): Promise<void> {
   const type = req.headers['content-type'] ?? '';
   const body = type.startsWith('application/x-www-form-urlencoded')
@@ -39,26 +45,30 @@ export async function join(
     return writeRefusal(res);
   }
   const form = new URLSearchParams(body);
+  const selected = form.get('returnMatchId');
+  if ((savedReturn || selected !== null) && selected !== game.matchId)
+    return writeBookmarkChoice(res, '/', 412);
+  const retry = (status: number, problem: string) =>
+    writeEntryPage(res, status, problem, '', selected ?? undefined);
   const name = TokenIssueBodySchema.shape.displayName.safeParse(
     form.get('name') ?? '',
   );
   if (!name.success || name.data === undefined)
-    return writeEntryPage(res, 400, 'Type a name of up to 64 characters.');
+    return retry(400, 'Type a name of up to 64 characters.');
   const verdict = guests.tryCode(form.get('code') ?? '', address);
   if (verdict === 'close-door') {
-    writeEntryPage(res, 401, 'The door is now closed. Ask the host.');
+    retry(401, 'The door is now closed. Ask the host.');
     await close(TOO_MANY_TRIES);
     return;
   }
   if (verdict === 'blocked')
-    return writeEntryPage(res, 429, 'Too many wrong codes from here.');
-  if (verdict === 'wrong')
-    return writeEntryPage(res, 401, 'That code is not right.');
+    return retry(429, 'Too many wrong codes from here.');
+  if (verdict === 'wrong') return retry(401, 'That code is not right.');
   const earlier = sessionOf(req, game);
   if (!(await mayEnterGame(game, guests.returning(earlier))))
-    return writeEntryPage(res, 409, BATTLE_STARTED);
+    return retry(409, BATTLE_STARTED);
   const admitted = await guests.admit(name.data, earlier);
-  if (!admitted) return writeEntryPage(res, 429, 'No more players can join.');
+  if (!admitted) return retry(429, 'No more players can join.');
   redirect(res, doorGamePage(game), seatCookies(game, admitted.session));
 }
 

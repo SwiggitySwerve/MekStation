@@ -424,3 +424,41 @@ it('prior lobby observers cannot fill returning player places after a restart', 
   }
   expect(await playerOf(robin)).toBe(seat);
 });
+
+it('keeps a scanned game on the form through a retry and a listener switch', async () => {
+  const page = await ask(scanLink(url, code, MATCH).slice(url.length));
+  const bound = (html: string) =>
+    html.match(/name="returnMatchId" value="([\w-]+)"/)?.[1];
+  const returnMatchId = bound(await page.text());
+  expect(returnMatchId).toBe(MATCH);
+  const submit = (entered: string, cookie = '') =>
+    fetch(url + '/door/return', {
+      method: 'POST',
+      headers: { cookie },
+      redirect: 'manual',
+      body: new URLSearchParams({
+        code: entered,
+        name: 'Robin',
+        returnMatchId: returnMatchId!,
+      }),
+    });
+  const retry = await submit('wrong');
+  expect(retry.status).toBe(401);
+  expect(bound(await retry.text())).toBe(MATCH);
+  const other = 'd49117e4-8e91-4315-809f-b3c19c1219b0';
+  await store.updateMatchMeta(MATCH, { roomCode: null });
+  await store.createMatch({
+    ...warmReconnectMeta,
+    matchId: other,
+    status: 'lobby',
+    roomCode: 'ABC234',
+  });
+  await openDoor(other);
+  const blair = await cookieOf('Blair');
+  const saved = store.homeGuests.list(other);
+  const refused = await submit(code, blair);
+  expect(refused.status).toBe(412);
+  expect(refused.headers.getSetCookie()).toEqual([]);
+  expect(await refused.text()).toContain('Open the Current Game');
+  expect(store.homeGuests.list(other)).toEqual(saved);
+});

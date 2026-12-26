@@ -43,18 +43,25 @@ export default async function handler(
     return;
   }
   const body = (req.body ?? {}) as Record<string, unknown>;
-  const { address, code, name, matchId } = body;
+  const { address, code, name, matchId, returnMatchId } = body;
   if (isText(matchId)) {
     const way = await games.wayIn(matchId);
     if (way.ok) res.status(200).json({ url: way.value });
     else res.status(409).json({ error: way.error });
     return;
   }
+  if (
+    returnMatchId !== undefined &&
+    (!isText(returnMatchId) || !returnMatchId.trim())
+  ) {
+    res.status(400).json({ error: 'Choose a saved game.' });
+    return;
+  }
   if (!isText(address) || !isText(code) || !isText(name)) {
     res.status(400).json({ error: 'Type the address, the code and a name.' });
     return;
   }
-  const joined = await games.join({ address, code, name });
+  const joined = await games.join({ address, code, name, returnMatchId });
   if (joined.ok) res.status(200).json({ game: joined.value });
   else res.status(409).json({ error: joined.error });
 }

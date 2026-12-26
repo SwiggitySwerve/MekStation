@@ -32,6 +32,12 @@ export interface IDoorGameInfo {
   readonly battles: readonly string[];
 }
 
+// Earlier hosts ignore extra fields on /door. A saved return must fail closed.
+export const RETURN_TO_GAME = '/door/return';
+
+export const DIFFERENT_GAME =
+  'The host has a different game open. Ask them to open the game you chose.';
+
 /** Told to anybody who is no player of a battle that has begun. */
 export const BATTLE_STARTED =
   'This battle has already started. Use the browser you joined with.';

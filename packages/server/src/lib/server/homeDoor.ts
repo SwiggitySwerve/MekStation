@@ -15,7 +15,7 @@ import type { Duplex } from 'node:stream';
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
 
-import { BATTLE_STARTED } from '@/lib/multiplayer/homeDoorGame';
+import { BATTLE_STARTED, RETURN_TO_GAME } from '@/lib/multiplayer/homeDoorGame';
 import { readHomeEntry } from '@/lib/multiplayer/homeDoorStatus';
 import { verifyPlayerToken } from '@/lib/multiplayer/server/auth';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
@@ -193,6 +193,7 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
           entry.matchId && entry.matchId !== seats.game.matchId
             ? ''
             : entry.code,
+          entry.matchId,
         );
     }
     if (!fromHome(at, req)) return writeRefusal(res);
@@ -202,8 +203,18 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
         : writeRefusal(res);
     const { game, guests } = seats;
     const session = sessionOf(req, game);
-    if (target?.path === '/door' && req.method === 'POST')
-      return join(seats, req, res, peerAddress(req) ?? '', close);
+    if (
+      (target?.path === '/door' || target?.path === RETURN_TO_GAME) &&
+      req.method === 'POST'
+    )
+      return join(
+        seats,
+        req,
+        res,
+        peerAddress(req) ?? '',
+        close,
+        target.path === RETURN_TO_GAME,
+      );
     const guest = await returningGuest(seats, session);
     if (guest === 'not-playing')
       return writeEntryPage(res, 409, BATTLE_STARTED);
@@ -214,6 +225,7 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
             200,
             '',
             entry?.matchId && entry.matchId !== game.matchId ? '' : entry?.code,
+            entry?.matchId,
           )
         : writeRefusal(res);
     }

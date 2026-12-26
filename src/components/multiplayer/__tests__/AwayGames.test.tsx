@@ -178,7 +178,28 @@ it('asks for a fresh invitation and prepares only the chosen game for code entry
     address: game.address,
     name: 'Robin',
     code: 'ABCD EFGH',
+    returnMatchId: game.matchId,
   });
+});
+
+it('never opens a different game on a saved return and can start a separate join', async () => {
+  games = [{ ...game, matchId: 'chosen', state: 'needs-code' }];
+  render(<AwayGames />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Enter Code' }));
+  fireEvent.change(screen.getByLabelText('Code'), {
+    target: { value: 'ABCD EFGH' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Join Game' }));
+  await waitFor(() => expect(posted).toHaveLength(1));
+  expect(await screen.findByText(/different game/)).toBeVisible();
+  expect(window.open).not.toHaveBeenCalled();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Join a Different Game' }),
+  );
+  expect(screen.getByLabelText('Code')).toHaveValue('');
+  fillAndJoin();
+  await waitFor(() => expect(window.open).toHaveBeenCalledTimes(1));
+  expect(posted[1]).not.toHaveProperty('returnMatchId');
 });
 
 it('keeps joining first when the only saved battle is over', async () => {

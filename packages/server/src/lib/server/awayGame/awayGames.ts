@@ -9,6 +9,7 @@ import type { IAwayCampaign } from '@/lib/multiplayer/awayCampaign';
 import type { AwayGameState, IAwayGame } from '@/lib/multiplayer/awayGame';
 import type { IDoorBuild, IDoorGameInfo } from '@/lib/multiplayer/homeDoorGame';
 
+import { DIFFERENT_GAME } from '@/lib/multiplayer/homeDoorGame';
 import { logger } from '@/utils/logger';
 
 import type { AwayGameBook, IAwayGameRow } from './awayGameBook';
@@ -48,6 +49,7 @@ export interface IAwayGames {
     readonly address: string;
     readonly code: string;
     readonly name: string;
+    readonly returnMatchId?: string;
   }): Promise<AwayAnswer<IAwayGame>>;
   /** The address that opens a joined game in the browser, once. */
   wayIn(matchId: string): Promise<AwayAnswer<string>>;
@@ -235,7 +237,7 @@ export function createAwayGames(options: IAwayGamesOptions): IAwayGames {
     });
 
   return {
-    async join({ address, code, name }) {
+    async join({ address, code, name, returnMatchId }) {
       const at = parseDoorAddress(address);
       if (!at)
         return refuse(
@@ -243,16 +245,26 @@ export function createAwayGames(options: IAwayGamesOptions): IAwayGames {
         );
       const sessions = book
         .all()
-        .filter((row) => row.host === at.host && row.port === at.port)
+        .filter(
+          (row) =>
+            row.host === at.host &&
+            row.port === at.port &&
+            (returnMatchId === undefined || row.matchId === returnMatchId),
+        )
         .slice(0, 8)
         .map((row) => row.session);
       const door = connect({ ...at, sessions });
-      const joined = await door.join({ code, name });
+      const joined = await door.join({ code, name, returnMatchId });
       if (joined.kind === 'refused') return refuse(joined.message);
       const [info, identity] = [await door.game(), await door.identity()];
       if (info.kind === 'refused') return refuse(info.message);
       if (identity.kind === 'refused') return refuse(identity.message);
       const { matchId, kind, recordKey } = info.value;
+      if (
+        (returnMatchId !== undefined && matchId !== returnMatchId) ||
+        identity.value.matchId !== matchId
+      )
+        return refuse(DIFFERENT_GAME);
       book.keep({
         matchId,
         kind,
