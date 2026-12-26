@@ -227,16 +227,16 @@ export const standaloneCatalogEntries: readonly SweptScreenEntry[] = [
     goto: '/multiplayer',
     primaryAffordances: [
       affordance({
-        label: 'choose units button',
-        role: 'button',
-        name: 'Choose Units',
+        label: 'room code',
+        role: 'textbox',
+        name: 'Room Code',
       }),
     ],
     overlapTargets: [
       affordance({
-        label: 'choose units button',
+        label: 'join match button',
         role: 'button',
-        name: 'Choose Units',
+        name: 'Join Match',
       }),
       affordance({
         label: 'room code',
