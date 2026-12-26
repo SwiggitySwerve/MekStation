@@ -166,6 +166,7 @@ function openCampaign(
       store,
       setLaunchError,
       setIsLaunching: jest.fn(),
+      left: new AbortController().signal,
       onReinforcementsRolled,
     });
   /** The units the page still sends of those chosen, and whether they can go. */

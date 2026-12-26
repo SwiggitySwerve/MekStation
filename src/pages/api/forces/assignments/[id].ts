@@ -12,9 +12,11 @@ import {
   type ForceChangeResponse,
 } from '@/api-routes/changedForces';
 import {
+  type AssignmentRequest,
+  saveAssignment,
+} from '@/api-routes/forceAssignments';
+import {
   assignmentsHoldSoloLink,
-  forceHoldsSoloLink,
-  linksSoloWorkspace,
   SOLO_WORKSPACE_REFUSAL,
 } from '@/api-routes/legacySoloWorkspaceGuard';
 import {
@@ -24,19 +26,9 @@ import {
   sendOperationFailure as sendAssignmentFailure,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
-import { getForceRepository } from '@/services/forces/ForceRepository';
 import { getForceService } from '@/services/forces/ForceService';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
-import { ForcePosition } from '@/types/force';
 
-const FORCES_ASSIGNMENTS_ID_TS_FAILED_TO_ASSIGN_PILOT_AND_UNIT_1 =
-  'Failed to assign pilot and unit';
-const FORCES_ASSIGNMENTS_ID_TS_FAILED_TO_ASSIGN_PILOT_2 =
-  'Failed to assign pilot';
-const FORCES_ASSIGNMENTS_ID_TS_FAILED_TO_ASSIGN_UNIT_3 =
-  'Failed to assign unit';
-const FORCES_ASSIGNMENTS_ID_TS_FAILED_TO_SET_POSITION_4 =
-  'Failed to set position';
 const FORCES_ASSIGNMENTS_ID_TS_FAILED_TO_UPDATE_ASSIGNMENT_5 =
   'Failed to update assignment';
 const FORCES_ASSIGNMENTS_ID_TS_FAILED_TO_CLEAR_ASSIGNMENT_6 =
@@ -47,19 +39,6 @@ const FORCES_ASSIGNMENTS_ID_TS_FAILED_TO_CLEAR_ASSIGNMENT_6 =
 // =============================================================================
 
 type OperationResponse = ForceChangeResponse;
-
-// =============================================================================
-// Request Types
-// =============================================================================
-
-interface UpdateAssignmentBody {
-  pilotId?: string;
-  unitId?: string;
-  /** Campaign roster link for `unitId` (T1); ignored without `unitId`. */
-  rosterUnitId?: string;
-  campaignId?: string;
-  position?: ForcePosition;
-}
 
 // =============================================================================
 // Handler
@@ -95,18 +74,6 @@ export default async function handler(
 }
 
 /**
- * Older force requests may carry a roster link without its campaign.
- */
-function rosterUnitIdArg(
-  body: UpdateAssignmentBody,
-): [] | [string] | [string, string] {
-  if (typeof body.rosterUnitId !== 'string' || !body.rosterUnitId) return [];
-  return body.campaignId
-    ? [body.rosterUnitId, body.campaignId]
-    : [body.rosterUnitId];
-}
-
-/**
  * PUT /api/forces/assignments/[id] - Update an assignment
  */
 function handlePut(
@@ -116,110 +83,9 @@ function handlePut(
   res: NextApiResponse<OperationResponse | ApiErrorResponse>,
 ) {
   try {
-    const body = req.body as UpdateAssignmentBody;
-    if (
-      body.campaignId !== undefined &&
-      (typeof body.campaignId !== 'string' ||
-        !body.campaignId.trim() ||
-        typeof body.rosterUnitId !== 'string' ||
-        !body.rosterUnitId.trim())
-    ) {
-      return res.status(400).json({
-        error:
-          'A campaign assignment requires both campaign and roster unit IDs.',
-      });
-    }
-    // An enrolled workspace's roster links belong to its solo route.
-    const db = getSQLiteService().getDatabase();
-    if (
-      linksSoloWorkspace(db, body.campaignId) ||
-      assignmentsHoldSoloLink(db, [assignmentId])
-    ) {
-      return res.status(403).json({ error: SOLO_WORKSPACE_REFUSAL });
-    }
-    // A new lead also changes the old one, which may be any slot of the force.
-    if (body.position === ForcePosition.Lead) {
-      const force = getForceRepository().getForceByAssignmentId(assignmentId);
-      if (force && forceHoldsSoloLink(db, force.id)) {
-        return res.status(403).json({ error: SOLO_WORKSPACE_REFUSAL });
-      }
-    }
-
-    // Handle pilot and unit assignment together
-    if (body.pilotId !== undefined && body.unitId !== undefined) {
-      const result = forceService.assignPilotAndUnit(
-        assignmentId,
-        body.pilotId,
-        body.unitId,
-        ...rosterUnitIdArg(body),
-      );
-      if (result.success) {
-        return res.status(200).json(withChangedForces(result, [assignmentId]));
-      } else {
-        sendAssignmentFailure(
-          res,
-          result,
-          FORCES_ASSIGNMENTS_ID_TS_FAILED_TO_ASSIGN_PILOT_AND_UNIT_1,
-        );
-        return;
-      }
-    }
-
-    // Handle pilot assignment only
-    if (body.pilotId !== undefined) {
-      const result = forceService.assignPilot(assignmentId, body.pilotId);
-      if (result.success) {
-        return res.status(200).json(withChangedForces(result, [assignmentId]));
-      } else {
-        sendAssignmentFailure(
-          res,
-          result,
-          FORCES_ASSIGNMENTS_ID_TS_FAILED_TO_ASSIGN_PILOT_2,
-        );
-        return;
-      }
-    }
-
-    // Handle unit assignment only
-    if (body.unitId !== undefined) {
-      const result = forceService.assignUnit(
-        assignmentId,
-        body.unitId,
-        ...rosterUnitIdArg(body),
-      );
-      if (result.success) {
-        return res.status(200).json(withChangedForces(result, [assignmentId]));
-      } else {
-        sendAssignmentFailure(
-          res,
-          result,
-          FORCES_ASSIGNMENTS_ID_TS_FAILED_TO_ASSIGN_UNIT_3,
-        );
-        return;
-      }
-    }
-
-    // Handle position update
-    if (body.position !== undefined) {
-      const result = forceService.setAssignmentPosition(
-        assignmentId,
-        body.position,
-      );
-      if (result.success) {
-        return res.status(200).json(withChangedForces(result, [assignmentId]));
-      } else {
-        sendAssignmentFailure(
-          res,
-          result,
-          FORCES_ASSIGNMENTS_ID_TS_FAILED_TO_SET_POSITION_4,
-        );
-        return;
-      }
-    }
-
-    return res.status(400).json({
-      error: 'No update provided. Expected pilotId, unitId, or position',
-    });
+    saveAssignment(forceService, assignmentId, req.body as AssignmentRequest);
+    const saved = { success: true, id: assignmentId };
+    return res.status(200).json(withChangedForces(saved, [assignmentId]));
   } catch (error) {
     sendAssignmentError(
       res,

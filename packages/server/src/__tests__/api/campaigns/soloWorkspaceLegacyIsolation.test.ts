@@ -43,6 +43,7 @@ import forceHandler from '@/pages/api/forces/[id]';
 import cloneHandler from '@/pages/api/forces/[id]/clone';
 import assignmentHandler from '@/pages/api/forces/assignments/[id]';
 import swapHandler from '@/pages/api/forces/assignments/swap';
+import forcesHandler from '@/pages/api/forces/index';
 import pilotHandler from '@/pages/api/pilots/[id]';
 import gunneryHandler from '@/pages/api/pilots/[id]/improve-gunnery';
 import pilotingHandler from '@/pages/api/pilots/[id]/improve-piloting';
@@ -279,6 +280,26 @@ describe('force assignments', () => {
       expect(result).toEqual({ status: 403, json: { error: REFUSAL } });
     }
     expect(row(plain)).toEqual(before);
+  });
+
+  it('refuses a new force with a unit that links to an enrolled workspace roster', async () => {
+    enroll();
+    const before = getForceRepository().getAllForces();
+    const result = await call(
+      forcesHandler,
+      'POST',
+      {},
+      {
+        name: 'Legacy lance',
+        forceType: ForceType.Lance,
+        units: [
+          { unitId: 'locust-lct-1v' },
+          { unitId: 'atlas-as7-d', rosterUnitId: 'alpha', campaignId: SOLO },
+        ],
+      },
+    );
+    expect(result).toEqual({ status: 403, json: { error: REFUSAL } });
+    expect(getForceRepository().getAllForces()).toEqual(before);
   });
 
   it('refuses PUT and DELETE on an assignment that already holds a protected link', async () => {

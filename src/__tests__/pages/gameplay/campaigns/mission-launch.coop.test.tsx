@@ -1175,6 +1175,41 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     );
   });
 
+  it.each([
+    ['opens the battle once the server answers', false],
+    ['opens nothing for a player who has left', true],
+  ])('says that the server is silent, and %s', async (_what, leaves) => {
+    mockGetCampaign.mockReturnValue(makeSoloLaunchCampaign('Solo Launch'));
+    let answer: (result: object) => void = () => undefined;
+    mockMaterializeCampaignMissionEncounter.mockReturnValue(
+      new Promise((resolve) => (answer = resolve)),
+    );
+    const page = render(<CoopMissionLaunchPage />);
+    await act(async () => undefined);
+    await act(async () => {
+      screen.getByTestId('launch-mission-direct').click();
+    });
+    await waitFor(() =>
+      expect(mockMaterializeCampaignMissionEncounter).toHaveBeenCalled(),
+    );
+    const { onSilent, left } =
+      mockMaterializeCampaignMissionEncounter.mock.calls[0][0];
+    act(() => onSilent('Trying again…'));
+    expect(screen.getByTestId('mission-launch-error')).toHaveTextContent(
+      'Trying again…',
+    );
+    act(() => onSilent(null));
+    expect(screen.queryByText('Trying again…')).toBeNull();
+
+    expect(left.aborted).toBe(false);
+    if (leaves) page.unmount();
+    expect(left.aborted).toBe(leaves);
+    await act(async () => answer({ encounterId: 'encounter-solo-1' }));
+    await waitFor(() => expect(mockPersistCampaign).toHaveBeenCalled());
+    await act(async () => undefined);
+    expect(mockRouterPush).toHaveBeenCalledTimes(leaves ? 0 : 1);
+  });
+
   it('keeps the launch page in place when the campaign checkpoint fails', async () => {
     const campaign = makeSoloLaunchCampaign('Solo Launch Persistence Failure');
     mockGetCampaign.mockReturnValue(campaign);

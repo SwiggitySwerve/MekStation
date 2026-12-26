@@ -2,7 +2,8 @@
  * Forces API - List and Create
  *
  * GET /api/forces - List all forces
- * POST /api/forces - Create a new force
+ * POST /api/forces - Create a new force, with `units` in its slots: all of it
+ *   or, when a unit is refused, nothing
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -10,13 +11,14 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import type { IForceOperationResult } from '@/services/forces/ForceRepository.types';
 import type { IForce, ICreateForceRequest } from '@/types/force';
 
+import { createForceWithUnits } from '@/api-routes/forceAssignments';
 import {
   initializeApiDatabase,
   sendCaughtApiError,
-  sendOperationFailure,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
 import { getForceService } from '@/services/forces/ForceService';
+import { isNewRecordId } from '@/utils/uuid';
 
 // =============================================================================
 // Response Types
@@ -84,7 +86,7 @@ function handlePost(
   res: NextApiResponse<CreateResponse | ApiErrorResponse>,
 ) {
   try {
-    const body = req.body as ICreateForceRequest;
+    const body = req.body as ICreateForceRequest & { units?: unknown };
 
     if (!body.name) {
       return res.status(400).json({ error: 'Missing required field: name' });
@@ -96,15 +98,16 @@ function handlePost(
         .json({ error: 'Missing required field: forceType' });
     }
 
-    const result = forceService.createForce(body);
-
-    if (result.success && result.id) {
-      const force = forceService.getForce(result.id);
-      return res.status(201).json({ ...result, force: force || undefined });
-    } else {
-      sendOperationFailure(res, result, 'Failed to create force');
-      return;
+    if (body.id !== undefined && !isNewRecordId('force', body.id)) {
+      return res.status(400).json({ error: 'Invalid force id' });
     }
+
+    const { units = [] } = body;
+    if (!Array.isArray(units) || units.includes(null)) {
+      return res.status(400).json({ error: 'Invalid list of units' });
+    }
+    const force = createForceWithUnits(forceService, body, units);
+    return res.status(201).json({ success: true, id: force.id, force });
   } catch (error) {
     sendCaughtApiError(res, error, 'Failed to create force');
     return;

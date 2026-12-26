@@ -219,10 +219,9 @@ async function launched(
             assignments: Array.from({ length: 36 }, (_, i) => ({
               id: `slot-${forces}-${i}`,
             })),
+            stats: { totalBV: 1300 * units },
           },
         };
-      if (url === '/api/forces/force-1')
-        payload = { force: { stats: { totalBV: 1300 * units } } };
       if (url === '/api/campaigns/campaign-1/battle-value') {
         const { groups } = JSON.parse(String(init!.body)) as {
           groups: unknown[][];
@@ -250,10 +249,14 @@ async function launched(
   return { result, calls };
 }
 
-const enemiesOf = (calls: Awaited<ReturnType<typeof launched>>['calls']) =>
+/** The units sent with each force, the player's first. */
+const unitsOf = (calls: Awaited<ReturnType<typeof launched>>['calls']) =>
   calls
-    .filter(({ url }) => url.startsWith('/api/forces/assignments/slot-2-'))
-    .map(({ body }) => body.unitId);
+    .filter(({ url }) => url === '/api/forces')
+    .map(({ body }) => body.units as { unitId: string }[]);
+
+const enemiesOf = (calls: Awaited<ReturnType<typeof launched>>['calls']) =>
+  unitsOf(calls)[1].map(({ unitId }) => unitId);
 
 it('opens a new encounter with the battle’s map, goal and enemy', async () => {
   const { result, calls } = await launched(1);
@@ -261,9 +264,7 @@ it('opens a new encounter with the battle’s map, goal and enemy', async () => 
   const kurita = factionForceEntries('DC', 3025).map(
     ({ sourceUnitId }) => sourceUnitId,
   );
-  const enemies = calls
-    .filter(({ url }) => url.startsWith('/api/forces/assignments/slot-2'))
-    .map(({ body }) => body.unitId);
+  const enemies = enemiesOf(calls);
   expect(enemies.length).toBeGreaterThan(0);
   enemies.forEach((unitId) => expect(kurita).toContain(unitId));
   expect(
@@ -283,12 +284,9 @@ it('opens a new encounter with the battle’s map, goal and enemy', async () => 
 
 it('sends a whole company, against more than twelve, on a larger map', async () => {
   const { calls } = await launched(12);
-  const sent = (slots: string) =>
-    calls.filter(({ url }) =>
-      url.startsWith(`/api/forces/assignments/${slots}`),
-    ).length;
-  expect(sent('slot-1-')).toBe(12);
-  expect(sent('slot-2-')).toBeGreaterThan(12);
+  const [mine, enemies] = unitsOf(calls);
+  expect(mine).toHaveLength(12);
+  expect(enemies.length).toBeGreaterThan(12);
   expect(
     calls
       .filter(({ url }) => url === '/api/forces')
@@ -317,9 +315,7 @@ it.each([0, 1])(
     expect(
       calls.find(({ url }) => url === '/api/encounters/enc-battle')?.body,
     ).toMatchObject({ mapConfig: { radius: 8 + count } });
-    const sent = (all: typeof calls) =>
-      all.filter(({ url }) => url.startsWith('/api/forces/assignments/'));
-    expect(sent(calls)).toEqual(sent(alone.calls));
+    expect(unitsOf(calls)).toEqual(unitsOf(alone.calls));
   },
 );
 
@@ -485,10 +481,9 @@ it.each([
               assignments: Array.from({ length: 12 }, (_, i) => ({
                 id: `slot-${i}`,
               })),
+              stats: { totalBV: 1300 },
             },
           };
-        if (url === '/api/forces/force-new')
-          payload = { force: { stats: { totalBV: 1300 } } };
         if (url === '/api/encounters')
           payload = { success: true, id: 'enc-new' };
         return { ok: true, status: 200, json: async () => payload } as Response;

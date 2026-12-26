@@ -23,7 +23,8 @@ import {
   PilotType,
 } from '@/types/pilot';
 import { loadJson, readJson, sendRequest } from '@/utils/loadJson';
-import { generateUUID } from '@/utils/uuid';
+import { answerFrom, holds, sendOnce } from '@/utils/lostAnswer';
+import { newRecordId } from '@/utils/uuid';
 
 import type {
   ListPilotsResponse,
@@ -45,7 +46,6 @@ import {
   keepUnsavedRecords,
   restoreUnsavedRecords,
 } from './unsavedPilotRecords';
-import { answerFrom, holds, sendOnce } from './utils/lostAnswer';
 
 /**
  * A pilot request not answered by then is aborted and fails like any other:
@@ -291,7 +291,10 @@ export async function sendPilotChange(
     }
     if (!answer.success) return answer;
     // What was read back is shown already.
-    if (!lost)
+    if (answer.pilots)
+      for (const pilot of answer.pilots)
+        showPilot(pilot.id, pilot, read, set, get);
+    else if (!lost)
       await showAnswer(answer, before, read, { id, removes }, set, get);
     if (!get().vaultLoaded && !listLoading()) void get().loadPilots();
     return answer;
@@ -343,32 +346,63 @@ export async function changePilot(
 const pilotPath = (id: string): string => `/api/pilots/${id}`;
 
 /**
- * Shared POST-pilot helper. The three create flows (full / template /
- * random) only differ in the JSON body shape. The page names the new pilot,
- * so it can ask for them when the answer is lost.
+ * Shared POST-pilot helper. The create flows (full / template / random / a
+ * list) only differ in the JSON body shape. The page names the new pilots, so
+ * it can ask for them when the answer is lost; `newId` is stored with all
+ * others of the request or not at all.
  */
-async function postCreatePilot(
+async function postCreate(
   body: object,
-  errorFallback: string,
+  newId: string,
   set: PilotSetFn,
   get: PilotGetFn,
-): Promise<string | null> {
+): Promise<PilotChangeResponse | null> {
   set({ isLoading: true });
-  const newId = `pilot-${generateUUID()}`;
   const created = await changePilot(
     {
       id: newId,
       path: '/api/pilots',
-      init: jsonRequest('POST', { ...body, id: newId }),
+      init: jsonRequest('POST', body),
       stored: (now) => now !== null,
     },
-    errorFallback,
+    'Failed to create pilot',
     set,
     get,
   );
-  const id = created && (created.id ?? newId);
-  set({ isLoading: listLoading(), ...(id && { selectedPilotId: id }) });
-  return id;
+  set({
+    isLoading: listLoading(),
+    ...(created && { selectedPilotId: created.id ?? newId }),
+  });
+  return created;
+}
+
+async function postCreatePilot(
+  body: object,
+  set: PilotSetFn,
+  get: PilotGetFn,
+): Promise<string | null> {
+  const id = newRecordId('pilot');
+  const created = await postCreate({ ...body, id }, id, set, get);
+  return created && (created.id ?? id);
+}
+
+/** Creates every pilot or, when one is refused, none, in one request. */
+export async function createPilotsLogic(
+  options: readonly ICreatePilotOptions[],
+  set: PilotSetFn,
+  get: PilotGetFn,
+): Promise<readonly string[] | null> {
+  const pilots = options.map((one) => ({
+    id: newRecordId('pilot'),
+    mode: 'full',
+    options: one,
+  }));
+  const last = pilots[pilots.length - 1];
+  if (!last) return [];
+  const created = await postCreate({ pilots }, last.id, set, get);
+  // After a lost answer only one of them was read.
+  if (created && !created.pilots) await get().loadPilots();
+  return created && pilots.map(({ id }) => id);
 }
 
 export function createPilotLogic(
@@ -376,12 +410,7 @@ export function createPilotLogic(
   set: PilotSetFn,
   get: PilotGetFn,
 ): Promise<string | null> {
-  return postCreatePilot(
-    { mode: 'full', options },
-    'Failed to create pilot',
-    set,
-    get,
-  );
+  return postCreatePilot({ mode: 'full', options }, set, get);
 }
 
 export function createFromTemplateLogic(
@@ -392,7 +421,6 @@ export function createFromTemplateLogic(
 ): Promise<string | null> {
   return postCreatePilot(
     { mode: 'template', template: level, identity },
-    'Failed to create pilot',
     set,
     get,
   );
@@ -404,12 +432,7 @@ export function createRandomLogic(
   get: PilotGetFn,
   skills?: IPilotSkills,
 ): Promise<string | null> {
-  return postCreatePilot(
-    { mode: 'random', identity, skills },
-    'Failed to create pilot',
-    set,
-    get,
-  );
+  return postCreatePilot({ mode: 'random', identity, skills }, set, get);
 }
 
 /**
