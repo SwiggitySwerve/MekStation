@@ -9,6 +9,10 @@
 - A retry cannot apply a battle twice. The session publishes its outcome once, and tries again if nothing received it. The store does not queue a match that is already queued or in `processedBattleIds`, and the planner returns no effects for one in `processedBattleIds`. Salvage keeps its own `salvageReportedBattleIds`, and contract payment `processedFulfilledContractIds`.
 - An outcome that fails to apply stays queued and out of `processedBattleIds`. The day reports `post_battle_apply_failed` and the store keeps the message in `outcomeApplyErrors`. The review page offers **Retry application**, and the next day advance tries again by itself.
 
+## Repair and restore
+
+[Check the waiting results](../../../../../server/src/lib/campaign/battle/validateBattleRecount.ts) before choosing a repair save or replacing a campaign from a backup or battle correction. Each reported unit needs a matching result on the same side. Older reports can omit units. The [saved battle planner](../coop/coopBattleResult.ts) uses the recorded manifest and passes each result's campaign and roster to the next calculation. Each intermediate save must load and project to the journal. This trial writes no campaign, pilot credit or history. Repair tries an older save if the trial fails.
+
 ## Pilot tallies
 
 - The roster entry holds campaign kills and missions. Each resolved participating pilot can gain a campaign tally, including a roster-only pilot. Award checks read these tallies.

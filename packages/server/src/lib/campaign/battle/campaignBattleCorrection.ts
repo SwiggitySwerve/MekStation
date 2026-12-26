@@ -57,25 +57,10 @@ import { getOrCreateHostInstanceId } from '../authority/campaignHostInstance';
 import { saveCampaignRecordThroughJournal } from '../authority/campaignRecordJournalSave';
 import { readCombatOutcomeReceipt } from '../sync/campaignCombatOutcomeInbox';
 import { battleConsequences } from './countedBattles';
-
-/** Keep a result only when its report and the crew states can be counted. */
-function canRecount(outcome: IAppliedCombatOutcome): boolean {
-  return (
-    typeof outcome?.matchId === 'string' &&
-    !!outcome.matchId &&
-    outcome.report?.matchId === outcome.matchId &&
-    Array.isArray(outcome.report.units) &&
-    outcome.report.units.every((unit) => typeof unit?.unitId === 'string') &&
-    Array.isArray(outcome.unitDeltas) &&
-    outcome.unitDeltas.every(
-      (delta) =>
-        typeof delta?.unitId === 'string' &&
-        Number.isFinite(delta.pilotState?.wounds) &&
-        typeof delta.pilotState.killed === 'boolean',
-    ) &&
-    outcome.unreadableLog === undefined
-  );
-}
+import {
+  completeBattleResult,
+  validateBattleRecount,
+} from './validateBattleRecount';
 
 /** The kept record as this version reads it. */
 export function savedBody({
@@ -90,7 +75,7 @@ export function savedBody({
     record.schemaVersion > CURRENT_CAMPAIGN_SCHEMA_VERSION ||
     !canLoadCampaignRecord(hydrated.record, record.campaignId) ||
     !Array.isArray(outcomes) ||
-    !outcomes.every(canRecount) ||
+    !outcomes.every(completeBattleResult) ||
     !Array.isArray(pilots) ||
     pilots.some(
       (entry) =>
@@ -232,6 +217,13 @@ export async function goBackToSave({
   if (damage || save.record.campaignId !== campaignId)
     return { kind: 'conflict', current };
   const envelope: SerializedCampaign = { ...current, savedAt: nowIso, body };
+  try {
+    validateBattleRecount(envelope);
+  } catch {
+    throw new BattleCorrectionError(
+      'The earlier save cannot be loaded or its battles cannot be counted.',
+    );
+  }
   const before = () => restoreAssignedDesigns(db, save);
   const after = () => {
     restorePilots(

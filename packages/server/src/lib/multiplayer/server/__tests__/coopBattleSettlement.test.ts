@@ -552,7 +552,18 @@ describe('the game master corrects a counted battle', () => {
     jest.spyOn(logger, 'error').mockImplementation(() => undefined);
     await finish();
     const { version } = await list();
-    jest.spyOn(getPilotRepository(), 'getById').mockImplementationOnce(() => {
+    // The trial also reads the pilots. Interrupt settlement only after
+    // the corrected result is durably waiting on the campaign.
+    const repository = getPilotRepository();
+    const read = repository.getById.bind(repository);
+    const stop = jest.spyOn(repository, 'getById').mockImplementation((id) => {
+      if (
+        !record().body.pendingBattleOutcomes?.some(
+          ({ matchId }) => matchId === missionMatch,
+        )
+      )
+        return read(id);
+      stop.mockRestore();
       throw new Error('the server stopped here');
     });
     await call(
@@ -560,6 +571,9 @@ describe('the game master corrects a counted battle', () => {
       request(missionMatch, version, { winner: GameSide.Player }),
     );
     expect(record().body.processedBattleIds ?? []).toEqual([]);
+    expect(record().body.pendingBattleOutcomes).toMatchObject([
+      { matchId: missionMatch, report: { winner: GameSide.Player } },
+    ]);
 
     await settleCoopMission(
       fixture.store,

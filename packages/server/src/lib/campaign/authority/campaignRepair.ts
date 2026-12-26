@@ -43,18 +43,17 @@ import {
   repairDesigns,
   writeCampaignUnitConstruction,
 } from '@/services/campaignPersistence/CampaignUnitConstructionStore';
-import { validateAssignmentClaims } from '@/services/campaignPersistence/captureAssignedConstructions';
 import { hasSoloBinding } from '@/services/campaignPersistence/SoloCampaignStore';
 import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
 import { salvageChange, savedBody } from '../battle/campaignBattleCorrection';
+import { validateBattleRecount } from '../battle/validateBattleRecount';
 import { type ICampaignJournalEnvelope } from '../sync/JournalCampaignEventStore';
 import { readNewestCampaignBackup } from './campaignBackupFiles';
 import { checkCampaign } from './campaignHealth';
 import { getOrCreateHostInstanceId } from './campaignHostInstance';
 import { saveCampaignRecordThroughJournal } from './campaignRecordJournalSave';
-import { authoritativeStateFromSerializedCampaign } from './campaignSourceGenesis';
 import { readIntactJournal } from './resolveCampaignAuthorityFromStores';
 export { checkCampaign, type IFoundDamage } from './campaignHealth';
 
@@ -108,9 +107,7 @@ function goodBody(save: ICampaignBattleSave): SerializedCampaignBody | null {
       name: saved.name,
       nowIso: save.record.savedAt,
     });
-    const envelope = { ...save.record, body };
-    validateAssignmentClaims(envelope);
-    authoritativeStateFromSerializedCampaign(envelope);
+    validateBattleRecount({ ...save.record, body });
     return saved;
   } catch {
     return null;
@@ -127,15 +124,14 @@ function lastGoodSave(
   if (damage === 'history') {
     const save = campaignSaveNow(db, campaignId);
     const saved = save && goodBody(save);
-    return save && saved
-      ? {
-          source: 'record',
-          savedAt: columns.savedAt,
-          save,
-          saved,
-          current: saved,
-        }
-      : null;
+    if (save && saved)
+      return {
+        source: 'record',
+        savedAt: columns.savedAt,
+        save,
+        saved,
+        current: saved,
+      };
   }
   const verified = new Map<ICampaignBattleSave, SerializedCampaignBody>();
   const accepts = (save: ICampaignBattleSave) => {

@@ -20,7 +20,10 @@ import { writeCampaignBackup } from '@/lib/campaign/authority/campaignBackupFile
 import { readCampaignJournalState } from '@/lib/campaign/authority/campaignRecordJournalState';
 import { campaignSnapshotCommand } from '@/lib/campaign/authority/campaignSourceGenesis';
 import { creditBattlePilots } from '@/lib/campaign/battle/creditBattlePilots';
-import { planCoopBattle } from '@/lib/campaign/coop/coopBattleResult';
+import {
+  planCoopBattle,
+  planSavedBattle,
+} from '@/lib/campaign/coop/coopBattleResult';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
@@ -791,6 +794,16 @@ function damageNewest(
     | 'invalid roster XP'
     | 'null report units'
     | 'missing pilot state'
+    | 'missing component damage'
+    | 'null location damage'
+    | 'invalid kill count'
+    | 'no deltas'
+    | 'missing player delta'
+    | 'wrong side'
+    | 'duplicate player delta'
+    | 'damaged second result'
+    | 'incomplete launch manifest'
+    | 'legacy result'
     | 'wrong match'
     | 'wrong report'
     | 'null pilot receipt'
@@ -814,6 +827,37 @@ function damageNewest(
   if (part === 'null report units') bad.outcomes[0].report.units = null;
   if (part === 'missing pilot state')
     delete bad.outcomes[0].unitDeltas[0].pilotState;
+  const result = bad.outcomes[0];
+  if (part === 'missing component damage')
+    delete result.unitDeltas[0].destroyedComponents;
+  if (part === 'null location damage')
+    result.unitDeltas[0].destroyedLocations = null;
+  if (part === 'invalid kill count') result.report.units[0].kills = {};
+  if (part === 'no deltas') result.unitDeltas = [];
+  if (part === 'missing player delta') result.unitDeltas.shift();
+  if (part === 'wrong side') result.unitDeltas[0].side = GameSide.Opponent;
+  if (part === 'duplicate player delta')
+    result.unitDeltas.push(result.unitDeltas[0]);
+  if (part === 'damaged second result') {
+    const waiting = JSON.parse(JSON.stringify(wounded('waiting')));
+    waiting.unitDeltas[0].destroyedLocations = null;
+    bad.record.body.pendingBattleOutcomes = [waiting];
+  }
+  if (part === 'incomplete launch manifest') {
+    delete result.unitManifest;
+    bad.record.body.battleUnitManifests = {
+      [result.matchId]: {
+        units: {},
+        complete: true,
+        recordedOn: bad.record.body.currentDate,
+      },
+    };
+  }
+  if (part === 'legacy result') {
+    delete result.appliedOn;
+    delete result.unitManifest;
+    result.report.units = [];
+  }
   if (part === 'wrong match') bad.outcomes[0].matchId = 'other';
   if (part === 'null pilot receipt') bad.pilots = [null];
   if (part === 'malformed pilot total')
@@ -891,6 +935,108 @@ it.each([
   expect(a.body.pendingBattleOutcomes?.[0]?.matchId).toBe('battle-1');
   await count(a.body.pendingBattleOutcomes![0]!, a.campaignId);
 });
+it.each([
+  'missing component damage',
+  'null location damage',
+  'invalid kill count',
+  'no deltas',
+  'missing player delta',
+  'wrong side',
+  'duplicate player delta',
+  'damaged second result',
+  'incomplete launch manifest',
+  'legacy result',
+] as const)(
+  'chooses a save that can finish recount and save again (%s)',
+  async (part) => {
+    await put(first().body);
+    await count(wounded('battle-1'));
+    await count(wounded('battle-2'));
+    cutOff();
+    damageNewest(part);
+    const original = [stored(), xpRows(), history()];
+    const before = vaultPilot();
+    const version = part === 'legacy result' ? 2 : 1;
+    expect((await look())?.save?.version).toBe(version);
+    expect(vaultPilot()).toEqual(before);
+    const copy = await repair();
+    expect(
+      copy.body.pendingBattleOutcomes?.map(({ matchId }) => matchId),
+    ).toEqual([`battle-${version}`]);
+    expect(vaultPilot().career?.xp).toBe(version - 1);
+    await count(copy.body.pendingBattleOutcomes![0]!, copy.campaignId);
+    expect(vaultPilot().career?.xp).toBe(version);
+    expect([stored(), xpRows(), history()]).toEqual(original);
+    await count(wounded('fresh'), copy.campaignId);
+    expect(vaultPilot().career?.xp).toBe(version + 1);
+  },
+);
+
+it('keeps a usable battle save from before the roster projection', async () => {
+  const body = { ...first().body, rosterProjection: undefined };
+  await put(body);
+  const outcome = wounded('old-battle');
+  await put({
+    ...body,
+    processedBattleIds: [outcome.matchId],
+    recentlyAppliedOutcomes: [outcome],
+  });
+  cutOff();
+  const copy = await repair();
+  expect(copy.body.rosterProjection).toBeUndefined();
+  expect(copy.body.pendingBattleOutcomes?.[0]?.matchId).toBe('old-battle');
+  const settled = planSavedBattle(
+    copy,
+    copy.body.pendingBattleOutcomes![0]!,
+    [],
+    copy.savedAt,
+  );
+  await put(settled.body, copy.campaignId);
+  expect(record(copy.campaignId).body.processedBattleIds).toEqual([
+    'old-battle',
+  ]);
+});
+
+it('does not restore or select a backup with an incomplete waiting battle', async () => {
+  await put(first().body);
+  const earlier = campaignSaveNow(db(), ID)!;
+  writeCampaignBackup(db(), { ...earlier, madeAt: '2026-12-25T10:00:00.000Z' });
+  await count(wounded('battle-1'));
+  const latest = campaignSaveNow(db(), ID)!;
+  const pending = { ...wounded('waiting'), unitDeltas: [] };
+  writeCampaignBackup(db(), {
+    ...latest,
+    record: {
+      ...latest.record,
+      body: { ...latest.record.body, pendingBattleOutcomes: [pending] },
+    },
+    madeAt: '2026-12-25T11:00:00.000Z',
+  });
+  const before = [stored(), xpRows(), vaultPilot()];
+  const response = await call(sharedHandler, 'POST', {
+    action: 'restore',
+    baseVersion: record().version,
+  });
+  expect(response.status).toBe(422);
+  expect([stored(), xpRows(), vaultPilot()]).toEqual(before);
+  cutOff();
+  expect((await look())?.save?.version).toBe(1);
+});
+
+it('tries an older save when the damaged history also leaves an uncountable result', async () => {
+  await put(first().body);
+  await count(wounded('battle-1'));
+  await put({
+    ...record().body,
+    pendingBattleOutcomes: [{ ...wounded('waiting'), unitDeltas: [] }],
+  });
+  changeStep('event_digest = ?', 2, '0'.repeat(64));
+  expect((await look())?.save).toMatchObject({ source: 'battle', version: 1 });
+  const copy = await repair();
+  await count(copy.body.pendingBattleOutcomes![0]!, copy.campaignId);
+  expect(vaultPilot().career?.xp).toBe(1);
+});
+
 it('repair atomic on forced journal failure', async () => {
   await play();
   cutOff();
