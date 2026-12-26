@@ -20,13 +20,16 @@ import {
   type ApiFailurePayload,
   apiJsonHeaders,
   assertOperationSuccess,
+  createOnce,
   readApiJson,
 } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.api';
 import { createAssignedForceWithUnits } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.rest';
 import { encounterPath } from '@/services/encounter/encounterApiPath';
 import { ForceType, getDefaultSlotCount } from '@/types/force';
 import { type ICreatePilotOptions, PilotType } from '@/types/pilot';
+import { itemAt } from '@/utils/indexed';
 import { logger } from '@/utils/logger';
+import { newRecordId } from '@/utils/uuid';
 
 /** Smallest first; the opponent takes the first one with a slot per unit. */
 const FORCE_SIZES = [
@@ -38,32 +41,41 @@ const FORCE_SIZES = [
 ];
 
 async function send(
-  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  method: 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   failure: string,
   body?: object,
-): Promise<{ readonly id?: string }> {
+): Promise<void> {
   const response = await fetch(path, {
     method,
     headers: apiJsonHeaders(),
     body: body && JSON.stringify(body),
   });
-  const saved = await readApiJson<ApiFailurePayload & { readonly id?: string }>(
-    response,
+  assertOperationSuccess(
+    await readApiJson<ApiFailurePayload>(response, failure),
     failure,
   );
-  assertOperationSuccess(saved, failure);
-  return saved;
 }
 
-async function savePilot(options: ICreatePilotOptions): Promise<string> {
-  const failure = 'Could not save the opposing pilots.';
-  const { id } = await send('POST', '/api/pilots', failure, {
+/** Saves all of these pilots or none; their ids in the same order. */
+async function savePilots(
+  options: readonly ICreatePilotOptions[],
+): Promise<readonly string[]> {
+  const pilots = options.map((one) => ({
+    id: newRecordId('pilot'),
     mode: 'full',
-    options,
-  });
-  if (!id) throw new Error(failure);
-  return id;
+    options: one,
+  }));
+  const last = pilots[pilots.length - 1];
+  if (last)
+    await createOnce(
+      '/api/pilots',
+      { pilots },
+      `/api/pilots/${last.id}`,
+      'Could not save the opposing pilots.',
+      fetch,
+    );
+  return pilots.map(({ id }) => id);
 }
 
 /** Whether the server has `forceId` as the encounter's opponent. */
@@ -92,20 +104,22 @@ export async function applyGeneratedScenario(
   const { faction, era } = opFor.metadata;
   const factionName = enemyFactionName(faction, era as Era);
 
-  /** Newest first, so the force goes before the pilots assigned to it. */
+  /** The force goes before the pilots assigned to it. */
   const created: string[] = [];
   let opponentForceId = '';
   try {
-    const units = [];
-    for (const { sourceUnitId, pilot } of opFor.units) {
-      const pilotRef = await savePilot({
+    const pilotRefs = await savePilots(
+      opFor.units.map(({ pilot }) => ({
         identity: { name: pilot.name, affiliation: factionName },
         type: PilotType.Persistent,
         skills: { gunnery: pilot.gunnery, piloting: pilot.piloting },
-      });
-      created.unshift(`/api/pilots/${pilotRef}`);
-      units.push({ unitRef: sourceUnitId, pilotRef });
-    }
+      })),
+    );
+    created.push(...pilotRefs.map((id) => `/api/pilots/${id}`));
+    const units = opFor.units.map(({ sourceUnitId }, index) => ({
+      unitRef: sourceUnitId,
+      pilotRef: itemAt(pilotRefs, index),
+    }));
 
     ({ forceId: opponentForceId } = await createAssignedForceWithUnits({
       name: `${factionName} - ${encounter.name}`,

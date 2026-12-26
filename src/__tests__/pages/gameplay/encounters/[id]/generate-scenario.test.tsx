@@ -58,14 +58,12 @@ const LISTS: Readonly<
 beforeEach(skipPauses);
 afterEach(() => jest.restoreAllMocks());
 
-/** The in-process API plus the list, pilot and delete routes this page also calls. */
+/** The in-process API plus the list and pilot routes this page also calls. */
 function pageFetch(): typeof fetch {
   const api = createInProcessApiFetch();
   return (async (input: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
-    const [, kind, id] =
-      (method === 'DELETE' && /^\/api\/(forces|pilots)\/(.+)$/.exec(input)) ||
-      [];
+    const [, kind, id] = /^\/api\/(forces|pilots)\/([^/]+)$/.exec(input) ?? [];
     const handler = id
       ? kind === 'forces'
         ? forceHandler
@@ -121,7 +119,7 @@ async function applyFromThePage(): Promise<void> {
 }
 
 it.each([
-  ['a pilot', 'POST /api/pilots', 2],
+  ['the pilots', 'POST /api/pilots', 1],
   ['the force', 'POST /api/forces', 1],
   ['the encounter', 'PATCH /api/encounters/', 1],
 ])(
