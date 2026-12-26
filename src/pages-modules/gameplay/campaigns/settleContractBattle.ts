@@ -117,13 +117,18 @@ export async function prepareContractBattleSettlement({
   battle,
   selectedRosterUnitIds,
   router,
+  onSilent,
+  left,
 }: {
   readonly campaign: ICampaign;
   readonly missionId: string;
   readonly battle: IContractBattle;
   readonly selectedRosterUnitIds: readonly string[];
   readonly router: IPreBattleLaunchOptions['router'];
-}): Promise<SettlementLaunch> {
+} & Pick<
+  Parameters<typeof prepareSoloMissionEncounter>[0],
+  'onSilent' | 'left'
+>): Promise<SettlementLaunch> {
   const roster = await readSettlementRoster(campaign, missionId, battle);
   const readinessProjection = roster(selectedRosterUnitIds);
   const refusal = settlementRefusal(
@@ -142,6 +147,8 @@ export async function prepareContractBattleSettlement({
     battleKey: battle.id,
     readinessProjection,
     store: getCampaignStore(),
+    onSilent,
+    left,
   });
   await Promise.all([
     useEncounterStore.getState().loadEncounters(),

@@ -456,6 +456,50 @@ describe('CampaignDashboardPage reactivity', () => {
     ).toContain('encounter-ready');
   });
 
+  it.each([
+    ['opens the battle once the server answers', false],
+    ['opens nothing for a player who has left', true],
+  ])('says that the server is silent, and %s', async (_what, leaves) => {
+    mockReadinessCanLaunch = true;
+    mockSelectedRosterUnits = [
+      {
+        unitId: 'unit-alpha',
+        unitName: 'Locust LCT-1V',
+        unitRef: 'locust-lct-1v',
+        pilotId: 'pilot-alpha',
+        readiness: 'Ready',
+      },
+    ];
+    let answer: (result: object) => void = () => undefined;
+    mockMaterializeCampaignMissionEncounter.mockReturnValue(
+      new Promise((resolve) => (answer = resolve)),
+    );
+    const { unmount } = render(<CampaignDashboardPage />);
+    await waitForLaunchReady();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Generate Mission' }),
+    );
+    await waitFor(() =>
+      expect(mockMaterializeCampaignMissionEncounter).toHaveBeenCalled(),
+    );
+    const { onSilent, left } =
+      mockMaterializeCampaignMissionEncounter.mock.calls[0][0];
+    act(() => onSilent('Trying again…'));
+    expect(screen.getByTestId('generate-mission-error')).toHaveTextContent(
+      'Trying again…',
+    );
+    act(() => onSilent(null));
+    expect(screen.queryByText('Trying again…')).toBeNull();
+
+    expect(left.aborted).toBe(false);
+    if (leaves) unmount();
+    expect(left.aborted).toBe(leaves);
+    await act(async () => answer({ encounterId: 'encounter-ready' }));
+    await waitFor(() => expect(mockPersistCampaign).toHaveBeenCalled());
+    await act(async () => undefined);
+    expect(mockRouterPush).toHaveBeenCalledTimes(leaves ? 0 : 1);
+  });
+
   it('escapes a materialized encounter id when routing a generated campaign mission', async () => {
     mockReadinessCanLaunch = true;
     mockSelectedRosterUnits = [

@@ -21,6 +21,7 @@ import {
   apiJsonHeaders,
   assertOperationSuccess,
   createOnce,
+  type OnSilent,
   readApiJson,
 } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.api';
 import { createAssignedForceWithUnits } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.rest';
@@ -57,9 +58,16 @@ async function send(
   );
 }
 
+/** What hears that the server is silent, and when the player has left. */
+interface IWaiting {
+  readonly onSilent: OnSilent;
+  readonly left: AbortSignal;
+}
+
 /** Saves all of these pilots or none; their ids in the same order. */
 async function savePilots(
   options: readonly ICreatePilotOptions[],
+  waiting: IWaiting,
 ): Promise<readonly string[]> {
   const pilots = options.map((one) => ({
     id: newRecordId('pilot'),
@@ -72,8 +80,8 @@ async function savePilots(
       '/api/pilots',
       { pilots },
       `/api/pilots/${last.id}`,
-      'Could not save the opposing pilots.',
-      fetch,
+      'Could not save the opposing pilots',
+      { fetchImpl: fetch, ...waiting },
     );
   return pilots.map(({ id }) => id);
 }
@@ -95,11 +103,13 @@ async function isOpponent(
  * created. A save whose answer was lost may have worked, and deleting the
  * force would then leave the encounter without an opponent: the server is
  * asked first, and nothing is deleted when it cannot say. Failing to clear
- * the replaced opponent does not fail the call.
+ * the replaced opponent does not fail the call. A player who leaves while the
+ * server is silent makes it fail.
  */
 export async function applyGeneratedScenario(
   encounter: Pick<IEncounter, 'id' | 'name' | 'opponentForce'>,
   { opFor, mapPreset }: IGeneratedScenario,
+  waiting: IWaiting,
 ): Promise<void> {
   const { faction, era } = opFor.metadata;
   const factionName = enemyFactionName(faction, era as Era);
@@ -114,6 +124,7 @@ export async function applyGeneratedScenario(
         type: PilotType.Persistent,
         skills: { gunnery: pilot.gunnery, piloting: pilot.piloting },
       })),
+      waiting,
     );
     created.push(...pilotRefs.map((id) => `/api/pilots/${id}`));
     const units = opFor.units.map(({ sourceUnitId }, index) => ({
@@ -128,6 +139,7 @@ export async function applyGeneratedScenario(
       ),
       units,
       fetchImpl: fetch,
+      ...waiting,
     }));
     created.unshift(`/api/forces/${opponentForceId}`);
     await send(

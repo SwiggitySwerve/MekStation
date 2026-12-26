@@ -58,6 +58,7 @@ import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
 import { PilotType } from '@/types/pilot';
 
 import { resetWorld } from './fastForwardTestSupport';
+import { skipPauses } from './storeApi.test-helpers';
 
 const mockPush = jest.fn(async (_href: string) => true);
 /** The next save of a finished battle's session fails once. */
@@ -438,6 +439,8 @@ it('takes a contract battle to a result the campaign records', async () => {
       battle: BATTLE,
       selectedRosterUnitIds: ['ff-roster-unit-1'],
       router: { push: mockPush } as never,
+      onSilent: jest.fn(),
+      left: new AbortController().signal,
     }),
   ).rejects.toThrow('Its result is waiting to be applied.');
 
@@ -488,6 +491,8 @@ it('settles a battle the player had begun, whose own result then no longer count
     battle: BATTLE,
     selectedRosterUnitIds: ['ff-roster-unit-1'],
     router: { push: mockPush } as never,
+    onSilent: jest.fn(),
+    left: new AbortController().signal,
   });
   await launchPreBattle(
     'interactive',
@@ -562,6 +567,8 @@ it('keeps a tank home from toxic air and says why, here and at the launch', asyn
       battle,
       selectedRosterUnitIds: ['ff-roster-unit-2'],
       router: { push: mockPush } as never,
+      onSilent: jest.fn(),
+      left: new AbortController().signal,
     }),
   ).rejects.toThrow(/Cannot fight in toxic air/);
 });
@@ -581,6 +588,31 @@ it('says so when nobody in the assigned force can deploy', async () => {
   expect(confirmButton()).toBeDisabled();
   expect(mockPush).not.toHaveBeenCalled();
   expect(useCampaignStore().getState().pendingBattleOutcomes).toEqual([]);
+});
+
+it('says in the dialog that the server is silent, and settles once it answers', async () => {
+  skipPauses();
+  const { campaignId, contract } = seedCampaign();
+  await useCampaignPersistenceStore.getState().loadCampaign(campaignId);
+  const server = jest.mocked(globalThis.fetch);
+  const answering = server.getMockImplementation()!;
+  let down = true;
+  server.mockImplementation(async (input, init) => {
+    if (down && /^\/api\/forces/.test(String(input)))
+      throw new TypeError('Failed to fetch');
+    return answering(input, init);
+  });
+  renderCard(campaignId, contract);
+  await openSettle();
+  fireEvent.click(confirmButton());
+  expect(await screen.findByText(/Trying again…/)).toBeInTheDocument();
+  expect(mockPush).not.toHaveBeenCalled();
+  down = false;
+  // Nothing was stored, so the player settles it again.
+  expect(
+    await screen.findByText(/The connection was lost before/),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/Trying again…/)).toBeNull();
 });
 
 it('is not offered in a co-op campaign', () => {
@@ -751,6 +783,8 @@ it('takes the commander by the skills on record, though no page has read them', 
       battle: (campaign.missions.get(contract.id) as IContract).battles![0],
       selectedRosterUnitIds: ['ff-roster-unit-1', 'ff-roster-unit-3'],
       router: { push: mockPush } as never,
+      onSilent: jest.fn(),
+      left: new AbortController().signal,
     });
     const [turn] = Object.values(mapConfig?.arrivals ?? {});
     return turn;
@@ -769,6 +803,8 @@ it('refuses a chosen unit that was turned back after the list was read', async (
       battle: (campaign.missions.get(contract.id) as IContract).battles![0],
       selectedRosterUnitIds: ['ff-roster-unit-1', 'ff-roster-unit-2'],
       router: { push: mockPush } as never,
+      onSilent: jest.fn(),
+      left: new AbortController().signal,
     }),
   ).rejects.toThrow('The units that can go have changed.');
 });
@@ -801,6 +837,8 @@ it.each([
         battle,
         selectedRosterUnitIds: ['ff-roster-unit-2'],
         router: { push: mockPush } as never,
+        onSilent: jest.fn(),
+        left: new AbortController().signal,
       }),
     ).rejects.toThrow();
   },

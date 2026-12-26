@@ -75,6 +75,8 @@ export interface ILaunchMissionInput {
   readonly onLaunched?: () => void;
   /** These forces rolled now; the launch waits until the player read it. */
   readonly onReinforcementsRolled?: (forces: readonly string[]) => void;
+  /** Solo: aborted when the player leaves; the launch then opens nothing. */
+  readonly left: AbortSignal;
 }
 
 export interface ICoopLaunchMissionInput extends ILaunchMissionInput {

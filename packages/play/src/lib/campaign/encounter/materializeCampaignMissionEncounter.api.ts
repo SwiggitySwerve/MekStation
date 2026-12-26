@@ -15,6 +15,9 @@ import type { AssignedForceUnit } from './materializeCampaignMissionEncounter.fo
 
 export type FetchImpl = typeof fetch;
 
+/** Gets a sentence to show while the server does not answer, then `null`. */
+export type OnSilent = (sentence: string | null) => void;
+
 export interface ApiFailurePayload {
   readonly error?: string;
   readonly message?: string;
@@ -63,15 +66,30 @@ export function assertOperationSuccess(
 /**
  * Creates records under ids the page chose, in one request that is never sent
  * twice. When its answer is lost, `recordPath`, the address of one of them,
- * tells whether they were stored, asked until the server answers.
+ * tells whether they were stored, asked until the server answers or `left` is
+ * aborted: the player who waits for it has gone to another page.
  */
 export async function createOnce<T extends object>(
   path: string,
   body: object,
   recordPath: string,
   fallback: string,
-  fetchImpl: FetchImpl,
+  {
+    fetchImpl,
+    onSilent,
+    left,
+  }: {
+    readonly fetchImpl: FetchImpl;
+    readonly onSilent: OnSilent;
+    readonly left?: AbortSignal;
+  },
 ): Promise<T> {
+  let said: string | null = null;
+  const say = (sentence: string | null) => {
+    if (sentence !== said) onSilent((said = sentence));
+  };
+  const answered = () => say(null);
+  left?.addEventListener('abort', answered);
   const { ok, payload } = await sendOnce<{
     readonly ok: boolean;
     readonly payload: ApiFailurePayload;
@@ -93,8 +111,12 @@ export async function createOnce<T extends object>(
       const record = await readJson<object>(fallback, response);
       return { ok: true, payload: { ...answerFrom(true), ...record } };
     },
-    (sentence) => logger.warn(sentence),
-  );
+    (sentence, tryingAgain) => {
+      logger.warn(sentence);
+      say(tryingAgain);
+    },
+    left,
+  ).finally(answered);
   if (!ok) throw new Error(messageFromPayload(payload, fallback));
   assertOperationSuccess(payload, fallback);
   return payload as T;

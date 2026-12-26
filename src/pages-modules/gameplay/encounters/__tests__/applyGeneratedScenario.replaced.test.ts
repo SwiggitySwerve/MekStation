@@ -97,8 +97,12 @@ function newEncounter(): string {
   return getEncounterService().createEncounter({ name: 'Bridgehead' }).id ?? '';
 }
 
+const waiting = () => ({
+  onSilent: jest.fn(),
+  left: new AbortController().signal,
+});
 const generate = (id: string) =>
-  applyGeneratedScenario(encounter(id), SCENARIO);
+  applyGeneratedScenario(encounter(id), SCENARIO, waiting());
 
 /** The encounter's opponent: its force id, filled slots and pilot ids. */
 function opponent(id: string) {
@@ -451,10 +455,14 @@ it('leaves nothing behind when the server refuses one pilot', async () => {
   const bad = { ...second, pilot: { ...second.pilot, gunnery: 99 } };
   const units = [first, bad];
   await expect(
-    applyGeneratedScenario(encounter(id), {
-      ...SCENARIO,
-      opFor: { ...opFor, units },
-    }),
+    applyGeneratedScenario(
+      encounter(id),
+      {
+        ...SCENARIO,
+        opFor: { ...opFor, units },
+      },
+      waiting(),
+    ),
   ).rejects.toThrow('Gunnery');
   expect(counts()).toEqual(before);
 });

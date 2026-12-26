@@ -235,6 +235,7 @@ function coopInput() {
     store,
     setLaunchError: jest.fn(),
     setIsLaunching: jest.fn(),
+    left: new AbortController().signal,
     state,
   };
 }
@@ -550,6 +551,7 @@ describe('launchMissionFromPage', () => {
       store: fakeStore(campaign),
       setLaunchError,
       setIsLaunching: jest.fn(),
+      left: new AbortController().signal,
     });
 
     const fetchMock = globalThis.fetch as jest.Mock;
@@ -610,6 +612,7 @@ describe('launchMissionFromPage', () => {
       store: fakeStore(campaign),
       setLaunchError,
       setIsLaunching: jest.fn(),
+      left: new AbortController().signal,
     });
     expect(router.push).not.toHaveBeenCalled();
     expect(setLaunchError).toHaveBeenLastCalledWith(
@@ -631,6 +634,7 @@ describe('launchMissionFromPage', () => {
       store: fakeStore(campaign),
       setLaunchError,
       setIsLaunching: jest.fn(),
+      left: new AbortController().signal,
     });
     expect(setLaunchError).toHaveBeenLastCalledWith(
       'A deploying unit is not ready.',
@@ -661,6 +665,7 @@ describe('launchMissionFromPage', () => {
         store: fakeStore(campaign),
         setLaunchError,
         setIsLaunching: jest.fn(),
+        left: new AbortController().signal,
       });
       expect(setLaunchError).toHaveBeenLastCalledWith(words);
     }
@@ -712,6 +717,7 @@ describe('launchMissionFromPage', () => {
       store: fakeStore(campaign),
       setLaunchError,
       setIsLaunching: jest.fn(),
+      left: new AbortController().signal,
     });
 
     expect(launchCoopMissionMock).not.toHaveBeenCalled();
@@ -770,6 +776,7 @@ describe('launchMissionFromPage', () => {
       store: fakeStore(campaign),
       setLaunchError: jest.fn(),
       setIsLaunching: jest.fn(),
+      left: new AbortController().signal,
     });
 
     const fetchMock = globalThis.fetch as jest.Mock;
@@ -836,6 +843,7 @@ describe('launchMissionFromPage', () => {
       store: fakeStore(campaign),
       setLaunchError: jest.fn(),
       setIsLaunching: jest.fn(),
+      left: new AbortController().signal,
     });
 
     const fetchMock = globalThis.fetch as jest.Mock;

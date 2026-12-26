@@ -319,6 +319,7 @@ describe('K15 durable mission launch checkpoint', () => {
           store,
           setLaunchError: jest.fn(),
           setIsLaunching: jest.fn(),
+          left: new AbortController().signal,
         };
         await Promise.all([
           launchMissionFromPage(input),

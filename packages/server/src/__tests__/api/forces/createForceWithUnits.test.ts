@@ -10,6 +10,7 @@ import type { IForce } from '@/types/force';
 
 import { createInProcessApiFetch } from '@/lib/campaign/fastForward/inProcessApiRouter';
 import forcesHandler from '@/pages/api/forces/index';
+import { getEncounterService } from '@/services/encounter/EncounterService';
 import {
   getForceRepository,
   resetForceRepository,
@@ -194,6 +195,38 @@ it('refuses more units than the formation has slots', async () => {
   expect(status).toBe(400);
   expect(json.error).toContain('4 assignment slots, but 5 units');
   expect(storedCount()).toEqual(NOTHING);
+});
+
+it('refuses at once a design without a Battle Value, which no launch could use before either', async () => {
+  db()
+    .prepare(
+      `INSERT INTO custom_units (id, chassis, variant, tonnage, tech_base, era,
+         rules_level, data, created_at, updated_at)
+       VALUES ('broken', 'Broken', 'B', 50, 'IS', '3025', 'Standard', '{', '', '')`,
+    )
+    .run();
+  const empty = (await create({})).json.force;
+  const slot = empty?.assignments[0]?.id ?? '';
+  expect((await assign(slot, { unitId: 'broken' })).status).toBe(200);
+  // The old launch stopped here, with the force already stored.
+  const { id = '' } = getEncounterService().createEncounter({ name: 'A' });
+  for (const side of ['player-force', 'opponent-force'])
+    expect(
+      await send('PUT', `/api/encounters/${id}/${side}`, {
+        forceId: empty?.id,
+      }),
+    ).toMatchObject({
+      status: 500,
+      json: { error: expect.stringContaining('Cannot calculate BV') },
+    });
+
+  const stored = () => db().prepare('SELECT id FROM forces').all();
+  const before = stored();
+  expect(await create({ units: [{ unitId: 'broken' }] })).toMatchObject({
+    status: 500,
+    json: { error: expect.stringContaining('Cannot calculate BV') },
+  });
+  expect(stored()).toEqual(before);
 });
 
 it('stores nothing when the server fails halfway, and one force on a retry', async () => {

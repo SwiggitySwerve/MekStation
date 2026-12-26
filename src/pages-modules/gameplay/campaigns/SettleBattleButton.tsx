@@ -127,6 +127,8 @@ export function SettleBattleButton({
           battle,
           selectedRosterUnitIds,
           router,
+          onSilent: setError,
+          left,
         });
       }
       let failure: string | null = null;
@@ -145,6 +147,7 @@ export function SettleBattleButton({
       setError(failure);
       if (!failure) setAsking(false);
     } catch (caught) {
+      if (left.aborted) return;
       setError(
         caught instanceof Error ? caught.message : 'Failed to resolve battle',
       );

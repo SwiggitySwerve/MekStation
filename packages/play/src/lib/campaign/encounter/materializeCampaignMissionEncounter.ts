@@ -44,6 +44,7 @@ import {
   encounterWasFought,
   syncEncounterCampaignRules,
   type FetchImpl,
+  type OnSilent,
   validateExistingEncounter,
 } from './materializeCampaignMissionEncounter.api';
 import { rosterUnitsToForceUnits } from './materializeCampaignMissionEncounter.forceUnits';
@@ -63,7 +64,7 @@ type CampaignMissionSource = Pick<
 > &
   Partial<Pick<ICampaign, 'options' | 'battleCorrections' | 'coopSession'>>;
 
-export interface MaterializeCampaignMissionEncounterInput {
+interface MaterializeInput {
   readonly campaign: CampaignMissionSource;
   readonly missionId: string;
   /** The contract battle to fight; omit for an engagement of the player's own. */
@@ -87,7 +88,8 @@ export interface MaterializeCampaignMissionEncounterInput {
    * refused read stops the launch before any write.
    */
   readonly assignedDesigns?: IAssignedDesignAdmissions;
-  readonly fetchImpl?: FetchImpl;
+  /** Aborted when the player who waits for a silent server has left. */
+  readonly left?: AbortSignal;
   /**
    * Authoritative owned forces for both tactical slots, resolved by
    * `materializeOwnedPlayerForces` against the active branch/revision.
@@ -97,6 +99,13 @@ export interface MaterializeCampaignMissionEncounterInput {
   /** 16.4-b consult; omit to keep callers byte-identical. */
   readonly consultArtifactUse?: CampaignArtifactUseConsult;
 }
+
+/** A page, which sends with the browser's own fetch, must show `onSilent`. */
+export type MaterializeCampaignMissionEncounterInput = MaterializeInput &
+  (
+    | { readonly fetchImpl?: undefined; readonly onSilent: OnSilent }
+    | { readonly fetchImpl: FetchImpl; readonly onSilent?: OnSilent }
+  );
 
 export interface MaterializeCampaignMissionEncounterResult {
   readonly encounterId: string;
@@ -179,6 +188,8 @@ export async function materializeCampaignMissionEncounter({
   catalog,
   assignedDesigns,
   fetchImpl = fetch,
+  onSilent = () => undefined,
+  left,
   ownedForces,
   consultArtifactUse,
 }: MaterializeCampaignMissionEncounterInput): Promise<
@@ -323,6 +334,8 @@ export async function materializeCampaignMissionEncounter({
       name: `${campaign.name} ${mission?.name ?? missionId} ${playerUnits.length > 4 ? 'Company' : 'Lance'}`,
       units: playerUnits,
       fetchImpl,
+      onSilent,
+      left,
     });
     const terms =
       battle ?? missionBattleTerms(missionId, mission, campaign.currentDate);
@@ -357,6 +370,8 @@ export async function materializeCampaignMissionEncounter({
       name: `${enemyForceName(terms.enemy)} (${encounterName})`,
       units: [...enemies, ...convoyTrucksIn(battle)],
       fetchImpl,
+      onSilent,
+      left,
     });
     const encounterId = await createConfiguredEncounter({
       campaign,

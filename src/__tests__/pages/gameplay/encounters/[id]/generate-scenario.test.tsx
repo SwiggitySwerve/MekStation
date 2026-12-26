@@ -6,7 +6,13 @@
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { createMocks, type RequestMethod } from 'node-mocks-http';
 
 import { skipPauses } from '@/__tests__/integration/storeApi.test-helpers';
@@ -107,8 +113,8 @@ beforeAll(() => {
 });
 
 /** Opens the page, generates a scenario and presses "Use This Scenario". */
-async function applyFromThePage(): Promise<void> {
-  render(
+async function applyFromThePage(): Promise<ReturnType<typeof render>> {
+  const app = render(
     <ToastProvider>
       <EncounterDetailPage />
     </ToastProvider>,
@@ -116,7 +122,61 @@ async function applyFromThePage(): Promise<void> {
   fireEvent.click(await screen.findByTestId('open-generate-modal-btn'));
   fireEvent.click(screen.getByTestId('generate-scenario-btn'));
   fireEvent.click(await screen.findByTestId('accept-scenario-btn'));
+  return app;
 }
+
+describe('while the server is silent', () => {
+  let working: typeof fetch;
+  let down = false;
+  let asked = 0;
+  beforeEach(() => {
+    down = true;
+    asked = 0;
+    working = global.fetch;
+    global.fetch = (async (input: string, init?: RequestInit) => {
+      // The page loaded its lists before.
+      if (down && input.startsWith('/api/pilots') && (init?.method || asked)) {
+        asked += 1;
+        throw new TypeError('Failed to fetch');
+      }
+      return working(input, init);
+    }) as typeof fetch;
+  });
+  afterEach(() => {
+    global.fetch = working;
+  });
+  const WAITING =
+    'Could not save the opposing pilots. Check that MekStation is running. Trying again…';
+
+  it('says so until it answers', async () => {
+    await applyFromThePage();
+    expect(await screen.findByText(WAITING)).toBeVisible();
+    expect(screen.getAllByText(/Trying again…/)).toHaveLength(1);
+    down = false;
+    // Nothing was stored, so the player has to accept it again.
+    await screen.findByText(
+      'Could not apply the scenario. The encounter is unchanged.',
+    );
+    expect(screen.queryByText(/Trying again…/)).toBeNull();
+  }, 30000);
+
+  it('stops, and says nothing on another page, once the player leaves', async () => {
+    const app = await applyFromThePage();
+    await screen.findByText(WAITING);
+    app.rerender(
+      <ToastProvider>
+        <p>Another page</p>
+      </ToastProvider>,
+    );
+    expect(screen.queryByText(/Trying again…/)).toBeNull();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    const then = asked;
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    expect(asked).toBe(then);
+    expect(screen.queryAllByRole('alert')).toEqual([]);
+    expect(savedEncounter().opponentForce).toBeFalsy();
+  }, 30000);
+});
 
 it.each([
   ['the pilots', 'POST /api/pilots', 1],

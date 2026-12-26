@@ -11,6 +11,7 @@ import type { IGeneratedScenario } from '@/types/scenario';
 
 import { useToast } from '@/components/shared/Toast';
 import { PageLayout } from '@/components/ui';
+import { useLeaveSignal } from '@/hooks/useLeaveSignal';
 import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { resolveLaunchCampaign } from '@/lib/campaign/encounter/preBattleLaunchLinkage';
 import {
@@ -55,7 +56,8 @@ export default function EncounterDetailPage(): React.ReactElement {
   const routeIdentity = encounterRouteIdentityFromRouter(router);
   const encounterId = routeIdentity.encounterId ?? '';
   const { campaignId, missionId } = routeIdentity;
-  const { showToast } = useToast();
+  const { showToast, dismissToast } = useToast();
+  const untilLeft = useLeaveSignal(encounterId);
 
   const getEncounter = useEncounterSelector((state) => state.getEncounter);
   const getEncounterRawForceIds = useEncounterSelector(
@@ -183,15 +185,25 @@ export default function EncounterDetailPage(): React.ReactElement {
   ): Promise<void> => {
     if (!encounter) return;
     clearError();
+    const left = untilLeft();
+    let waiting: string | null = null;
+    // Stays until the server answers or the player leaves.
+    const onSilent = (message: string | null) => {
+      if (waiting) dismissToast(waiting);
+      waiting =
+        message && showToast({ message, variant: 'warning', duration: 0 });
+    };
     try {
-      await applyGeneratedScenario(encounter, scenario);
+      await applyGeneratedScenario(encounter, scenario, { onSilent, left });
       await Promise.all([loadEncounters(), loadForces(), loadPilots()]);
+      if (left.aborted) return;
       showToast({
         message: 'The generated opponent and map are on this encounter.',
         variant: 'success',
       });
     } catch (cause) {
       logger.error('Could not apply the generated scenario:', cause);
+      if (left.aborted) return;
       showToast({
         message: 'Could not apply the scenario. The encounter is unchanged.',
         variant: 'error',

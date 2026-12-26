@@ -65,15 +65,14 @@ export async function createAssignedForceWithUnits({
   name,
   units,
   forceType = soloFormationFor(units.length),
-  fetchImpl,
+  ...sending
 }: {
   readonly campaignId?: string;
   readonly name: string;
   /** The smallest usual formation with a place for every unit, unless named. */
   readonly forceType?: ForceType;
   readonly units: readonly AssignedForceUnit[];
-  readonly fetchImpl: FetchImpl;
-}): Promise<{
+} & Parameters<typeof createOnce>[4]): Promise<{
   readonly forceId: string;
   readonly totalBV: number;
   /** The turn each late unit arrives, by its slot. */
@@ -98,7 +97,7 @@ export async function createAssignedForceWithUnits({
     },
     `/api/forces/${id}`,
     'Failed to create force',
-    fetchImpl,
+    sending,
   );
 
   const arrivals: Record<string, number> = {};

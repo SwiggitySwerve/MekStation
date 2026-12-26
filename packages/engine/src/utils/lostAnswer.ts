@@ -16,12 +16,15 @@ export const answerFrom = (
  * Sends a change once. When its answer is lost, nobody knows whether it was
  * stored, and sending it again could do it, or charge it, twice. So `readBack`
  * asks what the server has now, until it answers, and gives the answer from
- * that. `silent` gets a sentence to show each time the server did not answer.
+ * that. `silent` gets two sentences to choose from each time the server did not
+ * answer: what is done about it, and that of `untilAnswered`. It stops asking
+ * once `left` is aborted.
  */
 export function sendOnce<T>(
   send: () => Promise<T>,
   readBack: () => Promise<T>,
-  silent: (sentence: string) => void,
+  silent: (sentence: string, tryingAgain: string) => void,
+  left?: AbortSignal,
 ): Promise<T> {
   let sent = false;
   return untilAnswered(
@@ -32,7 +35,12 @@ export function sendOnce<T>(
         throw new NoAnswerError('The change got no answer');
       });
     },
-    () => silent('The server did not answer. Checking what was stored…'),
+    (tryingAgain) =>
+      silent(
+        'The server did not answer. Checking what was stored…',
+        tryingAgain,
+      ),
+    left,
   );
 }
 

@@ -72,7 +72,14 @@ const pilot = (name: string) =>
     skills: { gunnery: 4, piloting: 5 },
   }).id;
 
-const launch = (fetchImpl: typeof fetch, pilotId = pilot('Anna')) => {
+const launch = (
+  fetchImpl: typeof fetch,
+  pilotId = pilot('Anna'),
+  waiting: {
+    onSilent?: (sentence: string | null) => void;
+    left?: AbortSignal;
+  } = {},
+) => {
   const contract = createContract({
     id: 'contract-1',
     name: 'Border Raid',
@@ -99,6 +106,7 @@ const launch = (fetchImpl: typeof fetch, pilotId = pilot('Anna')) => {
     })),
     catalog: readyCanonicalCatalog(REFS),
     fetchImpl,
+    ...waiting,
   });
 };
 
@@ -156,6 +164,38 @@ it.each([1, 2])(
   },
 );
 
+it('says that the server is silent until it answers', async () => {
+  const said: (string | null)[] = [];
+  await launch(server(2), undefined, {
+    onSilent: (sentence) => said.push(sentence),
+  });
+  expect(said).toEqual([
+    'The change got no answer. Check that MekStation is running. Trying again…',
+    'Failed to create force. Check that MekStation is running. Trying again…',
+    null,
+  ]);
+});
+
+it('stops asking and takes the sentence back once the player leaves', async () => {
+  const left = new AbortController();
+  const said: (string | null)[] = [];
+  let asked = 0;
+  const silent = (async () => {
+    asked += 1;
+    if (asked === 5) left.abort();
+    throw new TypeError('Failed to fetch');
+  }) as typeof fetch;
+  await expect(
+    launch(silent, undefined, {
+      left: left.signal,
+      onSilent: (sentence) => said.push(sentence),
+    }),
+  ).rejects.toThrow();
+  expect(asked).toBe(5);
+  expect(said).toHaveLength(3);
+  expect(said[2]).toBeNull();
+});
+
 it('fails without a force when the request never arrived, and works on a retry', async () => {
   await expect(launch(server(1, false))).rejects.toThrow(
     'The connection was lost before the change was stored. Try again.',
@@ -179,6 +219,7 @@ it('gives the Battle Value and the slots of late units as stored', async () => {
       ...(index > 0 && { arrivesOnTurn: index + 4 }),
     })),
     fetchImpl: api,
+    onSilent: jest.fn(),
   });
   const read = getForceRepository().getForceById(force.forceId);
   expect(force.totalBV).toBe(read?.stats.totalBV);
@@ -193,7 +234,11 @@ it('refuses more units than the formation has slots', async () => {
   const units = Array.from({ length: 5 }, () => ({ unitRef: REFS[0] }));
   const lance = { name: 'A', units, forceType: 'lance' as never };
   await expect(
-    createAssignedForceWithUnits({ ...lance, fetchImpl: api }),
+    createAssignedForceWithUnits({
+      ...lance,
+      fetchImpl: api,
+      onSilent: jest.fn(),
+    }),
   ).rejects.toThrow('refusing to drop units');
   expect(stored()).toEqual([]);
 });
