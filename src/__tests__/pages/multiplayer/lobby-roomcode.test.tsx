@@ -1031,6 +1031,25 @@ describe('Multiplayer lobby page — going away', () => {
     expect(mockPush).toHaveBeenCalledWith('/multiplayer');
   });
 
+  it('gives up every seat of a guest who brings two units', async () => {
+    const lobby = lobbyState('lobby');
+    const occupant = { playerId: PLAYER_ID, displayName: 'Guest' };
+    await openLobby({
+      lobbyState: {
+        ...lobby,
+        hostPlayerId: 'someone-else',
+        seats: lobby.seats.map((seat) => ({ ...seat, occupant })),
+      },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Leave Lobby' }));
+    expect(lobby.seats).toHaveLength(2);
+    for (const { slotId } of lobby.seats)
+      expect(mockSession.sendIntent).toHaveBeenCalledWith({
+        kind: 'LeaveSeat',
+        slotId,
+      });
+  });
+
   it('says so when the host ended the lobby', async () => {
     await openLobby({
       status: 'closed',

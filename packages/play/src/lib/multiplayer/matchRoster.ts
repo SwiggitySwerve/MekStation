@@ -82,7 +82,8 @@ export function buildRosterSeatRows(
 
   spec.sides.forEach((sideLabel, sideIndex) => {
     const side = sideForSeatSide(sideIndex);
-    for (let seatNumber = 1; seatNumber <= spec.seatsPerSide; seatNumber += 1) {
+    const seats = itemAt(spec.seats, sideIndex);
+    for (let seatNumber = 1; seatNumber <= seats; seatNumber += 1) {
       const sideSeatIndex = (sideCounts.get(side) ?? 0) + 1;
       sideCounts.set(side, sideSeatIndex);
       const slotId = buildSlotId(sideLabel, seatNumber);

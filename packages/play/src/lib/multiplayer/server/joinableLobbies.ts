@@ -16,6 +16,8 @@ import { isPlayingSeat, type TeamLayout } from '@/types/multiplayer/Lobby';
 
 import type { IMatchMeta, IMatchStore } from './IMatchStore';
 
+import { oneSeatPerPlayer } from '../playerLabel';
+
 // Projections
 
 /**
@@ -122,7 +124,9 @@ function summarizeOccupancy(meta: IMatchMeta): ISeatOccupancySummary {
 /** The sides in seat order, without the spectators. */
 function sidesOf(meta: IMatchMeta): readonly IMatchSide[] {
   const sides = new Map<string, { players: string[]; hasAi: boolean }>();
-  for (const seat of (meta.seats ?? []).filter(isPlayingSeat)) {
+  for (const seat of oneSeatPerPlayer(
+    (meta.seats ?? []).filter(isPlayingSeat),
+  )) {
     const side = sides.get(seat.side) ?? { players: [], hasAi: false };
     if (seat.kind === 'ai') side.hasAi = true;
     else if (seat.occupant) side.players.push(seat.occupant.displayName);

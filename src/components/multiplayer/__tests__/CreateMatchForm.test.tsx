@@ -59,16 +59,18 @@ describe('CreateMatchForm', () => {
     renderForm();
 
     const size = screen.getByLabelText('Team Size');
-    expect(Array.from(size.children, (option) => option.textContent)).toEqual([
-      '1 vs 1 (2 Seats)',
-      '2 vs 2 (4 Seats)',
-      '3 vs 3 (6 Seats)',
-      '4 vs 4 (8 Seats)',
-      'Free-for-All (3 Seats)',
-      'Free-for-All (4 Seats)',
-    ]);
+    const options = Array.from(size.children, (option) => option.textContent);
+    expect(options).toHaveLength(18);
+    expect(options).toEqual(
+      expect.arrayContaining([
+        '1 vs 1 Players',
+        '1 vs 2 Players',
+        '4 vs 4 Players',
+      ]),
+    );
+    expect(options.slice(-2)).toEqual(['Free-for-All (3)', 'Free-for-All (4)']);
     expect(size).toHaveAccessibleDescription(
-      '2 to 8 seats, up to 4 per side, one unit each. At least one person must play; AI can fill other seats. Up to 16 people can watch once the battle starts.',
+      'Up to 4 units per side. At least one person must play; AI can fill other seats. Up to 16 people can watch once the battle starts.',
     );
     expect(screen.getByLabelText('Map Radius')).toHaveAccessibleDescription(
       '4 to 20 hexes',
@@ -76,6 +78,33 @@ describe('CreateMatchForm', () => {
     expect(screen.getByLabelText('Turn Limit')).toHaveAccessibleDescription(
       '5 to 50 turns',
     );
+  });
+
+  it('lets the host set the units of each player, one by default', () => {
+    const { onChange } = renderForm({ layout: '1v2' });
+    const units = screen.getByLabelText('Units per Player');
+    expect(units).toHaveValue('1');
+    fireEvent.change(units, { target: { value: '2' } });
+    expect(onChange).toHaveBeenLastCalledWith({ unitsPerPlayer: 2 });
+  });
+
+  it('says when a side cannot hold the units, and does not go on', () => {
+    const { unmount } = renderForm({ layout: '1v3', unitsPerPlayer: 2 });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '3 players with 2 units each bring 6, but a side holds 4. Choose fewer players or units.',
+    );
+    expect(screen.getByRole('button', { name: 'Choose Units' })).toBeDisabled();
+    unmount();
+    renderForm({ layout: '1v2', unitsPerPlayer: 2 });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Choose Units' })).toBeEnabled();
+  });
+
+  it('gives everyone one unit in a free-for-all', () => {
+    renderForm({ layout: 'ffa-3', unitsPerPlayer: 3 });
+    expect(screen.getByLabelText('Units per Player')).toBeDisabled();
+    expect(screen.getByLabelText('Units per Player')).toHaveValue('1');
+    expect(screen.getByRole('button', { name: 'Choose Units' })).toBeEnabled();
   });
 
   it('offers open ground first, and the other terrain', () => {
@@ -207,7 +236,7 @@ describe('CreateMatchForm', () => {
     renderForm({ hiddenInformation: 'exact' });
     expect(screen.getByRole('button', { name: 'Create Match' })).toBeEnabled();
     expect(
-      screen.getByText(/Each player chooses their own unit in the lobby/),
+      screen.getByText(/Each player chooses their own units in the lobby/),
     ).toBeVisible();
   });
 

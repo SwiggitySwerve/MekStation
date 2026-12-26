@@ -149,14 +149,25 @@ function awaitedSlots(ctx: IServerMatchHostLobbyContext): readonly string[] {
 }
 
 const LOBBY_INTENT_HANDLERS: LobbyIntentHandlers = {
-  OccupySeat: (ctx, seats, envelope, intent) => ({
-    seats: handleOccupySeat(ctx.playerRefs, seats, intent.slotId, envelope),
+  OccupySeat: (ctx, seats, envelope, intent, { config }) => ({
+    seats: occupySeat(
+      seats,
+      intent.slotId,
+      senderRef(ctx.playerRefs, envelope),
+      config.unitsPerPlayer,
+    ),
   }),
   LeaveSeat: (_ctx, seats, envelope, intent) => ({
     seats: leaveSeat(seats, intent.slotId, envelope.playerId),
   }),
-  ReassignSeat: (_ctx, seats, _envelope, intent) => ({
-    seats: reassignSeat(seats, intent.slotId, intent.toSide, intent.toSeat),
+  ReassignSeat: (_ctx, seats, _envelope, intent, { config }) => ({
+    seats: reassignSeat(
+      seats,
+      intent.slotId,
+      intent.toSide,
+      intent.toSeat,
+      config.unitsPerPlayer,
+    ),
   }),
   SetAiSlot: (_ctx, seats, _envelope, intent) => ({
     seats: setAiSlot(seats, intent.slotId, intent.aiProfile),
@@ -452,6 +463,19 @@ export async function handleLobbyIntent(
       e instanceof Error ? e.message : 'The battle could not be stored',
     );
   }
+  if (intent.kind === 'PickUnit') {
+    // Everybody else would learn when a unit is chosen, and so how many are.
+    const { intentId } = envelope;
+    if (intentId === undefined) return [];
+    const taken: IServerMessage = {
+      kind: 'IntentAck',
+      matchId: ctx.matchId,
+      ts: nowIso(),
+      intentId,
+    };
+    ctx.sendRefusal(taken);
+    return [taken];
+  }
   const replaced = attempt.mutation?.clearPendingFor;
   let recordReplaced: (() => Promise<void>) | undefined;
   if (replaced !== undefined) {
@@ -634,15 +658,6 @@ function settleForfeit(
     if (sides.includes(side as GameSide))
       ctx.pendingPeers.clearPending(playerId);
   ctx.maybeResume();
-}
-
-function handleOccupySeat(
-  playerRefs: ReadonlyMap<string, IPlayerRef>,
-  seats: readonly IMatchSeat[],
-  slotId: string,
-  envelope: IIntent,
-): IMatchSeat[] {
-  return occupySeat(seats, slotId, senderRef(playerRefs, envelope));
 }
 
 function senderRef(

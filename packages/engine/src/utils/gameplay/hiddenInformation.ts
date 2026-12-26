@@ -28,7 +28,7 @@ export const HIDDEN_INFORMATION_OPTIONS: readonly {
 ];
 
 export const HIDDEN_INFORMATION_HELP =
-  "Enemy units stay hidden until one of your side's units sees them. A unit first shows as a contact, and you learn more each phase it stays in sight, up to the level chosen here. The sides start far apart at the map edge; on a small map they may still see each other at once. Each player chooses their own unit in the lobby, and nobody else sees it.";
+  "Enemy units stay hidden until one of your side's units sees them. A unit first shows as a contact, and you learn more each phase it stays in sight, up to the level chosen here. The sides start far apart at the map edge; on a small map they may still see each other at once. Each player chooses their own units in the lobby, and nobody else sees them.";
 
 /** For a battle against the computer that the player fights. */
 export const HIDDEN_INFORMATION_SOLO_HELP =

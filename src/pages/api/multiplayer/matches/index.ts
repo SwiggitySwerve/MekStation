@@ -209,7 +209,12 @@ function buildLobbyPresentation(
     displayName: body.displayName ?? hostPlayerId,
   };
   const target = seats.find((s) => s.kind === hostSeatKind && !s.occupant);
-  const own = body.hostSlots ?? (target ? [target.slotId] : []);
+  const own =
+    body.hostSlots ??
+    seats
+      .filter((s) => s.kind === hostSeatKind && s.side === target?.side)
+      .slice(0, body.config.unitsPerPlayer ?? 1)
+      .map(({ slotId }) => slotId);
   const occupiedSeats = seats.map((s) =>
     own.includes(s.slotId)
       ? { ...s, occupant: hostRef, ready: hostSeatKind === 'spectator' }

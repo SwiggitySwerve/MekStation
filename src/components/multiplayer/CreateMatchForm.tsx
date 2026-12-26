@@ -9,7 +9,6 @@
 import dynamic from 'next/dynamic';
 import { useState } from 'react';
 
-import type { IMatchDraft } from '@/lib/multiplayer/client/matchDraft';
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
@@ -32,12 +31,19 @@ import {
   withSetupRule,
   type IBattleSetupRule,
 } from '@/constants/scenario/battleSetupRules';
+import {
+  type IMatchDraft,
+  playedUnits,
+  unitsFit,
+} from '@/lib/multiplayer/client/matchDraft';
 import { MAX_SPECTATORS_PER_MATCH } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { CUSTOM_OBJECTIVE_MAX_LENGTH, TerrainPreset } from '@/types/encounter';
 import {
   defaultSeats,
   hasTwoSides,
   HOSTED_LAYOUTS,
+  MAX_SIDE_SEATS,
+  seatLayoutSpec,
 } from '@/types/multiplayer/Lobby';
 import { titleWords } from '@/utils/formatting/titleWords';
 import {
@@ -98,17 +104,30 @@ export interface ICreateMatchFormProps {
   readonly secondary?: boolean;
 }
 
+/** "1 vs 2 Players"; everyone alone says so. */
 const LAYOUT_OPTIONS = HOSTED_LAYOUTS.map((layout) => {
   const seats = defaultSeats(layout);
   return {
     value: layout,
-    label: `${layout.startsWith('ffa') ? 'Free-for-All' : teamSize(seats)} (${seats.length} Seats)`,
+    label: hasTwoSides(layout)
+      ? `${teamSize(seats)} Players`
+      : `Free-for-All (${seats.length})`,
   };
 });
 
-const SEATS = HOSTED_LAYOUTS.map((layout) => defaultSeats(layout).length);
+const UNIT_OPTIONS = Array.from({ length: MAX_SIDE_SEATS }, (_, index) => ({
+  value: String(index + 1),
+  label: String(index + 1),
+}));
 
-const PLAYER_LIMITS = `${Math.min(...SEATS)} to ${Math.max(...SEATS)} seats, up to ${Math.max(...SEATS) / 2} per side, one unit each. At least one person must play; AI can fill other seats. Up to ${MAX_SPECTATORS_PER_MATCH} people can watch once the battle starts.`;
+const PLAYER_LIMITS = `Up to ${MAX_SIDE_SEATS} units per side. At least one person must play; AI can fill other seats. Up to ${MAX_SPECTATORS_PER_MATCH} people can watch once the battle starts.`;
+
+/** Why the units of the larger side do not fit. */
+function tooManyUnits(draft: IMatchDraft): string {
+  const players = Math.max(...seatLayoutSpec(draft.layout).seats);
+  const units = playedUnits(draft);
+  return `${players} ${players === 1 ? 'player' : 'players'} with ${units} units each bring ${players * units}, but a side holds ${MAX_SIDE_SEATS}. Choose fewer players or units.`;
+}
 
 const TERRAIN_OPTIONS = Object.values(TerrainPreset).map((value) => ({
   value,
@@ -141,6 +160,7 @@ export function CreateMatchForm({
   const { layout, mapRadius, board, turnLimit, optionalRules } = draft;
   const [mapShown, setMapShown] = useState(false);
   const objective = playedObjective(draft);
+  const fits = unitsFit(draft);
   const radius = board?.radius ?? mapRadius;
   const ruleBox = (rule: IBattleSetupRule) => (
     <Checkbox
@@ -172,15 +192,38 @@ export function CreateMatchForm({
         maxLength={64}
         required
       />
-      <Select
-        id="cm-layout"
-        label="Team Size"
-        description={<span className="text-sm">{PLAYER_LIMITS}</span>}
-        variant="compact"
-        value={layout}
-        onChange={(e) => onChange({ layout: e.target.value as TeamLayout })}
-        options={LAYOUT_OPTIONS}
-      />
+      <div className="space-y-1">
+        <div className="grid grid-cols-2 gap-3">
+          <Select
+            id="cm-layout"
+            label="Team Size"
+            aria-describedby="cm-player-limits"
+            variant="compact"
+            value={layout}
+            onChange={(e) => onChange({ layout: e.target.value as TeamLayout })}
+            options={LAYOUT_OPTIONS}
+          />
+          <Select
+            id="cm-unitsPerPlayer"
+            label="Units per Player"
+            aria-describedby="cm-player-limits"
+            variant="compact"
+            disabled={!hasTwoSides(layout)}
+            value={String(playedUnits(draft))}
+            onChange={(e) =>
+              onChange({ unitsPerPlayer: Number(e.target.value) })
+            }
+            options={UNIT_OPTIONS}
+          />
+        </div>
+        <p
+          id="cm-player-limits"
+          role={fits ? undefined : 'alert'}
+          className={`text-sm ${fits ? 'text-text-theme-secondary' : 'text-red-400'}`}
+        >
+          {fits ? PLAYER_LIMITS : tooManyUnits(draft)}
+        </p>
+      </div>
       <div className="grid grid-cols-2 gap-3">
         <Input
           id="cm-mapRadius"
@@ -312,7 +355,8 @@ export function CreateMatchForm({
         type="submit"
         variant={secondary ? 'secondary' : 'primary'}
         fullWidth
-        disabled={busy}
+        disabled={busy || !fits}
+        aria-describedby={fits ? undefined : 'cm-player-limits'}
       >
         {hidesInformation(draft) ? 'Create Match' : 'Choose Units'}
       </Button>
