@@ -224,6 +224,8 @@ it.each([
     timers.mockClear();
     if (signal === 'stop') process.emit('message', 'stop', undefined);
     else process.emit(signal as NodeJS.Signals);
+    // The app asks too when a terminal stops both at once.
+    process.emit('message', 'stop', undefined);
     expect(timers.mock.calls.filter(([, ms]) => ms === 5000)).toHaveLength(
       limits,
     );

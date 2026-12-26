@@ -332,7 +332,7 @@ async function startMultiplayerHttpServer({
   process.on('SIGTERM', onSignal);
   process.on('SIGINT', onSignal);
   const onMessage = (message) => {
-    if (message === 'stop') stop({ limited: false });
+    if (message === 'stop' && !stopping) stop({ limited: false });
   };
   process.on('message', onMessage);
   // From the first signal on: nothing new is taken in.
