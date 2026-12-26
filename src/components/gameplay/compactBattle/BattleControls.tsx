@@ -98,14 +98,17 @@ export function passStandsInRow({
   choosing,
   shooting,
   passOnly,
+  holdOffered,
 }: {
   readonly view: IGameplayLayoutViewProps;
   readonly desktop: boolean;
   readonly choosing: boolean;
   readonly shooting: boolean;
   readonly passOnly: boolean;
+  /** The open movement tools offer Hold, which does the same. */
+  readonly holdOffered: boolean;
 }): boolean {
-  if (choosing || shooting) return false;
+  if (choosing || shooting || holdOffered) return false;
   return (
     desktop ||
     (view.session.currentState.phase === GamePhase.WeaponAttack &&
@@ -114,9 +117,20 @@ export function passStandsInRow({
   );
 }
 
+/** The first `room` letters. The button's own name has the whole text. */
+function shortened(name: string, room: number): string {
+  const letters = Array.from(name);
+  if (letters.length <= room) return name;
+  return `${letters
+    .slice(0, room - 1)
+    .join('')
+    .trimEnd()}…`;
+}
+
 // The roster can be looking at a different unit. Only name an active
 // teammate's visible unit here, never an opposing order or hidden contact.
 function HostedTurn({ view }: { readonly view: IGameplayLayoutViewProps }) {
+  const wide = useBattleSurface()?.desktop === true;
   const { activeUnitId: id, activeSide } = view.phaseQueueProjection;
   const commander =
     id && activeSide === view.playerSide && view.commandedBy(id);
@@ -124,13 +138,9 @@ function HostedTurn({ view }: { readonly view: IGameplayLayoutViewProps }) {
     const opponent = view.serverBattle?.opponentName;
     return (
       <span className={styles.opponentTurn}>
-        {opponent ? (
-          <>
-            <span className={styles.playerName}>{opponent}</span>’s Turn
-          </>
-        ) : (
-          'Opponent’s Turn'
-        )}
+        {opponent
+          ? shortened(opponent, wide ? 18 : 10) + '’s Turn'
+          : 'Opponent’s Turn'}
       </span>
     );
   }
@@ -155,6 +165,7 @@ export function BattleControls({
   show,
   history,
   passOnly,
+  passBeside,
   passControl,
   decision,
   commitHost,
@@ -166,6 +177,8 @@ export function BattleControls({
   readonly history: React.ReactNode;
   /** Why the unit can only pass now, in a word or two. */
   readonly passOnly: string | undefined;
+  /** Pass stands in the bottom row (`passStandsInRow`). */
+  readonly passBeside: boolean;
   readonly passControl?: TacticalTurnRailProps['passControl'];
   readonly decision: MovementDecision;
   readonly facingHost: BattlePanelHost;
@@ -201,16 +214,12 @@ export function BattleControls({
     startMove && panel !== 'orders' && panel !== 'details' && !surface?.turning;
   const checks = moving ? decision.rollCount : 0;
   const warningLabel = `Review ${checks} piloting roll${checks === 1 ? '' : 's'}`;
-  const showPass = passStandsInRow({
-    view,
-    desktop: surface?.desktop === true,
-    choosing,
-    shooting: !!shooting,
-    passOnly: !!passOnly,
-  });
-  // The quick movement tools hold their own Pass. Under More and Posture it
-  // is one step back. Turning hides the tools.
   const toolsOpen = panel === 'orders' && !surface?.turning;
+  const passNote =
+    passOnly ??
+    (startMove && toolsOpen && passControl?.stay === 'both'
+      ? 'Stays Up'
+      : undefined);
   return (
     <div
       className={styles.controls}
@@ -254,12 +263,7 @@ export function BattleControls({
             hidden={choosing || panel === 'log' || panel === 'team'}
             data-map-fit-inset
           />
-          <BattleUnitChip
-            view={view}
-            panel={panel}
-            show={show}
-            staying={startMove && toolsOpen && !!passControl}
-          />
+          <BattleUnitChip view={view} panel={panel} show={show} />
         </div>
         {shots > 0 && (
           <button
@@ -295,13 +299,13 @@ export function BattleControls({
           className={styles.facing}
           data-map-fit-inset
         />
-        {showPass && passControl && (
+        {passBeside && passControl && (
           <div
             data-map-fit-inset
             data-testid="compact-pass"
             className={styles.passTurn}
           >
-            {passOnly && <small>{passOnly}</small>}
+            {passNote && <small>{passNote}</small>}
             <PassActivation control={passControl} />
           </div>
         )}
@@ -381,9 +385,14 @@ export function BattleControls({
                   />
                   {startMove ? (
                     <span>
-                      {passControl && !showPass && !toolsOpen
-                        ? 'Move or Pass'
-                        : 'Move'}
+                      Move
+                      {passControl && !passBeside && !toolsOpen && (
+                        <span className={styles.orStay}>
+                          {passControl.stay === 'pass'
+                            ? ' or Pass'
+                            : ' or Hold'}
+                        </span>
+                      )}
                     </span>
                   ) : (
                     hosted && (

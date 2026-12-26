@@ -13,7 +13,6 @@ import { TokenUnitType } from '@/types/gameplay';
 
 import type { IMechPart } from './mechKitParts';
 
-import { proneTagBounds } from '../UnitToken/TokenStatusMarkers';
 import {
   DEFAULT_LABEL_MODEL_BOUNDS,
   type ILabelModelBounds,
@@ -59,23 +58,6 @@ function measure(
 /** Silhouette box for a visible token; without an artist miniature, uses
  * the clean tactical-base headroom box instead of a blocky procedural robot. */
 export function tabletopLabelModelBounds(
-  token: IUnitToken,
-  rotationStep: number,
-  fitted?: readonly IMechPart[],
-  scale = 1,
-): ILabelModelBounds {
-  const bounds = figureBounds(token, rotationStep, fitted);
-  if (!token.isProne || token.isDestroyed) return bounds;
-  // The Prone tag belongs to the unit: no name may cover it.
-  const tag = proneTagBounds(scale);
-  return {
-    top: Math.min(bounds.top, tag.top),
-    bottom: bounds.bottom,
-    halfWidth: Math.max(bounds.halfWidth, tag.halfWidth),
-  };
-}
-
-function figureBounds(
   token: IUnitToken,
   rotationStep: number,
   fitted?: readonly IMechPart[],

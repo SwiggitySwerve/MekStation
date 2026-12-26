@@ -455,7 +455,7 @@ test('E2E-44 offline player catches up after rewind @rewind-pack @E2E-44', async
     );
     const waiting = battleAdvance(match.guestPage);
     await expect(waiting).toBeVisible({ timeout: 30_000 });
-    await expect(waiting).toHaveAccessibleName(/^Waiting for /);
+    await expect(waiting).toHaveAccessibleName('Waiting for Rewind Pack Host');
     await expect(waiting).toBeDisabled();
     await expect(pass(match.hostPage)).toBeEnabled({ timeout: 20_000 });
     await expect(pass(match.guestPage)).toHaveCount(0);

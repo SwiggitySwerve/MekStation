@@ -138,58 +138,46 @@ function openSeatDetails(label: 'Campaign' | 'Match Details') {
 }
 
 it.each([390, 1440])(
-  'labels hosted movement and keeps one route to Pass at %i px',
+  'labels hosted movement and offers one way to stay at %i px',
   (width) => {
     size(width, 844);
+    const phone = width === 390;
     const peer = hosted(reach(GamePhase.Movement));
     render(<NetworkedGameSurface {...peer} />);
+    const pass = () =>
+      screen.queryByRole('button', { name: 'Pass Activation' });
     const orders = screen.getByTestId('compact-orders');
     expect(orders).toHaveAccessibleName(/Plot or stay/);
-    const label = width === 390 ? 'Move or Pass' : 'Move';
-    expect(within(orders).getByText(label)).toBeVisible();
-    expect(orders).toHaveAccessibleName(new RegExp(label));
+    expect(orders).toHaveTextContent(phone ? /Move or Hold$/ : /Move$/);
     expect(orders.querySelector('[data-icon-name="route"]')).toBeVisible();
     expect(orders).toHaveClass('startMove', 'primaryMove');
     expect(screen.getByRole('button', { name: 'Shut Down' })).toBeEnabled();
-    if (width === 390) {
-      expect(
-        screen.queryByRole('button', { name: 'Pass Activation' }),
-      ).toBeNull();
-      fireEvent.click(orders);
+    if (phone) expect(pass()).toBeNull();
+    else expect(pass()).toBeEnabled();
+    fireEvent.click(orders);
+    if (phone) {
       expect(orders).not.toHaveClass('primaryMove');
-      // The quick tools hold their own Pass, so this button only names Move.
-      expect(within(orders).getByText('Move')).toBeVisible();
-      expect(orders).not.toHaveTextContent('or Pass');
-      expect(orders).toHaveAccessibleName(/Plot or stay.*Move$/);
-      // Turning folds the tools and their Pass away again.
+      // The quick tools hold Hold, so this button only names Move.
+      expect(orders).toHaveTextContent(/Move$/);
+      // Turning folds the tools away again.
       fireEvent.click(screen.getByTestId('facing-picker-trigger'));
-      expect(
-        screen.queryByRole('button', { name: 'Pass Activation' }),
-      ).toBeNull();
-      expect(within(orders).getByText('Move or Pass')).toBeVisible();
+      expect(orders).toHaveTextContent(/Move or Hold$/);
       fireEvent.click(screen.getByTestId('facing-picker-trigger'));
-    } else {
-      expect(orders).not.toHaveTextContent('or Pass');
-      fireEvent.click(orders);
     }
-    // Both ways to stay are explained while the tools offer them.
-    expect(screen.getByTestId('stay-key')).toHaveTextContent(
-      /Hold Stay Here.*Pass Skip Moving/,
+    // Passing would leave the same unit behind, so only Hold is offered.
+    expect(pass()).toBeNull();
+    const hold = screen.getByRole('button', {
+      name: 'Hold Position (lock in as Stationary)',
+    });
+    expect(screen.getByText('End Move Here').parentElement).toContainElement(
+      hold,
     );
-    expect(screen.getByTestId('movement-lock-in-btn')).toHaveAttribute(
-      'data-lock-tone',
-      'secondary',
-    );
-    expect(
-      screen.getByRole('button', {
-        name: 'Hold Position (lock in as Stationary)',
-      }),
-    ).toBeEnabled();
-    expect(
-      screen.getAllByRole('button', { name: 'Pass Activation' }),
-    ).toHaveLength(1);
+    // Neutral until it is chosen: only Move has the colour of the next step.
+    expect(hold).toHaveAttribute('data-lock-tone', 'secondary');
+    expect(hold).toHaveClass('text-tactical-text-strong');
+    expect(hold).not.toHaveClass('text-tactical-primary');
     expect(peer.onSendGameIntent).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Pass Activation' }));
+    fireEvent.click(hold);
     expect(peer.onSendGameIntent).toHaveBeenCalledTimes(1);
     expect(
       toServerIntent(
@@ -197,24 +185,49 @@ it.each([390, 1440])(
           peer.onSendGameIntent.mock.calls[0] as unknown[]
         )[0] as import('@/types/gameplay').IGameIntent,
       ),
-    ).toEqual({ kind: 'Pass', unitId: playerId });
+    ).toMatchObject({
+      kind: 'Move',
+      unitId: playerId,
+      movementType: MovementType.Stationary,
+    });
   },
 );
 
-it('explains the letters and the lowest + mark that stand on the map', async () => {
+it('offers a stuck unit only Pass and says why', () => {
+  const battle = reach(GamePhase.Movement);
+  const { session } = battle;
+  const units = {
+    ...session.currentState.units,
+    [playerId]: { ...session.currentState.units[playerId], isStuck: true },
+  };
+  const currentState = { ...session.currentState, units };
+  const peer = hosted({ ...battle, session: { ...session, currentState } });
+  render(<NetworkedGameSurface {...peer} />);
+  const orders = screen.getByTestId('compact-orders');
+  expect(orders).toHaveTextContent(/Move or Pass$/);
+  fireEvent.click(orders);
+  expect(screen.getByText('Cannot Move')).toBeVisible();
+  expect(screen.queryByRole('button', { name: /^Hold Position/ })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Pass Activation' }));
+  expect(peer.onSendGameIntent).toHaveBeenCalledTimes(1);
+});
+
+it('explains the zones, letters and + marks that stand on the map', async () => {
   render(<NetworkedGameSurface {...hosted(reach(GamePhase.Movement))} />);
   await act(async () => {});
   const words = within(screen.getByRole('list', { name: 'Map Marks' }))
     .getAllByRole('listitem')
-    .map((item) => item.textContent);
+    .map((item) => item.textContent?.trim());
   const lowest = Math.min(
     ...screen
       .getAllByTestId('movement-band-mark')
       .map((mark) => Number(mark.dataset.evasion)),
   );
-  expect(words).toEqual(['W Walk', 'R Run', `+${lowest} Harder to Hit`]);
-  // Hold and Pass are explained only beside their buttons.
-  expect(screen.queryByTestId('stay-key')).toBeNull();
+  expect(words).toEqual([
+    'W Walk',
+    'R Run',
+    `+${lowest} You Are Harder to Hit`,
+  ]);
 });
 
 it('explains no mark while the map shows none', async () => {
@@ -265,6 +278,12 @@ it('names the one player it waits for, and follows a seat move', () => {
   expect(waiting()).toHaveAccessibleName('Waiting for Cal');
   rerender(board('Eve'));
   expect(waiting()).toHaveTextContent('Eve’s Turn');
+  // Cut as one text, so no gap opens before the word it belongs to.
+  rerender(board('Alexandria Featherstonehaugh'));
+  expect(waiting()).toHaveTextContent('Alexandri…’s Turn');
+  expect(waiting()).toHaveAccessibleName(
+    'Waiting for Alexandria Featherstonehaugh',
+  );
   rerender(board(''));
   expect(waiting()).toHaveTextContent('Opponent’s Turn');
   expect(waiting()).toHaveAccessibleName('Waiting for opponent');

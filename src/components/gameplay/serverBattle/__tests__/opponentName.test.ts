@@ -1,7 +1,7 @@
 import type { IGameSession } from '@/types/gameplay';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
-import { GameSide } from '@/types/gameplay';
+import { GameEventType, GameSide } from '@/types/gameplay';
 
 import { soleOpponentName } from '../opponentName';
 
@@ -25,8 +25,13 @@ const session = (
     a: { side: GameSide.Player },
     b: { side: GameSide.Opponent },
   },
+  handovers: readonly (readonly [owner: string, controller: string])[] = [],
 ) =>
   ({
+    events: handovers.map(([ownerPlayerId, controllerPlayerId]) => ({
+      type: GameEventType.UnitControlChanged,
+      payload: { unitId: 'b', ownerPlayerId, controllerPlayerId },
+    })),
     units: Object.entries(units).map(([id, { side }]) => ({ id, side })),
     currentState: { units },
   }) as unknown as IGameSession;
@@ -76,6 +81,16 @@ describe('soleOpponentName', () => {
     expect(
       name([alpha, bravo], { awayPlayerIds: ['pid_Cal'] }),
     ).toBeUndefined();
+  });
+
+  // A hidden battle never says on a unit who commands it.
+  it('names nobody in a hidden battle while the computer plays for them', () => {
+    const own = { a: { side: GameSide.Player } };
+    const after = (...handovers: [string, string][]) =>
+      name([alpha, bravo], { session: session(own, handovers) });
+    expect(after(['pid_Cal', 'ai_1'])).toBeUndefined();
+    expect(after(['pid_Cal', 'ai_1'], ['pid_Cal', 'pid_Cal'])).toBe('Cal');
+    expect(after(['pid_Dana', 'ai_1'])).toBe('Cal');
   });
 
   it.each(['', '   ', 'pid_Cal'])('takes %j for no name', (displayName) => {

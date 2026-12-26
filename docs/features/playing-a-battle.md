@@ -96,7 +96,7 @@ The two shaded areas show where you can walk or run. The dark lines show where m
 
 A running turn on pavement can require a piloting roll, even if you only change your final facing there. Review the warning before you lock in the order.
 
-Before you plot anything, **Hold Position** keeps the unit where it is with no movement heat. A route, facing change or posture gives you a draft to review before you commit.
+Before you plot anything, **Hold Position** keeps the unit where it is with no movement heat. A unit that cannot move has **Pass** there instead. A WiGE in the air has both: **Hold Position** lands it and **Pass** keeps it up. A route, facing change or posture gives you a draft to review before you commit.
 
 Choose the route arrow at the bottom right to see which speeds fit your route. One chevron means Walk, two mean Run and two pointing up mean Jump. Choose a speed to see MP spent and available, heat, defense and the modifier to your own shots. A triangle opens the piloting checks. The ellipsis opens cost, posture, unit actions and the map key.
 

@@ -393,7 +393,7 @@ export function BudgetResolver({
                 ? 'border-tactical-border bg-tactical-surface-raised/60 text-tactical-text-muted cursor-not-allowed'
                 : stationaryLockIn
                   ? // One choice among others until a route is planned.
-                    'border-tactical-primary bg-tactical-surface-raised text-tactical-primary hover:bg-tactical-surface-hover cursor-pointer'
+                    'border-tactical-border-strong bg-tactical-surface-raised text-tactical-text-strong hover:bg-tactical-surface-hover cursor-pointer'
                   : 'border-tactical-primary bg-tactical-primary text-tactical-surface hover:bg-tactical-primary-hover cursor-pointer'
             }`}
           >

@@ -312,7 +312,13 @@ it.each([
         show={jest.fn()}
         history={null}
         passOnly={undefined}
-        passControl={{ unitName: 'Atlas', disabled: false, onPass }}
+        passBeside={desktop}
+        passControl={{
+          unitName: 'Atlas',
+          disabled: false,
+          onPass,
+          stay: 'hold',
+        }}
         decision={null}
         facingHost={jest.fn()}
         setFeedback={jest.fn()}

@@ -3,6 +3,7 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { playerLabel } from '@/lib/multiplayer/playerLabel';
 import { battleSidesOfSeats } from '@/lib/multiplayer/server/sideAssignments';
+import { lastControlChanges } from '@/lib/multiplayer/unitControlNotice';
 import { GameSide } from '@/types/gameplay';
 import { isPlayingSeat } from '@/types/multiplayer/Lobby';
 
@@ -32,6 +33,9 @@ export function soleOpponentName({
   if (
     !player ||
     awayPlayerIds.includes(player.playerId) ||
+    // A hidden battle names no commander on the units themselves.
+    (lastControlChanges(session.events).get(player.playerId)
+      ?.controllerPlayerId ?? player.playerId) !== player.playerId ||
     across.some(
       ({ kind, occupant }) =>
         kind !== 'human' || occupant?.playerId !== player.playerId,

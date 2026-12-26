@@ -175,13 +175,13 @@
   }
 }
 /* A phone on its side has the height for the same pitch. */
-@media (orientation: landscape) and (pointer: coarse) and (min-height: 380px) {
+@media (orientation: landscape) and (pointer: coarse) and (min-height: 360px) {
   .battle {
     --map-step: 52px;
   }
 }
 /* Under a notice the board may be shorter than its screen. */
-@container battle (orientation: landscape) and (height < 370px) {
+@container battle (orientation: landscape) and (height < 320px) {
   .battle .roundTools {
     --map-step: 46px;
   }
@@ -201,9 +201,9 @@
   }
 }
 /* A thumb needs 8px between the order buttons and round the unit's name. The
-   firing wheel has a layout of its own, and so has a docked details sheet. */
+   firing wheel has a layout of its own. */
 @container battle (orientation: portrait) and (340px <= width < 768px) and (height >= 600px) {
-  .battle:not([data-panel='details'], [data-shooting])
+  .battle:not([data-shooting])
     :is(
       .controls,
       .panel[data-battle-panel='orders'],
@@ -214,7 +214,7 @@
 }
 @media (pointer: coarse) {
   @container battle (width >= 640px) {
-    .battle:not([data-panel='details'], [data-shooting])
+    .battle:not([data-shooting])
       :is(
         .controls,
         .panel[data-battle-panel='orders'],
@@ -311,8 +311,8 @@
   --key-rows: 1;
   bottom: calc(
     max(var(--edge), env(safe-area-inset-bottom)) + var(--key-rows) *
-      var(--tool-step) + 6px + var(--systems-space, 0px) +
-      var(--effects-space, 0px)
+      var(--tool-step) + 6px + var(--side-space, 0px) +
+      var(--systems-space, 0px) + var(--effects-space, 0px)
   );
   left: calc(
     max(var(--edge), env(safe-area-inset-left)) + var(--targets-space, 0px) +
@@ -328,6 +328,10 @@
       )
   ) {
   --targets-space: 6.25rem;
+}
+/* The name of the viewer's own side stands between it and the unit bar. */
+.field [data-testid='map-paint-key']:has(~ .controls .viewerSide[data-shown]) {
+  --side-space: 24px;
 }
 /* The open forces list unfolds over that corner: the key stands beside it. */
 .battle[data-panel='team'] .field [data-testid='map-paint-key'] {
@@ -668,7 +672,7 @@
 }
 @container battle (orientation: portrait) {
   .controls .marks .markKey {
-    width: min-content;
+    max-width: 11.75rem;
   }
 }
 /* On a phone's side the key stacks in the free corner, clear of the map. */
@@ -678,7 +682,23 @@
     align-items: flex-start;
   }
   .controls .marks .markKey {
-    width: min-content;
+    max-width: 11.75rem;
+  }
+}
+/* With a notice under the board the words stand beside the unit's own orders:
+   over the unit bar those would reach up into the camera buttons. */
+@container battle (orientation: landscape) and (height < 345px) and (width >= 640px) {
+  .crew:has(> .systems:not([hidden]) button) > .captions {
+    position: absolute;
+    bottom: 50px;
+    left: 6rem;
+  }
+  .crew:has(> .systems:not([hidden]) button) > .captions > .marks {
+    bottom: 100%;
+    left: 3px;
+  }
+  .crew:has(> .captions) > .systems {
+    margin-bottom: 8px;
   }
 }
 .controls .markKey {
@@ -694,6 +714,9 @@
   line-height: 16px;
 }
 .controls .markKey li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   white-space: nowrap;
 }
 .controls .markKey b {
@@ -709,6 +732,20 @@
   background: #f1f6f8;
   color: #10202a;
   line-height: 14px;
+}
+/* Drawn as the price on the map. */
+.controls .markKey [data-price] {
+  padding-inline: 4px;
+  border-radius: 4px;
+  background: #1b2b36;
+  box-shadow: 0 0 0 1px
+    color-mix(in srgb, var(--tactical-text) 35%, transparent);
+}
+/* An open sheet names the side itself and would cut these words in two. */
+@container battle (width < 960px) {
+  .battle:is([data-panel='details'], [data-panel='unit']) .controls .captions {
+    visibility: hidden;
+  }
 }
 /* The viewer stays on their own side when the camera follows an enemy. */
 .controls .viewerSide {
@@ -812,6 +849,25 @@
   overflow: auto;
   box-shadow: 0 8px 24px #0006;
   border-radius: 10px;
+}
+/* On a phone's side the units fill the middle: the choice stands low. With the
+   room for it in one row beside the unit bar it lies over the camera turns. */
+@container battle (orientation: landscape) and (height < 500px) {
+  .choice {
+    top: auto;
+    bottom: calc(max(var(--edge), env(safe-area-inset-bottom)) + 52px);
+    transform: translateX(-50%);
+  }
+}
+@container battle (orientation: landscape) and (height < 500px) and (width >= 760px) {
+  .choice {
+    left: auto;
+    right: max(var(--edge), env(safe-area-inset-right));
+    bottom: max(var(--edge), env(safe-area-inset-bottom));
+    width: calc(100% - var(--panel-left) - 272px);
+    max-width: 36rem;
+    transform: none;
+  }
 }
 .choice button {
   font-size: 13px;
@@ -976,6 +1032,11 @@ section.panel[data-battle-panel='orders'] {
    cue in the fixed header, clear of the last row of controls. */
 .battle[data-finished] > .panel[data-battle-panel='details'] > .body {
   container: invitation / scroll-state;
+}
+@container battle (orientation: landscape) {
+  .panel[data-battle-panel='details'] > .body {
+    container: invitation / scroll-state;
+  }
 }
 @container battle (width < 480px) {
   .panel[data-battle-panel='details']
@@ -1152,13 +1213,19 @@ section.panel[data-battle-panel='orders'] {
     padding-inline: 8px;
   }
 }
-/* The pill stays centred, so on a narrow battle, as on a phone inside the
-   mission page, it leaves room for the count between itself and the menu
-   button. */
+/* On a narrow battle, as on a phone inside the mission page, the pill and the
+   count stand centred together, 8px apart and clear of the menu button. */
 @container battle (max-width: 379px) {
   .controls .row .status {
-    max-width: calc(100cqw - 204px);
+    max-width: calc(100cqw - 188px);
     padding-inline: 10px;
+  }
+  .pendingSlot {
+    width: 46px;
+    margin-left: 0;
+  }
+  .controls .row .pending {
+    margin-left: 2px;
   }
   .pending span {
     display: none;
@@ -1493,7 +1560,7 @@ section.panel[data-battle-panel='orders'] {
     height: 21px;
   }
   .controls .bottom .advance {
-    max-width: calc(50cqw - 61px);
+    max-width: calc(50cqw - 64px);
   }
   .controls .bottom .advance [role='status'] button {
     padding-inline: 4px !important;
@@ -1617,14 +1684,13 @@ section.panel[data-battle-panel='orders'] {
     white-space: nowrap;
   }
 }
-/* A long player name gives way before the word it belongs to. */
-.playerName {
-  display: inline-block;
-  max-width: min(8rem, 50cqw - 118px);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  vertical-align: bottom;
+/* Where both words do not fit beside the map turns, Move alone is shown. */
+@container battle (width < 380px) {
+  .orStay {
+    position: absolute;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 /* Keep the paired map turns between the two thumb groups. */

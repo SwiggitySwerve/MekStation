@@ -51,7 +51,7 @@ function result(index: number, status: IPlayerCommandResult['status']) {
   };
 }
 
-it('names GM actions without adding a separate heading row on phones', () => {
+it('shows the heading of the GM actions at every width', () => {
   render(
     <MatchGmTools>
       <button>Rewind Battle…</button>
@@ -59,7 +59,7 @@ it('names GM actions without adding a separate heading row on phones', () => {
     </MatchGmTools>,
   );
   const tools = screen.getByRole('group', { name: 'GM Tools' });
-  expect(within(tools).getByText('GM Tools')).toHaveClass('sr-only');
+  expect(within(tools).getByText('GM Tools')).not.toHaveClass('sr-only');
   expect(
     within(tools).getByRole('button', { name: 'Rewind Battle…' }),
   ).toBeVisible();

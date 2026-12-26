@@ -166,6 +166,11 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
       choosing,
       shooting: !!shots.shooting,
       passOnly: !!passReason,
+      holdOffered:
+        panel === 'orders' &&
+        !surface.turning &&
+        decision?.nextStep === 'plot-or-stay' &&
+        game.passControl.stay === 'hold',
     });
   const roster = <BattleRoster game={game} panels={panels} />;
   const hud = (
@@ -212,6 +217,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
         setSystems={setSystems}
         stepsFolded={stepsFolded}
         passOnly={passReason ? attackPassLabel(passReason) : undefined}
+        passBeside={passBeside}
         passControl={game.passControl}
         view={view}
         choosing={choosing}

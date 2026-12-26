@@ -27,7 +27,11 @@ type UnitSeed = readonly [
   Partial<
     Pick<
       IUnitGameState,
-      'destroyed' | 'isEvading' | 'initiativeEquipment' | 'ghostTargetOrders'
+      | 'destroyed'
+      | 'shutdown'
+      | 'isEvading'
+      | 'initiativeEquipment'
+      | 'ghostTargetOrders'
     >
   >?,
 ];
@@ -151,6 +155,18 @@ describe('turnInstruction', () => {
       ).not.toMatch(/goes first/);
     }
   });
+
+  it.each([{ destroyed: true }, { shutdown: true }])(
+    'does not say it again once the unit that acted is lost: %j',
+    (lost) => {
+      const s = state(GamePhase.Movement, [
+        [P, LockState.Locked, lost],
+        [P, LockState.Pending],
+        [O, LockState.Pending],
+      ]);
+      expect(turnInstruction(s, P)).not.toMatch(/goes first/);
+    },
+  );
 
   it('drops the first side of a partial roster once another side acts', () => {
     const units: Parameters<typeof state>[1] = [

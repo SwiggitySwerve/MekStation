@@ -175,8 +175,9 @@ function sidesLeftToAct(state: IGameState): GameSide[] {
 }
 
 /**
- * Whether a unit has acted in this phase. A partial roster also shows it by
- * the side acting now, without telling how many units did.
+ * Whether a unit has acted in this phase, also when it is lost since: every
+ * unit starts the phase pending. A partial roster also shows it by the side
+ * acting now, without telling how many units did.
  */
 function phaseHasBegun(state: IGameState): boolean {
   const activeSide = state.fogView?.activeSide;
@@ -184,7 +185,6 @@ function phaseHasBegun(state: IGameState): boolean {
     (!!activeSide && activeSide !== state.firstMover) ||
     Object.values(state.units).some(
       (unit) =>
-        isPhaseActivationEligible(unit, state.phase) &&
         unit.lockState !== LockState.Pending &&
         unit.lockState !== LockState.Planning,
     )

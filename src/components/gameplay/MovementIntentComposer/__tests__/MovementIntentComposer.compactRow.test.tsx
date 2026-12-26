@@ -133,3 +133,62 @@ describe('MovementIntentComposer compact dock row', () => {
     expect(lockIn).toHaveClass('bg-tactical-primary');
   });
 });
+
+describe('bounded composer regions', () => {
+  it('keeps many ledger rows in a bounded, keyboard-reachable scroll region', () => {
+    const rows = Array.from({ length: 12 }, (_, index) => ({
+      index,
+      label: `Evade ${index}`,
+      mpCost: 1,
+      removable: true,
+    }));
+    render(
+      <CostLedger
+        rows={rows}
+        ledgerTotalMp={12}
+        budgetOptions={[]}
+        overEveryBudget={false}
+        onRemoveRow={jest.fn()}
+      />,
+    );
+    const region = screen.getByTestId('movement-cost-ledger-rows');
+    expect(region.className).toMatch(/overflow-y-auto/);
+    expect(region.className).toMatch(/max-h-/);
+    expect(region).toHaveAttribute('tabindex', '0');
+    expect(region).toHaveAccessibleName(/ledger items/i);
+    expect(region.querySelectorAll('[role="row"]')).toHaveLength(12);
+    // Totals stay outside the scroll region so they never scroll away.
+    expect(region).not.toContainElement(
+      screen.getByTestId('movement-cost-ledger-total'),
+    );
+  });
+
+  it('keeps the posture list bounded and the disabled reason reachable', () => {
+    const entries: IPosturePaletteEntry[] = [
+      {
+        action: 'STAND_UP',
+        label: 'Stand Up',
+        hotkey: 'S',
+        mpCost: 2,
+        disabled: false,
+      },
+      {
+        action: 'HULL_DOWN',
+        label: 'Hull Down',
+        hotkey: 'H',
+        mpCost: 4,
+        disabled: true,
+        disabledReason: 'Needs 4 MP; only 1 MP remains',
+      },
+    ];
+    render(<PosturePalette entries={entries} onAddPosture={jest.fn()} />);
+    const list = screen.getByTestId('movement-posture-palette-list');
+    expect(list.className).toMatch(/overflow-y-auto/);
+    expect(list.className).toMatch(/max-h-/);
+    const hullDown = screen.getByTestId('posture-action-HULL_DOWN');
+    expect(hullDown).toHaveAttribute('title', 'Needs 4 MP; only 1 MP remains');
+    expect(hullDown).toHaveAccessibleDescription(
+      'Needs 4 MP; only 1 MP remains',
+    );
+  });
+});
