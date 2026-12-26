@@ -148,6 +148,7 @@ Take an item off when it is built. Add one when you leave something undone. "Dec
 
 - **Game master tools in an older battle keep the older layout.** On purpose: only a battle saved before turns were taken one by one shows them that way. _Where:_ `useBattlePresentation` in `src/components/gameplay/GameplayLayout.tsx`.
 - **Backward leg on a phone.** On a move of one hex the facing arrow covers most of the dashed leg, so only the mark beside it says backwards. _Where:_ `src/components/gameplay/turnSequence/MovementTraces.tsx`.
+- **Battle board buttons that are still bare icons.** The order buttons have a word under the icon; the facing and route buttons, the turn arrows and the map tools at the edges have none, and a phone shows no tooltip. _Where:_ `data-button-word` in `src/components/gameplay/compactBattle/CompactBattle.module.css`, `BattleControls.tsx` beside it.
 - **Weapon names are cut at the right edge of the shooting view.** The weapon button there shows "Submachi…" on a phone and "Submachin…" at 1440 px. _Where:_ `CompactShooting.module.css` in `src/components/gameplay/AttackIntentComposer/`.
 
 ## Desktop app and data
