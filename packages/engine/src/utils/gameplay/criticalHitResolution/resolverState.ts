@@ -8,6 +8,7 @@ import {
   isUnhittableSlotName,
 } from '@/utils/equipment/unhittableSlots';
 
+import type { ICriticalRollTarget } from './criticalRollModifier';
 import type {
   CombatLocation,
   CriticalHitEvent,
@@ -120,10 +121,9 @@ export function isSlotHittable(slot: ICriticalSlotEntry): boolean {
 export function criticalHitLocation(
   manifest: CriticalSlotManifest,
   location: CombatLocation,
-  unit: Pick<
-    ICriticalEdgeOptions,
-    'armor' | 'destroyedLocations' | 'lostThisPhase'
-  >,
+  unit: Pick<ICriticalEdgeOptions, 'destroyedLocations' | 'lostThisPhase'> & {
+    readonly target: Pick<ICriticalRollTarget, 'armor'>;
+  },
 ): CombatLocation | null {
   const front = getFrontCombatLocation(location);
   const slots = getSlotsForLocation(manifest, location);
@@ -137,11 +137,14 @@ export function criticalHitLocation(
         ((destroyed || lost) && !unit.lostThisPhase?.(front)),
     ) &&
     !(
-      (unit.armor?.[front] ?? 0) > 0 &&
+      (unit.target.armor[front] ?? 0) > 0 &&
       slots.some(({ componentName }) => isReactiveArmorSlotName(componentName))
     );
   if (passesOn)
-    return criticalHitLocation(manifest, inward, { ...unit, armor: {} });
+    return criticalHitLocation(manifest, inward, {
+      ...unit,
+      target: { armor: {} },
+    });
   return lost ? null : location;
 }
 

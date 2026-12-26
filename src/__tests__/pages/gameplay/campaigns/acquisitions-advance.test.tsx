@@ -51,11 +51,15 @@ jest.mock('@/pages-modules/gameplay/campaigns/campaignPageShell', () => ({
   CampaignPageFrameFromShell: ({ children }: { children: React.ReactNode }) => (
     <div>{children}</div>
   ),
-  renderCampaignCommandFeedback: ({
+  CampaignCommandBody: ({
     actionError,
-  }: {
-    actionError?: string | null;
-  }) => (actionError ? <p data-testid="action-error">{actionError}</p> : null),
+    children,
+  }: React.PropsWithChildren<{ actionError?: string | null }>) => (
+    <>
+      {actionError && <p data-testid="action-error">{actionError}</p>}
+      {children}
+    </>
+  ),
 }));
 
 const REPORT = { date: new Date('3025-01-01T00:00:00.000Z') } as DayReport;

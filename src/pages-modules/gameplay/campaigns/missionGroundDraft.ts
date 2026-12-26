@@ -1,6 +1,6 @@
 /**
- * What the host chose for the co-op battle on the launch page: its ground and
- * what it hides. It lives in this browser tab, so a reload and Back keep it.
+ * What the host chose for the co-op battle on the launch page: its ground, what
+ * it hides and whether other forces arrive later. It lives in this browser tab, so a reload and Back keep it.
  * Only the last battle's choice is kept: a loaded board is large.
  */
 import { z } from 'zod';
@@ -14,6 +14,7 @@ import type { MissionGround } from './missionLaunchPage.helpers';
 
 const STORAGE_KEY = 'mekstation.campaign.missionGround';
 const HIDDEN_KEY = 'mekstation.campaign.missionHidden';
+const LATER_KEY = 'mekstation.campaign.missionLater';
 
 const draftSchema = z.object({
   battle: z.string(),
@@ -87,6 +88,25 @@ export function saveMissionHidden(battle: string, hidden: string): void {
     if (hidden)
       sessionStorage.setItem(HIDDEN_KEY, JSON.stringify({ battle, hidden }));
     else sessionStorage.removeItem(HIDDEN_KEY);
+  } catch {
+    // Without storage the choice lasts until the next reload.
+  }
+}
+
+/** Whether other forces were chosen to arrive later in this battle. */
+export function readMissionLater(battle: string): boolean {
+  try {
+    return sessionStorage.getItem(LATER_KEY) === battle;
+  } catch {
+    return false;
+  }
+}
+
+/** Keep that other forces arrive later in this battle, or forget it. */
+export function saveMissionLater(battle: string, later: boolean): void {
+  try {
+    if (later) sessionStorage.setItem(LATER_KEY, battle);
+    else sessionStorage.removeItem(LATER_KEY);
   } catch {
     // Without storage the choice lasts until the next reload.
   }

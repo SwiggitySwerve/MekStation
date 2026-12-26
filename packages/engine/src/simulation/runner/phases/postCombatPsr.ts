@@ -11,6 +11,7 @@ import {
   type IHexGrid,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { lostLegPSR } from '@/utils/gameplay/lostLegFall';
 import { failedBogDownGrantsJumpUnstick } from '@/utils/gameplay/movement/stuckState';
 import { canFall } from '@/utils/gameplay/movement/terrainPsrTriggers';
 import { entryAt } from '@/utils/indexed';
@@ -24,7 +25,11 @@ import {
 import { emitPsrResolvedEvents } from './postCombatPsrEvents';
 import { resolveRunnerPSRs } from './psrEdgeRerolls';
 import { applyRunnerUnitFall, type IRunnerFallContext } from './runnerUnitFall';
-import { createD6Roller, createGameEvent } from './utils';
+import {
+  appendPsrTriggeredEvent,
+  createD6Roller,
+  createGameEvent,
+} from './utils';
 
 type CriticalSlotManifestsByUnit = Map<string, CriticalSlotManifest>;
 
@@ -160,7 +165,26 @@ export function runPSRPhase(options: {
       continue;
     }
 
-    const pendingPSRs = unit.pendingPSRs ?? [];
+    const lostLeg = lostLegPSR(runtime.events, currentState.turn, unit);
+    if (lostLeg) {
+      appendPsrTriggeredEvent({
+        events: runtime.events,
+        gameId: runtime.gameId,
+        turn: currentState.turn,
+        phase: currentState.phase,
+        unitId,
+        actorId: unitId,
+        reason: lostLeg.reason,
+        reasonCode: lostLeg.reasonCode,
+        additionalModifier: lostLeg.additionalModifier,
+        triggerSource: lostLeg.triggerSource,
+        basePilotingSkill: unit.piloting,
+      });
+    }
+    const pendingPSRs = [
+      ...(unit.pendingPSRs ?? []),
+      ...(lostLeg ? [lostLeg] : []),
+    ];
     if (pendingPSRs.length === 0) {
       continue;
     }

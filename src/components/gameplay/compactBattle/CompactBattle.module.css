@@ -1673,8 +1673,32 @@ section.panel .teamList svg {
   position: absolute;
   inset: min(0px, 50% - 22px);
 }
-.directCommit [data-commit-name] {
+/* A phone has no tooltip, so a round order button names itself below its
+   icon, inside its 44px. */
+.battle :is([data-button-word], [data-round-commit] [data-commit-name]) {
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 11px;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  overflow: visible;
+  color: inherit;
+}
+.battle [data-round-commit] [data-long-name] {
   display: none;
+}
+.battle button:has(> [data-button-word]),
+.battle [data-round-commit] button:has(> [data-commit-name]) {
+  display: grid;
+  place-items: center;
+  place-content: center;
+  gap: 0;
+  padding: 0;
+}
+.battle button:has(> [data-button-word]) svg,
+.battle [data-round-commit] button:has(> [data-commit-name]) svg {
+  width: 17px;
+  height: 17px;
 }
 .moveNotice {
   display: none;

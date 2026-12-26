@@ -11,6 +11,7 @@ import { battleToFight } from '@/lib/campaign/contracts/contractBattles';
 import {
   CoopMissionCheckpointConflict,
   CoopMissionLaunchRefusal,
+  CoopReinforcementsRolled,
   runCoopMissionLaunch,
   hasCoopSession,
   type CoopCampaign,
@@ -58,6 +59,8 @@ export interface ILaunchMissionInput {
   readonly ground?: MissionGround | null;
   /** Co-op: what the battle hides, a value of the Hidden Information options. */
   readonly hidden?: string;
+  /** Co-op: the host lets other forces arrive later in this battle. */
+  readonly forcesArriveLater?: boolean;
   /** Every player who brings a force, when all players have picked. */
   readonly contributions?: readonly ICoopForceContribution[];
   readonly localChoice: CoopParticipationChoice;
@@ -70,7 +73,7 @@ export interface ILaunchMissionInput {
   readonly settle?: boolean;
   /** Co-op: the battle is on the server and the host is on their way to it. */
   readonly onLaunched?: () => void;
-  /** Solo: these forces rolled now; the launch waits until the player read it. */
+  /** These forces rolled now; the launch waits until the player read it. */
   readonly onReinforcementsRolled?: (forces: readonly string[]) => void;
 }
 
@@ -188,6 +191,7 @@ async function launchCoopMissionFromPage(
       // Another ground is another request. One that started already is found
       // on the server first.
       ...(input.ground ? [JSON.stringify(input.ground)] : []),
+      ...(input.forcesArriveLater ? ['later'] : []),
     ],
     prepare: async () => {
       // The server starts each unit from its saved record.
@@ -254,7 +258,16 @@ async function launchCoopMissionFromPage(
     },
   });
   if (outcome.kind === 'failed') {
-    if (outcome.error instanceof CoopMissionLaunchRefusal) {
+    if (outcome.error instanceof CoopReinforcementsRolled) {
+      if (
+        await useCampaignPersistenceStore.getState().loadCampaign(campaign.id)
+      )
+        input.onReinforcementsRolled?.(outcome.error.forces);
+      else
+        setLaunchError(
+          'The reinforcements have rolled, but the campaign could not be read. Reload the page to see the results.',
+        );
+    } else if (outcome.error instanceof CoopMissionLaunchRefusal) {
       setLaunchError(coopMissionFailureText(outcome.error.message));
     } else surfacePageLaunchFailure(outcome.error, setLaunchError);
   } else if (outcome.kind === 'complete') {

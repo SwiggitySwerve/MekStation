@@ -33,7 +33,10 @@ import {
 } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
 import { battleLastTurn } from '@/lib/campaign/encounter/buildEncounterFromScenario';
-import { forcesToRoll } from '@/lib/campaign/encounter/missionArrivals';
+import {
+  forcesToRoll,
+  forceStaysOut,
+} from '@/lib/campaign/encounter/missionArrivals';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
 import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 import { harmfulBattleAir } from '@/lib/campaign/readiness/airReadiness';
@@ -49,6 +52,14 @@ import {
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import {
+  CoopReinforcements,
+  type IDeployment,
+} from '@/pages-modules/gameplay/campaigns/CoopReinforcements';
+import {
+  arrivalChoiceWords,
+  MissionArrivalControl,
+} from '@/pages-modules/gameplay/campaigns/MissionArrivalControl';
+import {
   type IMissionPlayer,
   MissionForcesPanel,
 } from '@/pages-modules/gameplay/campaigns/MissionForcesPanel';
@@ -57,8 +68,10 @@ import {
   missionGroundKey,
   readMissionGround,
   readMissionHidden,
+  readMissionLater,
   saveMissionGround,
   saveMissionHidden,
+  saveMissionLater,
 } from '@/pages-modules/gameplay/campaigns/missionGroundDraft';
 import {
   battleKeyFromRouter,
@@ -77,8 +90,15 @@ import {
 import { ReinforcementResults } from '@/pages-modules/gameplay/campaigns/ReinforcementResults';
 import { nextRosterUnitSelection } from '@/pages-modules/gameplay/campaigns/rosterUnitSelection';
 import { useGuestForces } from '@/pages-modules/gameplay/campaigns/useGuestForces';
-import { useMissionForces } from '@/pages-modules/gameplay/campaigns/useMissionForces';
-import { useReinforcementTerms } from '@/pages-modules/gameplay/campaigns/useReinforcementTerms';
+import { useHostRolls } from '@/pages-modules/gameplay/campaigns/useHostRolls';
+import {
+  type MissionForcePick,
+  useMissionForces,
+} from '@/pages-modules/gameplay/campaigns/useMissionForces';
+import {
+  useArrivalsToTell,
+  useReinforcementTerms,
+} from '@/pages-modules/gameplay/campaigns/useReinforcementTerms';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { ForceRole } from '@/types/campaign/enums';
 
@@ -98,6 +118,24 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
   const groundKey = missionGroundKey(campaignKey, missionKey, battleKey);
   const [ground, setGround] = useState<MissionGround | null>(null);
   const [hidden, setHidden] = useState('');
+  const [chosenLater, setChosenLater] = useState(false);
+  const mission = missionForCampaign(campaign, missionKey);
+  // The forces whose reinforcement roll the player has yet to read, and the
+  // battle they rolled for: a roll can add a more urgent one.
+  const [rolled, setRolled] = useState<{
+    readonly battleId: string;
+    readonly forces: readonly string[];
+  } | null>(null);
+  const hosting = campaign?.coopSession?.mode === 'host';
+  const ownBattle = battleToFight(mission, battleKey ?? rolled?.battleId);
+  const rolledCount = Object.keys(ownBattle?.reinforcements ?? {}).length;
+  const laterAllowed = !!campaign?.options.reinforcementsArriveLater;
+  const toTell = useArrivalsToTell(
+    campaign,
+    missionKey,
+    ownBattle,
+    chosenLater,
+  );
   const {
     matchId,
     localPlayerId,
@@ -108,11 +146,17 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     rulesPrompts,
     battlePrompts,
     choose,
-  } = useMissionForces(
-    campaign,
-    missionKey,
-    ground ? groundWords(ground) : undefined,
-  );
+  } = useMissionForces(campaign, missionKey, {
+    ground: ground ? groundWords(ground) : undefined,
+    later: toTell,
+  });
+  const hostRecord = records.find((record) => record.role === 'host');
+  const hostLater = hosting ? undefined : hostRecord?.later;
+  const battle =
+    hostLater && !battleKey
+      ? battleToFight(mission, hostLater.battleId)
+      : ownBattle;
+  useHostRolls(campaign, battle, hostLater);
   useGuestForces(campaign);
   // A guest waits here for the launch; the host's page goes on by itself.
   const guestSession =
@@ -134,21 +178,17 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     rosterUnits,
     catalog,
   );
-  const mission = missionForCampaign(campaign, missionKey);
-  // The forces whose reinforcement roll the player has yet to read, and the
-  // battle they rolled for: a roll can add a more urgent one.
-  const [rolled, setRolled] = useState<{
-    readonly battleId: string;
-    readonly forces: readonly string[];
-  } | null>(null);
-  const battle = battleToFight(mission, battleKey ?? rolled?.battleId);
   const battleId = battle?.id;
   const airRefusals = useAirRefusals(rosterUnits, harmfulBattleAir(battle));
+  const told =
+    battle && hostLater?.battleId === battle.id ? hostLater : undefined;
   const { terms, unreachable, committed } = useReinforcementTerms(
     campaign,
     missionKey,
     battle,
     rosterUnits,
+    hosting ? chosenLater : !!told,
+    told,
   );
   const [selectedRosterUnitIds, setSelectedRosterUnitIds] = useState<
     readonly string[] | null
@@ -191,33 +231,6 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       committed,
     ],
   );
-  const arrivalOf = useMissionArrivals(
-    // Everybody in the battle of an intercepted force starts there.
-    battle?.interceptedFrom ? undefined : terms,
-    rosterUnits,
-    readinessProjection.selectedRosterUnitIds,
-    battle && battleLastTurn(battle),
-  );
-
-  const [launchError, setLaunchError] = useState<string | null>(null);
-  const [isLaunching, setIsLaunching] = useState(false);
-
-  useEffect(() => {
-    setRolled(null);
-    setSelectedRosterUnitIds(null);
-    setGround(readMissionGround(groundKey));
-    setHidden(readMissionHidden(groundKey));
-  }, [groundKey]);
-
-  const handleToggleRosterUnit = useCallback(
-    (unitId: string) => {
-      setLaunchError(null);
-      const selected = readinessProjection.selectedRosterUnitIds;
-      setSelectedRosterUnitIds(nextRosterUnitSelection(selected, unitId));
-    },
-    [readinessProjection.selectedRosterUnitIds],
-  );
-
   const others = useMemo<readonly IMissionPlayer[]>(() => {
     const names = new Map(
       (members?.participants ?? [])
@@ -242,9 +255,66 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       record: picked.find((record) => record.playerId === playerId),
     }));
   }, [localPlayerId, members, records]);
+  const deployments = useMemo<readonly IDeployment[]>(
+    () =>
+      [
+        { ...localPick, name: undefined },
+        ...others.map(({ name, record }) => ({ ...record, name })),
+      ].flatMap(({ choice, forceId, name }) => {
+        const force = forceId ? campaign?.forces.get(forceId) : undefined;
+        return choice === 'deploy' && force ? [{ name, force }] : [];
+      }),
+    [campaign, localPick, others],
+  );
+  const sent = useMemo(
+    () =>
+      matchId
+        ? deployments.flatMap(({ force }) => force.unitIds)
+        : readinessProjection.selectedRosterUnitIds,
+    [deployments, matchId, readinessProjection.selectedRosterUnitIds],
+  );
+  const arrivalOf = useMissionArrivals(
+    // Everybody in the battle of an intercepted force starts there.
+    battle?.interceptedFrom ? undefined : terms,
+    rosterUnits,
+    sent,
+    battle && battleLastTurn(battle),
+  );
+
+  const [launchError, setLaunchError] = useState<string | null>(null);
+  const [isLaunching, setIsLaunching] = useState(false);
+
+  useEffect(() => {
+    setRolled(null);
+    setSelectedRosterUnitIds(null);
+    setGround(readMissionGround(groundKey));
+    setHidden(readMissionHidden(groundKey));
+    setChosenLater(readMissionLater(groundKey));
+  }, [groundKey]);
+
+  const handleToggleRosterUnit = useCallback(
+    (unitId: string) => {
+      setLaunchError(null);
+      const selected = readinessProjection.selectedRosterUnitIds;
+      setSelectedRosterUnitIds(nextRosterUnitSelection(selected, unitId));
+    },
+    [readinessProjection.selectedRosterUnitIds],
+  );
+
+  /** What a pick comes to: a force that cannot come leaves its player at HQ. */
+  const choiceOf = useCallback(
+    (pick: MissionForcePick | undefined) => {
+      const force = pick?.forceId && campaign?.forces.get(pick.forceId);
+      return force && forceStaysOut(terms, force.unitIds)
+        ? ('command-hq' as const)
+        : pick?.choice;
+    },
+    [campaign, terms],
+  );
+  const localChoice = choiceOf(localPick) ?? localPick.choice;
   const readiness = coopLaunchReadiness([
-    localPick.choice,
-    ...others.map((player) => player.record?.choice),
+    localChoice,
+    ...others.map((player) => choiceOf(player.record)),
   ]);
   const contributions = useMemo(
     () =>
@@ -256,14 +326,16 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
               ...localPick,
             },
             ...others.flatMap((player) => player.record ?? []),
-          ].flatMap(({ playerId, role, choice, forceId }) => {
+          ].flatMap((pick) => {
+            const { playerId, role, forceId } = pick;
             const force = forceId ? campaign.forces.get(forceId) : undefined;
-            return force
-              ? [{ playerId, role, participation: choice, force }]
+            const participation = choiceOf(pick);
+            return force && participation
+              ? [{ playerId, role, participation, force }]
               : [];
           })
         : undefined,
-    [campaign, localPick, localPlayerId, others, readiness.allChosen],
+    [campaign, choiceOf, localPick, localPlayerId, others, readiness.allChosen],
   );
 
   const changeGround = useCallback(
@@ -282,6 +354,14 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     [groundKey],
   );
 
+  const changeLater = useCallback(
+    (next: boolean) => {
+      setChosenLater(next);
+      saveMissionLater(groundKey, next);
+    },
+    [groundKey],
+  );
+
   const launch = useCallback(
     async (settle: boolean) => {
       await launchMissionFromPage({
@@ -289,12 +369,13 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
         campaign,
         campaignKey,
         contributions,
-        localChoice: localPick.choice,
+        localChoice,
         matchId,
         missionKey,
         battleKey: battleId ?? battleKey,
         ground,
         hidden,
+        forcesArriveLater: laterAllowed && chosenLater,
         readinessProjection,
         router,
         setIsLaunching,
@@ -307,6 +388,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
         onLaunched: () => {
           changeGround(null);
           changeHidden('');
+          changeLater(false);
         },
       });
     },
@@ -314,7 +396,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       campaign,
       campaignKey,
       contributions,
-      localPick.choice,
+      localChoice,
       matchId,
       missionKey,
       battleKey,
@@ -323,6 +405,9 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       changeGround,
       hidden,
       changeHidden,
+      laterAllowed,
+      chosenLater,
+      changeLater,
       readinessProjection,
       router,
       store,
@@ -337,10 +422,26 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
   if (pending) return pending;
 
   const loadedCampaign = getLoadedCampaign(shell);
+  const battleHref = (id: string) =>
+    `/gameplay/campaigns/${encodeURIComponent(loadedCampaign.id)}/missions/${encodeURIComponent(missionKey ?? '')}/launch?battle=${encodeURIComponent(id)}`;
   const missionDisplayName = mission?.name ?? 'Selected mission';
   const whyStaysHome = (unitId: string) =>
     whyCampaignUnitStaysHome(loadedCampaign, unitId) ??
     airRefusals?.get(unitId);
+
+  const rollResults = (
+    <ReinforcementResults
+      forces={rolled?.forces ?? []}
+      battle={battle}
+      campaign={loadedCampaign}
+      arrivalOf={arrivalOf}
+      units={readinessProjection.units}
+      canLaunch={matchId ? readiness.canLaunch : readinessProjection.canLaunch}
+      battleHref={battleHref}
+      onClose={() => setRolled((last) => last && { ...last, forces: [] })}
+      onLaunch={handleLaunch}
+    />
+  );
 
   if (!hasCoopSession(loadedCampaign)) {
     return (
@@ -357,21 +458,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
               }))
             : []
         }
-        rollResults={
-          <ReinforcementResults
-            forces={rolled?.forces ?? []}
-            battle={battle}
-            campaign={loadedCampaign}
-            arrivalOf={arrivalOf}
-            units={readinessProjection.units}
-            canLaunch={readinessProjection.canLaunch}
-            battleHref={(id) =>
-              `/gameplay/campaigns/${encodeURIComponent(loadedCampaign.id)}/missions/${encodeURIComponent(missionKey ?? '')}/launch?battle=${encodeURIComponent(id)}`
-            }
-            onClose={() => setRolled((last) => last && { ...last, forces: [] })}
-            onLaunch={handleLaunch}
-          />
-        }
+        rollResults={rollResults}
         breadcrumbs={shell.breadcrumbs}
         battle={battle}
         customizerResult={customizerResult}
@@ -411,7 +498,30 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
         setLaunchError(null);
         changeHidden(next);
       }}
-      hostGround={records.find((record) => record.role === 'host')?.ground}
+      arrival={
+        battle &&
+        !battle.interceptedFrom &&
+        (hosting ? (
+          <MissionArrivalControl
+            later={terms !== undefined}
+            allowed={laterAllowed}
+            rolled={rolledCount > 0}
+            disabled={isLaunching}
+            onChange={(next) => {
+              setLaunchError(null);
+              changeLater(next);
+            }}
+          />
+        ) : (
+          <p
+            data-testid="coop-guest-arrival"
+            className="border-border-theme-subtle text-text-theme-secondary max-w-xl rounded border px-3 py-2 text-sm font-medium"
+          >
+            Arrival · {arrivalChoiceWords(terms !== undefined)}
+          </p>
+        ))
+      }
+      hostGround={hostRecord?.ground}
       breadcrumbs={shell.breadcrumbs}
       isLaunching={isLaunching}
       dayAdvanceInFlight={dayAdvanceInFlight}
@@ -467,6 +577,19 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
           choose(playerId, pick);
         }}
       />
+      {terms && battle && !battle.interceptedFrom && (
+        <CoopReinforcements
+          deployments={deployments}
+          terms={terms}
+          battle={battle}
+          campaign={loadedCampaign}
+          arrivalOf={arrivalOf}
+          numbersKnown={hosting || !!told}
+          units={readinessProjection.units}
+          battleHref={battleHref}
+        />
+      )}
+      {rollResults}
     </CoopMissionLaunchSurface>
   );
 }

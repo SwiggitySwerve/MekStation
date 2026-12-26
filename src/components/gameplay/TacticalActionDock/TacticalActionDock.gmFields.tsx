@@ -6,6 +6,10 @@ import { Input, Select } from '@/components/ui/Input';
 export const whole = (text: string): number =>
   text.trim() === '' ? Number.NaN : Number(text);
 
+/** A list writes its labels once, above the first row. */
+const labelled = (label: string, hidden: boolean) =>
+  hidden ? { 'aria-label': label } : { label };
+
 /** A labelled whole-number field. */
 export function NumberField({
   name,
@@ -13,6 +17,7 @@ export function NumberField({
   value,
   min,
   max,
+  hideLabel = false,
   onEdit,
 }: {
   readonly name: string;
@@ -20,6 +25,8 @@ export function NumberField({
   readonly value: string;
   readonly min?: number;
   readonly max?: number;
+  /** Only read out. */
+  readonly hideLabel?: boolean;
   readonly onEdit: (value: string) => void;
 }): React.ReactElement {
   return (
@@ -31,7 +38,7 @@ export function NumberField({
         min={min}
         max={max}
         variant="compact"
-        label={label}
+        {...labelled(label, hideLabel)}
         value={value}
         onChange={(event) => onEdit(event.target.value)}
         data-testid={`gm-value-${name}`}
@@ -47,6 +54,7 @@ export function ChoiceField({
   value,
   options,
   wide = false,
+  hideLabel = false,
   onEdit,
 }: {
   readonly name: string;
@@ -55,13 +63,15 @@ export function ChoiceField({
   readonly options: ReadonlyArray<{ value: string; label: string }>;
   /** As wide as the form, for long choices. */
   readonly wide?: boolean;
+  /** Only read out. */
+  readonly hideLabel?: boolean;
   readonly onEdit: (value: string) => void;
 }): React.ReactElement {
   return (
     <div className={wide ? 'w-full' : 'w-44 max-w-full'}>
       <Select
         variant="compact"
-        label={label}
+        {...labelled(label, hideLabel)}
         value={value}
         options={options}
         onChange={(event) => onEdit(event.target.value)}

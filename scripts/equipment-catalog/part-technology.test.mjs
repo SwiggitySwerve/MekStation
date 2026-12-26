@@ -64,6 +64,7 @@ test('the committed table is of the pinned revision and rates every part', () =>
   for (const row of [
     ...Object.values(table.parts),
     ...Object.values(table.ammunition),
+    ...Object.values(table.systems),
   ])
     assert.match(row[1], /^[A-FX*]{4}$/);
 });
@@ -116,4 +117,28 @@ test('the rocket launchers of battle armor have their own facts', () => {
       3052,
       0,
     ]);
+});
+
+test('systems the catalog has no record for have facts of their own', () => {
+  const { systems } = JSON.parse(
+    readFileSync(
+      new URL(
+        '../../packages/engine/src/utils/construction/partTechnology.json',
+        import.meta.url,
+      ),
+      'utf8',
+    ),
+  );
+  // Engine.java IS_XL_TA, ArmorType.java createMekStealth, Part.java TA_GENERIC.
+  assert.deepEqual(systems['engine/XL Engine (IS)'].slice(0, 6), [
+    ...['I', 'DFED', 1, 2556, 2579, 3045],
+  ]);
+  assert.equal(systems['armor/Stealth'][1], 'XXED');
+  assert.equal(systems.Sensors[1], 'CCCC');
+  // MekActuator.java sets no availability, which MegaMek reads as A.
+  assert.equal(systems.Actuator[1], 'AAAA');
+  // MegaMek 48fcb2f64 Mek.java COCKPIT_TA has the last two entries the other
+  // way round than the constants that index it; the table keeps what it gives.
+  assert.equal(systems['cockpit/Tripod Industrial'][3], 3125);
+  assert.equal(systems['cockpit/Superheavy Tripod Industrial'][3], 2585);
 });

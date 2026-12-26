@@ -15,7 +15,7 @@ import { usedPriceShare } from '@/types/campaign/options/usedPrices';
 import { allCampaignOptionSections } from '@/types/campaign/options/workingOptions';
 import { PartQuality } from '@/types/campaign/quality/PartQuality';
 
-import { selectDailyCostProjection } from '../../campaignCommandSelectors';
+import { selectDailyCostProjection } from '../../dailyCostProjection';
 import { processDailyCosts } from '../../dailyCostsProcessing';
 import { unitMaxStateFromAdapted } from '../../maxState/unitMaxStateResolver';
 import { unitNewPrice } from '../../maxState/unitNewPrice';
@@ -69,9 +69,11 @@ function charged(campaign: ICampaign): number {
   expect(finances.balance.amount).toBe(
     campaign.finances.balance.amount - Math.round(exact),
   );
-  expect(selectDailyCostProjection(campaign, 0).maintenance).toBe(
-    Math.round(exact),
-  );
+  expect(
+    selectDailyCostProjection(campaign, [], new Map()).perDay.find(
+      ({ id }) => id === 'maintenance',
+    )?.amount ?? 0,
+  ).toBe(Math.round(exact));
   return exact;
 }
 

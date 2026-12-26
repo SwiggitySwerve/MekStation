@@ -31,7 +31,7 @@ describe('equipment slots in manifest', () => {
       DEFAULT_COMPONENT_DAMAGE,
       makeDiceRoller([1]),
       1,
-      { secondaryEffects: false },
+      { target: { armor: {} }, secondaryEffects: false },
     );
 
     expect(result.hits.map((hit) => hit.slot.componentName)).toEqual([
@@ -63,7 +63,7 @@ describe('equipment slots in manifest', () => {
       DEFAULT_COMPONENT_DAMAGE,
       makeDiceRoller([1]),
       1,
-      { secondaryEffects: false },
+      { target: { armor: {} }, secondaryEffects: false },
     );
 
     expect(result.hits).toHaveLength(1);

@@ -1,8 +1,8 @@
 /**
- * Which quirks the customizer offers a BattleMech, a combat vehicle, an
- * aircraft and a battle armor squad, and the first three's weapons: those that do something and that MegaMek 48fcb2f64
- * allows (Quirks.java:220-356, WeaponQuirks.java:123-228). A unit file keeps
- * whatever quirks it came with.
+ * Which quirks the customizer offers each family but infantry, and the weapons
+ * of a BattleMech, a vehicle and an aircraft: those that do something here and
+ * that MegaMek 48fcb2f64 allows (Quirks.java:220-367,
+ * WeaponQuirks.java:123-228). A unit file keeps whatever quirks it came with.
  */
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import type { UnitState } from '@/unit-editor/unitState';
@@ -36,21 +36,26 @@ const IMPROVED_TARGETING = [
   'improved_targeting_long',
 ];
 
-const TARGETING = [
-  ...IMPROVED_TARGETING,
+const POOR_AIM = [
   'poor_targeting_short',
   'poor_targeting_medium',
   'poor_targeting_long',
   'sensor_ghosts',
 ];
 
+const TARGETING = [...IMPROVED_TARGETING, ...POOR_AIM];
+
+/** Both add to the critical rolls against the unit, but not an aircraft. */
+const CRITICAL = ['poor_work', 'prototype'];
+
 /**
  * A combat vehicle's quirks that our battle or campaign applies to it, out of
- * MegaMek's list for tanks (Quirks.java:276-309). Its hard_pilot, prototype,
- * low_profile and good_rep act only on other unit types here.
+ * MegaMek's list for tanks (Quirks.java:276-309). Its hard_pilot, low_profile
+ * and good_rep act only on other unit types here.
  */
 const VEHICLE_QUIRKS = [
   ...TARGETING,
+  ...CRITICAL,
   'anti_air',
   'battle_computer',
   'difficult_maintain',
@@ -61,7 +66,8 @@ const VEHICLE_QUIRKS = [
 
 /**
  * The same for fighters and small craft (Quirks.java:323-356). Life support,
- * piloting, prototype and good_rep quirks change nothing for an aircraft here.
+ * piloting, workmanship, prototype and good_rep quirks change nothing for an
+ * aircraft here.
  */
 const AIRCRAFT_QUIRKS = [
   ...TARGETING,
@@ -82,16 +88,19 @@ const AIRCRAFT_QUIRKS = [
  * sealing, workmanship and prototype quirks are left to the file.
  */
 const BATTLE_ARMOR_QUIRKS = [
-  'poor_targeting_short',
-  'poor_targeting_medium',
-  'poor_targeting_long',
-  'sensor_ghosts',
+  ...POOR_AIM,
   'difficult_maintain',
   'easy_maintain',
   'obsolete',
   'rugged_1',
   'rugged_2',
 ];
+
+/**
+ * The same for ProtoMechs (Quirks.java:358-367). No campaign takes one, so the
+ * upkeep and reputation quirks do nothing for it.
+ */
+const PROTOMECH_QUIRKS = [...POOR_AIM, ...CRITICAL];
 
 /** Quirks a unit cannot have together. */
 const EXCLUDES: Readonly<Record<string, readonly string[]>> = {
@@ -258,6 +267,13 @@ export function offeredBattleArmorQuirks(
   present: readonly string[],
 ): IQuirkCatalogEntry[] {
   return offered(present, ({ id }) => BATTLE_ARMOR_QUIRKS.includes(id));
+}
+
+/** The quirks the player may add to a ProtoMech, by name. */
+export function offeredProtoMechQuirks(
+  present: readonly string[],
+): IQuirkCatalogEntry[] {
+  return offered(present, ({ id }) => PROTOMECH_QUIRKS.includes(id));
 }
 
 /** Weapon quirks that change a to-hit roll of any family's weapon. */

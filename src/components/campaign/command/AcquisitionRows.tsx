@@ -1,5 +1,5 @@
 /** The rows of the Acquisitions page's two lists: orders and deliveries. */
-import React from 'react';
+import React, { useState } from 'react';
 
 import type { ISearchOdds } from '@/lib/campaign/acquisition/searchOdds';
 import type { IAcquisitionRequest } from '@/types/campaign/acquisition/acquisitionTypes';
@@ -7,7 +7,7 @@ import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
 
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { HostOnly } from '@/components/campaign/coop/HostOnly';
-import { Badge, Button } from '@/components/ui';
+import { Badge, Button, Disclosure } from '@/components/ui';
 import { KindSign, type LogKind } from '@/components/ui/LogKind';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { displayPartNames } from '@/lib/campaign/repair/partDisplayName';
@@ -67,10 +67,13 @@ export function AcquisitionRequestRow({
   onRemove,
   refundOf,
   request,
+  nextSearch,
   odds,
 }: {
   readonly refundOf: (paid: number) => number;
   readonly odds?: ISearchOdds;
+  /** The day the next search is made, after one that found nothing. */
+  readonly nextSearch?: Date;
   readonly request: IAcquisitionRequest;
   readonly onRemove: (requestId: string) => void;
 }): React.ReactElement {
@@ -93,7 +96,8 @@ export function AcquisitionRequestRow({
           ) : null}
           {request.deliveryDate ? (
             <span className="text-text-theme-primary font-semibold">
-              Arrives: {formatCampaignDate(request.deliveryDate)}
+              {request.status === 'delivered' ? 'Arrived' : 'Arrives'}:{' '}
+              {formatCampaignDate(request.deliveryDate)}
             </span>
           ) : null}
         </>
@@ -132,6 +136,14 @@ export function AcquisitionRequestRow({
         </>
       }
     >
+      {nextSearch && request.status === 'pending' ? (
+        <p
+          className="text-text-theme-secondary mt-1 text-xs"
+          data-testid={`acquisition-next-search-${request.id}`}
+        >
+          Not found yet. The next search is on {formatCampaignDate(nextSearch)}.
+        </p>
+      ) : null}
       {odds && request.status === 'pending' ? (
         <p
           className="text-text-theme-secondary mt-1 text-xs"
@@ -171,5 +183,28 @@ export function InventoryRow({
         </span>
       }
     />
+  );
+}
+
+/** A closed line whose rows, which can be hundreds, are built while it is open. */
+export function RowsFold({
+  title,
+  testId,
+  rows,
+}: {
+  readonly title: string;
+  readonly testId: string;
+  readonly rows: () => React.ReactNode;
+}): React.ReactElement {
+  const [open, setOpen] = useState(false);
+  return (
+    <Disclosure
+      title={title}
+      open={open}
+      onOpenChange={setOpen}
+      data-testid={testId}
+    >
+      {open && <ul className="space-y-2">{rows()}</ul>}
+    </Disclosure>
   );
 }

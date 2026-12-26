@@ -328,13 +328,13 @@ test('server-saved custom unit launches through production combat to a durable p
       await launchButton.click();
       await page.waitForURL(
         (url) =>
-          /^\/gameplay\/encounters\/[^/]+$/.test(url.pathname) &&
+          /^\/gameplay\/encounters\/[^/]+\/pre-battle$/.test(url.pathname) &&
           url.searchParams.get('campaignId') === campaignId &&
           url.searchParams.get('missionId') === missionId,
         { timeout: 60_000 },
       );
       const path = new URL(page.url()).pathname;
-      const encounterId = decodeURIComponent(path.split('/').pop()!);
+      const encounterId = decodeURIComponent(path.split('/').at(-2)!);
       expect(encounterId).toBeTruthy();
 
       // --- 7. Server readback: the encounter's player force carries the
@@ -355,21 +355,6 @@ test('server-saved custom unit launches through production combat to a durable p
         .filter(Boolean);
       expect(assignedUnitIds).toContain(customId);
 
-      await expect(page.getByTestId('encounter-detail-page')).toBeVisible({
-        timeout: 30_000,
-      });
-      await expect(page.getByTestId('launch-encounter-btn')).toBeEnabled({
-        timeout: 30_000,
-      });
-      await page.getByTestId('launch-encounter-btn').click();
-      await page.waitForURL(
-        (url) =>
-          url.pathname ===
-            `/gameplay/encounters/${encodeURIComponent(encounterId)}/pre-battle` &&
-          url.searchParams.get('campaignId') === campaignId &&
-          url.searchParams.get('missionId') === missionId,
-        { timeout: 30_000 },
-      );
       await expect(page.getByTestId('mode-selection')).toBeVisible({
         timeout: 30_000,
       });

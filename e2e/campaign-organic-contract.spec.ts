@@ -195,6 +195,7 @@ async function getCampaignContractSnapshot(
  */
 async function contractWithBattle(
   page: Page,
+  strengthPercent?: number,
 ): Promise<{ campaignId: string; missions: string }> {
   const campaignId = await createCampaignViaWizard(page);
   const missions = `/gameplay/campaigns/${campaignId}/missions`;
@@ -204,7 +205,7 @@ async function contractWithBattle(
   await placeOffers(page);
   await accept.click();
 
-  await offerBattleBesideAlly(page);
+  await offerBattleBesideAlly(page, strengthPercent);
   await saveCampaignInContext(page);
   return { campaignId, missions };
 }
@@ -323,10 +324,10 @@ test.describe('organic campaign contract acceptance', () => {
             url.searchParams.get('missionId') === offerId,
           { timeout: 30_000 },
         );
-        await expect(page.getByTestId('encounter-detail-page')).toBeVisible({
+        await expect(page.getByTestId('pre-battle-page')).toBeVisible({
           timeout: 20_000,
         });
-        await expect(page.getByTestId('launch-encounter-btn')).toBeEnabled({
+        await expect(page.getByTestId('auto-resolve-btn')).toBeEnabled({
           timeout: 20_000,
         });
 
@@ -411,7 +412,7 @@ test.describe('organic campaign contract acceptance', () => {
           .match(/\/gameplay\/encounters\/([^/?#]+)/)?.[1];
         expect(replacementEncounterId).toBeTruthy();
         expect(replacementEncounterId).not.toBe(encounterId);
-        await expect(page.getByTestId('launch-encounter-btn')).toBeEnabled({
+        await expect(page.getByTestId('auto-resolve-btn')).toBeEnabled({
           timeout: 20_000,
         });
 
@@ -469,14 +470,16 @@ test.describe('organic campaign contract acceptance', () => {
     'fights beside a unit of the employer that the computer plays',
     { tag: ['@campaign', '@strict'] },
     async ({ page }) => {
-      const { missions } = await contractWithBattle(page);
+      // A lone light enemy can fall to the Griffin before the second round.
+      const { missions } = await contractWithBattle(page, 300);
 
       await page.goto(missions);
       await page.locator('[data-testid^="mission-launch-"]').click();
       await expect(page.getByText(ALLY)).toBeVisible();
       await page.getByTestId('launch-mission-direct').click();
       await page.waitForURL(/\/gameplay\/encounters\//, { timeout: 30_000 });
-      await page.getByTestId('launch-encounter-btn').click();
+      // The contract sets the objective.
+      await expect(page.getByTestId('victory-condition-select')).toBeDisabled();
       const listed = page.getByTestId('ally-row');
       await expect(listed).toContainText('Griffin GRF-1N');
       await expect(listed).toContainText('Employer, played by the computer');
@@ -563,7 +566,7 @@ test.describe('organic campaign contract acceptance', () => {
       await launch.click();
       await page.getByTestId('launch-mission-direct').click();
       await page.waitForURL(/\/gameplay\/encounters\//, { timeout: 30_000 });
-      await expect(page.getByTestId('launch-encounter-btn')).toBeEnabled({
+      await expect(page.getByTestId('auto-resolve-btn')).toBeEnabled({
         timeout: 20_000,
       });
     },

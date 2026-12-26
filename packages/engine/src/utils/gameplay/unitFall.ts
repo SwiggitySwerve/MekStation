@@ -392,6 +392,8 @@ function appendFallCluster(
           itemAt(damageResult.result.locationDamages, 0),
           damageState.armorTypeByLocation,
         ),
+        itemAt(damageResult.result.locationDamages, 0)
+          .location as CombatLocation,
       )
     : current;
 }
@@ -407,6 +409,7 @@ function appendFallCritical(
   location: CombatLocation,
   throughArmor: boolean,
   criticalHitModifier = 0,
+  struckLocation = location,
 ): ICombatLog {
   const { d6Roller, session, unitId } = step;
   const { turn } = session.currentState;
@@ -419,7 +422,6 @@ function appendFallCritical(
     optionalRules: session.config.optionalRules,
     pilotAbilities: unit.abilities,
     edgePointsRemaining: unit.edgePointsRemaining,
-    armor: unit.armor,
     destroyedLocations: unit.destroyedLocations,
     lostThisPhase: lostThisPhase(
       session.events,
@@ -431,6 +433,8 @@ function appendFallCritical(
     turn,
     unitId,
     criticalHitModifier,
+    target: unit,
+    struckLocation,
     crewSeats: unit.crewSeats,
   };
   const result = throughArmor

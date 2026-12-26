@@ -40,12 +40,16 @@ export function buildQuickSimBreadcrumbs(
   encounterId: string,
   linkage: EncounterRouteLinkage = {},
 ): EncounterBreadcrumb[] {
-  return buildEncounterBreadcrumbs(encounter?.name ?? 'Encounter', {
-    label: 'Quick Sim',
-    encounterHref: encounterId
-      ? buildEncounterDetailHref(encounterId, linkage)
-      : '/gameplay/encounters',
-  });
+  return buildEncounterBreadcrumbs(
+    encounter?.name ?? 'Encounter',
+    linkage.campaignId,
+    {
+      label: 'Quick Sim',
+      encounterHref: encounterId
+        ? buildEncounterDetailHref(encounterId, linkage)
+        : '/gameplay/encounters',
+    },
+  );
 }
 
 function QuickSimLoadingState(): React.ReactElement {

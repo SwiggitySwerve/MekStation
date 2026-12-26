@@ -34,6 +34,7 @@ function Card({ onChange }: { readonly onChange: (next: object) => void }) {
   return (
     <ForceCard
       title="Player Force"
+      name={forceRef.forceName}
       forceRef={forceRef}
       force={force}
       side="player"
@@ -71,6 +72,7 @@ it('starts only an aircraft on the ground, and names it once it is settled', () 
   const card = (props: object) => (
     <ForceCard
       title="Player Force"
+      name={forceRef.forceName}
       forceRef={forceRef}
       force={mixed}
       side="player"
@@ -94,6 +96,7 @@ it('only names the late units where the turns are not to be changed', () => {
   render(
     <ForceCard
       title="Player Force"
+      name={forceRef.forceName}
       forceRef={forceRef}
       force={force}
       side="player"
@@ -115,6 +118,7 @@ describe('the vehicle a unit starts in', () => {
     return (
       <ForceCard
         title="Player Force"
+        name={forceRef.forceName}
         forceRef={forceRef}
         force={force}
         side="player"
@@ -148,6 +152,7 @@ describe('the vehicle a unit starts in', () => {
     render(
       <ForceCard
         title="Player Force"
+        name={forceRef.forceName}
         forceRef={forceRef}
         force={force}
         side="player"

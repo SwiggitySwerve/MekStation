@@ -20,6 +20,7 @@ import type { IMission } from '@/types/campaign/Mission';
 import type { IForce } from '@/types/force';
 
 import {
+  loadAircraftForces,
   loadRatedForces,
   loadVehicleForces,
 } from '@/constants/scenario/rats/factionForces';
@@ -32,12 +33,12 @@ import { loadStarMap } from '@/lib/starmap/starMap';
 import { encounterPath } from '@/services/encounter/encounterApiPath';
 import { TerrainPreset, VictoryConditionType } from '@/types/encounter';
 import { type ForceType, getForceTypeName } from '@/types/force';
-import { campaignOptionalRules } from '@/utils/gameplay/quirkModifiers';
 
 import type { AssignedForceUnit } from './materializeCampaignMissionEncounter.forceUnits';
 
 import { enemyEquipmentOf, selectBattleOpponents } from './battleOpponents';
 import { battleSetup, missionMapRadius } from './buildEncounterFromScenario';
+import { bringsAirSupport, missionOptionalRules } from './enemyAirSupport';
 import { enemyLancesOf } from './enemyLances';
 import {
   type ApiFailurePayload,
@@ -201,7 +202,7 @@ export async function createConfiguredEncounter({
         ...(Object.keys(arrivals).length > 0 && { arrivals }),
       },
       victoryConditions,
-      optionalRules: campaignOptionalRules(campaign.options),
+      optionalRules: missionOptionalRules(battle, campaign.options),
     }),
   });
   const patched = await readApiJson<ApiFailurePayload>(
@@ -212,16 +213,17 @@ export async function createConfiguredEncounter({
   return encounterId;
 }
 
-/** How well the enemy is equipped, and whether it has vehicles there. */
+/** How well the enemy is equipped, and whether vehicles and aircraft help it. */
 export const enemyBrings = (
   { options }: CampaignMissionSource,
   mission: IMission | undefined,
   battle: IContractBattle | undefined,
 ): Pick<
   Parameters<typeof selectBattleOpponents>[0],
-  'equipment' | 'lances'
+  'equipment' | 'lances' | 'airSupport'
 > => ({
   equipment: enemyEquipmentOf(mission),
+  airSupport: bringsAirSupport(battle, options),
   lances: enemyLancesOf(
     options,
     battle && battleSetup(battle).mapConfig.conditions,
@@ -323,6 +325,7 @@ export async function opponentsFor({
   await Promise.all([
     request.equipment !== undefined && loadRatedForces(),
     request.lances && loadVehicleForces(),
+    request.airSupport && loadAircraftForces(),
   ]);
   // A design's file is read once it is drawn. One that would die in this air is
   // struck from the table and the enemy drawn again.

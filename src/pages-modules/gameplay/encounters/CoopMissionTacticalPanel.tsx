@@ -32,6 +32,7 @@ import { useHostConnection } from '@/lib/campaign/hooks/useHostConnection';
 import { SIGN_IN_EXPIRED, SIGN_IN_REFUSED } from '@/lib/multiplayer/client';
 import { buildWsUrl } from '@/lib/multiplayer/client/playerToken';
 import { useCoopAssignedCatalogUnits } from '@/pages-modules/multiplayer/coopAssignedCatalogUnits';
+import { useGmRewindProducers } from '@/pages-modules/multiplayer/useGmRewindProducers';
 import { useHostedBattleRoster } from '@/pages-modules/multiplayer/useHostedMovementCapabilities';
 import { GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 
@@ -178,6 +179,8 @@ function CoopMissionTacticalSession({
     viewer: localSide ?? null,
     assigned,
   });
+  const { rewindPoints, onPreviewRewind, onConfirmRewind } =
+    useGmRewindProducers({ matchId, wireToken: credential.wireToken });
   const finished =
     session.mirrorSession?.currentState.status === GameStatus.Completed;
   useReloadFinishedEncounter(finished, matchId);
@@ -274,6 +277,10 @@ function CoopMissionTacticalSession({
                   toSide,
                 })
         }
+        // The surface offers it to a host who watches a hidden battle.
+        rewindPoints={rewindPoints}
+        onPreviewRewind={localSide ? undefined : onPreviewRewind}
+        onConfirmRewind={localSide ? undefined : onConfirmRewind}
         status={session.status}
         pausedInfo={session.pausedInfo}
         closedInfo={session.closedInfo}

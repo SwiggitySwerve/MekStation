@@ -33,18 +33,48 @@ export interface EncounterBreadcrumb {
   readonly href?: string;
 }
 
+/** The page an encounter is left for. */
+export interface EncounterHome {
+  readonly backLink: string;
+  readonly backLabel: string;
+}
+
+/** A campaign's battle leads back to its missions, any other to the list. */
+export function encounterHome(campaignId: RouteValue | null): EncounterHome {
+  const id = routeValue(campaignId);
+  return id
+    ? {
+        backLink: `/gameplay/campaigns/${encodeURIComponent(id)}/missions`,
+        backLabel: 'Back to Missions',
+      }
+    : { backLink: '/gameplay/encounters', backLabel: 'Back to Encounters' };
+}
+
 /**
  * Breadcrumbs ending at the encounter, or, given a child page, at that
- * page with the encounter linking back through `encounterHref`.
+ * page with the encounter linking back through `encounterHref`. They start
+ * at the campaign the battle belongs to, if there is one.
  */
 export function buildEncounterBreadcrumbs(
   encounterName: string,
+  campaignId: RouteValue | null,
   childPage?: { readonly label: string; readonly encounterHref: string },
 ): EncounterBreadcrumb[] {
+  const { backLink } = encounterHome(campaignId);
+  const id = routeValue(campaignId);
   const trail: EncounterBreadcrumb[] = [
     { label: 'Home', href: '/' },
     { label: 'Gameplay', href: '/gameplay' },
-    { label: 'Encounters', href: '/gameplay/encounters' },
+    ...(id
+      ? [
+          { label: 'Campaigns', href: '/gameplay/campaigns' },
+          {
+            label: 'Campaign',
+            href: `/gameplay/campaigns/${encodeURIComponent(id)}`,
+          },
+          { label: 'Missions', href: backLink },
+        ]
+      : [{ label: 'Encounters', href: backLink }]),
   ];
   if (!childPage) {
     return [...trail, { label: encounterName }];

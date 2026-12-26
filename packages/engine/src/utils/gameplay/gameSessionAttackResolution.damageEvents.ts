@@ -12,7 +12,10 @@ import {
 } from '@/types/gameplay';
 import { entryAt } from '@/utils/indexed';
 
-import type { CriticalHitEvent } from './criticalHitResolution/types';
+import type {
+  CriticalHitEvent,
+  ICriticalRollOptions,
+} from './criticalHitResolution/types';
 import type { D6Roller } from './diceTypes';
 
 import { armorPiercingCriticalModifier } from './armorPiercing';
@@ -50,7 +53,6 @@ import {
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
 import { physicalCriticalLocationEvents } from './gameSessionPhysicalCriticals';
-import { isLegLocation } from './hitLocation';
 import { isSmallUnit } from './infantry/identity';
 import { checkPhaseDamagePSR } from './pilotingSkillRolls';
 import { criticalSlotsNow } from './weaponExplosion';
@@ -60,9 +62,10 @@ export type AttackDamageResult = ReturnType<typeof resolveDamagePipeline>;
 type AttackLocationDamage =
   AttackDamageResult['result']['locationDamages'][number];
 
-export type CriticalEdgeOptionsFactory = () => Parameters<
-  typeof resolveCriticalHits
->[6];
+/** The struck unit is added at each roll, as the hit has left it by then. */
+export type CriticalEdgeOptionsFactory = () =>
+  | Omit<ICriticalRollOptions, 'target'>
+  | undefined;
 
 /**
  * A head hit's knock-out reroll is recorded with the wound, after the
@@ -238,14 +241,11 @@ export function emitDamageCriticalEvents(input: {
   const criticalEdgeOptions = () => {
     const options = input.buildTargetCriticalEdgeOptions();
     const { events, currentState } = currentSession;
-    const { armor, destroyedLocations } = entryAt(
-      currentState.units,
-      input.targetId,
-    );
+    const target = entryAt(currentState.units, input.targetId);
     return {
       ...options,
-      armor,
-      destroyedLocations,
+      target,
+      destroyedLocations: target.destroyedLocations,
       lostThisPhase: lostThisPhase(
         events,
         input.targetId,
@@ -321,6 +321,7 @@ export function emitDamageCriticalEvents(input: {
     }
   }
 
+  const [firstHit] = input.damageResult.result.locationDamages;
   // One more critical roll, whether or not the damage opened the location.
   const rollUnopened = (location: CombatLocation, modifier: number): void => {
     const edgeOptions = criticalEdgeOptions();
@@ -332,7 +333,8 @@ export function emitDamageCriticalEvents(input: {
       input.d6Roller,
       {
         ...edgeOptions,
-        criticalHitModifier: (edgeOptions?.criticalHitModifier ?? 0) + modifier,
+        criticalHitModifier: (edgeOptions.criticalHitModifier ?? 0) + modifier,
+        struckLocation: firstHit?.location as CombatLocation | undefined,
       },
     );
     manifest = result.updatedManifest;
@@ -353,7 +355,6 @@ export function emitDamageCriticalEvents(input: {
     });
   };
 
-  const [firstHit] = input.damageResult.result.locationDamages;
   // A hit without damage lists no location and scores no critical
   // (TWDamageManager.java:796).
   if (
@@ -404,31 +405,6 @@ export function emitDamagePsrEvents(input: {
   // Platoons and squads have nothing to fall over (Entity.java:17088-17100).
   if (isSmallUnit(currentSession.currentState.units[input.targetId]))
     return currentSession;
-
-  for (const locationDamage of input.damageResult.result.locationDamages) {
-    if (
-      isLegLocation(locationDamage.location) &&
-      locationDamage.structureDamage > 0
-    ) {
-      currentSession = appendEvent(
-        currentSession,
-        createPSRTriggeredEvent({
-          gameId: currentSession.id,
-          sequence: currentSession.events.length,
-          turn: input.turn,
-          phase: GamePhase.WeaponAttack,
-          unitId: input.targetId,
-          reason: 'Leg damage (internal structure exposed)',
-          additionalModifier: 0,
-          triggerSource: 'leg_damage',
-          basePilotingSkill: skillsInBattle(currentSession, input.targetId)
-            .piloting,
-          reasonCode: PSRTrigger.LegDamage,
-        }),
-      );
-      break;
-    }
-  }
 
   const target = currentSession.currentState.units[input.targetId];
   if (

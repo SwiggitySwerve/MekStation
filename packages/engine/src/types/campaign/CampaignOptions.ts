@@ -124,6 +124,8 @@ export interface ICampaignOptions
   readonly payForSecondaryRole: boolean;
   readonly maxLoanPercent: number;
   readonly defaultLoanRate: number;
+  /** Lenders look at the company (`finances/loanLimits.ts`). Absent in older saves, which means off. */
+  readonly loanLimits?: boolean;
   readonly taxFrequency: 'monthly' | 'quarterly' | 'annually';
   readonly payForFood?: boolean;
   readonly payForHousing?: boolean;
@@ -335,6 +337,11 @@ export interface ICampaignOptions
   readonly enemyMechLances?: number;
   readonly enemyMixedLances?: number;
   readonly enemyVehicleLances?: number;
+  /**
+   * In how many contract battles of a hundred enemy fighters help
+   * (`enemyAirSupport.ts`). Absent in older saves: none.
+   */
+  readonly enemyAirSupport?: number;
 
   readonly maxUnitsPerLance: number;
   readonly maxLancesPerCompany: number;

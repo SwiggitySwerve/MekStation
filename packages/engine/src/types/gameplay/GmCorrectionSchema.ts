@@ -75,6 +75,35 @@ export const gmCorrectionSchema = z.discriminatedUnion('family', [
       hit: z.boolean(),
       location: z.string().min(1).optional(),
       damage: z.number().int().positive().optional(),
+      groups: z
+        .array(
+          z
+            .object({
+              location: z.string().min(1),
+              damage: z.number().int().positive(),
+            })
+            .strict(),
+        )
+        .min(2)
+        .optional(),
+      was: z
+        .object({
+          hit: z.boolean(),
+          location: z.string().min(1).optional(),
+          damage: z.number().nonnegative().optional(),
+          groups: z
+            .array(
+              z
+                .object({
+                  location: z.string().min(1),
+                  damage: z.number().nonnegative(),
+                })
+                .strict(),
+            )
+            .optional(),
+        })
+        .strict()
+        .optional(),
       changes: z.array(
         z
           .object({

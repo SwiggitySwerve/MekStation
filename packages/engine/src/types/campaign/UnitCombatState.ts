@@ -57,7 +57,10 @@ export interface IUnitCombatState {
   readonly currentArmorPerLocation: Readonly<Record<string, number>>;
   /** Current internal structure remaining per location. */
   readonly currentStructurePerLocation: Readonly<Record<string, number>>;
-  /** Locations whose internal structure has reached zero. */
+  /**
+   * Locations the unit has lost. A limb on this list with structure left was
+   * blown off whole (`repair/blownOffLimb.ts`).
+   */
   readonly destroyedLocations: readonly string[];
   /** Components destroyed across all battles (deduped by location+slot). */
   readonly destroyedComponents: readonly IDestroyedComponent[];
@@ -132,7 +135,7 @@ export interface IUnitNewPrice {
    */
   readonly enginePart?: string;
   /**
-   * What stores call a 'Mech's own gyro, cockpit and frames. Absent in older
+   * What stores call a 'Mech's own gyro, cockpit, frames and armor. Absent in older
    * saves, for which each load reads them again (`knownSpares.ts`).
    */
   readonly spares?: IUnitSpares;
@@ -151,6 +154,8 @@ export interface IUnitSpares {
   readonly cockpit?: string;
   /** Without the location, which goes in front. */
   readonly frame?: string;
+  /** Its armor points. Read again on each load where a save lacks it. */
+  readonly armor?: string;
 }
 
 /** What a unit's design says about the cost of keeping it. */

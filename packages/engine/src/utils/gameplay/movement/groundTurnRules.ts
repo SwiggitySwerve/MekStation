@@ -2,7 +2,7 @@ import type { IMovementCapability, IUnitGameState } from '@/types/gameplay';
 
 import { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
 
-import { isLegLocation } from '../hitLocation';
+import { legLocations } from '../legLocations';
 import { infantryWalkMP } from './costContext';
 
 /**
@@ -112,7 +112,8 @@ export function groundTurnRulesForUnit(
     ...freeHexsides(capability),
     turnsAreFree: capability?.turnsAreFree === true,
     onlyFirstOfConsecutiveTurnsCosts:
-      unit.isTripod === true && !unit.destroyedLocations.some(isLegLocation),
+      unit.isTripod === true &&
+      !legLocations(unit).some((leg) => unit.destroyedLocations.includes(leg)),
     // Only a ProtoMech has its legs in one location.
     ...(unit.destroyedLocations.includes(ProtoLocation.LEGS) && {
       firstTurnIsFree: true,

@@ -146,7 +146,7 @@ describe('campaign creation persistence isolation', () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('allows dirty guest A after a refused save', async () => {
+    it('allows guest A after a refused save', async () => {
       const store = useCampaignStore();
       const alphaId = store.getState().createGuestMirrorCampaign('match-a', {
         campaignId: 'host-campaign-a',
@@ -166,7 +166,7 @@ describe('campaign creation persistence isolation', () => {
       useCampaignPersistenceStore.getState().markDirty();
       expect(jest.getTimerCount()).toBe(0);
       expect((await store.getState().saveCampaign()).committed).toBe(false);
-      expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
+      expect(useCampaignPersistenceStore.getState().dirty).toBe(false);
       fetchMock.mockClear();
 
       const bravoId = create();

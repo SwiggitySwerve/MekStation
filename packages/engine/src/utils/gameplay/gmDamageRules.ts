@@ -9,7 +9,7 @@ import type { CombatLocation } from '@/types/gameplay/CombatLocationTypes';
 import { getFrontCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
 import { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
 
-import { isArcArmorKey } from './aerospace/state';
+import { arcArmorKey, isArcArmorKey } from './aerospace/state';
 import {
   livingTroopers,
   PLATOON_LOCATION,
@@ -42,6 +42,15 @@ export function structureLocationOf(location: string): string {
     ? 'si'
     : getFrontCombatLocation(location as CombatLocation);
 }
+
+/** A recorded location as the unit keeps its armor: `LeftWing` is `leftWing`. */
+export const armorKeyOf = (
+  { combatState }: IUnitGameState,
+  location: string,
+): string =>
+  combatState?.kind === 'aero'
+    ? arcArmorKey(location as Parameters<typeof arcArmorKey>[0])
+    : location;
 
 /**
  * The armor and structure a unit has by location, read where the engine reads

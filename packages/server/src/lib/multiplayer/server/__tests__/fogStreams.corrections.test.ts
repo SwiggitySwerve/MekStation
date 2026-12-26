@@ -87,10 +87,15 @@ function worked(
   return answer.correction;
 }
 
-const firstShotMissed = (events: readonly IGameEvent[]): Correction =>
-  worked(
-    gmAttackCorrection(sessionOf(events), { attackSequence: 51, hit: false }),
+const firstShotMissed = (events: readonly IGameEvent[]): Correction => {
+  const shot = events.find(({ type }) => type === GameEventType.AttackResolved);
+  return worked(
+    gmAttackCorrection(sessionOf(events), {
+      attackSequence: shot!.sequence,
+      hit: false,
+    }),
   );
+};
 
 /** Red-2 lost a laser to a critical hit, as the last thing that happened. */
 function withLostLaser(events: readonly IGameEvent[]): readonly IGameEvent[] {

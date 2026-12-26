@@ -18,9 +18,9 @@ import { type calculateFiringArc } from './firingArc';
 import {
   determineCalledHitLocation,
   determineHitLocationFromRoll,
-  isLegLocation,
   type IHitLocationOptions,
 } from './hitLocation';
+import { isLegLocation } from './legLocations';
 import { resolveTargetCoverOptions } from './terrainCover';
 
 interface IResolveBattleMechHitLocationInput {
@@ -117,6 +117,7 @@ export function resolveBattleMechHitLocation(
         ...struck,
         absorbedByPartialCover: !isLegLocation(
           struck.hitLocationResult.location,
+          input.targetState,
         ),
       }
     : struck;
@@ -161,6 +162,7 @@ function struckMekLocation(
       input.targetState,
     ),
     hullDown: input.targetState.hullDown === true,
+    isQuad: input.targetState.isQuad,
     modifiers: input.weaponData.modifiers ?? input.payload.modifiers ?? [],
     firingArc: input.firingArc,
     diceRoller: input.diceRoller,
@@ -197,6 +199,8 @@ export function resolveRecordedMekHit(input: {
   readonly rules?: RangedRules;
   readonly eligible: boolean;
   readonly hullDown: boolean;
+  /** Cover hides a quad's front legs too (QuadMek.java:622-655). */
+  readonly isQuad?: boolean;
   readonly modifiers: readonly IToHitModifier[];
   readonly firingArc: IResolveBattleMechHitLocationInput['firingArc'];
   readonly diceRoller: DiceRoller;
@@ -216,7 +220,7 @@ export function resolveRecordedMekHit(input: {
   return {
     hitLocationResult,
     absorbedByPartialCover:
-      effectivePartialCover && isLegLocation(hitLocationResult.location),
+      effectivePartialCover && isLegLocation(hitLocationResult.location, input),
   };
 }
 

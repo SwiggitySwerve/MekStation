@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IMissionForceChosenPayload } from '@/types/campaign/CampaignSync';
+import type { MissionHostChoices } from '@/types/multiplayer/Protocol';
 
 import { promptsBattlesRead } from '@/components/campaign/coop/useCoopBattles';
 import { promptsRulesRead } from '@/components/campaign/coop/useSharedBattleRules';
@@ -34,6 +35,8 @@ export type MissionForcePick = Pick<
 >;
 
 const COMMAND_HQ: MissionForcePick = { choice: 'command-hq' };
+/** The key of the choices when the host has made none. */
+const NO_CHOICES = JSON.stringify([undefined, undefined]);
 
 /**
  * The host starts with the main force, or the first that has units and none
@@ -60,8 +63,8 @@ function openingPick(campaign: ICampaign | null): MissionForcePick {
 export function useMissionForces(
   campaign: ICampaign | null,
   missionId: string | null,
-  /** The words for the ground the host chose; a guest has none to send. */
-  ground?: string,
+  /** What the host chose for the battle; a guest has nothing to send. */
+  choices: MissionHostChoices = {},
 ): {
   readonly matchId: string | null;
   readonly localPlayerId: string;
@@ -105,9 +108,12 @@ export function useMissionForces(
   const askedForOthersRef = useRef<ReadonlyMap<string, MissionForcePick>>(
     new Map(),
   );
-  const groundRef = useRef(ground);
-  groundRef.current = ground;
-  const sentGroundRef = useRef<string | undefined>(undefined);
+  const choicesRef = useRef(choices);
+  choicesRef.current = choices;
+  const choicesKey = JSON.stringify([choices.ground, choices.later]);
+  const choicesKeyRef = useRef(choicesKey);
+  choicesKeyRef.current = choicesKey;
+  const sentChoicesRef = useRef(NO_CHOICES);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [unconfirmed, setUnconfirmed] = useState(false);
   const [othersUnconfirmed, setOthersUnconfirmed] = useState(false);
@@ -195,18 +201,18 @@ export function useMissionForces(
               { missionId, ...localPickRef.current },
               {
                 ...(askedRef.current ? {} : { asDefault: true }),
-                ground: groundRef.current,
+                ...choicesRef.current,
               },
             );
-          sentGroundRef.current = groundRef.current;
+          sentChoicesRef.current = choicesKeyRef.current;
           sendOwnPick();
           sendAskedForOthers();
           // The answer to a pick sent before the connection dropped may be lost,
-          // and a server that restarted has forgotten the ground. Sent now, it
+          // and a server that restarted has forgotten the choices. Sent now, it
           // waits and goes out right behind the rejoin.
           const offReconnecting = transport.onReconnecting?.((dropped) => {
             if (!dropped) return;
-            if (askedRef.current || groundRef.current !== undefined)
+            if (askedRef.current || choicesKeyRef.current !== NO_CHOICES)
               sendOwnPick();
             sendAskedForOthers();
           });
@@ -279,6 +285,7 @@ export function useMissionForces(
               playerId: message.playerId,
               role: message.role,
               ground: message.ground,
+              later: message.later,
               ...pick,
             });
           });
@@ -304,18 +311,18 @@ export function useMissionForces(
     showLocalPick,
   ]);
 
-  // Tell the others when the host chooses other ground. Sent as a default, so
+  // Tell the others when the host chooses something else. Sent as a default, so
   // the pick that stands stays; a page not connected yet says it on connecting.
   useEffect(() => {
-    if (!missionId || !seat || sentGroundRef.current === ground) return;
+    if (!missionId || !seat || sentChoicesRef.current === choicesKey) return;
     const transport = boundCampaignSyncTransport(seat);
     if (!transport) return;
-    sentGroundRef.current = ground;
+    sentChoicesRef.current = choicesKey;
     transport.sendParticipation(
       { missionId, ...localPickRef.current },
-      { asDefault: true, ground },
+      { asDefault: true, ...choicesRef.current },
     );
-  }, [ground, missionId, seat]);
+  }, [choicesKey, missionId, seat]);
 
   const choose = useCallback(
     (playerId: string, pick: MissionForcePick): void => {
@@ -330,7 +337,7 @@ export function useMissionForces(
       } else if (seat) noteAskedForOther(playerId, pick);
       (seat && boundCampaignSyncTransport(seat))?.sendParticipation(
         { missionId, ...pick },
-        local ? { ground: groundRef.current } : { forPlayerId: playerId },
+        local ? choicesRef.current : { forPlayerId: playerId },
       );
     },
     [localPlayerId, missionId, noteAskedForOther, seat, showLocalPick],

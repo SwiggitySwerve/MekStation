@@ -313,6 +313,8 @@ describe('the quirks offered', () => {
         'easy_maintain',
         'obsolete',
         'poor_performance',
+        'poor_work',
+        'prototype',
         'sensor_ghosts',
       ].sort(),
     );

@@ -12,20 +12,14 @@ import type {
   IMatchMeta,
   IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
-import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
-import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHostInstance';
 import { campaignStreamRef } from '@/lib/campaign/authority/campaignLaunchHead';
-import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campaignRecordJournalSave';
 import { creditBattlePilots } from '@/lib/campaign/battle/creditBattlePilots';
 import { planCoopBattle } from '@/lib/campaign/coop/coopBattleResult';
 import { campaignPilotRecords } from '@/lib/campaign/personnel/campaignPilotRecords';
 import { isBattleOutcomeApplied } from '@/lib/campaign/processors/planBattleOutcome';
-import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { readDurableCampaignArtifactUse } from '@/lib/interventions/GmCampaignArtifactUseDurable';
-import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
-import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { applyCampaignPilotRecords } from '@/services/pilots/campaignPilotRecords';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
@@ -35,28 +29,16 @@ import type { ICampaignHostRegistryEntry } from './CampaignHostRegistry';
 import type { DurableMatchStore } from './DurableMatchStore';
 
 import { getCampaignHostRegistry } from './CampaignHostRegistry';
+import { saveCoopRecord, writableCoopRecord } from './coopCampaignRecord';
 import { readCoopMissionOutcome } from './coopMissionOutcome';
 import { listUnrecordedMissions } from './unrecordedMissions';
-
-/**
- * The co-op record as saved, or null when this server cannot put a battle on
- * it: no readable record, or one without a campaign log, whose saved row can
- * be behind the shared state. The host's browser records those battles.
- */
-function settleableRecord(campaignId: string): SerializedCampaign | null {
-  if (!getSQLiteService().isInitialized()) return null;
-  const marker = readCampaignMigrationMarker(campaignId);
-  if (marker.kind !== 'ok' || marker.marker.state !== 'journal') return null;
-  const stored = readCampaign(campaignId);
-  return stored.kind === 'ok' ? stored.record : null;
-}
 
 /** Plan the battle on the record as it is now, and save both as one. */
 async function saveBattle(
   campaignId: string,
   outcome: ICombatOutcome,
 ): Promise<boolean> {
-  const record = settleableRecord(campaignId);
+  const record = writableCoopRecord(campaignId);
   if (!record) return false;
   if (isBattleOutcomeApplied(record.body, outcome.matchId)) return true;
   const db = getSQLiteService().getDatabase();
@@ -75,18 +57,7 @@ async function saveBattle(
     db,
     campaignPilotRecords(campaignId, settled.roster),
   );
-  const saved = await saveCampaignRecordThroughJournal(
-    new SQLiteEventJournal(db, () => new Date().toISOString()),
-    {
-      purpose: 'checkpoint',
-      envelope: { ...record, body: settled.body },
-      baseVersion: record.version,
-      hostInstanceId: getOrCreateHostInstanceId(),
-      occurredAt: now,
-    },
-  );
-  if (saved.kind !== 'ok')
-    throw new Error(`The campaign was not saved: ${saved.kind}`);
+  await saveCoopRecord(record, settled.body, now);
   return true;
 }
 
@@ -95,7 +66,7 @@ async function settle(
   outcome: ICombatOutcome,
 ): Promise<boolean> {
   const { campaignId, host } = entry;
-  const record = settleableRecord(campaignId);
+  const record = writableCoopRecord(campaignId);
   if (!record) return false;
   if (isBattleOutcomeApplied(record.body, outcome.matchId)) return true;
   const invalidated = readDurableCampaignArtifactUse(
@@ -123,7 +94,7 @@ export async function settleCoopMission(
   if (!meta.coopMission) return false;
   try {
     const { campaignId, sessionId } = meta.coopMission;
-    const record = settleableRecord(campaignId);
+    const record = writableCoopRecord(campaignId);
     if (!record) return false;
     if (isBattleOutcomeApplied(record.body, meta.matchId)) return true;
     // A corrected result waits on the record and replaces what was fought. One

@@ -3,6 +3,10 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import {
+  createGuestCoopSession,
+  createHostCoopSession,
+} from '@/types/campaign/CoopSession';
 
 import { CampaignNavigation } from '../CampaignNavigation';
 import { CampaignSaveIndicator } from '../CampaignSaveIndicator';
@@ -54,6 +58,25 @@ describe('CampaignSaveIndicator in shared campaign navigation', () => {
       expect(screen.queryByText('Saved')).not.toBeInTheDocument();
     },
   );
+
+  it.each([
+    ['guest', 0],
+    ['host', 1],
+  ] as const)('a co-op %s sees %i save badges', (mode, badges) => {
+    useCampaignPersistenceStore.setState({ saveState: 'error' });
+    const session =
+      mode === 'guest'
+        ? createGuestCoopSession('match-1', 'ROOM12')
+        : createHostCoopSession('ROOM12', 'match-1');
+    render(
+      <CampaignNavigation
+        campaignId={campaign.id}
+        currentPage="dashboard"
+        coopSession={session}
+      />,
+    );
+    expect(screen.queryAllByText('Save failed')).toHaveLength(badges);
+  });
 
   it.each(['saved', 'idle'] as const)(
     'stays quiet when clean and %s',

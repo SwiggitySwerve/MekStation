@@ -282,7 +282,7 @@ export class GameEngine {
       const shelled = resolveIncomingArtillery(session, () => diceRoller, grid);
       if (shelled !== session)
         session = breached(checkAndQueueDamagePSRs(shelled));
-      session = settlePhaseEnd(session, diceRoller, movementByUnit);
+      session = settlePhaseEnd(session, diceRoller, movementByUnit, grid);
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
       session = advancePhase(session);
       // From here on the guns fire from where the units now are.
@@ -320,7 +320,7 @@ export class GameEngine {
         }),
       );
       session = checkAndQueueDamagePSRs(session);
-      session = settlePhaseEnd(session, diceRoller, movementByUnit);
+      session = settlePhaseEnd(session, diceRoller, movementByUnit, grid);
       session = advancePhase(session);
       // PhysicalAttack phase
       // body — declare melee attacks via the bot, then resolve them.
@@ -338,7 +338,7 @@ export class GameEngine {
         }),
       );
       session = checkAndQueueDamagePSRs(session);
-      session = settlePhaseEnd(session, diceRoller, movementByUnit);
+      session = settlePhaseEnd(session, diceRoller, movementByUnit, grid);
       session = advancePhase(session);
       // The heat phase combines water depth with posture and working sinks.
       session = resolveHeatPhase(session, diceRoller, {
@@ -364,7 +364,7 @@ export class GameEngine {
       session = rollSessionPilotWakeUps(session, d6Roller);
       session = resolveSuffocation(session, d6Roller);
       session = resolveAirExposure(session, d6Roller);
-      session = settlePhaseEnd(session, diceRoller, movementByUnit);
+      session = settlePhaseEnd(session, diceRoller, movementByUnit, grid);
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
       // A building that burned down falls on whoever is in it.
       const burned = collapseBuildings(

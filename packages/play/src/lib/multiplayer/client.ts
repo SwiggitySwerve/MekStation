@@ -51,7 +51,7 @@ import { readClientBattleOpening } from '@/utils/gameplay/battleOpening';
 
 import { credentialExpired } from './credentialExpiry';
 import { createReconnector, type IReconnector } from './reconnector';
-import { startSilenceDeadline } from './silenceDeadline';
+import { startOpenDeadline, startSilenceDeadline } from './silenceDeadline';
 import {
   credentialProtocols,
   WS_SIGN_IN_REFUSED,
@@ -917,7 +917,7 @@ function openSocket(runtime: IClientRuntime): void {
   );
   runtime.state.socket = socket;
   // From its creation on, so a socket that never opens is given up too.
-  armLiveness(runtime, socket);
+  armLiveness(runtime, socket, startOpenDeadline);
 
   socket.onopen = () => {
     if (runtime.state.socket !== socket) return;
@@ -1590,13 +1590,17 @@ function sendHeartbeat(
  * take a minute to fire `onclose`, and that late event is then ignored,
  * because the socket is no longer the one in use.
  *
- * Held to the SERVER's own timeout rather than a number of our own, so
- * the two halves cannot drift apart and start disagreeing about when a
- * connection is dead.
+ * An open socket is held to the SERVER's own timeout rather than a number of
+ * our own, so the two halves cannot drift apart and start disagreeing about
+ * when a connection is dead.
  */
-function armLiveness(runtime: IClientRuntime, socket: IClientWebSocket): void {
+function armLiveness(
+  runtime: IClientRuntime,
+  socket: IClientWebSocket,
+  startDeadline: typeof startOpenDeadline = startSilenceDeadline,
+): void {
   stopLiveness(runtime);
-  runtime.state.cancelLiveness = startSilenceDeadline(() => {
+  runtime.state.cancelLiveness = startDeadline(() => {
     // A reconnect swaps the socket out; closing the old one would drop
     // a connection that is already healthy.
     if (runtime.state.socket !== socket) return;

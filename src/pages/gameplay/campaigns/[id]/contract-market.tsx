@@ -17,6 +17,7 @@ import { useStarMap } from '@/components/campaign/useStarMap';
 import { Notice } from '@/components/ui';
 import { selectVisibleContractOffers } from '@/lib/campaign/campaignCommandSelectors';
 import { generateAtBContracts } from '@/lib/campaign/contractMarket';
+import { campaignDay } from '@/lib/campaign/contracts/contractBattles';
 import { contractUnderOptions } from '@/lib/campaign/contracts/contractTerms';
 import {
   coopAcceptRefusalMessage,
@@ -31,7 +32,7 @@ import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import {
   CampaignPageFrameFromShell,
   getLoadedCampaign,
-  renderCampaignCommandFeedback,
+  CampaignCommandBody,
   renderPendingCampaignPage,
   useCampaignLoadStatus,
   useCampaignPageShell,
@@ -95,7 +96,11 @@ export default function ContractMarketPage(): React.ReactElement {
       },
     );
     store.getState().updateCampaign({
-      contractMarket: { offers, declinedOfferIds: [] },
+      contractMarket: {
+        offers,
+        declinedOfferIds: [],
+        drawnOn: campaignDay(shellCampaign.currentDate),
+      },
     } as Partial<ICampaign>);
   }, [isClient, shellCampaign, store, dayAdvanceInFlight, map]);
 
@@ -178,13 +183,6 @@ export default function ContractMarketPage(): React.ReactElement {
     }
   };
 
-  const feedback = renderCampaignCommandFeedback({
-    actionError,
-    campaignId: campaign.id,
-    loadStatus,
-    onClearActionError: () => setActionError(null),
-  });
-
   return (
     <CampaignPageFrameFromShell shell={shell} frame={frame}>
       <div id="market-blocked-reason">
@@ -198,7 +196,12 @@ export default function ContractMarketPage(): React.ReactElement {
             : undefined}
         </Notice>
       </div>
-      {feedback ?? (
+      <CampaignCommandBody
+        actionError={actionError}
+        campaignId={campaign.id}
+        loadStatus={loadStatus}
+        onClearActionError={() => setActionError(null)}
+      >
         <ContractMarketPanel
           offers={offers}
           campaign={campaign}
@@ -214,7 +217,7 @@ export default function ContractMarketPage(): React.ReactElement {
           marketOff={campaign.options.contractMarketMethod === 'none'}
           campaignHref={`/gameplay/campaigns/${campaign.id}`}
         />
-      )}
+      </CampaignCommandBody>
       {negotiating?.terms && (
         <NegotiateDialog
           // Haggling makes a new offer, so the moves start from it again.

@@ -64,6 +64,8 @@ type Orderer = Pick<ICampaign, 'campaignType' | 'factionId' | 'options'> & {
 export interface ISystemPart {
   /** The id its price goes by, for example `engine`. */
   readonly partId: string;
+  /** The name stores give it, which says its type (`partTechnology.ts`). */
+  readonly ratedAs?: string;
   readonly name: string;
   readonly rulesLevel: RulesLevel;
   readonly introductionYear?: number;
@@ -150,23 +152,27 @@ function limitRefusal(
   return undefined;
 }
 
+/**
+ * MekHQ's variableTechLevel (CampaignOption.java:302): the level follows the
+ * year. As with the year limit, not before the first BattleMech.
+ */
+function levelYear({ currentDate, options }: Orderer): number | undefined {
+  const year = new Date(currentDate).getUTCFullYear();
+  return options.variableTechLevel && year >= FIRST_BATTLEMECH_YEAR
+    ? year
+    : undefined;
+}
+
 const entryRefusal = (
   campaign: Orderer,
   part: EquipmentCatalogEntry,
-): string | undefined => {
-  const year = new Date(campaign.currentDate).getUTCFullYear();
-  // MekHQ's variableTechLevel (CampaignOption.java:302): the level follows the
-  // year. As with the year limit, not before the first BattleMech.
-  const levelYear =
-    campaign.options.variableTechLevel && year >= FIRST_BATTLEMECH_YEAR
-      ? year
-      : undefined;
-  return limitRefusal(
+): string | undefined =>
+  limitRefusal(
     campaign,
     {
       id: part.id,
       name: part.name,
-      level: levelOf(part, levelYear),
+      level: levelOf(part, levelYear(campaign)),
       introduced:
         factionIntroductionYear(campaign, part.id) ??
         (campaign.campaignType === CampaignType.CLAN
@@ -176,7 +182,6 @@ const entryRefusal = (
     // Only rounds need this: an equipment id says its own technology.
     { techBase: part.techBase },
   );
-};
 
 /** Catalog ammunition as the part its rounds are stored as. */
 const asRounds = (ammo: EquipmentCatalogEntry): EquipmentCatalogEntry => ({
@@ -194,20 +199,26 @@ function looseRounds(id: string): EquipmentCatalogEntry | undefined {
 }
 
 /** The same limits for a part the equipment catalog does not hold. */
-export const systemPartRefusal = (
+export function systemPartRefusal(
   campaign: Orderer,
   part: ISystemPart,
-): string | undefined =>
-  limitRefusal(
+): string | undefined {
+  const { partId, ratedAs = partId, name, rulesLevel } = part;
+  const year = levelYear(campaign);
+  return limitRefusal(
     campaign,
     {
-      id: part.partId,
-      name: part.name,
-      level: RULES_LEVEL_ORDER[part.rulesLevel],
-      introduced: part.introductionYear,
+      id: partId,
+      name,
+      level:
+        (year === undefined ? undefined : partRulesLevel(ratedAs, year)) ??
+        RULES_LEVEL_ORDER[rulesLevel],
+      introduced:
+        factionIntroductionYear(campaign, ratedAs) ?? part.introductionYear,
     },
     part.technology,
   );
+}
 
 /** Why the campaign's options do not let it order this part, if they do not. */
 export function partOrderRefusal(

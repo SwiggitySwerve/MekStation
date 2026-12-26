@@ -18,7 +18,9 @@
 export enum PSRTrigger {
   // Damage triggers
   PhaseDamage20Plus = '20+_damage',
+  /** Only in battles recorded before damaged leg structure asked for no roll. */
   LegDamage = 'leg_damage',
+  LegDestroyed = 'leg_destroyed',
 
   // Component damage triggers
   HipActuatorDestroyed = 'hip_actuator_destroyed',

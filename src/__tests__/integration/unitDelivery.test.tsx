@@ -45,7 +45,7 @@ jest.mock('@/pages-modules/gameplay/campaigns/campaignPageShell', () => ({
   CampaignPageFrameFromShell: ({ children }: React.PropsWithChildren) => (
     <div>{children}</div>
   ),
-  renderCampaignCommandFeedback: () => null,
+  CampaignCommandBody: ({ children }: React.PropsWithChildren) => children,
 }));
 
 const START = 5_000_000;

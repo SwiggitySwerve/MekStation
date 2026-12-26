@@ -17,7 +17,7 @@ import type { GmCombatRewindPreviewResult } from '@/lib/multiplayer/server/histo
 import type { IGmRewindPoint } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 
 import { GmCombatRewindTransportError } from '@/lib/multiplayer/client/commitGmCombatRewind';
-import { GamePhase } from '@/types/gameplay/GameSessionInterfaces';
+import { GamePhase, GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
   GmRewindPreviewDialog,
@@ -118,6 +118,7 @@ function Harness({
           outcome={outcome}
           points={POINTS}
           events={[]}
+          sideNames={{ [GameSide.Opponent]: 'Bravo' }}
           onChoosePoint={onChoosePoint}
           onCancel={onCancel}
           onRetryPreview={onRetryPreview}
@@ -163,6 +164,51 @@ describe('GmRewindPreviewDialog — the point to go back to', () => {
     fireEvent.click(screen.getByTestId('gm-rewind-recovery'));
     expect(onChoosePoint.mock.calls).toEqual([[3], [3]]);
     expect(onRetryPreview).not.toHaveBeenCalled();
+  });
+
+  it('warns what players will remember and offers the point before the orders', () => {
+    const onChoosePoint = jest.fn();
+    render(
+      <Harness
+        onChoosePoint={onChoosePoint}
+        onConfirmRewind={jest.fn()}
+        outcome={{
+          ...PREVIEW,
+          targetRevision: 6,
+          learned: [
+            {
+              side: GameSide.Opponent,
+              units: [{ unitId: 'u1', then: null, now: 'identified' }],
+              secrets: [
+                {
+                  kind: 'artillery',
+                  unitId: 'u1',
+                  hex: { q: 2, r: -1 },
+                  given: {
+                    sequence: 4,
+                    turn: 2,
+                    phase: GamePhase.WeaponAttack,
+                  },
+                },
+              ],
+            },
+          ],
+        }}
+      />,
+    );
+    const warning = screen.getByTestId('gm-rewind-learned');
+    expect(warning).toHaveTextContent('Bravo');
+    expect(warning).toHaveTextContent('Found 1 unit: Unidentified unit.');
+    // A unit the page cannot name is not shown by its id.
+    expect(warning).not.toHaveTextContent('u1');
+    fireEvent.click(screen.getByTestId('gm-rewind-before-secrets'));
+    expect(onChoosePoint).toHaveBeenCalledWith(3);
+    expect(screen.getByTestId('gm-rewind-point')).toHaveValue('3');
+  });
+
+  it('warns of nothing where nobody learned anything', () => {
+    render(<Harness outcome={{ ...PREVIEW, learned: [] }} />);
+    expect(screen.queryByTestId('gm-rewind-learned')).toBeNull();
   });
 
   it('describes the point the server answered for', () => {

@@ -15,6 +15,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 
 import { generateAtBContracts } from '@/lib/campaign/contractMarket';
+import { campaignDay } from '@/lib/campaign/contracts/contractBattles';
 import { followUpsToKeep } from '@/lib/campaign/contracts/followUpContract';
 import { normalizeMarketOffers } from '@/lib/campaign/markets/offerLifecycle';
 import {
@@ -162,14 +163,21 @@ export const personnelMarketProcessor: IDayProcessor = {
 
 /**
  * Whether processing `date` draws new offers, which needs the star map
- * (loadStarMap).
+ * (loadStarMap). Offers drawn on that very day, when a campaign that starts on
+ * a first opened its market, are this month's.
  */
 export function refreshesContractMarket(
   campaign: ICampaign,
   date: Date,
 ): boolean {
   const method = campaign.options.contractMarketMethod;
-  return isFirstOfMonth(date) && !!method && method !== 'none';
+  const { contractMarket }: ICampaignWithCommand = campaign;
+  return (
+    isFirstOfMonth(date) &&
+    !!method &&
+    method !== 'none' &&
+    contractMarket?.drawnOn !== campaignDay(date)
+  );
 }
 
 /**
@@ -234,6 +242,7 @@ export const createContractMarketProcessor = (
       contractMarket: {
         offers: [...followUpsToKeep(campaign, date), ...contracts],
         declinedOfferIds: [],
+        drawnOn: campaignDay(date),
       },
     };
     return { events, campaign: updated };

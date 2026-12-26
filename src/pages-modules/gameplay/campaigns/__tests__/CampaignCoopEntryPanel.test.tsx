@@ -734,6 +734,7 @@ describe('CampaignCoopEntryPanel guest creator binding (P2CG1G2, G2-BOOT-1)', ()
       wireToken: 'wire-token',
       socketFactory: () => socket,
     });
+    socket.onopen?.({});
     return { transport, socket };
   }
 

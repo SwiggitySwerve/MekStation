@@ -10,8 +10,15 @@ export function useKeptSourceCells(): ReturnType<typeof keptSourceCells> {
   const internalStructureType = useUnitStore(
     (state) => state.internalStructureType,
   );
+  const frankenStructure = useUnitStore((state) => state.frankenStructure);
   return useMemo(
-    () => keptSourceCells({ bvContext, armorType, internalStructureType }),
-    [bvContext, armorType, internalStructureType],
+    () =>
+      keptSourceCells({
+        bvContext,
+        armorType,
+        internalStructureType,
+        frankenStructure,
+      }),
+    [bvContext, armorType, internalStructureType, frankenStructure],
   );
 }

@@ -78,6 +78,7 @@ export class FogViewFold {
   private readonly copy = new ViewCopy();
   private view: IFogView | null = null;
   private shown = 0;
+  private lastTold: readonly IGameEvent[] = [];
 
   public constructor(private readonly options: IFogFoldOptions) {
     this.state = createInitialGameState(options.gameId);
@@ -89,9 +90,18 @@ export class FogViewFold {
     return this.view;
   }
 
+  /**
+   * The recorded events, whole, that the last call of `next` told something
+   * of. For the server alone: they hold what this audience is not told.
+   */
+  public told(): readonly IGameEvent[] {
+    return this.lastTold;
+  }
+
   /** Folds the next recorded event. Null: this audience gets no frame. */
   public next(event: IGameEvent): IFogViewFrame | null {
     this.log.push(event);
+    this.lastTold = [];
     if (event.type === GameEventType.GameCreated) {
       this.opening = readBattleOpening(event.payload as IGameCreatedPayload);
       this.createdAt = event.timestamp;
@@ -112,12 +122,15 @@ export class FogViewFold {
     this.view = view;
     const unknown = unknownUnits(source);
     const audience = this.eventAudience(source, before);
+    const told: IGameEvent[] = [];
     const events = released.flatMap((item) => {
       const visible = shownEvent(item, audience);
       if (!visible) return [];
+      told.push(item);
       const clean = withoutUnknownUnits(visible, unknown);
       return [this.numbered(clean)];
     });
+    this.lastTold = told;
     return changes.length || events.length ? { changes, events } : null;
   }
 

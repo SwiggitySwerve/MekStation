@@ -25,6 +25,7 @@ import type {
 
 import { isBeyondRepair } from '@/lib/finances/beyondRepair';
 
+import { lostAfterStructure, withLimbReattached } from './blownOffLimb';
 import { withoutReplacedComponent } from './repairQueueBuilder';
 import { isActiveRepairTicket } from './repairTicketLifecycle';
 
@@ -70,6 +71,15 @@ export function subtractOutstandingRepairWork(
       maxState.maxAmmoPerBin,
       committed,
     ),
+    // Without this, a destroyed limb with its points back would read as one that
+    // was blown off.
+    destroyedLocations: committed.reduce(
+      (lost, ticket) =>
+        ticket.kind === 'structure'
+          ? { ...lost, destroyedLocations: lostAfterStructure(lost, ticket) }
+          : withLimbReattached(lost, ticket),
+      state,
+    ).destroyedLocations,
     destroyedComponents: committed.reduce(
       withoutReplacedComponent,
       state.destroyedComponents,
@@ -218,6 +228,7 @@ function hasWorkFor(
     case 'component':
       return (
         !ticket.componentName ||
+        withLimbReattached(state, ticket) !== state ||
         withoutReplacedComponent(state.destroyedComponents, ticket) !==
           state.destroyedComponents
       );

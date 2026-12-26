@@ -117,15 +117,42 @@ async function whenClosedEverywhere(
 }
 
 /**
+ * The stored draft, if it is what this window would write now; else null.
+ * Another window that had the unit open may have left changes or another
+ * design in it, and those are not this window's to delete.
+ */
+function readOwnDraft(tab: TabInfo): string | null {
+  const draft = safeGetItem(draftKey(tab));
+  const store = getLibrarySaveStore(tab.id, tab.unitType);
+  if (draft === null || !store || !('persist' in store)) return null;
+  const { persist } = store as {
+    persist: { getOptions(): { partialize?(state: unknown): unknown } };
+  };
+  const own = persist.getOptions().partialize?.(store.getState());
+  try {
+    const { state } = JSON.parse(draft) as { state?: unknown };
+    return own !== undefined && JSON.stringify(own) === JSON.stringify(state)
+      ? draft
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Call right before closing the tab of a unit whose changes the player gave
  * up. The draft goes once the tab has closed. It stays when another window has
- * the unit open, or when this browser cannot tell.
+ * the unit open or wrote it last, or when this browser cannot tell.
  */
 export async function discardDraftOnClose(tab: TabInfo): Promise<void> {
   const held = holds.get(tab.id);
   if (!held) return;
+  const draft = readOwnDraft(tab);
   detachEditor(tab);
-  await whenClosedEverywhere(tab, held, () => safeRemoveItem(draftKey(tab)));
+  if (draft === null) return;
+  await whenClosedEverywhere(tab, held, () => {
+    if (safeGetItem(draftKey(tab)) === draft) safeRemoveItem(draftKey(tab));
+  });
 }
 
 type EditorState = Parameters<typeof getLibrarySaveEditor>[0];
@@ -159,21 +186,6 @@ async function opensAgain(state: EditorState): Promise<boolean> {
 }
 
 /**
- * Whether the draft is what this window would write now. Another window that
- * had the unit open may have left changes or another design in it.
- */
-function isOwnDraft(tab: TabInfo, draft: string): boolean {
-  const store = getLibrarySaveStore(tab.id, tab.unitType);
-  if (!store || !('persist' in store)) return false;
-  const { persist } = store as {
-    persist: { getOptions(): { partialize?(state: unknown): unknown } };
-  };
-  const own = persist.getOptions().partialize?.(store.getState());
-  const { state } = JSON.parse(draft) as { state?: unknown };
-  return own !== undefined && JSON.stringify(own) === JSON.stringify(state);
-}
-
-/**
  * Call right before closing any tab. The draft of an open unit without unsaved
  * changes goes once the tab has closed, if the unit opens again without it.
  */
@@ -181,9 +193,8 @@ export async function dropUnchangedDraftOnClose(tab: TabInfo): Promise<void> {
   const held = holds.get(tab.id);
   const state = getLibrarySaveStore(tab.id, tab.unitType)?.getState();
   if (!held || state?.isModified !== false) return;
-  const draft = safeGetItem(draftKey(tab));
-  if (draft === null || !isOwnDraft(tab, draft)) return;
-  if (!(await opensAgain(state))) return;
+  const draft = readOwnDraft(tab);
+  if (draft === null || !(await opensAgain(state))) return;
   await whenClosedEverywhere(tab, held, () => {
     // Another window may have written to it since.
     if (safeGetItem(draftKey(tab)) !== draft) return;

@@ -217,7 +217,7 @@ describe('Reactive armor (TWGameManager.java:23436-23452)', () => {
       destroyed: true,
     }));
     const manifest = { ...slots, left_arm: [], left_torso: spent };
-    const unit = { armor: { left_arm: 0, left_torso: 9 } };
+    const unit = { target: { armor: { left_arm: 0, left_torso: 9 } } };
     expect(criticalHitLocation(manifest, 'left_torso', unit)).toBe(
       'left_torso',
     );
