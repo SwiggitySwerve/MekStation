@@ -8,7 +8,18 @@ import { attachedGroups } from '../bodies/attach';
 import { enforcer } from '../bodies/enforcer';
 import list from '../bodies/enforcer/parts.json';
 import { bounds, type IBounds } from '../bodies/measure';
-import { add, mul, toIndexed, unit, type Vec3 } from '../bodies/mesh';
+import {
+  add,
+  cross,
+  dot,
+  mul,
+  sub,
+  toIndexed,
+  unit,
+  type Vec3,
+} from '../bodies/mesh';
+import { partFinishes } from '../bodies/sculpted';
+import { prepareSculpture } from '../convert';
 import { rayHits } from '../gallery/rayHits';
 import { describeBody, describeSoundBody } from './bodyFiles.test-support';
 
@@ -115,7 +126,7 @@ describe('Enforcer parts', () => {
 
 describeSoundBody('enforcer', list);
 
-describeBody('enforcer', ({ parts }) => {
+describeBody('enforcer', ({ body, parts, raw }) => {
   const matching = (pattern: RegExp) =>
     parts.filter((p) => pattern.test(p.name));
   const box = (pattern: RegExp): IBounds => {
@@ -197,6 +208,57 @@ describeBody('enforcer', ({ parts }) => {
         )
         .map((p) => p.name),
     ).toEqual(['hd-lamp-box']);
+  });
+
+  // The converter averages the normals of all faces at a corner that are less
+  // than 43 degrees apart. A shallow panel or a soft edge then smears its
+  // shading over the whole flat face, unless a narrow border keeps it off.
+  it('shades the flat rear faces of both calves evenly', async () => {
+    const surfaces = await prepareSculpture(
+      raw,
+      {
+        forward: '+y',
+        waist: 60.5,
+        paint: [],
+        vertexFinishes: (source, remap) => partFinishes(body, source, remap),
+        useSourceOrigin: true,
+        pivot: [0, 0],
+        height: 100,
+      },
+      42000,
+    );
+    const leans = { left: [] as number[], right: [] as number[] };
+    for (const { material, positions, normals, indices } of surfaces) {
+      if (material !== M.Armor) continue;
+      const at = (from: Float32Array, i: number): Vec3 => [
+        from[3 * i],
+        from[3 * i + 1],
+        from[3 * i + 2],
+      ];
+      for (let i = 0; i < indices.length; i += 3) {
+        const ids = [...indices.subarray(i, i + 3)];
+        const [a, b, c] = ids.map((id) => at(positions, id));
+        const face = cross(sub(b, a), sub(c, a));
+        const middle = mul(add(add(a, b), c), 1 / 3);
+        // Faces of more than 5, between the ankle and the upper calf.
+        if (Math.hypot(...face) < 10 || middle[2] < 8 || middle[2] > 19)
+          continue;
+        const normal = unit(face);
+        if (normal[1] > -0.8) continue;
+        leans[middle[0] < 0 ? 'left' : 'right'].push(
+          ...ids.map(
+            (id) =>
+              (Math.acos(Math.min(1, dot(normal, unit(at(normals, id))))) *
+                180) /
+              Math.PI,
+          ),
+        );
+      }
+    }
+    for (const side of [leans.left, leans.right]) {
+      expect(side.length).toBeGreaterThanOrEqual(6);
+      expect(Math.max(...side)).toBeLessThan(3);
+    }
   });
 
   // Each opening: its dark floor, the part around it, the way out, a point
