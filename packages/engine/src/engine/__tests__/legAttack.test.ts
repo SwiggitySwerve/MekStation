@@ -184,23 +184,22 @@ it('a player orders it, the leg is hit and rolls for a critical', () => {
     damage: 4,
     location: 'right_leg',
   });
-  expect(state(battle).units.target.armor.right_leg).toBe(leg - 4);
-  // The whole attack belongs to the weapon phase.
+  // The first damage is the attack's; the hit leg then makes the target fall.
   expect(
-    events
-      .filter(({ type }) =>
-        [
-          GameEventType.PhysicalAttackDeclared,
-          GameEventType.PhysicalAttackResolved,
-          GameEventType.DamageApplied,
-        ].includes(type),
-      )
-      .map(({ phase }) => phase),
-  ).toEqual([
-    GamePhase.WeaponAttack,
-    GamePhase.WeaponAttack,
-    GamePhase.WeaponAttack,
-  ]);
+    events.find(({ type }) => type === GameEventType.DamageApplied)?.payload,
+  ).toMatchObject({ location: 'right_leg', armorRemaining: leg - 4 });
+  // The whole attack belongs to the weapon phase, and so does the fall.
+  const phases = events
+    .filter(({ type }) =>
+      [
+        GameEventType.PhysicalAttackDeclared,
+        GameEventType.PhysicalAttackResolved,
+        GameEventType.DamageApplied,
+      ].includes(type),
+    )
+    .map(({ phase }) => phase);
+  expect(phases.length).toBeGreaterThanOrEqual(3);
+  expect(new Set(phases)).toEqual(new Set([GamePhase.WeaponAttack]));
   expect(
     events.filter(({ type }) => type === GameEventType.CriticalHitResolved)
       .length,

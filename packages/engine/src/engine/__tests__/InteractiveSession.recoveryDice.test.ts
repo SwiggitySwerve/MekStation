@@ -2,7 +2,7 @@
  * A recovered session with no persisted seed (an old save) still loads and
  * finishes a turn (C-1c PR 0; Root ruling 2026-11-10).
  *
- * The End-phase PSR drain now throws when a session has no roller, so
+ * The PSR drain throws when a session has no roller, so
  * `fromSessionAsync` hands a seedless save the explicitly named legacy
  * unseeded roller. It rolls as `main` did for these saves (the ambient
  * `Math.random` d6) - never a fixed seed, which would give every old save
@@ -25,7 +25,7 @@ jest.mock('../adapters/CompendiumAdapter', () => ({
 import type { IGameEvent, IGameSession, IGameUnit } from '@/types/gameplay';
 
 import { LocalBattleRandomError } from '@/simulation/core/recoverLocalBattleRandom';
-import { GameEventType, GameSide } from '@/types/gameplay';
+import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import { Facing, LockState, MovementType } from '@/types/gameplay';
 import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
@@ -40,6 +40,7 @@ import {
   makePsrFixtureHost,
   PSR_FIXTURE_OPPONENT,
   PSR_FIXTURE_PLAYER,
+  queueWeaponPhaseCheck,
 } from './InteractiveSession.psrEndFixture.test-helpers';
 
 function adaptedStub(unitRef: string, side: GameSide): IAdaptedUnit {
@@ -104,8 +105,8 @@ const FIXTURE_UNITS: readonly IGameUnit[] = [
 ];
 
 /** A current local battle from GameEngine, with its dice recorded. */
-function currentLocalBattleAtEnd(): InteractiveSession {
-  const live = new GameEngine({
+function currentLocalBattle(): InteractiveSession {
+  return new GameEngine({
     seed: 7,
     mapRadius: 5,
     turnLimit: 30,
@@ -125,8 +126,6 @@ function currentLocalBattleAtEnd(): InteractiveSession {
     ],
     FIXTURE_UNITS,
   );
-  advanceHostToEndWithQueuedPsr(live);
-  return live;
 }
 
 function psrResolved(session: InteractiveSession): readonly unknown[] {
@@ -204,8 +203,30 @@ describe('InteractiveSession.fromSessionAsync without a persisted seed', () => {
     expect(low.payloads).not.toEqual(high.payloads);
   });
 
+  it('rolls a check that waits in the middle of a round once, on the recorded dice', async () => {
+    const live = currentLocalBattle();
+    for (let phase = 0; phase < 3; phase += 1) live.advancePhase();
+    // The weapon phase of an earlier version asked, and left it for the End.
+    queueWeaponPhaseCheck(live);
+    const stored = live.getSession();
+    expect(stored.currentState.phase).toBe(GamePhase.PhysicalAttack);
+    const loaded = await InteractiveSession.fromSessionAsync(
+      hydrateGameSessionFromEvents(stored.id, storedCopy(stored.events)),
+    );
+    expect(psrResolved(loaded)).toHaveLength(0);
+
+    for (const battle of [loaded, live]) {
+      battle.advancePhase();
+      expect(psrResolved(battle)).toHaveLength(1);
+      while (battle.getState().turn === 1) battle.advancePhase();
+      expect(psrResolved(battle)).toHaveLength(1);
+    }
+    expect(psrResolved(loaded)).toEqual(psrResolved(live));
+  });
+
   it('continues a current local battle on its recorded dice, never the ambient source', async () => {
-    const live = currentLocalBattleAtEnd();
+    const live = currentLocalBattle();
+    advanceHostToEndWithQueuedPsr(live);
     const stored = live.getSession();
     expect(stored.config.seed).toBe(7);
     expect(stored.config.houseRules).toBeDefined();

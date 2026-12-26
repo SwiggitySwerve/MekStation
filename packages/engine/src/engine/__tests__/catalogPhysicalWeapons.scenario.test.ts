@@ -170,23 +170,25 @@ describe('a hand weapon that misses', () => {
     const battle = duel(CUDGEL, ATLAS, {
       abilities: { attacker: ['zweihander'] },
     });
-    const { resolved, psrs } = strike(battle, 'mace', [1, 2, 1, 1], 'leftArm', {
-      attackerTonnage: 80,
-      pilotingSkill: 5,
-      twoHandedZweihander: true,
-    });
+    // The attack rolls 1 + 2, the two checks 6 + 6 each.
+    const { events, resolved, psrs } = strike(
+      battle,
+      'mace',
+      [1, 2, 6, 6, 6, 6],
+      'leftArm',
+      {
+        attackerTonnage: 80,
+        pilotingSkill: 5,
+        twoHandedZweihander: true,
+      },
+    );
     expect(resolved).toMatchObject({ hit: false });
     expect(psrs.map(({ additionalModifier }) => additionalModifier)).toEqual([
       2, 0,
     ]);
-    // Heat, then the End phase, which makes the rolls that are owed.
-    battle.session.advancePhase();
-    battle.load(Array.from({ length: 8 }, () => 6));
-    battle.session.advancePhase();
     expect(
-      battle.session
-        .getSession()
-        .events.filter(({ type }) => type === GameEventType.PSRResolved)
+      events
+        .filter(({ type }) => type === GameEventType.PSRResolved)
         .map(({ payload }) => payload),
     ).toMatchObject([
       { unitId: 'attacker', passed: true },

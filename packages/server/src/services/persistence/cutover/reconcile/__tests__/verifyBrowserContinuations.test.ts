@@ -361,8 +361,8 @@ describe('verifyBrowserContinuations', () => {
         session.advancePhase();
       }
     }
-    // Seed 1 gives a battle that outlasts the 18 phases played here.
-    const live = startBattle({ matchId: ACTIVE, seed: 1 });
+    // Seed 2 gives a battle that outlasts the 18 phases played here.
+    const live = startBattle({ matchId: ACTIVE, seed: 2 });
     const matchId = live.getSession().id;
     await persistInteractiveLaunchRecoveryLog(live.getSession());
     play(live, 12);

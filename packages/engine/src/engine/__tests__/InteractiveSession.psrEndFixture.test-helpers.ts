@@ -15,14 +15,15 @@ import { InteractiveSession } from '@/engine/InteractiveSession';
 import { SeededD6Roller, SeededRandom } from '@/simulation/core';
 import {
   Facing,
-  GameEventType,
+  GamePhase,
   GameSide,
   LockState,
   MovementType,
+  PSRTrigger,
   type IGameSession,
   type IGameUnit,
 } from '@/types/gameplay';
-import { createEventBase } from '@/utils/gameplay/gameEvents/base';
+import { createPSRTriggeredEvent } from '@/utils/gameplay/gameEvents';
 
 export const PSR_FIXTURE_PLAYER = 'unit-player';
 export const PSR_FIXTURE_OPPONENT = 'unit-opponent';
@@ -109,32 +110,33 @@ export function makePsrFixtureHost(seed = 7): InteractiveSession {
   );
 }
 
-/** Take the host to the End phase with a 20-damage PSR queued. */
-export function advanceHostToEndWithQueuedPsr(host: InteractiveSession): void {
-  host.advancePhase(); // Initiative -> Movement
-  host.advancePhase(); // Movement -> WeaponAttack
-  const before = host.getSession();
-  host.appendEvent({
-    ...createEventBase(
-      before.id,
-      before.events.length,
-      GameEventType.DamageApplied,
-      before.currentState.turn,
-      before.currentState.phase,
-      PSR_FIXTURE_PLAYER,
-    ),
-    payload: {
+/**
+ * Queue a check of this turn's weapon phase, as a battle recorded before every
+ * phase rolled its own checks still has it later in the round.
+ */
+export function queueWeaponPhaseCheck(host: InteractiveSession): void {
+  const { id, events, currentState } = host.getSession();
+  host.appendEvent(
+    createPSRTriggeredEvent({
+      gameId: id,
+      sequence: events.length,
+      turn: currentState.turn,
+      phase: GamePhase.WeaponAttack,
       unitId: PSR_FIXTURE_PLAYER,
-      location: 'center_torso',
-      damage: 20,
-      armorRemaining: 10,
-      structureRemaining: 10,
-      locationDestroyed: false,
-    },
-  });
-  host.advancePhase(); // WeaponAttack -> PhysicalAttack (queues the PSR)
-  host.advancePhase(); // PhysicalAttack -> Heat
-  host.advancePhase(); // Heat -> End
+      reason: '20+ damage this phase',
+      additionalModifier: 1,
+      triggerSource: PSRTrigger.PhaseDamage20Plus,
+      reasonCode: PSRTrigger.PhaseDamage20Plus,
+    }),
+  );
+}
+
+/** Take the host to the End phase with such a check still queued. */
+export function advanceHostToEndWithQueuedPsr(host: InteractiveSession): void {
+  for (let phase = 0; phase < 5; phase += 1) host.advancePhase();
+  if (host.getState().phase !== GamePhase.End)
+    throw new Error('Not at the End');
+  queueWeaponPhaseCheck(host);
 }
 
 /** The host's full first turn: End advance resolves the queued PSR. */

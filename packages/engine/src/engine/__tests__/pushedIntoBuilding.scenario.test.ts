@@ -110,11 +110,12 @@ describe('a unit pushed into a building', () => {
   });
 
   it('still rolls for the push itself', () => {
-    const { battle } = pushed(40, dice(6));
-    const { target } = battle.session.getSession().currentState.units;
-    expect(target!.pendingPSRs).toMatchObject([
-      { reasonCode: PSRTrigger.Pushed },
-    ]);
+    const { events } = pushed(40, dice(6));
+    expect(
+      of<IPSRResolvedPayload>(events, GameEventType.PSRResolved).filter(
+        ({ reasonCode }) => reasonCode === PSRTrigger.Pushed,
+      ),
+    ).toMatchObject([{ unitId: 'target', passed: true }]);
   });
 
   it('takes a tenth of the factor when it fails', () => {

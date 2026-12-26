@@ -2,7 +2,7 @@
  * Interactive running-with-damage PSR wiring (C-1a). Every interactive
  * movement commit path applies the shared running-with-damage planner once,
  * between MovementDeclared and MovementLocked, and the standalone runner
- * queues the same roll; the End-phase drain resolves it.
+ * queues the same roll; the end of the phase resolves it.
  *
  * MegaMek 48fcb2f64: `MovePathHandler.java` L1282-L1286, `TWRulesPSR.java`
  * L62-L77.

@@ -168,7 +168,7 @@ const jammed = ({ session }: ICampaignBattle): boolean =>
 export const jammedTankBattle = (): Promise<ICampaignBattle> =>
   findBattle({
     needs: 'a jammed turret on a tank that can still shoot',
-    firstSeed: 53,
+    firstSeed: 118,
     seeds: 400,
     play: (seed) => {
       let battle = battleOf(DEMOLISHER, ATLAS, seed);
