@@ -46,9 +46,12 @@ import {
 import { hasSoloBinding } from '@/services/campaignPersistence/SoloCampaignStore';
 import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { getPilotRepository } from '@/services/pilots/PilotRepository';
 
 import { salvageChange, savedBody } from '../battle/campaignBattleCorrection';
+import { readBattlePilots } from '../battle/creditBattlePilots';
 import { validateBattleRecount } from '../battle/validateBattleRecount';
+import { readCombatOutcomeReceipt } from '../sync/campaignCombatOutcomeInbox';
 import { type ICampaignJournalEnvelope } from '../sync/JournalCampaignEventStore';
 import { readNewestCampaignBackup } from './campaignBackupFiles';
 import { checkCampaign } from './campaignHealth';
@@ -114,6 +117,31 @@ function goodBody(save: ICampaignBattleSave): SerializedCampaignBody | null {
   }
 }
 
+/**
+ * A result waiting in a backup can have counted since, even when its
+ * indexed save has aged out. A co-op receipt or a pilot's record of this
+ * campaign proves it. A result still waiting for its first count does not.
+ */
+function countedWhileWaiting(
+  db: Database.Database,
+  saved: SerializedCampaignBody,
+): string[] {
+  if (!saved.pendingBattleOutcomes?.length) return [];
+  const recorded = new Set(
+    readBattlePilots(getPilotRepository(), saved).flatMap((pilot) =>
+      (pilot.battleRecords ?? []).flatMap((battle) =>
+        battle.campaignId === saved.id ? [battle.matchId] : [],
+      ),
+    ),
+  );
+  return saved.pendingBattleOutcomes.flatMap(({ matchId }) =>
+    recorded.has(matchId) ||
+    readCombatOutcomeReceipt(db, matchId)?.campaignId === saved.id
+      ? [matchId]
+      : [],
+  );
+}
+
 /** The newest state of the campaign that is whole; null without one. */
 function lastGoodSave(
   db: Database.Database,
@@ -170,6 +198,7 @@ function lastGoodSave(
         ...new Set([
           ...(saved.processedBattleIds ?? []),
           ...battlesCountedSince(db, campaignId, save.record.version),
+          ...countedWhileWaiting(db, saved),
         ]),
       ],
     },

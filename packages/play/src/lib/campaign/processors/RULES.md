@@ -13,6 +13,8 @@
 
 [Check the waiting results](../../../../../server/src/lib/campaign/battle/validateBattleRecount.ts) before choosing a repair save or replacing a campaign from a backup or battle correction. Each reported unit needs a matching result on the same side. Older reports can omit units. The [saved battle planner](../coop/coopBattleResult.ts) uses the recorded manifest and passes each result's campaign and roster to the next calculation. Each intermediate save must load and project to the journal. This trial writes no campaign, pilot credit or history. Repair tries an older save if the trial fails.
 
+[Repair credit](../../../../../server/src/services/campaignPersistence/campaignRepairPilots.ts) follows the shared pilot. A backup can contain a waiting result that the pilot has already spent on training. Carry the paid amount forward and return only the unspent earnings the repair took back. The copy records its inherited waiting matches and the roster totals when the last one counts. A later repair can then reuse that credit after deletion without taking credit for new battles on the copy.
+
 ## Pilot tallies
 
 - The roster entry holds campaign kills and missions. Each resolved participating pilot can gain a campaign tally, including a roster-only pilot. Award checks read these tallies.

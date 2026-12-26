@@ -1683,6 +1683,129 @@ it.each([
   },
 );
 
+it.each([
+  { paid: false, index: true },
+  { paid: true, index: true },
+  { paid: true, index: false },
+])(
+  'counts a backup’s previously credited waiting battle once (paid $paid, indexed $index)',
+  async ({ paid, index }) => {
+    const pending = wounded('paid-battle');
+    const { cost } = getPilotService().canImproveGunnery(vaultPilot());
+    if (cost === null) throw new Error('No gunnery improvement available');
+    getPilotRepository().addXp(pilotId, cost - 1);
+    await put({ ...first().body, pendingBattleOutcomes: [pending] });
+    writeCampaignBackup(db(), {
+      ...campaignSaveNow(db(), ID)!,
+      madeAt: '2026-12-25T10:00:00.000Z',
+    });
+    await count(pending);
+    expect(vaultPilot().career?.xp).toBe(cost);
+    if (paid) {
+      expect(
+        (
+          await call(
+            trainHandler,
+            'POST',
+            { purchaseId: 'train-vault' },
+            pilotId,
+          )
+        ).status,
+      ).toBe(200);
+      expect(vaultPilot().skills.gunnery).toBe(3);
+      expect(vaultPilot().career?.xp).toBe(0);
+    }
+    const { career, skills } = vaultPilot();
+    cutOff();
+    if (index)
+      db()
+        .prepare(
+          "UPDATE campaign_battle_saves SET save=X'00' WHERE campaign_id=?",
+        )
+        .run(ID);
+    else
+      db()
+        .prepare('DELETE FROM campaign_battle_saves WHERE campaign_id=?')
+        .run(ID);
+    const original = [stored(), xpRows(), history()];
+    expect((await look())?.save?.source).toBe('backup');
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const copy = await repair();
+      const outcome = copy.body.pendingBattleOutcomes![0]!;
+      expect(outcome.matchId).toBe(pending.matchId);
+      await count(outcome, copy.campaignId);
+      await count(outcome, copy.campaignId);
+      expect([stored(), xpRows(), history()]).toEqual(original);
+      expect(vaultPilot().skills).toEqual(skills);
+      expect(vaultPilot().career).toEqual(career);
+      expect(
+        copy.body.battleCorrections?.at(-1)?.lost.recountedBattleIds,
+      ).toEqual([pending.matchId]);
+      if (!attempt)
+        expect(
+          (await call(idHandler, 'DELETE', undefined, copy.campaignId)).status,
+        ).toBe(204);
+      else {
+        await count(wounded('fresh'), copy.campaignId);
+        expect(vaultPilot().career?.xp).toBe(career!.xp + 1);
+      }
+    }
+  },
+);
+
+it('keeps a paid roster receipt sent before a backup’s waiting battle was saved', async () => {
+  const pending = wounded('roster-first');
+  const { cost } = getPilotService().canImproveGunnery(vaultPilot());
+  if (cost === null) throw new Error('No gunnery improvement available');
+  getPilotRepository().addXp(pilotId, cost - 1);
+  await put({ ...first().body, pendingBattleOutcomes: [pending] });
+  writeCampaignBackup(db(), {
+    ...campaignSaveNow(db(), ID)!,
+    madeAt: '2026-12-25T10:00:00.000Z',
+  });
+  applyCampaignPilotRecords(db(), {
+    campaignId: ID,
+    pilots: [{ pilotId, earned: 1, unspent: 1 }],
+  });
+  expect(
+    (await call(trainHandler, 'POST', { purchaseId: 'training' }, pilotId))
+      .status,
+  ).toBe(200);
+  cutOff();
+  const before = [stored(), xpRows(), vaultPilot().career];
+  const copy = await repair();
+  await count(pending, copy.campaignId);
+  expect([stored(), xpRows(), vaultPilot().career]).toEqual(before);
+  await count(wounded('fresh'), copy.campaignId);
+  expect(vaultPilot().career?.xp).toBe(1);
+});
+
+it('a battle first counted on a backup repair keeps one credit after deleting the copy', async () => {
+  const pending = wounded('not-counted-yet');
+  await put({ ...first().body, pendingBattleOutcomes: [pending] });
+  writeCampaignBackup(db(), {
+    ...campaignSaveNow(db(), ID)!,
+    madeAt: '2026-12-25T10:00:00.000Z',
+  });
+  cutOff();
+  const original = [stored(), xpRows()];
+  expect((await look())?.save?.lost.recountedBattleIds).toEqual([]);
+  const one = await repair();
+  await count(pending, one.campaignId);
+  expect(vaultPilot().career?.xp).toBe(1);
+  await count(wounded('another-on-first-copy'), one.campaignId);
+  expect(vaultPilot().career?.xp).toBe(2);
+  expect(
+    (await call(idHandler, 'DELETE', undefined, one.campaignId)).status,
+  ).toBe(204);
+  const two = await repair();
+  await count(pending, two.campaignId);
+  expect(vaultPilot().career?.xp).toBe(2);
+  await count(wounded('fresh'), two.campaignId);
+  expect(vaultPilot().career?.xp).toBe(3);
+  expect([stored(), xpRows()]).toEqual(original);
+});
+
 it('keeps the skill and its price after repair and recount', async () => {
   await put(first().body);
   const { cost } = getPilotService().canImproveGunnery(vaultPilot());

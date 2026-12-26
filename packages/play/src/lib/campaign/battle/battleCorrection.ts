@@ -563,14 +563,15 @@ export function lossOfRepair(
   current: SerializedCampaignBody,
   outcomes: readonly IAppliedCombatOutcome[],
 ): IBattleCorrectionLoss {
-  const again = outcomes.map(({ matchId }) => matchId);
+  const again = new Set(outcomes.map(({ matchId }) => matchId));
+  const waiting = waitingIds(saved);
+  // A backup can already hold the result that counted on the next save.
+  // Only those known to have counted are described as a recount.
+  for (const id of waiting) {
+    if (current.processedBattleIds?.includes(id)) again.add(id);
+  }
   return {
-    ...battleCorrectionLoss(
-      saved,
-      current,
-      [...again, ...waitingIds(saved)],
-      '',
-    ),
-    recountedBattleIds: again,
+    ...battleCorrectionLoss(saved, current, [...again, ...waiting], ''),
+    recountedBattleIds: [...again],
   };
 }

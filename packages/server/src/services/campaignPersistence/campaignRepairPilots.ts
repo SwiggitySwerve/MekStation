@@ -38,11 +38,13 @@ export function repairOrigin(
   { campaignId, version }: SerializedCampaign,
   body: SerializedCampaignBody,
 ): ICampaignRepairOrigin {
-  const again = body.battleCorrections?.at(-1)?.lost.recountedBattleIds ?? [];
+  // A result waiting in a backup may be counted for the first time on
+  // this copy. Its receipt must survive deleting the copy too.
+  const waiting = body.pendingBattleOutcomes?.map(({ matchId }) => matchId);
   return {
     campaignId,
     version,
-    ...(!again.length && { earned: earnedByPilot(body) }),
+    ...(waiting?.length ? { waiting } : { earned: earnedByPilot(body) }),
   };
 }
 
@@ -56,17 +58,18 @@ export function recordRepairRecount(
     (change) => 'repairOf' in change && !!change.repairOf,
   );
   if (!repair) return;
-  const again = repair.lost.recountedBattleIds;
-  if (
-    !again.some((id) => battles.includes(id)) ||
-    !again.every((id) => body.processedBattleIds?.includes(id))
-  )
-    return;
   const read = readCampaignMigrationMarker(campaignId, db);
   if (
     read.kind !== 'ok' ||
     !read.marker.repairOf ||
     read.marker.repairOf.earned
+  )
+    return;
+  const inherited =
+    read.marker.repairOf.waiting ?? repair.lost.recountedBattleIds;
+  if (
+    !inherited.some((id) => battles.includes(id)) ||
+    !inherited.every((id) => body.processedBattleIds?.includes(id))
   )
     return;
   const earned = earnedByPilot(body);
@@ -164,7 +167,13 @@ export function creditRepairPilots(
       );
       const reclaimed = Math.min(sinceSave, Math.max(0, xp - elsewhere));
       if (reclaimed > 0) debit.run(reclaimed, reclaimed, pilotId);
-      kept = loss?.recountedBattleIds.length ? credited - reclaimed : retained;
+      // The pilot receipt can also arrive before the battle record or
+      // campaign save. Carry paid credit across that interruption, without
+      // holding back the next battle when the credited result was lost.
+      const inherited =
+        loss?.recountedBattleIds.length ||
+        (origin.waiting?.length && !loss?.battleIds.length);
+      kept = inherited ? credited - reclaimed : retained;
     }
     if (Object.hasOwn(roster, pilotId)) carry.run(pilotId, body.id, kept);
   }

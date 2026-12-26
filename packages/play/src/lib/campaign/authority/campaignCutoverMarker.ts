@@ -40,6 +40,8 @@ export interface IImportedCampaignBaseline {
 export interface ICampaignRepairOrigin {
   readonly campaignId: string;
   readonly version: number;
+  /** Results inherited from the source, including pending ones in a backup. */
+  readonly waiting?: readonly string[];
   /** The roster total after the inherited results counted, before new play. */
   readonly earned?: Readonly<Record<string, number>>;
 }
