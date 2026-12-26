@@ -101,6 +101,9 @@ export function partition(
   // On a body painted by part a large plate outweighs the narrow borders around
   // it, so its light stays flat. Printed models count every triangle alike.
   const weights: number[] = [];
+  // Such a body has flat plates with crisp edges, so only the small turns of a
+  // round part, up to 14 degrees, share their light. Printed models go up to 43.
+  const crease = finishes ? 0.97 : 0.73;
   for (let i = 0; i < indices.length; i += 3) {
     const a = indices[i],
       b = indices[i + 1],
@@ -127,7 +130,7 @@ export function partition(
     const sum: V3 = [0, 0, 0];
     for (const f of incident[id]) {
       const neighbour = normals[f];
-      if (dot(neighbour, n) < 0.73) continue;
+      if (dot(neighbour, n) < crease) continue;
       for (let j = 0; j < 3; j++) sum[j] += weights[f] * neighbour[j];
     }
     const smooth = normalize(sum);
