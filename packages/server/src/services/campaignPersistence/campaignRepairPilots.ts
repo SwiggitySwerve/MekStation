@@ -17,7 +17,10 @@ import type {
 } from '@/types/campaign/SerializedCampaign';
 
 import { pilotHeldBySoloWorkspace } from '@/api-routes/legacySoloWorkspaceGuard';
-import { BattleCorrectionError } from '@/lib/campaign/battle/battleCorrection';
+import {
+  reclaimablePilotXp,
+  UncertainPilotCredit,
+} from '@/services/pilots/campaignPilotXp';
 
 import type { ICampaignBattleSave } from './CampaignBattleSaves';
 
@@ -111,43 +114,6 @@ export function recordRepairRecount(
     },
     db,
   );
-}
-
-export class UncertainPilotCredit extends BattleCorrectionError {
-  constructor() {
-    super(
-      'The records cannot show how much of a pilot’s experience came from these battles.',
-    );
-  }
-}
-
-/**
- * Remove only the excess campaign award still in the pilot's balance.
- * Protect lifetime earnings outside this campaign since the saved baseline.
- * A late hire's first receipt supplies that baseline. For an older receipt
- * without one, proceed only if every possible baseline gives the same debit.
- */
-export function reclaimablePilotXp(
-  xp: number,
-  total: number,
-  credited: number,
-  retained: number,
-  saved?: ICampaignBattleSave['pilots'][number],
-  beforeCredit?: number,
-): number {
-  const outside = total - credited;
-  const reversible = (baseline: number) =>
-    Math.min(
-      Math.max(0, credited - retained),
-      Math.max(0, xp - Math.max(0, outside - baseline)),
-    );
-  const baseline = saved
-    ? Number(saved.pilot.total_xp_earned) - (saved.credited ?? 0)
-    : beforeCredit;
-  if (baseline !== undefined && Number.isSafeInteger(baseline))
-    return reversible(baseline);
-  if (reversible(0) !== reversible(outside)) throw new UncertainPilotCredit();
-  return reversible(0);
 }
 
 /** A receipt covers one complete group of waiting results. It cannot
@@ -255,7 +221,7 @@ export function planRepairPilots(
         retained,
         pilotsAtSave.get(pilotId),
         prior.kind === 'ok'
-          ? prior.marker.pilotXpBeforeCredit?.[pilotId]
+          ? prior.marker.pilotXpPayments?.[pilotId]
           : undefined,
       );
       // A receipt can precede both the battle record and the campaign

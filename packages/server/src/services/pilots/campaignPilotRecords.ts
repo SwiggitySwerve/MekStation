@@ -12,6 +12,7 @@
  */
 import type Database from 'better-sqlite3';
 
+import type { ICampaignXpPayment } from '@/lib/campaign/authority/campaignCutoverMarker';
 import type {
   CampaignPilotRecords,
   PilotWriteCampaign,
@@ -25,6 +26,7 @@ import {
   readCampaignMigrationMarker,
   writeCampaignMigrationMarker,
 } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
+import { appendPilotPayment } from '@/services/pilots/campaignPilotXp';
 import { PilotStatus, PilotType } from '@/types/pilot';
 import { generateUUID } from '@/utils/uuid';
 
@@ -70,7 +72,7 @@ export function applyCampaignPilotRecords(
        WHERE pilot_id = @pilotId AND ability_id = @opposite)`);
 
   db.transaction(() => {
-    const firstCredits = new Map<string, number>();
+    const payments: { pilotId: string; payment: ICampaignXpPayment }[] = [];
     for (const { pilotId, earned, unspent, recruit, ...given } of pilots) {
       if (pilotHeldBySoloWorkspace(db, pilotId)) continue;
       const before = lifetime.get(pilotId) as number | undefined;
@@ -107,26 +109,25 @@ export function applyCampaignPilotRecords(
       if (credited !== undefined && earned <= credited) continue;
       const gained = credited === undefined ? unspent : earned - credited;
       if (gained > 0) {
-        // A save older than this hire has no vault snapshot for the pilot.
-        // Capture the same lifetime baseline with the first full payment.
-        if (!credited && gained === earned)
-          firstCredits.set(pilotId, before ?? 0);
+        payments.push({
+          pilotId,
+          payment: { from: earned - gained, to: earned, lifetime: before ?? 0 },
+        });
         addXp.run(gained, gained, now, pilotId);
         changed.add(pilotId);
       }
       saveCredited.run(pilotId, campaignId, earned);
     }
-    if (firstCredits.size) {
+    if (payments.length) {
       const read = readCampaignMigrationMarker(campaignId, db);
       if (read.kind === 'ok') {
-        const pilotXpBeforeCredit = {
-          ...read.marker.pilotXpBeforeCredit,
-          ...Object.fromEntries(firstCredits),
-        };
-        writeCampaignMigrationMarker(
-          { ...read.marker, pilotXpBeforeCredit },
-          db,
-        );
+        const pilotXpPayments = { ...read.marker.pilotXpPayments };
+        for (const { pilotId, payment } of payments)
+          pilotXpPayments[pilotId] = appendPilotPayment(
+            pilotXpPayments[pilotId],
+            payment,
+          );
+        writeCampaignMigrationMarker({ ...read.marker, pilotXpPayments }, db);
       }
     }
   }).immediate();

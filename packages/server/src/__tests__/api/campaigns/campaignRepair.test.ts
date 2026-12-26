@@ -1415,7 +1415,7 @@ it.each([
     if (legacy)
       db()
         .prepare(
-          "UPDATE campaign_authority_migration SET payload=json_remove(payload,'$.pilotXpBeforeCredit') WHERE campaign_id=?",
+          "UPDATE campaign_authority_migration SET payload=json_remove(payload,'$.pilotXpPayments') WHERE campaign_id=?",
         )
         .run(ID);
     cutOff();
@@ -2381,6 +2381,91 @@ describe('recounting a repaired battle after correction', () => {
     await settle(id, await correct(id));
     expect(original()).toEqual(source);
     expect(career()).toEqual(expected);
+  });
+
+  describe.each(['ordinary', 'co-op'])('%s payment order', (mode) => {
+    it.each([
+      { order: 'outside then training then loss', initial: 198, expected: 0 },
+      { order: 'loss then training then outside', initial: 198, expected: 1 },
+      { order: 'outside then loss', initial: 198, expected: 200 },
+      { order: 'training then outside then loss', initial: 199, expected: 1 },
+      { order: 'training then loss then outside', initial: 199, expected: 1 },
+      {
+        order: 'outside then training then loss then outside',
+        initial: 198,
+        expected: 1,
+      },
+      { order: 'loss then outside then training', initial: 198, expected: 1 },
+      { order: 'outside then loss then training', initial: 198, expected: 0 },
+    ])(
+      'conserves payments through $order',
+      async ({ order, initial, expected }) => {
+        getPilotRepository().addXp(pilotId, initial);
+        const coopSession =
+          mode === 'co-op'
+            ? { mode: 'host' as const, matchId: 'session' }
+            : undefined;
+        await put({
+          ...first().body,
+          battleUnitManifests: launch(),
+          coopSession,
+        });
+        const victory = (id: string) => {
+          const result = won();
+          return {
+            ...result,
+            matchId: id,
+            report: { ...result.report, matchId: id },
+          };
+        };
+        await settle(ID, won());
+        let outside = 0;
+        for (const action of order.split(' then ')) {
+          if (action === 'training') {
+            expect(
+              (
+                await call(
+                  trainHandler,
+                  'POST',
+                  { purchaseId: 'vault-training' },
+                  pilotId,
+                )
+              ).status,
+            ).toBe(200);
+          } else if (action === 'outside') {
+            outside++;
+            applyCampaignPilotRecords(db(), {
+              campaignId: 'other',
+              pilots: [{ pilotId, earned: outside, unspent: outside }],
+            });
+          } else await settle(ID, victory('excluded'));
+        }
+        const trained = order.includes('training');
+        const before = career();
+        expect(before.xp).toBe(initial + 2 + outside - (trained ? 200 : 0));
+        cutOff();
+        db()
+          .prepare(
+            "UPDATE campaign_battle_saves SET save=X'00' WHERE campaign_id=? AND version>1",
+          )
+          .run(ID);
+        const source = original();
+        const copy = await repair();
+        expect(copy.body.battleCorrections?.at(-1)?.lost.battleIds).toEqual([
+          'excluded',
+        ]);
+        const id = copy.campaignId;
+        await settle(id, copy.body.pendingBattleOutcomes![0]!);
+        expect(original()).toEqual(source);
+        const retained = career();
+        await settle(id, victory('fresh'));
+        const total = expected + (trained ? 200 : 0);
+        expect([retained, career()]).toEqual([
+          { xp: expected, total, gunnery: trained ? 3 : 4 },
+          { xp: expected + 1, total: total + 1, gunnery: trained ? 3 : 4 },
+        ]);
+      },
+    );
   });
 
   it.each([

@@ -37,7 +37,6 @@ import { latestCampaignRepair } from '@/services/campaignPersistence/CampaignMig
 import {
   repairOrigin,
   planRepairPilots,
-  UncertainPilotCredit,
 } from '@/services/campaignPersistence/campaignRepairPilots';
 import {
   repairDesigns,
@@ -46,6 +45,7 @@ import {
 import { hasSoloBinding } from '@/services/campaignPersistence/SoloCampaignStore';
 import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { UncertainPilotCredit } from '@/services/pilots/campaignPilotXp';
 
 import { salvageAtSave, savedBody } from '../battle/campaignBattleCorrection';
 import { validateBattleRecount } from '../battle/validateBattleRecount';

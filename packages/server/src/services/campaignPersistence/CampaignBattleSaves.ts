@@ -17,16 +17,13 @@ import type { IPilotBattleRecord } from '@/types/pilot';
 
 import { pilotHeldBySoloWorkspace } from '@/api-routes/legacySoloWorkspaceGuard';
 import { newlyCountedBattles } from '@/lib/campaign/battle/battleCorrection';
+import { reclaimablePilotXp } from '@/services/pilots/campaignPilotXp';
 
 import {
   readCampaignMigrationMarker,
   writeCampaignMigrationMarker,
 } from './CampaignMigrationMarkerStore';
-import {
-  reclaimablePilotXp,
-  recordRepairRecount,
-  repairSpending,
-} from './campaignRepairPilots';
+import { recordRepairRecount, repairSpending } from './campaignRepairPilots';
 import { deleteCampaignUnitConstructions } from './CampaignUnitConstructionStore';
 import { findSoloWorkspace } from './SoloWorkspaceStore';
 
@@ -478,7 +475,7 @@ export function restorePilots(
       paid,
       saved,
       marker.kind === 'ok'
-        ? marker.marker.pilotXpBeforeCredit?.[pilotId]
+        ? marker.marker.pilotXpPayments?.[pilotId]
         : undefined,
     );
     // Recount only credit we actually reversed. A vault purchase made after

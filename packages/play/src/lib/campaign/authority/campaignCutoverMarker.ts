@@ -52,9 +52,18 @@ export interface ICampaignRepairOrigin {
   readonly earned?: Readonly<Record<string, number>>;
 }
 
+/** Consecutive campaign points occupy [from, to) in the campaign tally
+ * and start at lifetime in the shared pilot's earnings. */
+export interface ICampaignXpPayment {
+  readonly from: number;
+  readonly to: number;
+  readonly lifetime: number;
+}
+
 export interface ICampaignCutoverMarker {
-  /** Vault lifetime before a pilot's first campaign award, for saves before hire. */
-  readonly pilotXpBeforeCredit?: Readonly<Record<string, number>>;
+  readonly pilotXpPayments?: Readonly<
+    Record<string, readonly ICampaignXpPayment[]>
+  >;
   readonly repairOf?: ICampaignRepairOrigin;
   readonly campaignId: string;
   readonly state: CampaignAuthorityMigrationState;
