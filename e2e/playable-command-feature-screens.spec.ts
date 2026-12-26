@@ -582,7 +582,7 @@ async function captureTacticalCommandScreen(
   await openOrders(page);
   if (await more.isVisible()) await more.click();
   await panel
-    .getByRole('button', { name: 'Movement cost', exact: true })
+    .getByRole('button', { name: 'Movement Cost', exact: true })
     .click();
   await expect(posture).toBeHidden();
   await expect(cost).toBeVisible();

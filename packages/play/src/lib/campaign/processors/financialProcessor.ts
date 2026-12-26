@@ -11,20 +11,10 @@ import {
 import { financialYearEndedBefore } from '@/lib/finances/financialYear';
 import { makePayment, isLoanPaidOff } from '@/lib/finances/loanService';
 import { isSelfMaintained } from '@/lib/finances/maintenanceCost';
-import { calculateTotalMonthlySalary } from '@/lib/finances/salaryService';
-import {
-  calculateTaxes,
-  calculateMonthlyOverhead,
-  calculateFoodAndHousing,
-} from '@/lib/finances/taxService';
+import { calculateTaxes } from '@/lib/finances/taxService';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { getAllUnits } from '@/types/campaign/Force';
 import { Money } from '@/types/campaign/Money';
-import {
-  housingRestsOnJourneys,
-  paysForFood,
-  paysForHousing,
-} from '@/types/campaign/options/foodAndHousing';
 import { plural } from '@/utils/formatting/plural';
 
 import type { ICampaignDayStores } from '../campaignDayStores';
@@ -37,7 +27,7 @@ import {
   isFirstOfMonth,
   isFirstOfQuarter,
 } from '../dayPipeline';
-import { housingStandingMultiplier } from '../factionStanding/housingStanding';
+import { monthlyBills } from '../monthlyBills';
 import { planetaryCostShare } from '../planetaryCostReductions';
 import { buildPilotLookup } from '../utils/pilotLookup';
 
@@ -83,68 +73,44 @@ function charge(campaign: ICampaign, cost: Transaction): FinancialStepResult {
   };
 }
 
-function processMonthlySalaries(
+/** Charges the bills that come with pay by role. */
+function processMonthlyBills(
   campaign: ICampaign,
   date: Date,
   entries: readonly ICampaignRosterEntry[],
   pilots: ReadonlyMap<string, IPilot>,
 ): FinancialStepResult {
-  const salaryBreakdown = calculateTotalMonthlySalary(
-    entries,
-    pilots,
-    campaign.options,
+  const bills = monthlyBills(campaign, date, entries, pilots);
+  const costs: readonly Transaction[] = [
+    {
+      id: `tx-salary-${date.toISOString()}`,
+      type: TransactionType.Salary,
+      amount: bills.salaries,
+      date,
+      description: `Monthly salaries for ${bills.people} personnel`,
+    },
+    {
+      id: `tx-overhead-${date.toISOString()}`,
+      type: TransactionType.Overhead,
+      amount: bills.overhead,
+      date,
+      description: `Monthly overhead (${campaign.options.overheadPercent}% of salary)`,
+    },
+    {
+      id: `tx-food-housing-${date.toISOString()}`,
+      type: TransactionType.FoodAndHousing,
+      amount: bills.foodAndHousing,
+      date,
+      description: `Monthly ${bills.foodAndHousingName} costs`,
+    },
+  ];
+  return costs.reduce<FinancialStepResult>(
+    (done, cost) => {
+      const step = charge(done.campaign, cost);
+      return { ...step, events: [...done.events, ...step.events] };
+    },
+    { events: [], campaign },
   );
-
-  return charge(campaign, {
-    id: `tx-salary-${date.toISOString()}`,
-    type: TransactionType.Salary,
-    amount: salaryBreakdown.total,
-    date,
-    description: `Monthly salaries for ${salaryBreakdown.personnelCount} personnel`,
-  });
-}
-
-function processOverhead(
-  campaign: ICampaign,
-  date: Date,
-  entries: readonly ICampaignRosterEntry[],
-  pilots: ReadonlyMap<string, IPilot>,
-): FinancialStepResult {
-  const overhead = calculateMonthlyOverhead(entries, pilots, campaign.options);
-
-  return charge(campaign, {
-    id: `tx-overhead-${date.toISOString()}`,
-    type: TransactionType.Overhead,
-    amount: overhead,
-    date,
-    description: `Monthly overhead (${campaign.options.overheadPercent}% of salary)`,
-  });
-}
-
-function processFoodAndHousing(
-  campaign: ICampaign,
-  date: Date,
-  entries: readonly ICampaignRosterEntry[],
-): FinancialStepResult {
-  const { options, arrivesOn } = campaign;
-  const travels = arrivesOn !== undefined && date < new Date(arrivesOn);
-  const food = paysForFood(options);
-  const housing =
-    paysForHousing(options) && !(travels && housingRestsOnJourneys(options));
-  const cost = calculateFoodAndHousing(
-    entries,
-    { food, housing },
-    housingStandingMultiplier(campaign, date),
-  );
-  const what = [food && 'food', housing && 'housing'].filter(Boolean);
-
-  return charge(campaign, {
-    id: `tx-food-housing-${date.toISOString()}`,
-    type: TransactionType.FoodAndHousing,
-    amount: cost,
-    date,
-    description: `Monthly ${what.join(' and ')} costs`,
-  });
 }
 
 function processLoanPayments(
@@ -280,31 +246,14 @@ export function createFinancialProcessor(
       const pilots = buildPilotLookup(vault);
 
       if (isFirstOfMonth(date)) {
-        const salaryResult = processMonthlySalaries(
+        const billsResult = processMonthlyBills(
           updatedCampaign,
           date,
           entries,
           pilots,
         );
-        updatedCampaign = salaryResult.campaign;
-        events.push(...salaryResult.events);
-
-        const overheadResult = processOverhead(
-          updatedCampaign,
-          date,
-          entries,
-          pilots,
-        );
-        updatedCampaign = overheadResult.campaign;
-        events.push(...overheadResult.events);
-
-        const foodResult = processFoodAndHousing(
-          updatedCampaign,
-          date,
-          entries,
-        );
-        updatedCampaign = foodResult.campaign;
-        events.push(...foodResult.events);
+        updatedCampaign = billsResult.campaign;
+        events.push(...billsResult.events);
 
         const loanResult = processLoanPayments(updatedCampaign, date);
         updatedCampaign = loanResult.campaign;

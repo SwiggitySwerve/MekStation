@@ -44,6 +44,14 @@ successful approvals.
   unit. A platoon's structure is its troopers, and all arcs of an aircraft share
   one structural integrity. Wounds stay: a ProtoMech's pilot is not hurt by a
   corrected loss. `gmDamageRules` owns all of this.
+- An attack of this turn can be ruled a miss, or a hit on one or more
+  locations, each with its own loss. It counts in points the record sheet lost, not in damage rolled: an
+  aircraft's structure loses half of the damage, and special armor or structure
+  more or less. So a ruling comes off point for point. `gmAttackLosses` reads the
+  battle again to find what the attack took, and gives later hits the armor they
+  would have met. An attack it cannot tell apart stays, and the form says why
+  before anything is filled in. The event keeps what the attack did before (`was`)
+  for the log; hidden information cuts it with the rest.
 - A critical hit on a 'Mech, or on a vehicle's gun, can be taken back while
   nothing followed from it. It stays, and the form says why, after a cockpit hit;
   after a gyro or leg hit when the unit has fallen since; after an engine or heat

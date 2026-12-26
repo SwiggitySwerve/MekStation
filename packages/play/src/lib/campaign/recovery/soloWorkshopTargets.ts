@@ -18,6 +18,7 @@ import {
 } from '@/utils/gameplay/infantry/smallUnitLocations';
 import { itemAt } from '@/utils/indexed';
 
+import { reattachesLimb } from '../repair/blownOffLimb';
 import {
   buildTicketsFromUnitState,
   estimateRepairHours,
@@ -96,7 +97,8 @@ function targetBlocker(
   const { kind, tickets, label: name } = group;
   if (tickets.some((t) => !t.ticketId || duplicateIds.has(t.ticketId)))
     return 'The repair queue has a missing or duplicate ticket number.';
-  if (kind === 'component') {
+  // A limb to put back on is a lost location, not a damaged component.
+  if (kind === 'component' && !tickets.every(reattachesLimb)) {
     const remaining = tickets.reduce(
       withoutReplacedComponent,
       state.destroyedComponents,

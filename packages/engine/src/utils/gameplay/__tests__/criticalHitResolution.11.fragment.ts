@@ -37,6 +37,7 @@ describe('equipment slots in manifest', () => {
       roller,
       1,
       {
+        target: { armor: {} },
         pilotAbilities: ['edge_when_explosion'],
         edgePointsRemaining: 1,
         turn: 3,
@@ -82,6 +83,7 @@ describe('equipment slots in manifest', () => {
       roller,
       1,
       {
+        target: { armor: {} },
         pilotAbilities: [],
         edgePointsRemaining: 1,
         turn: 3,
@@ -114,6 +116,7 @@ describe('equipment slots in manifest', () => {
       roller,
       1,
       {
+        target: { armor: {} },
         pilotAbilities: ['edge_when_explosion'],
         edgePointsRemaining: 1,
         turn: 3,

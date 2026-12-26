@@ -4,7 +4,9 @@ import { Select } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/Notice';
 import { Stepper } from '@/components/ui/Stepper';
 import { BATTLEMECH_TONNAGE } from '@/services/construction/constructionConstants';
+import { useUnitStore } from '@/stores/useUnitStore';
 import { formatTons } from '@/utils/formatting';
+import { structureSlotCount } from '@/utils/validation/mechFrameProjection';
 
 import type {
   StructureConfigurationOption,
@@ -190,22 +192,21 @@ export function SystemSelects({
             options={filteredOptions.gyros}
             onChange={handleGyroTypeChange}
           />
-          <LabeledSelect
-            label="Structure"
-            meta={formatCostMeta(
-              calculations.structureWeight,
-              calculations.structureSlots,
-            )}
-            disabled={readOnly || isFrankenMek}
-            help={
-              isFrankenMek
-                ? 'Each location keeps its own structure type. Turn FrankenMek off to change it.'
-                : undefined
-            }
-            value={internalStructureType}
-            options={filteredOptions.structures}
-            onChange={handleStructureTypeChange}
-          />
+          {isFrankenMek ? (
+            <FrankenStructureRow weight={calculations.structureWeight} />
+          ) : (
+            <LabeledSelect
+              label="Structure"
+              meta={formatCostMeta(
+                calculations.structureWeight,
+                calculations.structureSlots,
+              )}
+              disabled={readOnly}
+              value={internalStructureType}
+              options={filteredOptions.structures}
+              onChange={handleStructureTypeChange}
+            />
+          )}
           <LabeledSelect
             label="Cockpit"
             meta={formatCostMeta(
@@ -223,10 +224,27 @@ export function SystemSelects({
   );
 }
 
+/** A FrankenMek has no one structure type: the row keeps the cost alone. */
+function FrankenStructureRow({
+  weight,
+}: {
+  readonly weight: number;
+}): React.ReactElement {
+  const slots = useUnitStore(structureSlotCount);
+  return (
+    <div className={STRUCTURE_ROW_GRID}>
+      <span className={STRUCTURE_ROW_LABEL}>Structure</span>
+      <p className={`${cs.text.secondary} m-0`}>Set for each location above.</p>
+      <span className={STRUCTURE_META_END}>
+        {formatCostMeta(weight, slots)}
+      </span>
+    </div>
+  );
+}
+
 function LabeledSelect({
   label,
   meta,
-  help,
   disabled,
   value,
   options,
@@ -234,7 +252,6 @@ function LabeledSelect({
 }: {
   readonly label: string;
   readonly meta: string;
-  readonly help?: string;
   readonly disabled: boolean;
   readonly value: string;
   readonly options: readonly StructureOption[];
@@ -252,7 +269,6 @@ function LabeledSelect({
         id={id}
         className={STRUCTURE_CONTROL_WIDTH}
         disabled={disabled}
-        aria-describedby={help ? `${id}-help` : undefined}
         value={value}
         onChange={onChange}
         options={options.map(({ type, name }) => ({
@@ -261,11 +277,6 @@ function LabeledSelect({
         }))}
       />
       <span className={STRUCTURE_META_END}>{meta}</span>
-      {help && (
-        <p id={`${id}-help`} className={`${STRUCTURE_HELP} m-0`}>
-          {help}
-        </p>
-      )}
     </div>
   );
 }

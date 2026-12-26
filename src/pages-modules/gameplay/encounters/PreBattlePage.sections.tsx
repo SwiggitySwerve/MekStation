@@ -110,6 +110,8 @@ const isAircraft = (unitId: string | null): boolean =>
 
 interface ForceCardProps extends SlotArrivals, SlotsOnGround, SlotRides {
   title: string;
+  /** The force's name beside its encounter; the stored one repeats the mission. */
+  name: string | undefined;
   forceRef: IForceReference;
   force: IForce | undefined;
   side: 'player' | 'opponent';
@@ -119,6 +121,7 @@ interface ForceCardProps extends SlotArrivals, SlotsOnGround, SlotRides {
 
 export function ForceCard({
   title,
+  name,
   forceRef,
   force,
   side,
@@ -175,7 +178,7 @@ export function ForceCard({
             className="text-text-theme-primary font-medium"
             data-testid={`${side}-force-name`}
           >
-            {forceRef.forceName}
+            {name}
           </p>
           <p
             className="text-text-theme-muted mt-1 text-sm"

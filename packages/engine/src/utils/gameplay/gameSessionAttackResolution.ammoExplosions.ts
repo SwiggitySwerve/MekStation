@@ -64,6 +64,13 @@ export function findExplodingAmmoBin(
   );
 }
 
+/** The slot left with a limb that was blown off, so nothing in it explodes. */
+export const wentWithLimb = (
+  event: CriticalHitEvent,
+): event is Extract<CriticalHitEvent, { type: 'critical_hit_resolved' }> & {
+  readonly payload: { readonly missing: true };
+} => event.type === 'critical_hit_resolved' && event.payload.missing === true;
+
 function criticalExplosionBin(
   event: CriticalHitEvent,
   unit: IGameSession['currentState']['units'][string],
@@ -459,6 +466,7 @@ export function appendCritInducedAmmoExplosionEvents<
   for (const criticalEvent of input.criticalEvents) {
     const unit = session.currentState.units[input.targetId];
     if (!unit || unit.destroyed) break;
+    if (wentWithLimb(criticalEvent)) continue;
 
     // Equipment explodes like ammunition (TWGameManager.java:24495-24690).
     if (

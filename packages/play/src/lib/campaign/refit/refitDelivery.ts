@@ -38,23 +38,27 @@ export function refitRequests(
   orderId: string,
   toBuy: readonly IRefitPart[],
 ): readonly IAcquisitionRequest[] {
-  const wanted = new Map<string, { name: string; quantity: number }>();
+  const wanted = new Map<
+    string,
+    { name: string; quantity: number; unitsPerRoll?: number }
+  >();
   for (const part of toBuy) {
     const partId = partIdFor(part.stock?.partId ?? part.partId);
     const quantity = part.stock?.quantity ?? part.quantity ?? 1;
     wanted.set(partId, {
       name: part.stock?.name ?? part.name ?? part.partId,
       quantity: (wanted.get(partId)?.quantity ?? 0) + quantity,
+      ...(part.stock?.soldBy && { unitsPerRoll: part.stock.soldBy }),
     });
   }
   const year = campaign.currentDate.getUTCFullYear();
-  return Array.from(wanted, ([partId, { name, quantity }]) => ({
+  return Array.from(wanted, ([partId, { name, ...counted }]) => ({
     ...asOrdered(
       campaign,
       createAcquisitionRequest({
         partId,
         partName: name,
-        quantity,
+        ...counted,
         availability:
           partAvailability(campaign, partId, year) ?? DEFAULT_PART_AVAILABILITY,
         isConsumable: BIN_PART.test(partId),

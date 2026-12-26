@@ -359,12 +359,6 @@ export async function launchMissionToPreBattle(
     async () => {
       await selectAvailableRoster(page, CAMPAIGN_ROSTER_SIZE);
       await page.getByTestId('launch-mission-direct').click();
-      await expect(page).toHaveURL(/\/gameplay\/encounters\/[^/]+/, {
-        timeout: 30_000,
-      });
-      if (!(await page.getByTestId('pre-battle-page').isVisible())) {
-        await page.getByRole('button', { name: 'Launch Battle' }).click();
-      }
       await expect(page).toHaveURL(
         /\/gameplay\/encounters\/[^/]+\/pre-battle/,
         {

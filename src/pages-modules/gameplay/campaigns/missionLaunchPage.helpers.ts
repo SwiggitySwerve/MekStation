@@ -14,8 +14,8 @@ import {
   battleSetup,
   missionMapRadius,
 } from '@/lib/campaign/encounter/buildEncounterFromScenario';
+import { missionOptionalRules } from '@/lib/campaign/encounter/enemyAirSupport';
 import { EncounterStatus, TerrainPreset } from '@/types/encounter';
-import { campaignOptionalRules } from '@/utils/gameplay/quirkModifiers';
 
 export function routeParam(
   value: string | string[] | undefined,
@@ -133,7 +133,7 @@ export function buildLaunchEncounter(
     status: EncounterStatus.Ready,
     mapConfig,
     victoryConditions: battle ? battleSetup(battle).victoryConditions : [],
-    optionalRules: campaignOptionalRules(campaign.options),
+    optionalRules: missionOptionalRules(battle, campaign.options),
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     campaignMeta: {

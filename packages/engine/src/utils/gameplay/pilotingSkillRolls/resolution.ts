@@ -88,6 +88,7 @@ export function resolvePSR(input: IPSRResolveInput): IPSRResult {
  * Implements the first-failure-clears-remaining rule:
  * - PSRs are resolved in order
  * - First failure causes fall and clears all remaining PSRs
+ * - A lost leg fails first and rolls no dice
  *
  * @param input - Piloting skill, all pending PSRs for this unit, the unit facts
  * their modifiers read, and an injectable dice roller
@@ -101,6 +102,27 @@ export function resolveAllPSRs(input: IPSRBatchResolveInput): IPSRBatchResult {
       results: [],
       unitFell: false,
       clearedPSRs: [],
+    };
+  }
+
+  // A lost leg fells the unit without a roll, whatever else it owes.
+  const lostLeg = pendingPSRs.find(
+    ({ reasonCode }) => reasonCode === PSRTrigger.LegDestroyed,
+  );
+  if (lostLeg) {
+    const failedResult: IPSRResult = {
+      psr: lostLeg,
+      targetNumber: Infinity,
+      roll: 0,
+      dice: [],
+      passed: false,
+      modifiers: calculatePSRModifiers({ ...input, psr: lostLeg }),
+    };
+    return {
+      results: [failedResult],
+      unitFell: true,
+      failedResult,
+      clearedPSRs: pendingPSRs.filter((psr) => psr !== lostLeg),
     };
   }
 

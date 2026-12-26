@@ -140,6 +140,28 @@ it('tells a fall in two rows after the walk, with the MP really spent', () => {
   expect(fall.sentence).toContain('Left Torso');
 });
 
+it('says that a unit fell because it lost a leg', () => {
+  const lost = [
+    opening,
+    event(1, T.PSRTriggered, { unitId: 'p1' }),
+    check(2, {
+      reason: 'Leg destroyed',
+      reasonCode: PSRTrigger.LegDestroyed,
+      automaticFailure: true,
+      targetNumber: undefined,
+      roll: 0,
+    }),
+    // The roll for 20 damage goes with the fall.
+    check(3, { roll: 0, targetNumber: 0 }),
+    fell(4),
+  ];
+  expect(drawn(lost)).toEqual([
+    '<pilot> Atlas leg <destroyed> <close>',
+    '<fall> Atlas 8 <impact> · <wound> +1',
+  ]);
+  expectCovered(lost);
+});
+
 it('tells a run that fell within the walk MP as the walk it was', () => {
   const run = event(1, T.MovementDeclared, {
     unitId: 'p1',

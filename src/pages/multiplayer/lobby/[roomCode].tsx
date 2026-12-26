@@ -376,14 +376,15 @@ function hasLaunched(lobby: ILobbyUpdated | null): boolean {
   return lobby !== null && lobby.status !== 'lobby';
 }
 
-/** Whether the battle waits for a player, or somebody stands in for one. */
+/** Whether a running battle waits for a player, or somebody stands in for one. */
 function isPlayerAway({
   lobbyState,
   pausedInfo,
   mirrorSession,
 }: ReturnType<typeof useMultiplayerSession>): boolean {
+  if (lobbyState?.status !== 'active') return false;
   if (pausedInfo && pausedInfo.pendingSlots.length > 0) return true;
-  if (!lobbyState || !mirrorSession) return false;
+  if (!mirrorSession) return false;
   return fieldCommands(
     matchUnitOwners(lobbyState, mirrorSession.units),
     mirrorSession.currentState.units,
@@ -571,19 +572,28 @@ export default function LobbyPage(): React.ReactElement {
   // Room navigation lives in the menu while the map fills the viewport. Pregame
   // keeps the narrow lobby column and the application navigation.
   if (hasLaunched(session.lobbyState)) {
+    const friendAway = isPlayerAway(session);
+    const homeDoor = (
+      <HomeDoorControl
+        matchId={resolution.matchId}
+        auth={tokenState}
+        session={session}
+        friendAway={friendAway}
+      />
+    );
+    // Its address and code are of use only to somebody who is away. Until then
+    // it is in the menu, and the board has the whole height.
     return (
       <LobbyMatchFrame notice={sessionNotice}>
-        <HomeDoorControl
-          matchId={resolution.matchId}
-          auth={tokenState}
-          session={session}
-          friendAway={isPlayerAway(session)}
-        />
+        {friendAway && homeDoor}
         <NetworkedGameSurface
           roomHeader={
-            <LobbyMatchHeader
-              roomCode={isMatchId(roomCode) ? undefined : roomCode}
-            />
+            <>
+              <LobbyMatchHeader
+                roomCode={isMatchId(roomCode) ? undefined : roomCode}
+              />
+              {!friendAway && homeDoor}
+            </>
           }
           compactAvailability
           fitViewport

@@ -89,6 +89,19 @@ export interface IAcquisitionRequest {
   /** Availability rating (A-X) */
   readonly availability: AvailabilityRating;
 
+  /**
+   * The part whose technology counts where `partId` does not say which it is:
+   * the armor, structure, gyro or cockpit of the unit that needs it. Absent on
+   * any other order and in older ones.
+   */
+  readonly ratedAs?: string;
+
+  /**
+   * How many one roll to find it gets, when it is sold in lots. Absent when the
+   * part itself says so.
+   */
+  readonly unitsPerRoll?: number;
+
   /** Whether this is a consumable (ammo, etc.) vs regular part */
   readonly isConsumable: boolean;
 

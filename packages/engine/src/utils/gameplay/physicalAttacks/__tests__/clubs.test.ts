@@ -422,25 +422,26 @@ describe('limbs lying in a hex', () => {
     expect(destroyed({ cascadedTo: 'right_arm' })).toEqual({ '0,-1': 1 });
   });
 
-  it('counts nothing for a location destroyed in place', () => {
-    expect(destroyed({ location: 'left_arm' })).toBeUndefined();
+  it.each<[string, Partial<ILocationDestroyedPayload>]>([
+    ['a limb destroyed in place', { location: 'left_arm' }],
+    ['a blown-off head', { location: 'head', blownOff: true }],
+  ])('counts nothing for %s', (_what, payload) => {
+    expect(destroyed(payload)).toBeUndefined();
   });
 
   it.each([
-    ['left_arm', true],
-    ['right_leg', true],
-    ['head', undefined],
-  ] as const)('marks a blown-off %s', (location, blownOff) => {
+    ['left_arm', { locationBlownOff: true, headDestroyed: false }],
+    ['right_leg', { locationBlownOff: true, headDestroyed: false }],
+    ['head', { locationBlownOff: false, headDestroyed: true }],
+  ] as const)('marks a blown-off %s', (location, result) => {
     const [, event] = physicalCriticalLocationEvents({
       gameId: 'g',
       sequence: 0,
       turn: 1,
       unitId: 'o',
       location,
-      result: { locationBlownOff: true, headDestroyed: false },
+      result,
     });
-    expect((event.payload as ILocationDestroyedPayload).blownOff).toBe(
-      blownOff,
-    );
+    expect((event.payload as ILocationDestroyedPayload).blownOff).toBe(true);
   });
 });

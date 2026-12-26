@@ -3,13 +3,21 @@ import type { IMechFrameFacts } from '@/types/validation/UnitValidationInterface
 import type { UnitState } from '@/unit-editor/unitState';
 import type { ArmActuatorConfig } from '@/utils/construction/slotOperations/topology';
 
+import { keptSourceCells } from '@/services/construction/editableMechProjection';
 import { parseCriticalSlotToken } from '@/services/units/unitLoaderService/equipmentResolution';
+import { mapSerializedStructureType } from '@/types/construction/InternalStructureType';
 import {
   isArmLocation,
   isLegLocation,
 } from '@/types/construction/mechConfigHelpers';
 import { configurationRegistry } from '@/types/construction/mechConfigRegistry';
+import { TechBase } from '@/types/enums/TechBase';
+import {
+  frankenMekFaults,
+  type IStructureSlot,
+} from '@/utils/construction/frankenMek';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
+import { INTERNAL_STRUCTURE_EQUIPMENT_ID } from '@/utils/equipment/equipmentConstants';
 
 const TRACK_IDS: ReadonlySet<string> = new Set(['tracks', 'quadvee-wheels']);
 const TRACK_NAMES: ReadonlySet<string> = new Set(['tracks', 'quadveewheels']);
@@ -62,6 +70,52 @@ function projectArms(
     });
 }
 
+/** The kind of every structure slot in a location: those the design was loaded
+ * with ("Clan Endo Steel") and no type change has replaced, then the placed ones.
+ * The editor has no type of its own for prototype Endo Steel. */
+function structureSlots(
+  state: Pick<UnitState, 'equipment'> & Parameters<typeof keptSourceCells>[0],
+): readonly IStructureSlot[] {
+  const placed = `${INTERNAL_STRUCTURE_EQUIPMENT_ID}-`;
+  return [
+    ...keptSourceCells(state)
+      .filter((cell) => cell.kind === 'structure-marker')
+      .map(({ location, text }) => {
+        const [, side, name = text] =
+          /^(IS|Clan)\s+(.*?)(?:\s+Prototype)?$/i.exec(text) ?? [];
+        const clan = side?.toLowerCase() === 'clan';
+        return {
+          location,
+          type: mapSerializedStructureType(
+            name,
+            clan ? TechBase.CLAN : TechBase.INNER_SPHERE,
+          ),
+        };
+      }),
+    ...state.equipment
+      .filter(({ equipmentId }) => equipmentId.startsWith(placed))
+      .flatMap((mount) =>
+        getSlotParts(mount).map(({ location }) => ({
+          location,
+          type: mount.equipmentId.slice(placed.length),
+        })),
+      ),
+  ];
+}
+
+/** How many critical slots the structure of this design takes, with those that
+ * have no place yet. */
+export function structureSlotCount(
+  state: Parameters<typeof structureSlots>[0],
+): number {
+  const unplaced = state.equipment.filter(
+    ({ equipmentId, location }) =>
+      !location &&
+      equipmentId.startsWith(`${INTERNAL_STRUCTURE_EQUIPMENT_ID}-`),
+  );
+  return structureSlots(state).length + unplaced.length;
+}
+
 /**
  * Count track and talon cells per leg and name MASC and the myomers. Talons
  * are mounts; the editor does not model the tracks, MASC and most myomers a
@@ -76,7 +130,12 @@ export function projectMechFrame(
     | 'enhancement'
     | 'armActuators'
     | 'bvContext'
+    | 'armorType'
+    | 'internalStructureType'
     | 'unrecoveredCriticalSlots'
+    | 'frankenStructure'
+    | 'isOmni'
+    | 'tonnage'
   >,
 ): IMechFrameFacts {
   const cells = [
@@ -99,6 +158,7 @@ export function projectMechFrame(
     configuration: state.configuration,
     arms: projectArms(state),
     masc: names.some((name) => MASC_NAMES.has(name)),
+    frankenFaults: frankenMekFaults(state, structureSlots(state)),
     myomers: [
       ...new Set(names.flatMap((name) => MYOMER_NAMES.get(name) ?? [])),
     ].sort(),

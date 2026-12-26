@@ -100,6 +100,10 @@ export function classifyDamageLevel(
   ) {
     return DamageLevel.Destroyed;
   }
+  // A limb that was blown off keeps its points, but it is off the unit.
+  const standing = Object.entries(delta.internalsRemaining).map(
+    ([place, left]) => (delta.destroyedLocations.includes(place) ? 0 : left),
+  );
   let structureLostPct = 0;
   if (initialStructurePerLocation) {
     const baselineTotal = Object.values(initialStructurePerLocation).reduce(
@@ -107,17 +111,12 @@ export function classifyDamageLevel(
       0,
     );
     if (baselineTotal > 0) {
-      const remainingTotal = Object.values(delta.internalsRemaining).reduce(
-        (sum, v) => sum + v,
-        0,
-      );
+      const remainingTotal = standing.reduce((sum, v) => sum + v, 0);
       structureLostPct =
         Math.max(0, baselineTotal - remainingTotal) / baselineTotal;
     }
   } else {
-    const zeroLocs = Object.values(delta.internalsRemaining).filter(
-      (v) => v <= 0,
-    ).length;
+    const zeroLocs = standing.filter((v) => v <= 0).length;
     structureLostPct = Math.min(1.0, zeroLocs * 0.14);
   }
   if (

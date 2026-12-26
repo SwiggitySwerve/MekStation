@@ -21,6 +21,8 @@ interface NameSearchProps {
   readonly items: readonly INamedItem[];
   readonly selected?: INamedItem;
   readonly onSelect: (id: string) => void;
+  /** Typing drops the earlier choice, so that no button acts on it unseen. */
+  readonly onClear?: () => void;
   readonly placeholder: string;
   /** What to say when no name holds the text. */
   readonly noMatch: string;
@@ -62,6 +64,7 @@ export function NameSearch({
   items,
   selected,
   onSelect,
+  onClear,
   placeholder,
   noMatch,
   testId,
@@ -128,7 +131,10 @@ export function NameSearch({
         placeholder={placeholder}
         value={query ?? selected?.name ?? ''}
         onFocus={() => inputRef.current?.select()}
-        onChange={(event) => type(event.target.value)}
+        onChange={(event) => {
+          type(event.target.value);
+          onClear?.();
+        }}
         onKeyDown={handleKeyDown}
         onBlur={() => setQuery(null)}
         className="text-sm"

@@ -224,6 +224,8 @@ it.each(FAMILIES)(
   'deletes the draft of a %s closed with No, and a late edit does not bring it back',
   async (...family) => {
     const { id, key, store } = open(family);
+    // As after a reload of the page.
+    await act(async () => (store as Persisted).persist.rehydrate());
 
     await closeWith('No');
 
@@ -259,6 +261,20 @@ it('keeps a draft that another window has open', async () => {
   expect(openTabs()).toBe(0);
   expect(holders.get(name)).toBe(1);
   expect(localStorage.getItem(key)).not.toBeNull();
+});
+
+it('keeps the changes another window left in it, though this one gives up its own', async () => {
+  const { key, store } = open(FAMILIES[0]);
+  const theirs = localStorage.getItem(key)!.replace('Changed', 'Theirs');
+  localStorage.setItem(key, theirs);
+
+  await closeWith('No');
+
+  expect(openTabs()).toBe(0);
+  expect(localStorage.getItem(key)).toBe(theirs);
+  // Nothing of this window's unit is written over them later.
+  store.setState({ chassis: 'Late' });
+  expect(localStorage.getItem(key)).toBe(theirs);
 });
 
 it('keeps the draft where the browser cannot tell what other windows have open', async () => {

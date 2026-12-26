@@ -268,16 +268,6 @@ export async function launchSelectedRosterToPreBattle(
   page: Page,
 ): Promise<SeamLaunchResult> {
   await page.getByTestId('launch-mission-direct').click();
-  await expect(page).toHaveURL(/\/gameplay\/encounters\/[^/]+/, {
-    timeout: 30_000,
-  });
-  const preBattlePage = page.getByTestId('pre-battle-page');
-  if (
-    (await preBattlePage.count()) === 0 ||
-    !(await preBattlePage.isVisible())
-  ) {
-    await page.getByRole('button', { name: 'Launch Battle' }).click();
-  }
   await expect(page).toHaveURL(/\/gameplay\/encounters\/[^/]+\/pre-battle/, {
     timeout: 30_000,
   });

@@ -36,7 +36,7 @@ export {
   hasBarrelFist,
   hasOverheadArms,
   hasReinforcedLegs,
-  getPrototypeCriticalHitModifier,
+  getCriticalRollQuirkModifier,
   getWeakLegsCriticalLocations,
   hasNoArms,
   calculateInitiativeQuirkModifier,

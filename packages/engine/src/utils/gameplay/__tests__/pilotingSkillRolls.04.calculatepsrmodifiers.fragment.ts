@@ -7,7 +7,7 @@ import {
   PSRTrigger,
   createPlainPSR,
   createFlankingAndTurningPSR,
-  createLegDamagePSR,
+  createKickedPSR,
   createRubblePSR,
   createSkiddingPSR,
   createStandingUpPSR,
@@ -43,8 +43,8 @@ describe('Piloting Skill Rolls', () => {
         isQuadMek: false,
         pilotingSkill: 3,
       });
-      const legDamageMods = calculatePSRModifiers({
-        psr: createLegDamagePSR('unit-1'),
+      const kickedMods = calculatePSRModifiers({
+        psr: createKickedPSR('unit-1'),
         componentDamage: DEFAULT_COMP_DAMAGE,
         pilotWounds: 0,
         unitQuirks: [UNIT_QUIRK_IDS.EASY_TO_PILOT],
@@ -68,7 +68,7 @@ describe('Piloting Skill Rolls', () => {
         },
       ]);
       expect(skilledPilotMods).toHaveLength(0);
-      expect(legDamageMods).toHaveLength(0);
+      expect(kickedMods).toHaveLength(0);
     });
 
     it('should apply Unbalanced only to terrain PSRs', () => {

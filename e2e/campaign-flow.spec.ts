@@ -707,7 +707,7 @@ test.describe('Campaign Flow - Roster', () => {
 
 test.describe('Campaign Flow - Mission Generation', () => {
   test(
-    'generates a mission and opens the linked encounter',
+    'generates a mission, opens its battle and leads back to the campaign',
     { tag: ['@campaign', '@smoke'] },
     async ({ page }) => {
       const campaignId = await createRosteredCampaignViaWizard(page);
@@ -722,7 +722,7 @@ test.describe('Campaign Flow - Mission Generation', () => {
           Boolean(url.searchParams.get('missionId')),
         { timeout: 30_000 },
       );
-      await expect(page.getByTestId('encounter-detail-page')).toBeVisible({
+      await expect(page.getByTestId('pre-battle-page')).toBeVisible({
         timeout: 20_000,
       });
       // The roster->encounter materialization work now hands the linked
@@ -730,14 +730,18 @@ test.describe('Campaign Flow - Mission Generation', () => {
       // lance, generated OpFor, map + victory conditions). The previous
       // 'Configuration Required' empty state was the pre-fix behavior --
       // these assertions rotted against the intended change.
+      await expect(page.getByTestId('forces-comparison')).toBeVisible();
+      await expect(page.getByTestId('auto-resolve-btn')).toBeEnabled({
+        timeout: 20_000,
+      });
+
+      // The encounter, still one step away, leads back to the campaign too.
+      const trail = page.getByRole('navigation', { name: 'Breadcrumb' });
+      await trail.getByRole('link').last().click();
+      await expect(page.getByTestId('encounter-detail-page')).toBeVisible();
       await expect(page.getByText('Configuration Required')).toHaveCount(0);
-      await expect(
-        page.getByRole('heading', { name: 'Player Force' }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole('heading', { name: 'Opponent Force' }),
-      ).toBeVisible();
-      await expect(page.getByTestId('launch-encounter-btn')).toBeEnabled();
+      await trail.getByRole('link', { name: 'Missions' }).click();
+      await page.waitForURL(`**/gameplay/campaigns/${campaignId}/missions`);
     },
   );
 

@@ -4,10 +4,11 @@ import { AcquisitionsPanel } from '@/components/campaign/command/AcquisitionsPan
 import { PartsStoresPanel } from '@/components/campaign/command/PartsStoresPanel';
 import { useDayWarningGate } from '@/components/campaign/useDayWarningGate';
 import { useStarMap } from '@/components/campaign/useStarMap';
+import { deliveryEstimate } from '@/lib/campaign/acquisition/deliveryEstimate';
 import { ordersAsShown } from '@/lib/campaign/acquisition/heldDeliveries';
 import { orderableParts } from '@/lib/campaign/acquisition/orderableParts';
-import { partAvailability } from '@/lib/campaign/acquisition/partTechnology';
 import { searchOdds } from '@/lib/campaign/acquisition/searchOdds';
+import { nextSearchDate } from '@/lib/campaign/acquisition/shoppingList';
 import {
   companyPartPrice,
   repairSupportShare,
@@ -19,12 +20,13 @@ import {
   storedParts,
 } from '@/lib/campaign/markets/partSale';
 import { daysAwaitPilotVault } from '@/lib/campaign/processors/pilotVaultReadiness';
+import { orderRating } from '@/lib/campaign/repair/orderedKind';
 import { orderRefund } from '@/lib/campaign/repair/orderPayment';
 import { partsNeeded } from '@/lib/campaign/repair/partsNeeded';
 import {
   CampaignPageFrameFromShell,
   getLoadedCampaign,
-  renderCampaignCommandFeedback,
+  CampaignCommandBody,
   renderPendingCampaignPage,
   useCampaignLoadStatus,
   useCampaignPageShell,
@@ -122,24 +124,18 @@ export default function AcquisitionsPage(): React.ReactElement {
     return report !== null;
   };
 
-  const feedback = renderCampaignCommandFeedback({
-    actionError,
-    campaignId: campaign.id,
-    loadStatus,
-    onClearActionError: () => setActionError(null),
-  });
-
   return (
     <CampaignPageFrameFromShell shell={shell} frame={frame}>
-      {feedback ?? (
+      <CampaignCommandBody
+        actionError={actionError}
+        campaignId={campaign.id}
+        loadStatus={loadStatus}
+        onClearActionError={() => setActionError(null)}
+      >
         <AcquisitionsPanel
           parts={parts}
           availabilityOf={(partId) =>
-            partAvailability(
-              campaign,
-              partId,
-              campaign.currentDate.getUTCFullYear(),
-            )
+            orderRating(campaign, partId).availability
           }
           shoppingList={ordersAsShown(campaign)}
           partsInventory={partsInventory}
@@ -162,10 +158,21 @@ export default function AcquisitionsPage(): React.ReactElement {
           onRemoveRequest={(id) => void handleRemoveRequest(id)}
           onAdvanceDay={() => dayWarnings.guard(1, handleAdvanceDay)}
           isAdvancing={isAdvancing}
-          actionError={actionError}
+          arrivalOf={
+            canRate
+              ? (availability) => deliveryEstimate(campaign, availability)
+              : undefined
+          }
+          nextSearchOf={(request) =>
+            campaign.options.useAcquisitionSystem
+              ? nextSearchDate(
+                  request,
+                  campaign.currentDate,
+                  campaign.options.partSearchWaitDays,
+                )
+              : undefined
+          }
         />
-      )}
-      {!feedback && (
         <PartsStoresPanel
           parts={storedParts(campaign)}
           priceOf={(partId, quantity) =>
@@ -176,7 +183,7 @@ export default function AcquisitionsPage(): React.ReactElement {
           }
           onSell={(partId, quantity) => void handleSell(partId, quantity)}
         />
-      )}
+      </CampaignCommandBody>
       {dayWarnings.dialog}
     </CampaignPageFrameFromShell>
   );

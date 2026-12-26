@@ -64,6 +64,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     payForSecondaryRole: true,
     maxLoanPercent: 50,
     defaultLoanRate: 10,
+    loanLimits: true,
     taxFrequency: 'annually',
     // MekHQ e7adc2c6f CampaignOption.java:821-836.
     payForFood: false,
@@ -226,6 +227,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     enemyMechLances: 3,
     enemyMixedLances: 2,
     enemyVehicleLances: 1,
+    enemyAirSupport: 0,
 
     maxUnitsPerLance: 4,
     maxLancesPerCompany: 3,

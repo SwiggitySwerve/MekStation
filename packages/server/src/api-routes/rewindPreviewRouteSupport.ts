@@ -11,8 +11,6 @@ import type {
   GmCombatRewindCommitResult,
   GmCombatRewindPreviewResult,
 } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
-import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
-import type { IGameState } from '@/types/gameplay/GameSessionInterfaces';
 
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
@@ -23,14 +21,6 @@ export interface IPreviewBody {
   readonly expectedDigest: string;
   readonly expectedGeneration: number;
 }
-
-/**
- * The state fog-of-war filtering would read. Never reached: the handler
- * refuses a fogged match before building the probe, and with fog off
- * each event is returned before state is touched. The refusal is what
- * makes this placeholder honest.
- */
-export const FOG_DISABLED_STATE = Object.freeze({}) as IGameState;
 
 export function isPreviewBody(value: unknown): value is IPreviewBody {
   if (typeof value !== 'object' || value === null) return false;
@@ -66,11 +56,6 @@ export function readEffectiveRevision(
     | { readonly revision: number }
     | undefined;
   return row?.revision ?? 0;
-}
-
-/** Every audience the probe can be asked about, in its own vocabulary. */
-export function viewerIdsFor(meta: IMatchMeta): readonly string[] {
-  return ['gm', ...meta.playerIds.map((playerId) => `player:${playerId}`)];
 }
 
 /**

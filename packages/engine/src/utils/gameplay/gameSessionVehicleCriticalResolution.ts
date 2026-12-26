@@ -25,6 +25,7 @@ import type { IStruckVehicle } from './vehicleAirborneCrash';
 
 import { armorPiercingCriticalModifier } from './armorPiercing';
 import { autocannonHolds, GUN_DAMAGED } from './autocannonHolds';
+import { criticalRollModifier } from './criticalHitResolution/criticalRollModifier';
 import { selectSlotFromLocation } from './criticalHitResolution/selection';
 import {
   armorNegatedHit,
@@ -213,6 +214,7 @@ function resolveOneVehicleCritical(
     rollModifier:
       roundModifier +
       hardenedCriticalModifier(hit, unit.armorTypeByLocation) +
+      criticalRollModifier({ ...unit, armor: state.armor }, input.location) +
       (input.rollBonus ?? 0),
     location: input.location,
     motionType: state.motionType,

@@ -218,7 +218,12 @@ describe('repairProgressProcessor', () => {
       ],
       repairQueue: [
         makeTicket({ ticketId: 'first', expectedHours: 1, partsRequired }),
-        makeTicket({ ticketId: 'second', expectedHours: 1, partsRequired }),
+        makeTicket({
+          ticketId: 'second',
+          location: 'HD',
+          expectedHours: 1,
+          partsRequired,
+        }),
       ],
     });
 
@@ -253,6 +258,7 @@ describe('repairProgressProcessor', () => {
     });
     const later = makeTicket({
       ticketId: 'later-priority-0',
+      location: 'HD',
       pointsToRestore: 3,
       expectedHours: 6,
       partsRequired: [plate],

@@ -305,7 +305,10 @@ export interface ILocationDestroyedPayload {
   readonly location: string;
   readonly cascadedTo?: string;
   readonly viaTransfer?: boolean;
-  /** An arm or leg blown off whole, which stays lying in the hex. */
+  /**
+   * An arm, leg or head blown off whole, whatever it had left. Absent on a head
+   * in older records.
+   */
   readonly blownOff?: true;
 }
 
@@ -401,7 +404,11 @@ export interface IRetreatTriggeredPayload {
   readonly unitId: string;
   readonly edge: MapEdge;
   /** Battles before December 2026 name the two reasons used until then. */
-  readonly reason: 'crippled' | 'structural_threshold' | 'vital_crit';
+  readonly reason:
+    | 'crippled'
+    | 'air_support_over'
+    | 'structural_threshold'
+    | 'vital_crit';
 }
 
 /**
@@ -676,8 +683,27 @@ export type IGmCorrectionAppliedPayload =
       /** The kind of a physical attack, which has no weapon. */
       readonly attackType?: string;
       readonly hit: boolean;
+      /** The first location hit, and all the points lost. */
       readonly location?: string;
       readonly damage?: number;
+      /** Each location's share, when there is more than one. */
+      readonly groups?: readonly {
+        readonly location: string;
+        readonly damage: number;
+      }[];
+      /**
+       * What the attack counted for until this ruling. Absent in battles
+       * recorded before it was kept.
+       */
+      readonly was?: {
+        readonly hit: boolean;
+        readonly location?: string;
+        readonly damage?: number;
+        readonly groups?: readonly {
+          readonly location: string;
+          readonly damage: number;
+        }[];
+      };
       readonly changes: readonly {
         readonly location: string;
         readonly armor: number;

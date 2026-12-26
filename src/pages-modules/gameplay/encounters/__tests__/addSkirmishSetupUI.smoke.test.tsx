@@ -100,6 +100,7 @@ describe('pre-battle ForceCard', () => {
     render(
       <ForceCard
         title="Player Force"
+        name={forceRef.forceName}
         forceRef={forceRef}
         force={force}
         side="player"

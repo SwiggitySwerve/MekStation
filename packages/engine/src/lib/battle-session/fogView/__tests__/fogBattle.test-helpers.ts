@@ -150,7 +150,7 @@ export function fogBattle(): readonly IGameEvent[] {
   if (recorded) return recorded;
   const { mine, theirs } = lances();
   recorded = new GameEngine({
-    seed: 7,
+    seed: 22,
     grid: GRID,
     turnLimit: 12,
     sequencedTurns: true,

@@ -315,16 +315,17 @@ it.each([
   ['lives on after a cockpit hit on one of two', undefined, false],
   ['is lost with the last one alive', ['dead', 'active'] as const, true],
 ])('a command console %s', (_what, crewSeats, lost) => {
-  const slots = consoleSlots(stateOf(against(4, { file: CONSOLE })));
+  const target = stateOf(against(4, { file: CONSOLE }));
+  const slots = consoleSlots(target);
   const { events } = resolveCriticalHits(
     'target',
     'head',
     { head: [slots[0]!, slots[1]!] },
-    stateOf(against(4, { file: CONSOLE })).componentDamage!,
+    target.componentDamage!,
     // The second of two slots.
     () => 6,
     1,
-    { crewSeats },
+    { target, crewSeats },
   );
   expect(events.some(({ type }) => type === 'critical_hit_resolved')).toBe(
     true,

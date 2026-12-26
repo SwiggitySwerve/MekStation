@@ -1,11 +1,12 @@
 /**
- * The name and price of a gyro, cockpit or frame taken off a 'Mech. As with a
+ * The name and price of a gyro, cockpit, frame or armor taken off a 'Mech. As with a
  * rated engine (`ratedEngine.ts`) the name says what the part fits, so stores
  * need no other record of it. MekHQ e7adc2c6f campaign/parts/meks:
  * MekGyro.java:149-152 compares type and tons, MekCockpit.java:129-131 the type,
  * MekLocation.java:273-305 the location, the unit's tons, the structure type
  * (for Endo Steel with its side) and triple-strength myomer. A quad's legs have
- * location names of their own here.
+ * location names of their own here. Armor compares type and side
+ * (Armor.java:isSamePartType); standard armor keeps the name repairs use.
  */
 import type { IUnitSpares } from '@/types/campaign/UnitCombatState';
 
@@ -14,7 +15,12 @@ import {
   mapTechBase,
 } from '@/services/units/unitLoaderService/componentMappers';
 import {
+  ARMOR_DEFINITIONS,
+  ArmorTypeEnum,
+} from '@/types/construction/ArmorType';
+import {
   COCKPIT_DEFINITIONS,
+  type CockpitType,
   getNativeCockpitType,
 } from '@/types/construction/CockpitType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
@@ -27,7 +33,13 @@ import {
 import { calculateGyroWeight } from '@/utils/construction/gyroCalculations';
 
 import { mechCostSlots, type IMechCostUnit } from './mechCostSlots';
-import { COCKPIT_COST, fellBack, frameCost, GYRO_COST } from './mechSystemCost';
+import {
+  armorDefinitionOf,
+  COCKPIT_COST,
+  fellBack,
+  frameCost,
+  GYRO_COST,
+} from './mechSystemCost';
 
 const slug = (text: string): string =>
   text
@@ -52,6 +64,24 @@ const cockpitTitle = (name: string): string =>
 export function spareCockpitName(type: string): string | undefined {
   const name = COCKPIT_DEFINITIONS.find((one) => one.type === type)?.name;
   return name && cockpitTitle(name);
+}
+
+/** `Stealth Armor Points`; standard armor keeps the id of repair tickets. */
+export function spareArmorName(type: ArmorTypeEnum): string | undefined {
+  if (type === ArmorTypeEnum.STANDARD) return 'standard-armor-pt';
+  const name = ARMOR_DEFINITIONS.find((one) => one.type === type)?.name;
+  return name && `${name} Armor Points`;
+}
+
+/** Points of an armor other than standard, by their part id. */
+export const isArmorPoints = (partId: string): boolean =>
+  partId.endsWith('-armor-points');
+
+/** The armor of a unit file; undefined for patchwork and an unknown type. */
+function armorName(source: string | undefined, side: string) {
+  if (!source || /patchwork/i.test(source)) return undefined;
+  const type = armorDefinitionOf(source, side)?.type;
+  return type && spareArmorName(type);
 }
 
 export interface ISpareFrame {
@@ -85,7 +115,7 @@ export function spareFrameName(frame: ISpareFrame): string | undefined {
  * of a unit built from several or with a myomer the name does not tell.
  */
 export function spareNames(design: Partial<IMechCostUnit>): IUnitSpares {
-  const { tonnage = 0, engine, gyro, cockpit, structure } = design;
+  const { tonnage = 0, engine, gyro, cockpit, structure, armor } = design;
   const gyroType = mapGyroType(gyro?.type ?? '');
   const gyroName =
     gyro && !fellBack(gyroType === GyroType.STANDARD, gyro.type)
@@ -119,6 +149,7 @@ export function spareNames(design: Partial<IMechCostUnit>): IUnitSpares {
     ...(gyroName && { gyro: gyroName }),
     ...(cockpitName && { cockpit: cockpitName }),
     ...(frame && { frame }),
+    armor: armorName(armor?.type, design.techBase ?? ''),
   };
 }
 
@@ -126,31 +157,82 @@ const PLACES: ReadonlySet<string> = new Set(
   Object.values(MechLocation).map(slug),
 );
 
-/** C-bills for a part one of these names or its part id stands for. */
-export function spareSystemPrice(part: string): number | undefined {
+export type ISpareSystem =
+  | {
+      readonly system: 'gyro';
+      readonly type: GyroType;
+      readonly tons: number;
+    }
+  | { readonly system: 'cockpit'; readonly type: CockpitType }
+  | { readonly system: 'armor'; readonly type: ArmorTypeEnum }
+  | {
+      readonly system: 'structure';
+      readonly type: InternalStructureType;
+      /** The location as part ids spell it; empty when it is not named. */
+      readonly place: string;
+      readonly tons: number;
+      readonly tripleStrength: boolean;
+    };
+
+/** What a part one of these names, or its part id, stands for. */
+export function spareSystem(part: string): ISpareSystem | undefined {
   const id = slug(part);
   const [, gyroName, whole, half] =
     /^(.+-gyro)-(\d+)(?:-(5))?-tons$/.exec(id) ?? [];
   const gyro = GYRO_DEFINITIONS.find(({ name }) => slug(name) === gyroName);
-  if (gyro && gyro.weightMultiplier > 0) {
-    const tons = Number(`${whole}.${half ?? 0}`);
-    // MekGyro.java:134-145: by the hundreds of the engine's rating.
-    return GYRO_COST[gyro.type] * Math.floor(tons / gyro.weightMultiplier);
-  }
+  if (gyro)
+    return {
+      system: 'gyro',
+      type: gyro.type,
+      tons: Number(`${whole}.${half ?? 0}`),
+    };
   const cockpit = COCKPIT_DEFINITIONS.find(
     ({ name }) => slug(cockpitTitle(name)) === id,
   );
-  if (cockpit) return COCKPIT_COST[cockpit.type];
+  if (cockpit) return { system: 'cockpit', type: cockpit.type };
+  const armor = ARMOR_DEFINITIONS.find(
+    ({ name }) => id === `${slug(name)}-armor-points`,
+  );
+  if (armor) return { system: 'armor', type: armor.type };
   const [, place = '', tons, built = ''] =
-    /^(.+)-frame-(\d+)-tons-(.+)$/.exec(id) ?? [];
+    /^(?:(.+)-)?frame-(\d+)-tons-(.+)$/.exec(id) ?? [];
   const structure = INTERNAL_STRUCTURE_DEFINITIONS.find(
     ({ name }) => slug(name) === built.replace(/-triple-strength$/, ''),
   );
-  return structure && PLACES.has(place)
-    ? frameCost(
-        structure.type,
-        built.endsWith('-triple-strength'),
-        Number(tons),
-      )
-    : undefined;
+  return (
+    structure && {
+      system: 'structure',
+      type: structure.type,
+      place,
+      tons: Number(tons),
+      tripleStrength: built.endsWith('-triple-strength'),
+    }
+  );
+}
+
+/** C-bills for one of such a part; for armor, one point. */
+export function spareSystemPrice(part: string): number | undefined {
+  const spare = spareSystem(part);
+  switch (spare?.system) {
+    case 'gyro': {
+      const { weightMultiplier = 0 } =
+        GYRO_DEFINITIONS.find(({ type }) => type === spare.type) ?? {};
+      // MekGyro.java:134-145: by the hundreds of the engine's rating.
+      return weightMultiplier > 0
+        ? GYRO_COST[spare.type] * Math.floor(spare.tons / weightMultiplier)
+        : undefined;
+    }
+    case 'cockpit':
+      return COCKPIT_COST[spare.type];
+    case 'armor': {
+      const armor = ARMOR_DEFINITIONS.find(({ type }) => type === spare.type);
+      return armor && (armor.costMultiplier * 10_000) / armor.pointsPerTon;
+    }
+    case 'structure':
+      return PLACES.has(spare.place)
+        ? frameCost(spare.type, spare.tripleStrength, spare.tons)
+        : undefined;
+    case undefined:
+      return undefined;
+  }
 }

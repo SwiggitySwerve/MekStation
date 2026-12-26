@@ -217,6 +217,7 @@ export function advanceInteractiveSessionPhase(
       session,
       context.diceRollerForResolvers() ?? missingDiceRoller,
       context.movementByUnit,
+      context.grid?.(),
     );
     session = runMoraleAndWithdrawalPass(session);
     session = applyMissionExits(session);
@@ -248,6 +249,7 @@ export function advanceInteractiveSessionPhase(
       session,
       context.diceRollerForResolvers() ?? missingDiceRoller,
       context.movementByUnit,
+      context.grid?.(),
     );
     session = runMoraleAndWithdrawalPass(session);
     session = advancePhase(session);
@@ -276,6 +278,7 @@ export function advanceInteractiveSessionPhase(
       session,
       context.diceRollerForResolvers() ?? missingDiceRoller,
       context.movementByUnit,
+      context.grid?.(),
     );
     session = runMoraleAndWithdrawalPass(session);
     session = advancePhase(session);
@@ -363,6 +366,7 @@ export function advanceInteractiveSessionPhase(
       session,
       context.diceRollerForResolvers() ?? missingDiceRoller,
       context.movementByUnit,
+      context.grid?.(),
     );
     session = runMoraleAndWithdrawalPass(session);
     session = runSessionObjectivePass(session);

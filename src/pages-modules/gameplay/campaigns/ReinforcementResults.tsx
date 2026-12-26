@@ -93,6 +93,71 @@ const leftBehind = (
           : [];
       });
 
+/** Each force of `forces` with its result and what that means. */
+export function RolledForces({
+  forces,
+  battle,
+  campaign,
+  arrivalOf,
+  units,
+  battleHref,
+}: {
+  readonly forces: readonly string[];
+  readonly battle: IContractBattle | undefined;
+  readonly campaign: ICampaign;
+  readonly arrivalOf?: ArrivalOf;
+  readonly units: readonly IMissionReadinessUnitProjection[];
+  /** The launch page of another battle of the contract. */
+  readonly battleHref: (battleId: string) => string;
+}): React.ReactElement {
+  return (
+    <ul className="space-y-3">
+      {rolledForces(forces, battle, campaign).map((force) => {
+        const { id, name, result, unitIds } = force;
+        const { icon, words } = WORDS[result];
+        const behind = new Map(leftBehind(force, units));
+        const comes = unitIds.find((unitId) => !behind.has(unitId));
+        return (
+          <li key={id} className="flex items-start gap-2 text-sm">
+            <AppIcon
+              name={icon}
+              size="inline"
+              aria-hidden="true"
+              className="mt-0.5"
+            />
+            <div className="min-w-0 [overflow-wrap:anywhere]">
+              <p className="text-text-theme-primary font-semibold">
+                {name}: {words}
+              </p>
+              <p className="text-text-theme-secondary">
+                {resultText(
+                  force,
+                  comes ? (arrivalOf?.(comes) ?? 'later') : undefined,
+                  fatigueOptions(campaign).useFatigue,
+                )}
+              </p>
+              {Array.from(behind, ([unitId, why]) => (
+                <p key={unitId} className="text-text-theme-secondary">
+                  {why}
+                </p>
+              ))}
+              {result === 'intercepted' && battle && (
+                <Link
+                  prefetch={false}
+                  className={`mt-2 ${buttonClasses()}`}
+                  href={battleHref(interceptionId(battle, id))}
+                >
+                  Go to Its Battle
+                </Link>
+              )}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function ReinforcementResults({
   forces: ids,
   battle,
@@ -144,50 +209,14 @@ export function ReinforcementResults({
         </>
       }
     >
-      <ul className="space-y-3">
-        {forces.map((force) => {
-          const { id, name, result, unitIds } = force;
-          const { icon, words } = WORDS[result];
-          const behind = new Map(leftBehind(force, units));
-          const comes = unitIds.find((unitId) => !behind.has(unitId));
-          return (
-            <li key={id} className="flex items-start gap-2 text-sm">
-              <AppIcon
-                name={icon}
-                size="inline"
-                aria-hidden="true"
-                className="mt-0.5"
-              />
-              <div className="min-w-0 [overflow-wrap:anywhere]">
-                <p className="text-text-theme-primary font-semibold">
-                  {name}: {words}
-                </p>
-                <p className="text-text-theme-secondary">
-                  {resultText(
-                    force,
-                    comes ? (arrivalOf?.(comes) ?? 'later') : undefined,
-                    fatigueOptions(campaign).useFatigue,
-                  )}
-                </p>
-                {Array.from(behind, ([unitId, why]) => (
-                  <p key={unitId} className="text-text-theme-secondary">
-                    {why}
-                  </p>
-                ))}
-                {result === 'intercepted' && battle && (
-                  <Link
-                    prefetch={false}
-                    className={`mt-2 ${buttonClasses()}`}
-                    href={battleHref(interceptionId(battle, id))}
-                  >
-                    Go to Its Battle
-                  </Link>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      <RolledForces
+        forces={ids}
+        battle={battle}
+        campaign={campaign}
+        arrivalOf={arrivalOf}
+        units={units}
+        battleHref={battleHref}
+      />
     </Dialog>
   );
 }

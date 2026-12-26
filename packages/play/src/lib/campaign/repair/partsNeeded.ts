@@ -9,11 +9,12 @@ import type {
   IRepairTicket,
 } from '@/types/campaign/RepairTicket';
 
+import { ratedActuator } from '@/lib/unit-cost/ratedActuator';
 import { ratedEngine } from '@/lib/unit-cost/ratedEngine';
 import { isSuitArmor } from '@/lib/unit-cost/smallUnitParts';
 import { isTrooperLocation } from '@/utils/gameplay/infantry/smallUnitLocations';
 
-import { partIdFor } from '../partIdentity';
+import { partIdFor, stockIdOf } from '../partIdentity';
 import {
   consumeRequiredParts,
   countParts,
@@ -21,6 +22,7 @@ import {
   hasRequiredParts,
   takeSpare,
 } from '../partsInventory';
+import { jobInStock } from './oneJobPerPlace';
 import { displayPartNames } from './partDisplayName';
 import { inWorkOrder, isActiveRepairTicket } from './repairTicketLifecycle';
 
@@ -45,8 +47,9 @@ function partName(ticket: IRepairTicket, fallback: string): string {
     case 'ammo':
       return displayPartNames(`Ammo Rounds (${ticket.ammoBinId ?? 'Any'})`);
     case 'component':
-      // A rated engine is ordered and stored under the name that says which.
-      return ratedEngine(fallback)
+      // A rated engine or actuator is ordered and stored under the name that
+      // says which.
+      return (ratedEngine(fallback) ?? ratedActuator(fallback))
         ? fallback
         : (ticket.componentName ?? fallback);
     case 'heat-recovery':
@@ -99,7 +102,7 @@ function storedAndOrdered(
 ): Map<string, number> {
   const covered = new Map(countParts(inventory));
   for (const order of comingToStores(orders)) {
-    const partId = partIdFor(order.partId);
+    const partId = stockIdOf(order);
     covered.set(partId, (covered.get(partId) ?? 0) + order.quantity);
   }
   return covered;
@@ -177,7 +180,8 @@ export function partsNeeded(
 
 /**
  * Ids of the open tickets whose parts are all on hand. Each takes its parts in
- * work order, so one part is not promised twice. Stock itself is not changed.
+ * work order, so one part is not promised twice, and an armor or reload job
+ * takes what there is of them (`jobInStock`). Stock itself is not changed.
  */
 export function ticketsFilledFromStores(
   queue: readonly IRepairTicket[] | undefined,
@@ -189,10 +193,17 @@ export function ticketsFilledFromStores(
   for (const ticket of inWorkOrder(
     (queue ?? []).filter(isActiveRepairTicket),
   )) {
-    if (!hasRequiredParts(stock, ticket.partsRequired, compatibleAmmo))
-      continue;
-    stock = consumeRequiredParts(stock, ticket.partsRequired, compatibleAmmo);
-    filled.add(ticket.ticketId);
+    const isFilled = hasRequiredParts(
+      stock,
+      ticket.partsRequired,
+      compatibleAmmo,
+    );
+    const job = isFilled
+      ? ticket
+      : jobInStock(ticket, countParts(stock), compatibleAmmo);
+    if (!job) continue;
+    stock = consumeRequiredParts(stock, job.partsRequired, compatibleAmmo);
+    if (isFilled) filled.add(ticket.ticketId);
   }
   return filled;
 }
@@ -220,13 +231,14 @@ export function ticketsOnOrder(
         ({ deliveryDate }) =>
           !day || (deliveryDate !== undefined && deliveryDate <= day),
       )
-      .map(({ id, partId, partName: name, quantity }) => ({
+      .map(({ id, partId, partName: name, quantity, unitTonnage }) => ({
         inventoryId: id,
         partId,
         partName: name,
         quantity,
         source: 'acquisition' as const,
         acquiredAt: day ?? '',
+        ...(unitTonnage !== undefined && { unitTonnage }),
       }));
     const filled = ticketsFilledFromStores(
       queue,

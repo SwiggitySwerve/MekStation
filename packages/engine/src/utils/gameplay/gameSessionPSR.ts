@@ -19,6 +19,7 @@ import {
 } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
 import { roll2d6 as rollDice } from './hitLocation';
+import { queueLostLegPSRs } from './lostLegFall';
 import { standingMover } from './movement/sprint';
 import { canFall } from './movement/terrainPsrTriggers';
 import { hasPilotingAptitude, rollSkillCheck } from './naturalAptitude';
@@ -27,10 +28,11 @@ import { effectiveSessionGrid } from './sessionTerrain';
 import { projectRosterStandUpPsr } from './standUpRules';
 import { appendUnitFall } from './unitFall';
 
+/** Queue what this phase's damage asks for: lost legs, and 20 damage or more. */
 export function checkAndQueueDamagePSRs<Log extends ICombatLog>(
   session: Log,
 ): Log {
-  let currentSession = session;
+  let currentSession = queueLostLegPSRs(session);
   const { turn, phase } = currentSession.currentState;
   const unitIds = Object.keys(currentSession.currentState.units);
 

@@ -22,6 +22,7 @@ import type { D6Roller } from '../diceTypes';
 import type { IPhysicalAttackInput, IPhysicalAttackResult } from './types';
 
 import { type ChainWhipArm, chainWhipPartnerId } from '../chainWhipHold';
+import { isLegLocation } from '../legLocations';
 import { armShields, shieldCapacity } from '../shields';
 import { getUnitOperability } from '../unitOperability';
 import { grappleToHitNumber } from './toHitSpecial';
@@ -32,10 +33,6 @@ export const CHAIN_WHIP_SNARE_PSR = {
   additionalModifier: 3,
   triggerSource: 'chain_whip_snare',
 } as const;
-
-const LEGS: readonly string[] = ['left_leg', 'right_leg', 'center_leg'];
-/** A quad's front legs are where a biped's arms are. */
-const QUAD_FRONT_LEGS: readonly string[] = ['left_arm', 'right_arm'];
 
 /** `target` is the unit as the hit's damage left it. */
 export function rollChainWhipSnare(
@@ -55,10 +52,7 @@ export function rollChainWhipSnare(
     location === undefined ||
     target.destroyed ||
     target.destroyedLocations?.includes(location) ||
-    !(
-      LEGS.includes(location) ||
-      (target.isQuad && QUAD_FRONT_LEGS.includes(location))
-    )
+    !isLegLocation(location, target)
   ) {
     return false;
   }

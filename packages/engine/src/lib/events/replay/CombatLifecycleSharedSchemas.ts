@@ -761,6 +761,10 @@ export const gameUnitSchema = z
     hasIndustrialTSM: z.boolean().optional(),
     hasIndustrialStructure: z.boolean().optional(),
     standsWithoutHeat: z.boolean().optional(),
+    structureTypeByLocation: z
+      .record(z.string(), z.enum(['composite', 'reinforced']))
+      .optional(),
+    unlikeLegsModifier: finiteNumber.optional(),
     nonFusionEngine: z.boolean().optional(),
     hasMASC: z.boolean().optional(),
     hasSupercharger: z.boolean().optional(),

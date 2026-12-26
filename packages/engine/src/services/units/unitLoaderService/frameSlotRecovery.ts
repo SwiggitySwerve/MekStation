@@ -1,11 +1,14 @@
 /** Endo Steel, Ferro-Fibrous and other type slots, read back from their cells. */
 import type { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 import type { UnitState } from '@/unit-editor/unitState';
 import type { KeptCell } from '@/utils/construction/slotOperations';
 
+import { mapDonorStructureType } from '@/types/construction/InternalStructureType';
 import { fillUnhittableSlots } from '@/utils/construction/slotOperations';
 import { isSamePlace } from '@/utils/construction/slotOperations/splitAllocation';
+import { frankenDonorTypeName } from '@/utils/construction/structureCalculations';
 import {
   createFrameSlots,
   frameSlotTemplate,
@@ -107,6 +110,42 @@ export function wholeFrameSlots(
 }
 
 /**
+ * A FrankenMek's structure slots, each of its location's type. A donor keeps
+ * the slots it had, so any number is right (MegaMek 48fcb2f64 Mek.java:798-800);
+ * a cell of another type stays in the source cells.
+ */
+function recoverDonorSlots(
+  { entry, unitEntries, reservedSlots }: ICriticalSlotRecoveryInput,
+  structure: ISerializedStructure,
+  keepable: (cells: readonly IRecognizedCriticalEntry[]) => boolean,
+): readonly IMountedEquipmentInstance[] {
+  return unitEntries.flatMap((cell) => {
+    if (cell.kind !== entry.kind || cell.represented) return [];
+    const { location, slot } = cell;
+    const [template] = createFrameSlots('structure-marker', {
+      internalStructureType: mapDonorStructureType(
+        frankenDonorTypeName(structure, location),
+      ),
+    });
+    if (
+      !template ||
+      cell.text !== frameSlotToken(template.equipmentId) ||
+      reservedSlots?.get(location)?.has(slot) ||
+      !keepable([cell])
+    )
+      return [];
+    const place = { location, slots: [slot] };
+    return [
+      {
+        ...template,
+        instanceId: recoveredMountInstanceId(template.equipmentId, [place]),
+        ...place,
+      },
+    ];
+  });
+}
+
+/**
  * Every slot item of the live armor or structure type that the unit's cells
  * hold, when those cells and the items already listed are exactly the number
  * the type takes. Any other count stays in the source cells, with its notice.
@@ -122,6 +161,8 @@ export function recoverFrameSlots(
     (entry.kind !== 'armor-marker' && entry.kind !== 'structure-marker')
   )
     return [];
+  if (entry.kind === 'structure-marker' && systems.frankenStructure)
+    return recoverDonorSlots(input, systems.frankenStructure, keepable);
   const slots = createFrameSlots(entry.kind, systems);
   const token = slots[0] && frameSlotToken(slots[0].equipmentId);
   const cells = input.unitEntries.filter((cell) => cell.kind === entry.kind);

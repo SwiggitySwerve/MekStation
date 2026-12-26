@@ -13,7 +13,7 @@ import { ReadinessReasonText } from '@/components/campaign/ReadinessReasonText';
 import { plural } from '@/utils/formatting/plural';
 
 /** How the reinforcement roll can end; what cannot happen is left out. */
-const chanceWords = ({
+export const chanceWords = ({
   onTime,
   late,
   caught,

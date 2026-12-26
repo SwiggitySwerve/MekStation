@@ -104,6 +104,7 @@ describe('Through-Armor Critical', () => {
         DEFAULT_COMPONENT_DAMAGE,
         roller,
         {
+          target: { armor: {} },
           pilotAbilities: ['edge_when_explosion'],
           edgePointsRemaining: 1,
           turn: 3,

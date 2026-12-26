@@ -126,6 +126,8 @@ export interface IMechFrameFacts {
   readonly masc: boolean;
   /** Each kind of advanced myomer once, by its display name. */
   readonly myomers: readonly string[];
+  /** What MegaMek refuses in this FrankenMek (`frankenMekFaults`). */
+  readonly frankenFaults: readonly string[];
 }
 
 /** One arm's optional actuators and the gear mounted in it. */

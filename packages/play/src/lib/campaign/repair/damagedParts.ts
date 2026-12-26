@@ -15,6 +15,7 @@ import { MOTIVE_SYSTEM } from '@/types/gameplay/CampaignCondition';
 
 import { hitOn, isBroken, isHitOn } from '../maintenance/maintenanceDamage';
 import { partsMountedIn } from '../maxState/splitWeapons';
+import { blownOffLimbs } from './blownOffLimb';
 import { ammoBinPlace } from './partDisplayName';
 
 /**
@@ -100,17 +101,20 @@ function listedOnce(
  * destroyed, or missing with a limb that was blown off (MULParser.java:3454-
  * 3512), and MekHQ e7adc2c6f asks for a new part either way
  * (EquipmentPart.java:459-491, HeatSink.java:85-103, JumpJet.java:127-145,
- * MekActuator.java:203-217, AmmoBin.java:612-625). A part already on the list
+ * MekActuator.java:203-217, AmmoBin.java:612-625). A limb that was found keeps
+ * what it held (`blownOffLimb.ts`). A part already on the list
  * is not added again. `mountedParts` holds what can be broken, so structure
  * such as Endo Steel is never listed. A weapon split over two locations goes
  * with either of them.
  */
 export function withPartsLostIn(
   state: IUnitCombatState,
-  lost: readonly string[],
+  newlyLost: readonly string[],
   limits: IUnitMaxState | undefined,
   matchId: string,
 ): IUnitCombatState {
+  const found = blownOffLimbs(state);
+  const lost = newlyLost.filter((place) => !found.includes(place));
   if (lost.length === 0) return state;
   // A vehicle's hit does its work by the effect a battle gives it.
   const effect =

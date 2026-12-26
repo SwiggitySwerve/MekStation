@@ -16,12 +16,14 @@ import {
   battleSetup,
   formatScenarioType,
 } from '@/lib/campaign/encounter/buildEncounterFromScenario';
+import { bringsAirSupport } from '@/lib/campaign/encounter/enemyAirSupport';
 import { RENTALS } from '@/lib/campaign/facilities/rentals';
 import { employerKeepsClanSalvage } from '@/lib/campaign/salvage/clanSalvageClause';
 import { resolveSalvagePercent } from '@/lib/campaign/salvage/salvageEngine.allocation';
 import { INTERDICTION } from '@/lib/quick-game/quickGameScenarios';
 import { hasContractLifecycleRule } from '@/types/campaign/ContractLifecycleRules';
 import { Money } from '@/types/campaign/Money';
+import { calculateTotalPayout } from '@/types/campaign/PaymentTerms';
 import {
   AtBMoraleLevel,
   CombatRole,
@@ -37,6 +39,25 @@ export function formatContractSalvageShare(salvagePercent: number): string {
   }
 
   return `${Math.round(salvagePercent)}%`;
+}
+
+/** What a contract pays in all, its base pay included, by how it ends. */
+export function contractPayTotals({
+  paymentTerms,
+}: Pick<IContract, 'paymentTerms'>): readonly {
+  readonly label: string;
+  readonly value: string;
+}[] {
+  return (
+    [
+      ['Total if Won', 'success'],
+      ['Total if Partial', 'partial'],
+      ['Total if Lost', 'failure'],
+    ] as const
+  ).map(([label, outcome]) => ({
+    label,
+    value: calculateTotalPayout(paymentTerms, outcome).rounded().format(),
+  }));
 }
 
 /** The salvage share the salvage engine will use for this contract today. */
@@ -116,8 +137,8 @@ function battleGoalLabel(battle: IContractBattle): string {
 export function battleFacts(
   battle: IContractBattle,
   campaign: Pick<ICampaign, 'coopSession'> & {
+    readonly options?: ICampaign['options'];
     readonly forces: ReadonlyMap<string, Pick<IForce, 'name'>>;
-    readonly coopSession?: unknown;
   },
   /** The words for the ground, where it is not simply the battle's own. */
   groundText = (own: string) => own,
@@ -145,10 +166,13 @@ export function battleFacts(
       label: 'Enemy Strength',
       value: `${battle.strengthPercent}% of the units ${
         campaign.coopSession
-          ? 'you send'
+          ? 'that start on the map'
           : `you start with, never less than ${campaign.forces.get(battle.forceId)?.name ?? 'its own force'}`
       }${convoyTrucksIn(battle).length > 0 ? ', and the trucks' : ''}`,
     },
+    ...(bringsAirSupport(battle, campaign.options)
+      ? [{ label: 'Enemy Aircraft', value: 'Fighters seen nearby' }]
+      : []),
     { label: 'Goal', value: battleGoalLabel(battle) },
     { label: 'Ground', value: groundText(titleWords(terrain)) },
     { label: 'Conditions', value: describeBattleConditions(conditions) },

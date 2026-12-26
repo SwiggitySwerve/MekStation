@@ -53,10 +53,10 @@ it('starts a new match once the contract counts the last one', async () => {
   };
   const entry = getCampaignHostRegistry().get(request.coopCampaign.sessionId);
   assert.ok(entry);
-  entry.setMissionGround('mission-1', 'Heavy Woods');
+  entry.setHostChoices('mission-1', { ground: 'Heavy Woods' });
   const first = await launch(request);
   // The next battle has its own ground; nobody may read the old one there.
-  expect(entry.getMissionGround('mission-1')).toBeUndefined();
+  expect(entry.getHostChoices('mission-1').ground).toBeUndefined();
   expect(await launch(request)).toBe(first);
 
   const stored = readCampaign(campaignId);
