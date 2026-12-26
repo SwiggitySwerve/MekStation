@@ -67,7 +67,9 @@ export function MatchResult({
         {side || winner === 'draw' ? banner.label : 'Battle Over'}
       </h2>
       {winner !== 'draw' && (
-        <p className="text-text-theme-primary mt-1 text-base font-semibold">
+        <p
+          className={`text-text-theme-primary mt-1 font-semibold ${overBoard ? 'text-sm' : 'text-base'}`}
+        >
           <KindSign kind="victory" word="" />{' '}
           {lobbySideName(winner, battleSides(session.units), sideNames)} Wins
         </p>

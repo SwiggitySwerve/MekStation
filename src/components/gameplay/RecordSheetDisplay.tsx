@@ -27,6 +27,7 @@ import { unitSystemStatus } from '@/utils/gameplay/unitOrders';
 import { PendingPilotingChecks } from './PendingPilotingChecks';
 import {
   projectRecordSheetLocations,
+  recordSheetWeaponLocationLabels,
   vehicleCrewState,
 } from './recordSheetLiveFacts';
 import { RecordSheetHeader } from './RecordSheetPanels.header';
@@ -333,7 +334,12 @@ export function RecordSheetDisplay({
         weaponQuirks={state.weaponQuirks}
         weaponLabel={(id) => {
           const weapon = weapons.find((item) => item.id === id);
-          return weapon && `${weapon.name} — ${weapon.location}`;
+          if (!weapon) return undefined;
+          const { full } = recordSheetWeaponLocationLabels(
+            weapon.location,
+            state.isQuad,
+          );
+          return `${weapon.name} — ${full}`;
         }}
       />
 

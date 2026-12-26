@@ -10,7 +10,7 @@ import type { IBattleShots } from './useBattleShots';
 export const PANEL_TITLES = {
   team: 'Team units',
   roster: 'Turn order',
-  unit: 'Unit details',
+  unit: 'Unit Details',
   orders: 'Orders',
   checks: 'Piloting rolls',
   map: 'Map',

@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import { catalogBattle } from '@/engine/__tests__/catalogBattle';
+import { weaponStatusFromEngineWeapon } from '@/stores/weaponStatus';
 import { QUIRKS_OFF } from '@/utils/gameplay/quirkModifiers';
 
 import { RecordSheetDisplay } from '../RecordSheetDisplay';
@@ -24,20 +25,9 @@ function sheet(optionalRules: readonly string[]) {
       state={session.getSession().currentState.units[attacker.id]}
       maxArmor={{}}
       maxStructure={{}}
-      weapons={attacker.weapons.map((weapon) => ({
-        id: weapon.id,
-        name: weapon.name,
-        location: weapon.location ?? '',
-        destroyed: false,
-        firedThisTurn: false,
-        heat: weapon.heat,
-        damage: weapon.damage,
-        ranges: {
-          short: weapon.shortRange,
-          medium: weapon.mediumRange,
-          long: weapon.longRange,
-        },
-      }))}
+      weapons={attacker.weapons.map((weapon) =>
+        weaponStatusFromEngineWeapon(weapon, ''),
+      )}
       pilotName="Regular"
       gunnery={4}
       piloting={5}
@@ -57,7 +47,9 @@ it('names the quirks of the unit and of its weapons, good and bad', () => {
   expect(cowl).toHaveTextContent('Stops the first 3 damage to the head');
   const weapons = within(screen.getByRole('list', { name: 'Weapon quirks' }));
   expect(weapons.getAllByText('EM Interference').length).toBeGreaterThan(0);
-  expect(weapons.getAllByText(/Large Laser — /).length).toBeGreaterThan(0);
+  expect(
+    weapons.getAllByText('Large Laser — Right Arm').length,
+  ).toBeGreaterThan(0);
 });
 
 it('shows no quirks in a battle played without them', () => {

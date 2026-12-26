@@ -1,7 +1,7 @@
 import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { GamePhase } from '@/types/gameplay';
+import { GamePhase, GameStatus } from '@/types/gameplay';
 import { isEarlyPhysical } from '@/utils/gameplay/physicalTiming';
 
 import type { ComposerNextStep } from '../MovementIntentComposer/movementDecision';
@@ -106,6 +106,7 @@ export function BattlePanelContent({
       id="compact-battle-panel"
       data-testid="compact-panel"
       data-battle-panel={panel ?? undefined}
+      data-finished={currentState.status === GameStatus.Completed || undefined}
       data-round-commit={quick || undefined}
       data-map-section={panel === 'map' ? surface.mapSection : undefined}
     >
