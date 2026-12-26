@@ -28,7 +28,7 @@ import {
   runningMatchName,
 } from '@/lib/multiplayer/client/runningMatches';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
-import { loadJson } from '@/utils/loadJson';
+import { loadJson, requestOk } from '@/utils/loadJson';
 
 import { teamSize } from './teamSize';
 
@@ -87,6 +87,11 @@ const PLAYERS: DataColumn<ISpectatableMatch> = {
       <>
         {players}
         <span className="text-text-theme-secondary block">{created}</span>
+        {match.resumeHome && (
+          <span className="text-text-theme-secondary block">
+            Reopens your home connection.
+          </span>
+        )}
       </>
     );
   },
@@ -125,6 +130,36 @@ export function MatchBrowser({
   const [running, setRunning] = useState<readonly ISpectatableMatch[]>([]);
   const [state, setState] = useState<LoadState>('idle');
   const [error, setError] = useState<string | null>(null);
+  const [resuming, setResuming] = useState(false);
+  const [unavailable, setUnavailable] = useState<{
+    matchId: string;
+    reason: string;
+  } | null>(null);
+
+  async function resume(matchId: string) {
+    if (!wireToken || resuming) return;
+    setResuming(true);
+    setUnavailable(null);
+    const failed = 'The home connection could not be reopened';
+    try {
+      await requestOk(failed, '/api/multiplayer/home-door', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${wireToken}`,
+        },
+        body: JSON.stringify({ matchId, resume: true }),
+      });
+      onJoinLobby(matchId);
+    } catch (error) {
+      setUnavailable({
+        matchId,
+        reason: error instanceof Error ? error.message : failed,
+      });
+    } finally {
+      setResuming(false);
+    }
+  }
 
   /**
    * Fetch the joinable-lobby list. A failure surfaces as an error
@@ -260,6 +295,19 @@ export function MatchBrowser({
           <h2 className="text-text-theme-primary mt-6 mb-2 text-lg font-semibold">
             Running Matches
           </h2>
+          {unavailable && (
+            <Notice
+              tone="warning"
+              className="mb-2"
+              action={
+                <Button onClick={() => onJoinLobby(unavailable.matchId)}>
+                  Open on This Computer
+                </Button>
+              }
+            >
+              {unavailable.reason}
+            </Notice>
+          )}
           <DataTable
             label="Running Matches"
             rows={running}
@@ -275,6 +323,16 @@ export function MatchBrowser({
                 className: '!py-1 text-right',
                 cell: (match) => {
                   const { players, created } = runningMatchName(match);
+                  if (match.resumeHome)
+                    return (
+                      <Button
+                        aria-label={`Resume Battle ${players}, ${created}, on your home network`}
+                        onClick={() => void resume(match.matchId)}
+                        disabled={resuming}
+                      >
+                        {resuming ? 'Resuming…' : 'Resume Battle'}
+                      </Button>
+                    );
                   const [page, word, label] = match.own
                     ? ['lobby', 'Return', 'Return to']
                     : ['spectate', 'Watch', 'Watch'];

@@ -15,12 +15,12 @@ import type { Duplex } from 'node:stream';
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
 
-import { TokenIssueBodySchema } from '@/lib/api/securitySchemas';
 import { BATTLE_STARTED } from '@/lib/multiplayer/homeDoorGame';
 import { scannedCode } from '@/lib/multiplayer/homeDoorStatus';
 import { verifyPlayerToken } from '@/lib/multiplayer/server/auth';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { InMemoryHomeGuestBook } from '@/lib/multiplayer/server/homeGuestBook';
+import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
 import { readCredentialProtocol } from '@/lib/multiplayer/socketCredentialProtocol';
 import { LIFECYCLE_RULES_REQUEST_HEADER } from '@/types/campaign/ContractLifecycleRules';
 import { decodeTokenFromWire } from '@/types/multiplayer/Player';
@@ -28,18 +28,14 @@ import { logger } from '@/utils/logger';
 
 import { listHomeAddresses, type IHomeAddress } from './homeAddresses';
 import { DOOR_GUEST_HEADER } from './homeDoorCampaign';
-import { seatCookies, sessionOf } from './homeDoorCookies';
+import { sessionOf } from './homeDoorCookies';
 import { answerDesign } from './homeDoorDesignPage';
 import { createDesignShelf } from './homeDoorDesigns';
+import { enter, join } from './homeDoorEntry';
 import { watchGameOver } from './homeDoorGameOver';
 import { createDoorGuests, type IDoorGuests } from './homeDoorGuests';
-import { readBody, redirect, writeJson } from './homeDoorHttp';
-import {
-  writeEntryPage,
-  writeNoGame,
-  writeRefusal,
-  writeWayIn,
-} from './homeDoorPages';
+import { redirect, writeJson } from './homeDoorHttp';
+import { writeEntryPage, writeNoGame, writeRefusal } from './homeDoorPages';
 import { mayEnterGame } from './homeDoorPlayers';
 import {
   allowedDoorRoute,
@@ -51,11 +47,15 @@ import {
 } from './homeDoorPolicy';
 import { doorGameInfo, doorRecord } from './homeDoorRecord';
 import { setHomeDoor, type IHomeDoor } from './homeDoorRegistry';
+import {
+  homeBattleFile,
+  previousNetwork,
+  rememberHomeBattle,
+} from './homeDoorResume';
 import { refuseUpgrade, socketMatch } from './homeDoorSocket';
 
 export type { IHomeDoor } from './homeDoorRegistry';
 
-const TOO_MANY_TRIES = 'Too many wrong codes were tried.';
 const GAME_OVER = 'The game is over, so others can no longer join.';
 /** Headers Next or a proxy gives meaning to; a guest's are dropped. */
 const INTERNAL_HEADER = /^(x-|rsc$|next-|forwarded$)/;
@@ -63,6 +63,8 @@ const INTERNAL_HEADER = /^(x-|rsc$|next-|forwarded$)/;
 const RULES_HEADER = LIFECYCLE_RULES_REQUEST_HEADER.toLowerCase();
 
 export interface IHomeDoorOptions {
+  /** Local preference for the next launch, absent in a memory-only game. */
+  readonly resumeFile?: string;
   /** The door's port. */
   readonly port: number;
   /** What the app's own listener does with an HTTP request. */
@@ -125,6 +127,7 @@ function askAsThisComputer(req: IncomingMessage, game: IDoorGame): void {
 }
 
 export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
+  const { resumeFile } = options;
   const listAddresses =
     options.listAddresses ?? (() => listHomeAddresses(networkInterfaces()));
   const peerAddress =
@@ -153,64 +156,6 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
       sameSubnet(socket.remoteAddress, at.bound) &&
       doorHeadersOk({ headers, rawHeaders }, `${at.bound.address}:${at.port}`)
     );
-  }
-
-  async function join(
-    { game, guests }: IDoorSeats,
-    req: IncomingMessage,
-    res: ServerResponse,
-  ): Promise<void> {
-    const type = req.headers['content-type'] ?? '';
-    const body = type.startsWith('application/x-www-form-urlencoded')
-      ? await readBody(req)
-      : null;
-    if (body === null) {
-      res.setHeader('Connection', 'close');
-      return writeRefusal(res);
-    }
-    const form = new URLSearchParams(body);
-    const name = TokenIssueBodySchema.shape.displayName.safeParse(
-      form.get('name') ?? '',
-    );
-    if (!name.success || name.data === undefined)
-      return writeEntryPage(res, 400, 'Type a name of up to 64 characters.');
-    const verdict = guests.tryCode(
-      form.get('code') ?? '',
-      peerAddress(req) ?? '',
-    );
-    if (verdict === 'close-door') {
-      writeEntryPage(res, 401, 'The door is now closed. Ask the host.');
-      await close(TOO_MANY_TRIES);
-      return;
-    }
-    if (verdict === 'blocked')
-      return writeEntryPage(res, 429, 'Too many wrong codes from here.');
-    if (verdict === 'wrong')
-      return writeEntryPage(res, 401, 'That code is not right.');
-    const earlier = sessionOf(req, game);
-    if (!(await mayEnterGame(game, guests.returning(earlier))))
-      return writeEntryPage(res, 409, BATTLE_STARTED);
-    const admitted = await guests.admit(name.data, earlier);
-    if (!admitted) return writeEntryPage(res, 429, 'No more players can join.');
-    redirect(res, doorGamePage(game), seatCookies(game, admitted.session));
-  }
-
-  /** A friend's own MekStation joined and sends their browser on, once. */
-  function enter(
-    { game, guests }: IDoorSeats,
-    res: ServerResponse,
-    query: string,
-  ): void {
-    const pass = /^\?pass=([\w-]{43})$/.exec(query)?.[1];
-    const session = pass && guests.redeem(pass);
-    if (!session)
-      return writeEntryPage(
-        res,
-        403,
-        'That link does not work any more. Open the game from your MekStation again, or type the code.',
-      );
-    res.setHeader('Set-Cookie', seatCookies(game, session));
-    writeWayIn(res);
   }
 
   async function handle(
@@ -244,7 +189,7 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
     const session = sessionOf(req, game);
     const guest = guests.guestOf(session);
     if (target?.path === '/door' && req.method === 'POST')
-      return join(seats, req, res);
+      return join(seats, req, res, peerAddress(req) ?? '', close);
     if (!guest || !session) {
       return target?.path === '/' && isGet
         ? writeEntryPage(res, 200)
@@ -288,12 +233,12 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
   ): Promise<void> {
     socket.on('error', () => socket.destroy());
     const { seats } = at;
-    const guest = seats?.guests.guestOf(sessionOf(req, seats.game));
+    const guest =
+      seats && fromHome(at, req)
+        ? seats.guests.guestOf(sessionOf(req, seats.game))
+        : undefined;
     const matchId =
-      seats &&
-      guest &&
-      fromHome(at, req) &&
-      (await mayEnterGame(seats.game, guest.playerId))
+      seats && guest && (await mayEnterGame(seats.game, guest.playerId))
         ? await socketMatch(req.url, seats.game, guest)
         : null;
     if (!seats || !guest || !matchId)
@@ -306,6 +251,13 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
     // A valid token of anyone else, the host included, is not this session's.
     if (!wire || !verdict?.ok || verdict.playerId !== guest.playerId)
       return refuseUpgrade(socket, '401 Unauthorized');
+    // A restarted server has the guest book but no in-memory player profiles.
+    const { playerId, publicKey, displayName } = guest;
+    await getDefaultPlayerStore().getOrCreatePlayer({
+      playerId,
+      publicKey,
+      displayName,
+    });
     if (door !== at) return void socket.destroy();
     at.playing.set(socket, guest.playerId);
     socket.on('close', () => at.playing.delete(socket));
@@ -355,6 +307,7 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
 
   /** Turned off: the links end too. */
   async function close(reason?: string): Promise<void> {
+    rememberHomeBattle(resumeFile);
     shelf = createDesignShelf();
     await shut(reason);
   }
@@ -363,23 +316,24 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
   function endGame(matchId: string): void {
     if (door?.seats?.game.matchId !== matchId) return;
     if (shelf.list().length === 0) return void close(GAME_OVER);
+    rememberHomeBattle(resumeFile);
     door.seats = undefined;
     door.sockets.forEach((socket) => socket.destroy());
     logger.info('[home-door] the game is over; designs stay shared');
   }
 
-  /** Listen at `address`, for a game or only for designs. */
+  /** Listen on a checked local interface, for a game or only for designs. */
   async function openAt(
-    address: string,
+    bound: IHomeAddress | undefined,
     game?: IDoorGame,
   ): ReturnType<IHomeDoor['open']> {
-    const bound = listAddresses().find((entry) => entry.address === address);
     if (!bound)
       return { ok: false, error: 'That is not a home network address.' };
     if (opening) return { ok: false, error: 'The door is being opened.' };
     opening = true;
     let at: IOpenDoor | undefined;
     try {
+      if (door) rememberHomeBattle(resumeFile);
       await shut();
       const book =
         getDefaultMatchStore().homeGuests ?? new InMemoryHomeGuestBook();
@@ -403,8 +357,14 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
       at.server.maxConnections = 128;
       const port = await listen(at);
       door = Object.assign(at, { port });
+      rememberHomeBattle(
+        resumeFile,
+        game && !game.campaignId
+          ? { ...bound, matchId: game.matchId }
+          : undefined,
+      );
       closedBecause = undefined;
-      logger.info(`[home-door] open on ${bound.name} ${address}:${port}`);
+      logger.info(`[home-door] open on ${bound.name} ${bound.address}:${port}`);
       return { ok: true };
     } catch (error) {
       logger.error('[home-door] could not listen', error);
@@ -447,11 +407,32 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
       };
     },
 
-    open: ({ address, ...game }) => openAt(address, game),
+    async open(input) {
+      if ('address' in input) {
+        const { address, ...game } = input;
+        return openAt(
+          listAddresses().find((entry) => entry.address === address),
+          game,
+        );
+      }
+      const { matchId, roomCode } = input;
+      // A second tab never replaces an open listener or changes its code.
+      if (door?.seats?.game.matchId === matchId) return { ok: true };
+      const bound = previousNetwork(resumeFile, matchId, listAddresses());
+      if (door || !bound)
+        return {
+          ok: false,
+          error:
+            'The previous home connection is unavailable. Choose a network in the battle to let friends back in.',
+        };
+      return openAt(bound, { matchId, roomCode });
+    },
 
     async share(design, address) {
       if (!door) {
-        const opened = await openAt(address);
+        const opened = await openAt(
+          listAddresses().find((entry) => entry.address === address),
+        );
         if (!opened.ok) return opened;
       }
       return shelf.put(design)
@@ -470,7 +451,7 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
 
 /** Make the door of this process and leave it where the API route finds it. */
 export function attachHomeDoor(options: IHomeDoorOptions): IHomeDoor {
-  const door = createHomeDoor(options);
+  const door = createHomeDoor({ resumeFile: homeBattleFile(), ...options });
   setHomeDoor(door);
   return door;
 }

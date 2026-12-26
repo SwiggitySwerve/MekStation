@@ -17,6 +17,7 @@ import type { IHomeDoor } from '@/lib/server/homeDoorRegistry';
 import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
 import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
 import { applySecurityHeaders } from '@/lib/api/security';
+import { mayOpenHomeDoor } from '@/lib/multiplayer/homeDoorGame';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
@@ -40,8 +41,17 @@ async function open(
     res.status(401).json({ error: 'Sign in as the host again.' });
     return;
   }
-  const { address, matchId } = (req.body ?? {}) as Record<string, unknown>;
-  if (typeof address !== 'string' || typeof matchId !== 'string' || !matchId) {
+  const { address, matchId, resume } = (req.body ?? {}) as Record<
+    string,
+    unknown
+  >;
+  const network =
+    resume === true && address === undefined
+      ? { resume: true as const }
+      : resume === undefined && typeof address === 'string'
+        ? { address }
+        : null;
+  if (!network || typeof matchId !== 'string' || !matchId) {
     res.status(400).json({ error: 'Name the network and the battle.' });
     return;
   }
@@ -60,13 +70,7 @@ async function open(
     res.status(404).json({ error: 'This game is over.' });
     return;
   }
-  // The host role of a running battle can move to a friend, who is refused
-  // this route; whoever hosted first can still open the door.
-  const hostedFirst =
-    meta.status === 'active' &&
-    !meta.coopCampaign &&
-    meta.firstHost?.playerId === auth.playerId;
-  if (meta.hostPlayerId !== auth.playerId && !hostedFirst) {
+  if (!mayOpenHomeDoor(meta, auth.playerId)) {
     res.status(403).json({ error: 'Only the host can let others join.' });
     return;
   }
@@ -74,8 +78,12 @@ async function open(
     res.status(409).json({ error: CO_OP_MISSION_REFUSAL });
     return;
   }
+  if (resume && (meta.status !== 'active' || meta.coopCampaign)) {
+    res.status(409).json({ error: 'Only a running battle can be resumed.' });
+    return;
+  }
   const opened = await door.open({
-    address,
+    ...network,
     matchId: meta.matchId,
     // A running battle has no code any more; its page goes by the match id.
     roomCode: meta.roomCode ?? meta.matchId,

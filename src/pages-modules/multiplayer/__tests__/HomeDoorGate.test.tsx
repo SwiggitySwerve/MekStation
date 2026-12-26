@@ -145,3 +145,30 @@ it('says so when the host has closed the door', async () => {
   );
   expect(screen.queryByText('the page')).not.toBeInTheDocument();
 });
+
+it('gives a guest refused during page load a way to enter the code', async () => {
+  document.cookie = 'mekstation_door=1; Path=/';
+  fetchMock.mockResolvedValue({ ok: false, status: 403 });
+  render(page());
+  expect(
+    await screen.findByText('Ask the host to let you back in.'),
+  ).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Enter Code' })).toHaveAttribute(
+    'href',
+    '/',
+  );
+  expect(screen.queryByText('the page')).not.toBeInTheDocument();
+});
+
+it('keeps treating an open page as a guest after the marker cookie expires', async () => {
+  document.cookie = 'mekstation_door=1; Path=/';
+  const { rerender } = render(page());
+  await screen.findByText('the page');
+  document.cookie = 'mekstation_door=; Max-Age=0; Path=/';
+  mockRouter.pathname = '/multiplayer';
+  rerender(page());
+  expect(screen.queryByText('the page')).toBeNull();
+  expect(
+    screen.getByText(/only play the game you were invited to/),
+  ).toBeVisible();
+});

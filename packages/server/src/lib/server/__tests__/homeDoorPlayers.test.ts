@@ -4,9 +4,12 @@
  *
  * @jest-environment node
  */
+
+import { once } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { WebSocket, WebSocketServer } from 'ws';
 
 import type { MatchStatus } from '@/types/multiplayer/MatchStatus';
 
@@ -23,6 +26,7 @@ import {
   _setDefaultMatchStoreForTests,
 } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
+import { credentialProtocols } from '@/lib/multiplayer/socketCredentialProtocol';
 
 import { createHomeDoor, type IHomeDoor } from '../homeDoor';
 
@@ -126,16 +130,22 @@ beforeEach(async () => {
   (await startRewindableDuel(store, false)).host.stopServing();
   _setCombatJournalAuthorityModeForTests(null);
   setBattle('lobby', 'nobody');
-  door = createHomeDoor({
+  door = makeDoor();
+  await openDoor();
+});
+
+function makeDoor(): IHomeDoor {
+  const sockets = new WebSocketServer({ noServer: true });
+  return createHomeDoor({
     port: 0,
     listAddresses: () => [
       { name: 'lo-test', address: '127.0.0.1', netmask: '255.0.0.0' },
     ],
     handleRequest: async (_req, res) => void res.end('app'),
-    acceptSocket: () => undefined,
+    acceptSocket: (request, socket, head) =>
+      sockets.handleUpgrade(request, socket, head, () => undefined),
   });
-  await openDoor();
-});
+}
 
 afterEach(async () => {
   await door.close();
@@ -144,14 +154,16 @@ afterEach(async () => {
   fs.rmSync(root, { recursive: true, force: true });
 });
 
-it('takes a player back after the door was opened again and after a restart', async () => {
-  let robin = await cookieOf('Robin');
+it('takes the same cookie, page and socket back on a fresh listener and database handle', async () => {
+  const robin = await cookieOf('Robin');
   const playerId = await playerOf(robin);
   setBattle('active', playerId);
   await expectServed(robin);
-
+  const before = store
+    .getDatabase()
+    .prepare('SELECT * FROM mp_home_guests')
+    .all();
   await openDoor();
-  robin = await cookieOf('Robin', robin);
   expect(await playerOf(robin)).toBe(playerId);
   await expectServed(robin);
 
@@ -159,10 +171,51 @@ it('takes a player back after the door was opened again and after a restart', as
   store.close();
   store = new DurableMatchStore({ path: file });
   _setDefaultMatchStoreForTests(store);
+  door = makeDoor();
   await openDoor();
-  robin = await cookieOf('Robin', robin);
-  expect(await playerOf(robin)).toBe(playerId);
+  expect(door.status()).toMatchObject({
+    guests: [{ playerId, displayName: 'Robin', connected: false }],
+  });
   await expectServed(robin);
+  const reply = await ask(IDENTITY, robin, 'POST');
+  expect(reply.status).toBe(200);
+  expect(reply.headers.getSetCookie()).toEqual([]);
+  const identity = await reply.json();
+  expect(identity.playerId).toBe(playerId);
+  const socket = new WebSocket(
+    url.replace('http:', 'ws:') + '/api/multiplayer/socket?matchId=' + MATCH,
+    [...credentialProtocols(identity.token)],
+    { headers: { cookie: robin } },
+  );
+  await once(socket, 'open');
+  expect(door.status()).toMatchObject({
+    guests: [{ playerId, connected: true }],
+  });
+  socket.close();
+  expect(
+    store.getDatabase().prepare('SELECT * FROM mp_home_guests').all(),
+  ).toEqual(before);
+});
+
+it('refuses an unknown, expired or other game session even under the right cookie name', async () => {
+  const robin = await cookieOf('Robin');
+  const name = robin.split('=')[0];
+  await store.createMatch({ ...warmReconnectMeta, matchId: 'another' });
+  await openDoor('another', 'camp-1');
+  const elsewhere = await cookieOf('Robin');
+  await openDoor();
+  store
+    .getDatabase()
+    .prepare('UPDATE mp_home_guests SET last_joined_at = ? WHERE match_id = ?')
+    .run(new Date(Date.now() - 60 * 86400000).toISOString(), MATCH);
+  for (const cookie of [
+    robin,
+    name + '=' + 'a'.repeat(43),
+    name + '=' + elsewhere.split('=')[1],
+  ]) {
+    expect((await ask(IDENTITY, cookie, 'POST')).status).toBe(403);
+    expect((await ask(PAGE, cookie)).status).toBe(403);
+  }
 });
 
 it('turns away who took no seat, and a stranger with the right code', async () => {

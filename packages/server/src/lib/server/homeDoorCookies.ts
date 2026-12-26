@@ -7,7 +7,8 @@ import type { IDoorGame } from './homeDoorPolicy';
 /** Kept for each game, so another game does not cost a friend their seat. */
 const SESSION_COOKIE = 'mekstation_door_session_';
 /** How long a browser remembers; a phone drops cookies without an age. */
-const COOKIE_AGE = `Max-Age=${60 * 24 * 60 * 60}`;
+export const SESSION_AGE_MS = 60 * 24 * 60 * 60 * 1000;
+const COOKIE_AGE = `Max-Age=${SESSION_AGE_MS / 1000}`;
 /** Not a secret: it only tells the pages they were opened through the door. */
 const MARKER_COOKIE = 'mekstation_door';
 

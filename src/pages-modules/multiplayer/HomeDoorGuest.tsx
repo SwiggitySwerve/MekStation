@@ -16,39 +16,19 @@ import {
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { getCoopMatchId } from '@/types/campaign/CoopSession';
-import {
-  decodeTokenFromWire,
-  type IPlayerToken,
-} from '@/types/multiplayer/Player';
 
 import { joinCoopCampaign } from '../gameplay/campaigns/joinCoopCampaign';
+import { guestSeat, type IGuestSeat } from './homeDoorIdentity';
+import { HOME_DOOR_ENTRY, HomeDoorReturn } from './HomeDoorReturn';
 import { storeMultiplayerToken } from './multiplayerAuthTokenStore';
 
 /** A guest's token lives six hours; a new one is taken well before that. */
 const RENEW_MS = 60 * 60 * 1000;
 
-/** Who this guest is, and the game the door is open for. */
-interface IGuestSeat {
-  readonly wireToken: string;
-  readonly token: IPlayerToken;
-  readonly displayName: string;
-  readonly matchId: string;
-  readonly roomCode: string;
-  readonly campaignId?: string;
-}
-
-/** Ask the door for this guest's player and keep it where the pages read. */
 async function takeSeat(): Promise<IGuestSeat> {
-  const res = await fetch('/api/door/identity', { method: 'POST' });
-  if (!res.ok) throw new Error('refused');
-  const { token: wireToken, ...data } = (await res.json()) as Omit<
-    IGuestSeat,
-    'token' | 'wireToken'
-  > & { readonly token: string };
-  const token = decodeTokenFromWire(wireToken);
-  if (!token) throw new Error('malformed');
-  const seat = { ...data, wireToken, token };
-  const { matchId, roomCode, displayName } = seat;
+  const seat = await guestSeat();
+  if (!seat) throw new Error('refused');
+  const { matchId, roomCode, displayName, wireToken, token } = seat;
   if (!seat.campaignId) {
     storeMultiplayerToken(roomCode, { wireToken, token, displayName }, matchId);
     return seat;
@@ -80,7 +60,7 @@ function isGamePage(
 /** Leave this app screen: the door sends a guest on to their game. */
 function BackToGame(): React.ReactElement {
   return (
-    <Button onClick={() => window.location.assign('/')}>
+    <Button onClick={() => window.location.assign(HOME_DOOR_ENTRY)}>
       Back to the Game
     </Button>
   );
@@ -128,14 +108,7 @@ export function HomeDoorGuest({
     };
   }, [store]);
 
-  if (failed) {
-    return (
-      <Notice tone="warning" className="m-4" action={<BackToGame />}>
-        This computer could not get back into the game. Ask the host for the
-        address and a new code.
-      </Notice>
-    );
-  }
+  if (failed) return <HomeDoorReturn />;
   if (!seat || !router.isReady) {
     return <LoadingState message="Joining the game..." />;
   }

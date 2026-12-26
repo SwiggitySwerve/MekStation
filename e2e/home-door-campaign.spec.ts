@@ -128,7 +128,8 @@ test('a friend joins the co-op campaign over the home network', async ({
     await host.getByRole('button', { name: 'Turn Off' }).click();
     const again = await openDoor(host);
     expect(again.code).not.toBe(door.code);
-    await enter(friend, again);
+    // The new code is only for newcomers. Robin returns with the same cookie.
+    await friend.goto(again.url);
     await friend.waitForURL(`**/gameplay/campaigns/${campaignId}`);
     await friend.goto(again.url + launchPath);
     await expect(openBattle).toBeVisible();

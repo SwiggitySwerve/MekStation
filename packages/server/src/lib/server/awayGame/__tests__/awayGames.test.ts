@@ -110,7 +110,7 @@ const openFor = (campaignId?: string) =>
     campaignId,
   });
 
-const newGames = () =>
+const newGames = (dialDoor = connect) =>
   createAwayGames({
     store: friend,
     book: new AwayGameBook(friend.getDatabase()),
@@ -119,7 +119,7 @@ const newGames = () =>
       if (libraryWorks) saved.push(matchId);
       return libraryWorks;
     },
-    connect,
+    connect: dialDoor,
     askMs: ASK_MS,
   });
 
@@ -226,6 +226,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   games.stop();
+  jest.useRealTimers();
   await door.close();
   _resetDefaultMatchStore();
   leader.close();
@@ -288,16 +289,15 @@ it('goes on after a restart without the code', async () => {
   expect(rows(friend)).toEqual(rows(leader));
 });
 
-it('asks for the new code when the door was opened again, and is the same player', async () => {
+it('follows the same player without a code when the door reopens', async () => {
   await join();
   const [first] = guestIds();
   await door.close();
   await until(() => games.list()[0]?.state === 'away');
   await openFor();
-  await until(() => games.list()[0]?.state === 'needs-code');
-  await join();
-  expect(guestIds()).toEqual([first]);
   await until(() => games.list()[0]?.state === 'following');
+  await expect(games.wayIn(MATCH)).resolves.toMatchObject({ ok: true });
+  expect(guestIds()).toEqual([first]);
 });
 
 it('comes back to a running battle after the host restarts, and no stranger does', async () => {
@@ -309,7 +309,6 @@ it('comes back to a running battle after the host restarts, and no stranger does
   leader = new DurableMatchStore({ path: name });
   _setDefaultMatchStoreForTests(leader);
   await openFor();
-  await expect(join()).resolves.toMatchObject({ ok: true });
   expect(guestIds()).toEqual([first]);
   await expect(games.wayIn(MATCH)).resolves.toMatchObject({ ok: true });
   await endBattle();
@@ -354,6 +353,56 @@ const HOST_GONE = {
   reason: 'unreachable',
   message: 'gone',
 } as const;
+
+it.each(['not-joined', 'another game', 'unreachable'] as const)(
+  'keeps asking slowly after %s and follows the original game a week later',
+  async (reason) => {
+    await join();
+    await answered();
+    games.stop();
+    const host = joinedHost();
+    const info = await host.game();
+    if (info.kind !== 'answer') throw new Error(info.message);
+    const ask = jest
+      .spyOn(host, 'game')
+      .mockResolvedValue(
+        reason === 'another game'
+          ? { ...info, value: { ...info.value, matchId: 'other' } }
+          : { ...HOST_GONE, reason },
+      );
+    const read = jest.spyOn(host, 'record');
+    jest.useFakeTimers();
+    games = newGames(() => host);
+    games.resume();
+    await jest.advanceTimersByTimeAsync(0);
+    const state = reason === 'unreachable' ? 'away' : 'needs-code';
+    expect(games.list()[0]?.state).toBe(state);
+    const minute = 60_000;
+    const day = 24 * 60 * minute;
+    jest.setSystemTime(Date.now() + 7 * day);
+    if (reason === 'unreachable') {
+      await jest.advanceTimersByTimeAsync(ASK_MS * 2);
+    } else {
+      await jest.advanceTimersByTimeAsync(minute - 1);
+      expect(ask).toHaveBeenCalledTimes(1);
+      await jest.advanceTimersByTimeAsync(1);
+    }
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(read).not.toHaveBeenCalled();
+    expect(games.list()[0]?.state).toBe(state);
+
+    ask.mockResolvedValue({ ...info, value: { ...info.value, battles: [] } });
+    await jest.advanceTimersToNextTimerAsync();
+    expect(games.list()[0]?.state).toBe('following');
+    await jest.advanceTimersByTimeAsync(ASK_MS);
+    expect(ask).toHaveBeenCalledTimes(4);
+
+    jest.setSystemTime(Date.now() + 53 * day);
+    await jest.advanceTimersByTimeAsync(minute);
+    expect(ask).toHaveBeenCalledTimes(4);
+    expect(games.list()[0]?.state).toBe('needs-code');
+  },
+);
 
 it('takes the record anew when the host went back', async () => {
   keepEarly();

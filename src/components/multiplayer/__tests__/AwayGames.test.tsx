@@ -96,5 +96,6 @@ it('offers to open only a game that answers', async () => {
     1,
   );
   expect(screen.getByText(/2 battles are in your Replay/)).toBeVisible();
+  expect(screen.getByText(/Ask the host to let you back in/)).toBeVisible();
   expect(screen.getByText('May differ.')).toBeVisible();
 });

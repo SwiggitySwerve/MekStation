@@ -11,6 +11,7 @@
 import type { IncomingHttpHeaders } from 'node:http';
 
 import { isApiRequestTarget, routedPath } from '@/lib/api/sameHostGuard';
+import { parseRoomCode } from '@/lib/p2p/roomCodes';
 
 import { ipv4 } from './homeAddresses';
 import { isCampaignPage, isCampaignRequest } from './homeDoorCampaign';
@@ -160,5 +161,14 @@ export function allowedDoorRoute(
   if (query !== '') return null;
   if (path === '/' || path === '/multiplayer') return 'home';
   if (campaign) return path === '/gameplay/campaigns' ? 'home' : null;
-  return path === doorGamePage(game) ? 'app' : null;
+  if (path === doorGamePage(game)) return 'app';
+  // After a restart the invitation has expired. Redirect a saved lobby URL
+  // to the guest's own running battle without looking up the old invitation.
+  const oldCode = /^\/multiplayer\/lobby\/([^/]+)$/.exec(path)?.[1];
+  return get &&
+    game.roomCode === game.matchId &&
+    oldCode &&
+    parseRoomCode(oldCode) === oldCode
+    ? 'home'
+    : null;
 }

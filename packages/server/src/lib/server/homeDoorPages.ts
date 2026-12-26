@@ -83,7 +83,7 @@ export function writeRefusal(res: ServerResponse): void {
     res,
     403,
     `<h1>Not Available Here</h1>
-<p>From another computer you can only play the game you were invited to.</p>
-<p><a style="color:#67e8f9" href="/">Back to the game</a></p>`,
+<p>Ask the host to let you back in.</p>
+<p><a style="color:#67e8f9" href="/">Return to the Game or Enter a Code</a></p>`,
   );
 }

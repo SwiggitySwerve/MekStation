@@ -146,6 +146,53 @@ describe('MatchBrowser', () => {
     expect(screen.queryByRole('link', { name: /^Watch/ })).toBeNull();
   });
 
+  it('opens the saved home connection before going to the running battle', async () => {
+    const fetchImpl = fetchReturning(
+      [],
+      [runningMatch({ own: true, resumeHome: true })],
+    );
+    global.fetch = fetchImpl;
+    const join = jest.fn();
+    render(<MatchBrowser wireToken="tok" onJoinLobby={join} refreshMs={0} />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: /^Resume Battle/ }),
+    );
+    expect(fetchImpl).toHaveBeenCalledWith(
+      '/api/multiplayer/home-door',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ Authorization: 'Bearer tok' }),
+        body: JSON.stringify({ matchId: 'm1', resume: true }),
+      }),
+    );
+    await waitFor(() => expect(join).toHaveBeenCalledWith('m1'));
+  });
+
+  it('offers to return locally when the saved network is gone', async () => {
+    const fetchImpl = fetchReturning(
+      [],
+      [runningMatch({ own: true, resumeHome: true })],
+    );
+    global.fetch = fetchImpl;
+    const join = jest.fn();
+    render(<MatchBrowser wireToken="tok" onJoinLobby={join} refreshMs={0} />);
+    const button = await screen.findByRole('button', {
+      name: /^Resume Battle/,
+    });
+    fetchImpl.mockResolvedValueOnce({
+      ok: false,
+      status: 409,
+      json: async () => ({ error: 'Network changed.' }),
+    } as Response);
+    fireEvent.click(button);
+    expect(await screen.findByText('Network changed.')).toBeVisible();
+    expect(join).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Open on This Computer' }),
+    );
+    expect(join).toHaveBeenCalledWith('m1');
+  });
+
   it('offers a Watch link to the spectator page for each running match', async () => {
     const fetchImpl = fetchReturning(
       [],
