@@ -349,15 +349,17 @@ test('each side and a watcher learn of the enemy only by finding it', async ({
       .getByTestId('event-log-content')
       .getByRole('listitem')
       .filter({ hasText: /Found/ });
+    // The newest first.
+    const steps = [/Rough Condition/, /Position/];
     await (await showEventLogToggle(guest.page)).click();
-    await expect(found).toHaveText([/Position/, /Rough Condition/]);
+    await expect(found).toHaveText(steps);
     await both(guest.page, 'found-logged');
     await openBattleDetails(host.page, 'Match Details');
     await concede(host.page);
     await expect.poll(() => battle(guest)).toMatch(/"record":/);
     await guest.page.reload();
     await (await showEventLogToggle(guest.page)).click();
-    await expect(found).toHaveText([/Position/, /Rough Condition/]);
+    await expect(found).toHaveText(steps);
     await both(guest.page, 'found-after-the-battle');
   } finally {
     await Promise.all(
