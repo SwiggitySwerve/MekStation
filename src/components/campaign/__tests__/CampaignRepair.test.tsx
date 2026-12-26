@@ -404,6 +404,9 @@ describe('a campaign that cannot be opened', () => {
       screen.getByRole('button', { name: 'Manage Original' }),
     ).toHaveAttribute('aria-expanded', 'true');
     const deletion = screen.getByRole('button', { name: 'Delete Original' });
+    expect(screen.getByTestId('campaign-repair-notice')).toHaveTextContent(
+      'Also deletes the original’s saves.',
+    );
     fireEvent.keyDown(deletion, { key: 'Escape' });
     expect(
       screen.getByRole('button', { name: 'Manage Original' }),

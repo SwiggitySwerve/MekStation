@@ -87,7 +87,11 @@ function formatLastSaved(lastSavedAt: string | null): string {
 
 function LocalCampaignName() {
   const name = useStore(useCampaignStore(), (s) => s.campaign?.name);
-  return <span className="[overflow-wrap:anywhere]">{name}</span>;
+  return (
+    <span className="[overflow-wrap:anywhere]">
+      Name in this browser · {name}
+    </span>
+  );
 }
 
 export function CampaignSaveStatusCard({

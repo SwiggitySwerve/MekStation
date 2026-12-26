@@ -288,9 +288,10 @@ function CampaignRecovery({
               }
             }}
           >
-            <strong>{info.name}</strong>
+            <span>Also deletes the original’s saves.</span>
             <Button
               variant="danger"
+              className="enabled:text-text-theme-primary"
               onClick={() => {
                 setManaging(false);
                 manageButton.current?.focus();

@@ -604,7 +604,9 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     });
     render(<CampaignSaveStatusCard readOnly />);
     const card = screen.getByTestId('campaign-save-status-card');
-    expect(card).toHaveTextContent(localCampaign.name);
+    expect(card).toHaveTextContent(
+      `Name in this browser · ${localCampaign.name}`,
+    );
     expect(card).toHaveTextContent(/last session/i);
     expect(card).toHaveTextContent('Changes stay local and unsent');
     expect(card).toHaveTextContent(/autosave is off/i);
