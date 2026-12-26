@@ -59,6 +59,10 @@ function toMembership(row: IRow): ICampaignSessionMembership {
  * The seat checks and the insert run in ONE transaction: counting free
  * seats and then inserting as separate statements would let two
  * simultaneous joins each see one seat left and both take it.
+ *
+ * Takes the write lock before it reads: SQLite waits for another writer only
+ * then. A transaction that has already read fails at once instead, and that
+ * closed the joining guest's connection.
  */
 export function bindCampaignSessionParticipant(input: {
   readonly campaignId: string;
@@ -134,7 +138,7 @@ export function bindCampaignSessionParticipant(input: {
       },
     };
   });
-  return tx();
+  return tx.immediate();
 }
 
 /**

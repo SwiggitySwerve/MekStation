@@ -77,7 +77,7 @@ export function claimCampaignSessionForce(input: {
   readonly claimedAt: string;
 }): ClaimForceResult {
   const db = getSQLiteService().getDatabase();
-  return db.transaction((): ClaimForceResult => {
+  const claim = db.transaction((): ClaimForceResult => {
     const existing = db
       .prepare(
         `SELECT participant_id FROM campaign_session_force_claim
@@ -107,7 +107,8 @@ export function claimCampaignSessionForce(input: {
       input.claimedAt,
     );
     return { kind: 'claimed' };
-  })();
+  });
+  return claim.immediate();
 }
 
 /**

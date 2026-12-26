@@ -107,7 +107,7 @@ export class SQLiteCampaignGrantStore implements ICampaignGrantStore {
         'Grant revokedAt must be a nonempty parseable timestamp',
       );
     }
-    return this.db.transaction((): ICampaignGrant => {
+    const revoke = this.db.transaction((): ICampaignGrant => {
       const existing = this.load(grantId);
       if (existing === null) {
         throw new CampaignGrantError(
@@ -130,7 +130,8 @@ export class SQLiteCampaignGrantStore implements ICampaignGrantStore {
         );
       }
       return revoked;
-    })();
+    });
+    return revoke.immediate();
   }
 
   /** Loads one grant by opaque id, or null when absent. */

@@ -3075,6 +3075,7 @@
   "packages/server/src/services/campaignPersistence/__tests__/CampaignSessionStateStore.test.ts",
   "packages/server/src/services/campaignPersistence/__tests__/CampaignUnitConstructionStore.test.ts",
   "packages/server/src/services/campaignPersistence/__tests__/campaignAssignedConstruction.test.ts",
+  "packages/server/src/services/campaignPersistence/__tests__/campaignBusyDatabase.test.ts",
   "packages/server/src/services/campaignPersistence/__tests__/resolveAssignedConstruction.test.ts",
   "packages/server/src/services/campaignPersistence/__tests__/unreadableWaitingLog.test.ts",
   "packages/server/src/services/encounter/__tests__/EncounterRepository.cascade.test.ts",
