@@ -334,7 +334,9 @@ it('leads with sharing between requests and keeps the open device list through a
     fireEvent.click(forget);
     const confirmation = await screen.findByText(/Forgot a device for Pat/);
     expect(confirmation).toAppearBefore(share);
-    expect(confirmation).toHaveTextContent(/permission to join again/);
+    expect(confirmation).toHaveTextContent(
+      /It must ask again or use a code\.$/,
+    );
   } finally {
     jest.useRealTimers();
     global.fetch = original;

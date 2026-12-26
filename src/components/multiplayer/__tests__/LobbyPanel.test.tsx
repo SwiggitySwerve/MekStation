@@ -696,7 +696,9 @@ describe('the next step', () => {
     expect(screen.getByText('Disconnected')).toBeVisible();
     // One state per seat: Gil's Ready counts again once they are back.
     expect(screen.getAllByText('Ready')).toHaveLength(1);
-    expect(screen.getByText('Waiting for Gil to reconnect.')).toBeVisible();
+    expect(status()).toHaveTextContent(
+      /^Gil is disconnected\. Wait or free the seat\.$/,
+    );
     const launch = screen.getByRole('button', { name: 'Launch Match' });
     expect(launch).toBeDisabled();
     fireEvent.click(launch);
@@ -711,8 +713,21 @@ describe('the next step', () => {
     renderLobby('host', duel({ ready: true }, { occupant: guest }), undefined, [
       'bravo-1',
     ]);
-    expect(screen.getByText('Waiting for Gil to reconnect.')).toBeVisible();
+    expect(status()).toHaveTextContent(
+      /^Gil is disconnected\. Wait or free the seat\.$/,
+    );
     expect(screen.queryByText(/get ready/)).toBeNull();
+  });
+
+  it('tells a guest who is gone, without the host’s choice', () => {
+    renderLobby(
+      'guest',
+      duel({ ready: true }, { occupant: guest, ready: true }),
+      undefined,
+      ['alpha-1'],
+    );
+    expect(status()).toHaveTextContent(/is disconnected\.$/);
+    expect(status()).not.toHaveTextContent(/free the seat/);
   });
 
   it('launches once everybody is ready', () => {

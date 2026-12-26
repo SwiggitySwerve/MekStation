@@ -292,8 +292,8 @@ export function HomeDoorPanel({
     <Fragment key="sharing">
       {isOpen && forgotten.name && (
         <Notice tone="success" className="my-2">
-          Forgot a device for {forgotten.name}. It needs permission to join
-          again.
+          Forgot a device for {forgotten.name}. It must ask again
+          {inBattle ? '' : ' or use a code'}.
         </Notice>
       )}
       {!inBattle && (

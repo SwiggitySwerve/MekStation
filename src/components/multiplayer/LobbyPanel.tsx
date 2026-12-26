@@ -190,8 +190,15 @@ function nextStep(
   const names = (list: typeof others) => list.map(({ name }) => name);
   const lost = names(others.filter((other) => other.lost));
   const unready = names(others.filter((other) => !other.lost && !other.ready));
-  if (lost.length > 0)
-    text.push(`Waiting for ${NAMES.format(lost)} to reconnect.`);
+  // Do not promise a return: a player whose device was forgotten or who lost
+  // the sign-in comes back as somebody new, and this seat stays taken.
+  if (lost.length > 0) {
+    text.push(
+      `${NAMES.format(lost)} ${lost.length === 1 ? 'is' : 'are'} disconnected.`,
+    );
+    if (isHost)
+      text.push(`Wait or free the ${lost.length === 1 ? 'seat' : 'seats'}.`);
+  }
   if (!isHost && open.length > 0)
     text.push(
       `Waiting for ${NAMES.format([...unready, open.length === 1 ? '1 open seat' : `${open.length} open seats`])}.`,

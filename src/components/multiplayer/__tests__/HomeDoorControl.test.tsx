@@ -911,11 +911,24 @@ describe('allowing a device at home', () => {
       expect(screen.queryByText('Robin (connected)')).toBeNull();
       expect(screen.queryByTestId('home-door-device')).toBeNull();
       expect(screen.getByText(/Forgot a device for Robin/)).toHaveTextContent(
-        /permission to join again/,
+        /^Forgot a device for Robin\. It must ask again or use a code\.$/,
       );
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it('says that only the host can let a forgotten device back into a battle', async () => {
+    door({
+      requests: [],
+      devices: [{ deviceId: 'phone', kind: 'browser', displayName: 'Bea' }],
+    });
+    render(control({ status: 'active' }));
+    fireEvent.click(await screen.findByText('Remembered Devices'));
+    fireEvent.click(screen.getByRole('button', { name: 'Forget' }));
+    expect(await screen.findByText(/Forgot a device/)).toHaveTextContent(
+      /^Forgot a device for Bea\. It must ask again\.$/,
+    );
   });
 
   it('does not confirm Forget if the host could not save the change', async () => {

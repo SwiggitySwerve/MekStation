@@ -234,3 +234,29 @@ it('still admits a page that was opened before its form moved below /door/', asy
   expect(joined.status).toBe(303);
   expect((await phone.identity()).status).toBe(200);
 });
+
+it.each(ways)(
+  'brings a forgotten lobby guest back as a new player by %s',
+  async (way) => {
+    const phone = await remembered('Bea');
+    await openLobby('second', 'GHJ789');
+    await enter[way](phone);
+    const { playerId } = await (await phone.identity()).json();
+    const [{ deviceId }] = status().devices!;
+    await door.decide('second', { action: 'forget', deviceId });
+
+    await enter[way](phone);
+    const [request] = status().requests!;
+    if (request) {
+      await door.decide('second', {
+        action: 'allow',
+        requestId: request.requestId,
+      });
+      await phone.visit('/door/wait?game=second');
+    }
+    const back = await phone.identity();
+    expect(back.status).toBe(200);
+    // The old seat stays with the old player until the host frees it.
+    expect((await back.json()).playerId).not.toBe(playerId);
+  },
+);
