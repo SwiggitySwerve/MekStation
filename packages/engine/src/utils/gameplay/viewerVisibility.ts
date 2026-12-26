@@ -127,7 +127,8 @@ export function deriveTokenVisibility(
       ? contacts[unitId]?.seen === true
       : // A finished battle hides nothing, also not from a side without a unit
         // left to look.
-        params.visibilityState.status === GameStatus.Completed ||
+        (params.visibilityState.flightSight &&
+          params.visibilityState.status === GameStatus.Completed) ||
         canPlayerSeeUnit(
           params.localFogPlayerId,
           unitId,

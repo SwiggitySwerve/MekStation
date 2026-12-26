@@ -23,10 +23,16 @@ export interface IGameMasterReveal {
 export const gameMasterReveals = (
   events: readonly IGameEvent[],
 ): readonly IGameMasterReveal[] =>
-  events.flatMap(({ type, payload, timestamp }) => {
+  events.flatMap(({ id, type, payload, timestamp }) => {
     if (type !== GameEventType.UnitRevealed) return [];
     const { unitId, detail, bySight } = payload as IUnitRevealedPayload;
     return bySight
       ? []
-      : [{ unitId, detail, key: [unitId, detail, timestamp].join() }];
+      : [
+          {
+            unitId,
+            detail,
+            key: JSON.stringify([id, timestamp, unitId, detail]),
+          },
+        ];
   });

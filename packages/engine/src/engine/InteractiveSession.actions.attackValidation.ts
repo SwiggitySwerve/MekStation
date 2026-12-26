@@ -58,7 +58,10 @@ function attackVisibilityBlockedReason(
 
   const attackerPlayerId =
     input.session.sideOwners?.[attackerUnit.side] ?? attackerUnit.side;
-  const visibilityState = buildSessionVisibilityState(real, input.grid);
+  const visibilityState = buildSessionVisibilityState(
+    real.currentState.flightSight ? real : input.session,
+    input.grid,
+  );
 
   if (canPlayerSeeUnit(attackerPlayerId, input.targetId, visibilityState)) {
     return undefined;

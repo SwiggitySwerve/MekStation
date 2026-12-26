@@ -1,26 +1,23 @@
-/**
- * The last order this tab gave in a match and what became of it. The tab keeps
- * it over a reload, so the player can be told, and an order nobody answered is
- * sent again with its own id: the server then answers for it instead of
- * carrying it out twice (`matchIntentIdentity.ts`).
- */
+/** A tab remembers unanswered orders and the last one answered while connected.
+ * Recovery asks about their ids. It never repeats their instructions. */
+import { z } from 'zod';
+
 import {
   IntentSchema,
+  OrderResultSchema,
   type IIntent,
   type IIntentPayload,
 } from '@/types/multiplayer/Protocol';
 
-export type OrderAnswer =
-  | { readonly result: 'accepted' }
-  | {
-      readonly result: 'refused';
-      readonly code?: string;
-      readonly reason?: string;
-    }
-  /** The server has no word of it, and the battle has gone on since. */
-  | { readonly result: 'missed' }
-  /** The battle was taken back since. */
-  | { readonly result: 'undone' };
+import type { EngineIntent } from './server/matchIntentKinds';
+
+const orderAnswerSchema = z.object({
+  result: OrderResultSchema,
+  code: z.string().optional(),
+  reason: z.string().optional(),
+});
+
+export type OrderAnswer = Readonly<z.infer<typeof orderAnswerSchema>>;
 
 export interface ILastOrder {
   readonly order: IIntent;
@@ -29,8 +26,8 @@ export interface ILastOrder {
 }
 
 export interface ILastOrderStore {
-  read(): ILastOrder | null;
-  write(last: ILastOrder | null): void;
+  read(): readonly ILastOrder[];
+  write(orders: readonly ILastOrder[]): void;
 }
 
 /** The orders of a battle. What is done in the lobby is none. */
@@ -63,29 +60,16 @@ const ORDER_NAMES: Partial<Record<IIntentPayload['kind'], string>> = {
   Eject: 'Eject',
   Withdraw: 'Withdraw',
   RevealUnit: 'Reveal Unit',
-};
+} satisfies Record<EngineIntent['kind'], string>;
 
 /** The order in words, without its unit; undefined for what is no order. */
 export const orderName = ({ kind }: IIntentPayload): string | undefined =>
   ORDER_NAMES[kind];
 
-const RESULTS: readonly unknown[] = [
-  'accepted',
-  'refused',
-  'missed',
-  'undone',
-] satisfies readonly OrderAnswer['result'][];
-
-function parse(text: string | null): ILastOrder | null {
-  if (!text) return null;
-  const { order, answer } = JSON.parse(text) as Partial<ILastOrder>;
-  const parsed = IntentSchema.safeParse(order);
-  if (!parsed.success) return null;
-  return {
-    order: parsed.data,
-    ...(answer && RESULTS.includes(answer.result) ? { answer } : {}),
-  };
-}
+const savedOrder = z.object({
+  order: IntentSchema,
+  answer: orderAnswerSchema.optional(),
+});
 
 /** The record of one player in one match, in this tab. */
 export function lastOrderStore(
@@ -96,18 +80,128 @@ export function lastOrderStore(
   return {
     read() {
       try {
-        return parse(window.sessionStorage.getItem(key));
+        const value: unknown = JSON.parse(
+          window.sessionStorage.getItem(key) ?? '[]',
+        );
+        return (Array.isArray(value) ? value : [value]).flatMap((entry) => {
+          const parsed = savedOrder.safeParse(entry);
+          if (!parsed.success) return [];
+          const { order } = parsed.data;
+          return order.matchId === matchId &&
+            order.playerId === playerId &&
+            order.intentId &&
+            orderName(order.intent)
+            ? [parsed.data]
+            : [];
+        });
       } catch {
-        return null;
+        return [];
       }
     },
-    write(last) {
+    write(orders) {
       try {
-        if (last) window.sessionStorage.setItem(key, JSON.stringify(last));
+        if (orders.length)
+          window.sessionStorage.setItem(key, JSON.stringify(orders));
         else window.sessionStorage.removeItem(key);
       } catch {
-        // Without storage the order is forgotten with the page.
+        // The live page can still recover a connection without tab storage.
       }
     },
   };
+}
+
+/** Retain every outstanding order. A normal new order replaces a settled
+ * one, but a recovered notice stays until the player reads it. */
+export class OrderHistory {
+  private orders: readonly ILastOrder[];
+  private readonly recovering = new Set<string>();
+  private readonly reported = new Set<string>();
+  private readonly awaiting = new Set<string>();
+
+  constructor(private readonly store?: ILastOrderStore) {
+    this.orders = store?.read() ?? [];
+    for (const { order } of this.orders)
+      if (order.intentId) this.recovering.add(order.intentId);
+  }
+
+  remember(order: IIntent): boolean {
+    if (
+      this.orders.some(
+        (item) =>
+          !item.answer &&
+          item.order.expectedHead?.streamGeneration ===
+            order.expectedHead?.streamGeneration &&
+          JSON.stringify(item.order.intent) === JSON.stringify(order.intent),
+      )
+    )
+      return false;
+    this.orders = [
+      ...this.orders.filter(
+        (item) => !item.answer || this.recovering.has(item.order.intentId!),
+      ),
+      { order },
+    ];
+    this.store?.write(this.orders);
+    return true;
+  }
+
+  /** An old generation may still contain this order. Only the host can tell. */
+  recover(changed: boolean, tell: (item: ILastOrder) => void): string[] {
+    const ask: string[] = [];
+    for (const item of this.orders) {
+      const id = item.order.intentId!;
+      if (changed || !item.answer) this.recovering.add(id);
+      if (!this.recovering.has(id)) continue;
+      if (changed) this.reported.delete(id);
+      if (this.reported.has(id)) continue;
+      if (
+        !item.answer ||
+        item.answer.result === 'accepted' ||
+        item.answer.result === 'unconfirmed'
+      ) {
+        this.awaiting.add(id);
+        ask.push(id);
+      }
+    }
+    this.reportReady(tell);
+    return ask;
+  }
+
+  answer(
+    id: string,
+    answer: OrderAnswer,
+    tell: (item: ILastOrder) => void,
+  ): void {
+    const found = this.orders.find((item) => item.order.intentId === id);
+    if (
+      !found ||
+      this.reported.has(id) ||
+      (found.answer && !this.awaiting.has(id))
+    )
+      return;
+    this.awaiting.delete(id);
+    const answered = { order: found.order, answer };
+    this.orders = this.orders.map((item) => (item === found ? answered : item));
+    this.store?.write(this.orders);
+    this.reportReady(tell);
+  }
+
+  /** A locally saved refusal can be ready before an earlier answer arrives. */
+  private reportReady(tell: (item: ILastOrder) => void): void {
+    for (const item of this.orders) {
+      const id = item.order.intentId!;
+      if (!this.recovering.has(id) || this.reported.has(id)) continue;
+      if (this.awaiting.has(id) || !item.answer) break;
+      this.reported.add(id);
+      tell(item);
+    }
+  }
+
+  dismiss(id: string): void {
+    this.orders = this.orders.filter((item) => item.order.intentId !== id);
+    this.reported.delete(id);
+    this.awaiting.delete(id);
+    this.recovering.delete(id);
+    this.store?.write(this.orders);
+  }
 }

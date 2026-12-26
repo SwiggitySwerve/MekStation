@@ -35,7 +35,6 @@ import type {
 import {
   createStreamReplacedHandler,
   IntentNoticeKind,
-  lastOrderNotice,
 } from './multiplayerNotices';
 
 /**
@@ -64,6 +63,7 @@ interface MultiplayerSetters {
 }
 
 interface ConnectionOptions extends MultiplayerSetters {
+  readonly onOrder: (order: ILastOrder) => void;
   readonly auth: IClientAuth;
   readonly clientRef: MutableRefObject<IMultiplayerClient | null>;
   readonly lobbyStateRef: MutableRefObject<ILobbyUpdated | null>;
@@ -175,7 +175,7 @@ export function connectMultiplayerSession(
     params.setWentBackTo(to as IWentBackTo),
   );
   const unsubLastOrder = client.on('lastOrder', (last) =>
-    params.setIntentError(lastOrderNotice(last as ILastOrder)),
+    params.onOrder(last as ILastOrder),
   );
   const unsubStreamReplaced = client.on(
     'streamReplaced',

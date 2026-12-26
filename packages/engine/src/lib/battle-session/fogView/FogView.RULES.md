@@ -26,7 +26,9 @@ tell that the other side has entries.
   for them included. Sight is the sight of the battle rules
   (`utils/gameplay/visibility.ts`). Wrecks and units that left the map see
   nothing.
-- A unit on the ground sees an aircraft in flight whose path came near enough
+- Only new hidden battles carry `flightSight` in their opening. Older battles keep
+  measuring range to the current hex and choosing fire at the point of passage.
+  With this flag a unit on the ground sees an aircraft in flight whose path came near enough
   this turn, if the line to where it is now is clear (MegaMek 48fcb2f64,
   `Compute.java:4523-4528`, `LosEffects.java:524-526`).
 - The computer plays each unit on what its side sees now

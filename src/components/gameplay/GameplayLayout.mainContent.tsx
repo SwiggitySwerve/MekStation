@@ -141,6 +141,7 @@ export function GameplayMainContentArea({
       data-testid="gameplay-main-content"
     >
       <GameplayMapPanel
+        viewerId={serverBattle?.viewerId}
         isNarrow={isNarrow}
         mapPanelWidth={width}
         mapTools={<GameplayMapTools eventLog={eventLog} />}

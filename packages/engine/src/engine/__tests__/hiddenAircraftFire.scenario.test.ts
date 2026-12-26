@@ -3,6 +3,7 @@ import { FogViewFold } from '@/lib/battle-session/fogView/fold';
 import {
   GameEventType,
   GameSide,
+  type IGameEvent,
   type IGameSession,
   type IGameState,
 } from '@/types/gameplay';
@@ -11,6 +12,7 @@ import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 import { GameEngine } from '../GameEngine';
 import { runSpectatorTurn } from '../spectatorTurn';
 import { adapted, catalogBattle, pilot } from './catalogBattle';
+import recorded from './hiddenAircraft.seed1.json';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const { Player, Opponent } = GameSide;
@@ -43,6 +45,7 @@ it.each([1, 6])('no shot at a unit its players do not see, seed %i', (seed) => {
     runSpectatorTurn(session);
 
   const { id, events } = session.getSession();
+  expect(events[0]?.payload).toMatchObject({ flightSight: true });
   const views = new Map(
     [Player, Opponent].map((audience) => [
       audience,
@@ -121,3 +124,31 @@ it.each([
   if (answer === GameEventType.AttackInvalid)
     expect(answered?.payload).toMatchObject({ reason: 'TargetNotVisible' });
 });
+
+// First eleven events from 7fa4f95712, seed 1 above. The Stuka just left range.
+it.each([false, true])(
+  'measures sight by the recorded opening (flight sight: %s)',
+  (marked) => {
+    const events = recorded as unknown as IGameEvent[];
+    const fold = new FogViewFold({
+      gameId: events[0]!.gameId,
+      audience: Opponent,
+    });
+    const shown = events.flatMap((event) =>
+      fold.next(
+        marked && event.sequence === 0
+          ? ({
+              ...event,
+              payload: { ...event.payload, flightSight: true },
+            } as IGameEvent)
+          : event,
+      )
+        ? [event.sequence]
+        : [],
+    );
+    expect(shown).toEqual([0, 1, 2, 3, 4, 6, 7, 8, 10]);
+    expect(
+      (fold.current()?.state as Partial<IGameState>).fogView?.contacts.p0?.seen,
+    ).toBe(marked);
+  },
+);

@@ -471,6 +471,7 @@ const REFUSAL_WORDS: Readonly<Record<string, string>> = {
 const NOTICE_TONES: Partial<Record<IntentNoticeKind, NoticeTone>> = {
   [IntentNoticeKind.HostChanged]: 'info',
   [IntentNoticeKind.PendingOrdersCleared]: 'warning',
+  [IntentNoticeKind.LastOrderUnconfirmed]: 'warning',
   [IntentNoticeKind.LastOrderAccepted]: 'success',
   [IntentNoticeKind.LastOrderMissed]: 'warning',
   [IntentNoticeKind.LastOrderUndone]: 'warning',
@@ -482,14 +483,16 @@ function lastOrderSentence(
   order: string,
 ): string {
   switch (kind) {
+    case IntentNoticeKind.LastOrderUnconfirmed:
+      return `Could not verify your order: ${order}. Check the battle before trying again.`;
     case IntentNoticeKind.LastOrderAccepted:
-      return `Your last order was accepted: ${order}.`;
+      return `Your order was accepted: ${order}.`;
     case IntentNoticeKind.LastOrderMissed:
-      return `Your last order was not carried out: ${order}. ${OUT_OF_DATE}`;
+      return `Your order was not carried out: ${order}. Check the battle and give it again if needed.`;
     case IntentNoticeKind.LastOrderUndone:
-      return `Your last order no longer counts: ${order}. The battle went back to an earlier point.`;
+      return `Your order no longer counts: ${order}. The battle went back to an earlier point.`;
     default:
-      return `Your last order was refused: ${order}. `;
+      return `Your order was refused: ${order}. `;
   }
 }
 

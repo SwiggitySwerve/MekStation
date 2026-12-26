@@ -38,8 +38,16 @@ const isAway = (unit: VisibilityState['units'][string]): boolean =>
   unit.hasRetreated === true || isOffMap(unit);
 
 /** The state as a side looks at it: sight is the side's, not a person's. */
-const asSeenBySides = (state: VisibilityState): VisibilityState => ({
+const asSeenBy = (side: GameSide, state: VisibilityState): VisibilityState => ({
   ...state,
+  // Historical folds removed these units from the LOS board altogether.
+  units: state.flightSight
+    ? state.units
+    : Object.fromEntries(
+        Object.entries(state.units).filter(
+          ([, unit]) => unit.side !== side || !(unit.destroyed || isAway(unit)),
+        ),
+      ),
   sideOwners: null,
   sideAssignments: null,
 });
@@ -64,8 +72,13 @@ export function sideSeesHex(
 ): boolean {
   const unit = state.units[unitId] ?? state.passengers?.[unitId]?.unit;
   if (!unit) return false;
-  const units = { ...state.units, [unitId]: standingAt(unit, position) };
-  return canPlayerSeeUnit(side, unitId, asSeenBySides({ ...state, units }));
+  const units = {
+    ...state.units,
+    [unitId]: state.flightSight
+      ? standingAt(unit, position)
+      : { ...unit, position },
+  };
+  return canPlayerSeeUnit(side, unitId, asSeenBy(side, { ...state, units }));
 }
 
 const further = (one: FogDetail, other: FogDetail): FogDetail =>
@@ -164,7 +177,7 @@ export function knowledgeAfter(
   tells = true,
 ): FogKnowledge {
   const known = (side: GameSide): SideKnowledge => {
-    const inSight = new Set(visibleUnitsForPlayer(side, asSeenBySides(state)));
+    const inSight = new Set(visibleUnitsForPlayer(side, asSeenBy(side, state)));
     const contactWith = (unitId: string) =>
       contactAfter(
         before[side]?.[unitId],

@@ -509,7 +509,7 @@ describe('useMultiplayerSession last order', () => {
     page.unmount();
 
     const back = openPage();
-    expect(back.orders()).toEqual([order]);
+    expect(back.orders()).toEqual([]);
     expect(back.result.current.intentError).toBeNull();
     act(() =>
       back.sockets[0].emit({
@@ -529,6 +529,33 @@ describe('useMultiplayerSession last order', () => {
     const again = openPage();
     expect(again.result.current.intentError).toBeNull();
     again.unmount();
+  });
+
+  it('lets the player read both answers after two orders lost their line', () => {
+    const page = openPage();
+    act(() => {
+      page.result.current.sendIntent({ kind: 'AdvancePhase' });
+      page.result.current.sendIntent({ kind: 'Pass', unitId: 'unit' });
+    });
+    const sent = page.orders();
+    page.unmount();
+    const back = openPage();
+    act(() => {
+      for (const order of sent)
+        back.sockets[0].emit({
+          kind: 'OrderStatus',
+          matchId: 'match-1',
+          ts,
+          intentId: order.intentId!,
+          result: 'missed',
+        });
+    });
+    expect(back.result.current.intentError?.order).toBe('End Phase (1 of 2)');
+    act(() => back.result.current.clearIntentError());
+    expect(back.result.current.intentError?.order).toBe('Pass');
+    act(() => back.result.current.clearIntentError());
+    expect(back.result.current.intentError).toBeNull();
+    back.unmount();
   });
 
   it('still has the reason of a refusal that the reload swept away', () => {
@@ -554,7 +581,8 @@ describe('useMultiplayerSession last order', () => {
       ...refusal,
       order: 'End Phase',
     });
-    // The next order takes its place.
+    // Dismiss this notice before giving another order.
+    act(() => back.result.current.clearIntentError());
     act(() => {
       back.result.current.sendGameIntent(
         passActivationIntent('pid_host', 'unit-1'),

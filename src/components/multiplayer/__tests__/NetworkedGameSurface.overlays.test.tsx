@@ -88,22 +88,22 @@ describe('IntentErrorToast notice kinds', () => {
     [
       { kind: IntentNoticeKind.LastOrderAccepted },
       'status',
-      'Your last order was accepted: Move.',
+      'Your order was accepted: Move.',
     ],
     [
       { kind: IntentNoticeKind.LastOrderMissed },
       'status',
-      'Your last order was not carried out: Move. The battle has moved on. Look again, then give the order.',
+      'Your order was not carried out: Move. Check the battle and give it again if needed.',
     ],
     [
       { kind: IntentNoticeKind.LastOrderUndone },
       'status',
-      'Your last order no longer counts: Move. The battle went back to an earlier point.',
+      'Your order no longer counts: Move. The battle went back to an earlier point.',
     ],
     [
       { code: 'INVALID_INTENT', reason: 'It is not your turn.' },
       'alert',
-      'Your last order was refused: Move. It is not your turn.',
+      'Your order was refused: Move. It is not your turn.',
     ],
   ])('says what became of the last order: %j', (notice, role, text) => {
     render(<IntentErrorToast {...notice} order="Move" onDismiss={jest.fn()} />);

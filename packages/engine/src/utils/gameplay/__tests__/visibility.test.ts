@@ -365,7 +365,10 @@ describe('sight of an aircraft that passed (MegaMek Compute.java:4523-4528)', ()
     grid: IHexGrid = makeClearLineGrid(0, 20),
     observer = makeUnit('own', GameSide.Player, { q: 0, r: 0 }),
   ) => {
-    const state = makeState([observer, aircraft], grid);
+    const state = {
+      ...makeState([observer, aircraft], grid),
+      flightSight: true as const,
+    };
     const one = canPlayerSeeUnit(PLAYER_ID, aircraft.id, state);
     expect(visibleUnitsForPlayer(PLAYER_ID, state).includes(aircraft.id)).toBe(
       one,
@@ -401,7 +404,7 @@ it('sees nothing through an own unit that is out of the battle', () => {
   const enemy = makeUnit('enemy', GameSide.Opponent, { q: 1, r: 0 });
   for (const out of [{ destroyed: true }, { hasRetreated: true }]) {
     const own = makeUnit('own', GameSide.Player, { q: 0, r: 0 }, out);
-    const state = makeState([own, enemy]);
+    const state = { ...makeState([own, enemy]), flightSight: true as const };
     expect(canPlayerSeeUnit(PLAYER_ID, 'enemy', state)).toBe(false);
     expect(visibleUnitsForPlayer(PLAYER_ID, state)).toEqual(['own']);
   }

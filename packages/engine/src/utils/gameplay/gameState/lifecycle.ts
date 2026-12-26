@@ -77,6 +77,7 @@ export function applyGameCreated(
     ...state,
     ...(payload.directResolution ? { directResolution: true as const } : {}),
     ...seedTorsoLoss(payload),
+    ...(payload.flightSight ? { flightSight: true as const } : {}),
     ...(payload.meleeDamageOnce ? { meleeDamageOnce: true as const } : {}),
     ...(payload.minesMetOnTheWay ? { minesMetOnTheWay: true as const } : {}),
     ...(payload.movementHeatWaits ? { movementHeatWaits: true as const } : {}),

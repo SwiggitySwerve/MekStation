@@ -24,23 +24,26 @@ export enum IntentNoticeKind {
   /** Another player, or this one, took over as host. */
   HostChanged = 'host-changed',
   /** What became of the last order, once this page or its line was lost. */
+  LastOrderUnconfirmed = 'last-order-unconfirmed',
   LastOrderAccepted = 'last-order-accepted',
   LastOrderMissed = 'last-order-missed',
   LastOrderUndone = 'last-order-undone',
 }
 
 const LAST_ORDER_KINDS = {
+  unconfirmed: IntentNoticeKind.LastOrderUnconfirmed,
   accepted: IntentNoticeKind.LastOrderAccepted,
   missed: IntentNoticeKind.LastOrderMissed,
   undone: IntentNoticeKind.LastOrderUndone,
 } as const;
 
 /** What the client says of the last order, for the player's notice. */
-export function lastOrderNotice({
-  order,
-  answer,
-}: ILastOrder): IMultiplayerError | null {
-  const name = orderName(order.intent);
+export function lastOrderNotice(
+  { order, answer }: ILastOrder,
+  count = 1,
+): IMultiplayerError | null {
+  const label = orderName(order.intent);
+  const name = label && count > 1 ? `${label} (1 of ${count})` : label;
   if (!answer || !name) return null;
   if (answer.result !== 'refused')
     return { kind: LAST_ORDER_KINDS[answer.result], order: name };
@@ -48,14 +51,14 @@ export function lastOrderNotice({
   return { code, reason, order: name };
 }
 
-/** Shown when another stream dropped orders still awaiting an answer. */
+/** A stream change alone says nothing about which orders landed. */
 export const PENDING_ORDERS_CLEARED_NOTICE =
-  'Orders the server had not answered yet were dropped. Check the turn before you give them again.';
+  'Some orders were still awaiting an answer. Check their status before giving them again.';
 
 /**
  * A replace-stream replay voids every event the mirror was built from; the
  * replayed events that follow replace it. A player is told when the game
- * master went back, and when orders nobody had answered yet were dropped.
+ * master went back, and when orders were still awaiting an answer.
  */
 export function createStreamReplacedHandler(context: {
   readonly mirrorReplacement: { pending: boolean };

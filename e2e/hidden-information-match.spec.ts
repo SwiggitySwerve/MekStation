@@ -16,6 +16,7 @@ import {
   type TestInfo,
 } from '@playwright/test';
 
+import { measurePage } from '../scripts/qc/ui-score/measurePage';
 import { concede } from './helpers/coopMission';
 import { chooseUnit, createMatch } from './helpers/createMatch';
 import {
@@ -133,6 +134,12 @@ async function pictures(
 ): Promise<void> {
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    if (name === 'both-notices' || name === 'told-after-reload') {
+      await info.attach(`${name}-${width}-measurements`, {
+        body: JSON.stringify(await page.evaluate(measurePage)),
+        contentType: 'application/json',
+      });
+    }
     await page.screenshot({
       animations: 'disabled',
       path: info.outputPath(`${name}-${width}.png`),
@@ -489,16 +496,29 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
     line.losesOrders = false;
     await master.page.reload();
     const lastOrder = master.page.getByTestId('intent-notice-toast');
-    await expect(lastOrder).toHaveText(
-      'Your last order was accepted: Reveal Unit.',
+    await expect(lastOrder).toContainText(
+      'Your order was accepted: Reveal Unit (1 of 2).',
       { timeout: 30_000 },
     );
-    await expect(notice).toContainText('Warhammer');
+    await lastOrder.getByRole('button', { name: 'Dismiss notice' }).click();
+    await expect(lastOrder).toContainText(
+      'Your order was not carried out: Reveal Unit.',
+      { timeout: 30_000 },
+    );
+    await expect(notice).toHaveCount(0);
     await pictures(info, master.page, 'last-order');
     await lastOrder.getByRole('button', { name: 'Dismiss notice' }).click();
     await master.page.reload();
     await expect(unit(master.page, MINE)).toBeVisible({ timeout: 30_000 });
     await expect(lastOrder).toHaveCount(0);
+
+    // A fresh click is required. Only now does the player learn of it.
+    await master.page
+      .getByRole('button', { name: /Reveal or Correct/ })
+      .click();
+    await row.locator('summary').click();
+    await row.getByRole('button', { name: 'Everything' }).click();
+    await expect(notice).toContainText('Warhammer');
 
     // A player who lost their line has both to read, one below the other.
     guestLine.losesOrders = true;
@@ -507,7 +527,7 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
     guestLine.losesOrders = false;
     await guest.page.reload();
     const guestOrder = guest.page.getByTestId('intent-notice-toast');
-    await expect(guestOrder).toContainText('Your last order was accepted', {
+    await expect(guestOrder).toContainText('Your order was not carried out', {
       timeout: 30_000,
     });
     await expect(notice).toContainText('Warhammer');

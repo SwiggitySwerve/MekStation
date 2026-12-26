@@ -193,12 +193,12 @@ export function canPlayerSeeUnit(
 
   for (const observer of Object.values(visibilityState.units)) {
     if (
-      !canObserve(observer) ||
+      (state.flightSight && !canObserve(observer)) ||
       !isUnitOwnedByPlayer(playerId, observer, visibilityState)
     ) {
       continue;
     }
-    if (!isWithinSensorRange(observer, target)) continue;
+    if (!isWithinSensorRange(observer, target, state)) continue;
 
     losContext ??= resolveVisibilityLineOfSightContext(visibilityState);
     if (observerHasLineOfSight(observer, target, losContext)) {
@@ -225,7 +225,7 @@ export function visibleUnitsForPlayer(
   for (const [unitId, unit] of Object.entries(visibilityState.units)) {
     if (isUnitOwnedByPlayer(playerId, unit, visibilityState)) {
       visibleIds.push(unitId);
-      if (canObserve(unit)) ownedUnits.push(unit);
+      if (!state.flightSight || canObserve(unit)) ownedUnits.push(unit);
     } else {
       enemies.push([unitId, unit]);
     }
@@ -240,7 +240,7 @@ export function visibleUnitsForPlayer(
 
     for (const [enemyId, enemy] of enemies) {
       for (const observer of observers) {
-        if (sightDistance(observer.unit, enemy) > observer.sensorRange) {
+        if (sightDistance(observer.unit, enemy, state) > observer.sensorRange) {
           continue;
         }
 
@@ -308,7 +308,10 @@ function canObserve(unit: IUnitGameState): boolean {
 function sightDistance(
   observer: IUnitGameState,
   target: IUnitGameState,
+  state: IGameState,
 ): number {
+  if (!state.flightSight)
+    return hexDistance(observer.position, target.position);
   const flown =
     isInFlight(target) && !isInFlight(observer)
       ? (aeroState(target)?.flight?.path ?? [])
@@ -324,8 +327,9 @@ function sightDistance(
 export function isWithinSensorRange(
   observer: IUnitGameState,
   target: IUnitGameState,
+  state: IGameState,
 ): boolean {
-  return sightDistance(observer, target) <= getSensorRange(observer);
+  return sightDistance(observer, target, state) <= getSensorRange(observer);
 }
 
 /** The hexes of the board in which `observer` would see another unit. */

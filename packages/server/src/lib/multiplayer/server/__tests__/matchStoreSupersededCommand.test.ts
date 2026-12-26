@@ -118,6 +118,13 @@ describe.each([
     return (await store.getEvents(MATCH_ID)).map((row) => row.sequence);
   }
 
+  it('reads only the receipt range even after later commands', async () => {
+    await store.appendCommandBatch(MATCH_ID, ADVANCE);
+    expect(await store.getEvents(MATCH_ID, 0, 1)).toEqual(PREFIX.events);
+    expect(await store.getEvents(MATCH_ID, 1, 2)).toEqual([event(1), event(2)]);
+    expect(await store.getEvents(MATCH_ID, 2, 1)).toEqual([]);
+  });
+
   it('persists the request fingerprint on the committed receipt', async () => {
     const result = await store.appendCommandBatch(MATCH_ID, ADVANCE);
     expect(result.kind).toBe('committed');

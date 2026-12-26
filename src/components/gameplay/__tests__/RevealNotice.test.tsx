@@ -1,5 +1,11 @@
 import '@testing-library/jest-dom';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 
 import type { IGameEvent } from '@/types/gameplay';
 import type { FogDetail, IFogContact } from '@/types/gameplay/FogView';
@@ -26,6 +32,7 @@ const reveal = (
     detail,
     ...(bySight && { bySight }),
   }),
+  id: 'battle:shown:' + minute,
   timestamp: `2026-12-26T20:0${minute}:00.000Z`,
 });
 
@@ -146,6 +153,40 @@ describe('the notice that the game master showed a unit', () => {
     // Gone back to before the second time, and told once more.
     tell([reveal('red-1', 1), reveal('red-1', 7)]);
     expect(notice()).toBeInTheDocument();
+  });
+
+  it('queues repeated reveals even in the same millisecond and survives a reload', () => {
+    const first = reveal('red-1', 1);
+    const both = [first, { ...first, id: 'battle:shown:2', sequence: 2 }];
+    show(both);
+    expect(notice()).toHaveTextContent('1 of 2');
+    close();
+    cleanup();
+    show(both);
+    expect(notice()).toHaveTextContent('Warhammer');
+    close();
+    expect(notice()).toBeNull();
+  });
+
+  it('follows an answer in another tab without dismissing the next reveal', () => {
+    const events = [reveal('red-1', 1), reveal('red-2', 2)];
+    show(events);
+    close();
+    const key = localStorage.key(0)!;
+    const newValue = localStorage.getItem(key);
+    cleanup();
+    localStorage.clear();
+    show(events);
+    expect(notice()).toHaveTextContent('Warhammer');
+    localStorage.setItem(key, newValue!);
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key, newValue }));
+    });
+    expect(notice()).toHaveTextContent('Contact');
+    close();
+    cleanup();
+    show(events);
+    expect(notice()).toBeNull();
   });
 
   it('goes through several units one by one', () => {
