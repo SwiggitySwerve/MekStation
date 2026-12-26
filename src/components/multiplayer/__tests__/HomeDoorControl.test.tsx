@@ -323,6 +323,7 @@ describe('while the board waits for a friend', () => {
     expect(start).toHaveAccessibleDescription(/friends.*network.*new code/i);
     fireEvent.click(help);
     expect(start).not.toBeVisible();
+    expect(screen.getByText('Home Network Closed')).toBeVisible();
     fireEvent.click(help);
     expect(screen.getByLabelText('Network')).toHaveValue(addresses[1]!.address);
     fireEvent.click(start);
@@ -341,6 +342,8 @@ describe('while the board waits for a friend', () => {
       ],
     ]);
     expect(screen.queryByText('Let Friends Back In')).toBeNull();
+    expect(screen.queryByText('Home Network Closed')).toBeNull();
+    expect(screen.getByText(/share.*only if.*asked/i)).toBeVisible();
     expect(screen.getByRole('button', { name: 'Turn Off' })).toBeVisible();
   });
 

@@ -153,6 +153,7 @@ import {
   useSharedScreen,
   type ISharedScreen,
 } from './sharedScreen';
+import { ViewerSideLabel } from './SidePanel';
 import {
   quietBattleStatus,
   TacticalLifecycleStateBanner,
@@ -1037,6 +1038,9 @@ function NetworkedBattle({
                 }
               >
                 {!paused && roomHeader}
+                {!shared && localSide && wonBy?.[localSide] && (
+                  <ViewerSideLabel side={localSide} name={wonBy[localSide]} />
+                )}
                 {presenceCheck}
                 {!choosingResult && battleStatus}
                 {!completed && !spectator && orders(undefined, true)}

@@ -190,10 +190,12 @@ export function LobbyMatchHeader({
     >
       <Link
         href="/multiplayer"
-        className="text-text-theme-secondary hover:text-text-theme-primary inline-flex min-h-11 items-center gap-1"
+        className="text-text-theme-primary hover:text-accent inline-flex min-h-11 items-center gap-1 font-medium"
       >
         <AppIcon name="arrow-left" size="inline" aria-hidden="true" />
-        Back<span className="sr-only"> to Multiplayer</span>
+        <span>
+          Back<span className="sr-only sm:not-sr-only"> to Multiplayer</span>
+        </span>
       </Link>
       {notice && (
         <details className="group">

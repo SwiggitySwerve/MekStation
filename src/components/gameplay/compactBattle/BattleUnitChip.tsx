@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { SideMark } from '@/components/multiplayer/SidePanel';
+import { ViewerSideLabel } from '@/components/multiplayer/SidePanel';
 import { AppIcon } from '@/components/ui/AppIcon';
 
 import type { IBattlePanelControls } from './useBattlePanels';
@@ -86,13 +86,7 @@ export function BattleUnitChip({
         <span>
           <strong>{visibleName}</strong>
           {viewer && ownSide && (
-            <span
-              id={sideId}
-              className="mt-0.5 flex items-center justify-center gap-1.5 text-xs leading-tight"
-            >
-              <SideMark side={viewer} />
-              <span className="truncate">You · {ownSide}</span>
-            </span>
+            <ViewerSideLabel id={sideId} side={viewer} name={ownSide} />
           )}
         </span>
       </button>

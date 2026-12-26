@@ -393,6 +393,10 @@ describe('two players on one side of a hosted match', () => {
       expect(roster).toHaveAccessibleDescription('You · ' + own);
       expect(roster).not.toHaveTextContent(other);
       expect(roster).not.toHaveTextContent(/pid_|Dana|Bea|Cal/);
+      openDetails();
+      const details = within(screen.getByTestId('networked-surface-side'));
+      expect(details.getByText('You · ' + own)).toBeVisible();
+      expect(details.queryByText('You · ' + other)).toBeNull();
     },
   );
 
@@ -407,6 +411,10 @@ describe('two players on one side of a hosted match', () => {
   it('never labels the board’s default side as a spectator’s own', () => {
     show('pid_watcher', battle, null, undefined, true);
     expect(screen.getByTestId('compact-focus')).not.toHaveTextContent('You ·');
+    openDetails();
+    expect(screen.getByTestId('networked-surface-side')).not.toHaveTextContent(
+      'You ·',
+    );
   });
 
   it('offers orders to the player whose unit is up', () => {

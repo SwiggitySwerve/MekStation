@@ -190,6 +190,12 @@ export function HomeDoorPanel({
               {stop}
             </div>
           )}
+          {waiting && (
+            <p className="basis-full">
+              Friends can rejoin on the same device. Share the address and code
+              only if they’re asked for them.
+            </p>
+          )}
           <span className="min-w-0 [overflow-wrap:anywhere]">
             Address{' '}
             <span className="text-text-theme-primary font-mono select-all">
@@ -242,7 +248,7 @@ export function HomeDoorPanel({
               {address
                 ? 'Check that your friends use this network.'
                 : 'Choose the network your friends use.'}{' '}
-              You’ll get a new code to share.
+              You’ll get a new code if they need one.
             </p>
           ) : (
             addresses.length > 1 &&
@@ -288,7 +294,18 @@ export function HomeDoorPanel({
         )}
         {folded ? (
           <Disclosure
-            title={title}
+            title={
+              inBattle ? (
+                <>
+                  {title}
+                  <span className="ml-auto font-medium text-amber-200">
+                    {elsewhere ? 'Closed for This Game' : 'Home Network Closed'}
+                  </span>
+                </>
+              ) : (
+                title
+              )
+            }
             open={waiting ? showHelp : undefined}
             className={
               waiting
