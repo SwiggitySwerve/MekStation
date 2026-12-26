@@ -77,6 +77,8 @@ it('does not store a second pilot over an existing one', async () => {
   const id = `pilot-${generateUUID()}`;
   await create({ ...MODES[0], id });
   const first = getPilotRepository().getById(id);
-  expect(await create({ ...MODES[1], id })).toBeGreaterThanOrEqual(400);
+  // A stored id counts as the same request sent again.
+  expect(await create({ ...MODES[1], id })).toBe(201);
+  expect(storedIds()).toEqual([id]);
   expect(getPilotRepository().getById(id)).toEqual(first);
 });

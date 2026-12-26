@@ -16,12 +16,17 @@ import {
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
-import { getPilotService, IPilotOperationResult } from '@/services/pilots';
+import {
+  getPilotRepository,
+  getPilotService,
+  IPilotOperationResult,
+} from '@/services/pilots';
 import {
   IPilot,
   ICreatePilotOptions,
   PilotExperienceLevel,
 } from '@/types/pilot';
+import { itemAt } from '@/utils/indexed';
 import { isNewRecordId } from '@/utils/uuid';
 
 // =============================================================================
@@ -123,7 +128,12 @@ function handleGet(
 }
 
 /**
- * POST /api/pilots - Create a new pilot or a list of them
+ * POST /api/pilots - Create a new pilot or a list of them.
+ *
+ * A browser sends a request again by itself when its connection breaks. A page
+ * makes new random ids for each request, so when all of them are stored this is
+ * such a repeat: it gets the stored pilots and writes nothing. With only some
+ * of them stored it is another request, which the taken id refuses whole.
  */
 function handlePost(
   pilotService: ReturnType<typeof getPilotService>,
@@ -132,21 +142,34 @@ function handlePost(
 ) {
   try {
     const { pilots } = req.body as { readonly pilots?: unknown };
-    if (pilots === undefined) {
-      const created = createPilot(pilotService, req.body as CreatePilotBody);
-      return res.status(201).json(created);
-    }
-    if (!Array.isArray(pilots)) return refuse('Invalid list of pilots');
+    const bodies = pilots === undefined ? [req.body] : pilots;
+    if (!Array.isArray(bodies)) return refuse('Invalid list of pilots');
     const created = getSQLiteService()
       .getDatabase()
-      .transaction(() =>
-        pilots.flatMap(
-          (body: CreatePilotBody) =>
-            createPilot(pilotService, body).pilot ?? [],
-        ),
-      )
+      .transaction(() => {
+        const repeated = bodies.every(
+          ({ id }: CreatePilotBody) =>
+            isNewRecordId('pilot', id) && getPilotRepository().exists(id),
+        );
+        return bodies.map((body): CreateResponse => {
+          const result = repeated
+            ? { success: true, id: body.id }
+            : createPilot(pilotService, body);
+          return {
+            ...result,
+            pilot: pilotService.getPilot(result.id) ?? undefined,
+          };
+        });
+      })
       .immediate();
-    return res.status(201).json({ success: true, pilots: created });
+    return res.status(201).json(
+      pilots === undefined
+        ? itemAt(created, 0)
+        : {
+            success: true,
+            pilots: created.flatMap((one) => one.pilot ?? []),
+          },
+    );
   } catch (error) {
     sendCaughtApiError(res, error, CREATE_FAILED);
     return;
@@ -163,7 +186,7 @@ function refuse(error: string): never {
 function createPilot(
   pilotService: ReturnType<typeof getPilotService>,
   body: CreatePilotBody,
-): CreateResponse {
+): IPilotOperationResult & { readonly id: string } {
   if (!body.mode)
     return refuse('Missing required field: mode (full | template | random)');
 
@@ -235,6 +258,5 @@ function createPilot(
 
   refuseFailure(result, CREATE_FAILED);
   if (!result.id) return refuse(CREATE_FAILED);
-  const pilot = pilotService.getPilot(result.id);
-  return { ...result, pilot: pilot || undefined };
+  return { ...result, id: result.id };
 }

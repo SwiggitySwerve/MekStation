@@ -164,6 +164,21 @@ it.each([1, 2])(
   },
 );
 
+it('goes on as if nothing happened when the browser sends each force twice', async () => {
+  await launch(server());
+  const usual = stored();
+  for (const { id } of getForceRepository().getAllForces())
+    getForceRepository().deleteForce(id);
+
+  const once = server();
+  await launch((async (input: string, init?: RequestInit) => {
+    if (input === '/api/forces') await once(input, init);
+    return once(input, init);
+  }) as typeof fetch);
+  expect(requests.filter((one) => one === 'POST /api/forces')).toHaveLength(6);
+  expect(stored()).toEqual(usual);
+});
+
 it('says that the server is silent until it answers', async () => {
   const said: (string | null)[] = [];
   await launch(server(2), undefined, {

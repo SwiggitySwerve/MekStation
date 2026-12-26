@@ -269,6 +269,40 @@ it('saves the previewed opponent and map on the encounter', async () => {
   ).toBeVisible();
 }, 30000);
 
+it('saves one opponent when the browser sends each request twice', async () => {
+  const count = () => [
+    getForceService().getAllForces().length,
+    getPilotService().listPilots().length,
+  ];
+  const working = global.fetch;
+  const twice: string[] = [];
+  global.fetch = (async (input: string, init?: RequestInit) => {
+    if (init?.method === 'POST' && /^\/api\/(pilots|forces)$/.test(input)) {
+      twice.push(input);
+      // The answer to the first one is lost; the page sees the second.
+      await working(input, init);
+    }
+    return working(input, init);
+  }) as typeof fetch;
+  const { opponentForce: replaced } = savedEncounter();
+  const [forces, pilots] = count();
+  try {
+    await applyFromThePage();
+    await screen.findByText(
+      'The generated opponent and map are on this encounter.',
+    );
+  } finally {
+    global.fetch = working;
+  }
+  expect(twice).toEqual(['/api/pilots', '/api/forces']);
+  const { opponentForce } = savedEncounter();
+  // The server deletes the opponent this one replaces.
+  expect(count()).toEqual([
+    forces + (replaced ? 0 : 1),
+    pilots - (replaced?.unitCount ?? 0) + (opponentForce?.unitCount ?? 0),
+  ]);
+}, 30000);
+
 it('keeps the saved opponent when only the lists cannot be refreshed', async () => {
   const working = global.fetch;
   let saved = false;

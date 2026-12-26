@@ -104,6 +104,10 @@ export function saveAssignment(
 /**
  * Creates a force with these units in its slots, in order, and gives it back
  * as stored. Throws and stores nothing when any of it is refused or fails.
+ *
+ * A browser sends a request again by itself when its connection breaks. A page
+ * makes a new random id for each request, so a stored one means such a repeat:
+ * it gets the stored force and writes nothing.
  */
 export function createForceWithUnits(
   forceService: ForceService,
@@ -121,6 +125,8 @@ export function createForceWithUnits(
   return getSQLiteService()
     .getDatabase()
     .transaction(() => {
+      const repeated = request.id && forceService.getForce(request.id);
+      if (repeated) return repeated;
       const created = forceService.createForce(request);
       refuseFailure(created, 'Failed to create force');
       const { assignments } = stored(created.id);

@@ -131,6 +131,46 @@ it.each<[string, object, string]>([
   },
 );
 
+it.each<[string, () => object]>([
+  ['a pilot', () => ({ ...full('Anna'), id: newId() })],
+  [
+    'a pilot with rolled skills',
+    () => ({ mode: 'random', identity: { name: 'Anna' }, id: newId() }),
+  ],
+  [
+    'a list',
+    () => ({ pilots: MIXED.map((pilot) => ({ ...pilot, id: newId() })) }),
+  ],
+])(
+  'answers the same when the browser sends %s twice, and stores it once',
+  async (_what, make) => {
+    const body = make();
+    const first = await post(body);
+    expect(first.status).toBe(201);
+    const stored = storedRows();
+
+    expect(await post(body)).toEqual(first);
+    expect(storedRows()).toEqual(stored);
+  },
+);
+
+it('stores nobody when only some of the list are known', async () => {
+  const [a, b, c] = ['A', 'B', 'C'].map((name) => ({
+    ...full(name),
+    id: newId(),
+  }));
+  await post({ pilots: [a, b] });
+  const stored = storedRows();
+  for (const pilots of [
+    [a, b, c],
+    [c, a],
+    [a, full('D')],
+  ]) {
+    expect((await post({ pilots })).status).toBe(400);
+    expect(storedRows()).toEqual(stored);
+  }
+});
+
 it('stores nobody when an id is taken, and leaves its pilot alone', async () => {
   const id = newId();
   await post({ ...full('First'), id });

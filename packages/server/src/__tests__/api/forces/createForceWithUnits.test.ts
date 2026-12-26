@@ -249,13 +249,32 @@ it('stores nothing when the server fails halfway, and one force on a retry', asy
 
   expect((await create(request)).status).toBe(201);
   expect(repository.getAllForces().map((force) => force.id)).toEqual([id]);
-
-  // Sent once more, it changes nothing.
-  const stored = storedRows(id);
-  expect((await create(request)).status).toBe(400);
-  expect(repository.getAllForces()).toHaveLength(1);
-  expect(storedRows(id)).toEqual(stored);
 });
+
+it.each<[string, () => object]>([
+  ['a force', () => ({})],
+  [
+    'a force with units',
+    () => ({
+      units: [
+        { unitId: 'atlas-as7-d', pilotId: pilot('Anna') },
+        { unitId: 'locust-lct-1v' },
+      ],
+    }),
+  ],
+])(
+  'answers the same when the browser sends %s twice, and stores it once',
+  async (_what, make) => {
+    const request = { ...make(), id: newRecordId('force') };
+    const first = await create(request);
+    expect(first.status).toBe(201);
+    const rows = storedRows(request.id);
+
+    expect(await create(request)).toEqual(first);
+    expect(storedCount()).toEqual([1, 4]);
+    expect(storedRows(request.id)).toEqual(rows);
+  },
+);
 
 it.each(['force-1', 'pilot-1', '', null, 7])(
   'refuses %j as the id of a new force',
