@@ -444,6 +444,8 @@ export interface IIntentErrorToastProps {
   readonly reason?: string;
   /** The last order in words, when the notice says what became of it. */
   readonly order?: string;
+  /** The game master can open the tools on this board. */
+  readonly gmTools?: boolean;
   readonly onDismiss: () => void;
 }
 
@@ -481,14 +483,24 @@ const NOTICE_TONES: Partial<Record<IntentNoticeKind, NoticeTone>> = {
 function lastOrderSentence(
   kind: IntentNoticeKind | undefined,
   order: string,
-): string {
+  gmTools: boolean,
+): React.ReactNode {
   switch (kind) {
     case IntentNoticeKind.LastOrderUnconfirmed:
       return `Could not verify your order: ${order}. Check the battle before trying again.`;
     case IntentNoticeKind.LastOrderAccepted:
-      return `Your order was accepted: ${order}.`;
+      return (
+        <>
+          <strong className="block sm:inline">Order accepted.</strong> {order}
+        </>
+      );
     case IntentNoticeKind.LastOrderMissed:
-      return `Your order was not carried out: ${order}. Check the battle and give it again if needed.`;
+      return (
+        <>
+          <strong className="block sm:inline">{order} failed.</strong>{' '}
+          {gmTools ? 'Retry in GM Tools if needed.' : 'Retry if still needed.'}
+        </>
+      );
     case IntentNoticeKind.LastOrderUndone:
       return `Your order no longer counts: ${order}. The battle went back to an earlier point.`;
     default:
@@ -508,6 +520,7 @@ export function IntentErrorToast({
   code,
   reason,
   order,
+  gmTools = false,
   onDismiss,
 }: IIntentErrorToastProps): React.ReactElement {
   const informational =
@@ -520,7 +533,7 @@ export function IntentErrorToast({
         data-testid={
           informational ? 'intent-notice-toast' : 'intent-error-toast'
         }
-        className="!py-1"
+        className="!gap-x-2 !py-1"
         action={
           <IconButton
             icon="close"
@@ -533,7 +546,7 @@ export function IntentErrorToast({
         }
       >
         <span data-code={code}>
-          {order && lastOrderSentence(kind, order)}
+          {order && lastOrderSentence(kind, order, gmTools)}
           {informational ? (
             reason
           ) : (

@@ -529,14 +529,6 @@ export function GameplayMapPanel({
           {view3d.notice}
         </div>
       )}
-      {session.currentState.fogView && !watching && (
-        <FoundNotice
-          key={`${session.id}:${playerSide}`}
-          contacts={session.currentState.fogView.contacts}
-          events={session.events}
-          tokens={mapTokens}
-        />
-      )}
       {session.currentState.fogView && (
         <BattleOutlet into="news">
           <RevealNotice
@@ -564,5 +556,23 @@ export function GameplayMapPanel({
       {!surface && interactivePhase && <HitChancePanel hitChance={hitChance} />}
     </div>
   );
-  return withBattleMiniatures(board, session.id, mapTokens, miniatureRoster);
+  const liveBoard =
+    session.currentState.fogView && !watching ? (
+      <FoundNotice
+        key={reader}
+        contacts={session.currentState.fogView.contacts}
+        events={session.events}
+        tokens={mapTokens}
+      >
+        {board}
+      </FoundNotice>
+    ) : (
+      board
+    );
+  return withBattleMiniatures(
+    liveBoard,
+    session.id,
+    mapTokens,
+    miniatureRoster,
+  );
 }

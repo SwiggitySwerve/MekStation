@@ -9,6 +9,9 @@ import { makeToken } from '@/utils/gameplay/__tests__/combatProjectionShared/fix
 import { createUnitRevealedEvent } from '@/utils/gameplay/gameEvents/unitRevealed';
 
 import { FOUND_NOTICE_MS, FoundNotice } from '../FoundNotice';
+import { createTabletopProjection } from '../HexMapDisplay/tabletopProjection';
+import { TabletopLabels } from '../tabletop/TabletopLabels';
+import { tabletopSideColor } from '../tabletop/TabletopLabels.headingTag';
 
 type Contacts = Readonly<Record<string, IFogContact>>;
 
@@ -54,6 +57,36 @@ describe('the notice that the own side found a unit', () => {
     expect(notice()).toHaveTextContent('Identified: Warhammer');
     look({ 'red-1': contact('exact') });
     expect(notice()).toHaveTextContent('Fully Known: Warhammer');
+  });
+
+  it('highlights only the matching map label while the notice is visible', () => {
+    const tokens = [TOKENS[0], { ...TOKENS[1], position: { q: 3, r: 0 } }];
+    const projection = createTabletopProjection(
+      tokens.map((t) => t.position),
+      new Map(),
+      0,
+    );
+    const map = (contacts: Contacts) => (
+      <FoundNotice contacts={contacts} events={[]} tokens={tokens}>
+        <svg>
+          <TabletopLabels tokens={tokens} projection={projection} scale={1} />
+        </svg>
+      </FoundNotice>
+    );
+    const { rerender, container } = render(map({}));
+    rerender(map({ 'red-1': contact('identified') }));
+    expect(notice()?.style.borderColor).toBe(
+      tabletopSideColor(GameSide.Opponent),
+    );
+    const highlighted = () => container.querySelectorAll('[data-newly-found]');
+    expect(highlighted()).toHaveLength(1);
+    expect(highlighted()[0]).toHaveAttribute('data-unit-id', 'red-1');
+    expect(highlighted()[0].querySelector('rect')).toHaveAttribute(
+      'stroke-width',
+      '3',
+    );
+    act(() => jest.advanceTimersByTime(FOUND_NOTICE_MS));
+    expect(highlighted()).toHaveLength(0);
   });
 
   it('goes by itself, and is not repeated', () => {
