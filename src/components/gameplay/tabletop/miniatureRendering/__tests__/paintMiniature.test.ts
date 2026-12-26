@@ -72,6 +72,31 @@ it('shades a receiver behind a left-hand caster even where the caster does not c
   expect(Math.abs(at(-12, -1))).toBeLessThan(5);
   expect(Math.abs(at(11, 4))).toBeLessThan(5);
 });
+it.each([1, 1.25, 1.5, 1.75, 2, 2.25])(
+  'lights the walls of a block without stripes of their own shadow at heading %s',
+  (facing) => {
+    const block = draw([plate('hull', [0, 0, 20], [24, 24, 40])], facing);
+    const at = (x: number, y: number) => luma(pixel(block, x, y));
+    // Below the rounded top edge, light may only rise or fall. A pixel that
+    // is brighter or darker than both its neighbours belongs to a stripe.
+    const kink = (before: number, here: number, after: number) =>
+      (here - before) * (here - after) > 0
+        ? Math.min(Math.abs(here - before), Math.abs(here - after))
+        : 0;
+    let worst = 0;
+    for (let x = -8; x <= 8; x += 0.2) {
+      for (let y = -10; y <= 0; y += 0.2) {
+        const here = at(x, y);
+        worst = Math.max(
+          worst,
+          kink(at(x, y - 0.2), here, at(x, y + 0.2)),
+          kink(at(x - 0.2, y), here, at(x + 0.2, y)),
+        );
+      }
+    }
+    expect(worst).toBeLessThan(2);
+  },
+);
 it('uses per-pixel depth for crossing bars independently of input order and preserves transparent gaps', () => {
   const arm = plate('upper', [0, 0, 12], [16, 5, 3], M.Helmet);
   const chest = plate('lower', [0, 0, 9], [5, 16, 3], M.Frame);
