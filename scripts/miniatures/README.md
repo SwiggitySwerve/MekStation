@@ -198,6 +198,7 @@ node --import tsx scripts/miniatures/bodies/build.ts valkyrie <dir>/Valkyrie-VLK
 node --import tsx scripts/miniatures/bodies/build.ts phoenixhawk <dir>/Phoenix-Hawk-PXH-1.stl <models repository>/bodies
 node --import tsx scripts/miniatures/bodies/build.ts griffin <dir>/Griffin-GRF-1N.stl <models repository>/bodies
 node --import tsx scripts/miniatures/bodies/build.ts vindicator <dir>/Vindicator-VND-1R.stl <models repository>/bodies
+node --import tsx scripts/miniatures/bodies/build.ts enforcer <dir>/Enforcer-ENF-4R.stl <models repository>/bodies
 node --import tsx scripts/miniatures/bodies/build.ts shadowhawk <dir>/Shadow-Hawk-SHD-2H.stl
 node --import tsx scripts/miniatures/bodies/build.ts stinger <dir>/Stinger-STG-3R.stl <folder with the print>
 node --import tsx scripts/miniatures/bodies/build.ts cyclops <dir>/Cyclops-CP-10-Z.stl <folder with the print>
@@ -212,7 +213,7 @@ node --import tsx scripts/miniatures/bodies/build.ts charger <dir>/Charger-CGR-1
 
 The Commando, Rifleman, Shadow Hawk and Spider build from code alone. [plates.ts](bodies/plates.ts) cuts convex hulls into bevelled plates over a recessed core and aligns parts between joints; it refuses planes that leave a solid open and a bevel that uses up its plate. [sculpt.ts](bodies/sculpt.ts) builds tapered shells, vents, face plates, domes and fists from those primitives. A part or fist whose `up` runs along its own direction takes a fixed one instead.
 
-The Griffin, the Phoenix Hawk, the Valkyrie and the Vindicator are sculpted outside MekStation. The shape, the built STL and the tool that builds it are in the [models repository](https://github.com/SwiggitySwerve/MekStation-miniatures), in `bodies/<mech>/`. MekStation keeps an exact copy of the `parts.json` beside each STL. It pins the STL by SHA-256 and names its parts in order, and [sculpted.ts](bodies/sculpted.ts) splits the file by it. The part names carry the paint: `-glass` is glass, `-frame-` a dark joint, throat or vent, `-rim` and `-bearing` bare metal, and everything else armor. To add such a body:
+The Enforcer, the Griffin, the Phoenix Hawk, the Valkyrie and the Vindicator are sculpted outside MekStation. The shape, the built STL and the tool that builds it are in the [models repository](https://github.com/SwiggitySwerve/MekStation-miniatures), in `bodies/<mech>/`. MekStation keeps an exact copy of the `parts.json` beside each STL. It pins the STL by SHA-256 and names its parts in order, and [sculpted.ts](bodies/sculpted.ts) splits the file by it. The part names carry the paint: `-glass` is glass, `-frame-` a dark joint, throat or vent, `-rim` and `-bearing` bare metal, and everything else armor. To add such a body:
 
 1. Copy its `parts.json` to `bodies/<mech>/`.
 2. Write `bodies/<mech>/index.ts`, which names the parts of the centre that stay with the legs.
