@@ -217,6 +217,10 @@ test('each player commands their own unit and the host can take over', async ({
 
     // Two teammates give up only together, and the other side reads nothing.
     await dana.getByRole('button', { name: 'Propose to Concede' }).click();
+    await expect(dana.getByTestId('concede-button')).toBeHidden();
+    await expect(
+      dana.getByTestId('concede-button-confirm'),
+    ).toHaveAccessibleName('Send Proposal');
     await picture(dana, info, 'propose-to-concede');
     await dana.getByTestId('concede-button-confirm').click();
     await expect(
@@ -340,7 +344,7 @@ test('each player commands their own unit and the host can take over', async ({
     await expect(wait).toBeVisible();
     const computer = { name: 'Let The Computer Play For Cal' };
     await wait.getByRole('button', computer).click();
-    await expect(wait).toContainText('Waiting for the answer of Bea.');
+    await expect(wait).toContainText('Waiting for Bea to agree.');
     const asked = bea.getByTestId('match-pause-overlay');
     await expect(asked).toContainText('Dana chose the computer.');
     await picture(dana, info, 'waiting-for-answer');
@@ -400,13 +404,13 @@ test('each player commands their own unit and the host can take over', async ({
       )
       .toBe(true);
     await openBattleDetails(dana, 'Match Details');
-    await dana.getByRole('button', { name: 'Mark Bea as Away' }).click();
+    await dana.getByRole('button', { name: 'Check on Bea' }).click();
     // They are asked first, and are away after thirty seconds of silence.
     await expect(bea.getByRole('button', { name: 'I Am Here' })).toBeVisible({
       timeout: 20_000,
     });
     await expect(
-      dana.getByText('Bea is asked whether they are there.').first(),
+      dana.getByText('Waiting for Bea to respond.').first(),
     ).toBeVisible();
     await picture(bea, info, 'are-you-there');
     await expect(wait).toHaveCount(0);

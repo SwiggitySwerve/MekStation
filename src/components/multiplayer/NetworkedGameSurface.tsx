@@ -720,13 +720,17 @@ function NetworkedBattle({
           />
           {concession}
           {localSide !== null && crew.concession.kind !== 'open' && (
-            <ConcedeControl
-              enabled={!crew.offline}
-              authorityKey={`${mirrorSession.id}:${localSide}`}
-              sideName={shared ? freeForAllName(shared.side) : undefined}
-              step={crew.concession.kind === 'propose' ? 'propose' : undefined}
-              onConcede={concede}
-            />
+            <div className="border-border-theme w-full max-w-sm border-t pt-3">
+              <ConcedeControl
+                enabled={!crew.offline}
+                authorityKey={`${mirrorSession.id}:${localSide}`}
+                sideName={shared ? freeForAllName(shared.side) : undefined}
+                step={
+                  crew.concession.kind === 'propose' ? 'propose' : undefined
+                }
+                onConcede={concede}
+              />
+            </div>
           )}
         </>
       )}
@@ -1022,7 +1026,7 @@ function NetworkedBattle({
                       tacticalLifecycle.commandsEnabled &&
                       !pauseNotice &&
                       !crew.explained
-                        ? 'bg-tactical-surface rounded-md p-2'
+                        ? 'bg-tactical-surface mt-2 rounded-md p-2 text-sm'
                         : 'sr-only'
                     }
                   >

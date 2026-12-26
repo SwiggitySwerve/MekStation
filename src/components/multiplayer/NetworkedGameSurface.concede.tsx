@@ -32,6 +32,7 @@ interface IConcedeControlProps {
   readonly sideName?: string | undefined;
   /** The order only proposes to give up, or agrees to that. */
   readonly step?: 'propose' | 'agree' | undefined;
+  readonly alternative?: React.ReactNode;
   readonly onConcede: () => void;
 }
 
@@ -51,6 +52,7 @@ export function ConcedeControl({
   authorityKey,
   sideName,
   step,
+  alternative,
   onConcede,
 }: IConcedeControlProps): React.ReactElement {
   const label = step
@@ -62,6 +64,8 @@ export function ConcedeControl({
     <ConfirmedOrder
       testId="concede-button"
       label={label}
+      replaceInline
+      alternative={alternative}
       enabled={enabled}
       describedBy={describedBy}
       authorityKey={authorityKey + ':' + (step ?? 'alone')}
@@ -82,7 +86,13 @@ export function ConcedeControl({
               : 'Your side loses and all its units withdraw. This cannot be undone.'
       }
       harmless={step === 'propose'}
-      confirmLabel={step || sideName ? label : 'Concede Match'}
+      confirmLabel={
+        step === 'propose'
+          ? 'Send Proposal'
+          : step || sideName
+            ? label
+            : 'Concede Match'
+      }
       triggerClassName={
         step === 'propose'
           ? buttonClasses('secondary')
@@ -109,23 +119,29 @@ export function ConcessionNotice({
   if (concession.kind !== 'open') return null;
   const { agreed, answers, by, open } = concession;
   const names = list.format(agreed ? ['You', ...by] : by);
+  const decline = (
+    <Button
+      type="button"
+      variant="secondary"
+      disabled={!enabled}
+      onClick={onDecline}
+    >
+      {agreed ? 'Take Back' : 'Decline'}
+    </Button>
+  );
   return (
-    <div className="bg-tactical-surface rounded-lg text-left">
+    <div className="bg-tactical-surface max-w-lg rounded-lg text-left">
       <Notice
         tone="warning"
+        className="text-balance"
         action={
           answers && (
             <div className="flex min-w-0 flex-wrap justify-end gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={!enabled}
-                onClick={onDecline}
-              >
-                {agreed ? 'Take Back' : 'Decline'}
-              </Button>
-              {(!agreed || open.length === 0) && (
+              {agreed && open.length > 0 ? (
+                decline
+              ) : (
                 <ConcedeControl
+                  alternative={decline}
                   step={agreed ? undefined : 'agree'}
                   enabled={enabled}
                   authorityKey={authorityKey}
@@ -138,7 +154,9 @@ export function ConcessionNotice({
       >
         {names} {agreed || by.length > 1 ? 'want' : 'wants'} to concede.
         {open.length > 0 && ` Waiting for ${list.format(open)}.`}
-        {agreed && open.length === 0 && ' If you concede now, your side loses.'}
+        {agreed &&
+          open.length === 0 &&
+          ' Only teammates still here and fighting need to agree. No more votes are needed. If you concede now, your side loses.'}
       </Notice>
     </div>
   );

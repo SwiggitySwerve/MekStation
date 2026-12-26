@@ -66,6 +66,8 @@ const list = (names: readonly string[]): string =>
     ? names.join('')
     : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 
+const UNTIL_HANDOVER = 'until the next phase after they return.';
+
 export function unitControlNotices({
   session,
   owners,
@@ -123,20 +125,20 @@ export function unitControlNotices({
         own.has(ownerPlayerId) || controllerPlayerId === ownerPlayerId
           ? []
           : [
-              `${seatedName(seats, ownerPlayerId) ?? 'A player'} is away. ${commanderName(seats, controllerPlayerId, hostPlayerId)} plays for them until they return.`,
+              `${seatedName(seats, ownerPlayerId) ?? 'A player'} is away. ${commanderName(seats, controllerPlayerId, hostPlayerId)} plays for them ${UNTIL_HANDOVER}`,
             ],
     );
   }
 
   function standingIn(owner: string, commander: string): string {
     if (commander === playerId)
-      return `${seatedName(seats, owner) ?? 'A teammate'} is away. You now command {units} until they return.`;
+      return `${seatedName(seats, owner) ?? 'A teammate'} is away. You now command {units} ${UNTIL_HANDOVER}`;
     const who = commanderName(seats, commander, hostPlayerId);
     if (owner === playerId && markedAway)
       return `${who} commands {units} while you are away.`;
     if (owner === playerId)
       return `${who} commands {units} for now. You take over again at the start of the next phase.`;
-    return `${seatedName(seats, owner) ?? 'A player'} is away. ${who} now commands {units} until they return.`;
+    return `${seatedName(seats, owner) ?? 'A player'} is away. ${who} now commands {units} ${UNTIL_HANDOVER}`;
   }
 
   function backInCommand(owner: string): string {

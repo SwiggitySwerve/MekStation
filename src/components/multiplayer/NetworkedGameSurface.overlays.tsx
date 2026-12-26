@@ -272,7 +272,7 @@ export function MatchPauseOverlay({
       )}
       {hosted && (
         <p className="text-text-theme-secondary mt-2 max-w-sm text-sm">
-          There is no time limit, and nobody loses for being away.
+          You can keep waiting. Nobody loses for being away.
         </p>
       )}
       {counting && (

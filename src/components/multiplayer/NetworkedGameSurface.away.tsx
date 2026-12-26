@@ -147,7 +147,7 @@ function MarkAwayButton({
       className="max-w-full [overflow-wrap:anywhere]"
       onClick={() => props.onAway?.({ kind: 'MarkAway', slotId: seat.slotId })}
     >
-      Mark {playerLabel(seat.occupant)} as Away
+      Check on {playerLabel(seat.occupant)}
     </Button>
   );
 }
@@ -170,6 +170,7 @@ function AwaitedPlayer({
   const name = seatPlayerLabel(seat, seats);
   const others = unanswered.filter((id) => id !== playerId);
   const reconnecting = isReconnecting(props, seat.occupant?.playerId);
+  const canChoose = decides && onAway && !reconnecting;
   const whoDecides = list.format(deciders.map((id) => nameOf(props, id)));
   const choices = [
     ...standInsFor(seats, seat.slotId, isAtTheTable(props)),
@@ -186,27 +187,34 @@ function AwaitedPlayer({
       aria-label={name}
       className="mt-3 flex w-full max-w-sm flex-col items-center gap-2"
     >
-      <p className="text-text-theme-secondary text-sm">
+      <p className="text-text-theme-primary text-sm font-medium text-balance">
         {reconnecting && `${name} lost the connection. `}
         {deciders.length === 0
           ? `Nobody here can decide who plays for ${name}.`
           : reconnecting
-            ? `If they are not back within ${RECONNECTING_MS / 1000} seconds, ${whoDecides} can decide who plays for them.`
+            ? `After ${RECONNECTING_MS / 1000} seconds, ${whoDecides} can choose a substitute or keep waiting.`
             : deciders.length === 1
-              ? `${sentenceStart(whoDecides)} ${decides ? 'decide' : 'decides'} who plays for ${name} meanwhile.`
-              : `${sentenceStart(whoDecides)} decide together who plays for ${name} meanwhile.`}
+              ? decides
+                ? `You can wait or choose who plays for ${name}.`
+                : `${sentenceStart(whoDecides)} decides who plays for ${name}.`
+              : `${sentenceStart(whoDecides)} must agree on who plays for ${name}.`}
       </p>
       {votes.map(({ by, standIn }) => (
-        <p key={by} className="text-sm text-amber-200">
+        <p key={by} className="text-text-theme-secondary text-sm">
           {sentenceStart(nameOf(props, by))}{' '}
           {standIn === null
             ? `marked ${name} as away.`
             : `chose ${standIn === COMPUTER_CONTROLLER ? 'the computer' : standIn === by ? 'to take over' : nameOf(props, standIn)}.`}
         </p>
       ))}
-      {decides &&
-        onAway &&
-        !reconnecting &&
+      {canChoose &&
+        !own &&
+        votes.some(({ standIn }) => standIn === COMPUTER_CONTROLLER) && (
+          <p className="text-sm font-medium text-amber-200">
+            Do you agree to let the computer play for {name}?
+          </p>
+        )}
+      {canChoose &&
         choices
           // With nobody left to answer, it was not carried out: offer it again.
           .filter(
@@ -215,7 +223,7 @@ function AwaitedPlayer({
           .map((standIn, index) => (
             <Button
               key={standIn}
-              className="max-w-full"
+              className="w-full max-w-xs"
               type="button"
               variant={
                 leading &&
@@ -240,9 +248,9 @@ function AwaitedPlayer({
             </Button>
           ))}
       {own && others.length > 0 && (
-        <p className="text-text-theme-secondary text-sm">
-          Waiting for the answer of{' '}
-          {list.format(others.map((id) => nameOf(props, id)))}.
+        <p className="text-sm font-medium text-amber-200">
+          Waiting for {list.format(others.map((id) => nameOf(props, id)))} to
+          agree.
         </p>
       )}
       {own &&
@@ -286,9 +294,11 @@ export function AwaitedPlayers({
         />
       ))}
       {asked.length > 0 && (
-        <p className="text-text-theme-muted my-3 max-w-sm text-xs">
-          They get their units back at the start of the next phase after they
-          return.
+        <p className="text-text-theme-secondary my-3 max-w-sm text-sm text-balance">
+          {asked.length === 1
+            ? `${seatPlayerLabel(asked[0], props.seats)} regains`
+            : 'Players regain'}{' '}
+          command at the start of the next phase after returning.
         </p>
       )}
     </>
@@ -355,7 +365,7 @@ function BoardNotice({
 }): React.ReactElement {
   return (
     <div className="bg-tactical-surface rounded-lg text-left">
-      <Notice tone="warning" action={action}>
+      <Notice tone="warning" className="text-balance" action={action}>
         {children}
       </Notice>
     </div>
@@ -401,8 +411,8 @@ export function AwayNotices(props: IAwayProps): React.ReactElement | null {
           >
             {asked
               ? self
-                ? `Are you there? Without an answer you are marked as away in ${AWAY_QUESTION_MS / 1000} seconds.`
-                : `${name} is asked whether they are there. Without an answer they are marked as away.`
+                ? `Are you there? Respond within ${AWAY_QUESTION_MS / 1000} seconds or you’ll be marked as away.`
+                : `Waiting for ${name} to respond. After ${AWAY_QUESTION_MS / 1000} seconds without a reply, they’ll be marked as away.`
               : `${sentenceStart(list.format(by))} asked to mark ${self ? 'you' : name} as away.`}
           </BoardNotice>,
         ];
@@ -424,8 +434,8 @@ export function MarkAwayList(props: IAwayProps): React.ReactElement | null {
         Player Not Answering
       </h3>
       <p id={description} className="text-text-theme-secondary text-sm">
-        The player has {AWAY_QUESTION_MS / 1000} seconds to answer before the
-        battle pauses.
+        We’ll ask if they’re here. If they don’t answer within{' '}
+        {AWAY_QUESTION_MS / 1000} seconds, the battle pauses.
       </p>
       {asked.map((seat) => (
         <MarkAwayButton
