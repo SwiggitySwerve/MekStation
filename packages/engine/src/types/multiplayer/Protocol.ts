@@ -510,11 +510,9 @@ const LaunchMatchIntentSchema = z.object({
 });
 
 /**
- * MarkSeatAi — host-only intent to convert a `pending` (disconnected)
- * human seat into an AI-controlled seat so the rest of the match can
- * continue. The seat's `kind` flips from `'human'` to `'ai'`, the
- * pending grace timer is cleared, and if no other seats remain pending
- * the server unpauses the match (broadcasts `MatchResumed`).
+ * MarkSeatAi: the computer plays the units of an awaited seat until its player
+ * is back. Like the two orders below it is an answer of one player: it takes
+ * effect once everybody who decides has given the same (`awayDeciders`).
  */
 const MarkSeatAiIntentSchema = z.object({
   kind: z.literal('MarkSeatAi'),
@@ -523,19 +521,34 @@ const MarkSeatAiIntentSchema = z.object({
 });
 
 /**
- * TakeOver: host only. The host commands the unit of an awaited teammate now
- * instead of after the reconnect time, until that player returns.
+ * TakeOver: a teammate commands the units of an awaited seat until its player
+ * is back. `playerId` names the teammate; absent, it is the sender. In a co-op
+ * mission only the host sends it, for themselves and with effect at once.
  */
 const TakeOverIntentSchema = z.object({
   kind: z.literal('TakeOver'),
   slotId: z.string().min(1),
+  playerId: z.string().min(1).optional(),
 });
 
+/** How long a connected player has to show that they are there. */
+export const AWAY_QUESTION_MS = 30_000;
+
 /**
- * ForfeitMatch: host only, in a match in progress. Between players the side
- * facing the host LOSES, and the server takes it only while that side is
- * missing: the battle waits for every human player on it. In a co-op mission
- * that side is the server's, so the host's own side loses instead.
+ * MarkAway: the player of the seat is connected but seems not to be at their
+ * page. They are asked first, and are away only when they do nothing in time.
+ */
+const MarkAwayIntentSchema = z.object({
+  kind: z.literal('MarkAway'),
+  slotId: z.string().min(1),
+});
+
+/** EndAway: the sender is back. Every other order of theirs says so too. */
+const EndAwayIntentSchema = z.object({ kind: z.literal('EndAway') });
+
+/**
+ * ForfeitMatch: only the host of a co-op mission in progress, whose side then
+ * loses. Between players nobody can make another side lose.
  */
 const ForfeitMatchIntentSchema = z.object({
   kind: z.literal('ForfeitMatch'),
@@ -590,6 +603,8 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   PickUnitIntentSchema,
   LaunchMatchIntentSchema,
   MarkSeatAiIntentSchema,
+  MarkAwayIntentSchema,
+  EndAwayIntentSchema,
   TakeOverIntentSchema,
   ForfeitMatchIntentSchema,
   RewindRequestIntentSchema,
@@ -1011,8 +1026,8 @@ export const ErrorCodeSchema = z.enum([
   'STORE_FAILURE',
   'INTERNAL_ERROR',
   // Engine-mutating intent rejected because the match is
-  // paused waiting for a pending peer to reconnect (or for the host
-  // to override via MarkSeatAi / ForfeitMatch).
+  // paused waiting for a player (or for somebody who
+  // stands in for them).
   'MATCH_PAUSED',
   // Intent integrity defenses.
   // RATE_LIMITED: the connection exceeded its per-connection
@@ -1136,6 +1151,30 @@ const CloseSchema = z.object({
 });
 
 /**
+ * What the players of a running battle have agreed about those who are away.
+ * Stored with the match, so that a restart asks nobody twice.
+ */
+const AwayStateSchema = z.object({
+  /** Players who are away although their page is connected. */
+  marked: z.array(z.string().min(1)),
+  /** Answers given while others who decide have not given the same yet. */
+  votes: z.array(
+    z.object({
+      slotId: z.string().min(1),
+      by: z.string().min(1),
+      /** Who should play the seat; null: its player counts as away. */
+      standIn: z.string().min(1).nullable(),
+    }),
+  ),
+  /**
+   * Connected players who are asked whether they are there, for at most
+   * `AWAY_QUESTION_MS`. Never stored.
+   */
+  asked: z.array(z.string().min(1)).optional(),
+});
+export type IAwayState = z.infer<typeof AwayStateSchema>;
+
+/**
  * LobbyUpdated — broadcast to all sockets in the match
  * whenever the seats array or status changes (occupy, leave, reassign,
  * AI toggle, ready, launch). Joiners haven't built an
@@ -1198,10 +1237,12 @@ export const LobbyUpdatedSchema = z.object({
     })
     .optional(),
   /**
-   * While in the lobby: seats whose player has no connection to the match.
-   * Absent when every seated player is connected. Never stored.
+   * Seats whose player has no connection to the match, in the lobby and in the
+   * battle. Absent when every seated player is connected. Never stored.
    */
   disconnectedSlots: z.array(z.string().min(1)).optional(),
+  /** Absent while nobody is marked as away and nothing is asked. */
+  away: AwayStateSchema.optional(),
 });
 export type ILobbyUpdated = z.infer<typeof LobbyUpdatedSchema>;
 
@@ -1223,8 +1264,8 @@ export type IOwnPicks = z.infer<typeof OwnPicksSchema>;
 
 /**
  * Why the server paused a match. One code per pause cause:
- *   - `peer-pending`: a human seat disconnected and is inside its grace
- *     window.
+ *   - `peer-pending`: a player, or the game master of a hosted match, is
+ *     away. Only a co-op mission waits with a time.
  *   - `gm-absent`: the campaign GM of a co-op mission is not connected.
  *   - `opponent-fault`: the server-driven co-op opponent stopped after
  *     an error.
@@ -1264,28 +1305,13 @@ export type IMatchPaused = z.infer<typeof MatchPausedSchema>;
 
 /**
  * MatchResumed — broadcast when the last pending seat reconnects (or
- * is replaced by AI via `MarkSeatAi`). Pairs with `MatchPaused`.
+ * somebody else plays for them). Pairs with `MatchPaused`.
  */
 const MatchResumedSchema = z.object({
   kind: z.literal('MatchResumed'),
   matchId: matchIdSchema,
   ts: tsSchema,
 });
-
-/**
- * SeatTimedOut — broadcast when the grace timer for a `pending` seat
- * expires without a reconnect. The host's UI promotes this to a modal
- * offering `MarkSeatAi` / `ForfeitMatch`. "Wait longer" is implicit; the
- * timer simply restarts on host inaction after the next intent.
- */
-const SeatTimedOutSchema = z.object({
-  kind: z.literal('SeatTimedOut'),
-  matchId: matchIdSchema,
-  ts: tsSchema,
-  slotId: z.string().min(1),
-  playerId: z.string().min(1),
-});
-export type ISeatTimedOut = z.infer<typeof SeatTimedOutSchema>;
 
 /**
  * HostMigrated — broadcast when the player holding `hostPlayerId` loses their
@@ -1407,7 +1433,6 @@ export const ServerMessageSchema = z.discriminatedUnion('kind', [
   OwnPicksSchema,
   MatchPausedSchema,
   MatchResumedSchema,
-  SeatTimedOutSchema,
   HostMigratedSchema,
   CampaignSnapshotMessageSchema,
   CampaignEventMessageSchema,
@@ -1443,12 +1468,9 @@ export const RECONNECT_MAX_MS = 10_000;
 export const RECONNECT_MULTIPLIER = 2;
 
 /**
- * Grace window before a `pending` seat times out and
- * the host gets the SeatTimedOut prompt.
- *
- * 60s is long enough for a
- * browser refresh or wifi roam, short enough that a hung match doesn't
- * waste the other players' evening.
+ * How long a co-op mission waits before a teammate commands the units of a
+ * missing player, and how long a host who left can still get the role back.
+ * A hosted battle waits without a time.
  */
 export const RECONNECT_GRACE_MS = 60_000;
 

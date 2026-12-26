@@ -444,7 +444,7 @@ describe('NetworkedGameSurface — lifecycle', () => {
     });
     const overlay = screen.getByTestId('match-pause-overlay');
     expect(overlay).toHaveTextContent('Waiting for the GM to return.');
-    expect(overlay).toHaveTextContent('Waiting for Guest to reconnect.');
+    expect(overlay).toHaveTextContent('Waiting for Guest to come back.');
     expect(screen.getByTestId('match-pause-countdown')).toHaveTextContent(
       '30s',
     );
@@ -540,7 +540,7 @@ describe('NetworkedGameSurface — lifecycle', () => {
           within(result).getByRole('link', { name: 'Watch Replay' }),
         ).toBeVisible();
         expect(screen.getByTestId('phase-name')).toHaveTextContent(
-          /^Player wins$/,
+          /^Alpha wins$/,
         );
         expect(banner).not.toHaveTextContent(/Shooting|Melee|left/i);
         for (const id of [

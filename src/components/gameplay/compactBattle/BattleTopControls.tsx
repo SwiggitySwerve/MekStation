@@ -141,7 +141,7 @@ export function BattleTopControls({
   const state = session.currentState;
   const descriptionId = React.useId();
   const instruction = turnInstruction(state, viewerSideOf(view));
-  const stage = turnStage(state);
+  const stage = turnStage(state, view.serverBattle?.sideNames);
   const goal = shownBattleGoal(
     state,
     session.config.turnLimit,

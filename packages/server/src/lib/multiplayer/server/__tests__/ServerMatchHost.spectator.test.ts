@@ -238,7 +238,7 @@ describe('ServerMatchHost spectator connection — design D5', () => {
     );
     expect(after.playerIds).toEqual(before.playerIds);
     expect(after.sideAssignments).toEqual(before.sideAssignments);
-    expect(host.getPendingPeersForTests()).toHaveLength(0);
+    expect(host.getAwaitedSlotsForTests()).toHaveLength(0);
     expect(await host.admitSocket(makeSocket(), 'pid_watcher')).toBeNull();
     await host.closeMatch();
   });

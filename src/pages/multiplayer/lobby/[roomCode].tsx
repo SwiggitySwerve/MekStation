@@ -42,7 +42,6 @@ import {
 import { useGmRewindProducers } from '@/pages-modules/multiplayer/useGmRewindProducers';
 import { useLobbyBattleRoster } from '@/pages-modules/multiplayer/useLobbyMovementCapabilities';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
-import { COMPUTER_CONTROLLER } from '@/types/gameplay/GameSessionInterfaces';
 import { isAtHomeDoor } from '@/utils/browserPage';
 import { readJson, requestOk, sendRequest } from '@/utils/loadJson';
 
@@ -394,10 +393,7 @@ function isPlayerAway({
   return fieldCommands(
     matchUnitOwners(lobbyState, mirrorSession.units),
     mirrorSession.currentState.units,
-  ).some(
-    ({ owner, commander }) =>
-      commander !== owner && commander !== COMPUTER_CONTROLLER,
-  );
+  ).some(({ owner, commander }) => commander !== owner);
 }
 
 /**
@@ -615,12 +611,9 @@ export default function LobbyPage(): React.ReactElement {
           seats={session.lobbyState.seats}
           playerId={tokenState.token.playerId}
           hostPlayerId={session.lobbyState.hostPlayerId}
-          onTakeOver={(slotId) =>
-            session.sendIntent({ kind: 'TakeOver', slotId })
-          }
-          onMarkSeatAi={(slotId) =>
-            session.sendIntent({ kind: 'MarkSeatAi', slotId })
-          }
+          onAway={session.sendIntent}
+          away={session.lobbyState.away}
+          disconnectedSlots={session.lobbyState.disconnectedSlots}
           // A host without a side runs the battle and gives no unit orders.
           spectator={lobbySeats.some(
             (seat) =>

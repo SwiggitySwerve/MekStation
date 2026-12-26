@@ -11,7 +11,6 @@ import type {
   ILobbyUpdated,
   IMatchPaused,
   IOwnPicks,
-  ISeatTimedOut,
   IServerMessage,
   IWentBackTo,
 } from '@/types/multiplayer/Protocol';
@@ -232,10 +231,6 @@ function handleMultiplayerEvent(
     handleMatchResumed(context);
     return;
   }
-  if (kind === 'SeatTimedOut') {
-    handleSeatTimedOut(raw as ISeatTimedOut, context);
-    return;
-  }
   if (kind === 'HostMigrated') {
     handleHostMigrated(
       raw as Extract<IServerMessage, { readonly kind: 'HostMigrated' }>,
@@ -295,12 +290,12 @@ function handleMatchPaused(
   const store = useGameplayStore.getState();
   if (store.localMatchStatus === 'aborted') return;
   context.setStatus('paused');
-  // Only a pending seat has a reconnect grace. A GM or opponent-fault
+  // Only a pending seat of a co-op mission has a reconnect grace. A GM or opponent-fault
   // pause with no pending seat must not invent one, and a snapshot that
   // no longer names a seat drops the earlier peer grace.
   const peerPending =
     paused.reason === 'peer-pending' || paused.pendingSlots.length > 0;
-  // A seat without a grace is past it: the match waits with no countdown.
+  // Without a grace the match waits with no countdown.
   const remainingMs = paused.graceRemainingMs ?? 0;
   if (peerPending) {
     const isHost =
@@ -324,12 +319,11 @@ function handleMatchPaused(
       ? (paused.pendingExpiresAtMs ?? null)
       : null,
   });
-  const remainingSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
   context.setError({
     code: 'MATCH_PAUSED',
     reason:
       paused.reason === 'peer-pending'
-        ? `Waiting for opponent to reconnect (${remainingSeconds} seconds remaining)...`
+        ? 'Waiting for a player to come back.'
         : MATCH_PAUSE_MESSAGES[paused.reason],
   });
 }
@@ -352,19 +346,6 @@ function handleMatchResumed(context: MatchLifecycleSetters): void {
   store.setLocalMatchStatus('live');
   context.setStatus('ready');
   clearMatchPause(context);
-}
-
-function handleSeatTimedOut(
-  timed: ISeatTimedOut,
-  context: EventHandlerContext,
-): void {
-  context.setStatus('error');
-  clearMatchPause(context);
-  context.setError({
-    code: 'SEAT_TIMED_OUT',
-    reason: `Seat ${timed.slotId} timed out.`,
-  });
-  useGameplayStore.getState().setLocalMatchStatus('aborted');
 }
 
 /**

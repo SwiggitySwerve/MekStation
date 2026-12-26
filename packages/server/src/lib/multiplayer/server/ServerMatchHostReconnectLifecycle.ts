@@ -1,64 +1,33 @@
-import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 import type {
   IPendingPeerEntry,
   PendingPeerTracker,
 } from '@/lib/multiplayer/server/reconnection/PendingPeerTracker';
-import type { IServerMatchHostCaptureContext } from '@/lib/multiplayer/server/ServerMatchHostCaptureContext';
-import type { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import type {
-  IEventMessage,
   IMatchPaused,
   IServerMessage,
   MatchPauseReason,
 } from '@/types/multiplayer/Protocol';
 
-import { sidesOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
 import { missionSlotId } from '@/lib/multiplayer/unitCommand';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
-import { intentRefusalMessage } from './intentRefusal';
-import { markMatchCompleted } from './matchCompletion';
-import {
-  concedeSides,
-  type IServerMatchHostLobbyContext,
-} from './ServerMatchHostLobbyIntents';
-
-export interface IServerMatchHostReconnectContext extends IServerMatchHostCaptureContext {
+export interface IServerMatchHostReconnectContext {
   readonly matchId: string;
   readonly store: IMatchStore;
-  readonly session: InteractiveSession;
   readonly pendingPeers: PendingPeerTracker;
-  readonly closed: boolean;
-  readonly isPaused: boolean;
   readonly setPaused: (paused: boolean) => void;
   readonly broadcast: (message: IServerMessage) => void;
-  readonly broadcastEvent: (message: IEventMessage) => Promise<void>;
-  readonly closeMatch: () => Promise<void>;
-  readonly tryPublishOutcome: () => void;
   /** Current pause snapshot across every cause; null when none is active. */
   readonly pauseSnapshot: () => IMatchPaused | null;
-  /**
-   * Hand the missing player's units to teammates. Returns their sides on
-   * which nobody is left to do so, which concede; null when the match names
-   * no unit owners, and then every side of the player concedes.
-   */
-  readonly takeOverUnits?: (playerId: string) => readonly GameSide[] | null;
-  readonly commitConcession: IServerMatchHostLobbyContext['commitConcession'];
-  readonly isConnected: IServerMatchHostLobbyContext['isConnected'];
-  /** Run after the orders already accepted, on the current game. */
-  readonly queueTimeout: (run: () => Promise<void>) => void;
-  /**
-   * Take the sides out of a free-for-all. False when their concession ends
-   * the battle.
-   */
-  readonly leaveFreeForAll?: (sides: readonly GameSide[]) => boolean;
+  /** In a mission: hand the missing player's units to a teammate. */
+  readonly takeOverUnits: (playerId: string) => void;
 }
 
 export interface IPauseCauses {
   readonly matchId: string;
   readonly pending: readonly IPendingPeerEntry[];
-  /** Seats past their reconnect time with nobody to stand in yet. */
+  /** Seats awaited without a time. */
   readonly unattended?: readonly string[];
   readonly gmAbsent: boolean;
   readonly opponentFaulted: boolean;
@@ -90,8 +59,9 @@ export function buildPauseSnapshot(causes: IPauseCauses): IMatchPaused | null {
     reason,
     pendingSlots: missingSlots,
   };
-  if (causes.pending.length === 0) return paused;
-  const nextExpiry = Math.min(...causes.pending.map((p) => p.expiresAt));
+  const expiries = causes.pending.flatMap(({ expiresAt }) => expiresAt ?? []);
+  if (expiries.length === 0) return paused;
+  const nextExpiry = Math.min(...expiries);
   return {
     ...paused,
     graceRemainingMs: Math.max(0, nextExpiry - Date.now()),
@@ -116,6 +86,10 @@ export function pauseRefusalReason(reason: MatchPauseReason | null): string {
   }
 }
 
+/**
+ * The battle waits for the player's seats. Only a co-op mission waits with a
+ * time, after which a teammate takes over; no wait ever makes a side lose.
+ */
 export async function maybeMarkPlayerPending(
   ctx: IServerMatchHostReconnectContext,
   playerId: string,
@@ -137,31 +111,12 @@ export async function maybeMarkPlayerPending(
   )
     slotIds.push(missionSlotId(playerId));
   if (slotIds.length === 0) return;
-  ctx.pendingPeers.markPending(playerId, slotIds, (entry) =>
-    handleGraceTimeout(ctx, entry),
+  ctx.pendingPeers.markPending(
+    playerId,
+    slotIds,
+    meta.coopMission ? () => ctx.takeOverUnits(playerId) : undefined,
   );
   broadcastPauseSnapshot(ctx);
-}
-
-export function handleGraceTimeout(
-  ctx: IServerMatchHostReconnectContext,
-  entry: IPendingPeerEntry,
-): void {
-  if (ctx.closed) return;
-  const lost = ctx.takeOverUnits?.(entry.playerId) ?? null;
-  if (lost?.length === 0) return;
-  for (const slotId of entry.slotIds)
-    ctx.broadcast({
-      kind: 'SeatTimedOut',
-      matchId: ctx.matchId,
-      ts: nowIso(),
-      slotId,
-      playerId: entry.playerId,
-    });
-  if (lost && ctx.leaveFreeForAll?.(lost)) return;
-  ctx.queueTimeout(() =>
-    completeExpiredPendingMatch(ctx, entry.playerId, lost),
-  );
 }
 
 /**
@@ -198,100 +153,4 @@ function broadcastPauseSnapshot(ctx: IServerMatchHostReconnectContext): void {
   ctx.setPaused(true);
   const snapshot = ctx.pauseSnapshot();
   if (snapshot) ctx.broadcast(snapshot);
-}
-
-/**
- * Conclude a match whose reconnect grace window expired. While a teammate
- * can stand in, units change hands instead (`takeOverUnits`), and a co-op
- * mission never gets here.
- *
- * A server-authoritative
- * match must NOT end via the legacy `reason: 'aborted'` abort path.
- * When the grace timer fires we complete the match cleanly through the
- * normal outcome path — the timed-out player's sides are conceded so the
- * surviving players get a clean win and the `CombatOutcomeReady` bus
- * fires exactly as it would for any conceded match.
- *
- * `timedOutPlayerId` is the player whose grace expired and `lost` the
- * sides that concede; without it they are all of the player's sides in
- * `meta.sideAssignments`. If no side can be
- * resolved (corrupt meta) we fall back to `abortMatch` so the match
- * still reaches a terminal `GameEnded` event rather than hanging — a
- * documented last-resort, not the primary path.
- */
-async function completeExpiredPendingMatch(
-  ctx: IServerMatchHostReconnectContext,
-  timedOutPlayerId: string,
-  lost: readonly GameSide[] | null,
-): Promise<void> {
-  if (ctx.closed) return;
-  ctx.pendingPeers.clearAll();
-  ctx.setPaused(false);
-
-  // Resolve which sides to concede so the surviving players win.
-  let conceded = lost ?? [];
-  if (lost === null)
-    try {
-      const meta = await ctx.store.getMatchMeta(ctx.matchId);
-      conceded = sidesOfPlayer(
-        meta.sideAssignments,
-        timedOutPlayerId,
-      ) as readonly GameSide[];
-    } catch {
-      conceded = [];
-    }
-
-  const committed = await ctx.commitConcession(
-    { playerId: 'server:reconnect-timeout' },
-    conceded,
-  );
-  if (committed !== null) {
-    if (!committed.some((message) => message.kind === 'Error'))
-      await ctx.closeMatch();
-    // The end was not stored: wait for the player once more, then try again.
-    else if (!ctx.isConnected(timedOutPlayerId))
-      await maybeMarkPlayerPending(ctx, timedOutPlayerId);
-    return;
-  }
-
-  ctx.installFreshCapture();
-  try {
-    // Aborts only as a last resort, when meta could not be resolved.
-    concedeSides(ctx.session, conceded);
-  } catch (e) {
-    // A server-driven timeout has no submitting socket. Log its failure only.
-    intentRefusalMessage(
-      ctx.matchId,
-      'INVALID_INTENT',
-      e instanceof Error ? e.message : 'Reconnect grace timeout rejected',
-    );
-    return;
-  }
-
-  const newEvents = ctx.stampRollsOnNewEvents(ctx.drainNewEvents());
-  for (const event of newEvents) {
-    try {
-      await ctx.store.appendEvent(ctx.matchId, event);
-    } catch (e) {
-      // A server-driven timeout has no submitting socket. Log its failure only.
-      intentRefusalMessage(
-        ctx.matchId,
-        'STORE_FAILURE',
-        e instanceof Error ? e.message : 'Store append failed',
-      );
-      await ctx.closeMatch();
-      return;
-    }
-    await ctx.broadcastEvent({
-      kind: 'Event',
-      matchId: ctx.matchId,
-      ts: nowIso(),
-      event,
-    });
-  }
-
-  ctx.tryPublishOutcome();
-  // Close first: the replay takes a moment and nobody should wait for it.
-  await ctx.closeMatch();
-  await markMatchCompleted(ctx.store, ctx.matchId, newEvents);
 }

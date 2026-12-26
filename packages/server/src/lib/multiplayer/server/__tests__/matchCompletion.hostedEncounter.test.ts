@@ -43,11 +43,7 @@ import {
   GamePhase,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
-import {
-  type IIntent,
-  nowIso,
-  RECONNECT_GRACE_MS,
-} from '@/types/multiplayer/Protocol';
+import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 import {
   endGame,
   hydrateGameSessionFromEvents,
@@ -81,7 +77,6 @@ import {
 import { ServerMatchHost } from '../ServerMatchHost';
 import { buildHostSession } from '../ServerMatchHostBootstrap';
 import { createPersistedHost } from './matchHostPersistence.test-helpers';
-import { loseRival } from './missingRival.test-helpers';
 
 const AT = '2026-12-14T00:00:00.000Z';
 let dir: string;
@@ -272,13 +267,6 @@ describe('markMatchCompleted completes the hosted encounter', () => {
   });
 });
 
-/** Let real storage work finish while the clock is faked. */
-async function settled(done: () => boolean): Promise<void> {
-  for (let turn = 0; turn < 5_000 && !done(); turn += 1)
-    await new Promise((resolve) => setImmediate(resolve));
-  expect(done()).toBe(true);
-}
-
 describe('real host paths', () => {
   function unit(id: string, side: GameSide): IGameUnit {
     return {
@@ -312,19 +300,18 @@ describe('real host paths', () => {
     return created;
   }
 
-  it('a host forfeit commits GameEnded and completes the linked encounter', async () => {
+  it('a concession commits GameEnded and completes the linked encounter', async () => {
     const store = new InMemoryMatchStore({ quiet: true });
     const matchHost = await host(store, 'coop-forfeit');
     const encounterId = linkedEncounter('coop-forfeit');
     try {
-      await loseRival(store, matchHost, 'coop-forfeit', 'p1');
       const frames = await matchHost.handleIntent({
         kind: 'Intent',
         matchId: 'coop-forfeit',
         ts: nowIso(),
         playerId: 'p1',
-        intentId: 'forfeit-1',
-        intent: { kind: 'ForfeitMatch' },
+        intentId: 'concede-1',
+        intent: { kind: 'Concede', side: 'player' },
       } as unknown as IIntent);
       expect(frames.some((frame) => frame.kind === 'Error')).toBe(false);
       expect((await store.getEvents('coop-forfeit')).at(-1)?.type).toBe(
@@ -354,14 +341,9 @@ describe('real host paths', () => {
     expect(encounterRow(encounterId).status).toBe(EncounterStatus.Launched);
   });
 
-  it.each([
-    ['a forfeit', 'off'],
-    ['a forfeit', 'enabled'],
-    ['a rival who stays away', 'enabled'],
-    ['a rival who stays away while a write fails', 'enabled'],
-  ] as const)(
-    'boot repair completes the encounter of a match ended by %s (journal %s)',
-    async (ending, mode) => {
+  it.each(['off', 'enabled'] as const)(
+    'boot repair completes the encounter of a match ended by a concession (journal %s)',
+    async (mode) => {
       _setCombatJournalAuthorityModeForTests(mode);
       resetUnitRepository();
       const custom = getUnitRepository().create({
@@ -409,46 +391,16 @@ describe('real host paths', () => {
         const close = jest
           .spyOn(store, 'closeMatch')
           .mockRejectedValueOnce(new Error('process died'));
-        // Only the reconnect time runs on the fake clock; storage stays real.
-        jest.useFakeTimers({
-          doNotFake: [
-            'nextTick',
-            'queueMicrotask',
-            'setImmediate',
-            'performance',
-          ],
-        });
-        await loseRival(store, matchHost, 'coop-boot-ended', 'p1', 'p2');
-        if (ending === 'a forfeit')
-          await matchHost
-            .handleIntent({
-              kind: 'Intent',
-              matchId: 'coop-boot-ended',
-              ts: nowIso(),
-              playerId: 'p1',
-              intentId: 'forfeit-boot',
-              intent: { kind: 'ForfeitMatch' },
-            } as unknown as IIntent)
-            .catch(() => undefined);
-        else {
-          await settled(() => matchHost.getPendingPeersForTests().length > 0);
-          const write = jest.spyOn(store, 'appendCommandBatch');
-          if (ending === 'a rival who stays away while a write fails')
-            write.mockRejectedValueOnce(new Error('disk full'));
-          jest.advanceTimersByTime(RECONNECT_GRACE_MS);
-          if (ending === 'a rival who stays away while a write fails') {
-            // Nothing was stored, so the rival gets another reconnect time.
-            await settled(
-              () =>
-                write.mock.calls.length > 0 &&
-                matchHost.getPendingPeersForTests().length > 0,
-            );
-            expect(close).not.toHaveBeenCalled();
-            jest.advanceTimersByTime(RECONNECT_GRACE_MS);
-          }
-          await settled(() => close.mock.calls.length > 0);
-        }
-        jest.useRealTimers();
+        await matchHost
+          .handleIntent({
+            kind: 'Intent',
+            matchId: 'coop-boot-ended',
+            ts: nowIso(),
+            playerId: 'p1',
+            intentId: 'concede-boot',
+            intent: { kind: 'Concede', side: 'player' },
+          } as unknown as IIntent)
+          .catch(() => undefined);
         // The end is on the effective history, where every reader looks for it.
         expect(
           (await readEffectiveCommittedEvents(store, 'coop-boot-ended'))?.at(-1)

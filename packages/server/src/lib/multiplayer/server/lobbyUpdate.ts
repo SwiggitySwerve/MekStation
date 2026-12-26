@@ -61,17 +61,23 @@ function matchSetup(
 }
 
 /**
- * The lobby as every member sees it now: the setup until the launch, and the
- * seats whose player lost the connection.
+ * The lobby as every member sees it now: the setup until the launch, the
+ * seats whose player lost the connection, and who counts as away or is asked
+ * whether they are there.
  */
 export function lobbyUpdate(
   meta: IMatchMeta,
   session: IGameSession,
   isConnected: (playerId: string) => boolean,
   playerRefs: ReadonlyMap<string, IPlayerRef>,
+  askedPlayers: readonly string[],
   intentId?: string,
 ): ILobbyUpdated {
   const lost = disconnectedSlots(meta, isConnected);
+  const away =
+    askedPlayers.length > 0
+      ? { marked: [], votes: [], ...meta.away, asked: [...askedPlayers] }
+      : meta.away;
   return {
     kind: 'LobbyUpdated',
     ...(intentId !== undefined && { intentId }),
@@ -85,5 +91,6 @@ export function lobbyUpdate(
       match: matchSetup(meta, session, playerRefs),
     }),
     ...(lost.length > 0 && { disconnectedSlots: lost }),
+    ...(away && { away }),
   };
 }

@@ -87,6 +87,8 @@ export interface IServerMatchHostReplayContext {
   /** Whether the player has an open connection to this match. */
   readonly isConnected: (playerId: string) => boolean;
   readonly playerRefs: ReadonlyMap<string, IPlayerRef>;
+  /** Connected players who are asked right now whether they are there. */
+  readonly askedPlayers: () => readonly string[];
   readonly viewerResolver: AuthorizedViewerResolver;
   readonly deliveryCursors: ViewerDeliveryCursors;
   readonly fogFrames: FogFrames;
@@ -505,6 +507,7 @@ function sendLobbyBaseline(
     ctx.session.getSession(),
     ctx.isConnected,
     ctx.playerRefs,
+    ctx.askedPlayers(),
   );
   const guarded = MATCH_WIRE_PUBLICATION_BOUNDARY.guardBaseline(viewer, update);
   if (guarded.kind === 'failure') {

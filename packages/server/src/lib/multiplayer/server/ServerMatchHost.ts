@@ -128,7 +128,7 @@ import {
 } from '@/lib/p2p/matchLogStorage';
 import { readServerCustomCombatDefinition } from '@/services/units/serverCustomCombatDefinition';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import { GameSide, GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 import {
   type IErrorCode,
   type IIntent,
@@ -136,6 +136,7 @@ import {
   type IMatchPaused,
   type IServerMessage,
   type IWentBackTo,
+  AWAY_QUESTION_MS,
   nowIso,
 } from '@/types/multiplayer/Protocol';
 import { itemAt } from '@/utils/indexed';
@@ -152,7 +153,7 @@ import { driveCoopOpponent } from './CoopOpponentDriver';
 import { bindViewerDeliveryPersist } from './DurableMatchStore.viewerDelivery';
 import { FogFrames } from './fogFrames';
 import { FogStreamChanges } from './fogStreamChanges';
-import { holdsLobbySeat } from './lobby/lobbyPresence';
+import { holdsNamedSeat } from './lobby/lobbyPresence';
 import {
   launchedUnits,
   ownPicks,
@@ -174,6 +175,12 @@ import {
   resolveRecoveredRandomSeed,
 } from './matchUnitBootstrap';
 import { matchViewerHead } from './matchViewerHead';
+import {
+  countVotes,
+  isAwayIntent,
+  withoutAbsence,
+  withSilentPlayer,
+} from './ServerMatchHostAway';
 import {
   bindBootstrapMatchId,
   buildHostSession,
@@ -210,10 +217,6 @@ import {
 import { ServerMatchHostUnitControl } from './ServerMatchHostUnitControl';
 
 type ReconnectMetadataReader = Pick<MatchLogStorage, 'getMatchMetadata'>;
-type PendingPeerSnapshot = {
-  readonly playerId: string;
-  readonly slotId: string;
-};
 
 // Re-exported for external consumers (e.g. websocket upgrade handler) so the
 // canonical home (`ServerMatchSocketTypes`) doesn't force a path change.
@@ -267,8 +270,9 @@ export class ServerMatchHost {
   private readonly playerRefs = new Map<string, IPlayerRef>();
 
   /**
-   * Grace timers, one per disconnected human seat. Cleared on reconnect, on
-   * `MarkSeatAi`, or on `closeMatch` (the last via `clearAll`).
+   * Awaited players of a co-op mission, each with a grace timer, and of a
+   * match that names no unit owners, without one. Cleared on reconnect, when
+   * somebody else plays for them, or on `closeMatch` (via `clearAll`).
    */
   private readonly pendingPeers = new PendingPeerTracker();
 
@@ -283,8 +287,8 @@ export class ServerMatchHost {
   /**
    * While at least one human seat is `pending`, the host pauses
    * engine-mutating intents (`Move`, `Attack`, `AdvancePhase`,
-   * `Concede`). Lobby intents, including the `MarkSeatAi`/`ForfeitMatch`
-   * host overrides, are still allowed.
+   * `Concede`). Lobby intents, including the decisions about who is away,
+   * are still allowed.
    */
   private isPaused = false;
   private opponentEpoch = 0;
@@ -685,6 +689,7 @@ export class ServerMatchHost {
       if (this.closed) return;
       await this.runRewindRebuild(input);
       await this.settleUnitControl();
+      await this.waitAgain();
       await this.driveOpponent();
     });
   };
@@ -738,6 +743,7 @@ export class ServerMatchHost {
       return;
     }
     await this.settleUnitControl();
+    await this.waitAgain();
     await this.driveOpponent();
   }
 
@@ -1080,16 +1086,9 @@ export class ServerMatchHost {
     context: () => buildIntentContext(this.internals(true)),
   });
 
-  /**
-   * The reconnect time of `playerId` ran out. Teammates take over inside the
-   * match queue. Returns the sides with nobody left, which concede.
-   */
-  private takeOverUnits = (playerId: string): readonly GameSide[] | null => {
-    const lost = this.unitControl.noteLost(
-      playerId,
-      this.pendingPeers.isPending,
-    );
-    if (lost === null || lost.length > 0) return lost;
+  /** The reconnect time of a mission's player ran out: a teammate takes over. */
+  private takeOverUnits = (playerId: string): void => {
+    this.unitControl.noteLost(playerId);
     void this.queueCommand(async () => {
       await this.settleUnitControl();
       // A rewind may have left nothing to hand over: then play on. While the
@@ -1100,7 +1099,6 @@ export class ServerMatchHost {
     }).catch((error) => {
       logger.error('[ServerMatchHost] unit takeover failed', error);
     });
-    return lost;
   };
 
   /** Commit a server-made end of the game like any other order. */
@@ -1123,36 +1121,147 @@ export class ServerMatchHost {
     return result.messages;
   }
 
-  /**
-   * The reconnect time of a player ran out and nobody stands in: with two or
-   * more other sides left, theirs leave and the battle goes on.
-   */
-  private leaveFreeForAll = (sides: readonly GameSide[]): boolean => {
-    if (!this.unitControl.fightsOnWithout(sides)) return false;
-    void this.queueCommand(async () => {
-      // Orders queued before this one may have thinned the field.
-      for (const side of sides) await this.unitControl.concede(side);
-      await this.settleUnitControl();
-      if (!this.maybeResume() && this.isPaused && !this.closed)
-        this.broadcastPauseState();
-      await this.driveOpponent();
-    }).catch((error) => {
-      logger.error('[ServerMatchHost] side removal failed', error);
-    });
-    return true;
-  };
-
-  /** The host does not wait for the reconnect time of an awaited teammate. */
-  private takeOverSeat = async (
+  /** The host of a mission does not wait for a teammate's reconnect time. */
+  private takeOverMissionUnits = async (
     playerId: string,
   ): Promise<readonly IServerMessage[]> => {
     this.pendingPeers.clearPending(playerId);
-    this.unitControl.noteLost(playerId, this.pendingPeers.isPending);
+    this.unitControl.noteLost(playerId);
     const messages = await this.settleUnitControl();
     // Another seat may still be awaited; the pause then names only that one.
     if (this.isPaused && !this.closed) this.broadcastPauseState();
     return messages;
   };
+
+  /** Whoever decides has given the units of an awaited seat to `standIn`. */
+  private letPlay = async (
+    slotId: string,
+    standIn: string,
+  ): Promise<readonly IServerMessage[]> => {
+    // A match that names no unit owners waits by the seat alone.
+    for (const { playerId, slotIds } of this.pendingPeers.getAllPending())
+      if (slotIds.includes(slotId)) this.pendingPeers.clearPending(playerId);
+    return this.unitControl.handOver(slotId, standIn);
+  };
+
+  /** The seats the last pause of a hosted match named. */
+  private awaitedNow = '';
+
+  /**
+   * Pauses or resumes a match that waits without a time after a change of who
+   * is here, and tells everybody when the pause names others than before.
+   */
+  private refreshWait = async (): Promise<void> => {
+    await this.unitControl.load();
+    if (this.closed) return;
+    if (this.session.getSession().currentState.status !== GameStatus.Active)
+      this.pendingPeers.clearAll();
+    const awaited = this.awaitedSlots();
+    if (awaited.length === 0) return void this.maybeResume();
+    const named = JSON.stringify(awaited);
+    if (this.isPaused && named === this.awaitedNow) return;
+    this.isPaused = true;
+    this.awaitedNow = named;
+    this.broadcastPauseState();
+  };
+
+  /** Every seat whose player, or game master, the battle waits for. */
+  private awaitedSlots = (): readonly string[] => [
+    ...this.pendingPeers.getAllPending().flatMap((entry) => entry.slotIds),
+    ...this.unitControl.unattendedSlots(),
+  ];
+
+  /**
+   * A battle that went back may need a player whose units were handed over.
+   * With nobody connected the first to join starts the wait.
+   */
+  private async waitAgain(): Promise<void> {
+    if (this.hasConnections() && this.unitControl.waitsWithoutTime())
+      await this.refreshWait();
+  }
+
+  /** Connected players who are asked whether they are there, with the clock. */
+  private readonly questions = new Map<string, ReturnType<typeof setTimeout>>();
+
+  private askedPlayers = (): readonly string[] =>
+    Array.from(this.questions.keys());
+
+  private askWhetherHere = (playerId: string): void => {
+    if (this.questions.has(playerId)) return;
+    const clock = setTimeout(() => {
+      void this.queueCommand(() => this.markSilent(playerId, clock)).catch(
+        (error) => {
+          logger.error('[ServerMatchHost] player not marked as away', error);
+        },
+      );
+    }, AWAY_QUESTION_MS);
+    clock.unref?.();
+    this.questions.set(playerId, clock);
+  };
+
+  /** True when the player was being asked. */
+  private dropQuestion(playerId: string): boolean {
+    clearTimeout(this.questions.get(playerId));
+    return this.questions.delete(playerId);
+  }
+
+  private dropAllQuestions(): void {
+    for (const playerId of this.askedPlayers()) this.dropQuestion(playerId);
+  }
+
+  /** The time to answer is over: the player counts as away. */
+  private async markSilent(
+    playerId: string,
+    clock: ReturnType<typeof setTimeout>,
+  ): Promise<void> {
+    if (this.closed || this.questions.get(playerId) !== clock) return;
+    this.dropQuestion(playerId);
+    const { meta } = await updateMatchSeats(
+      this.store,
+      this.matchId,
+      (current) => withSilentPlayer(current, playerId),
+    ).catch(async (error) => {
+      logger.error('[ServerMatchHost] player not marked as away', error);
+      return { meta: await this.store.getMatchMeta(this.matchId) };
+    });
+    this.broadcast(this.lobbyNow(meta));
+    await this.presenceChanged();
+  }
+
+  /** The player is here: see `withoutAbsence`. */
+  private async noteHere(playerId: string, acted: boolean): Promise<void> {
+    const answered = acted && this.dropQuestion(playerId);
+    const update = await updateMatchSeats(this.store, this.matchId, (meta) =>
+      withoutAbsence(meta, playerId, acted),
+    );
+    if (answered || update.kind === 'applied')
+      this.broadcast(this.lobbyNow(update.meta));
+    // An order of somebody who was here all along changes nothing.
+    else if (acted) return;
+    await this.presenceChanged();
+  }
+
+  /**
+   * After a change of who is here: hands units back, counts the open answers
+   * again and pauses or resumes. The battle then goes on by itself where the
+   * computer is to act.
+   */
+  private async presenceChanged(): Promise<void> {
+    const waited = this.isPaused;
+    await this.settleUnitControl();
+    const counted = await countVotes(buildLobbyContext(this.internals())).catch(
+      (error) => {
+        logger.error('[ServerMatchHost] answers not carried out', error);
+        return null;
+      },
+    );
+    if (counted) this.broadcast(this.lobbyNow(counted.meta));
+    if (counted || this.unitControl.waitsWithoutTime())
+      await this.refreshWait();
+    if (!waited || this.isPaused) return;
+    await this.driveOpponent();
+    await this.settleUnitControl();
+  }
 
   /** Commit the unit handovers due now and lift a pause they resolve. */
   private async settleUnitControl(): Promise<readonly IServerMessage[]> {
@@ -1167,9 +1276,11 @@ export class ServerMatchHost {
    * numbers, so after one everybody counts as having opened the battle.
    *
    * A friend from the home network has no way back after a restart until the
-   * host opens the home door again, so they are waited for without a time.
+   * host opens the home door again, so they are waited for without a time, as
+   * everybody is in a hosted match.
    */
   private async startMissingReconnectTimes(): Promise<void> {
+    if (this.unitControl.waitsWithoutTime()) return this.refreshWait();
     let shutOut = false;
     for (const playerId of this.unitControl.unannouncedAbsentees(
       (id) =>
@@ -1187,7 +1298,7 @@ export class ServerMatchHost {
     }
     if (!shutOut) return;
     await this.settleUnitControl();
-    if (this.unitControl.unattended().length === 0) return;
+    if (this.unitControl.unattendedSlots().length === 0) return;
     this.isPaused = true;
     this.broadcastPauseState();
   }
@@ -1210,9 +1321,8 @@ export class ServerMatchHost {
    *     longest-connected surviving human seat so privileged operations stay
    *     available. Campaign GM hosts refuse that promotion; `hostPlayerId`
    *     stays the GM.
-   *   - The dropped seat enters the pending/grace path so the match pauses
-   *     rather than aborting. GM refusal still takes this path so the session
-   *     reaches the durable paused state.
+   *   - The match pauses for the dropped seat, or for the game master, who is
+   *     never replaced.
    * Migration runs first so a privileged op issued during the pause is
    * authorized against the already-migrated host.
    */
@@ -1251,16 +1361,21 @@ export class ServerMatchHost {
       }
       return;
     }
+    // Who has no connection is away without being asked.
+    this.dropQuestion(playerId);
     this.announceLobbyPresence(meta, playerId);
     await this.migrateHostIfNeeded(playerId);
     // A stand-in who leaves hands units back to an owner who is here now.
     await this.settleUnitControl();
     if (!this.unitControl.battleNeeds(playerId)) {
+      await this.presenceChanged();
       // The drop stopped the computer's turn; nobody is awaited, so go on.
       await this.driveOpponent();
       return;
     }
-    await this.maybeMarkPlayerPending(playerId);
+    if (!this.unitControl.waitsWithoutTime())
+      await this.maybeMarkPlayerPending(playerId);
+    await this.presenceChanged();
   }
 
   /** The lobby as every member sees it now. */
@@ -1270,15 +1385,13 @@ export class ServerMatchHost {
       this.session.getSession(),
       this.lifecycle.hasPlayer,
       this.playerRefs,
+      this.askedPlayers(),
     );
   }
 
-  /**
-   * Sends the lobby again when a seated player's connection is lost or back.
-   * A match that has started pauses instead.
-   */
+  /** Tells everybody that a seated player's connection is lost or back. */
   private announceLobbyPresence(meta: IMatchMeta, playerId: string): void {
-    if (holdsLobbySeat(meta, playerId)) this.broadcast(this.lobbyNow(meta));
+    if (holdsNamedSeat(meta, playerId)) this.broadcast(this.lobbyNow(meta));
   }
 
   /**
@@ -1335,7 +1448,7 @@ export class ServerMatchHost {
       matchId: this.matchId,
       isPaused: this.isPaused,
       pendingPeers: this.pendingPeers,
-      unattended: this.unitControl.unattended(),
+      unattended: this.unitControl.unattendedSlots(),
       setPaused: (paused) => {
         this.isPaused = paused;
       },
@@ -1699,6 +1812,7 @@ export class ServerMatchHost {
             playerId,
           );
         if (!catchUp) await this.settleReturnedHost(socket, playerId);
+        await this.noteHere(playerId, false);
         // Fault exit: a seated participant's join retries a faulted
         // opponent once. A spectator's join leaves the fault latched.
         const retry =
@@ -1813,6 +1927,8 @@ export class ServerMatchHost {
     void this.queueCommand(async () => {
       this.playOnQueued = false;
       await this.driveOpponent();
+      // The step may have opened the phase in which somebody commands again.
+      await this.settleUnitControl();
       this.compareWithRecord();
     }).catch((error) => {
       logger.error('[ServerMatchHost] computers could not play on', error);
@@ -1874,9 +1990,19 @@ export class ServerMatchHost {
       // arriving command will be refused for naming the previous view.
       if (await this.retryPendingPublication(envelope.intentId))
         await this.driveOpponent();
+      // An order from the player's own connection says that they are back.
+      if (
+        verifiedPrincipalId === undefined ||
+        verifiedPrincipalId === envelope.playerId
+      )
+        await this.noteHere(envelope.playerId, true);
+      const waitsWithoutTime = this.unitControl.waitsWithoutTime();
       // A takeover the store refused is tried again before the next order.
-      if (this.unitControl.unattended().length > 0)
-        await this.settleUnitControl();
+      // So is a decision, unless this order is one: it is counted by itself.
+      if (this.unitControl.unattendedSlots().length > 0)
+        await (isAwayIntent(envelope.intent) || !this.isPaused
+          ? this.settleUnitControl()
+          : this.presenceChanged());
       const messages = await handleIntentWithContext(
         {
           ...buildIntentContext(this.internals(false, connectionKey)),
@@ -1904,14 +2030,17 @@ export class ServerMatchHost {
       // The order may have opened the phase in which units change hands, and
       // so may the opponent's reply.
       const answered = [...messages, ...(await this.settleUnitControl())];
-      // A launch or a seat handed to the computer can leave a player away
-      // whose reconnect time never began.
+      // A launch can leave a player away for whom nobody waits yet.
       if (messages.some((message) => message.kind === 'LobbyUpdated'))
         await this.startMissingReconnectTimes();
       answered.push(
         ...(await this.driveOpponent()),
         ...(await this.settleUnitControl()),
       );
+      // The order may have ended the battle while it waited for somebody.
+      const { status } = this.session.getSession().currentState;
+      if (this.isPaused && (waitsWithoutTime || status !== GameStatus.Active))
+        await this.refreshWait();
       this.compareWithRecord();
       return answered;
     });
@@ -1975,8 +2104,9 @@ export class ServerMatchHost {
     clearTimeout(this.unsentRetry);
     this.releaseCampaignPause?.();
     // Cancel every pending grace timer so a finished match does not keep Node
-    // alive or send a SeatTimedOut envelope from a closed host.
+    // alive or hand over units from a closed host.
     this.pendingPeers.clearAll();
+    this.dropAllQuestions();
     // Last-chance publish before teardown. If the match ended naturally the
     // session already published and the publisher's guard makes this a no-op.
     // It catches a match force-closed mid-fight whose win condition is met.
@@ -2021,6 +2151,7 @@ export class ServerMatchHost {
     // A socket that dropped must not leave a grace timer behind.
     this.releaseCampaignPause?.();
     this.pendingPeers.clearAll();
+    this.dropAllQuestions();
     this.dropAllSockets(refusal);
   };
 
@@ -2127,13 +2258,8 @@ export class ServerMatchHost {
   isPausedForReconnect = (): boolean =>
     this.isPaused || this.opponentFaulted || this.isGmAwaited();
 
-  /** Test/observability: snapshot pending peers (slot+player). */
-  getPendingPeersForTests = (): ReadonlyArray<PendingPeerSnapshot> =>
-    this.pendingPeers
-      .getAllPending()
-      .flatMap(({ playerId, slotIds }) =>
-        slotIds.map((slotId) => ({ playerId, slotId })),
-      );
+  /** Test/observability: the seats the match waits for. */
+  getAwaitedSlotsForTests = (): readonly string[] => this.awaitedSlots();
 
   /**
    * Assemble the `IServerMatchHostInternals` port the context builders
@@ -2173,23 +2299,16 @@ export class ServerMatchHost {
       closeMatch: () => this.closeMatch(),
       maybeResume: () => this.maybeResume(),
       takeOverUnits: this.takeOverUnits,
-      leaveFreeForAll: this.leaveFreeForAll,
-      takeOverSeat: this.takeOverSeat,
-      noteSeatReplaced: this.unitControl.noteSeatReplaced,
+      takeOverMissionUnits: this.takeOverMissionUnits,
+      handOver: this.letPlay,
+      refreshWait: this.refreshWait,
+      awaitedSlots: this.awaitedSlots,
       commitConcession: (envelope, sides) =>
         this.commitConcession(envelope, sides, connectionKey),
       prepareBattle: this.prepareBattle,
-      queueTimeout: (run) =>
-        void this.queueCommand(async () => {
-          if (this.closed) return;
-          await this.retryPendingRewindRebuild();
-          await this.retryPendingPublication();
-          await run();
-        }).catch((error) => {
-          logger.error('[ServerMatchHost] reconnect timeout failed', error);
-        }),
-      unattendedSlots: this.unitControl.unattendedSlots(),
       isConnected: this.lifecycle.hasPlayer,
+      askedPlayers: this.askedPlayers,
+      askWhetherHere: this.askWhetherHere,
       installFreshCapture: () => this.capture.installFresh(),
       peekNewEvents: () =>
         drainNewEvents(this.session.getSession().events, this.lastBroadcastSeq)
@@ -2501,10 +2620,6 @@ export class ServerMatchHost {
         if (wasPaused) this.broadcastPauseState();
       }
       this.tryPublishOutcome();
-    }
-    // A seat handed to the computer may leave others awaited: name only those.
-    if (envelope.intent.kind === 'MarkSeatAi' && this.isPausedForReconnect()) {
-      this.broadcastPauseState();
     }
     return messages;
   }

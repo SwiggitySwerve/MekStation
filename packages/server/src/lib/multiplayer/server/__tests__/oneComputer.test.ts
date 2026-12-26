@@ -1,6 +1,6 @@
 /**
  * Friends at the host's computer: one player holds several sides of a hosted
- * match, orders each of them, and gives up or loses only what is theirs.
+ * match, orders each of them, gives up only what is theirs, and is awaited for all.
  */
 import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
@@ -61,32 +61,16 @@ it('concedes one side at a time', async () => {
   expect(winner()).toBe(Opponent);
 });
 
-it('goes on without both sides of a missing player', async () => {
-  await open('ffa-4', ['host', 'host', 'guest', 'ally']);
-  await battle.lose('host');
-  expect(standing()).toEqual([GameSide.Third, GameSide.Fourth]);
-  expect(await battle.ended()).toBe(false);
-  expect(battle.host.isPausedForReconnect()).toBe(false);
-});
-
-it('gives the battle to the last side when both others are gone', async () => {
-  await open('ffa-3', ['host', 'guest', 'host']);
-  await battle.lose('host');
-  expect(await battle.ended()).toBe(true);
-  expect(winner()).toBe(Opponent);
-});
-
-it('loses only the side on which nobody is left', async () => {
-  await open('2v2', ['host', 'guest', 'host', 'host']);
-  await battle.lose('host');
-  expect(await battle.ended()).toBe(true);
-  expect(winner()).toBe(Player);
-});
-
 it('gives each side of a missing player to the teammate there', async () => {
   await open('2v2', ['host', 'guest', 'host', 'ally']);
   await battle.lose('host');
-  expect(await battle.ended()).toBe(false);
+  for (const [by, slotId] of [
+    ['guest', 'alpha-1'],
+    ['ally', 'bravo-1'],
+  ])
+    expect(
+      refusals(await battle.order(by, { kind: 'TakeOver', slotId })),
+    ).toEqual([]);
   expect(battle.commander('unit-1')).toBe('guest');
   expect(battle.commander('unit-3')).toBe('ally');
   expect(battle.host.isPausedForReconnect()).toBe(false);
@@ -100,10 +84,6 @@ describe('while the player of two sides is missing', () => {
         frame.kind === 'MatchPaused' ? [frame.pendingSlots] : [],
       )
       .at(-1);
-  const seated = async () =>
-    (await battle.store.getMatchMeta(CREW_MATCH)).seats!.map(
-      ({ kind, occupant }) => (kind === 'ai' ? null : occupant?.playerId),
-    );
   const letComputerPlay = (slotId: string) =>
     battle.order('guest', {
       kind: 'MarkSeatAi',
@@ -111,15 +91,11 @@ describe('while the player of two sides is missing', () => {
       aiProfile: 'basic',
     });
 
-  it('waits for both seats, and a forfeit ends it for both', async () => {
+  it('waits for both seats', async () => {
     await open('ffa-3', ['host', 'guest', 'host']);
-    await battle.drop('host');
+    await battle.lose('host');
     expect(awaited()).toEqual(['alpha-1', 'charlie-1']);
-    expect(
-      refusals(await battle.order('guest', { kind: 'ForfeitMatch' })),
-    ).toEqual([]);
-    expect(await battle.ended()).toBe(true);
-    expect(winner()).toBe(Opponent);
+    expect(await battle.ended()).toBe(false);
   });
 
   it('gives both seats to the computer, which plays on', async () => {
@@ -127,7 +103,8 @@ describe('while the player of two sides is missing', () => {
     await battle.untilPhase(GamePhase.Movement);
     await battle.drop('host');
     expect(refusals(await letComputerPlay('alpha-1'))).toEqual([]);
-    expect(await seated()).toEqual([null, 'guest', null]);
+    expect(awaited()).toEqual(['charlie-1']);
+    expect(refusals(await letComputerPlay('charlie-1'))).toEqual([]);
     expect(battle.host.isPausedForReconnect()).toBe(false);
     await battle.idle();
     if (battle.activeUnitId === 'unit-2')
@@ -146,24 +123,15 @@ describe('while the player of two sides is missing', () => {
         await battle.order('guest', { kind: 'TakeOver', slotId: 'alpha-1' }),
       ),
     ).toEqual([]);
-    expect(awaited()).toEqual(['bravo-2', 'bravo-1']);
+    expect(awaited()).toEqual(['bravo-1', 'bravo-2']);
   }
 
   it('gives only the seat nobody stands in for to the computer', async () => {
     await oneSideCovered();
     expect(refusals(await letComputerPlay('bravo-1'))).toEqual([]);
-    expect(await seated()).toEqual(['host', 'guest', null, 'ally']);
+    expect(battle.commander('unit-3')).toBe('computer');
     expect(battle.commander('unit-1')).toBe('guest');
     expect(awaited()).toEqual(['bravo-2']);
-  });
-
-  it('forfeits only the side nobody stands in for', async () => {
-    await oneSideCovered();
-    expect(
-      refusals(await battle.order('guest', { kind: 'ForfeitMatch' })),
-    ).toEqual([]);
-    expect(await battle.ended()).toBe(true);
-    expect(winner()).toBe(Player);
   });
 });
 
@@ -220,10 +188,9 @@ describe('after a restart, until the host opens the home door again', () => {
   async function restartWithGuest(
     layout: TeamLayout,
     players: readonly string[],
-    fromHome = true,
   ) {
     await open(layout, players);
-    if (fromHome) guestIsFromHome();
+    guestIsFromHome();
     await battle.restart();
     return battle.join('host');
   }
@@ -240,17 +207,6 @@ describe('after a restart, until the host opens the home door again', () => {
 
     await battle.join('guest');
     expect(battle.host.isPausedForReconnect()).toBe(false);
-    // From now on a lost connection has its usual time.
-    await battle.lose('guest');
-    expect(await battle.ended()).toBe(true);
-    expect(winner()).toBe(Player);
-  });
-
-  it('gives anybody else the usual time', async () => {
-    const host = await restartWithGuest('1v1', ['host', 'guest'], false);
-    expect(pauses(host).at(-1)).toHaveProperty('pendingExpiresAtMs');
-    await battle.graceExpires();
-    expect(await battle.ended()).toBe(true);
   });
 
   it('lets the host give the seat to the computer instead', async () => {
@@ -268,7 +224,8 @@ describe('after a restart, until the host opens the home door again', () => {
     await restartWithGuest('2v2', ['host', 'guest', 'ally', 'rival']);
     await battle.join('ally');
     await battle.join('rival');
-    await battle.idle();
+    const takeOver = { kind: 'TakeOver', slotId: 'alpha-2' } as const;
+    expect(refusals(await battle.order('host', takeOver))).toEqual([]);
     expect(battle.commander('unit-2')).toBe('host');
     expect(battle.host.isPausedForReconnect()).toBe(false);
     await battle.join('guest');

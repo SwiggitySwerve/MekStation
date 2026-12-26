@@ -11,7 +11,10 @@ import {
   battleEndKind,
   battleResultBanner,
 } from '@/components/gameplay/post-battle/battleResultBanner';
-import { sideName } from '@/components/gameplay/sideLook';
+import {
+  lobbySideName,
+  type LobbySideNames,
+} from '@/components/gameplay/sideLook';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { buttonClasses } from '@/components/ui/Button';
 import { KindSign } from '@/components/ui/LogKind';
@@ -31,7 +34,7 @@ export function MatchResult({
   readonly session: IGameSession;
   /** Null for somebody who only watched. */
   readonly side: GameSide | null;
-  readonly sideNames: Readonly<Partial<Record<GameSide, string>>>;
+  readonly sideNames: LobbySideNames;
   /** A small card on the finished board, which stays open for a look back. */
   readonly overBoard?: boolean;
 }): React.ReactElement | null {
@@ -65,8 +68,7 @@ export function MatchResult({
       {winner !== 'draw' && (
         <p className="text-text-theme-primary mt-1 text-base font-semibold">
           <KindSign kind="victory" word="" />{' '}
-          {sideNames[winner] ?? sideName(winner, battleSides(session.units))}{' '}
-          Wins
+          {lobbySideName(winner, battleSides(session.units), sideNames)} Wins
         </p>
       )}
       <p className="text-text-theme-secondary mt-1 text-sm">
