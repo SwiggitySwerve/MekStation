@@ -21,11 +21,7 @@ import {
   writeWayIn,
 } from './homeDoorPages';
 import { mayEnterGame } from './homeDoorPlayers';
-import {
-  confirmedBattlePage,
-  doorGamePage,
-  type IDoorGame,
-} from './homeDoorPolicy';
+import { confirmedBattlePage, type IDoorGame } from './homeDoorPolicy';
 
 const TOO_MANY_TRIES = 'Too many wrong codes were tried.';
 
@@ -141,23 +137,32 @@ export async function join(
     return retry(409, BATTLE_STARTED);
   const admitted = await guests.admit(name, earlier);
   if (!admitted) return retry(429, 'No more players can join.');
-  redirect(res, doorGamePage(game), seatCookies(game, admitted.session));
+  sendToGame(res, game, admitted.session);
+}
+
+/** New admissions and returning guests must land on the same board. */
+export function sendToGame(
+  res: ServerResponse,
+  game: IDoorGame,
+  session?: string,
+): void {
+  redirect(
+    res,
+    confirmedBattlePage(game),
+    session ? seatCookies(game, session) : [],
+  );
 }
 
 /** A friend's own MekStation joined and sends their browser on, once. */
 export function enter(
-  { game, guests }: IEntry,
+  seats: IEntry | undefined,
   res: ServerResponse,
   query: string,
 ): void {
   const pass = /^\?pass=([\w-]{43})$/.exec(query)?.[1];
-  const session = pass && guests.redeem(pass);
-  if (!session)
-    return writeEntryPage(
-      res,
-      403,
-      'That link does not work any more. Open the game from your MekStation again, or type the code.',
-    );
-  res.setHeader('Set-Cookie', seatCookies(game, session));
-  writeWayIn(res, confirmedBattlePage(game));
+  const session = pass && seats?.guests.redeem(pass);
+  // A used or expired pass cannot tell us which game the friend chose.
+  if (!session || !seats) return writeBookmarkChoice(res, '/', 403);
+  res.setHeader('Set-Cookie', seatCookies(seats.game, session));
+  writeWayIn(res, confirmedBattlePage(seats.game));
 }

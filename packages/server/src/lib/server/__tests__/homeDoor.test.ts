@@ -53,6 +53,7 @@ const LOOPBACK = {
   netmask: '255.0.0.0',
 };
 const BATTLE = { matchId: 'match-1', roomCode: 'ABC234' };
+const BOARD = '/multiplayer/lobby/ABC234?game=match-1';
 
 const sharedDesign = {
   unitId: 'a',
@@ -253,8 +254,11 @@ describe('home door opening', () => {
     const back = await send(reopened.port, 'GET', '/multiplayer/lobby/ABC234', {
       Cookie: cookie,
     });
-    expect(back.status).toBe(200);
-    expect(served).toEqual(['GET /multiplayer/lobby/ABC234']);
+    expect(back.status).toBe(303);
+    expect(back.headers.location).toBe(BOARD);
+    const board = await send(reopened.port, 'GET', BOARD, { Cookie: cookie });
+    expect(board.status).toBe(200);
+    expect(served).toEqual(['GET ' + BOARD]);
   });
 });
 
@@ -383,7 +387,7 @@ describe('home door without a session', () => {
     expect((await send(port, 'GET', link, away)).status).toBe(403);
     const cookie = await session(port, code);
     const again = await send(port, 'GET', link, { Cookie: cookie });
-    expect(again.headers.location).toBe('/multiplayer/lobby/ABC234');
+    expect(again.headers.location).toBe(BOARD);
   });
 
   it('checks Host, Origin and fetch site before anything else', async () => {
@@ -419,7 +423,7 @@ describe('home door code', () => {
     const { port, code } = await open();
     const reply = await join(port, `${code.slice(0, 4)} ${code.slice(4)}`);
     expect(reply.status).toBe(303);
-    expect(reply.headers.location).toBe('/multiplayer/lobby/ABC234');
+    expect(reply.headers.location).toBe(BOARD);
     const [cookie] = reply.headers['set-cookie'] ?? [];
     expect(cookie).toMatch(
       /^mekstation_door_session_match-1=[\w-]{43}; Path=\/; Max-Age=5184000; HttpOnly; SameSite=Strict$/,
@@ -553,9 +557,7 @@ describe('home door session', () => {
       'x-mekstation-door-guest': 'camp-9',
       'x-mekstation-lifecycle-rules': '2',
     };
-    expect(
-      (await send(port, 'GET', '/multiplayer/lobby/ABC234', headers)).status,
-    ).toBe(200);
+    expect((await send(port, 'GET', BOARD, headers)).status).toBe(200);
     // Only the page's campaign rules and the door's own mark are left, and the
     // app is asked by this computer.
     expect(Object.keys(seenHeaders).filter((k) => k.startsWith('x-'))).toEqual([
@@ -570,9 +572,9 @@ describe('home door session', () => {
       '/gameplay/campaigns',
     ])
       expect((await send(port, 'GET', path, headers)).status).toBe(403);
-    expect(served).toEqual(['GET /multiplayer/lobby/ABC234']);
+    expect(served).toEqual(['GET ' + BOARD]);
     const home = await send(port, 'GET', '/multiplayer', headers);
-    expect(home.headers.location).toBe('/multiplayer/lobby/ABC234');
+    expect(home.headers.location).toBe(BOARD);
   });
 
   it('takes only the guest’s own socket for this battle', async () => {
@@ -915,6 +917,87 @@ describe('Allow on the home network', () => {
     },
   );
 
+  it.each([
+    'code',
+    'Allow',
+    'remembered device',
+    'automatic return',
+    'bookmark',
+  ])(
+    'keeps the chosen game when a guest reloads after %s and another lobby opens',
+    async (mode) => {
+      const chosen = 'd49117e4-8e91-4315-809f-b3c19c1219b0';
+      const first = { matchId: chosen, roomCode: 'DEF567' };
+      const openLobby = async (game: typeof first) => {
+        await getDefaultMatchStore().createMatch({
+          ...warmReconnectMeta,
+          ...game,
+          status: 'lobby',
+        });
+        await door.open({ address: LOOPBACK.address, ...game });
+        port = status().port;
+      };
+      const approve = async () => {
+        const { Cookie, requestId } = await ask('Bea');
+        expect(
+          await door.decide(status().matchId, { action: 'allow', requestId }),
+        ).toEqual({ ok: true });
+        const picked = await send(port, 'GET', '/door/wait', { Cookie });
+        return { Cookie, picked };
+      };
+      const remembered =
+        mode === 'remembered device' ? (await approve()).Cookie : '';
+      await openLobby(first);
+      const page = '/multiplayer/lobby/' + first.roomCode;
+      const entry = async () => {
+        if (mode === 'Allow') return (await approve()).picked;
+        if (remembered) return post('ask', { name: 'Bea' }, remembered);
+        const joined = await join(port, status().code, 'Bea');
+        if (mode === 'code') return joined;
+        return send(port, 'GET', mode === 'bookmark' ? page : '/', {
+          Cookie: cookies(joined),
+        });
+      };
+      const reply = await entry();
+      expect(reply.status).toBe(303);
+      expect(reply.headers.location).toBe(page + '?game=' + chosen);
+      await openLobby({ matchId: 'another', roomCode: 'GHJ789' });
+      const reload = await send(port, 'GET', reply.headers.location!, {
+        Cookie: cookies(reply),
+      });
+      expect(reload.status).toBe(403);
+      expect(reload.body).toContain(`href="/?game=${chosen}"`);
+      expect(status()).toMatchObject({ requests: [], guests: [] });
+    },
+  );
+
+  it('requires a choice before retrying a spent one-use link at another game', async () => {
+    const Cookie = await session(port, status().code);
+    const reply = await send(port, 'POST', '/api/door/pass', { Cookie });
+    const link = '/door/enter?pass=' + JSON.parse(reply.body).pass;
+    const enter = () =>
+      send(port, 'GET', link, { 'Sec-Fetch-Site': 'cross-site' });
+    expect((await enter()).body).toContain(`href="${BOARD}"`);
+    const check = async () => {
+      const expired = await enter();
+      expect(expired.status).toBe(403);
+      expect(expired.body).toContain('Open the Current Game');
+      expect(expired.body).not.toContain('<form');
+    };
+    await check();
+    await door.close();
+    await door.share(sharedDesign, LOOPBACK.address);
+    port = status().port;
+    await check();
+    await door.open({
+      address: LOOPBACK.address,
+      matchId: 'another',
+      roomCode: 'DEF567',
+    });
+    port = status().port;
+    await check();
+  });
+
   it.each(['ABC234?game=', ''])(
     'keeps an explicit battle in a saved lobby link (%s)',
     async (prefix) => {
@@ -1059,10 +1142,12 @@ describe('Allow on the home network', () => {
     ).toBe(false);
     const admitted = await send(port, 'GET', '/door/wait', { Cookie });
     expect(admitted.status).toBe(303);
+    expect(admitted.headers.location).toBe(BOARD);
     const held = cookies(admitted);
     const { token } = await identity(port, held);
     const again = await post('ask', { name: 'Bea' }, Cookie + '; ' + held);
     expect(cookies(again)).toBe(held);
+    expect(again.headers.location).toBe(BOARD);
     expect(status().guests).toHaveLength(1);
     const ws = new WebSocket(
       `ws://127.0.0.1:${port}/api/multiplayer/socket?matchId=${matchId}`,
@@ -1228,6 +1313,7 @@ describe('Allow on the home network', () => {
       expect.objectContaining({ alreadyBound: false }),
     );
     const granted = await send(port, 'GET', '/door/wait', { Cookie });
+    expect(granted.headers.location).toBe(BOARD);
     const replacement = cookies(granted);
     const current = await identity(port, replacement);
     expect(current).toMatchObject({ playerId, displayName: 'Robin' });

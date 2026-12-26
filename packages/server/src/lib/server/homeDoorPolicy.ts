@@ -124,8 +124,8 @@ export interface IDoorGame {
   readonly campaignId?: string;
 }
 
-/** The page the guests of this game belong on. */
-export function doorGamePage({ roomCode, campaignId }: IDoorGame): string {
+/** A room code alone is a legacy bookmark, never a new destination. */
+function doorGamePage({ roomCode, campaignId }: IDoorGame): string {
   return campaignId
     ? `/gameplay/campaigns/${encodeURIComponent(campaignId)}`
     : `/multiplayer/lobby/${encodeURIComponent(roomCode)}`;

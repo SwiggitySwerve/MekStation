@@ -99,7 +99,9 @@ function setBattle(status: MatchStatus, playerId: string): void {
  * battle never gets an end, so its record is not passed on yet.
  */
 async function expectServed(cookie: string): Promise<void> {
-  expect(await (await ask(PAGE, cookie)).text()).toBe('app');
+  const landing = await ask(PAGE, cookie);
+  expect(landing.headers.get('location')).toBe(PAGE + '?game=' + MATCH);
+  expect(await (await ask(PAGE + '?game=' + MATCH, cookie)).text()).toBe('app');
   const record = await ask(RECORD, cookie);
   await expect(record.json()).resolves.toMatchObject({
     kind: 'refused',
@@ -396,7 +398,7 @@ it.each([
     const correct = await ask(current, current === PAGE ? b : cookies);
     if (restart)
       expect(correct.headers.get('location')).toBe('/multiplayer/lobby/' + bId);
-    else expect(await correct.text()).toBe('app');
+    else expect(correct.headers.get('location')).toBe(current + '?game=' + bId);
     const legacy = await ask(current, b.split(';')[0]);
     expect(legacy.headers.get('location')).toBeNull();
     expect(await legacy.text()).toContain('Open the Current Game');

@@ -39,10 +39,16 @@ import { answerDesign } from './homeDoorDesignPage';
 import { createDesignShelf } from './homeDoorDesigns';
 import { deviceRequest, deviceRoute } from './homeDoorDeviceHttp';
 import { createDeviceRequests, type IDeviceRequests } from './homeDoorDevices';
-import { codeEntry, enter, join, withoutGame } from './homeDoorEntry';
+import {
+  codeEntry,
+  enter,
+  join,
+  sendToGame,
+  withoutGame,
+} from './homeDoorEntry';
 import { watchGameOver } from './homeDoorGameOver';
 import { createDoorGuests, type IDoorGuests } from './homeDoorGuests';
-import { redirect, writeJson } from './homeDoorHttp';
+import { writeJson } from './homeDoorHttp';
 import {
   writeBookmarkChoice,
   writeEntryPage,
@@ -54,7 +60,6 @@ import {
   askAsThisComputer,
   bookmarkedGame,
   confirmedBattlePage,
-  doorGamePage,
   doorHeadersOk,
   plainTarget,
   sameSubnet,
@@ -160,8 +165,7 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
     if (isGet && target && linkFromHome(at, req)) {
       if (target.path.startsWith('/design/'))
         return answerDesign(shelf, res, target);
-      if (seats && target.path === '/door/enter')
-        return enter(seats, res, target.query);
+      if (target.path === '/door/enter') return enter(seats, res, target.query);
       // A scanner can open the form from outside the site. It cannot
       // use this exception to read a session or choose a different game.
       if (entry?.code && !fromHome(at, req)) {
@@ -218,20 +222,17 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
           : hasOtherGame(req, game)
       )
         return writeBookmarkChoice(res, confirmedBattlePage(game));
-      return redirect(
-        res,
-        entry?.matchId ? confirmedBattlePage(game) : doorGamePage(game),
-      );
+      return sendToGame(res, game);
     }
-    let route = allowedDoorRoute(req.method, req.url, game, guest.playerId);
+    const route = allowedDoorRoute(req.method, req.url, game, guest.playerId);
     if (route === 'check-battle' && hasOtherGame(req, game))
       return writeBookmarkChoice(res, confirmedBattlePage(game));
     if (route === 'bookmark' && target) {
       if (!ownsBookmark(req, game, target.path))
         return writeBookmarkChoice(res, confirmedBattlePage(game));
-      route = target.path === doorGamePage(game) ? 'app' : 'home';
+      return sendToGame(res, game);
     }
-    if (route === 'home') return redirect(res, doorGamePage(game));
+    if (route === 'home') return sendToGame(res, game);
     if (route === 'invite') {
       const invite = await lobbyInvite(game.roomCode, game.matchId);
       return writeJson(res, invite ? 200 : 404, invite ?? INVITE_NOT_FOUND);

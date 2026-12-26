@@ -13,16 +13,13 @@ import { verifySignature } from '@/services/vault/IdentityService';
 
 import type { IDeviceRequests, DoorAdmission } from './homeDoorDevices';
 import type { IDoorGuests } from './homeDoorGuests';
+import type { IDoorGame } from './homeDoorPolicy';
 
-import {
-  cookieOf,
-  seatCookies,
-  sessionOf,
-  SESSION_AGE_MS,
-} from './homeDoorCookies';
+import { cookieOf, sessionOf, SESSION_AGE_MS } from './homeDoorCookies';
 import {
   readDoorForm,
   selectedGame,
+  sendToGame,
   waitLocation,
   waitTarget,
   doorName,
@@ -37,7 +34,6 @@ import {
   writeRefusal,
 } from './homeDoorPages';
 import { returningGuest } from './homeDoorPlayers';
-import { doorGamePage, type IDoorGame } from './homeDoorPolicy';
 
 const DEVICE = 'mekstation_home_device';
 const TICKET = 'mekstation_home_request';
@@ -91,8 +87,7 @@ function answer(
   browserSecret?: string,
   returnMatchId?: string,
 ) {
-  if (result.kind === 'joined')
-    return redirect(res, doorGamePage(game), seatCookies(game, result.session));
+  if (result.kind === 'joined') return sendToGame(res, game, result.session);
   if (result.kind === 'busy')
     return writeEntryPage(
       res,
