@@ -425,6 +425,21 @@ it('prior lobby observers cannot fill returning player places after a restart', 
   expect(await playerOf(robin)).toBe(seat);
 });
 
+function formGame(html: string): string {
+  expect(html).toContain('action="/door/return"');
+  const id = html.match(/name="returnMatchId" value="([\w-]+)"/)?.[1];
+  if (!id) throw new Error('Form lost the game on offer');
+  return id;
+}
+
+const submitReturn = (returnMatchId: string, entered = code, cookie = '') =>
+  fetch(url + '/door/return', {
+    method: 'POST',
+    headers: { cookie },
+    redirect: 'manual',
+    body: new URLSearchParams({ code: entered, name: 'Robin', returnMatchId }),
+  });
+
 it('keeps the chosen game on How to Rejoin even if the open game changed', async () => {
   const visitor = await cookieOf('Robin');
   setBattle('active', 'another-player');
@@ -439,8 +454,7 @@ it('keeps the chosen game on How to Rejoin even if the open game changed', async
     expect(response.status).toBe(409);
     const html = await response.text();
     expect(html).toContain('How to Rejoin');
-    expect(html).toContain('action="/door/return"');
-    expect(html).toContain('name="returnMatchId" value="' + selected + '"');
+    expect(formGame(html)).toBe(selected);
   }
 });
 
@@ -456,24 +470,12 @@ it.each(['scan', 'visitor', 'first visit'])(
           ? await ask(homeEntry(MATCH), visitor)
           : await enter('Robin');
     expect(page.status).toBe(kind === 'scan' ? 200 : 409);
-    const bound = (html: string) =>
-      html.match(/name="returnMatchId" value="([\w-]+)"/)?.[1];
-    const returnMatchId = bound(await page.text());
-    expect(returnMatchId).toBe(MATCH);
-    const submit = (entered: string, cookie = '') =>
-      fetch(url + '/door/return', {
-        method: 'POST',
-        headers: { cookie },
-        redirect: 'manual',
-        body: new URLSearchParams({
-          code: entered,
-          name: 'Robin',
-          returnMatchId: returnMatchId!,
-        }),
-      });
-    const retry = await submit('wrong');
+    const chosen = formGame(await page.text());
+    expect(chosen).toBe(MATCH);
+    const retry = await submitReturn(chosen, 'wrong');
     expect(retry.status).toBe(401);
-    expect(bound(await retry.text())).toBe(MATCH);
+    const retried = formGame(await retry.text());
+    expect(retried).toBe(MATCH);
     const other = 'd49117e4-8e91-4315-809f-b3c19c1219b0';
     await store.updateMatchMeta(MATCH, { roomCode: null });
     await store.createMatch({
@@ -485,10 +487,40 @@ it.each(['scan', 'visitor', 'first visit'])(
     await openDoor(other);
     const blair = await cookieOf('Blair');
     const saved = store.homeGuests.list(other);
-    const refused = await submit(code, blair);
+    const refused = await submitReturn(retried, code, blair);
     expect(refused.status).toBe(412);
     expect(refused.headers.getSetCookie()).toEqual([]);
     expect(await refused.text()).toContain('Open the Current Game');
     expect(store.homeGuests.list(other)).toEqual(saved);
   },
 );
+
+it('Open the Current Game keeps the game on offer if the host switches again', async () => {
+  const stale = await submitReturn('previous-game');
+  expect(stale.status).toBe(412);
+  const choice = (await stale.text()).match(
+    /href="([^"]+)">Open the Current Game/,
+  )?.[1];
+  if (!choice) throw new Error('Missing current game choice');
+  const offered = async () => {
+    const form = await ask(choice);
+    expect(form.status).toBe(200);
+    return formGame(await form.text());
+  };
+  expect(await offered()).toBe(MATCH);
+  const changed = 'd49117e4-8e91-4315-809f-b3c19c1219b0';
+  await store.updateMatchMeta(MATCH, { roomCode: null });
+  await store.createMatch({
+    ...warmReconnectMeta,
+    matchId: changed,
+    status: 'lobby',
+    roomCode: 'ABC234',
+  });
+  await openDoor(changed);
+  const after = await offered();
+  expect(after).toBe(MATCH);
+  const retry = await submitReturn(after);
+  expect(retry.status).toBe(412);
+  expect(await retry.text()).toContain('href="' + homeEntry(changed) + '"');
+  expect(store.homeGuests.list(changed)).toEqual([]);
+});

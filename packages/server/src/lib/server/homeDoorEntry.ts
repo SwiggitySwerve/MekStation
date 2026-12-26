@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import { TokenIssueBodySchema } from '@/lib/api/securitySchemas';
 import { BATTLE_STARTED } from '@/lib/multiplayer/homeDoorGame';
+import { homeEntry } from '@/lib/multiplayer/homeDoorStatus';
 
 import type { IDoorGuests } from './homeDoorGuests';
 
@@ -28,6 +29,11 @@ interface IEntry {
   readonly guests: IDoorGuests;
 }
 
+/** A second switch must not change the game this choice offers. */
+export function writeGameChanged(res: ServerResponse, game: IDoorGame): void {
+  writeBookmarkChoice(res, homeEntry(game.matchId), 412);
+}
+
 export async function join(
   { game, guests }: IEntry,
   req: IncomingMessage,
@@ -47,7 +53,7 @@ export async function join(
   const form = new URLSearchParams(body);
   const selected = form.get('returnMatchId');
   if ((savedReturn || selected !== null) && selected !== game.matchId)
-    return writeBookmarkChoice(res, '/', 412);
+    return writeGameChanged(res, game);
   const retry = (status: number, problem: string) =>
     writeEntryPage(res, status, problem, '', selected ?? undefined);
   const name = TokenIssueBodySchema.shape.displayName.safeParse(
