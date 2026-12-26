@@ -17,13 +17,10 @@ const event = createUnitControlChangedEvent({
 
 describe('battle log: who commands a co-op unit', () => {
   it.each([
-    ['owner-disconnected', 'player lost connection, a teammate stands in'],
-    [
-      'controller-disconnected',
-      'stand-in lost connection, another teammate stands in',
-    ],
+    ['owner-disconnected', 'player is away, a teammate stands in'],
+    ['controller-disconnected', 'stand-in is away, another teammate stands in'],
     ['owner-returned', 'player is back'],
-    ['given-to-computer', 'player lost connection, the computer takes over'],
+    ['given-to-computer', 'player is away, the computer stands in'],
   ])('says why command changed: %s', (reason, text) => {
     const row = formatEvent({
       ...event,

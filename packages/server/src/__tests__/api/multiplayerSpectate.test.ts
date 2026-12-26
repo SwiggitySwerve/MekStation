@@ -9,7 +9,6 @@
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
-import { loseRival } from '@/lib/multiplayer/server/__tests__/missingRival.test-helpers';
 import {
   _resetDefaultMatchStore,
   getDefaultMatchStore,
@@ -127,13 +126,22 @@ describe('POST /api/multiplayer/matches/:id/spectate', () => {
     });
     await Promise.resolve();
     await Promise.resolve();
-    await loseRival(store, host, 'finished-game', HOST.playerId);
+    await store.updateMatchMeta('finished-game', {
+      seats: defaultSeats('1v1').map((seat) =>
+        seat.slotId === 'alpha-1'
+          ? {
+              ...seat,
+              occupant: { playerId: HOST.playerId, displayName: 'Host' },
+            }
+          : seat,
+      ),
+    });
     await host.handleIntent({
       kind: 'Intent',
       matchId: 'finished-game',
       ts: new Date().toISOString(),
       playerId: HOST.playerId,
-      intent: { kind: 'ForfeitMatch' },
+      intent: { kind: 'Concede', side: 'player' },
     });
     const before = await store.getMatchMeta('finished-game');
     authMock.mockResolvedValue({

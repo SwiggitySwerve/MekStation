@@ -2,10 +2,10 @@
  * PendingPeerTracker — owns the per-pending-player grace timers.
  *
  * When a socket closes, the host marks the player's
- * seat as `pending` and asks this tracker to start a 60s grace timer.
- * If the player reconnects before the timer fires, `clearPending`
- * cancels it. If the timer expires, the registered `onTimeout`
- * callback fires (the host then broadcasts `SeatTimedOut`).
+ * seat as `pending`. In a co-op mission it asks this tracker to start a 60s
+ * grace timer, whose `onTimeout` hands the units to a teammate; elsewhere the
+ * player is awaited without a time. If the player reconnects before the timer
+ * fires, `clearPending` cancels it.
  *
  * Why this is its own class:
  *   - Centralises `setTimeout`/`clearTimeout` lifetime so the host
@@ -30,20 +30,23 @@ export interface IPendingPeerEntry {
   readonly playerId: string;
   /** Every seat of the player: several for friends at one computer. */
   readonly slotIds: readonly string[];
-  /** Wall-clock ms (from `Date.now()`) when this peer's grace expires. */
-  readonly expiresAt: number;
+  /**
+   * Wall-clock ms (from `Date.now()`) when this peer's grace expires; absent
+   * for one who is awaited without a time.
+   */
+  readonly expiresAt?: number;
 }
 
 /**
  * Callback invoked when the grace timer fires. The host uses this to
- * broadcast `SeatTimedOut`. Synchronous on purpose — async work the
+ * hand the units to a teammate. Synchronous on purpose — async work the
  * host wants to do should be wrapped at the call site so the tracker
  * never has to track a Promise lifecycle.
  */
 export type IPendingTimeoutHandler = (entry: IPendingPeerEntry) => void;
 
 interface IInternalEntry extends IPendingPeerEntry {
-  readonly timer: NodeJS.Timeout;
+  readonly timer?: NodeJS.Timeout;
 }
 
 // Tracker
@@ -75,15 +78,17 @@ export class PendingPeerTracker {
    * Start the grace timer for a pending peer. Idempotent on the
    * `playerId` key — calling twice replaces the prior timer (this lets
    * the host call `markPending` defensively without double-scheduling).
+   * Without `onTimeout` no timer runs: the player is awaited until they return.
    */
   markPending = (
     playerId: string,
     slotIds: readonly string[],
-    onTimeout: IPendingTimeoutHandler,
+    onTimeout?: IPendingTimeoutHandler,
   ): IPendingPeerEntry => {
-    const existing = this.entries.get(playerId);
-    if (existing) {
-      this.cancel(existing.timer);
+    this.clearPending(playerId);
+    if (!onTimeout) {
+      this.entries.set(playerId, { playerId, slotIds });
+      return { playerId, slotIds };
     }
     const expiresAt = Date.now() + this.graceMs;
     const timer = this.schedule(() => {
@@ -119,12 +124,12 @@ export class PendingPeerTracker {
   /**
    * Cancel the grace timer for a player. Returns true if a timer was
    * actually cancelled, false if there was none. The host calls this
-   * on successful reconnect AND on `MarkSeatAi`.
+   * on successful reconnect AND when somebody else plays for the player.
    */
   clearPending = (playerId: string): boolean => {
     const entry = this.entries.get(playerId);
     if (!entry) return false;
-    this.cancel(entry.timer);
+    if (entry.timer) this.cancel(entry.timer);
     this.entries.delete(playerId);
     return true;
   };
@@ -146,11 +151,8 @@ export class PendingPeerTracker {
     // pre-ES2015 iteration target stays happy without flipping the
     // tsconfig globally.
     for (const e of Array.from(this.entries.values())) {
-      out.push({
-        playerId: e.playerId,
-        slotIds: e.slotIds,
-        expiresAt: e.expiresAt,
-      });
+      const { timer: _timer, ...entry } = e;
+      out.push(entry);
     }
     return out;
   };
@@ -161,7 +163,7 @@ export class PendingPeerTracker {
    */
   clearAll = (): void => {
     for (const entry of Array.from(this.entries.values())) {
-      this.cancel(entry.timer);
+      if (entry.timer) this.cancel(entry.timer);
     }
     this.entries.clear();
   };

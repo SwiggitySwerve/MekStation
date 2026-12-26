@@ -1,6 +1,6 @@
 /**
  * A hosted free-for-all: every seat is a side of its own, and a side that is
- * gone leaves the battle to the others while two or more still stand.
+ * gives up leaves the battle to the others while two or more still stand.
  */
 import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
@@ -105,38 +105,18 @@ it('fights on when a player concedes, and ends with the next one', async () => {
   expect(battle.state.result).toMatchObject({ winner: GameSide.Third });
 });
 
-it('goes on without a player whose reconnect time runs out', async () => {
-  await battle.lose('ally');
-  expect(standing()).toEqual([GameSide.Player, GameSide.Opponent]);
-  expect(await battle.ended()).toBe(false);
-  expect(battle.host.isPausedForReconnect()).toBe(false);
-
-  // The next one leaves a single side, which wins.
+it('waits for every missing player, until the others agree on the computer', async () => {
+  await battle.drop('ally');
   await battle.lose('guest');
-  expect(await battle.ended()).toBe(true);
-  expect(battle.state.result).toMatchObject({ winner: GameSide.Player });
-});
-
-it('keeps waiting for a second missing player after the first is out', async () => {
-  await battle.drop('ally');
-  jest.advanceTimersByTime(30_000);
-  await battle.drop('guest');
-  jest.advanceTimersByTime(30_000);
-  await battle.idle();
-  expect(standing()).toEqual([GameSide.Player, GameSide.Opponent]);
-  expect(battle.host.isPausedForReconnect()).toBe(true);
+  expect(standing()).toEqual(SIDES);
   await battle.join('guest');
-  expect(battle.host.isPausedForReconnect()).toBe(false);
-  expect(await battle.ended()).toBe(false);
-});
-
-it('lets the host go on without the missing player', async () => {
-  await battle.drop('ally');
   expect(battle.host.isPausedForReconnect()).toBe(true);
-  const answer = await battle.order('host', { kind: 'ForfeitMatch' });
-  expect(refusals(answer)).toEqual([]);
-  expect(standing()).toEqual([GameSide.Player, GameSide.Opponent]);
-  expect(await battle.ended()).toBe(false);
+  for (const by of ['host', 'guest']) {
+    expect(battle.commander('unit-ally')).toBe('ally');
+    const answer = { kind: 'MarkSeatAi', slotId: 'charlie-1' } as const;
+    expect(refusals(await battle.order(by, answer))).toEqual([]);
+  }
+  expect(battle.commander('unit-ally')).toBe('computer');
   expect(battle.host.isPausedForReconnect()).toBe(false);
 });
 

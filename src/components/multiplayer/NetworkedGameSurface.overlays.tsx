@@ -33,7 +33,6 @@ import { playerLabel } from '@/lib/multiplayer/playerLabel';
 import { MATCH_LOAD_FAILED_TEXTS } from '@/lib/multiplayer/tacticalLifecycleState';
 import {
   fieldCommands,
-  mayTakeOverSeat,
   missionTakeOverPlayer,
   type UnitOwners,
 } from '@/lib/multiplayer/unitCommand';
@@ -172,49 +171,30 @@ function useGraceCountdown(info: IMatchPausedInfo): number {
   return seconds;
 }
 
-const isPlayer = (seat: IMatchSeat): boolean =>
-  seat.kind === 'human' && seat.occupant !== null;
-
-/** The awaited seats, grouped by the player who holds them. */
-function awaitedPlayers(
-  seats: readonly IMatchSeat[],
-  pendingSlots: readonly string[],
-): readonly (readonly IMatchSeat[])[] {
-  const held = new Map<string, IMatchSeat[]>();
-  for (const seat of seats) {
-    if (!isPlayer(seat) || !pendingSlots.includes(seat.slotId)) continue;
-    const { playerId } = seat.occupant!;
-    held.set(playerId, [...(held.get(playerId) ?? []), seat]);
-  }
-  return Array.from(held.values());
-}
-
-/** What happens to the awaited seats when their reconnect time runs out. */
-function graceOutcomes(
+/** The players the seats belong to, each once; the game master by role too. */
+function awaitedNames(
   seats: readonly IMatchSeat[],
   pendingSlots: readonly string[],
 ): readonly string[] {
-  const covered = (away: IMatchSeat) =>
-    seats.some(
-      (seat) =>
-        isPlayer(seat) &&
-        seat.side === away.side &&
-        !pendingSlots.includes(seat.slotId),
-    );
-  const outcomes = seats
-    .filter((seat) => isPlayer(seat) && pendingSlots.includes(seat.slotId))
-    .map((seat) =>
-      covered(seat)
-        ? 'If they are not back by then, a teammate commands their unit until they return.'
-        : 'If nobody on their side is back by then, their side loses the battle.',
-    );
-  return Array.from(new Set(outcomes));
+  const names = new Map<string, string>();
+  for (const { kind, occupant, slotId } of seats)
+    if (occupant && pendingSlots.includes(slotId))
+      names.set(
+        occupant.playerId,
+        `${playerLabel(occupant)}${kind === 'spectator' ? ' (Game Master)' : ''}`,
+      );
+  const unnamed = pendingSlots.filter(
+    (slot) => !seats.some((seat) => seat.occupant && seat.slotId === slot),
+  );
+  return [...Array.from(names.values()), ...unnamed];
 }
 
 export interface IMatchPauseOverlayProps {
   readonly info: IMatchPausedInfo;
   /** Names the awaited players; a co-op mission has no seats. */
   readonly seats?: readonly IMatchSeat[];
+  /** The reader, when they are marked as away themselves. */
+  readonly markedPlayerId?: string | undefined;
   readonly children?: React.ReactNode;
 }
 
@@ -227,6 +207,7 @@ export interface IMatchPauseOverlayProps {
 export function MatchPauseOverlay({
   info,
   seats = [],
+  markedPlayerId,
   children,
 }: IMatchPauseOverlayProps): React.ReactElement {
   const seconds = useGraceCountdown(info);
@@ -236,6 +217,14 @@ export function MatchPauseOverlay({
     notice.current?.focus({ preventScroll: true });
   }, []);
   const seatsPending = info.pendingSlots.length > 0;
+  const others = info.pendingSlots.filter(
+    (slot) =>
+      markedPlayerId === undefined ||
+      !seats.some(
+        ({ occupant, slotId }) =>
+          slotId === slot && occupant?.playerId === markedPlayerId,
+      ),
+  );
   // A mission has no seats; its slot ids are raw player ids, not names.
   const teammates = info.pendingSlots.filter((slot) =>
     slot.startsWith('coop:'),
@@ -243,18 +232,11 @@ export function MatchPauseOverlay({
   const slotLabel = !seatsPending
     ? 'an opponent'
     : teammates === 0
-      ? [
-          ...awaitedPlayers(seats, info.pendingSlots).map(([seat]) =>
-            playerLabel(seat.occupant),
-          ),
-          ...info.pendingSlots.filter(
-            (slot) =>
-              !seats.some((seat) => isPlayer(seat) && seat.slotId === slot),
-          ),
-        ].join(', ')
+      ? awaitedNames(seats, others).join(', ')
       : teammates === 1
         ? 'a teammate'
         : `${teammates} teammates`;
+  const hosted = seatsPending && teammates === 0;
   const counting = seatsPending && info.graceRemainingMs > 0;
   return (
     <div
@@ -275,11 +257,22 @@ export function MatchPauseOverlay({
           {MATCH_PAUSE_MESSAGES[info.reason]}
         </p>
       )}
-      {(seatsPending || info.reason === 'peer-pending') && (
+      {markedPlayerId !== undefined && (
+        <p className="text-text-theme-primary mt-2 max-w-sm text-sm">
+          You are marked as away.
+        </p>
+      )}
+      {(others.length > 0 ||
+        (!seatsPending && info.reason === 'peer-pending')) && (
         <p className="text-text-theme-secondary mt-2 max-w-sm text-sm">
           Waiting for{' '}
           <span className="font-semibold text-amber-300">{slotLabel}</span> to
-          reconnect.
+          {hosted ? ' come back' : ' reconnect'}.
+        </p>
+      )}
+      {hosted && (
+        <p className="text-text-theme-secondary mt-2 max-w-sm text-sm">
+          There is no time limit, and nobody loses for being away.
         </p>
       )}
       {counting && (
@@ -296,15 +289,6 @@ export function MatchPauseOverlay({
           units until they return.
         </p>
       )}
-      {counting &&
-        graceOutcomes(seats, info.pendingSlots).map((outcome) => (
-          <p
-            key={outcome}
-            className="text-text-theme-secondary mt-2 max-w-sm text-sm"
-          >
-            {outcome}
-          </p>
-        ))}
       <p className="text-text-theme-muted mt-2 text-xs">
         Controls are disabled until the match resumes.
       </p>
@@ -313,98 +297,55 @@ export function MatchPauseOverlay({
   );
 }
 
-export interface IAwaitedSeatActionsProps {
-  readonly seats: readonly IMatchSeat[];
+export interface IMissionTakeOverProps {
   readonly pendingSlots: readonly string[];
   readonly hostPlayerId: string;
-  readonly onTakeOver?: (slotId: string) => void;
-  readonly onMarkSeatAi?: (slotId: string) => void;
-  /** A co-op mission has no seats; its owners and units stand in for them. */
-  readonly mission?: {
-    readonly owners: UnitOwners;
-    readonly units: Parameters<typeof fieldCommands>[1];
-    readonly unitName: (unitId: string) => string;
-  };
+  readonly onTakeOver: (slotId: string) => void;
+  readonly owners: UnitOwners;
+  readonly units: Parameters<typeof fieldCommands>[1];
+  readonly unitName: (unitId: string) => string;
 }
 
 /**
- * The host's ways out of a pause, for each awaited player: command the unit
- * of a teammate until they return, or hand any seat to the computer. A co-op
- * mission offers only the take-over, and names it by the units.
+ * The host of a co-op mission may command the units of a missing teammate at
+ * once. A mission has no seats, so each is named by the units.
  */
-export function AwaitedSeatActions({
-  seats,
+export function MissionTakeOver({
   pendingSlots,
   hostPlayerId,
   onTakeOver,
-  onMarkSeatAi: markSeatAi,
-  mission,
-}: IAwaitedSeatActionsProps): React.ReactElement | null {
-  const onMarkSeatAi = mission ? undefined : markSeatAi;
-  const awaited = mission
-    ? pendingSlots.flatMap((slotId) => {
-        const player = missionTakeOverPlayer(
-          mission.owners,
-          pendingSlots,
-          slotId,
-          hostPlayerId,
-        );
-        if (player === undefined) return [];
-        const names = fieldCommands(mission.owners, mission.units)
-          .filter(({ commander }) => commander === player)
-          .map(({ unitId }) => mission.unitName(unitId));
-        return [
-          {
-            slotId,
-            name: undefined,
-            label: `Take Over ${names.join(', ')}`,
-            takeOver: onTakeOver,
-          },
-        ];
-      })
-    : awaitedPlayers(seats, pendingSlots).map((held) => {
-        const [{ slotId, occupant }] = held;
-        const mine = held.find((seat) =>
-          mayTakeOverSeat(seats, pendingSlots, seat.slotId, hostPlayerId),
-        );
-        return {
-          slotId,
-          name: playerLabel(occupant),
-          label: `Take Over For ${playerLabel(occupant)}`,
-          takeOver:
-            onTakeOver && mine ? () => onTakeOver(mine.slotId) : undefined,
-        };
-      });
-  if (awaited.length === 0 || !(onTakeOver || onMarkSeatAi)) return null;
+  owners,
+  units,
+  unitName,
+}: IMissionTakeOverProps): React.ReactElement | null {
+  const awaited = pendingSlots.flatMap((slotId) => {
+    const player = missionTakeOverPlayer(
+      owners,
+      pendingSlots,
+      slotId,
+      hostPlayerId,
+    );
+    if (player === undefined) return [];
+    const names = fieldCommands(owners, units)
+      .filter(({ commander }) => commander === player)
+      .map(({ unitId }) => unitName(unitId));
+    return [{ slotId, label: `Take Over ${names.join(', ')}` }];
+  });
+  if (awaited.length === 0) return null;
   return (
     <div className="my-3 flex max-w-sm flex-col items-center gap-2">
-      {awaited.map(({ slotId, name, label, takeOver }) => (
-        <React.Fragment key={slotId}>
-          {takeOver && (
-            <Button
-              type="button"
-              variant="primary"
-              onClick={() => takeOver(slotId)}
-            >
-              {label}
-            </Button>
-          )}
-          {onMarkSeatAi && (
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => onMarkSeatAi(slotId)}
-            >
-              Let The Computer Play For {name}
-            </Button>
-          )}
-        </React.Fragment>
+      {awaited.map(({ slotId, label }) => (
+        <Button
+          key={slotId}
+          type="button"
+          variant="primary"
+          onClick={() => onTakeOver(slotId)}
+        >
+          {label}
+        </Button>
       ))}
       <p className="text-text-theme-secondary text-xs">
-        {awaited.some(({ takeOver }) => takeOver) &&
-          'Take over, and they get their unit back when they return. '}
-        {onMarkSeatAi &&
-          'The computer keeps a seat for the rest of the battle.'}
+        Take over, and they get their unit back when they return.
       </p>
     </div>
   );

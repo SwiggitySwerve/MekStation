@@ -2,8 +2,14 @@
  * Sides of different size and teammates who bring different numbers of units:
  * each player commands exactly their own, also after a server restart.
  */
+import type { IIntent } from '@/types/multiplayer/Protocol';
+
 import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
-import { GamePhase, GameSide } from '@/types/gameplay';
+import {
+  GamePhase,
+  GameSide,
+  type IUnitControlChangedPayload,
+} from '@/types/gameplay';
 
 import { describeMatchRecord } from '../matchRecord';
 import { readRecordHeader } from '../matchRecordAdoption';
@@ -85,4 +91,82 @@ describe('teammates with two units and one', () => {
       ['rival', GameSide.Opponent, ['unit-4']],
     ]);
   });
+});
+
+it('counts a player with two seats once when somebody is away', async () => {
+  battle = await openSeated('2v2', ['host', 'host', 'guest', 'guest'], {
+    unitsPerPlayer: 2,
+    fogOfWar: true,
+  });
+  const lobby = (playerId: string) =>
+    battle.sockets
+      .get(playerId)!
+      .frames.flatMap((frame) => (frame.kind === 'LobbyUpdated' ? [frame] : []))
+      .at(-1);
+  const told = () =>
+    battle.sockets
+      .get('host')!
+      .frames.filter(
+        (frame) =>
+          frame.kind === 'Event' &&
+          JSON.stringify(frame).includes('unit_control_changed'),
+      );
+  const order = async (by: string, intent: IIntent['intent']) =>
+    refusals(await battle.order(by, intent));
+
+  // Asked about either seat, one player is asked, and marked once.
+  const [, , first, second] = (await battle.store.getMatchMeta(CREW_MATCH))
+    .seats!;
+  expect(
+    await order('host', { kind: 'MarkAway', slotId: second.slotId }),
+  ).toEqual([]);
+  expect(lobby('host')?.away?.asked).toEqual(['guest']);
+  jest.advanceTimersByTime(30_000);
+  await battle.idle();
+  expect(lobby('host')?.away).toEqual({ marked: ['guest'], votes: [] });
+
+  // One answer hands over both units, with one notice for the other side.
+  expect(
+    await order('host', { kind: 'MarkSeatAi', slotId: first.slotId }),
+  ).toEqual([]);
+  expect(battle.host.isPausedForReconnect()).toBe(false);
+  const changes = async () =>
+    (await battle.controlChanges()).map((change) => {
+      const { unitId, controllerPlayerId } =
+        change as IUnitControlChangedPayload;
+      return [unitId, controllerPlayerId];
+    });
+  expect(await changes()).toEqual([
+    ['unit-3', 'computer'],
+    ['unit-4', 'computer'],
+  ]);
+  expect(told()).toHaveLength(1);
+
+  // Back again, both units return together, with one notice again.
+  expect(await order('guest', { kind: 'EndAway' })).toEqual([]);
+  await battle.nextPhase('host');
+  expect((await changes()).slice(2)).toEqual([
+    ['unit-3', 'guest'],
+    ['unit-4', 'guest'],
+  ]);
+  expect(told()).toHaveLength(2);
+});
+
+it('takes the one vote of a player with two seats for both', async () => {
+  battle = await openSeated('3v1', ['host', 'host', 'ally', 'guest'], {
+    unitsPerPlayer: 2,
+  });
+  const { seats } = await battle.store.getMatchMeta(CREW_MATCH);
+  const slotId = seats![3].slotId;
+  await battle.drop('guest');
+  const answer = (by: string) =>
+    battle.order(by, { kind: 'MarkSeatAi', slotId });
+  await answer('host');
+  await answer('host');
+  expect((await battle.store.getMatchMeta(CREW_MATCH)).away?.votes).toEqual([
+    { slotId, by: 'host', standIn: 'computer' },
+  ]);
+  expect(await battle.controlChanges()).toEqual([]);
+  await answer('ally');
+  expect(await battle.controlChanges()).toHaveLength(1);
 });

@@ -11,6 +11,7 @@ import type {
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { CommandAvailability } from '@/types/gameplay/TacticalCommandInterfaces';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
+import type { IAwayState } from '@/types/multiplayer/Protocol';
 
 import {
   commandsAnyUnit,
@@ -29,6 +30,8 @@ import {
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSession';
 import { battleUnits } from '@/utils/gameplay/gameState/reinforcementState';
 
+import { isHere } from './NetworkedGameSurface.away';
+
 interface ICrewCommandInput {
   readonly session: IGameSession | null;
   /** Recorded owners of a hosted co-op mission; absent, the seats say it. */
@@ -38,6 +41,9 @@ interface ICrewCommandInput {
   readonly playerId: string;
   readonly hostPlayerId: string | null | undefined;
   readonly gate: CommandAvailability;
+  readonly away?: IAwayState | undefined;
+  /** Seats whose player has no connection. */
+  readonly disconnectedSlots?: readonly string[] | undefined;
 }
 
 export interface ICrewCommand {
@@ -74,6 +80,8 @@ export function useCrewCommand({
   playerId,
   hostPlayerId,
   gate,
+  away,
+  disconnectedSlots,
 }: ICrewCommandInput): ICrewCommand {
   return useMemo(() => {
     const owners = missionOwners ?? seatUnitOwners(seats, session?.units ?? []);
@@ -117,11 +125,27 @@ export function useCrewCommand({
       concedeRefusal:
         !missionOwners &&
         localSide !== null &&
-        teammateStillFights(owners, units, localSide, playerId)
+        teammateStillFights(
+          owners,
+          units,
+          localSide,
+          playerId,
+          isHere({ seats, away, disconnectedSlots }),
+        )
           ? 'A teammate still fights. One player cannot concede for the whole side.'
           : undefined,
     };
-  }, [session, missionOwners, seats, localSide, playerId, hostPlayerId, gate]);
+  }, [
+    session,
+    missionOwners,
+    seats,
+    localSide,
+    playerId,
+    hostPlayerId,
+    gate,
+    away,
+    disconnectedSlots,
+  ]);
 }
 
 export function UnitControlNotice({
@@ -131,6 +155,7 @@ export function UnitControlNotice({
   playerId,
   hostPlayerId,
   unitName,
+  away,
 }: {
   readonly session: IGameSession;
   readonly owners: UnitOwners;
@@ -138,6 +163,7 @@ export function UnitControlNotice({
   readonly playerId: string;
   readonly hostPlayerId: string | null | undefined;
   readonly unitName: (unitId: string) => string;
+  readonly away?: IAwayState | undefined;
 }): ReactElement {
   const notices = unitControlNotices({
     session,
@@ -146,6 +172,7 @@ export function UnitControlNotice({
     playerId,
     hostPlayerId,
     unitName,
+    markedAway: away?.marked.includes(playerId),
   });
   // The live region stays mounted, so a sentence that arrives is announced.
   return (

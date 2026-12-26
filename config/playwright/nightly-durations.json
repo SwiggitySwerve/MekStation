@@ -734,7 +734,7 @@
     "[chromium] › multiplayer-preview-labels.spec.ts › release limitation on /multiplayer @game": 1268,
     "[chromium] › multiplayer-preview-labels.spec.ts › vault help separates sharing from disabled battles @game": 1172,
     "[chromium] › networked-command-proof.spec.ts › Networked command browser proof › keeps host GM intervention, guest intent, redacted result, reconnect, and replay consistent": 5497,
-    "[chromium] › own-mech-control.spec.ts › each player commands their own unit and the host can take over": 18852,
+    "[chromium] › own-mech-control.spec.ts › each player commands their own unit and the host can take over": 115000,
     "[chromium] › p2p-lobby-two-peer.probe.spec.ts › P2P create and join are unavailable on both peers @game": 4145,
     "[chromium] › playable-command-feature-screens.spec.ts › playable command feature screen evidence › captures hydrated product and harness command screens with manifest metadata": 21778,
     "[chromium] › playtest-campaign-smoke.spec.ts › Phase 3 — Campaign smoke walkthrough › creates a campaign and walks every sub-route without console errors": 3882,
