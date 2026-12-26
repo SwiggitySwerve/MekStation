@@ -11,6 +11,7 @@ import {
   decryptWithPassword,
   fromBase64,
   generateKeyPair,
+  isOpenKey,
   toBase64,
   signData,
 } from '@/services/vault/IdentityService';
@@ -66,7 +67,8 @@ export interface ILocalSeatPublic {
 }
 
 export interface IOperatorWrite {
-  readonly operatorPassword: string;
+  /** Absent when the primary identity has no password. */
+  readonly operatorPassword?: string;
   readonly seatId: LocalSeatId;
   readonly expectedGeneration: number;
   readonly operationId: string;
@@ -92,18 +94,21 @@ export type OperatorVerification = 'ok' | 'denied' | 'missing';
 export interface ILocalSeatServiceDeps {
   readonly repository?: LocalSeatCredentialRepository;
   readonly verifyOperatorPassword?: (
-    password: string,
+    password?: string,
   ) => Promise<OperatorVerification>;
   readonly now?: () => number;
 }
 
 async function verifyPrimaryVaultPassword(
-  password: string,
+  password?: string,
 ): Promise<OperatorVerification> {
   const stored = await getIdentityRepository().getActive();
   if (!stored) return 'missing';
+  const { encryptedPrivateKey } = stored;
+  if (isOpenKey(encryptedPrivateKey)) return 'ok';
+  if (password === undefined) return 'denied';
   try {
-    const key = await decryptWithPassword(stored.encryptedPrivateKey, password);
+    const key = await decryptWithPassword(encryptedPrivateKey, password);
     key.fill(0);
     return 'ok';
   } catch {
@@ -137,7 +142,7 @@ export class LocalSeatCredentialService {
   protected readonly repository: LocalSeatCredentialRepository;
   protected readonly now: () => number;
   private readonly verifyOperator: (
-    password: string,
+    password?: string,
   ) => Promise<OperatorVerification>;
   private readonly operatorWindow = new AttemptWindow(
     LOCAL_SEAT_POLICY.maxOperatorAttemptsPerWindow,
@@ -328,7 +333,7 @@ export class LocalSeatCredentialService {
     }
   }
 
-  private async authorizeOperator(password: string): Promise<void> {
+  private async authorizeOperator(password?: string): Promise<void> {
     this.operatorWindow.take(this.now());
     const verdict = await this.verifyOperator(password);
     if (verdict === 'missing') {

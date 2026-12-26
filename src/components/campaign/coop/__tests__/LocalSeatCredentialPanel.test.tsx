@@ -61,6 +61,10 @@ import {
 } from '@/services/vault/IdentityRepository';
 import { createIdentity } from '@/services/vault/IdentityService';
 import { resetLocalSeatCredentialService } from '@/services/vault/LocalSeatCredentialService';
+import {
+  openIdentity,
+  protectIdentity,
+} from '@/stores/__tests__/identity.test-helpers';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import {
   createGuestCoopSession,
@@ -194,6 +198,8 @@ function mountRenewal(matchId: string | undefined = MATCH) {
 
 const renewalRegion = () =>
   screen.getByRole('region', { name: 'Co-op sign-in renewal and recovery' });
+
+beforeEach(protectIdentity);
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -456,6 +462,19 @@ describe('CoopCredentialRenewal explicit renewal (LS17-LS20)', () => {
     screen.getByRole('button', {
       name: /renew and reload|recover and reload/i,
     });
+
+  it('renews without a password for an identity that has none', async () => {
+    openIdentity();
+    seedJoined('primary', PID.gm);
+    const renewed = liveBody(PID.gm);
+    fetchMock.mockResolvedValueOnce(reply(200, renewed));
+    mountRenewal();
+    expect(screen.queryByLabelText(/Password for/)).toBeNull();
+    fireEvent.click(renewButton());
+    await waitFor(() => expect(reloadPage).toHaveBeenCalledTimes(1));
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({});
+    expect(readCoopCampaignToken(MATCH)?.wireToken).toBe(renewed.token);
+  });
 
   it.each<[CoopCredentialChoice, string, string, CoopCredentialChoice]>([
     ['primary', TOKEN_URL, PID.gm, 'seat2'],

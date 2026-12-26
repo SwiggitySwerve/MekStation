@@ -38,6 +38,10 @@ Peer-to-peer lobbies can't connect because the connection service they use is un
 
 <!-- multiplayer:p2p:end -->
 
+### Before Using an Older Version
+
+Older versions cannot open a player identity without a password. If you removed yours or never set one, open **Settings → Vault & Sharing** in this version, choose **Set a Password**, enter it twice and select **Save Password**. Wait for **Vault Unlocked**, then close MekStation and open the older version with that password. Your player ID stays the same.
+
 ## Features
 
 ### Compendium

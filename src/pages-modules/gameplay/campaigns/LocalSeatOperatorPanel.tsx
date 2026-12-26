@@ -9,6 +9,10 @@ import {
   type ILocalSeatPublic,
   type LocalSeatId,
 } from '@/lib/campaign/coop/localSeatCredentialStore';
+import { ensureNoPassword, useAsksPassword } from '@/stores/useIdentityStore';
+
+const PASSWORDS_NEEDED =
+  'Enter the primary vault password and, to provision, a new seat password.';
 
 const SEAT_NAME: Readonly<Record<LocalSeatId, string>> = {
   'local-seat-1': 'Local Seat 1',
@@ -46,6 +50,7 @@ export function LocalSeatOperatorPanel(): React.ReactElement {
   const [confirmed, setConfirmed] = useState(false);
   const reprovision =
     seats.find((seat) => seat.seatId === seatId)?.status === 'active';
+  const asksPassword = useAsksPassword() === true;
   const primary = useRef<HTMLInputElement>(null);
   const password = useRef<HTMLInputElement>(null);
   const work = (value: boolean) => {
@@ -89,7 +94,7 @@ export function LocalSeatOperatorPanel(): React.ReactElement {
   }
   async function submit(action: 'provision' | 'revoke') {
     if (working.current || !ready) return;
-    const operatorPassword = primary.current?.value ?? '';
+    const typed = primary.current?.value ?? '';
     const seatPassword = password.current?.value ?? '';
     if (primary.current) primary.current.value = '';
     if (password.current) password.current.value = '';
@@ -97,10 +102,8 @@ export function LocalSeatOperatorPanel(): React.ReactElement {
       setMessage('Confirm the new identity before re-provisioning this seat.');
       return;
     }
-    if (!operatorPassword || (action === 'provision' && !seatPassword)) {
-      setMessage(
-        'Enter the primary vault password and, to provision, a new seat password.',
-      );
+    if (asksPassword && (!typed || (action === 'provision' && !seatPassword))) {
+      setMessage(PASSWORDS_NEEDED);
       return;
     }
     if (
@@ -116,6 +119,8 @@ export function LocalSeatOperatorPanel(): React.ReactElement {
     setMessage('');
     setConfirmed(false);
     try {
+      const operatorPassword =
+        typed || (await ensureNoPassword(PASSWORDS_NEEDED));
       const base = { seatId, expectedGeneration, operatorPassword };
       const result = await writeLocalSeat(
         action === 'provision'
@@ -225,13 +230,15 @@ export function LocalSeatOperatorPanel(): React.ReactElement {
                 maxLength={64}
                 onChange={(event) => setLabel(event.target.value)}
               />
-              <Input
-                label="Primary Vault Password"
-                variant="compact"
-                ref={primary}
-                type="password"
-                autoComplete="current-password"
-              />
+              {asksPassword && (
+                <Input
+                  label="Primary Vault Password"
+                  variant="compact"
+                  ref={primary}
+                  type="password"
+                  autoComplete="current-password"
+                />
+              )}
               <Input
                 label="New Seat Password"
                 variant="compact"

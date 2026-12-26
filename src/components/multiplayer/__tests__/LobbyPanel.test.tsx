@@ -535,7 +535,7 @@ describe('going away', () => {
     const onEndLobby = jest.fn(async () => {
       throw new Error('Server is busy');
     });
-    render(<LobbyMenu onEndLobby={onEndLobby} />);
+    render(<LobbyMenu roomCode="ROOM01" onEndLobby={onEndLobby} />);
     fireEvent.click(screen.getByRole('button', { name: 'Lobby Actions' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'End Lobby' }));
     expect(onEndLobby).not.toHaveBeenCalled();

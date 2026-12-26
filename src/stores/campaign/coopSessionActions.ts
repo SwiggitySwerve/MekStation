@@ -18,9 +18,11 @@ import { shareRenewedHostSession } from '@/lib/campaign/coop/hostSessionHandover
 import {
   mintCoopCredential,
   rememberCoopCredential,
+  type CoopCredentialChoice,
   type IMintedCoopCredential,
 } from '@/lib/campaign/coop/localSeatCredentialStore';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
+import { ensureNoPassword } from '@/stores/useIdentityStore';
 import {
   createHostCoopSession,
   getCoopMatchId,
@@ -71,6 +73,19 @@ function storeHostToken(matchId: string, auth: IMintedCoopCredential): void {
   shareRenewedHostSession(matchId);
 }
 
+/**
+ * Sign in for co-op as `choice` with the `typed` password, or without one when
+ * this device's identity has none. Throws `missing` when one is needed.
+ */
+export async function signInToCoop(
+  choice: CoopCredentialChoice,
+  typed: string,
+  missing = 'Enter your vault password.',
+): Promise<IMintedCoopCredential> {
+  if (choice !== 'primary' && !typed) throw new Error(missing);
+  return mintCoopCredential(choice, typed || (await ensureNoPassword(missing)));
+}
+
 /** Whether this window holds no sign-in for the `matchId` it hosts. */
 export function needsHostSignIn(matchId: string | undefined): boolean {
   return matchId !== undefined && readCoopCampaignToken(matchId) === null;
@@ -86,7 +101,7 @@ export async function signInAsHost(password: string): Promise<void> {
     getCampaignStore().getState().campaign?.coopSession,
   );
   if (!matchId) return;
-  const auth = await mintCoopCredential('primary', password);
+  const auth = await signInToCoop('primary', password);
   if (auth.token.playerId !== readHostedCoopMatch(matchId)) {
     throw new Error(
       'This session was started by another player, who has to sign in here.',
@@ -99,20 +114,22 @@ export async function signInAsHost(password: string): Promise<void> {
  * End the co-op session this browser hosts: save unsaved edits, then ask the
  * server, then let every open window react (leaveEndedCoopSession). Throws
  * the reason, with the session still open, when the save or the server
- * refuses. `password` signs the host in again when their sign-in is gone.
+ * refuses. The host is signed in again, with `password` if they have one,
+ * when their sign-in is gone.
  */
 export async function endHostedCoopSession(password: string): Promise<void> {
   const campaign = getCampaignStore().getState().campaign;
   const matchId = getCoopMatchId(campaign?.coopSession);
   if (!campaign || !matchId) return;
-  if (password) {
-    storeHostToken(matchId, await mintCoopCredential('primary', password));
-  }
+  if (password || needsHostSignIn(matchId))
+    storeHostToken(matchId, await signInToCoop('primary', password));
   if (useCampaignPersistenceStore.getState().dirty) await saveOrThrow();
   const response = await requestEnd(matchId, coopRecordAuthHeaders(campaign));
   if (response.status === 401) {
     clearCoopCampaignToken(matchId);
-    throw new Error('Your co-op sign-in has run out. Enter your password.');
+    throw new Error(
+      'Your co-op sign-in has run out. Sign in by ending the session again.',
+    );
   }
   // 404: the server no longer knows the session, so it is over there too.
   if (!response.ok && response.status !== 404) {
@@ -171,7 +188,7 @@ export async function leaveEndedCoopSession(matchId: string): Promise<void> {
  */
 export async function hostOpenCampaign(password: string): Promise<void> {
   const store = getCampaignStore();
-  const auth = await mintCoopCredential('primary', password);
+  const auth = await signInToCoop('primary', password);
   await saveOrThrow();
   const campaign = store.getState().campaign;
   if (!campaign) throw new Error('No campaign is open.');
