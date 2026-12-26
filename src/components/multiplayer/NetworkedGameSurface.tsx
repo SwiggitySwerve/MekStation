@@ -505,7 +505,7 @@ function NetworkedBattle({
     );
     return (
       changes.length > 0 && (
-        <Notice tone="info">
+        <Notice tone="info" className="!bg-surface-base">
           {changes.map((event) => `${formatEvent(event).text}.`).join(' ')}
         </Notice>
       )
