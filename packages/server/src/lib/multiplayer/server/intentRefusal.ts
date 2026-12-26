@@ -8,6 +8,7 @@ import type { IErrorCode, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { REBUILD_RETRY_ACTION } from '@/lib/events/journal/EventHistoryCommandAdmission';
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
+import { isPrivateVote } from '@/lib/multiplayer/privateVote';
 import { hidesInformation } from '@/lib/multiplayer/server/fogMatchAdmission';
 import { nowIso, RETRY_COMMITTED_ORDER } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
@@ -68,9 +69,12 @@ export function committedOrderPendingMessage(
   intentId: string,
   diagnostic: string,
   retryable: boolean,
+  intent?: IIntent['intent'],
 ): IntentRefusal {
   const { matchId } = source;
-  if (mayLog(source))
+  // On rejoin the host has a receipt without its original payload. It
+  // cannot tell whether that command was a private vote.
+  if (mayLog(source) && intent && !isPrivateVote(intent))
     logger.warn('[multiplayer] committed order awaiting publication', {
       matchId,
       intentId,
@@ -98,10 +102,16 @@ export function intentRefusalMessage(
   source: string | IRefusalContext,
   code: IErrorCode,
   diagnostic: string | undefined,
-  intentId?: string,
+  command?: string | Partial<Pick<IIntent, 'intentId' | 'intent'>>,
 ): IntentRefusal {
   const matchId = typeof source === 'string' ? source : source.matchId;
-  if (diagnostic !== undefined && mayLog(source))
+  const intentId = typeof command === 'string' ? command : command?.intentId;
+  if (
+    diagnostic !== undefined &&
+    mayLog(source) &&
+    (typeof command !== 'object' ||
+      (command.intent && !isPrivateVote(command.intent)))
+  )
     logger.warn('[multiplayer] intent refused', {
       matchId,
       intentId,
@@ -152,7 +162,7 @@ export function rejectAuditedIntent(
     occurredAt: nowIso(),
   });
   const err = {
-    ...intentRefusalMessage(ctx, code, reason, envelope.intentId),
+    ...intentRefusalMessage(ctx, code, reason, envelope),
     ...(shown === undefined ? {} : { reason: shown }),
   };
   ctx.sendRefusal(err);

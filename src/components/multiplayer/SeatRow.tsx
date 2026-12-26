@@ -3,8 +3,8 @@ import { useState } from 'react';
 import type { ActionMenuItem } from '@/components/ui';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
-import { ActionMenu, Badge, Button, ConfirmDialog } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
+import { ActionMenu, Button, ConfirmDialog } from '@/components/ui';
+import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 import { playerLabel } from '@/lib/multiplayer/playerLabel';
 
 export interface ISeatRowProps {
@@ -71,6 +71,12 @@ export function SeatRow(props: ISeatRowProps): React.ReactElement {
   const place = props.numbered
     ? `${seat.side} Seat ${seat.seatNumber}`
     : `${seat.side} Seat`;
+  const [readiness, icon, tone]: [string, AppIconName, string] =
+    props.disconnected
+      ? ['Disconnected', 'warning', 'text-amber-400']
+      : seat.ready
+        ? ['Ready', 'check-circle', 'text-emerald-400']
+        : ['Not Ready', 'circle', 'text-text-theme-secondary'];
   const signs = [props.isHostSeat && 'Host', props.isOwn && 'You'].filter(
     Boolean,
   );
@@ -98,7 +104,13 @@ export function SeatRow(props: ISeatRowProps): React.ReactElement {
                   : 'Open Seat'}
             </span>
             {signs.length > 0 && (
-              <span className="text-text-theme-secondary text-sm font-normal whitespace-nowrap">
+              <span
+                className={
+                  props.isOwn
+                    ? 'text-base font-semibold whitespace-nowrap'
+                    : 'text-text-theme-secondary text-sm font-normal whitespace-nowrap'
+                }
+              >
                 {props.isHostSeat && (
                   <AppIcon
                     name="star"
@@ -120,16 +132,10 @@ export function SeatRow(props: ISeatRowProps): React.ReactElement {
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {!isOpen && (
-          <Badge
-            variant={seat.ready && !props.disconnected ? 'emerald' : 'amber'}
-            size="sm"
-          >
-            {props.disconnected
-              ? 'Disconnected'
-              : seat.ready
-                ? 'Ready'
-                : 'Not Ready'}
-          </Badge>
+          <span className={`inline-flex items-center gap-1.5 text-sm ${tone}`}>
+            <AppIcon name={icon} size="inline" aria-hidden="true" />
+            {readiness}
+          </span>
         )}
         {isOpen && props.canOccupy && (
           <Button onClick={props.onOccupy} aria-label={`Take Seat: ${place}`}>

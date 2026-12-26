@@ -1,11 +1,11 @@
 /** Tells the home door when the game it is open for has been over a while. */
 
+import { HOME_DOOR_LINGER_MINUTES } from '@/lib/multiplayer/homeDoorStatus';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
 
 const LOOK_MS = 30_000;
-/** Time for the players to read the result and for a friend's copy to finish. */
-const LINGER_MS = 10 * 60_000;
+const LINGER_MS = HOME_DOOR_LINGER_MINUTES * 60_000;
 
 async function isOver(matchId: string): Promise<boolean> {
   try {

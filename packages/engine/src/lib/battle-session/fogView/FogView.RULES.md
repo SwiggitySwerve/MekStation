@@ -80,6 +80,11 @@ tell that the other side has entries.
   Withdraw name no result, so they count every public proposal. Older guests
   can still answer with a current viewer head. Without either reference,
   only the first matching proposal is unambiguous.
+- Only teammates see a proposal to concede or its number. A decline or
+  withdrawal advances that side's number even across restarts. The first
+  proposal accepts older replies without a number. A replacement requires
+  its own number because a private vote does not advance the battle history.
+  A receipt for an earlier vote acknowledges only that same decision.
 - Artillery that lands on a later turn is ordered in secret, and the turn it
   lands is not told. Where the shell comes down is told to everyone, without
   who fired it unless that unit is in sight.
@@ -115,9 +120,14 @@ tell that the other side has entries.
   told what each side has learned since (`rewindKnowledge.ts`), also of orders
   that still stand. Everybody is told that the battle went back, and to which
   turn and phase, and nothing else.
-- Who plays for a player who is away is told to everyone, and with it that the
-  player has a unit left. The other sides get one notice for each player. It
-  names no unit and does not say how many there are.
+- Who plays for a player who is away is told to everyone. The other sides get
+  one notice for each player. It names no unit and does not say how many there
+  are.
+- A pause never reveals whether a player or a whole side has units left.
+  Without a connection they hold up the battle like anybody else, and somebody
+  has to play for them until they are back.
+- A side that talks about giving up does so alone. The others read it once the
+  battle is over.
 - After the battle everything is shown to everyone.
 
 ## What stays visible

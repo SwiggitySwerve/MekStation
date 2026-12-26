@@ -32,6 +32,7 @@ import {
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
+import { fakeTimeouts } from './coopUnitControl.test-helpers';
 import { raceMetaWrites } from './matchMetaRace.test-helpers';
 
 // =============================================================================
@@ -237,11 +238,15 @@ describe('Reconnection Flow (Wave 4)', () => {
 
   it('MarkSeatAi ends the wait, keeps the seat and broadcasts MatchResumed', async () => {
     const { host, matchId, store } = await makeActiveHost();
+    fakeTimeouts();
     const hostSock = makeSocket();
     const oppSock = makeSocket();
     host.attachSocket(hostSock, 'pid_host');
     host.attachSocket(oppSock, 'pid_opp');
     host.detachSocket(oppSock);
+    await flushDrop();
+    // Until then the player may still come back.
+    jest.advanceTimersByTime(20_000);
     await flushDrop();
 
     hostSock.clear();
@@ -349,11 +354,15 @@ describe('Reconnection Flow (Wave 4)', () => {
 
   it('MarkSeatAi still takes effect when a concurrent write forces a retry', async () => {
     const { host, matchId, store } = await makeActiveHost();
+    fakeTimeouts();
     const hostSock = makeSocket();
     const oppSock = makeSocket();
     host.attachSocket(hostSock, 'pid_host');
     host.attachSocket(oppSock, 'pid_opp');
     host.detachSocket(oppSock);
+    await flushDrop();
+    // Until then the player may still come back.
+    jest.advanceTimersByTime(20_000);
     await flushDrop();
     const race = raceMetaWrites(store, matchId, (fresh) => ({
       layout: fresh.layout,

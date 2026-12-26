@@ -32,15 +32,19 @@ import { IntentNoticeKind } from '@/hooks/useMultiplayerSession';
 import { commitGmCombatRewind } from '@/lib/multiplayer/client/commitGmCombatRewind';
 import { previewGmCombatRewind } from '@/lib/multiplayer/client/previewGmCombatRewind';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
-import { storeMultiplayerToken } from '@/pages-modules/multiplayer/multiplayerAuthTokenStore';
+import {
+  readMultiplayerToken,
+  storeMultiplayerToken,
+} from '@/pages-modules/multiplayer/multiplayerAuthTokenStore';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 import { protectIdentity } from '@/stores/__tests__/identity.test-helpers';
 import { useIdentityStore } from '@/stores/useIdentityStore';
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import { GameSide, GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 import {
   decodeTokenFromWire,
   encodeTokenForWire,
 } from '@/types/multiplayer/Player';
+import { createGameEndedEvent } from '@/utils/gameplay/gameEvents';
 import {
   advancePhase,
   createGameSession,
@@ -138,9 +142,12 @@ const PLAYER_ID = 'pid_3yJ8Qw1aBcDeFgHiJkLmNoPqRsTuVwXyZ';
 const HEAD_DIGEST =
   '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 
-function wireToken(expiresAt = '2099-01-01T00:00:00.000Z'): string {
+function wireToken(
+  expiresAt = '2099-01-01T00:00:00.000Z',
+  playerId = PLAYER_ID,
+): string {
   return encodeTokenForWire({
-    playerId: PLAYER_ID,
+    playerId,
     issuedAt: '2026-05-19T00:00:00.000Z',
     expiresAt,
     publicKey: 'cHVibGljLWtleQ==',
@@ -176,7 +183,7 @@ function lobbyState(status: 'lobby' | 'active'): ILobbyUpdated {
   };
 }
 
-function buildMirror() {
+function buildMirror(sequencedTurns = false) {
   let session = createGameSession(
     {
       mapRadius: 6,
@@ -204,11 +211,13 @@ function buildMirror() {
         piloting: 5,
       },
     ],
-    { id: 'match-1', createdAt: '2026-05-19T00:00:00.000Z' },
+    { sequencedTurns, id: 'match-1', createdAt: '2026-05-19T00:00:00.000Z' },
   );
   session = startGame(session, GameSide.Player);
-  session = rollInitiative(session, GameSide.Player);
-  session = advancePhase(session);
+  if (!sequencedTurns) {
+    session = rollInitiative(session, GameSide.Player);
+    session = advancePhase(session);
+  }
   return {
     mirror: buildMirrorSession(session.events),
     events: session.events,
@@ -239,13 +248,13 @@ function baseSession(status: 'lobby' | 'active'): IUseMultiplayerSessionResult {
   };
 }
 
-function rememberSignIn(): void {
+function rememberSignIn(displayName = 'Host'): void {
   const wire = wireToken();
   const token = decodeTokenFromWire(wire);
   if (!token) throw new Error('Invalid test token');
   storeMultiplayerToken(
-    'ROOM01',
-    { wireToken: wire, token, displayName: 'Host' },
+    mockRoom,
+    { wireToken: wire, token, displayName },
     'match-1',
   );
 }
@@ -327,6 +336,10 @@ async function openBattleMenu(): Promise<HTMLElement> {
 // The player of these tests chose to have a password, unless one says not.
 beforeEach(() => {
   protectIdentity();
+});
+
+afterEach(() => {
+  document.cookie = 'mekstation_door=; Max-Age=0; Path=/';
 });
 
 describe('Multiplayer lobby page — surface swap on status', () => {
@@ -686,6 +699,46 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     for (const link of links) {
       expect(link).not.toHaveAttribute('href', '/gameplay');
     }
+  });
+
+  it('puts Close Now above the board when the result arrives before the seats update', async () => {
+    const other = global.fetch;
+    global.fetch = jest.fn((input: RequestInfo | URL, init?: RequestInit) =>
+      input === '/api/multiplayer/home-door'
+        ? Promise.resolve({
+            ok: true,
+            json: async () => ({
+              addresses: [],
+              status: {
+                open: true,
+                matchId: 'match-1',
+                url: 'http://192.168.1.20:3816',
+                code: 'ABCDEF12',
+                guests: [],
+                designs: [],
+              },
+            }),
+          } as Response)
+        : other(input, init),
+    );
+    mockSession = baseSession('active');
+    const { rerender } = render(<LobbyPage />);
+    await unlockVault();
+    const control = await screen.findByTestId('home-door-control');
+    expect(control).not.toBeVisible();
+    const mirror = mockSession.mirrorSession!;
+    mockSession = {
+      ...mockSession,
+      mirrorSession: {
+        ...mirror,
+        currentState: { ...mirror.currentState, status: GameStatus.Completed },
+      },
+    };
+    rerender(<LobbyPage />);
+    expect(
+      await screen.findByRole('button', { name: 'Close Now' }),
+    ).toBeVisible();
+    expect(screen.getAllByTestId('home-door-control')).toHaveLength(1);
   });
 
   it('keeps the finished battle when the server sends the seats again', async () => {
@@ -1079,6 +1132,266 @@ describe('Multiplayer lobby page — surface swap on status', () => {
   });
 });
 
+describe('a friend returning at the home door', () => {
+  const identity = '/api/door/identity';
+  const readSeat = jest.fn();
+  const reconnecting = {
+    blockedBySequenceCollision: false,
+    pendingIntentCount: 0,
+    ready: false,
+    reconnectScheduled: true,
+    recoveringFromGap: false,
+  };
+
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    document.cookie = 'mekstation_door=1; Path=/';
+    rememberSignIn('Hana');
+    mockSession = {
+      ...baseSession('active'),
+      status: 'connecting',
+      clientLifecycle: reconnecting,
+    };
+    mockFetch();
+    const other = global.fetch;
+    readSeat.mockReset().mockResolvedValue({ ok: false, status: 403 });
+    global.fetch = jest.fn((input: RequestInfo | URL, init?: RequestInit) =>
+      input === identity ? readSeat(init) : other(input, init),
+    );
+  });
+
+  afterEach(() => {
+    window.sessionStorage.clear();
+  });
+
+  it('shows the code form link after a refused socket and clears it when the socket returns', async () => {
+    const { rerender } = render(<LobbyPage />);
+    expect(
+      await screen.findByText('Ask the host to let you back in.'),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('heading', { name: 'Invitation Needed' }),
+    ).toBeVisible();
+    expect(screen.getByText(/code under Home Network/)).toBeVisible();
+    const enter = screen.getByRole('link', { name: 'Enter Code' });
+    expect(enter).toHaveClass('bg-accent');
+    expect(readSeat).toHaveBeenCalledWith(
+      expect.objectContaining({ method: 'POST' }),
+    );
+    expect(enter).toHaveAttribute('href', '/?game=match-1');
+    expect(screen.queryByText(/Reconnecting/)).toBeNull();
+    expect(screen.queryByLabelText('Vault Password')).toBeNull();
+    mockSession = baseSession('active');
+    rerender(<LobbyPage />);
+    expect(await screen.findByTestId('networked-game-surface')).toBeVisible();
+    expect(screen.queryByText(/Ask the host/)).toBeNull();
+  });
+
+  it('does not treat an unreachable host as a refusal', async () => {
+    readSeat.mockRejectedValue(new Error('offline'));
+    render(<LobbyPage />);
+    await waitFor(() => expect(readSeat).toHaveBeenCalled());
+    expect(await screen.findByTestId('networked-game-surface')).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Enter Code' })).toBeNull();
+    expect(readMultiplayerToken(mockRoom)?.matchId).toBe('match-1');
+  });
+
+  it('keeps looking after a long hidden outage, even if the marker cookie expires', async () => {
+    jest.useFakeTimers();
+    const hidden = jest
+      .spyOn(document, 'visibilityState', 'get')
+      .mockReturnValue('hidden');
+    try {
+      readSeat.mockRejectedValue(new Error('offline'));
+      const { rerender } = render(<LobbyPage />);
+      await screen.findByTestId('networked-game-surface');
+      document.cookie = 'mekstation_door=; Max-Age=0; Path=/';
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(30_000);
+      });
+      expect(screen.queryByText(/Reconnecting/)).toBeNull();
+      expect(screen.getByText(/reconnect automatically/)).toBeVisible();
+      expect(
+        screen.getByRole('heading', { name: 'Waiting for the Host' }),
+      ).toBeVisible();
+      expect(screen.getByText('Got a new code from the host?')).toBeVisible();
+      const enter = screen.getByRole('link', { name: 'Enter Code' });
+      expect(enter).toHaveClass('bg-transparent');
+      expect(enter).toHaveAttribute('href', '/?game=match-1');
+      expect(readSeat.mock.calls.length).toBeGreaterThan(1);
+      mockSession = baseSession('active');
+      rerender(<LobbyPage />);
+      expect(await screen.findByTestId('networked-game-surface')).toBeVisible();
+      const checks = readSeat.mock.calls.length;
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(30_000);
+      });
+      expect(readSeat).toHaveBeenCalledTimes(checks);
+    } finally {
+      hidden.mockRestore();
+      jest.useRealTimers();
+    }
+  });
+
+  it('takes a fresh token for the same player and match after a long sleep without asking for a password', async () => {
+    mockSession = baseSession('active');
+    const { rerender } = render(<LobbyPage />);
+    await screen.findByTestId('networked-game-surface');
+    const fresh = wireToken('2099-02-01T00:00:00.000Z');
+    readSeat.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        token: fresh,
+        matchId: 'match-1',
+        roomCode: 'match-1',
+        displayName: 'Hana',
+      }),
+    });
+    mockSession = {
+      ...mockSession,
+      status: 'closed',
+      closedInfo: { code: 'SIGN_IN_EXPIRED' },
+    };
+    rerender(<LobbyPage />);
+    await waitFor(() =>
+      expect(readMultiplayerToken(mockRoom)?.state.wireToken).toBe(fresh),
+    );
+    expect(screen.queryByLabelText('Vault Password')).toBeNull();
+  });
+
+  it.each([
+    ['another game', 'match-2', PLAYER_ID],
+    ['another player', 'match-1', 'pid_guest'],
+  ])(
+    'does not switch to %s when the host reopens',
+    async (_, matchId, playerId) => {
+      readSeat.mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          token: wireToken(undefined, playerId),
+          matchId,
+          roomCode: 'OTHER',
+          displayName: 'Hana',
+        }),
+      });
+      render(<LobbyPage />);
+      expect(
+        await screen.findByText('Ask the host to let you back in.'),
+      ).toBeVisible();
+      expect(readMultiplayerToken(mockRoom)?.matchId).toBe('match-1');
+      expect(readMultiplayerToken('OTHER')).toBeNull();
+    },
+  );
+
+  it.each([false, true])(
+    'keeps one guest exit by the result through closure (page marker expired: %s)',
+    async (expired) => {
+      const active = baseSession('active');
+      const game = buildMirror(true);
+      mockSession = {
+        ...active,
+        mirrorSession: game.mirror,
+        mirrorEvents: game.events,
+      };
+      const { rerender } = render(<LobbyPage />);
+      await screen.findByTestId('networked-game-surface');
+      if (expired) document.cookie = 'mekstation_door=; Max-Age=0; Path=/';
+      const events = [
+        ...game.events,
+        createGameEndedEvent(
+          game.mirror!.id,
+          game.events.at(-1)!.sequence + 1,
+          1,
+          game.mirror!.currentState.phase,
+          GameSide.Player,
+          'concede',
+        ),
+      ];
+      mockSession = {
+        ...active,
+        lobbyState: { ...active.lobbyState!, status: 'completed' },
+        mirrorSession: buildMirrorSession(events),
+        mirrorEvents: events,
+      };
+      const expectExit = () => {
+        const result = screen.getByTestId('match-result');
+        const exit = screen.getByText('You can close this tab.');
+        expect(result).toContainElement(exit);
+        expect(exit).toBeVisible();
+        expect(screen.queryByRole('link', { name: 'Watch Replay' })).toBeNull();
+        expect(
+          screen.queryByRole('link', { name: 'Back to Multiplayer' }),
+        ).toBeNull();
+      };
+      rerender(<LobbyPage />);
+      expectExit();
+      fireEvent.click(screen.getByTestId('compact-menu'));
+      fireEvent.click(screen.getByRole('button', { name: 'Match Details' }));
+      const menu = screen.getByTestId('networked-surface-side');
+      expect(within(menu).queryByText('You can close this tab.')).toBeNull();
+      expect(
+        within(menu).queryByRole('link', { name: 'Back to Multiplayer' }),
+      ).toBeNull();
+      mockSession = {
+        ...mockSession,
+        status: 'closed',
+        closedInfo: { reason: 'Match closed' },
+      };
+      rerender(<LobbyPage />);
+      expectExit();
+    },
+  );
+
+  it('lets a guest close the finished game without a link back to the same board', async () => {
+    const active = baseSession('active');
+    const mirror = active.mirrorSession!;
+    mockSession = {
+      ...active,
+      mirrorSession: {
+        ...mirror,
+        currentState: { ...mirror.currentState, status: GameStatus.Completed },
+      },
+    };
+    const { rerender } = render(<LobbyPage />);
+    const menu = await openBattleMenu();
+    expect(within(menu).getByText('You can close this tab.')).toBeVisible();
+    expect(
+      within(menu).queryByRole('link', { name: 'Back to Multiplayer' }),
+    ).toBeNull();
+    mockSession = {
+      ...mockSession,
+      status: 'closed',
+      closedInfo: { reason: 'Match closed' },
+    };
+    rerender(<LobbyPage />);
+    expect(screen.getByTestId('match-closed-panel')).toBeVisible();
+    expect(
+      screen.queryByRole('link', { name: 'Back to Multiplayer' }),
+    ).toBeNull();
+    expect(screen.getByText('You can close this tab.')).toBeVisible();
+  });
+
+  it('gives a guest of an ended lobby a way back through the door', async () => {
+    mockSession = {
+      ...baseSession('lobby'),
+      status: 'closed',
+      closedInfo: { code: 'UNKNOWN_MATCH', reason: 'unknown-match' },
+    };
+    render(<LobbyPage />);
+    expect(
+      await screen.findByRole('heading', { name: 'Lobby Ended' }),
+    ).toBeVisible();
+    expect(
+      screen.getByText(/Wait for the host to open a new lobby/),
+    ).toBeVisible();
+    const retry = screen.getByRole('link', { name: 'Retry Joining' });
+    expect(retry).toHaveAttribute('href', '/?game=match-1');
+    expect(retry).toHaveClass('bg-transparent');
+    expect(screen.queryByText(/Create a match or join another one/)).toBeNull();
+    expect(screen.queryByText('Back to Multiplayer')).toBeNull();
+  });
+});
+
 describe('Multiplayer lobby page — going away', () => {
   beforeEach(() => {
     mockFetch();
@@ -1245,7 +1558,7 @@ describe('Multiplayer lobby page — in-match header', () => {
     expect(details).toHaveTextContent(hostedWarning);
 
     const code = within(side).getByLabelText('Local room code ROOM01');
-    expect(code).toHaveTextContent('ROOM01');
+    expect(code).toHaveTextContent('Local Room Code ROOM01');
     expect(code).toBeVisible();
     expect(header).toContainElement(code);
   });
@@ -1423,7 +1736,7 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
       pausedInfo: {
         reason: 'peer-pending',
         pendingSlots: ['bravo-1'],
-        graceRemainingMs: 30_000,
+        graceRemainingMs: 0,
         pendingExpiresAtMs: null,
       },
     };
@@ -1459,7 +1772,7 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
   });
 
   it.each(['teammate', 'opponent'])(
-    'puts one rejoin control with the %s wait, ahead of the substitute choice',
+    'puts closed network recovery before the %s wait and substitute choice',
     async (role) => {
       const server = global.fetch;
       global.fetch = jest.fn(async (input: RequestInfo | URL) =>
@@ -1493,7 +1806,7 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
       expect(overlay).toContainElement(door);
       expect(screen.getAllByTestId('home-door-control')).toHaveLength(1);
       expect(overlay).toHaveTextContent(
-        /Waiting for Guest to come back.*Help Friends Rejoin.*Let The Computer Play For Guest/,
+        /Help Friends Rejoin.*Let Friends Back In.*Waiting for Guest to come back.*Let The Computer Play For Guest/,
       );
       if (role === 'teammate')
         expect(
@@ -1502,12 +1815,14 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
       expect(overlay).toHaveTextContent(
         'Guest regains control next phase after returning.',
       );
-      expect(overlay).toHaveTextContent('Battle controls are paused');
+      expect(overlay).toHaveAccessibleName('Match Paused');
       expect(overlay).not.toHaveTextContent('Controls are disabled');
       expect(overlay).toHaveTextContent(/no time limit.*nobody loses/);
-      expect([...overlay.querySelectorAll('button.bg-accent')]).toEqual([
-        within(door).getByRole('button', { name: 'Let Friends Back In' }),
-      ]);
+      const reopen = within(door).getByRole('button', {
+        name: 'Let Friends Back In',
+      });
+      expect(reopen).toBeVisible();
+      expect(reopen).toHaveClass('bg-accent');
     },
   );
 
@@ -1536,7 +1851,9 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
     const { rerender } = render(<LobbyPage />);
     await unlockVault();
     const overlay = await screen.findByTestId('match-pause-overlay');
-    expect(await within(overlay).findByText('ABCD EFGH')).toBeVisible();
+    const invitation = 'Invitation for Other Devices';
+    fireEvent.click(await within(overlay).findByText(invitation));
+    expect(within(overlay).getByText('ABCD EFGH')).toBeVisible();
     expect(screen.getAllByTestId('home-door-control')).toHaveLength(1);
 
     mockSession = baseSession('active');
@@ -1545,9 +1862,11 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
       expect(screen.getByText('ABCD EFGH')).not.toBeVisible(),
     );
     const side = await openBattleMenu();
+    expect(within(side).getByText('ABCD EFGH')).not.toBeVisible();
+    fireEvent.click(within(side).getByText(invitation));
     expect(within(side).getByText('ABCD EFGH')).toBeVisible();
     expect(
-      within(side).getByRole('button', { name: 'Turn Off' }),
+      within(side).getByRole('button', { name: 'Turn Off Network' }),
     ).toBeVisible();
   });
 

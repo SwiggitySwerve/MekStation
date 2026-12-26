@@ -393,3 +393,17 @@ describe('door client answers', () => {
     });
   });
 });
+
+it('never falls back to an unbound join on an older host', async () => {
+  answer = reply(403);
+  const result = await client().join({
+    code: 'ABCDEFGH',
+    name: 'Robin',
+    returnMatchId: 'match-1',
+  });
+  expect(result.kind).toBe('refused');
+  expect(seen.map((req) => req.url)).toEqual(['/door/return']);
+  expect(new URLSearchParams(seen[0].body).get('returnMatchId')).toBe(
+    'match-1',
+  );
+});

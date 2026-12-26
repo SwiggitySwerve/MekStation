@@ -11,15 +11,12 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { freeForAllName } from '@/components/gameplay/sideLook';
 import { Button } from '@/components/ui';
+import { useBoardSide } from '@/hooks/useBoardSide';
 import { minefieldEventFor } from '@/lib/battle-session/hiddenMinefields';
 import { filterSealedChoices } from '@/lib/battle-session/sealedChoices';
 import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
-import {
-  activeSideFromSession,
-  localSidesFromSeats,
-} from '@/lib/multiplayer/turnOwnership';
 import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
-import { battleSides, sidesStanding } from '@/utils/gameplay/battleSides';
+import { battleSides } from '@/utils/gameplay/battleSides';
 
 import { sideInk, SideMark } from './SidePanel';
 
@@ -82,28 +79,14 @@ export function useSharedScreen({
   readonly playerId: string;
   readonly spectator: boolean;
 }): ISharedScreen | null {
-  const heldSides = useMemo(
-    () => (spectator ? [] : localSidesFromSeats(seats, playerId)),
-    [spectator, seats, playerId],
+  const { heldSides, turnOf, side } = useBoardSide(
+    session,
+    seats,
+    spectator ? null : playerId,
   );
-  const [first] = heldSides;
   const several = heldSides.length > 1;
-  const turnOf = several ? activeSideFromSession(session) : null;
-  const [lastSide, setLastSide] = useState<GameSide | null>(null);
   const [atScreen, setAtScreen] = useState<GameSide | null>(null);
-  // Between turns the board stays where it was, unless that side is out.
-  const side = useMemo(() => {
-    const standing = session ? sidesStanding(session.currentState) : [];
-    const fighting = heldSides.filter((held) => standing.includes(held));
-    return (
-      [turnOf, lastSide].find((s) => s !== null && fighting.includes(s)) ??
-      fighting[0] ??
-      lastSide ??
-      first ??
-      GameSide.Player
-    );
-  }, [session, heldSides, turnOf, lastSide, first]);
-  if (several && lastSide !== side) setLastSide(side);
+  const [waitingFor, setWaitingFor] = useState<GameSide | null>(null);
 
   const view = useMemo(
     () =>
@@ -113,12 +96,19 @@ export function useSharedScreen({
   if (!several) return null;
 
   const state = session?.currentState;
+  // The first seat is only a fallback while the battle is loading.
+  const changingHands =
+    atScreen !== side && state?.status === GameStatus.Active;
+  // A teammate can pass from another computer. Ending the last activation
+  // does not answer a handoff still waiting for Continue on this screen.
   const covered =
-    atScreen !== side &&
-    state?.status === GameStatus.Active &&
-    ((turnOf !== null && ordersAreSealed(state)) || holdsSecrets(view));
+    changingHands &&
+    ((turnOf === null ? waitingFor === side : ordersAreSealed(state)) ||
+      holdsSecrets(view));
+  const nextWaitingFor = covered ? side : null;
+  if (waitingFor !== nextWaitingFor) setWaitingFor(nextWaitingFor);
   // In the open phases the screen changes hands without a word.
-  if (!covered && atScreen !== side) setAtScreen(side);
+  if (changingHands && !covered) setAtScreen(side);
   return {
     heldSides,
     side,
@@ -152,18 +142,24 @@ export function SharedTurn({
 export function PassScreen({
   side,
   onTakeOver,
+  duringPause = false,
 }: {
   readonly side: GameSide;
   readonly onTakeOver: () => void;
+  readonly duringPause?: boolean;
 }): ReactElement {
   const name = freeForAllName(side);
   return (
     <div
-      role="dialog"
-      aria-modal="true"
+      role={duringPause ? 'group' : 'dialog'}
+      aria-modal={duringPause ? undefined : true}
       aria-labelledby="pass-screen-title"
       data-testid="pass-screen"
-      className="bg-surface-deep absolute inset-0 z-10 grid place-items-center p-4"
+      className={
+        duringPause
+          ? 'mt-3 w-full max-w-sm'
+          : 'bg-surface-deep absolute inset-0 z-10 grid place-items-center p-4'
+      }
     >
       <div
         className="bg-surface-base text-text-theme-primary flex w-full max-w-sm flex-col items-center gap-3 rounded-lg border-2 p-6 text-center"

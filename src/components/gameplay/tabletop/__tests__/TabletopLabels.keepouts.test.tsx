@@ -18,7 +18,11 @@ import {
   MovementType,
   TokenUnitType,
 } from '@/types/gameplay';
-import { coordToKey, hexesInRange } from '@/utils/gameplay/hexMath';
+import {
+  coordToKey,
+  hexDistance,
+  hexesInRange,
+} from '@/utils/gameplay/hexMath';
 
 import {
   BattleSurface,
@@ -445,3 +449,124 @@ describe('movementChipKeepouts', () => {
     ).toEqual([]);
   });
 });
+
+// Phone map dimensions after the sheet or presence notice has taken its space.
+it.each([
+  ['details', 494, 0.513, 213, 233, 'atlas'],
+  ['proposal', 352, 0.4, 239, 166, 'atlas'],
+  ['declare result', 346, 0.406, 241, 168, null],
+  ['presence check', 782, 390 / 688, 195, 390, 'locust'],
+] as const)(
+  'keeps full hosted names near their pieces during %s',
+  (_, height, scale, x, y, actor) => {
+    const units = [
+      mech({
+        unitId: 'atlas',
+        name: 'Atlas AS7-D',
+        position: { q: -2, r: 5 },
+        isSelected: actor === 'atlas',
+      }),
+      mech({
+        unitId: 'locust',
+        name: 'Locust LCT-1V',
+        position: { q: -1, r: 5 },
+        isSelected: actor === 'locust',
+      }),
+      mech({
+        unitId: 'marauder',
+        name: 'Marauder MAD-3R',
+        side: GameSide.Opponent,
+        position: { q: 2, r: -5 },
+        facing: Facing.South,
+      }),
+      mech({
+        unitId: 'enemy',
+        name: 'Atlas AS7-D',
+        side: GameSide.Opponent,
+        position: actor === 'locust' ? { q: -1, r: 4 } : { q: 3, r: -5 },
+        facing: Facing.South,
+      }),
+    ];
+    const surface = {
+      serverMode: 'hosted',
+      panel: actor === 'locust' ? null : 'details',
+      movementActor: actor,
+      focusedId: null,
+      canFocus: (id: string) => id === 'atlas' || id === 'locust',
+    } as unknown as IBattleSurface;
+    const cells = hexesInRange({ q: 0, r: 0 }, 5).filter(
+      (hex) =>
+        actor &&
+        (actor === 'locust' || hexDistance(hex, units[0].position) <= 5) &&
+        !units.some((u) => coordToKey(u.position) === coordToKey(hex)),
+    );
+    const lookup = lookupOf(cells.map((h) => walk(h)));
+    const controls = [
+      [8, 8, 44, 182],
+      [338, 8, 44, 182],
+      [76, 8, 236, 44],
+      [8, height - 96, 140, 44],
+      [149, height - 52, 92, 44],
+      [256, height - 52, 126, 44],
+      ...(actor
+        ? [
+            [8, height - 146, 88, 44],
+            [338, height - 98, 44, 44],
+          ]
+        : []),
+    ].map(([left, top, width, height]) => ({
+      x: left - x,
+      y: top - y,
+      width,
+      height,
+    }));
+    const { container } = render(
+      <BattleSurface.Provider value={surface}>
+        <svg>
+          <TabletopLabels
+            tokens={units}
+            projection={projection}
+            scale={scale}
+            visibleRect={{
+              x: -x / scale,
+              y: -y / scale,
+              width: 390 / scale,
+              height: height / scale,
+            }}
+            overlayKeepouts={controls}
+            movementLookup={lookup}
+          />
+        </svg>
+      </BattleSurface.Provider>,
+    );
+    const blocked = [
+      ...controls,
+      ...movementChipKeepouts(
+        units.map((u) => u.position),
+        lookup,
+        projection.screen,
+        scale,
+        { rotationStep: 0, occupied: new Set(), protectTaps: true },
+      ),
+    ];
+    for (const unit of units) {
+      const tag = container.querySelector(
+        `[data-unit-id="${unit.unitId}"] text`,
+      );
+      const rect = tagRect(container, unit, scale);
+      const anchor = projection.screen(unit.position);
+      expect([unit.unitId, tag?.textContent]).toEqual([
+        unit.unitId,
+        unit.name.split(' ')[0],
+      ]);
+      expect(
+        Math.abs(rect.y + rect.height / 2 - anchor.y * scale),
+      ).toBeLessThan(85);
+      expect(Math.abs(rect.x + rect.width / 2 - anchor.x * scale)).toBeLessThan(
+        100,
+      );
+      expect(blocked.filter((other) => rectsOverlap(other, rect))).toEqual([]);
+      blocked.push(rect);
+    }
+  },
+);

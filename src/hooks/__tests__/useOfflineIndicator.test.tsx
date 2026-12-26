@@ -26,11 +26,12 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  document.cookie = 'mekstation_door=; Max-Age=0; Path=/';
   jest.useRealTimers();
 });
 
-function Indicator(): null {
-  useOfflineIndicator();
+function Indicator({ pathname }: { pathname?: string }): null {
+  useOfflineIndicator(pathname);
   return null;
 }
 
@@ -80,6 +81,37 @@ function count(message: string): number {
 }
 
 describe('useOfflineIndicator', () => {
+  it('never warns a guest about the internet at the home door', () => {
+    document.cookie = 'mekstation_door=1; Path=/';
+    onLine = false;
+    renderIndicator();
+    expect(count(OFFLINE)).toBe(0);
+    goOnline();
+    goOffline();
+    expect(count(ONLINE)).toBe(0);
+    expect(count(OFFLINE)).toBe(0);
+  });
+
+  it('withdraws the warning in a hosted battle and restores it on leaving', () => {
+    const page = (pathname: string) => (
+      <ToastProvider>
+        <Indicator pathname={pathname} />
+      </ToastProvider>
+    );
+    onLine = false;
+    const { rerender } = render(page('/'));
+    expect(count(OFFLINE)).toBe(1);
+    rerender(page('/multiplayer/lobby/[roomCode]'));
+    settle();
+    expect(count(OFFLINE)).toBe(0);
+    goOnline();
+    goOffline();
+    expect(count(ONLINE)).toBe(0);
+    expect(count(OFFLINE)).toBe(0);
+    rerender(page('/'));
+    expect(count(OFFLINE)).toBe(1);
+  });
+
   it('stays silent when mounted online', () => {
     renderIndicator();
     settle(10_000);

@@ -19,6 +19,8 @@ import { KindSign, type LogKind } from '@/components/ui/LogKind';
 import { COMMAND_PATH_LABELS } from '@/lib/command-screen/commandAuthorityProjection';
 import { GamePhase } from '@/types/gameplay/GameSessionInterfaces';
 
+import styles from './NetworkedGameSurface.module.css';
+
 /** Older results stay in the match log; the live feed shows only the latest. */
 export const MAX_VISIBLE_COMMAND_RESULTS = 5;
 
@@ -131,7 +133,7 @@ export function SelectionSummary({
 const VIEWER_ROLE_LABELS: Readonly<Record<CommandScreenViewerRole, string>> = {
   'solo-player': 'Solo player',
   'owner-gm': 'Owner GM',
-  'host-gm': 'Host GM',
+  'host-gm': 'Host',
   'guest-player': 'Guest player',
   spectator: 'Spectator',
 };
@@ -142,8 +144,10 @@ const VIEWER_ROLE_LABELS: Readonly<Record<CommandScreenViewerRole, string>> = {
  */
 export function NetworkedAuthorityStrip({
   projection,
+  completed = false,
 }: {
   readonly projection: ICommandAuthorityProjection;
+  readonly completed?: boolean;
 }): React.ReactElement {
   return (
     <div
@@ -152,7 +156,7 @@ export function NetworkedAuthorityStrip({
       data-command-path={projection.commandPath}
       role="group"
       aria-label="Command authority"
-      className="text-text-theme-secondary flex flex-wrap items-center gap-x-3 gap-y-1 text-xs"
+      className="text-text-theme-secondary flex flex-wrap items-center gap-x-3 gap-y-1 text-xs max-sm:!border-b-0 max-sm:!pb-0"
     >
       <span
         data-testid="network-command-authority-role"
@@ -160,15 +164,25 @@ export function NetworkedAuthorityStrip({
       >
         {VIEWER_ROLE_LABELS[projection.viewerRole] ?? 'Player'}
       </span>
-      <span data-testid="network-command-authority-summary" className="sr-only">
-        {projection.summary}
-      </span>
-      <span
-        data-testid="network-command-authority-path"
-        data-command-path={projection.commandPath}
-      >
-        {COMMAND_PATH_LABELS[projection.commandPath] ?? 'Orders unavailable'}
-      </span>
+      {completed ? (
+        <span>Battle complete</span>
+      ) : (
+        <>
+          <span
+            data-testid="network-command-authority-summary"
+            className="sr-only"
+          >
+            {projection.summary}
+          </span>
+          <span
+            data-testid="network-command-authority-path"
+            data-command-path={projection.commandPath}
+          >
+            {COMMAND_PATH_LABELS[projection.commandPath] ??
+              'Orders unavailable'}
+          </span>
+        </>
+      )}
       {projection.publicResultOnly && (
         <span
           data-testid="network-command-authority-public-only"
@@ -186,5 +200,20 @@ export function NetworkedAuthorityStrip({
         </span>
       )}
     </div>
+  );
+}
+
+/** Rewind opens a preview and correction has its own disclosure. Keep both
+ * entry points available without opening a second menu. */
+export function MatchGmTools({
+  children,
+}: React.PropsWithChildren): React.ReactElement {
+  return (
+    <fieldset className={`${styles.gmTools} max-sm:!border-t-0 max-sm:!pt-0`}>
+      <legend className="sr-only text-sm font-medium text-violet-200 md:not-sr-only md:pr-2">
+        GM Tools
+      </legend>
+      {children}
+    </fieldset>
   );
 }

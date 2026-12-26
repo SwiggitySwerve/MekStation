@@ -135,10 +135,16 @@ it('joins the guest’s socket to the match as the guest, and no other', async (
     ).body,
   ) as { token: string; playerId: string };
 
-  await send(status.port, 'GET', '/api/multiplayer/invites/ABC234', {
-    Cookie: joined.cookie,
-  });
-  expect(answered).toEqual(['/api/multiplayer/invites/ABC234']);
+  const invite = await send(
+    status.port,
+    'GET',
+    '/api/multiplayer/invites/ABC234',
+    {
+      Cookie: joined.cookie,
+    },
+  );
+  expect(invite.status).toBe(404);
+  expect(answered).toEqual([]);
 
   const first = await new Promise<string>((resolve, reject) => {
     const ws = new WebSocket(

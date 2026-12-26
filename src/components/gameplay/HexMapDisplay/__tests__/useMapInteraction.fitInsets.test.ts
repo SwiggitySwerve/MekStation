@@ -1,3 +1,9 @@
+import { createTabletopProjection } from '../tabletopProjection';
+import {
+  buildMapViewBox,
+  fitBoardCamera,
+  cameraHexCenter,
+} from '../useMapInteraction.camera';
 import {
   insetFitViewport,
   measureFitInsets,
@@ -114,4 +120,74 @@ it('clears the finished roster and each notice, leaving the transparent gap for 
   battle.dataset.finished = 'true';
   expect(measureLabelInsets(map, viewport, [])).toEqual(boxes);
   expect(measureFitInsets(map, viewport)).toEqual([]);
+});
+
+it('fits the upper unit below the measured result on a phone shortened by Close Now', () => {
+  const battle = document.createElement('div');
+  battle.dataset.battleRoot = '';
+  battle.dataset.finished = 'true';
+  battle.innerHTML = `
+    <div id="map">
+      <div data-map-fit-inset></div>
+      <div data-map-fit-inset></div>
+      <div data-map-label-inset="group">
+        <aside data-battle-result></aside>
+        <aside id="news"></aside>
+      </div>
+    </div>`;
+  const root = battle.querySelector('#map')!;
+  const viewport = { left: 0, top: 69, width: 390, height: 775 };
+  const boxes = [
+    { left: 115, top: 77, width: 160, height: 44 },
+    { left: 8, top: 748, width: 140, height: 44 },
+    { left: 106, top: 127, width: 178, height: 120 },
+    { left: 95, top: 260, width: 200, height: 35 },
+  ];
+  root.querySelectorAll('[data-map-fit-inset],aside').forEach((el, i) => {
+    el.getBoundingClientRect = () => boxes[i] as DOMRect;
+  });
+  const controls = measureFitInsets(root, viewport);
+  const layers = {
+    projectionMode: 'tabletop',
+    isometricRotationStep: 0,
+    tabletop: createTabletopProjection([], new Map(), 0),
+  } as const;
+  const viewBox = buildMapViewBox(5);
+  const units = [
+    { q: 0, r: -4 },
+    { q: 0, r: 4 },
+  ];
+  const { target, rotation } = fitBoardCamera(
+    { hexes: units, viewBox, layers, viewport, insets: controls },
+    'adaptive',
+  )!;
+  const scale = Math.min(
+    viewport.width / viewBox.width,
+    viewport.height / viewBox.height,
+  );
+  const upper = cameraHexCenter(units[0], {
+    ...layers,
+    isometricRotationStep: rotation,
+  });
+  const y =
+    viewport.top +
+    viewport.height / 2 +
+    (upper.y * target.zoom + target.pan.y) * scale;
+  // Clear the top of the miniature, not only its centre.
+  expect(y - 30).toBeGreaterThan(boxes[2].top + boxes[2].height);
+  expect(controls).toHaveLength(3);
+  expect(controls[2]).toEqual({ x: 106, y: 58, width: 178, height: 120 });
+  boxes[2].height = 68;
+  expect(measureFitInsets(root, viewport)[2].height).toBe(68);
+  const landscape = { ...viewport, width: 400, height: 320 };
+  expect(measureFitInsets(root, landscape)).toEqual(controls.slice(0, 2));
+  battle.dataset.panel = 'details';
+  expect(measureFitInsets(root, { ...viewport, height: 555 })[2]).toEqual({
+    x: 106,
+    y: 58,
+    width: 178,
+    height: 68,
+  });
+  battle.dataset.panel = 'roster';
+  expect(measureFitInsets(root, viewport)).toEqual(controls.slice(0, 2));
 });

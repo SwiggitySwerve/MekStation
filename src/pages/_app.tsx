@@ -74,7 +74,7 @@ function AppContent({
   const pageKey = router.route || router.pathname;
 
   // Initialize offline indicator
-  useOfflineIndicator();
+  useOfflineIndicator(router.pathname);
 
   // Register service worker
   const sw = useServiceWorker();

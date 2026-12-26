@@ -22,6 +22,7 @@ import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
  */
 import type {
   IEventMessage,
+  IIntent,
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
@@ -49,6 +50,7 @@ export interface ICommitThenPublishResult {
 export interface ICommitThenPublishDeps extends IRefusalContext {
   readonly events: readonly IGameEvent[];
   readonly intentId?: string;
+  readonly intent?: IIntent['intent'];
   readonly appendEvent: (event: IGameEvent) => Promise<unknown>;
   readonly sendRefusal: (message: IServerMessage) => void;
   readonly broadcastEvent: (message: IEventMessage) => Promise<void>;
@@ -129,7 +131,7 @@ export async function commitThenPublish(
       input,
       'INTERNAL_ERROR',
       error.message,
-      input.intentId,
+      input,
     );
     input.sendRefusal(refusal);
     return { committed: false, messages: [refusal] };
@@ -173,7 +175,7 @@ export async function commitThenPublish(
         deps,
         'STORE_FAILURE',
         e instanceof Error ? e.message : 'Store append failed',
-        deps.intentId,
+        deps,
       );
       deps.sendRefusal(err);
       await deps.closeMatch();
@@ -287,7 +289,7 @@ async function commitBatchThenPublishFromRows(
       deps,
       'STORE_FAILURE',
       e instanceof Error ? e.message : 'Store append failed',
-      deps.intentId,
+      deps,
     );
     deps.sendRefusal(err);
     await deps.closeMatch();
@@ -301,18 +303,13 @@ async function commitBatchThenPublishFromRows(
       deps,
       'STALE_BRANCH',
       'superseded-command',
-      deps.intentId,
+      deps,
     );
     deps.sendRefusal(err);
     return { committed: false, messages: [err] };
   }
   if (result.kind !== 'committed') {
-    const err = intentRefusalMessage(
-      deps,
-      'STORE_FAILURE',
-      result.kind,
-      deps.intentId,
-    );
+    const err = intentRefusalMessage(deps, 'STORE_FAILURE', result.kind, deps);
     deps.sendRefusal(err);
     await deps.closeMatch();
     return { committed: false, messages: [err] };

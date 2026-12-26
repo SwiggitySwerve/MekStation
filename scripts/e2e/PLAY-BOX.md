@@ -26,8 +26,9 @@ scripts/e2e/play-box.sh roster "$(git -C "$build" rev-parse HEAD)" "$build"
 | vault-restart   | Sign in after restart, use Resume Battle, leave guest A open and reload the phone. Requires protected-host resume support.         |
 | device-restart  | Use a device identity and Resume Battle. Both guest pages stay open. Requires a build with device identity and resume support.     |
 | link10          | Drop guest A’s link for ten seconds while it owns the next order                                                                   |
-| standin         | Wait for the host to notice silent loss, take over and hand back at the next phase                                                 |
-| link90, link300 | Keep that link down for at least 90 or 300 seconds before takeover                                                                 |
+| grace-return    | Restore guest A immediately after detection and reload the same game during the 20-second grace period                             |
+| standin         | Wait for detection and grace expiry, take over and hand both units back at the next phase                                          |
+| link90, link300 | Keep that link down through grace expiry and at least 90 or 300 seconds before takeover                                            |
 | reload          | Reload immediately after Pass and verify one movement lock                                                                         |
 | code            | Check the invalid-code message, then join with the correct code                                                                    |
 

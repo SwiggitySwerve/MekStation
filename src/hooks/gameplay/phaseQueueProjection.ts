@@ -8,10 +8,16 @@ import {
   isActivationComplete,
   PHASE_LOCK_EVENTS,
 } from '@/utils/gameplay/gameSessionActivation';
+import { canAdvancePhase } from '@/utils/gameplay/gameSessionCore';
 
 /** Only phases with a per-unit lock have an activation queue. */
 export function hasPhaseQueue(phase: GamePhase): boolean {
   return PHASE_LOCK_EVENTS[phase] !== undefined;
+}
+
+/** A hidden actor can still owe an activation. Initiative has no queue. */
+export function hasPendingActivation(session: IGameSession): boolean {
+  return hasPhaseQueue(session.currentState.phase) && !canAdvancePhase(session);
 }
 
 /** Project the current actor without subscribing to a second session store. */

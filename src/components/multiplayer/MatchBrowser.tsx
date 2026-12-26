@@ -7,7 +7,7 @@
  * up or launches leaves it.
  */
 import Link from 'next/link';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useId, useState } from 'react';
 
 import type {
   IJoinableLobby,
@@ -23,12 +23,13 @@ import {
   Notice,
   type DataColumn,
 } from '@/components/ui';
+import { KindSign } from '@/components/ui/LogKind';
 import {
   rememberRunningMatches,
   runningMatchName,
 } from '@/lib/multiplayer/client/runningMatches';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
-import { loadJson } from '@/utils/loadJson';
+import { loadJson, refusalText, sendRequest } from '@/utils/loadJson';
 
 import { teamSize } from './teamSize';
 
@@ -52,11 +53,18 @@ export interface IMatchBrowserProps {
    */
   readonly wireToken: string | null;
   /**
-   * Navigate the player into a lobby by room code. Wired to
-   * `router.push('/multiplayer/lobby/<code>')` by the hub page; injected
-   * so the component is trivially testable without a router.
+   * Choose a lobby immediately. The hub waits for any home connection
+   * before navigating, and only opens the player's latest choice.
    */
-  readonly onJoinLobby: (roomCode: string) => void;
+  readonly onJoinLobby: (
+    roomCode: string,
+    prepare?: () => Promise<unknown>,
+  ) => void | Promise<void>;
+  /** Give the hub the same immediate choice for Return and Watch. */
+  readonly onFollowLink?: (path: string) => void;
+  /** The hub puts a saved home battle ahead of the new match forms. */
+  readonly onHasResume?: (available: boolean) => void;
+  readonly secondary?: boolean;
   /** Override the auto-refresh cadence; `0` disables the interval. */
   readonly refreshMs?: number;
 }
@@ -111,6 +119,108 @@ const FREE_SEATS: DataColumn<IJoinableLobby> = {
 // Component
 // =============================================================================
 
+/** @spec docs/OPEN-WORK.md R4 — choose another network inside the battle. */
+function HomeBattle({
+  match,
+  wireToken,
+  onJoinLobby,
+  secondary,
+}: Pick<IMatchBrowserProps, 'onJoinLobby' | 'secondary'> & {
+  readonly match: ISpectatableMatch;
+  readonly wireToken: string;
+}): React.ReactElement {
+  const details = useId();
+  const { players, created } = runningMatchName(match);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<{
+    readonly local: boolean;
+    readonly reason: string;
+  } | null>(null);
+  const local = failure?.local;
+
+  async function open() {
+    if (busy) return;
+    setBusy(true);
+    // The hub ignores failures from a superseded choice. Change the action
+    // only if it passes the refusal back to this battle.
+    let openLocally = !!local;
+    try {
+      if (local) {
+        await onJoinLobby(match.matchId);
+        return;
+      }
+      await onJoinLobby(match.matchId, async () => {
+        const failed = 'The home connection could not be reopened';
+        const response = await sendRequest(
+          failed,
+          '/api/multiplayer/home-door',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${wireToken}`,
+            },
+            body: JSON.stringify({ matchId: match.matchId, resume: true }),
+          },
+        );
+        if (!response.ok) {
+          openLocally = response.status === 409;
+          throw new Error(await refusalText(response, failed));
+        }
+      });
+    } catch (error) {
+      setFailure({
+        local: openLocally,
+        reason:
+          error instanceof Error
+            ? error.message
+            : 'The battle could not be opened.',
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const action = local ? 'Open on This Computer' : 'Resume Battle';
+  return (
+    <div
+      data-testid="match-browser-running-row"
+      className="border-border-theme-subtle mb-3 flex flex-col gap-3 border-b pb-4 md:flex-row md:items-center md:justify-between md:gap-6"
+    >
+      <div id={details} className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
+        <h2 className="text-text-theme-primary text-xl font-semibold">
+          <KindSign kind="battle" /> {players}
+        </h2>
+        <p className="text-text-theme-secondary text-sm tabular-nums">
+          {created} · {teamSize(defaultSeats(match.layout))}
+        </p>
+        <div id={`${details}-network`}>
+          {failure ? (
+            <Notice tone="warning" className="mt-3">
+              {failure.reason}
+            </Notice>
+          ) : (
+            <p className="text-text-theme-primary text-sm">
+              MekStation will try to let friends back in on your saved home
+              network.
+            </p>
+          )}
+        </div>
+      </div>
+      <Button
+        variant={secondary ? 'secondary' : 'primary'}
+        className="w-full shrink-0 md:w-auto"
+        aria-label={local ? undefined : `${action} ${players}, ${created}`}
+        aria-describedby={local ? details : `${details}-network`}
+        onClick={() => void open()}
+        disabled={busy}
+      >
+        {busy ? (local ? 'Opening…' : 'Resuming…') : action}
+      </Button>
+    </div>
+  );
+}
+
 /**
  * The match browser. Fetches joinable lobbies, renders one row per
  * lobby with a Join button, refreshes on an interval + on demand, and
@@ -119,12 +229,22 @@ const FREE_SEATS: DataColumn<IJoinableLobby> = {
 export function MatchBrowser({
   wireToken,
   onJoinLobby,
+  onFollowLink,
+  onHasResume,
+  secondary,
   refreshMs = MATCH_BROWSER_REFRESH_MS,
 }: IMatchBrowserProps): React.ReactElement {
   const [lobbies, setLobbies] = useState<readonly IJoinableLobby[]>([]);
   const [running, setRunning] = useState<readonly ISpectatableMatch[]>([]);
   const [state, setState] = useState<LoadState>('idle');
   const [error, setError] = useState<string | null>(null);
+  // The host can have only one saved home connection.
+  const home = running.find((match) => match.resumeHome);
+  const otherMatches = running.filter((match) => !match.resumeHome);
+  const hasResume = !!wireToken && !!home;
+  useEffect(() => {
+    onHasResume?.(hasResume);
+  }, [hasResume, onHasResume]);
 
   /**
    * Fetch the joinable-lobby list. A failure surfaces as an error
@@ -185,10 +305,28 @@ export function MatchBrowser({
 
   return (
     <section data-testid="match-browser">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <h2 className="text-text-theme-primary text-lg font-semibold">
-          Open Lobbies
-        </h2>
+      {home && (
+        <HomeBattle
+          key={home.matchId}
+          match={home}
+          wireToken={wireToken}
+          onJoinLobby={onJoinLobby}
+          secondary={secondary}
+        />
+      )}
+      <div className="mb-2 flex items-center justify-between gap-2 last:mb-0">
+        {home && state === 'ready' && !lobbies.length ? (
+          <p
+            data-testid="match-browser-empty"
+            className="text-text-theme-secondary text-sm"
+          >
+            No open lobbies.
+          </p>
+        ) : (
+          <h2 className="text-text-theme-primary text-lg font-semibold">
+            Open Lobbies
+          </h2>
+        )}
         <Button
           variant="ghost"
           // The word, not its frame, ends at the edge of the list.
@@ -209,7 +347,7 @@ export function MatchBrowser({
         </Notice>
       )}
 
-      {state === 'ready' && lobbies.length === 0 && (
+      {!home && state === 'ready' && lobbies.length === 0 && (
         <EmptyState
           data-testid="match-browser-empty"
           title="No Open Lobbies"
@@ -255,14 +393,14 @@ export function MatchBrowser({
         </div>
       )}
 
-      {running.length > 0 && (
+      {otherMatches.length > 0 && (
         <>
           <h2 className="text-text-theme-primary mt-6 mb-2 text-lg font-semibold">
             Running Matches
           </h2>
           <DataTable
             label="Running Matches"
-            rows={running}
+            rows={otherMatches}
             rowKey={({ matchId }) => matchId}
             rowProps={() => ({ 'data-testid': 'match-browser-running-row' })}
             columns={[
@@ -278,9 +416,11 @@ export function MatchBrowser({
                   const [page, word, label] = match.own
                     ? ['lobby', 'Return', 'Return to']
                     : ['spectate', 'Watch', 'Watch'];
+                  const path = `/multiplayer/${page}/${encodeURIComponent(match.matchId)}`;
                   return (
                     <Link
-                      href={`/multiplayer/${page}/${encodeURIComponent(match.matchId)}`}
+                      href={path}
+                      onNavigate={() => onFollowLink?.(path)}
                       aria-label={`${label} ${players}, ${created}`}
                       className={buttonClasses('secondary')}
                     >

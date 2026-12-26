@@ -6,6 +6,7 @@
  * 2026). While its owner is away, a teammate or the computer stands in.
  */
 import type { IGameState } from '@/types/gameplay/GameSessionInterfaces';
+import type { IAwayState } from '@/types/multiplayer/Protocol';
 
 import { isSpectatorPlayer } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import {
@@ -13,6 +14,7 @@ import {
   unitsOfSeats,
 } from '@/lib/multiplayer/server/sideAssignments';
 import { isPlayingSeat, type IMatchSeat } from '@/types/multiplayer/Lobby';
+import { GIVES_UP } from '@/types/multiplayer/Protocol';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
 /** Unit id to the player it belongs to; null for a unit the computer plays. */
@@ -117,14 +119,14 @@ export interface ICommandedUnit {
   readonly commander: string;
 }
 
-/** Every player's unit still on the field, with its owner and commander. */
-export function fieldCommands(
+/** Every player's unit, also one that is lost, with its owner and commander. */
+export function ownedCommands(
   owners: UnitOwners,
   units: BattleUnits,
 ): readonly ICommandedUnit[] {
   return Array.from(owners).flatMap(([unitId, owner]) => {
     const unit = units[unitId];
-    return owner && unit && getUnitOperability(unit).onField
+    return owner && unit
       ? [
           {
             unitId,
@@ -137,21 +139,88 @@ export function fieldCommands(
   });
 }
 
+/** Every player's unit still on the field, with its owner and commander. */
+export const fieldCommands = (
+  owners: UnitOwners,
+  units: BattleUnits,
+): readonly ICommandedUnit[] =>
+  ownedCommands(owners, units).filter(
+    ({ unitId }) => getUnitOperability(units[unitId]!).onField,
+  );
+
 /**
- * Whether another player of the side who is here has a unit on the field. One
- * player then cannot concede the battle for both. Somebody who is away is not
- * asked, whoever plays their units meanwhile.
+ * The players of the side who are here and have a unit on the field. They give
+ * up only together. Somebody who is away is not asked, whoever plays their
+ * units meanwhile.
  */
-export function teammateStillFights(
+export function playersWhoFight(
   owners: UnitOwners,
   units: BattleUnits,
   side: string,
-  playerId: string,
   isHere: (playerId: string) => boolean,
+): readonly string[] {
+  const players = fieldCommands(owners, units).flatMap((unit) =>
+    unit.side === side && isHere(unit.owner) ? [unit.owner] : [],
+  );
+  return Array.from(new Set(players));
+}
+
+export function playersGivingUp(
+  ...args: Parameters<typeof concessionVotes>
+): readonly string[] {
+  return concessionVotes(...args).map(({ by }) => by);
+}
+
+/** The votes to give up for this side, in the order they were cast. */
+export function concessionVotes(
+  votes: IAwayState['votes'],
+  seats: readonly IMatchSeat[],
+  side: string,
+  units?: readonly { readonly side: string }[],
+): IAwayState['votes'] {
+  const playing = seats.filter(isPlayingSeat);
+  const sides = battleSidesOfSeats(playing, units);
+  return votes.filter(({ slotId, standIn }) => {
+    const seat = playing.find((each) => each.slotId === slotId);
+    return standIn === GIVES_UP && seat && sides.get(seat.side) === side;
+  });
+}
+
+/**
+ * Whether `by` may have the player asked if they are there: only while the
+ * battle waits for that player, not for whoever asks. It waits for their next
+ * order, which `awaited` says, or for their answer about somebody away that
+ * `by` has given already.
+ */
+export function waitsForPlayer(
+  playerId: string,
+  by: string,
+  {
+    awaited,
+    votes,
+    seats,
+    hostPlayerId,
+    isHere,
+  }: {
+    readonly awaited: readonly string[];
+    readonly votes: IAwayState['votes'];
+    readonly seats: readonly IMatchSeat[];
+    readonly hostPlayerId: string;
+    readonly isHere: (playerId: string) => boolean;
+  },
 ): boolean {
-  return fieldCommands(owners, units).some(
-    (unit) =>
-      unit.side === side && unit.owner !== playerId && isHere(unit.owner),
+  if (awaited.includes(playerId) && !awaited.includes(by)) return true;
+  return votes.some(
+    (vote) =>
+      vote.by === by &&
+      vote.standIn !== null &&
+      vote.standIn !== GIVES_UP &&
+      awayDeciders(seats, hostPlayerId, vote.slotId, isHere).includes(
+        playerId,
+      ) &&
+      votes.every(
+        (each) => each.slotId !== vote.slotId || each.by !== playerId,
+      ),
   );
 }
 

@@ -36,6 +36,8 @@ import { nowIso } from '@/types/multiplayer/Protocol';
 import { oneSideEachRefusal } from '@/utils/gameplay/hiddenInformation';
 import { logger } from '@/utils/logger';
 
+import type { IPlayerPresence } from './playerPresence';
+
 import { recordIsClosed } from './fogMatchAdmission';
 import {
   disconnectedSlots,
@@ -91,10 +93,9 @@ export interface IServerMatchHostLobbyContext extends IServerMatchHostCaptureCon
   readonly awaitedSlots: () => readonly string[];
   /** Builds the battle from the sealed choices; throws what the host reads. */
   readonly prepareBattle: (meta: IMatchMeta) => Promise<IPreparedBattle>;
-  /** Whether the player has an open connection to this match. */
-  readonly isConnected: (playerId: string) => boolean;
-  /** Connected players who are asked right now whether they are there. */
-  readonly askedPlayers: () => readonly string[];
+  readonly presence: IPlayerPresence;
+  /** Tells the players of one side, and nobody else, how the lobby is now. */
+  readonly tellSide: (meta: IMatchMeta, side: string) => void;
   /** Asks a connected player; without an answer in time they are away. */
   readonly askWhetherHere: (playerId: string) => void;
   /**
@@ -234,7 +235,7 @@ function deriveLobbyMutation(
   // A battle that starts without a player would only wait for them. Whoever
   // sent this order is here.
   const isHere = (playerId: string) =>
-    playerId === envelope.playerId || ctx.isConnected(playerId);
+    playerId === envelope.playerId || ctx.presence.isConnected(playerId);
   if (
     intent.kind === 'LaunchMatch' &&
     disconnectedSlots(meta, isHere).length > 0
@@ -263,7 +264,7 @@ export async function handleLobbyIntent(
         ctx.matchId,
         code,
         closed || isAwayIntent(intent) ? undefined : reason,
-        envelope.intentId,
+        envelope,
       ),
       ...(shown === undefined ? {} : { reason: shown }),
     };
@@ -455,9 +456,8 @@ export async function handleLobbyIntent(
   const update = lobbyUpdate(
     result.meta,
     ctx.session.getSession(),
-    ctx.isConnected,
+    ctx.presence,
     ctx.playerRefs,
-    ctx.askedPlayers(),
     envelope.intentId,
   );
   ctx.broadcast(update);

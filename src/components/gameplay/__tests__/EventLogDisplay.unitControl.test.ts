@@ -28,7 +28,10 @@ describe('battle log: who commands a co-op unit', () => {
     });
     expect(row.unitId).toBe('guest-unit');
     // The icon says that the command changed; the words only say why.
-    expect(openingSign(row.text)).toMatchObject({ icon: 'swap', rest: text });
+    expect(openingSign(row.text)).toMatchObject({
+      icon: reason === 'owner-returned' ? 'sign-in' : 'swap',
+      rest: text,
+    });
     expect(row.text).not.toContain('pid_');
   });
 });

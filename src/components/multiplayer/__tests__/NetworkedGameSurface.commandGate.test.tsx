@@ -216,6 +216,19 @@ describe('networked action bar command gate', () => {
     );
   });
 
+  it('leaves the other board’s status alone while a background resync still gates commands', () => {
+    renderSurface({ client: { ready: false, backgroundRecovery: true } });
+    expect(screen.getByTestId('tactical-lifecycle-state')).toHaveAttribute(
+      'data-state',
+      'live',
+    );
+    expect(
+      screen.queryByTestId('tactical-lifecycle-commands-paused'),
+    ).toBeNull();
+    for (const id of CONTROL_TEST_IDS)
+      expect(screen.getByTestId(id)).toBeDisabled();
+  });
+
   it('shows the server recovery action and disables commands for a stale-branch block', () => {
     renderSurface({
       projectionSignal: {

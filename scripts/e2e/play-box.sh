@@ -4,8 +4,8 @@
 set -euo pipefail
 scenario=${1:?provide scenario and built commit}
 case "$scenario" in
-  battle|device-battle|combat|roster|hidden|two-restart|vault-restart|device-restart|restart|link10|standin|link90|link300|reload|code) ;;
-  *) echo "Use battle, device-battle, combat, roster, hidden, two-restart, vault-restart, device-restart, restart, link10, standin, link90, link300, reload or code followed by the built commit" >&2; exit 2 ;;
+  battle|device-battle|combat|roster|hidden|two-restart|vault-restart|device-restart|restart|link10|grace-return|standin|link90|link300|reload|code) ;;
+  *) echo "Use battle, device-battle, combat, roster, hidden, two-restart, vault-restart, device-restart, restart, link10, grace-return, standin, link90, link300, reload or code followed by the built commit" >&2; exit 2 ;;
 esac
 # The third argument may point at a different built worktree.
 checkout=$(realpath -e -- "${3:-$PWD}")

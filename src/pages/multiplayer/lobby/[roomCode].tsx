@@ -21,6 +21,7 @@ import { RoomCode } from '@/components/multiplayer/RoomCode';
 import { Button, LoadingState, Notice } from '@/components/ui';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
 import {
+  SIGN_IN_EXPIRED,
   SIGN_IN_REFUSED,
   type MatchLoadFailure,
 } from '@/lib/multiplayer/client';
@@ -28,6 +29,7 @@ import { buildWsUrl, mintToken } from '@/lib/multiplayer/client/playerToken';
 import { MATCH_LOAD_FAILED_TEXTS } from '@/lib/multiplayer/tacticalLifecycleState';
 import { fieldCommands, matchUnitOwners } from '@/lib/multiplayer/unitCommand';
 import { BackToGame } from '@/pages-modules/multiplayer/BackToGame';
+import { HomeDoorReturn } from '@/pages-modules/multiplayer/HomeDoorReturn';
 import {
   LobbyMatchFrame,
   LobbyMatchHeader,
@@ -46,15 +48,18 @@ import {
 } from '@/pages-modules/multiplayer/multiplayerAuthTokenStore';
 import { useDeviceSignIn } from '@/pages-modules/multiplayer/useDeviceSignIn';
 import { useGmRewindProducers } from '@/pages-modules/multiplayer/useGmRewindProducers';
+import { useGuestReconnect } from '@/pages-modules/multiplayer/useGuestReconnect';
 import { useLobbyBattleRoster } from '@/pages-modules/multiplayer/useLobbyMovementCapabilities';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 import { ensureNoPassword } from '@/stores/useIdentityStore';
+import { GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 import { isAtHomeDoor } from '@/utils/browserPage';
 import { readJson, requestOk, sendRequest } from '@/utils/loadJson';
 
 interface IInviteResolution {
   readonly matchId: string;
-  readonly status: 'lobby' | 'active' | 'completed';
+  /** A home guest already knows the match. The socket supplies its status. */
+  readonly status?: 'lobby' | 'active' | 'completed';
 }
 
 interface IResolveError {
@@ -84,6 +89,13 @@ function useInviteResolution(roomCode: string | null): {
 
   useEffect(() => {
     if (!roomCode) return;
+    // HomeDoorGuest has just bound this sign-in to one game. A second
+    // invite lookup by code could point at another lobby after launch.
+    const guestMatch = isAtHomeDoor() && readMultiplayerMatchId(roomCode);
+    if (guestMatch) {
+      setResolution({ matchId: guestMatch });
+      return;
+    }
     // No invite names a running match, so a reload does not ask for one.
     const running = isMatchId(roomCode)
       ? roomCode
@@ -363,7 +375,8 @@ function isLobbyFull(
   resolution: IInviteResolution | null,
 ): boolean {
   return (
-    resolution?.status === 'lobby' &&
+    !!resolution &&
+    (resolution.status === 'lobby' || resolution.status === undefined) &&
     !hasLaunched(session.lobbyState) &&
     session.closedInfo?.code === 'AUTH_REJECTED' &&
     NO_SEAT_REASONS.includes(session.closedInfo.reason ?? '')
@@ -377,6 +390,7 @@ export default function LobbyPage(): React.ReactElement {
     typeof router.query.roomCode === 'string' ? router.query.roomCode : null;
 
   const { resolution, resolveError, askAgain } = useInviteResolution(roomCode);
+  const [atDoor] = useState(isAtHomeDoor);
   // Someone who signed in on the Multiplayer page is not signed in again.
   const [signedIn, setSignedIn] = usePlayerSession();
   const [tokenState, setTokenState] = useState(signedIn);
@@ -416,7 +430,7 @@ export default function LobbyPage(): React.ReactElement {
     [roomCode, resolution, setSignedIn],
   );
   const { asksPassword, problem } = useDeviceSignIn(
-    !tokenState && !refused && resolution !== null && !isAtHomeDoor(),
+    !tokenState && !refused && resolution !== null && !atDoor,
     signIn,
   );
 
@@ -449,17 +463,37 @@ export default function LobbyPage(): React.ReactElement {
   )?.slotId;
   const [lastSeat, setLastSeat] = useState(ownSeat);
   if (ownSeat !== undefined && ownSeat !== lastSeat) setLastSeat(ownSeat);
+  const completed =
+    session.lobbyState?.status === 'completed' ||
+    session.mirrorSession?.currentState.status === GameStatus.Completed;
   const closedCode = session.closedInfo?.code;
+  const [expiredGuest, setExpiredGuest] = useState<string>();
+  const renew = useCallback((auth: MultiplayerTokenState) => {
+    setExpiredGuest(undefined);
+    setTokenState(auth);
+  }, []);
+  const doorProblem = useGuestReconnect({
+    checking:
+      atDoor &&
+      !completed &&
+      (!!session.clientLifecycle?.reconnectScheduled || !!expiredGuest),
+    matchId: resolution?.matchId,
+    playerId: expiredGuest ?? tokenState?.token.playerId,
+    onRenew: expiredGuest ? renew : undefined,
+  });
   useEffect(() => {
     const signInEnded = signInEndedText(closedCode);
-    if (!roomCode || !signInEnded) {
+    if (!roomCode || !signInEnded || (atDoor && completed)) {
       return;
+    }
+    if (atDoor && closedCode === SIGN_IN_EXPIRED) {
+      setExpiredGuest(readMultiplayerToken(roomCode)?.state.token.playerId);
     }
     clearMultiplayerTokenCredential(roomCode);
     setTokenState(null);
     setAuthError(signInEnded);
     setRefused(closedCode === SIGN_IN_REFUSED);
-  }, [roomCode, closedCode]);
+  }, [roomCode, closedCode, atDoor, completed]);
 
   const { rewindPoints, onPreviewRewind, onConfirmRewind } =
     useGmRewindProducers({
@@ -476,14 +510,27 @@ export default function LobbyPage(): React.ReactElement {
     return <LoadingState />;
   }
 
+  const guestMatch =
+    (typeof router.query.game === 'string' ? router.query.game : undefined) ??
+    (isMatchId(roomCode) ? roomCode : undefined) ??
+    resolution?.matchId ??
+    readMultiplayerMatchId(roomCode) ??
+    undefined;
+  if (doorProblem)
+    return <HomeDoorReturn matchId={guestMatch} reason={doorProblem} />;
+  if (atDoor && (refused || resolveError))
+    return <HomeDoorReturn matchId={guestMatch} />;
+
   if (resolveError) {
     return <LobbyResolveError error={resolveError} onRetry={askAgain} />;
   }
 
   if (!tokenState) {
-    if (isAtHomeDoor())
+    if (atDoor && expiredGuest)
+      return <LoadingState message="Waiting for the host..." />;
+    if (atDoor)
       return (
-        <Notice className="m-4" action={<BackToGame />}>
+        <Notice className="m-4" action={<BackToGame matchId={guestMatch} />}>
           {authError ?? 'Reconnect through the home network.'}
         </Notice>
       );
@@ -535,10 +582,14 @@ export default function LobbyPage(): React.ReactElement {
   const endedByHost = session.closedInfo?.reason === 'Match closed';
   if (
     session.status === 'closed' &&
-    !hasLaunched(session.lobbyState) &&
+    (!hasLaunched(session.lobbyState) || (atDoor && !completed)) &&
     (endedByHost || session.closedInfo?.code === 'UNKNOWN_MATCH')
   )
-    return <LobbyClosedState byHost={endedByHost} />;
+    return atDoor ? (
+      <HomeDoorReturn matchId={guestMatch} reason="ended" />
+    ) : (
+      <LobbyClosedState byHost={endedByHost} />
+    );
 
   if (!resolution || !session.lobbyState) {
     return (
@@ -558,13 +609,20 @@ export default function LobbyPage(): React.ReactElement {
   // Room navigation lives in the menu while the map fills the viewport. Pregame
   // keeps the narrow lobby column and the application navigation.
   if (hasLaunched(session.lobbyState)) {
-    const placement = homeNetworkPlacement(session);
+    const placement = completed ? 'board' : homeNetworkPlacement(session);
+    const state = session.mirrorSession?.currentState;
+    // A legacy board or an incomplete mirror may have no result card.
+    const exitLocation =
+      state?.result && (state.sequencedTurns || session.status === 'closed')
+        ? 'result'
+        : 'header';
     const homeDoor = (
       <HomeDoorControl
         matchId={resolution.matchId}
         auth={tokenState}
         session={session}
-        friendAway={placement !== 'menu'}
+        completed={completed}
+        friendAway={!completed && placement !== 'menu'}
         waiting={placement === 'pause'}
       />
     );
@@ -572,11 +630,13 @@ export default function LobbyPage(): React.ReactElement {
       <LobbyMatchFrame notice={sessionNotice}>
         {placement === 'board' && homeDoor}
         <NetworkedGameSurface
+          homeGuest={atDoor}
           rejoin={placement === 'pause' && homeDoor}
           roomHeader={
             <>
               <LobbyMatchHeader
-                roomCode={isMatchId(roomCode) ? undefined : roomCode}
+                finishedGuest={atDoor && completed ? exitLocation : undefined}
+                roomCode={atDoor || isMatchId(roomCode) ? undefined : roomCode}
               />
               {placement === 'menu' && homeDoor}
             </>

@@ -1,4 +1,4 @@
-/** A tab remembers unanswered orders and the last one answered while connected.
+/** A tab remembers unanswered orders and the last answer for each audience.
  * Recovery asks about their ids. It never repeats their instructions. */
 import { z } from 'zod';
 
@@ -9,6 +9,7 @@ import {
   type IIntentPayload,
 } from '@/types/multiplayer/Protocol';
 
+import { isPrivateVote } from './privateVote';
 import { isLobbySetup, MATCH_INTENT_KINDS } from './server/matchIntentKinds';
 
 const orderAnswerSchema = z.object({
@@ -55,6 +56,7 @@ const ORDER_NAMES: Partial<Record<IIntentPayload['kind'], string>> = {
   AdvancePhase: 'End Phase',
   Pass: 'Pass',
   Concede: 'Concede',
+  DeclineConcede: 'Decline Concession',
   GmCorrection: 'Correction',
   DeclareResult: 'Declare Result',
   Eject: 'Eject',
@@ -116,8 +118,13 @@ export function lastOrderStore(
   };
 }
 
-/** Retain every outstanding order. A normal new order replaces a settled
- * one, but a recovered notice stays until the player reads it. */
+/** Ordinary receipts are shared. A vote belongs only to its issuing side. */
+function receiptSide({ intent }: IIntent): string | undefined {
+  return isPrivateVote(intent) ? intent.side : undefined;
+}
+
+/** Keep outstanding orders and recovered notices until they are resolved.
+ * A private vote must never displace another board's receipt on reload. */
 export class OrderHistory {
   private orders: readonly ILastOrder[];
   private readonly recovering = new Set<string>();
@@ -125,10 +132,8 @@ export class OrderHistory {
   private readonly awaiting = new Set<string>();
   private retried = false;
 
-  isAttack(id: string): boolean {
-    return this.orders.some(
-      ({ order }) => order.intentId === id && order.intent.kind === 'Attack',
-    );
+  orderFor(id: string): IIntent | undefined {
+    return this.orders.find(({ order }) => order.intentId === id)?.order;
   }
 
   /** One read-only retry. A missing reply must not block the next notice. */
@@ -161,9 +166,13 @@ export class OrderHistory {
       )
     )
       return false;
+    const side = receiptSide(order);
     this.orders = [
       ...this.orders.filter(
-        (item) => !item.answer || this.recovering.has(item.order.intentId!),
+        (item) =>
+          !item.answer ||
+          this.recovering.has(item.order.intentId!) ||
+          receiptSide(item.order) !== side,
       ),
       { order },
     ];
@@ -242,10 +251,18 @@ export class OrderHistory {
 
   /** A locally saved refusal can be ready before an earlier answer arrives. */
   private reportReady(tell: (item: ILastOrder) => void): void {
+    // Waiting for a private answer must not delay somebody else's notices.
+    const waiting = new Set<string>();
     for (const item of this.orders) {
       const id = item.order.intentId!;
       if (!this.recovering.has(id) || this.reported.has(id)) continue;
-      if (this.awaiting.has(id) || !item.answer) break;
+      const side = receiptSide(item.order);
+      if (side && waiting.has(side)) continue;
+      if (this.awaiting.has(id) || !item.answer) {
+        if (!side) break;
+        waiting.add(side);
+        continue;
+      }
       this.reported.add(id);
       tell(item);
     }

@@ -141,6 +141,16 @@ describe('battle history says when initiative was rolled again', () => {
     movesFirst: 'opponent',
   };
 
+  it('requires both totals to call a tie without a battle opening', () => {
+    const partial = { ...roll, opponentRoll: 8, opponentTotal: 8 };
+    expect(text(GameEventType.InitiativeRolled, partial)).toBe(
+      'Initiative: Player 8 vs Opponent 8. Player wins.',
+    );
+    expect(
+      text(GameEventType.InitiativeRolled, { ...partial, playerTotal: 8 }),
+    ).toBe('Initiative: Player 8 vs Opponent 8. Player wins the tie.');
+  });
+
   it('names each side that used Tactical Genius', () => {
     expect(
       text(GameEventType.InitiativeRolled, {

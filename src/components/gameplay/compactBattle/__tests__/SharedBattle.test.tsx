@@ -137,6 +137,42 @@ function openSeatDetails(label: 'Campaign' | 'Match Details') {
   return within(details);
 }
 
+it.each([390, 1440])(
+  'labels hosted movement and keeps one route to Pass at %i px',
+  (width) => {
+    size(width, 844);
+    const peer = hosted(reach(GamePhase.Movement));
+    render(<NetworkedGameSurface {...peer} />);
+    const orders = screen.getByTestId('compact-orders');
+    expect(orders).toHaveAccessibleName(/Plot or stay/);
+    const label = width === 390 ? 'Move or Pass' : 'Move';
+    expect(within(orders).getByText(label)).toBeVisible();
+    expect(orders).toHaveAccessibleName(new RegExp(label));
+    expect(orders.querySelector('[data-icon-name="route"]')).toBeVisible();
+    expect(orders).toHaveClass('startMove', 'primaryMove');
+    expect(screen.getByRole('button', { name: 'Shut Down' })).toBeEnabled();
+    if (width === 390) {
+      expect(
+        screen.queryByRole('button', { name: 'Pass Activation' }),
+      ).toBeNull();
+      fireEvent.click(orders);
+      expect(orders).not.toHaveClass('primaryMove');
+    } else {
+      expect(orders).not.toHaveTextContent('or Pass');
+    }
+    expect(peer.onSendGameIntent).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Pass Activation' }));
+    expect(peer.onSendGameIntent).toHaveBeenCalledTimes(1);
+    expect(
+      toServerIntent(
+        (
+          peer.onSendGameIntent.mock.calls[0] as unknown[]
+        )[0] as import('@/types/gameplay').IGameIntent,
+      ),
+    ).toEqual({ kind: 'Pass', unitId: playerId });
+  },
+);
+
 it('announces whose turn it is and keeps the phase action unavailable while waiting', () => {
   const peer = hosted(reach(GamePhase.WeaponAttack, opponentId));
   render(<NetworkedGameSurface {...peer} />);
@@ -144,7 +180,7 @@ it('announces whose turn it is and keeps the phase action unavailable while wait
   expect(waiting).toBeDisabled();
   expect(waiting).toHaveAccessibleName('Waiting for opponent');
   expect(waiting.closest('[role="status"]')).toHaveTextContent(
-    'Waiting for opponent to act.',
+    'Opponent’s Turn',
   );
   fireEvent.click(waiting);
   expect(peer.onSendGameIntent).not.toHaveBeenCalled();
@@ -192,6 +228,9 @@ it('reviews hosted Eject and Concede beside the sender, never over the map', () 
   const concede = details.getByTestId('concede-button');
   fireEvent.click(concede);
   const review = details.getByRole('group', { name: 'Concede Match?' });
+  const movement = screen.getByTestId('compact-orders');
+  expect(movement).toBeEnabled();
+  expect(movement).not.toHaveClass('primaryMove');
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(within(review).getByTestId('concede-button-cancel')).toHaveFocus();
   fireEvent.click(details.getByTestId('concede-button-cancel'));
@@ -580,7 +619,13 @@ it.each([
     );
     expect(tools()).toEqual(playerTools);
     expect(mapTools()).toEqual(playerMapTools);
-    expect(screen.getByTestId('spectator-indicator')).toBeVisible();
+    const watching = screen.getByTestId('spectator-indicator');
+    expect(watching).toBeVisible();
+    expect(screen.getByTestId('compact-status').parentElement).toContainElement(
+      watching,
+    );
+    expect(watching.closest('button')).toBeNull();
+    expect(screen.getByText('Rotate Map')).toBeVisible();
     for (const order of [
       'compact-orders',
       'compact-pass',

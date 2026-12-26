@@ -11,6 +11,7 @@ import { getIconColor } from '../EventLogDisplay.formatters';
 import { tabletopSideColor } from '../tabletop/TabletopLabels.headingTag';
 import {
   BattleLogWords,
+  initiativeResult,
   MARKED,
   markMatches,
   openingSign,
@@ -66,10 +67,13 @@ export function BattleLogRow({
     <BattleLogWords text={text} highlight={highlight} />
   );
   const sign = openingSign(row.text);
+  const labelledOrder =
+    sign?.caption && sign.word === 'Initiative' && !!row.result;
   const found = highlight && sign?.word.toLowerCase().includes(highlight);
   const Word = found ? 'mark' : 'span';
   return (
     <LogRow
+      data-initiative-order={labelledOrder || undefined}
       icon={sign?.icon ?? row.sign ?? EVENT_ICON_NAMES[row.icon]}
       iconClassName={
         found ? MARKED : (sign?.className ?? getIconColor(row.icon))
@@ -79,7 +83,14 @@ export function BattleLogRow({
       text={
         sign ? (
           <>
-            <Word className="sr-only">{sign.word}</Word> {show(sign.rest)}
+            <Word
+              className={
+                sign.caption ? (found ? MARKED : undefined) : 'sr-only'
+              }
+            >
+              {sign.word}
+            </Word>{' '}
+            {show(sign.rest)}
           </>
         ) : (
           show(row.text)
@@ -92,7 +103,12 @@ export function BattleLogRow({
         )
       }
       detail={showRoll && row.roll && show(row.roll)}
-      result={row.result && show(row.result)}
+      result={
+        row.result &&
+        (labelledOrder
+          ? initiativeResult(row.result, highlight)
+          : show(row.result))
+      }
       muted={row.muted}
       title={row.sentence}
       {...rest}

@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { ViewerSideLabel } from '@/components/multiplayer/SidePanel';
 import { AppIcon } from '@/components/ui/AppIcon';
 
 import type { IBattlePanelControls } from './useBattlePanels';
@@ -42,7 +43,17 @@ export function BattleUnitChip({
         ).get(known)
     : undefined;
   const visibleName = label ?? 'Forces';
-  const neighbour = viewerSideOf(view) ? 'ally' : 'unit';
+  const viewer = viewerSideOf(view);
+  const neighbour = viewer ? 'ally' : 'unit';
+  // A focused unit may belong to somebody else. Identify the viewer by
+  // their own lobby side, even before there is a unit to inspect.
+  const ownSide =
+    viewer && view.serverBattle?.mode === 'hosted'
+      ? view.serverBattle.sideNames?.[viewer]
+      : undefined;
+  const sideId = React.useId();
+  const viewing =
+    known && surface?.serverMode === 'hosted' && known !== view.selectedUnitId;
   // Camera focus only. Cycling never selects another actor in the command store.
   const cycle = useUnitCycle(allies, known, surface?.focusUnit);
   return (
@@ -71,10 +82,15 @@ export function BattleUnitChip({
         {...trigger('team')}
         data-camera-focused={!!known && surface?.focusedId === known}
         title={panel === 'team' ? 'Close team roster' : 'Open team roster'}
-        aria-label={`${name && !name.includes(visibleName) ? visibleName + ', ' : ''}${name ?? visibleName}, team roster`}
+        aria-describedby={ownSide ? sideId : undefined}
+        aria-label={`${viewing ? 'Viewing ' : ''}${name && !name.includes(visibleName) ? visibleName + ', ' : ''}${name ?? visibleName}, team roster`}
       >
         <span>
+          {viewing && <small className={styles.viewing}>Viewing</small>}
           <strong>{visibleName}</strong>
+          {viewer && ownSide && (
+            <ViewerSideLabel id={sideId} side={viewer} name={ownSide} />
+          )}
         </span>
       </button>
       {cycle && (

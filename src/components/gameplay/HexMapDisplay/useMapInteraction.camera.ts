@@ -10,13 +10,17 @@ import {
   MECH_SPRITE_DIAMETER,
 } from '@/constants/hexMap';
 
-import { COMPACT_ZOOM_MAX, ZOOM_MAX } from './useMapInteraction.constants';
+import {
+  COMPACT_ZOOM_MAX,
+  ZOOM_MAX,
+  ZOOM_MIN,
+} from './useMapInteraction.constants';
 import {
   insetFitViewport,
   type ViewportFrame,
 } from './useMapInteraction.fitInsets';
 import {
-  CameraFitRole,
+  isDestination,
   cameraHexCenter,
   type CameraLayerProjection,
   clipsDestination,
@@ -246,8 +250,8 @@ const FIT_MAX_ZOOM = 2;
 /**
  * The default camera: the given hexes (the units the viewer may know
  * about) framed with FIT_PADDING, zoomed in no further than a token of
- * FIT_MAX_TOKEN_PX or FIT_MAX_ZOOM, and never out past the whole-board view
- * (zoom 1), which units spread across the board get as is. The units are
+ * FIT_MAX_TOKEN_PX or FIT_MAX_ZOOM. Only a hosted movement area blocked
+ * by controls can pull back past whole-board zoom (1). The units are
  * framed inside the part of the viewport the map's own overlays (`insets`,
  * rects relative to the viewport) leave clear; with no clear area, the
  * whole board. Null with no hexes or no laid-out viewport: the caller
@@ -375,7 +379,9 @@ export function fitCameraToHexes({
       });
     let placed = placement(zoom);
     if (!placed) {
-      let lo = 1,
+      // A dock can leave less than a board between the controls. Only
+      // hosted destinations may pull the overview back past whole-board zoom.
+      let lo = framed.some(isDestination) ? ZOOM_MIN : 1,
         hi = zoom;
       for (let n = 0; n < 12; n++) {
         const trial = (lo + hi) / 2;
@@ -386,6 +392,7 @@ export function fitCameraToHexes({
       // On the tightest phones there may be no room for a badge beside
       // every miniature. Keep the pieces themselves clear first.
       placed = placement(zoom) ?? (aiming ? placement(zoom, false) : null);
+      if (!placed && zoom < 1) zoom = 1;
     }
     offset = placed ?? offset;
   }
@@ -431,11 +438,9 @@ export function fitBoardCamera(
 ): IBoardFit | null {
   // Choose the heading from the units. A fast mover can reach the entire
   // board, leaving a tie on every axis and turning the view each order.
-  const destinations = input.hexes.filter(
-    (h) => h.fitRole === CameraFitRole.Destination,
-  );
+  const destinations = input.hexes.filter(isDestination);
   const units = destinations.length
-    ? input.hexes.filter((h) => h.fitRole !== CameraFitRole.Destination)
+    ? input.hexes.filter((h) => !isDestination(h))
     : input.hexes;
   const rotate =
     mode === 'adaptive' && input.layers.projectionMode === 'tabletop';
@@ -466,7 +471,7 @@ export function fitBoardCamera(
     input.viewport,
     0,
   );
-  if (!clipsDestination(destinations, layers, visible)) return best;
+  if (!clipsDestination(destinations, layers, visible, input)) return best;
   // On a phone use the space between corner buttons for the outer
   // columns. Wide boards have room to keep names beside the pieces and
   // reserve the full height of the order and round controls.
@@ -474,7 +479,8 @@ export function fitBoardCamera(
     ...input,
     layers,
     compact: true,
-    focus: input.viewport.width < input.viewport.height,
+    focus:
+      input.viewport.width < input.viewport.height || best.target.zoom === 1,
     maxZoom: best.target.zoom,
   });
   return target ? { rotation: best.rotation, target } : best;

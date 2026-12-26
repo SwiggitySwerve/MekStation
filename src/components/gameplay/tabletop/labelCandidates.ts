@@ -74,6 +74,18 @@ export function candidatesFor(
   return candidates;
 }
 
+// Half-plate steps, nearest first. A bounded search keeps a live name near
+// its piece even when a straight line of costs runs across the whole board.
+const step = LABEL_PLATE_COMPACT.height / 2;
+const nearbyOffsets = Array.from({ length: 6 }, (_, row) =>
+  Array.from({ length: 19 }, (_, column) => ({
+    dx: (column - 9) * step,
+    dy: row * step,
+  })),
+)
+  .flat()
+  .sort((a, b) => Math.hypot(a.dx, a.dy) - Math.hypot(b.dx, b.dy));
+
 /**
  * Keep-out pass for names: each named candidate first takes a slot that
  * clears every keep-out as is, then a head slot lifted just above the chips
@@ -90,6 +102,7 @@ export function preferredNamedPlacement(
     rect: ILabelRect,
   ) => ILabelPlacement,
   searchFurther = false,
+  nearbyNames = false,
 ): ILabelPlacement | null {
   for (const candidate of candidates) {
     if (candidate.detail === LabelDetail.Arrow) continue;
@@ -103,8 +116,21 @@ export function preferredNamedPlacement(
       if (rect && clear(rect, candidate.detail))
         return place(candidate, slot, rect);
     }
+    if (nearbyNames && candidate.plate !== LABEL_PLATE_NORMAL) {
+      // Try the gaps just off the centre line before abbreviating.
+      const above = rectFor(candidate, LabelSlot.Above);
+      const below = rectFor(candidate, LabelSlot.Below);
+      for (const { dx, dy } of nearbyOffsets) {
+        const lower = { ...below, x: below.x + dx, y: below.y + dy };
+        if (clear(lower, candidate.detail))
+          return place(candidate, LabelSlot.Below, lower);
+        const upper = { ...above, x: above.x + dx, y: above.y - dy };
+        if (clear(upper, candidate.detail))
+          return place(candidate, LabelSlot.AboveHigh, upper);
+      }
+    }
   }
-  if (searchFurther) {
+  if (searchFurther && !nearbyNames) {
     // Search outward from the shoulders, head and feet. Keep the name
     // on the nearest clear side without sacrificing a movement target.
     for (const candidate of candidates) {

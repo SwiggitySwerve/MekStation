@@ -12,7 +12,12 @@ import {
   HOST_PASSWORD,
   seedIdentity,
 } from './helpers/coopMission';
-import { closeDoor, openDoor, picture } from './helpers/homeDoor';
+import {
+  closeDoor,
+  fillHomeAddress,
+  openDoor,
+  picture,
+} from './helpers/homeDoor';
 import {
   createUniqueSeamCampaignWithMirroredRoster,
   openSeamMissionLaunchBriefing,
@@ -133,7 +138,8 @@ test('a friend joins the co-op campaign over the home network', async ({
     await host.getByRole('button', { name: 'Turn Off' }).click();
     const again = await openDoor(host);
     expect(again.code).not.toBe(door.code);
-    await enter(friend, again);
+    // The new code is only for newcomers. Robin returns with the same cookie.
+    await friend.goto(again.url);
     await friend.waitForURL(`**/gameplay/campaigns/${campaignId}`);
     await friend.goto(again.url + launchPath);
     await expect(openBattle).toBeVisible();
@@ -144,7 +150,7 @@ test('a friend joins the co-op campaign over the home network', async ({
     const own = await host.context().newPage();
     await own.goto('/multiplayer');
     const join = own.getByTestId('away-games');
-    await join.getByLabel('Address').fill(again.url);
+    await fillHomeAddress(join, again.url);
     await join.getByLabel('Code').fill(again.code);
     await join.getByLabel('Your Name').fill('Kim');
     await join.getByRole('button', { name: 'Join Game' }).click();

@@ -305,3 +305,19 @@ it('shows a unit without a heat scale its targets and no heat', () => {
   );
   expect(screen.queryByTestId('volley-commit-heat')).toBeNull();
 });
+
+it('presents the open target list instruction without an inactive button', () => {
+  render(
+    <CompactShotStats
+      names={names}
+      targetId={null}
+      rows={[]}
+      quad={false}
+      staged={0}
+    />,
+  );
+  expect(
+    screen.getByTestId('attack-focused-target').closest('button'),
+  ).toBeNull();
+  expect(screen.getByText('Choose a target')).toBeVisible();
+});

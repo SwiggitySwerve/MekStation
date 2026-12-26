@@ -2,7 +2,12 @@
  * @jest-environment node
  */
 import { isHomeAddress, listHomeAddresses } from '../homeAddresses';
-import { allowedDoorRoute, doorHeadersOk, sameSubnet } from '../homeDoorPolicy';
+import {
+  allowedDoorRoute,
+  confirmedBattlePage,
+  doorHeadersOk,
+  sameSubnet,
+} from '../homeDoorPolicy';
 
 const battle = { matchId: 'match-1', roomCode: 'ABC234' };
 const ME = 'pid_guest';
@@ -146,9 +151,48 @@ describe('home door routes', () => {
   const route = (method: string, target: string) =>
     allowedDoorRoute(method, target, battle, ME);
 
+  it('distinguishes an old lobby bookmark from a request for the current battle', () => {
+    const running = { ...battle, roomCode: battle.matchId };
+    const read = (path: string) => allowedDoorRoute('GET', path, running, ME);
+    expect(read('/multiplayer/lobby/ABC234')).toBe('bookmark');
+    expect(read('/multiplayer/lobby/ABC234?game=match-1')).toBe('home');
+    expect(read('/multiplayer/lobby/ABC234?game=match-2')).toBeNull();
+    expect(read('/multiplayer/lobby/match-1')).toBe('app');
+    expect(read('/multiplayer/lobby/match-2')).toBeNull();
+    expect(read('/api/multiplayer/invites/ABC234')).toBeNull();
+  });
+
+  // @spec docs/OWNER-DECISIONS.md#joining-and-returning
+  it('asks before switching games when a confirmed lobby link outlives the host', () => {
+    const first = {
+      matchId: '57c5a9cf-2775-41d9-b96f-dc60fc4aa527',
+      roomCode: 'ABC234',
+    };
+    const second = {
+      matchId: 'd49117e4-8e91-4315-809f-b3c19c1219b0',
+      roomCode: 'DEF567',
+    };
+    const resumed = { ...second, roomCode: second.matchId };
+    const saved = confirmedBattlePage(first);
+    const current = confirmedBattlePage(second);
+
+    expect(allowedDoorRoute('GET', saved, resumed, ME)).toBe('check-battle');
+    expect(allowedDoorRoute('GET', current, resumed, ME)).toBe('home');
+    expect(
+      allowedDoorRoute('GET', confirmedBattlePage(resumed), resumed, ME),
+    ).toBe('app');
+    expect(allowedDoorRoute('GET', current, second, ME)).toBe('app');
+    expect(allowedDoorRoute('GET', saved, second, ME)).toBeNull();
+    expect(
+      allowedDoorRoute('GET', saved, { ...resumed, campaignId: 'camp-1' }, ME),
+    ).toBeNull();
+  });
+
   it('allows the battle page, its code lookup, its identity and public files', () => {
-    expect(route('GET', '/multiplayer/lobby/ABC234')).toBe('app');
-    expect(route('GET', '/api/multiplayer/invites/ABC234')).toBe('app');
+    expect(route('GET', '/multiplayer/lobby/ABC234')).toBe('bookmark');
+    expect(route('GET', '/multiplayer/lobby/ABC234?game=match-1')).toBe('app');
+    expect(route('GET', '/multiplayer/lobby/ABC234?game=match-2')).toBeNull();
+    expect(route('GET', '/api/multiplayer/invites/ABC234')).toBe('invite');
     expect(route('POST', '/api/door/identity')).toBe('identity');
     expect(route('GET', '/_next/static/chunks/0a~b.c.js')).toBe('app');
     expect(route('GET', '/_next/static/chunks/%5Broot%5D.js')).toBe('app');

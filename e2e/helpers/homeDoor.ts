@@ -1,4 +1,4 @@
-/** The host's side of the home door, shared by its specs. */
+/** The home network controls shared by the host and guest specs. */
 import {
   expect,
   test,
@@ -7,6 +7,18 @@ import {
   type Page,
   type TestInfo,
 } from '@playwright/test';
+
+/** An earlier game can arrive from the saved list as the invite form opens. */
+export async function fillHomeAddress(join: Locator, address: string) {
+  const other = join.getByRole('button', { name: 'Join a Different Game' });
+  const page = join.page();
+  await page.addLocatorHandler(other, () => other.click());
+  try {
+    await join.getByLabel('Address').fill(address);
+  } finally {
+    await page.removeLocatorHandler(other);
+  }
+}
 
 /** The same moment on a phone and on a desk, scrolled to `at`. */
 export async function picture(
@@ -60,7 +72,8 @@ export async function openDoor(
   const open = door.getByRole('button', {
     name: /^Let (a Friend Join|Friends Back In)$/,
   });
-  const folded = door.locator('details:not([open]) > summary');
+  // A paused host can reopen directly beside a separate help disclosure.
+  const folded = door.locator('details:not([open]):has(button) > summary');
   await expect(open.or(folded)).toBeVisible({ timeout: 20_000 });
   if (await folded.isVisible()) await folded.click();
   await expect(open).toBeVisible();

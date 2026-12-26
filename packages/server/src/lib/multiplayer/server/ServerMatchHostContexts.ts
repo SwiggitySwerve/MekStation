@@ -33,6 +33,7 @@ import type {
 } from '@/types/multiplayer/Protocol';
 
 import type { FogFrames } from './fogFrames';
+import type { IPlayerPresence } from './playerPresence';
 import type { IServerMatchHostReconnectContext } from './ServerMatchHostReconnectLifecycle';
 import type { IServerMatchHostReplayContext } from './ServerMatchHostReplay';
 
@@ -69,8 +70,8 @@ export interface IServerMatchHostInternals extends IServerMatchHostCaptureContex
   readonly awaitedSlots: IServerMatchHostLobbyContext['awaitedSlots'];
   readonly commitConcession: IServerMatchHostLobbyContext['commitConcession'];
   readonly prepareBattle: IServerMatchHostLobbyContext['prepareBattle'];
-  readonly isConnected: IServerMatchHostLobbyContext['isConnected'];
-  readonly askedPlayers: IServerMatchHostLobbyContext['askedPlayers'];
+  readonly presence: IPlayerPresence;
+  readonly tellSide: IServerMatchHostLobbyContext['tellSide'];
   readonly askWhetherHere: IServerMatchHostLobbyContext['askWhetherHere'];
   readonly tryPublishOutcome: () => void;
   /** M-H3: current pause snapshot across every cause (live, not captured). */
@@ -133,9 +134,8 @@ export function buildReplayContext(
     safeSend: host.safeSend,
     maybeResume: host.maybeResume,
     pauseSnapshot: host.pauseSnapshot,
-    isConnected: host.isConnected,
+    presence: host.presence,
     playerRefs: host.playerRefs,
-    askedPlayers: host.askedPlayers,
     viewerResolver: host.viewerResolver,
     deliveryCursors: host.deliveryCursors,
     fogFrames: host.fogFrames,
@@ -165,7 +165,8 @@ export function buildIntentContext(
     closed: host.closed,
     isPaused: host.isPaused,
     pauseRefusal: host.pauseRefusal,
-    isConnected: host.isConnected,
+    presence: host.presence,
+    tellSide: host.tellSide,
     sendRefusal: host.sendRefusal,
     broadcastEvent: host.broadcastEvent,
     broadcastUndeliveredEvent: host.broadcastUndeliveredEvent,
@@ -211,8 +212,8 @@ export function buildLobbyContext(
     awaitedSlots: host.awaitedSlots,
     commitConcession: host.commitConcession,
     prepareBattle: host.prepareBattle,
-    isConnected: host.isConnected,
-    askedPlayers: host.askedPlayers,
+    presence: host.presence,
+    tellSide: host.tellSide,
     askWhetherHere: host.askWhetherHere,
     installFreshCapture: host.installFreshCapture,
     drainNewEvents: host.drainNewEvents,

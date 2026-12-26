@@ -329,7 +329,12 @@ export const generalGlyphs = {
   ),
   'rotate-left': <path d="M9 7H4V2M4.6 7.8A8 8 0 1 1 6 18.5" />,
   'rotate-right': <path d="M15 7h5V2M19.4 7.8A8 8 0 1 0 18 18.5" />,
-  'reset-view': <path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v6h6M12 9v6M9 12h6" />,
+  'reset-view': (
+    <>
+      <path d="M3 8V3h5m8 0h5v5m0 8v5h-5M8 21H3v-5" />
+      <polygon points="12,7 16.5,9.5 16.5,14.5 12,17 7.5,14.5 7.5,9.5" />
+    </>
+  ),
   layers: <path d="m3 8 9-5 9 5-9 5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5" />,
   minimap: (
     <>

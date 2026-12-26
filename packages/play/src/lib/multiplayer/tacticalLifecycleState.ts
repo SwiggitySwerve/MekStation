@@ -170,7 +170,34 @@ export const MATCH_LOAD_FAILED_TEXTS = {
 export function deriveTacticalLifecyclePosture(
   input: ITacticalLifecycleInput,
 ): ITacticalLifecyclePosture {
-  const state = deriveState(input);
+  return describeState(input, deriveState(input));
+}
+
+/** A private refusal still gates the connection. Announce only this board's
+ * own orders during that refresh, unless the connection itself has failed. */
+export function tacticalBoardLifecycle(input: ITacticalLifecycleInput): {
+  readonly tacticalLifecycle: ITacticalLifecyclePosture;
+  readonly feedback: ITacticalLifecyclePosture;
+  readonly backgroundRecovery: boolean;
+} {
+  const tacticalLifecycle = deriveTacticalLifecyclePosture(input);
+  const backgroundRecovery =
+    input.client.backgroundRecovery === true &&
+    tacticalLifecycle.state === 'behind' &&
+    !input.client.loadFailed;
+  return {
+    tacticalLifecycle,
+    backgroundRecovery,
+    feedback: backgroundRecovery
+      ? describeState(input, orderState(input))
+      : tacticalLifecycle,
+  };
+}
+
+function describeState(
+  input: ITacticalLifecycleInput,
+  state: TacticalLifecycleState,
+): ITacticalLifecyclePosture {
   const branch = isTacticalBranchRefusal(input.projectionSignal)
     ? input.projectionSignal
     : null;
@@ -210,6 +237,8 @@ export function deriveTacticalWireFacts(
   for (const event of ordered) {
     const finalization = finalizationOf(event);
     if (finalization) {
+      // A phase result remains useful until the next turn starts.
+      if (event.turn !== itemAt(ordered, 0).turn) break;
       return {
         sealedChoiceAwaitingReveal: false,
         finalizationLanded: true,
@@ -272,7 +301,11 @@ function deriveState(input: ITacticalLifecycleInput): TacticalLifecycleState {
   }
   if (input.client.recoveringFromGap) return 'syncing';
   if (input.client.reconnectScheduled) return 'reconnecting';
-  if (!input.client.ready) return 'behind';
+  if (!input.client.ready || input.client.backgroundRecovery) return 'behind';
+  return orderState(input);
+}
+
+function orderState(input: ITacticalLifecycleInput): TacticalLifecycleState {
   if (input.client.pendingIntentCount > 0) return 'pending';
   if (input.sealedChoiceAwaitingReveal) return 'sealed';
   if (input.finalizationLanded) return 'finalized';

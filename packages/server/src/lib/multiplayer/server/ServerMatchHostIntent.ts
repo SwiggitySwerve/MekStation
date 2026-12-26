@@ -1,6 +1,9 @@
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
-import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
+import type {
+  IMatchMeta,
+  IMatchStore,
+} from '@/lib/multiplayer/server/IMatchStore';
 import type { JournalAuthorityRecovery } from '@/lib/multiplayer/server/matchJournalAuthority';
 import type { IDecideCommandBatchDeps } from '@/lib/multiplayer/server/matchJournalAuthority';
 import type { MatchRollbackBlockedReason } from '@/lib/multiplayer/server/matchRollbackReaderSelection';
@@ -54,7 +57,8 @@ import {
   commandsAnyUnit,
   matchUnitOwners,
   mayCommandUnit,
-  teammateStillFights,
+  playersGivingUp,
+  playersWhoFight,
 } from '@/lib/multiplayer/unitCommand';
 import { GameSide, GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 import {
@@ -72,12 +76,20 @@ import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { ICommandRejectionAuditPort } from './audit/CommandRejectionAudit';
 import type { MatchViewerHead } from './matchViewerHead';
+import type { IPlayerPresence } from './playerPresence';
 
 import { hostsAsWatcher, leadsFoggedMatch } from './fogFrames';
+import {
+  matchesConcession,
+  proposeGivingUp,
+  priorVote,
+  voteReceipt,
+} from './givingUp';
 import { awaitsLaunch } from './lobby/lobbyPresence';
 import { markMatchCompleted } from './matchCompletion';
 import { admitMatchIntent } from './matchIntentIdentity';
-import { isAtTheTable, isAwayIntent } from './ServerMatchHostAway';
+import { countsAsHere, isAtTheTable } from './playerPresence';
+import { isAwayIntent } from './ServerMatchHostAway';
 import { decideCommandBatch } from './ServerMatchHostDecision';
 import { stampIntentIdOnNewEvents } from './ServerMatchHostEvents';
 import {
@@ -131,8 +143,8 @@ export interface IServerMatchHostIntentContext extends IServerMatchHostCaptureCo
   readonly peekNewEvents: () => readonly IGameEvent[];
   readonly closed: boolean;
   readonly isPaused: boolean;
-  /** Whether the player has an open connection to this match. */
-  readonly isConnected: (playerId: string) => boolean;
+  readonly presence: IPlayerPresence;
+  readonly tellSide: (meta: IMatchMeta, side: string) => void;
   /** M-H3: refusal text naming the active pause cause. */
   readonly pauseRefusal?: string;
   readonly sendRefusal: (message: IServerMessage) => void;
@@ -227,12 +239,7 @@ export async function handleIntent(
   verifiedPrincipalId: IntentVerifiedPrincipal = SERVER_INTERNAL_INTENT_CALLER,
 ): Promise<readonly IServerMessage[]> {
   if (ctx.closed) {
-    const err = errorMessage(
-      ctx,
-      'UNKNOWN_MATCH',
-      'Match is closed',
-      envelope.intentId,
-    );
+    const err = errorMessage(ctx, 'UNKNOWN_MATCH', 'Match is closed', envelope);
     ctx.sendRefusal(err);
     return [err];
   }
@@ -245,7 +252,7 @@ export async function handleIntent(
       ctx,
       'AUTH_REJECTED',
       'server-command-only',
-      envelope.intentId,
+      envelope,
     );
     ctx.sendRefusal(err);
     return [err];
@@ -283,7 +290,7 @@ export async function handleIntent(
       ctx,
       'INTERNAL_ERROR',
       `rollback-reader-blocked:${ctx.rollbackBlockReason}`,
-      envelope.intentId,
+      envelope,
     );
     ctx.sendRefusal(err);
     return [err];
@@ -508,6 +515,7 @@ export async function handleIntent(
     matchId: ctx.matchId,
     events: newEvents,
     intentId: envelope.intentId,
+    intent: envelope.intent,
     appendEvent: (event) => ctx.store.appendEvent(ctx.matchId, event),
     sendRefusal: ctx.sendRefusal,
     broadcastEvent: ctx.broadcastEvent,
@@ -545,12 +553,7 @@ function rejectMismatchedPrincipal(
 ): readonly IServerMessage[] | null {
   if (verifiedPrincipalId === SERVER_INTERNAL_INTENT_CALLER) return null;
   if (envelope.playerId === verifiedPrincipalId) return null;
-  const err = errorMessage(
-    ctx,
-    'AUTH_REJECTED',
-    'player-mismatch',
-    envelope.intentId,
-  );
+  const err = errorMessage(ctx, 'AUTH_REJECTED', 'player-mismatch', envelope);
   ctx.sendRefusal(err);
   return [err];
 }
@@ -596,12 +599,7 @@ async function refuseUnauthorizedCommand(
       // Do not look up or disclose a receipt before authorization. A client
       // that already knows its order committed can retry on a later heartbeat.
       const infra = {
-        ...errorMessage(
-          ctx,
-          'INTERNAL_ERROR',
-          error.message,
-          envelope.intentId,
-        ),
+        ...errorMessage(ctx, 'INTERNAL_ERROR', error.message, envelope),
         ...(ctx.journalAuthority
           ? { recoveryAction: RETRY_PENDING_ADMISSION }
           : {}),
@@ -617,7 +615,7 @@ async function refuseUnauthorizedCommand(
         ctx,
         'AUTH_REJECTED',
         `command refused: ${error.code}: ${error.message}`,
-        envelope.intentId,
+        envelope,
       );
       ctx.sendRefusal(err);
       return { refusal: [err] };
@@ -715,26 +713,70 @@ async function refuseForeignUnitCommand(
   const crewSpeaksForPlayer =
     coopCampaign || (coopMission && callerSides.length === 0);
   const played = crewSpeaksForPlayer ? ['player'] : callerSides;
-  const present = isAtTheTable(ctx, meta);
-  const refuseGivingUp = (side: string) => {
+  const acknowledgeVote = () => {
+    const { intentId } = envelope;
+    if (intentId !== undefined)
+      ctx.sendRefusal({
+        kind: 'IntentAck',
+        matchId: ctx.matchId,
+        ts: nowIso(),
+        intentId,
+      });
+    return [];
+  };
+  if (intent.kind === 'Concede') {
+    if (!played.includes(intent.side)) return refuse('side-not-played');
+    // Leave completed games to the normal completion guard without writing a vote.
+    if (session.currentState.status === GameStatus.Completed) return null;
+    const { side, proposalNumber, proposalOnly } = intent;
+    const receipt = voteReceipt(verifiedPrincipalId, envelope.intentId, intent);
+    const prior = priorVote(meta, receipt);
+    if (prior === 'same') return acknowledgeVote();
+    if (prior === 'conflict') return refuse('vote-id-already-used');
+    if (
+      (proposalOnly || proposalNumber !== undefined) &&
+      (coopMission || coopCampaign)
+    )
+      return refuse('no-team-vote');
     // Only the host gives up a mission for everyone.
     if (coopMission)
       return verifiedPrincipalId === meta.hostPlayerId
         ? null
         : refuse('not-host', 'Only the host can concede this mission.');
-    return teammateStillFights(
-      owners,
-      units,
+    const agreed = playersGivingUp(
+      meta.away?.votes ?? [],
+      meta.seats ?? [],
       side,
-      verifiedPrincipalId,
-      present,
+      session.units,
+    );
+    const isHere = countsAsHere(ctx.presence, meta);
+    const complete = playersWhoFight(owners, units, side, isHere).every(
+      (id) => id === verifiedPrincipalId || agreed.includes(id),
+    );
+    // A proposal may neither join a different vote nor cause a loss when
+    // the last teammate leaves before it arrives.
+    if (
+      !matchesConcession(meta, side, agreed.length > 0, proposalNumber) ||
+      (proposalOnly && (agreed.length > 0 || complete))
     )
-      ? refuse('teammate-still-fights')
-      : null;
-  };
-  if (intent.kind === 'Concede') {
-    if (!played.includes(intent.side)) return refuse('side-not-played');
-    return refuseGivingUp(intent.side);
+      return refuse(
+        'proposal-outdated',
+        'The vote changed. Review it before conceding.',
+      );
+    if (complete) return null;
+    ctx.tellSide(
+      await proposeGivingUp(
+        ctx.store,
+        ctx.matchId,
+        session.units,
+        verifiedPrincipalId,
+        side,
+        receipt,
+        proposalNumber,
+      ),
+      side,
+    );
+    return acknowledgeVote();
   }
   if (intent.kind === 'DeclareResult') {
     const { side, winner, proposalNumber } = intent;
@@ -753,7 +795,8 @@ async function refuseForeignUnitCommand(
     }
     if (!played.includes(side) || !options.speaksFor(side))
       return refuse('side-not-played');
-    if (!present(verifiedPrincipalId)) return refuse('player-away');
+    if (!isAtTheTable(ctx.presence, meta)(verifiedPrincipalId))
+      return refuse('player-away');
     // An older guest also names the enemy when agreeing. Without a live
     // proposal that order must never become a concession, even on an old
     // save with no viewer head. Only Concede gives up the battle.
@@ -878,7 +921,7 @@ async function rejectSpectatorIntent(
     ctx,
     'INVALID_INTENT',
     'spectator-cannot-act',
-    envelope.intentId,
+    envelope,
   );
   ctx.sendRefusal(err);
   return [err];

@@ -274,3 +274,23 @@ it.each([
     expect(screen.getByTestId('compact-orders')).toBeInTheDocument();
   },
 );
+
+it('distinguishes viewing a visible unit from commanding it without naming hidden units', () => {
+  const chip = (selectedUnitId: string | null, hidden = false) => (
+    <BattleSurface.Provider value={{ ...surface(true), serverMode: 'hosted' }}>
+      <BattleUnitChip
+        view={{ ...view(), selectedUnitId, isHiddenFromViewer: () => hidden }}
+        panel={null}
+        show={jest.fn()}
+      />
+    </BattleSurface.Provider>
+  );
+  const { rerender } = render(chip(null));
+  const focus = screen.getByTestId('compact-focus');
+  expect(focus).toHaveTextContent(/Viewing\s*Atlas/);
+  expect(focus).toHaveAccessibleName(/Viewing Atlas/);
+  rerender(chip('a'));
+  expect(focus).not.toHaveTextContent('Viewing');
+  rerender(chip(null, true));
+  expect(focus).toHaveAccessibleName('Forces, team roster');
+});

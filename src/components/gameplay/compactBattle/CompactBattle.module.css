@@ -8,9 +8,6 @@
   /* Each bottom shooting group fits three 44px controls and two gaps. */
   --shot-group-width: 136px;
   --zoom-rows: 3;
-  --camera-space: calc(
-    var(--zoom-rows) * var(--tool-step) + var(--fullscreen-space, 0px)
-  );
   --unit-name-width: clamp(132px, 36cqw, 148px);
   --panel-left: max(var(--edge), env(safe-area-inset-left));
   --sheet-width: 26rem;
@@ -170,6 +167,29 @@
   .battle {
     --edge: 4px;
     --tool-step: 44px;
+  }
+}
+/* Position each list below the camera tools at their current spacing. */
+.automaticSteps,
+.field [data-layer-layout='rail'],
+.field [data-testid='map-paint-key'],
+.controls [data-testid='attack-intent-composer'] {
+  --camera-space: calc(
+    var(--zoom-rows) * var(--tool-step) + var(--fullscreen-space, 0px)
+  );
+}
+/* A docked details sheet needs the short board spacing. */
+@container battle (orientation: portrait) and (width < 768px) and (height >= 720px) {
+  .battle:not([data-panel='details'])
+    :is(
+      .roundTools:not([data-battle-panel='orders']),
+      .automaticSteps,
+      [data-layer-layout='rail'],
+      [data-testid='map-paint-key'],
+      [data-testid='attack-intent-composer']
+    ) {
+    --tool-step: 52px;
+    --turn-gap: 8px;
   }
 }
 .battle[data-battle-root] .field [data-layer-layout='rail'] {
@@ -575,16 +595,25 @@
   font-weight: 720;
   flex: none;
 }
-.row .watching {
-  flex: none;
-  min-height: 44px;
-  border: 1px solid var(--hud-edge);
-  border-radius: 22px;
-  background: var(--tactical-surface);
+.heading:has(.watching) {
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
 }
-.row .watching > * {
+.controls .heading .watching {
+  min-height: 0;
   border: 0;
-  background: none;
+  box-shadow: none;
+  border-radius: 4px;
+  background: var(--tactical-surface);
+  padding: 2px 8px;
+  pointer-events: none;
+}
+.controls .unitFocus .viewing {
+  display: block;
+  font-size: 12px;
+  line-height: 1.15;
+  color: var(--tactical-allied);
 }
 .row .orders[aria-expanded='true'] {
   color: var(--tactical-text-strong);
@@ -729,17 +758,17 @@ section.panel[data-battle-panel='orders'] {
     max-height: min(50cqh, var(--panel-room));
   }
 }
-/* Keep an expanded decision beside the map on desktop and below it on tall
-   phones. A floating panel would cover the zoom controls or the units.
-   With the decision closed the field remains the only in-flow child. */
+/* Live Match Details shares the field from the moment it opens. Dock it
+   beside the map on desktop and below it on phones, including while the
+   player is reading a presence check or has yet to choose a decision. */
 @media (min-width: 960px) {
   .battle[data-panel='details'] {
     flex-direction: row;
   }
 }
-.panel[data-battle-panel='details']:has(
-    [data-testid='declare-result'][open],
-    [data-testid='concede-button'][aria-expanded='true']
+.battle:not([data-finished])
+  > .panel[data-battle-panel='details']:has(
+    [data-testid='networked-surface-side']
   ) {
   @container battle (width >= 960px) {
     position: relative;
@@ -755,7 +784,18 @@ section.panel[data-battle-panel='orders'] {
     right: var(--panel-right);
     margin-inline: auto;
   }
-  @container battle (width < 480px) and (height >= 800px) {
+}
+/* The host’s extra GM actions need a dock at the end of play. Keep the
+   shorter guest sheet floating so concession keeps the board in frame. */
+.battle[data-finished]
+  > .panel[data-battle-panel='details']:has(
+    [data-testid='networked-surface-side'] [data-viewer-role='host-gm']
+  ),
+.battle:not([data-finished])
+  > .panel[data-battle-panel='details']:has(
+    [data-testid='networked-surface-side']
+  ) {
+  @container battle (width < 480px) and (height >= 600px) {
     position: relative;
     flex: none;
     width: auto;
@@ -817,6 +857,31 @@ section.panel[data-battle-panel='orders'] {
   min-height: 0;
   scrollbar-width: thin;
   scroll-padding: 6px;
+}
+/* The scrolling body reports overflow. Its positioned panel anchors the
+   cue in the fixed header, clear of the last row of controls. */
+@container battle (width < 480px) {
+  .panel[data-battle-panel='details']
+    > .body:has([data-testid='home-door-control'] details[open]) {
+    container: invitation / scroll-state;
+    padding-bottom: 4px;
+  }
+}
+@container invitation scroll-state(scrollable: top) or scroll-state(scrollable: bottom) {
+  .body::after {
+    content: 'More above ↑';
+    position: absolute;
+    top: 0;
+    right: 52px;
+    line-height: 44px;
+    color: var(--tactical-text-secondary);
+    pointer-events: none;
+  }
+}
+@container invitation scroll-state(scrollable: bottom) {
+  .body::after {
+    content: 'More below ↓';
+  }
 }
 .orderBody [data-testid='tactical-action-dock'] {
   max-height: none;
@@ -904,6 +969,11 @@ section.panel[data-battle-panel='orders'] {
 }
 .controls .status strong {
   font-size: 12px;
+}
+@container battle (orientation: portrait) and (380px <= width < 768px) {
+  .battle:not([data-finished]) .controls .status strong {
+    font-size: 14px;
+  }
 }
 /* Round and phase share the first line; the goal has the second. */
 .controls .status :is([data-testid='turn-number'], strong) {
@@ -2096,6 +2166,31 @@ section.panel .teamList svg {
   pointer-events: auto;
   box-shadow: var(--button-rim);
   backdrop-filter: blur(5px);
+}
+/* The opening movement choice sits beside the route icon. Leave the
+   centre pair of camera turns and the right edge of the board clear. */
+.row .startMove {
+  width: max-content;
+  max-width: min(136px, 50% - 50px);
+  gap: 5px;
+  padding-inline: 7px;
+  font-size: 14px;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+@container battle (orientation: landscape) {
+  /* Facing shares the row in landscape. */
+  .row .startMove {
+    max-width: min(136px, 50% - 50px - var(--tool-step));
+  }
+}
+.row .startMove.primaryMove {
+  background-color: var(--tactical-primary);
+  color: var(--tactical-surface);
+}
+[data-presence-response] .row .primaryMove {
+  background-color: var(--tool-glass);
+  color: var(--tactical-text-strong);
 }
 .row .risk,
 .row .moveButton[data-move-step='recompose'] {
