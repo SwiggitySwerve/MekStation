@@ -26,6 +26,7 @@ import {
   clipsDestination,
   focusPlacement,
   isClearOnlyFitHex,
+  nearestClearView,
   type ICameraFitHex,
 } from './useMapInteraction.focusPlacement';
 
@@ -250,8 +251,8 @@ const FIT_MAX_ZOOM = 2;
 /**
  * The default camera: the given hexes (the units the viewer may know
  * about) framed with FIT_PADDING, zoomed in no further than a token of
- * FIT_MAX_TOKEN_PX or FIT_MAX_ZOOM. Only a hosted movement area blocked
- * by controls can pull back past whole-board zoom (1). The units are
+ * FIT_MAX_TOKEN_PX or FIT_MAX_ZOOM. Only a hosted movement area or compact
+ * units blocked by controls can pull back past whole-board zoom (1). The units are
  * framed inside the part of the viewport the map's own overlays (`insets`,
  * rects relative to the viewport) leave clear; with no clear area, the
  * whole board. Null with no hexes or no laid-out viewport: the caller
@@ -321,6 +322,11 @@ export function fitCameraToHexes({
     frame.width / (k * (maxX - minX + 2 * padding)),
     frame.height / (k * (maxY - minY + 2 * padding)),
   );
+  // The token cap limits zooming in; it never zooms out past the board.
+  // Allow a little more room for the miniature and its name at normal play zoom.
+  const tokenCapZoom = layers.tabletop
+    ? 112 / (HEX_WIDTH * k)
+    : FIT_MAX_TOKEN_PX / (MECH_SPRITE_DIAMETER * k);
   if (fitZoom <= 1) {
     // A landscape dock can hide a reachable cell even at whole-board zoom.
     // Keep the scale and slide into free space between the actual controls.
@@ -339,24 +345,34 @@ export function fitCameraToHexes({
       edge: HEX_SIZE * k,
       preferred,
     });
-    if (!placed || placed === preferred) return whole;
-    return {
-      zoom: 1,
-      pan: clampPanToViewBox(
-        {
-          x: (placed.x - preferred.x) / k,
-          y: (placed.y - preferred.y) / k,
-        },
-        1,
-        viewBox,
-      ),
+    if (placed === preferred) return whole;
+    const slide = placed && {
+      x: (placed.x - preferred.x) / k,
+      y: (placed.y - preferred.y) / k,
     };
+    const pan = slide && clampPanToViewBox(slide, 1, viewBox);
+    // The pan limit can push a piece back under the control it slid out from.
+    const held = pan && (pan.x !== slide.x || pan.y !== slide.y);
+    if (!pan || held) {
+      const slid = pan ? { zoom: 1, pan } : whole;
+      if (focus || aiming || framed.some(isDestination)) return slid;
+      const found = nearestClearView({
+        points,
+        insets,
+        viewport,
+        viewBox,
+        k,
+        maxZoom: Math.min(maxZoom, tokenCapZoom),
+      });
+      return found
+        ? {
+            zoom: found.zoom,
+            pan: clampPanToViewBox(found.pan, found.zoom, viewBox),
+          }
+        : slid;
+    }
+    return { zoom: 1, pan };
   }
-  // The token cap limits zooming in; it never zooms out past the board.
-  // Allow a little more room for the miniature and its name at normal play zoom.
-  const tokenCapZoom = layers.tabletop
-    ? 112 / (HEX_WIDTH * k)
-    : FIT_MAX_TOKEN_PX / (MECH_SPRITE_DIAMETER * k);
   let zoom = clamp(
     Math.min(fitZoom, tokenCapZoom, maxZoom),
     1,

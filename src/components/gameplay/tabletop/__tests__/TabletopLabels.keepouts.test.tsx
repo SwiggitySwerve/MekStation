@@ -833,10 +833,12 @@ describe.each([390, 1440])('full Locust range at %i px', (width) => {
 
 it.each([
   ['details', false, 'full'],
+  [null, false, 'full'],
+  [null, true, 'arrow'],
   ['details', true, 'arrow'],
   ['roster', false, 'arrow'],
 ] as const)(
-  'keeps finished names below the usual zoom threshold only in player Details (%s, spectator %s)',
+  'keeps finished names below the usual zoom threshold on the player board and in Details (%s, spectator %s)',
   (panel, spectating, detail) => {
     const surface = {
       serverMode: 'hosted',
