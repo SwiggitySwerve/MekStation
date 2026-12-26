@@ -4,7 +4,7 @@
  * The reach badge draws from it and the tabletop tag layout keeps names off
  * it, so the two cannot drift.
  *
- * The chip keeps a readable on-screen size: its font holds 10 to 13 screen
+ * The chip keeps a readable on-screen size: its font holds 12 to 13 screen
  * pixels across camera zoom. When that size no longer fits inside the hex,
  * the cell shows no chip and the movement band outlines carry the range.
  */
@@ -28,11 +28,17 @@ const COMPACT_MOVEMENT_CHIP_HEIGHT = 14;
 const MIN_WIDTH = 24;
 const GLYPH_PX = 7;
 const PAD_PX = 8;
-const TEXT_BASELINE = 3.5;
+// Preserve the existing chip and name reservations at every zoom. The text
+// can fill more of the chip at phone scale without enlarging its footprint.
+const CHIP_SCALE_BOUNDS: IScreenSizeBounds = {
+  min: 1,
+  max: 1.3,
+  maxWorld: Number.POSITIVE_INFINITY,
+};
 /** Design font in world units at 1:1, and its on-screen pixel bounds. */
-const COMPACT_MOVEMENT_CHIP_FONT = 10;
+const COMPACT_MOVEMENT_CHIP_FONT = 12;
 const FONT_BOUNDS: IScreenSizeBounds = {
-  min: 10,
+  min: 12,
   max: 13,
   maxWorld: Number.POSITIVE_INFINITY,
 };
@@ -69,12 +75,13 @@ export function compactMovementChip(
   view?: Partial<IChipView>,
 ): ICompactMovementChip | null {
   const label = movementCostCode(movementInfo);
+  const scale = view?.scale ?? 1;
   const fontSize = cameraWorldSize(
     COMPACT_MOVEMENT_CHIP_FONT,
-    view?.scale ?? 1,
+    scale,
     FONT_BOUNDS,
   );
-  const k = fontSize / COMPACT_MOVEMENT_CHIP_FONT;
+  const k = cameraWorldSize(1, scale, CHIP_SCALE_BOUNDS);
   const width = k * Math.max(MIN_WIDTH, label.length * GLYPH_PX + PAD_PX);
   const height = k * COMPACT_MOVEMENT_CHIP_HEIGHT;
   if (width > FIT_WIDTH || height > FIT_HEIGHT) return null;
@@ -92,7 +99,7 @@ export function compactMovementChip(
   return {
     label,
     rect: { x: x - width / 2, y: centerY - height / 2, width, height },
-    textY: centerY + TEXT_BASELINE * k,
+    textY: centerY + fontSize / 3,
     fontSize,
   };
 }

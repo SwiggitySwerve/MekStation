@@ -12,6 +12,8 @@ import { minefieldSummary } from '@/utils/gameplay/minefields/minefieldSetting';
 import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
 import { terrainSummary } from '@/utils/gameplay/terrainSummary';
 
+import type { IPlayerPresence } from './playerPresence';
+
 import { disconnectedSlots } from './lobby/lobbyPresence';
 import { matchRoles } from './lobby/matchRoles';
 import { picksUnitsInLobby } from './lobby/sealedPicks';
@@ -61,23 +63,50 @@ function matchSetup(
 }
 
 /**
- * The lobby as every member sees it now: the setup until the launch, the
- * seats whose player lost the connection, and who counts as away or is asked
- * whether they are there.
+ * What is said of players who may be away: what is stored, and the times that
+ * run in the match host. Undefined when there is nothing to say.
+ */
+function awayNow(
+  { away, coopCampaign, seats, status }: IMatchMeta,
+  lost: readonly string[],
+  { asked, answered, isReconnecting }: IPlayerPresence,
+): ILobbyUpdated['away'] {
+  if (status !== 'active') return away;
+  const reconnecting = (coopCampaign ? [] : (seats ?? [])).flatMap(
+    ({ occupant, slotId }) =>
+      occupant &&
+      lost.includes(slotId) &&
+      isReconnecting(occupant.playerId) &&
+      !away?.marked.includes(occupant.playerId)
+        ? [occupant.playerId]
+        : [],
+  );
+  const running = {
+    ...(asked.players().length > 0 && { asked: [...asked.players()] }),
+    ...(answered.players().length > 0 && { answered: [...answered.players()] }),
+    ...(reconnecting.length > 0 && {
+      reconnecting: Array.from(new Set(reconnecting)),
+    }),
+  };
+  return Object.keys(running).length > 0
+    ? { marked: [], votes: [], ...away, ...running }
+    : away;
+}
+
+/**
+ * The lobby as it is now: the setup until the launch, the seats whose player
+ * lost the connection, and who counts as away or is asked whether they are
+ * there. What it says of giving up is for one side: see `awayFor`.
  */
 export function lobbyUpdate(
   meta: IMatchMeta,
   session: IGameSession,
-  isConnected: (playerId: string) => boolean,
+  presence: IPlayerPresence,
   playerRefs: ReadonlyMap<string, IPlayerRef>,
-  askedPlayers: readonly string[],
   intentId?: string,
 ): ILobbyUpdated {
-  const lost = disconnectedSlots(meta, isConnected);
-  const away =
-    askedPlayers.length > 0
-      ? { marked: [], votes: [], ...meta.away, asked: [...askedPlayers] }
-      : meta.away;
+  const lost = disconnectedSlots(meta, presence.isConnected);
+  const away = awayNow(meta, lost, presence);
   return {
     kind: 'LobbyUpdated',
     ...(intentId !== undefined && { intentId }),

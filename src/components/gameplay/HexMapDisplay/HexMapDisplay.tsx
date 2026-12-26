@@ -299,6 +299,7 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
                   hexes={renderedHexes}
                   tacticalMapProjectionLookup={reachPrices}
                   destination={destination}
+                  traces={props.movementTraces}
                   hoveredHex={
                     props.hoverMpCost === undefined ? null : hoveredHex
                   }
@@ -348,7 +349,13 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
               <MapHeadingPlates
                 viewerSide={props.spectator ? null : friendlySide}
                 controlInsets={interaction.controlInsets}
-                waypoints={props.waypoints}
+                waypoints={
+                  props.waypoints && {
+                    ...props.waypoints,
+                    // The parent learns of a zoom one render later.
+                    zoom: interaction.zoom,
+                  }
+                }
                 traces={props.movementTraces}
                 tokens={tokens}
                 moving={movementAnimationsByUnit}

@@ -410,6 +410,13 @@ export const ConcedeIntentSchema = z.object({
   side: z.enum(GameSide) as z.ZodType<`${GameSide}`>,
 });
 
+export const HostedConcedeIntentSchema = ConcedeIntentSchema.extend({
+  /** A delayed proposal must never count as confirmation of a loss. */
+  proposalOnly: z.literal(true).optional(),
+  /** The private proposal this player saw when answering. */
+  proposalNumber: z.number().int().positive().optional(),
+});
+
 /** GmCorrection: host only. Sets a value in the battle, on either side. */
 export const GmCorrectionIntentSchema = z.object({
   kind: z.literal('GmCorrection'),
@@ -539,6 +546,18 @@ const TakeOverIntentSchema = z.object({
 /** How long a connected player has to show that they are there. */
 export const AWAY_QUESTION_MS = 30_000;
 
+/** After an answer nobody may ask about the same player again for so long. */
+export const AWAY_ANSWERED_MS = 120_000;
+
+/**
+ * How long a lost connection of a hosted match may take to come back. The
+ * battle waits at once, but until then the player counts as here.
+ */
+export const RECONNECTING_MS = 20_000;
+
+/** The `standIn` of a vote with which a player gives up for their own side. */
+export const GIVES_UP = 'gives-up';
+
 /**
  * MarkAway: the player of the seat is connected but seems not to be at their
  * page. They are asked first, and are away only when they do nothing in time.
@@ -550,6 +569,17 @@ const MarkAwayIntentSchema = z.object({
 
 /** EndAway: the sender is back. Every other order of theirs says so too. */
 const EndAwayIntentSchema = z.object({ kind: z.literal('EndAway') });
+
+/**
+ * DeclineConcede: takes back a proposal to give up for `side`, the sender's own
+ * or a teammate's. `Concede` proposes it, or agrees to it, while teammates
+ * who are here still fight.
+ */
+const DeclineConcedeIntentSchema = z.object({
+  kind: z.literal('DeclineConcede'),
+  proposalNumber: z.number().int().positive().optional(),
+  side: z.string().min(1),
+});
 
 /**
  * ForfeitMatch: only the host of a co-op mission in progress, whose side then
@@ -593,7 +623,7 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   RequestSpotIntentSchema,
   AdvancePhaseIntentSchema,
   PassIntentSchema,
-  ConcedeIntentSchema,
+  HostedConcedeIntentSchema,
   GmCorrectionIntentSchema,
   DeclareResultIntentSchema,
   EjectIntentSchema,
@@ -610,6 +640,7 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   MarkSeatAiIntentSchema,
   MarkAwayIntentSchema,
   EndAwayIntentSchema,
+  DeclineConcedeIntentSchema,
   TakeOverIntentSchema,
   ForfeitMatchIntentSchema,
   RewindRequestIntentSchema,
@@ -1163,8 +1194,9 @@ const CloseSchema = z.object({
 });
 
 /**
- * What the players of a running battle have agreed about those who are away.
- * Stored with the match, so that a restart asks nobody twice.
+ * What the players of a running battle have agreed about those who are away,
+ * and about giving up. Stored with the match, so that a restart asks nobody
+ * twice.
  */
 const AwayStateSchema = z.object({
   /** Players who are away although their page is connected. */
@@ -1174,8 +1206,13 @@ const AwayStateSchema = z.object({
     z.object({
       slotId: z.string().min(1),
       by: z.string().min(1),
-      /** Who should play the seat; null: its player counts as away. */
+      /**
+       * Who should play the seat; null: its player counts as away. `GIVES_UP`
+       * with the seat of the voter: told to that side alone.
+       */
       standIn: z.string().min(1).nullable(),
+      /** Only for a concession. Older votes are the first proposal. */
+      proposalNumber: z.number().int().positive().optional(),
     }),
   ),
   /**
@@ -1183,6 +1220,13 @@ const AwayStateSchema = z.object({
    * `AWAY_QUESTION_MS`. Never stored.
    */
   asked: z.array(z.string().min(1)).optional(),
+  /** Players who answered in the last `AWAY_ANSWERED_MS`. Never stored. */
+  answered: z.array(z.string().min(1)).optional(),
+  /**
+   * Players whose connection was lost in the last `RECONNECTING_MS`. They
+   * still count as here. Never stored.
+   */
+  reconnecting: z.array(z.string().min(1)).optional(),
 });
 export type IAwayState = z.infer<typeof AwayStateSchema>;
 

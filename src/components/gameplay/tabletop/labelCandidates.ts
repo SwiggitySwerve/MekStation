@@ -1,3 +1,5 @@
+import type { ILeaderLanes } from './labelRoute';
+
 /**
  * Tag candidates for one unit, in fallback order (full name on a normal
  * plate, full on a compact plate, abbreviation, bare chip), and the keep-out
@@ -74,6 +76,26 @@ export function candidatesFor(
   return candidates;
 }
 
+// Search nearest first. The finer pass runs only when a narrow lane or a
+// clipped edge leaves no connected placement on the ordinary grid.
+const step = LABEL_PLATE_COMPACT.height / 2;
+const offsets = (rows: number, resolution = 1) =>
+  Array.from({ length: rows }, (_, row) =>
+    Array.from({ length: 18 * resolution + 1 }, (_, column) => ({
+      column,
+      dx: (column / resolution - 9) * step,
+      dy: (row * step) / resolution,
+    })),
+  )
+    .flat()
+    .sort((a, b) => Math.hypot(a.dx, a.dy) - Math.hypot(b.dx, b.dy));
+
+// Keep focus buttons within easy reach of their own piece. Passive
+// names can follow a free lane all the way to the range perimeter.
+const nearbyOffsets = offsets(11, 2);
+const perimeterOffsets = offsets(21);
+const fineOffsets = offsets(81, 4);
+
 /**
  * Keep-out pass for names: each named candidate first takes a slot that
  * clears every keep-out as is, then a head slot lifted just above the chips
@@ -88,23 +110,87 @@ export function preferredNamedPlacement(
     candidate: ICandidate,
     slot: LabelSlot,
     rect: ILabelRect,
+    refine?: boolean,
   ) => ILabelPlacement,
   searchFurther = false,
+  nearbyNames = false,
+  routed?: (candidate: ICandidate) => ILabelPlacement | null,
+  /** One control or notice hides the whole piece: no line can reach it. */
+  hidden = false,
+  lanes?: ILeaderLanes,
 ): ILabelPlacement | null {
+  const connected = (tag: ILabelPlacement) => hidden || tag.leader !== null;
   for (const candidate of candidates) {
-    if (candidate.detail === LabelDetail.Arrow) continue;
+    if (candidate.detail === LabelDetail.Arrow) {
+      if (!nearbyNames) continue;
+      // A bare arrow has no focus button, so a tappable name first takes
+      // any clear plate its connector can still reach.
+      for (const named of candidates) {
+        const tag = named.plate === TOUCH_PLATE ? routed?.(named) : null;
+        if (tag) return tag;
+      }
+    }
     for (const slot of candidate.slots) {
       const rect = rectFor(candidate, slot);
-      if (clear(rect, candidate.detail)) return place(candidate, slot, rect);
+      if (!clear(rect, candidate.detail)) continue;
+      const tag = place(candidate, slot, rect);
+      if (!nearbyNames || isHeadSlot(slot) || connected(tag)) return tag;
     }
     for (const slot of candidate.slots) {
       if (!isHeadSlot(slot)) continue;
       const rect = liftClear(rectFor(candidate, slot), keepouts);
-      if (rect && clear(rect, candidate.detail))
-        return place(candidate, slot, rect);
+      if (rect && clear(rect, candidate.detail)) {
+        if (!nearbyNames) return place(candidate, slot, rect);
+        const lifted = place(candidate, LabelSlot.AboveHigh, rect);
+        if (connected(lifted)) return lifted;
+      }
+    }
+    if (nearbyNames && candidate.plate !== LABEL_PLATE_NORMAL) {
+      // Try the gaps just off the centre line before abbreviating.
+      const above = rectFor(candidate, LabelSlot.Above);
+      const below = rectFor(candidate, LabelSlot.Below);
+      // The near edge can sit beside a piece even when the centre of
+      // the plate would be closer stacked underneath a neighbour's name.
+      let best: ILabelPlacement | null = null;
+      let distance = Infinity;
+      const initial =
+        candidate.plate === TOUCH_PLATE ? nearbyOffsets : perimeterOffsets;
+      for (const search of [initial, fineOffsets]) {
+        // How far a connector gets from each column, asked once per column.
+        // Most columns are closed, and that rules out a plate at any height.
+        const reach: number[] = [];
+        for (const { column, dx, dy } of search) {
+          const gap = best
+            ? Math.hypot(Math.max(0, Math.abs(dx) - candidate.width / 2), dy)
+            : 0;
+          if (gap >= distance) continue;
+          for (const slot of [LabelSlot.Below, LabelSlot.AboveHigh]) {
+            const lower = slot === LabelSlot.Below;
+            const start = lower ? below : above;
+            const x = start.x + dx;
+            const y = start.y + (lower ? dy : -dy);
+            if (lanes && !hidden) {
+              const end = (reach[2 * column + (lower ? 0 : 1)] ??=
+                lanes.farthest(x, x + start.width, lower));
+              if (lower ? y > end : y + start.height < end) continue;
+            }
+            const rect = { ...start, x, y };
+            if (!clear(rect, candidate.detail)) continue;
+            const tag = place(candidate, slot, rect, search === fineOffsets);
+            if (!connected(tag)) continue;
+            best = tag;
+            distance = Math.hypot(
+              Math.max(0, Math.abs(dx) - candidate.width / 2),
+              dy,
+            );
+            break;
+          }
+        }
+        if (best) return best;
+      }
     }
   }
-  if (searchFurther) {
+  if (searchFurther && !nearbyNames) {
     // Search outward from the shoulders, head and feet. Keep the name
     // on the nearest clear side without sacrificing a movement target.
     for (const candidate of candidates) {

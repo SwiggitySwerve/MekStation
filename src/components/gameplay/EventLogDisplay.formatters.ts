@@ -79,6 +79,8 @@ interface IEventFormatContext {
   readonly unitName: (unitId: string) => string;
   /** The battle's sides; empty when the caller reads one event alone. */
   readonly sides: readonly GameSide[];
+  /** The recorded opening establishes that neither side is under fog. */
+  readonly openBattle?: boolean;
   /** Free-for-all acting order, for the initiative line. */
   readonly order?: readonly GameSide[];
 }
@@ -198,14 +200,14 @@ function formatInitiativeOrder(
 
 function formatInitiativeRolled(
   event: IGameEvent,
-  { sides, order }: IEventFormatContext,
+  { sides, order, openBattle }: IEventFormatContext,
 ): IEventFormatParts {
   const payload = event.payload as IInitiativeRolledPayload;
   if (payload.sideRolls)
     return {
       text: `Initiative · ${freeForAllInitiativeLine(payload, order)}. ${freeForAllName(payload.winner)} wins.`,
     };
-  const { player, opponent, tied } = initiativeScores(payload);
+  const { player, opponent, tied } = initiativeScores(payload, openBattle);
   const winner = turnSideLabel(payload.winner, sides);
   const rerolls = initiativeRerolls(payload);
   return {
@@ -819,13 +821,15 @@ export function formatEvent(
   event: IGameEvent,
   weaponLookup: Record<string, string> = {},
   actorLookup: Record<string, string> = {},
-  battle: Partial<Pick<IEventFormatContext, 'sides' | 'order'>> = {},
+  battle: Partial<
+    Pick<IEventFormatContext, 'sides' | 'order' | 'openBattle'>
+  > = {},
 ): IFormattedEvent {
   const unitName = (unitId: string): string => actorLookup[unitId] ?? unitId;
-  const { sides = [], order } = battle;
+  const { sides = [], order, openBattle } = battle;
   const formatter = EVENT_FORMATTERS[event.type];
   const formatted: IEventFormatParts = formatter
-    ? formatter(event, { weaponLookup, unitName, sides, order })
+    ? formatter(event, { weaponLookup, unitName, sides, order, openBattle })
     : (formatCondition(
         event,
         (unitId) => actorLookup[unitId] ?? 'an unidentified unit',

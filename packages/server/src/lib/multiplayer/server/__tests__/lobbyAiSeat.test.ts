@@ -34,6 +34,7 @@ import {
   buildMatchHostBootstrapFromMeta,
 } from '../matchUnitBootstrap';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { fakeTimeouts } from './coopUnitControl.test-helpers';
 
 const MATCH = 'lobby-ai-seat';
 let dir: string;
@@ -165,14 +166,20 @@ async function launchThenDrop(
   }
   await accept({ kind: 'SetReady', slotId: 'alpha-1', ready: true });
   await accept({ kind: 'LaunchMatch' });
+  fakeTimeouts();
   for (const socket of sockets) host!.detachSocket(socket);
   for (let step = 0; step < 100; step += 1) {
     if (
       host!.isPausedForReconnect() &&
       host!.getAwaitedSlotsForTests().length === guests.length
-    )
+    ) {
+      // From now on they count as away.
+      jest.advanceTimersByTime(20_000);
+      jest.useRealTimers();
+      await host!.whenIdle();
       return;
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    await host!.whenIdle();
   }
   throw new Error('the battle never waited for the dropped players');
 }

@@ -37,7 +37,8 @@ export function finishJournalCommand(
 export function journalPersistenceFailure(
   ctx: IServerMatchHostIntentContext,
   journal: IJournalAuthorityHostHandle,
-  envelope: Pick<IIntent, 'playerId' | 'intentId'>,
+  envelope: Pick<IIntent, 'playerId' | 'intentId'> &
+    Partial<Pick<IIntent, 'intent'>>,
   reason: string,
   committed?: {
     readonly commandId: string;
@@ -52,8 +53,9 @@ export function journalPersistenceFailure(
           envelope.intentId,
           reason,
           committed.retryable,
+          envelope.intent,
         )
-      : errorMessage(ctx, 'STORE_FAILURE', reason, envelope.intentId);
+      : errorMessage(ctx, 'STORE_FAILURE', reason, envelope);
   ctx.sendRefusal(err);
   return finishJournalCommand(
     journal,
@@ -76,7 +78,7 @@ interface ICommittedProjection {
 export async function adoptCommittedBatch(
   ctx: IServerMatchHostIntentContext,
   journal: IJournalAuthorityHostHandle,
-  envelope: Pick<IIntent, 'intentId'>,
+  envelope: Pick<IIntent, 'intentId'> & Partial<Pick<IIntent, 'intent'>>,
   { receipt, events, expectedDigest, alreadyApplied }: ICommittedProjection,
 ): Promise<IJournalAuthorityPathResult | null> {
   const hostDeps = { ...journal.decideDeps, d6Roller: journal.d6 };
@@ -108,7 +110,7 @@ export async function adoptCommittedBatch(
       ctx,
       'INTERNAL_ERROR',
       'projection-divergence',
-      envelope.intentId,
+      envelope,
     );
     ctx.sendRefusal(err);
     return finishJournalCommand(journal, [err], {

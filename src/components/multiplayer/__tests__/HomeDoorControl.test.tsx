@@ -348,16 +348,23 @@ describe('while the board waits for a friend', () => {
     expect(start).toBeVisible();
     expect(start).toBeDisabled();
     expect(start).toHaveAccessibleDescription(/network.*friends.*new code/i);
-    expect(screen.getByText('Home Network')).toBeVisible();
+    expect(screen.getByText('Home Network Closed')).toBeVisible();
+    expect(
+      screen.getByText('Choose the network your friends use.'),
+    ).toBeVisible();
     fireEvent.change(screen.getByRole('combobox', { name: 'Network' }), {
       target: { value: addresses[1]!.address },
     });
     expect(start).toBeEnabled();
-    expect(start).toHaveClass('bg-accent');
+    expect(start).not.toHaveClass('bg-accent');
     expect(start).toHaveAccessibleDescription(/friends.*network.*new code/i);
+    const instructions = screen.getByText(/local room code works only/i);
+    expect(instructions).not.toBeVisible();
     fireEvent.click(help);
-    expect(start).not.toBeVisible();
+    expect(instructions).toBeVisible();
     fireEvent.click(help);
+    expect(instructions).not.toBeVisible();
+    expect(start).toBeVisible();
     expect(screen.getByLabelText('Network')).toHaveValue(addresses[1]!.address);
     fireEvent.click(start);
     expect(await screen.findByText('ABCD EFGH')).toBeVisible();

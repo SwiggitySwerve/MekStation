@@ -19,6 +19,8 @@ import { KindSign, type LogKind } from '@/components/ui/LogKind';
 import { COMMAND_PATH_LABELS } from '@/lib/command-screen/commandAuthorityProjection';
 import { GamePhase } from '@/types/gameplay/GameSessionInterfaces';
 
+import styles from './NetworkedGameSurface.module.css';
+
 /** Older results stay in the match log; the live feed shows only the latest. */
 export const MAX_VISIBLE_COMMAND_RESULTS = 5;
 
@@ -131,7 +133,7 @@ export function SelectionSummary({
 const VIEWER_ROLE_LABELS: Readonly<Record<CommandScreenViewerRole, string>> = {
   'solo-player': 'Solo player',
   'owner-gm': 'Owner GM',
-  'host-gm': 'Host GM',
+  'host-gm': 'Host and Game Master',
   'guest-player': 'Guest player',
   spectator: 'Spectator',
 };
@@ -186,5 +188,20 @@ export function NetworkedAuthorityStrip({
         </span>
       )}
     </div>
+  );
+}
+
+/** Rewind opens a preview and correction has its own disclosure. Keep both
+ * entry points available without opening a second menu. */
+export function MatchGmTools({
+  children,
+}: React.PropsWithChildren): React.ReactElement {
+  return (
+    <fieldset className={styles.gmTools}>
+      <legend className="pr-2 text-sm font-medium text-violet-200">
+        GM Tools
+      </legend>
+      {children}
+    </fieldset>
   );
 }

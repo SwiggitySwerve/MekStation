@@ -2,12 +2,13 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 
 import type {
   IClientAuth,
-  IClientLifecycleState,
+  IClientLifecycleSnapshot,
   IConnectOptions,
   IMultiplayerClient,
 } from '@/lib/multiplayer/client';
 import type { TacticalLifecycleProjectionSignal } from '@/lib/multiplayer/tacticalLifecycleState';
 import type {
+  IIntent,
   ILobbyUpdated,
   IMatchPaused,
   IOwnPicks,
@@ -18,6 +19,7 @@ import type {
 import { connect } from '@/lib/multiplayer/client';
 import { lastOrderStore, type ILastOrder } from '@/lib/multiplayer/lastOrder';
 import { MATCH_PAUSE_MESSAGES } from '@/lib/multiplayer/matchPauseCopy';
+import { isPrivateVote } from '@/lib/multiplayer/privateVote';
 import {
   isTacticalBranchRefusal,
   projectionSignalFromServerError,
@@ -43,9 +45,16 @@ import {
  */
 const MAX_EVENTS_RETAINED = 200;
 
+export interface IProjectionNotice {
+  readonly signal: TacticalLifecycleProjectionSignal;
+  readonly side?: string;
+}
+
 interface MultiplayerSetters {
   readonly setClosedInfo: Dispatch<SetStateAction<IMatchClosedInfo | null>>;
-  readonly setClientLifecycle: Dispatch<SetStateAction<IClientLifecycleState>>;
+  readonly setClientLifecycle: Dispatch<
+    SetStateAction<IClientLifecycleSnapshot>
+  >;
   readonly setError: Dispatch<SetStateAction<IMultiplayerError | null>>;
   readonly setEvents: Dispatch<SetStateAction<readonly unknown[]>>;
   readonly setIntentError: Dispatch<SetStateAction<IMultiplayerError | null>>;
@@ -56,7 +65,7 @@ interface MultiplayerSetters {
   readonly setOwnPicks: Dispatch<SetStateAction<IOwnPicks | null>>;
   readonly setPausedInfo: Dispatch<SetStateAction<IMatchPausedInfo | null>>;
   readonly setProjectionSignal: Dispatch<
-    SetStateAction<TacticalLifecycleProjectionSignal | null>
+    SetStateAction<IProjectionNotice | null>
   >;
   readonly setStatus: Dispatch<SetStateAction<MultiplayerStatus>>;
   readonly setWentBackTo: Dispatch<SetStateAction<IWentBackTo | null>>;
@@ -142,8 +151,8 @@ export function connectMultiplayerSession(
     params.setLastSeq(client.lastSeq());
     // The rejected command can already be behind our applied cursor.
     // A successful empty resync also releases the stale-branch posture.
-    params.setProjectionSignal((signal) =>
-      isTacticalBranchRefusal(signal) ? null : signal,
+    params.setProjectionSignal((notice) =>
+      isTacticalBranchRefusal(notice?.signal ?? null) ? null : notice,
     );
     // A replace-stream replay that carried no game event still voids
     // the mirror it replaced.
@@ -380,9 +389,12 @@ function handleClientError(
   setters: Pick<
     MultiplayerSetters,
     'setError' | 'setIntentError' | 'setProjectionSignal' | 'setStatus'
-  >,
+  > &
+    Pick<ConnectionOptions, 'onOrder'>,
 ): void {
-  const err = payload as { code?: string; reason?: string } | Error;
+  const err = payload as
+    | { code?: string; reason?: string; privateVote?: IIntent }
+    | Error;
   if (err instanceof Error) {
     setters.setStatus('error');
     setters.setError({ code: 'CLIENT_ERROR', reason: err.message });
@@ -405,8 +417,22 @@ function handleClientError(
     // more. An unrelated refusal arriving mid-rebuild must not clear a
     // posture it knows nothing about.
     const signal = mapClientErrorToProjectionSignal(err);
-    if (signal !== null) setters.setProjectionSignal(signal);
-    setters.setIntentError({ code: err.code, reason: err.reason });
+    if (signal !== null) {
+      const vote = err.privateVote?.intent;
+      const side = vote && isPrivateVote(vote) ? vote.side : undefined;
+      // A private refusal cannot replace a recovery everyone already sees.
+      setters.setProjectionSignal((prior) =>
+        side && prior && !prior.side
+          ? prior
+          : { signal, ...(side && { side }) },
+      );
+    }
+    if (err.privateVote) {
+      setters.onOrder({
+        order: err.privateVote,
+        answer: { result: 'refused', code: err.code, reason: err.reason },
+      });
+    } else setters.setIntentError({ code: err.code, reason: err.reason });
     return;
   }
   setters.setStatus('error');

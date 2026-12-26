@@ -558,11 +558,8 @@ describe('orders that may not pass', () => {
       const warn = jest.spyOn(logger, 'warn');
       expect(
         refusals(await battle.order(by, { kind: 'Concede', side })),
-      ).toHaveLength(1);
-      expect(warn).toHaveBeenLastCalledWith(
-        expect.any(String),
-        expect.objectContaining({ diagnostic: 'side-not-played' }),
-      );
+      ).toEqual([expect.stringContaining('INVALID_INTENT')]);
+      expect(warn).not.toHaveBeenCalled();
       expect(await battle.ended()).toBe(false);
     },
   );

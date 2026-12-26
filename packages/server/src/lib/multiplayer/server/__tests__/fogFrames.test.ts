@@ -3,7 +3,9 @@ import type { IGameEvent } from '@/types/gameplay';
 
 import { fogBattle } from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
-import { GameSide } from '@/types/gameplay';
+import { GameEventType, GameSide } from '@/types/gameplay';
+import { createInitiativeRolledEvent } from '@/utils/gameplay/gameEvents';
+import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 import {
   appendEvent,
   GameStateRevisionError,
@@ -88,3 +90,71 @@ it('gives a player a battle that takes no events of its own', async () => {
     GameStateRevisionError,
   );
 });
+
+it.each([
+  [GameSide.Player, GameSide.Opponent],
+  [GameSide.Opponent, GameSide.Player],
+] as const)(
+  'keeps the %s initiative view independent of the %s bonus in live and replay history',
+  async (viewer, other) => {
+    const battle = fogBattle();
+    const index = battle.findIndex(
+      (e) => e.type === GameEventType.InitiativeRolled,
+    );
+    const original = battle[index]!;
+    const read = async (bonus: number) => {
+      const roll = createInitiativeRolledEvent(
+        original.gameId,
+        original.sequence,
+        original.turn,
+        other === GameSide.Player ? 10 : 5,
+        other === GameSide.Opponent ? 10 : 5,
+        other,
+        viewer,
+        {
+          playerModifier: other === GameSide.Player ? bonus : 0,
+          opponentModifier: other === GameSide.Opponent ? bonus : 0,
+        },
+      );
+      const events = [
+        ...battle.slice(0, index),
+        { ...original, payload: roll.payload },
+      ];
+      const recorded = JSON.stringify(events);
+      const state = hydrateGameSessionFromEvents(
+        original.gameId,
+        events,
+      ).currentState;
+      const project = async (side: GameSide | 'watcher') => {
+        const live = await streams(() => events).at(side, original.sequence);
+        const replay = (await streams(() => events).since(side, 0)).at(-1);
+        expect(live).not.toBeNull();
+        expect(live).toEqual(replay);
+        return live!.payload;
+      };
+      const seated = await project(viewer);
+      const watcher = await project('watcher');
+      const owner = await project(other);
+      if (bonus)
+        expect(owner).toMatchObject({
+          events: [
+            {
+              payload: {
+                [`${other}Modifier`]: bonus,
+                [`${other}Total`]: 10 + bonus,
+              },
+            },
+          ],
+        });
+      expect(JSON.stringify(events)).toBe(recorded);
+      expect(
+        hydrateGameSessionFromEvents(original.gameId, events).currentState,
+      ).toStrictEqual(state);
+      return { seated, watcher };
+    };
+    const without = await read(0);
+    const withBonus = await read(2);
+    expect(withBonus.watcher).toStrictEqual(without.watcher);
+    expect(withBonus.seated).toStrictEqual(without.seated);
+  },
+);

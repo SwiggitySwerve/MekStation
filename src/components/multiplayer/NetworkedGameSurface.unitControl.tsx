@@ -17,7 +17,8 @@ import {
   commandsAnyUnit,
   mayCommandUnit,
   seatUnitOwners,
-  teammateStillFights,
+  concessionVotes,
+  playersWhoFight,
   unitCommander,
   type UnitOwners,
 } from '@/lib/multiplayer/unitCommand';
@@ -25,12 +26,14 @@ import {
   COMMAND_RETURNS_REASON,
   commanderName,
   teammateActiveReason,
-  unitControlNotices,
+  unitControlMessages,
 } from '@/lib/multiplayer/unitControlNotice';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSession';
 import { battleUnits } from '@/utils/gameplay/gameState/reinforcementState';
 
-import { isHere } from './NetworkedGameSurface.away';
+import type { IConcession } from './NetworkedGameSurface.concede';
+
+import { isHere, isReconnecting } from './NetworkedGameSurface.away';
 
 interface ICrewCommandInput {
   readonly session: IGameSession | null;
@@ -41,6 +44,8 @@ interface ICrewCommandInput {
   readonly playerId: string;
   readonly hostPlayerId: string | null | undefined;
   readonly gate: CommandAvailability;
+  /** A background refresh must not displace an existing teammate explanation. */
+  readonly backgroundRecovery: boolean;
   readonly away?: IAwayState | undefined;
   /** Seats whose player has no connection. */
   readonly disconnectedSlots?: readonly string[] | undefined;
@@ -58,8 +63,8 @@ export interface ICrewCommand {
   readonly gate: CommandAvailability;
   /** The unit control notice already gives the reason for the closed gate. */
   readonly explained: boolean;
-  /** Why this player cannot concede for the whole side now. */
-  readonly concedeRefusal: string | undefined;
+  /** How this player gives up for the side, alone or with teammates. */
+  readonly concession: IConcession;
   /** In a mission only the host has a concede control. */
   readonly hidesConcede: boolean;
   /** The host of a mission, who concedes it for everyone, units or none. */
@@ -80,6 +85,7 @@ export function useCrewCommand({
   playerId,
   hostPlayerId,
   gate,
+  backgroundRecovery,
   away,
   disconnectedSlots,
 }: ICrewCommandInput): ICrewCommand {
@@ -115,26 +121,48 @@ export function useCrewCommand({
       waitingFor,
       explained: refusal === COMMAND_RETURNS_REASON,
       gate:
-        gate.available && refusal && localSide !== null
+        (gate.available || backgroundRecovery) && refusal && localSide !== null
           ? { available: false, reason: refusal }
           : gate,
       // A mission has its own rule: only the host gives up, for everyone.
       hidesConcede: !!missionOwners && playerId !== hostPlayerId,
       leadsMission: !!missionOwners && playerId === hostPlayerId,
       offline: !gate.available,
-      concedeRefusal:
-        !missionOwners &&
-        localSide !== null &&
-        teammateStillFights(
-          owners,
-          units,
-          localSide,
-          playerId,
-          isHere({ seats, away, disconnectedSlots }),
-        )
-          ? 'A teammate still fights. One player cannot concede for the whole side.'
-          : undefined,
+      concession:
+        missionOwners || localSide === null
+          ? { kind: 'alone' }
+          : together(localSide),
     };
+
+    function together(side: GameSide): IConcession {
+      const fighting = playersWhoFight(
+        owners,
+        units,
+        side,
+        isHere({ seats, away, disconnectedSlots }),
+      );
+      const votes = concessionVotes(away?.votes ?? [], seats, side);
+      const agreed = votes.map(({ by }) => by);
+      const others = fighting.filter((id) => id !== playerId);
+      const open = others.filter((id) => !agreed.includes(id));
+      if (agreed.length === 0)
+        return others.length === 0 ? { kind: 'alone' } : { kind: 'propose' };
+      const names = (ids: readonly string[]) =>
+        ids.map((id) => commanderName(seats, id, hostPlayerId));
+      return {
+        kind: 'open',
+        proposalNumber: votes[0]?.proposalNumber ?? 1,
+        agreed: agreed.includes(playerId),
+        answers: fighting.includes(playerId) || agreed.includes(playerId),
+        by: names(agreed.filter((id) => id !== playerId)),
+        open: names(open),
+        reconnecting: names(
+          open.filter((id) =>
+            isReconnecting({ seats, away, disconnectedSlots }, id),
+          ),
+        ),
+      };
+    }
   }, [
     session,
     missionOwners,
@@ -143,6 +171,7 @@ export function useCrewCommand({
     playerId,
     hostPlayerId,
     gate,
+    backgroundRecovery,
     away,
     disconnectedSlots,
   ]);
@@ -165,7 +194,7 @@ export function UnitControlNotice({
   readonly unitName: (unitId: string) => string;
   readonly away?: IAwayState | undefined;
 }): ReactElement {
-  const notices = unitControlNotices({
+  const notices = unitControlMessages({
     session,
     owners,
     seats,
@@ -181,12 +210,12 @@ export function UnitControlNotice({
       role="status"
       className="flex flex-col gap-1"
     >
-      {notices.map((notice) => (
+      {notices.map(({ text, restored }) => (
         <p
-          key={notice}
-          className="rounded-md border border-amber-700/60 bg-amber-950/90 px-3 py-2 text-sm text-amber-100"
+          key={text}
+          className={`rounded-md border px-3 py-2 text-sm ${restored ? 'border-emerald-700/60 bg-emerald-950/90 text-emerald-100' : 'border-amber-700/60 bg-amber-950/90 text-amber-100'}`}
         >
-          {notice}
+          {text}
         </p>
       ))}
     </div>

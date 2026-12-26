@@ -55,7 +55,7 @@ export async function holdPosition(page: Page): Promise<Locator> {
  * phase transition just detached and throws inside a poll instead of
  * answering false.
  */
-function enabledOnce(control: Locator): Promise<boolean> {
+export function enabledOnce(control: Locator): Promise<boolean> {
   return control.evaluateAll(
     (nodes) => nodes.length === 1 && !(nodes[0] as HTMLButtonElement).disabled,
   );

@@ -52,6 +52,8 @@ import {
   LABEL_NAME_MIN_SCALE,
   LabelDetail,
   layoutTabletopScene,
+  tabletopLabelPriority,
+  isChosenTarget,
   type ILabelLayoutItem,
   type ILabelPlacement,
   type ILabelRect,
@@ -62,7 +64,13 @@ import {
   TabletopHeadingTag,
   tabletopSideColor,
 } from './TabletopLabels.headingTag';
-import { SideGlyph, TargetMarker, TARGET_FILL } from './TabletopLabels.markers';
+import {
+  LabelLeader,
+  PLATE_FILL,
+  SideGlyph,
+  TargetMarker,
+  TARGET_FILL,
+} from './TabletopLabels.markers';
 import { tabletopLabelModelBounds } from './TabletopLabels.modelBounds';
 import { SELECTION_COLOR } from './TabletopMech.base';
 import { miniatureTransform } from './tabletopSpacing';
@@ -96,23 +104,9 @@ export interface ITabletopLabelsProps {
   readonly publishFootprints?: boolean;
 }
 
-const PLATE_FILL = 'rgba(7, 12, 16, 0.9)';
 const TEXT_FILL = 'var(--tactical-text-strong, #f1f6f8)';
 
-/** Lower places first: selected, active, primary then secondary target. */
-export function tabletopLabelPriority(token: IUnitToken): number {
-  if (token.isSelected) return 0;
-  if (token.isDestroyed) return 5;
-  if (token.isActiveUnit) return 1;
-  if (token.isActiveTarget) return 2;
-  if (token.isSecondaryTarget) return 3;
-  return 4;
-}
-
-/** True when this token's tag carries the chosen-target marker. */
-function isChosenTarget(token: IUnitToken, id: string | null): boolean {
-  return id !== null && token.unitId === id && !token.isDestroyed;
-}
+export { tabletopLabelPriority } from './labelLayout';
 
 /** Tokens that get a tag: visible to the viewer and standing on the map. */
 export function labelledTokens(
@@ -198,16 +192,7 @@ function TabletopTag({
     >
       <title>{interactive ? action + ' ' + label : label}</title>
       {leader && (
-        <line
-          data-testid="tabletop-label-leader"
-          x1={leader.from.x - anchor.x}
-          y1={leader.from.y - anchor.y}
-          x2={leader.to.x - anchor.x}
-          y2={leader.to.y - anchor.y}
-          stroke={PLATE_FILL}
-          strokeWidth={1.7}
-          strokeLinecap="round"
-        />
+        <LabelLeader leader={leader} anchor={anchor} side={token.side} />
       )}
       <g transform={`translate(${x} ${y})`}>
         {text !== null && plate !== null && (
@@ -299,6 +284,11 @@ export function TabletopLabels({
   // Short boards can lose all nearby slots to move prices or final shots.
   const hostedMovement = !!hostedMoverId(surface);
   const protectAll = !!surface?.finished || hostedMovement;
+  const details =
+    surface?.serverMode === 'hosted' &&
+    !surface.finished &&
+    surface.panel === 'details';
+  const nearbyNames = !focus && !shooting && (hostedMovement || details);
   // In a shared movement overview even a teammate's plate can intercept
   // a destination. Search past the nearby rings for every visible name.
   const canFocus = focus || hostedMovement ? surface?.canFocus : undefined;
@@ -339,8 +329,7 @@ export function TabletopLabels({
         y: screen.y * scale,
       };
       anchors.set(token.unitId, anchor);
-      const priority =
-        focus === token.unitId ? -1 : tabletopLabelPriority(token);
+      const priority = tabletopLabelPriority(token, focus);
       const name = names.get(token.unitId);
       return {
         id: token.unitId,
@@ -348,7 +337,10 @@ export function TabletopLabels({
         priority,
         fullText: name?.full ?? '',
         shortText: name?.short ?? '',
-        namesAllowed: scale >= LABEL_NAME_MIN_SCALE || priority <= 3,
+        namesAllowed:
+          scale >= LABEL_NAME_MIN_SCALE ||
+          priority <= 3 ||
+          (nearbyNames && details && !token.isDestroyed),
         interactive: canFocus?.(token.unitId),
         focused: focus === token.unitId,
         protectCosts:
@@ -372,7 +364,8 @@ export function TabletopLabels({
       scale,
       viewport,
       measureText,
-      requireClearNames: shooting,
+      requireClearNames: shooting || nearbyNames,
+      nearbyNames,
       keepouts: overlayKeepouts?.length
         ? [...overlayKeepouts, ...(keepouts ?? [])]
         : keepouts,
@@ -391,6 +384,8 @@ export function TabletopLabels({
     targetUnitId,
     protectTaps,
     protectAll,
+    nearbyNames,
+    details,
     shooting,
     focus,
     canFocus,

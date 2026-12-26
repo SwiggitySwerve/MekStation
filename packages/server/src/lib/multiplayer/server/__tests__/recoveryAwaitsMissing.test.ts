@@ -175,6 +175,7 @@ describe('a player of a hosted match who never opened the battle', () => {
     for (const playerId of ['guest', 'host', 'rival'])
       await battle.join(playerId);
     expect(awaited()).toEqual(['alpha-2']);
+    await battle.awayTimeCounts();
     const takeOver = { kind: 'TakeOver', slotId: 'alpha-2' } as const;
     expect(refusals(await battle.order('host', takeOver))).toEqual([]);
     expect(await battle.controlChanges()).toMatchObject([

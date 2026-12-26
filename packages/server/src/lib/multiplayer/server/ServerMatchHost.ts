@@ -122,6 +122,7 @@ import {
   sendReplay,
 } from '@/lib/multiplayer/server/ServerMatchHostReplay';
 import { ServerMatchSocketLifecycle } from '@/lib/multiplayer/server/ServerMatchSocketLifecycle';
+import { sideAssignmentsOfSeats } from '@/lib/multiplayer/server/sideAssignments';
 import {
   matchLogStorage,
   type MatchLogStorage,
@@ -129,6 +130,7 @@ import {
 import { readServerCustomCombatDefinition } from '@/services/units/serverCustomCombatDefinition';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameSide, GameStatus } from '@/types/gameplay/GameSessionInterfaces';
+import { isPlayingSeat } from '@/types/multiplayer/Lobby';
 import {
   type IErrorCode,
   type IIntent,
@@ -136,12 +138,17 @@ import {
   type IMatchPaused,
   type IServerMessage,
   type IWentBackTo,
+  type ILobbyUpdated,
+  AWAY_ANSWERED_MS,
   AWAY_QUESTION_MS,
+  GIVES_UP,
   nowIso,
+  RECONNECTING_MS,
 } from '@/types/multiplayer/Protocol';
 import { itemAt } from '@/utils/indexed';
 import { logger } from '@/utils/logger';
 
+import type { IPlayerPresence } from './playerPresence';
 import type { IMatchSocket } from './ServerMatchSocketTypes';
 
 import {
@@ -153,6 +160,7 @@ import { driveCoopOpponent } from './CoopOpponentDriver';
 import { bindViewerDeliveryPersist } from './DurableMatchStore.viewerDelivery';
 import { FogFrames } from './fogFrames';
 import { FogStreamChanges } from './fogStreamChanges';
+import { awayFor } from './givingUp';
 import { holdsNamedSeat } from './lobby/lobbyPresence';
 import {
   launchedUnits,
@@ -176,6 +184,7 @@ import {
 } from './matchUnitBootstrap';
 import { matchViewerHead } from './matchViewerHead';
 import { orderStatus, orderReceiptMessage } from './orderStatus';
+import { PlayerClocks } from './PlayerClocks';
 import {
   countVotes,
   isAwayIntent,
@@ -230,6 +239,9 @@ import {
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import { mintVerifiedPrincipal } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
+
+/** In `lostConnections`: whoever has not joined yet; no player id is empty. */
+const NOBODY_YET = '';
 
 export class ServerMatchHost {
   private readonly viewerResolver: AuthorizedViewerResolver;
@@ -427,6 +439,7 @@ export class ServerMatchHost {
       broadcaster: this.broadcaster,
       onLastSocketDropped: (playerId) => {
         if (this.closed) return;
+        this.lostConnections.start(playerId);
         // Fire-and-forget: the metadata lookup is async but socket close is sync.
         // A failure here just skips the degradation path; the match keeps running.
         // A lost host connection runs two independent paths: host migration keeps
@@ -1063,6 +1076,9 @@ export class ServerMatchHost {
     // LobbyUpdated → MatchResumed.
     this.pendingPeers.clearPending(playerId);
     this.unitControl.noteReturned(playerId);
+    this.lostConnections.stop(playerId);
+    if (!this.opened) this.lostConnections.start(NOBODY_YET);
+    this.opened = true;
     this.lifecycle.attach(socket, playerId);
   };
 
@@ -1181,46 +1197,90 @@ export class ServerMatchHost {
       await this.refreshWait();
   }
 
-  /** Connected players who are asked whether they are there, with the clock. */
-  private readonly questions = new Map<string, ReturnType<typeof setTimeout>>();
-
-  private askedPlayers = (): readonly string[] =>
-    Array.from(this.questions.keys());
-
-  private askWhetherHere = (playerId: string): void => {
-    if (this.questions.has(playerId)) return;
-    const clock = setTimeout(() => {
-      void this.queueCommand(() => this.markSilent(playerId, clock)).catch(
-        (error) => {
-          logger.error('[ServerMatchHost] player not marked as away', error);
-        },
-      );
-    }, AWAY_QUESTION_MS);
-    clock.unref?.();
-    this.questions.set(playerId, clock);
-  };
-
-  /** True when the player was being asked. */
-  private dropQuestion(playerId: string): boolean {
-    clearTimeout(this.questions.get(playerId));
-    return this.questions.delete(playerId);
+  /**
+   * A time for each of several players. What is due when it is over runs in
+   * the queue, unless the player came back or answered before its turn.
+   */
+  private clocks(
+    ms: number,
+    whenOver: (playerId: string) => Promise<void>,
+  ): PlayerClocks {
+    return new PlayerClocks(ms, (playerId, finish) => {
+      void this.queueCommand(async () => {
+        if (!this.closed && finish()) await whenOver(playerId);
+      }).catch((error) => {
+        logger.error('[ServerMatchHost] a time ended without effect', error);
+      });
+    });
   }
 
-  private dropAllQuestions(): void {
-    for (const playerId of this.askedPlayers()) this.dropQuestion(playerId);
+  /** Connected players who are asked whether they are there. */
+  private readonly questions = this.clocks(AWAY_QUESTION_MS, (playerId) =>
+    this.markSilent(playerId),
+  );
+
+  /** Players who answered a short time ago: see `AWAY_ANSWERED_MS`. */
+  private readonly answers = this.clocks(AWAY_ANSWERED_MS, async () => {
+    await this.tellPresence();
+  });
+
+  /**
+   * Players whose last connection was lost a short time ago. `NOBODY_YET`
+   * stands for everybody who has not joined since this server opened the
+   * match: its restart cost them the connection.
+   */
+  private readonly lostConnections = this.clocks(RECONNECTING_MS, async () => {
+    if (await this.tellPresence()) await this.presenceChanged();
+  });
+
+  /** Whether a first connection has started the time of all the others. */
+  private opened = false;
+
+  private readonly presence: IPlayerPresence = {
+    isConnected: (playerId) => this.lifecycle.hasPlayer(playerId),
+    isReconnecting: (playerId) =>
+      !this.lifecycle.hasPlayer(playerId) &&
+      (this.lostConnections.has(playerId) ||
+        (this.lostConnections.has(NOBODY_YET) &&
+          !this.unitControl.hasBeenHere(playerId))),
+    asked: this.questions,
+    answered: this.answers,
+  };
+
+  private stopClocks(): void {
+    this.pendingPeers.clearAll();
+    this.questions.stopAll();
+    this.answers.stopAll();
+    this.lostConnections.stopAll();
+  }
+
+  /** Tells everybody who is here now, in a running battle between players. */
+  private async tellPresence(): Promise<boolean> {
+    const meta = await this.store.getMatchMeta(this.matchId);
+    if (meta.status !== 'active' || meta.coopMission || meta.coopCampaign)
+      return false;
+    this.broadcast(this.lobbyNow(meta));
+    return true;
+  }
+
+  /** A question nobody has to answer any more ends with the battle. */
+  private async endQuestions(): Promise<void> {
+    if (
+      this.questions.players().length === 0 ||
+      this.session.getSession().currentState.status === GameStatus.Active
+    )
+      return;
+    this.questions.stopAll();
+    this.broadcast(this.lobbyNow(await this.store.getMatchMeta(this.matchId)));
   }
 
   /** The time to answer is over: the player counts as away. */
-  private async markSilent(
-    playerId: string,
-    clock: ReturnType<typeof setTimeout>,
-  ): Promise<void> {
-    if (this.closed || this.questions.get(playerId) !== clock) return;
-    this.dropQuestion(playerId);
+  private async markSilent(playerId: string): Promise<void> {
+    const ctx = buildLobbyContext(this.internals());
     const { meta } = await updateMatchSeats(
       this.store,
       this.matchId,
-      (current) => withSilentPlayer(current, playerId),
+      (current) => withSilentPlayer(ctx, current, playerId),
     ).catch(async (error) => {
       logger.error('[ServerMatchHost] player not marked as away', error);
       return { meta: await this.store.getMatchMeta(this.matchId) };
@@ -1231,12 +1291,22 @@ export class ServerMatchHost {
 
   /** The player is here: see `withoutAbsence`. */
   private async noteHere(playerId: string, acted: boolean): Promise<void> {
-    const answered = acted && this.dropQuestion(playerId);
+    const answered = acted && this.questions.stop(playerId);
     const update = await updateMatchSeats(this.store, this.matchId, (meta) =>
       withoutAbsence(meta, playerId, acted),
     );
-    if (answered || update.kind === 'applied')
-      this.broadcast(this.lobbyNow(update.meta));
+    if (
+      !acted &&
+      this.lostConnections.has(NOBODY_YET) &&
+      !(update.meta.seats ?? []).some(
+        ({ occupant }) =>
+          occupant && !this.unitControl.hasBeenHere(occupant.playerId),
+      )
+    )
+      this.lostConnections.stop(NOBODY_YET);
+    const changed = answered || update.kind === 'applied';
+    if (acted && changed) this.answers.start(playerId);
+    if (changed) this.broadcast(this.lobbyNow(update.meta));
     // An order of somebody who was here all along changes nothing.
     else if (acted) return;
     await this.presenceChanged();
@@ -1266,6 +1336,7 @@ export class ServerMatchHost {
 
   /** Commit the unit handovers due now and lift a pause they resolve. */
   private async settleUnitControl(): Promise<readonly IServerMessage[]> {
+    await this.endQuestions();
     const messages = await this.unitControl.settle();
     if (messages.length > 0) this.maybeResume();
     return messages;
@@ -1363,7 +1434,7 @@ export class ServerMatchHost {
       return;
     }
     // Who has no connection is away without being asked.
-    this.dropQuestion(playerId);
+    this.questions.stop(playerId);
     this.announceLobbyPresence(meta, playerId);
     await this.migrateHostIfNeeded(playerId);
     // A stand-in who leaves hands units back to an owner who is here now.
@@ -1384,9 +1455,8 @@ export class ServerMatchHost {
     return lobbyUpdate(
       meta,
       this.session.getSession(),
-      this.lifecycle.hasPlayer,
+      this.presence,
       this.playerRefs,
-      this.askedPlayers(),
     );
   }
 
@@ -1603,7 +1673,6 @@ export class ServerMatchHost {
       ) {
         logger.warn('[ServerMatchHost] missing or mismatched pending receipt', {
           matchId: this.matchId,
-          commandId: id,
         });
         return false;
       }
@@ -1616,10 +1685,13 @@ export class ServerMatchHost {
       return (
         result.recovery === null && this.pendingJournalCommandId === undefined
       );
-    } catch (error) {
+    } catch {
+      // An error from a receipt lookup may include a private order id.
       logger.warn(
         '[ServerMatchHost] committed batch still awaiting publication',
-        error,
+        {
+          matchId: this.matchId,
+        },
       );
       return false;
     }
@@ -2151,8 +2223,7 @@ export class ServerMatchHost {
     this.releaseCampaignPause?.();
     // Cancel every pending grace timer so a finished match does not keep Node
     // alive or hand over units from a closed host.
-    this.pendingPeers.clearAll();
-    this.dropAllQuestions();
+    this.stopClocks();
     // Last-chance publish before teardown. If the match ended naturally the
     // session already published and the publisher's guard makes this a no-op.
     // It catches a match force-closed mid-fight whose win condition is met.
@@ -2196,8 +2267,7 @@ export class ServerMatchHost {
     clearTimeout(this.unsentRetry);
     // A socket that dropped must not leave a grace timer behind.
     this.releaseCampaignPause?.();
-    this.pendingPeers.clearAll();
-    this.dropAllQuestions();
+    this.stopClocks();
     this.dropAllSockets(refusal);
   };
 
@@ -2352,9 +2422,9 @@ export class ServerMatchHost {
       commitConcession: (envelope, sides) =>
         this.commitConcession(envelope, sides, connectionKey),
       prepareBattle: this.prepareBattle,
-      isConnected: this.lifecycle.hasPlayer,
-      askedPlayers: this.askedPlayers,
-      askWhetherHere: this.askWhetherHere,
+      presence: this.presence,
+      tellSide: this.tellSide,
+      askWhetherHere: (playerId) => this.questions.start(playerId),
       installFreshCapture: () => this.capture.installFresh(),
       peekNewEvents: () =>
         drainNewEvents(this.session.getSession().events, this.lastBroadcastSeq)
@@ -2446,8 +2516,40 @@ export class ServerMatchHost {
    * Send to every attached socket. Failures (closed socket, etc.) are
    * swallowed — the heartbeat timer will reap dead sockets.
    */
-  private broadcast = (message: IServerMessage): void =>
-    void this.broadcaster.broadcast(message);
+  private broadcast = (message: IServerMessage): void => {
+    // A proposal to give up is for the players of that side alone.
+    if (
+      message.kind === 'LobbyUpdated' &&
+      message.away?.votes.some(({ standIn }) => standIn === GIVES_UP)
+    )
+      this.sendLobby(message);
+    else this.broadcaster.broadcast(message);
+  };
+
+  /** To each player what `awayFor` lets them read; only to `players` if given. */
+  private sendLobby(
+    { away: told, ...lobby }: ILobbyUpdated,
+    players?: readonly string[],
+  ): void {
+    const { units } = this.session.getSession();
+    for (const { playerId, socket } of this.lifecycle.attachedSockets()) {
+      if (players && !players.includes(playerId)) continue;
+      if (!this.broadcaster.admitForSend(socket)) continue;
+      const away = awayFor(told, lobby.seats, units, playerId);
+      this.safeSend(socket, { ...lobby, ...(away && { away }) });
+    }
+  }
+
+  /** That the side talks about giving up shows in no message to the others. */
+  private tellSide = (meta: IMatchMeta, side: string): void => {
+    const { units } = this.session.getSession();
+    this.sendLobby(
+      this.lobbyNow(meta),
+      sideAssignmentsOfSeats((meta.seats ?? []).filter(isPlayingSeat), units)
+        .filter((each) => each.side === side)
+        .map(({ playerId }) => playerId),
+    );
+  };
 
   /**
    * Broadcast one live game event. Recipient selection resolves each

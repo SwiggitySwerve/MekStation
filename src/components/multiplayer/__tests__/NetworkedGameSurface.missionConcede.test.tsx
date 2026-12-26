@@ -82,6 +82,7 @@ function show(
   side: GameSide | undefined,
   owners = OWNERS,
   status: 'ready' | 'error' = 'ready',
+  noticeSide?: GameSide,
 ) {
   const session = missionBattle();
   const send = jest.fn(() => true);
@@ -95,7 +96,11 @@ function show(
       status={status}
       pausedInfo={null}
       closedInfo={null}
-      intentError={null}
+      intentError={
+        noticeSide
+          ? { side: noticeSide, code: 'MATCH_PAUSED', order: 'Concede' }
+          : null
+      }
       onClearIntentError={jest.fn()}
       onSendGameIntent={send}
       verifiedLocalSide={side}
@@ -149,3 +154,16 @@ describe('conceding a co-op mission', () => {
     expect(screen.queryByTestId('concede-button')).toBeNull();
   });
 });
+
+it.each([
+  ['pid_host', GameSide.Player, GameSide.Player, true],
+  ['pid_host', undefined, GameSide.Player, true],
+  ['pid_host', undefined, GameSide.Opponent, false],
+  ['pid_guest', GameSide.Player, GameSide.Player, false],
+] as const)(
+  'limits the mission refusal to the verified host (%s, %s, %s)',
+  (who, side, noticeSide, visible) => {
+    show(who, side, OWNERS, 'ready', noticeSide);
+    expect(!!screen.queryByTestId('intent-error-toast')).toBe(visible);
+  },
+);

@@ -3,9 +3,15 @@ import React from 'react';
 import { GameSide } from '@/types/gameplay';
 
 import { freeForAllName, isExtraSide } from '../sideLook';
-import { LABEL_TARGET_MARKER, type ILabelPlateMetrics } from './labelLayout';
+import {
+  LABEL_TARGET_MARKER,
+  type ILabelPlateMetrics,
+  type ILabelPlacement,
+  type ILabelPoint,
+} from './labelLayout';
 import { tabletopSideColor } from './TabletopLabels.headingTag';
 
+export const PLATE_FILL = 'rgba(7, 12, 16, 0.9)';
 export const TARGET_FILL = '#ffd23f';
 const TARGET_INK = '#05090c';
 /** Marker geometry has one owner: the layout reserves the same footprint. */
@@ -14,6 +20,53 @@ const TARGET_ARM = LABEL_TARGET_MARKER.arm;
 const TARGET_CAPTION_PX = LABEL_TARGET_MARKER.captionPx;
 const TARGET_CAPTION_HEIGHT = LABEL_TARGET_MARKER.captionHeight;
 const TARGET_CAPTION_WIDTH = LABEL_TARGET_MARKER.captionWidth;
+
+export function LabelLeader({
+  leader: { from, bends, to },
+  anchor,
+  side,
+}: {
+  readonly leader: NonNullable<ILabelPlacement['leader']>;
+  readonly anchor: ILabelPoint;
+  readonly side: GameSide;
+}): React.ReactElement {
+  if (!bends) {
+    return (
+      <line
+        data-testid="tabletop-label-leader"
+        x1={from.x - anchor.x}
+        y1={from.y - anchor.y}
+        x2={to.x - anchor.x}
+        y2={to.y - anchor.y}
+        stroke={PLATE_FILL}
+        strokeWidth={1.7}
+        strokeLinecap="round"
+      />
+    );
+  }
+  const points = [from, ...bends, to]
+    .map((point) => `${point.x - anchor.x},${point.y - anchor.y}`)
+    .join(' ');
+  return (
+    <>
+      <polyline
+        points={points}
+        fill="none"
+        stroke={PLATE_FILL}
+        strokeWidth={3.5}
+        strokeLinejoin="round"
+      />
+      <polyline
+        data-testid="tabletop-label-leader"
+        points={points}
+        fill="none"
+        stroke={tabletopSideColor(side)}
+        strokeWidth={1.5}
+        strokeLinejoin="round"
+      />
+    </>
+  );
+}
 
 export function SideGlyph({
   side,

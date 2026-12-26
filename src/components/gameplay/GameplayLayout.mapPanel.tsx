@@ -443,7 +443,7 @@ export function GameplayMapPanel({
         }
         svgOverlayChildren={
           <>
-            <MovementBands cells={bands} />
+            <MovementBands cells={bands} traces={traces} />
             <BattleAimLine />
             <MovementTraces traces={traces} />
             <RunwayObstacleMark session={session} unit={selectedUnit} />

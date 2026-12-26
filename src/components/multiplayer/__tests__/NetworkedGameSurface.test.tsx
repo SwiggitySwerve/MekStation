@@ -363,6 +363,49 @@ describe('NetworkedGameSurface — command authority projection', () => {
 // =============================================================================
 
 describe('NetworkedGameSurface — rejected intent', () => {
+  it.each([
+    [
+      IntentNoticeKind.LastOrderAccepted,
+      'Earlier order accepted. Move (1 of 2)',
+    ],
+    [
+      IntentNoticeKind.LastOrderUndone,
+      'Your order no longer counts: Move (1 of 2). The battle went back to an earlier point.',
+    ],
+  ] as const)(
+    'keeps the recovered %s receipt distinct from the match result',
+    (kind, message) => {
+      const game = buildServerPhaseSession(true);
+      const events = [
+        ...game.events,
+        createGameEndedEvent(
+          game.id,
+          game.events.at(-1)!.sequence + 1,
+          5,
+          GamePhase.Movement,
+          'draw',
+          'turn_limit',
+        ),
+      ];
+      const { onClearIntentError } = renderSurface({
+        fitViewport: true,
+        session: buildMirrorSession(events),
+        events,
+        intentError: { kind, order: 'Move (1 of 2)' },
+      });
+      expect(screen.getByTestId('match-result')).toHaveTextContent(
+        'Turn limit reached',
+      );
+      const notice = screen.getByTestId('intent-notice-toast');
+      expect(notice.textContent).toBe(message);
+      expect(onClearIntentError).not.toHaveBeenCalled();
+      fireEvent.click(
+        within(notice).getByRole('button', { name: 'Dismiss notice' }),
+      );
+      expect(onClearIntentError).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it('announces orders cleared by a rewind as a notice on the board', () => {
     renderSurface({
       intentError: {
@@ -533,9 +576,10 @@ describe('NetworkedGameSurface — lifecycle', () => {
         const banner = screen.getByTestId('compact-status');
         expect(banner).toHaveAccessibleDescription('Battle complete.');
         expect(banner).toHaveTextContent(/Round 1/);
-        // The board stays, and says beside it who won and why.
+        // The phase names the winner. The card gives this seat's outcome and why.
         const result = screen.getByTestId('match-result');
-        expect(result).toHaveTextContent(/VICTORY.*Alpha Wins/);
+        expect(result).toHaveTextContent(/VICTORY.*Last side standing/);
+        expect(result).not.toHaveTextContent(/Alpha wins/i);
         expect(
           within(result).getByRole('link', { name: 'Watch Replay' }),
         ).toBeVisible();
@@ -600,6 +644,7 @@ describe('NetworkedGameSurface — lifecycle', () => {
       const panel = screen.getByTestId('match-closed-panel');
       expect(within(panel).getByRole('heading')).toHaveTextContent(result);
       expect(panel).toHaveTextContent('Bravo Wins');
+      expect(within(panel).getByText(/Turn \d+/)).toBeVisible();
       expect(panel).toHaveTextContent(reason);
       expect(panel).not.toHaveTextContent('Match closed');
       expect(

@@ -130,14 +130,18 @@ export function SpectatorIndicator({
     ? 'Spectating'
     : 'Spectating — you are watching this match';
   return (
-    <div
+    <span
       data-testid="spectator-indicator"
       role="status"
-      className="flex items-center gap-2 rounded border border-sky-700/60 bg-sky-900/20 px-3 py-2 text-sm text-sky-200"
+      className={
+        compact
+          ? 'flex items-center gap-2 text-sm text-sky-200'
+          : 'flex items-center gap-2 rounded border border-sky-700/60 bg-sky-900/20 px-3 py-2 text-sm text-sky-200'
+      }
     >
       <span className="h-2 w-2 rounded-full bg-sky-400" aria-hidden="true" />
       {gameMaster ? 'Game Master' : watching}
-    </div>
+    </span>
   );
 }
 
@@ -195,7 +199,9 @@ export interface IMatchPauseOverlayProps {
   readonly seats?: readonly IMatchSeat[];
   /** The reader, when they are marked as away themselves. */
   readonly markedPlayerId?: string | undefined;
+  readonly matchOptions?: React.ReactNode;
   readonly rejoin?: React.ReactNode;
+  readonly footer?: React.ReactNode;
   readonly children?: React.ReactNode;
 }
 
@@ -209,7 +215,9 @@ export function MatchPauseOverlay({
   info,
   seats = [],
   markedPlayerId,
+  matchOptions,
   rejoin,
+  footer,
   children,
 }: IMatchPauseOverlayProps): React.ReactElement {
   const seconds = useGraceCountdown(info);
@@ -248,7 +256,7 @@ export function MatchPauseOverlay({
       role="alertdialog"
       aria-modal="true"
       aria-label="Match Paused"
-      className="bg-surface-deep/80 absolute inset-0 z-20 flex flex-col items-center justify-center-safe overflow-y-auto p-3 text-center backdrop-blur-sm"
+      className="bg-surface-deep/80 absolute inset-0 z-20 flex flex-col items-center justify-center-safe overflow-y-auto p-3 text-center [overflow-wrap:anywhere] backdrop-blur-sm focus-visible:outline-none [&:focus-visible>h2]:underline [&:focus-visible>h2]:underline-offset-4 [&>*]:shrink-0"
     >
       <h2 className="text-xl font-semibold text-amber-200">Match Paused</h2>
       {info.reason !== 'peer-pending' && (
@@ -266,15 +274,10 @@ export function MatchPauseOverlay({
       )}
       {(others.length > 0 ||
         (!seatsPending && info.reason === 'peer-pending')) && (
-        <p className="text-text-theme-primary mt-2 max-w-sm text-base [overflow-wrap:anywhere]">
+        <p className="text-text-theme-primary mt-2 max-w-sm text-sm font-medium [overflow-wrap:anywhere]">
           Waiting for{' '}
           <span className="font-semibold text-amber-300">{slotLabel}</span> to
           {hosted ? ' come back' : ' reconnect'}.
-        </p>
-      )}
-      {hosted && (
-        <p className="text-text-theme-secondary mt-2 max-w-sm text-sm">
-          There is no time limit, and nobody loses for being away.
         </p>
       )}
       {counting && (
@@ -291,11 +294,15 @@ export function MatchPauseOverlay({
           units until they return.
         </p>
       )}
-      <p className="text-text-theme-secondary mt-1 text-sm">
-        Battle controls are paused.
-      </p>
-      {rejoin}
       {children}
+      {hosted && (
+        <p className="text-text-theme-secondary my-2 max-w-sm text-sm text-balance">
+          There is no time limit, and nobody loses for being away.
+        </p>
+      )}
+      {matchOptions}
+      {rejoin}
+      {footer}
     </div>
   );
 }
@@ -447,6 +454,8 @@ export interface IIntentErrorToastProps {
   readonly reason?: string;
   /** The last order in words, when the notice says what became of it. */
   readonly order?: string;
+  /** Recovered receipts stay in the queue alongside the final result. */
+  readonly completed?: boolean;
   /** The game master can open the tools on this board. */
   readonly gmTools?: boolean;
   readonly onDismiss: () => void;
@@ -487,14 +496,20 @@ function lastOrderSentence(
   kind: IntentNoticeKind | undefined,
   order: string,
   gmTools: boolean,
+  completed: boolean,
 ): React.ReactNode {
   switch (kind) {
     case IntentNoticeKind.LastOrderUnconfirmed:
       return `Could not verify your order: ${order}. Check the battle before trying again.`;
     case IntentNoticeKind.LastOrderAccepted:
+      if (!completed && order === 'Pass')
+        return <strong>Pass accepted.</strong>;
       return (
         <>
-          <strong className="block sm:inline">Order accepted.</strong> {order}
+          <strong className="block sm:inline">
+            {completed ? 'Earlier order accepted.' : 'Order accepted.'}
+          </strong>{' '}
+          {order}
         </>
       );
     case IntentNoticeKind.LastOrderMissed:
@@ -523,6 +538,7 @@ export function IntentErrorToast({
   code,
   reason,
   order,
+  completed = false,
   gmTools = false,
   onDismiss,
 }: IIntentErrorToastProps): React.ReactElement {
@@ -549,7 +565,7 @@ export function IntentErrorToast({
         }
       >
         <span data-code={code}>
-          {order && lastOrderSentence(kind, order, gmTools)}
+          {order && lastOrderSentence(kind, order, gmTools, completed)}
           {informational ? (
             reason
           ) : (

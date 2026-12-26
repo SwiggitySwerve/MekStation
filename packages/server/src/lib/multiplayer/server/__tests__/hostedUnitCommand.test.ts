@@ -270,10 +270,10 @@ const ALLY_TO_HOST = change('unit-ally', 'ally', 'host', 'owner-disconnected');
 const ALLY_BACK = change('unit-ally', 'ally', 'ally', 'owner-returned');
 
 describe.each([true, false])('taking over, journal=%s', (authority) => {
-  it('the host takes over a dropped teammate at once and hands back later', async () => {
+  it('the host takes over an absent teammate and hands back later', async () => {
     await open({ authority });
     await battle.untilActive('unit-ally');
-    await battle.drop('ally');
+    await battle.away('ally');
     expect(battle.host.isPausedForReconnect()).toBe(true);
     const watcher = battle.sockets.get('guest')!;
     const from = watcher.frames.length;
@@ -338,7 +338,7 @@ describe.each([true, false])('taking over, journal=%s', (authority) => {
   it('a restart keeps the take-over, and the replay rebuilds it', async () => {
     await open({ authority });
     await battle.untilActive('unit-ally');
-    await battle.drop('ally');
+    await battle.away('ally');
     await takeOver('host', 'alpha-2');
     const before = await log();
     await battle.restart();
@@ -414,9 +414,9 @@ describe('when nobody may take over', () => {
   it('the computer replaces a stand-in, and the unit they held is not stuck', async () => {
     await open();
     await battle.untilActive('unit-host');
-    await battle.drop('ally');
+    await battle.away('ally');
     await takeOver('host', 'alpha-2');
-    await battle.drop('host');
+    await battle.away('host');
     const { hostPlayerId } = await battle.store.getMatchMeta(CREW_MATCH);
     expect(hostPlayerId).toBe('guest');
 
@@ -460,15 +460,16 @@ describe('steps of a whole side', () => {
     expect(await log()).toEqual(before);
   });
 
-  it('nobody concedes while a teammate still fights', async () => {
+  it('nobody concedes alone while a teammate still fights', async () => {
     await open();
     const concede = (by: string) =>
       battle.order(by, { kind: 'Concede', side: 'player' });
     await battle.untilActive('unit-host');
-    expect(accepted(await concede('host'))).toBe(false);
+    expect(accepted(await concede('host'))).toBe(true);
     expect(await battle.ended()).toBe(false);
     await battle.order('host', { kind: 'Eject', unitId: 'unit-host' });
-    expect(accepted(await concede('host'))).toBe(false);
+    expect(accepted(await concede('host'))).toBe(true);
+    expect(await battle.ended()).toBe(false);
     expect(accepted(await concede('ally'))).toBe(true);
     expect(battle.state.result).toMatchObject({ winner: 'opponent' });
   });
@@ -507,6 +508,7 @@ describe('matches stored before the rule', () => {
     for (const playerId of ['host', 'guest', 'rival'])
       await battle.join(playerId);
     expect(battle.host.isPausedForReconnect()).toBe(true);
+    await battle.awayTimeCounts();
     await takeOver('host', 'alpha-2');
     expect(await changes()).toEqual([ALLY_TO_HOST]);
   });

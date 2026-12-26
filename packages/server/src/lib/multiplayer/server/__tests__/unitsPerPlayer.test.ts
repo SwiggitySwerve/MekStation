@@ -114,6 +114,9 @@ it('counts a player with two seats once when somebody is away', async () => {
   const order = async (by: string, intent: IIntent['intent']) =>
     refusals(await battle.order(by, intent));
 
+  await toMovement('guest');
+  while (!['unit-3', 'unit-4'].includes(battle.activeUnitId!))
+    await battle.pass('host', battle.activeUnitId!);
   // Asked about either seat, one player is asked, and marked once.
   const [, , first, second] = (await battle.store.getMatchMeta(CREW_MATCH))
     .seats!;
@@ -144,6 +147,7 @@ it('counts a player with two seats once when somebody is away', async () => {
 
   // Back again, both units return together, with one notice again.
   expect(await order('guest', { kind: 'EndAway' })).toEqual([]);
+  while (battle.activeUnitId) await battle.pass('host', battle.activeUnitId);
   await battle.nextPhase('host');
   expect((await changes()).slice(2)).toEqual([
     ['unit-3', 'guest'],
@@ -158,7 +162,7 @@ it('takes the one vote of a player with two seats for both', async () => {
   });
   const { seats } = await battle.store.getMatchMeta(CREW_MATCH);
   const slotId = seats![3].slotId;
-  await battle.drop('guest');
+  await battle.away('guest');
   const answer = (by: string) =>
     battle.order(by, { kind: 'MarkSeatAi', slotId });
   await answer('host');

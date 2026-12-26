@@ -137,20 +137,78 @@ export function leaderFor(
   return { from: { x: cx, y: cy }, to: head };
 }
 
-/**
- * True when the leader's span meets any rect. Leaders run level or plumb, so
- * the span is the segment; a slanted one is judged by its bounding box,
- * which only errs towards dropping it.
- */
+/** Run the connector between columns of movement prices. For distant
+ * labels start at the heading well, then try both sides of it. Search in
+ * plate coordinates so fractional screen positions never skip a corner.
+ * `mayReach` only skips lanes that some obstacle is known to close. */
+export function verticalLeader(
+  rect: ILabelRect,
+  anchor: ILabelPoint,
+  model: IModelBox,
+  obstacles: readonly ILabelRect[],
+  refine = false,
+  mayReach: (x: number, edge: number, below: boolean) => boolean = () => true,
+): ILabelPlacement['leader'] {
+  const below = rect.y > anchor.y;
+  const edge = below ? rect.y : rect.y + rect.height;
+  const right = rect.width - SIDE_GAP;
+  const side = rect.x + rect.width / 2 >= anchor.x ? 1 : -1;
+  const start =
+    Math.abs(edge - anchor.y) > rect.height * 2
+      ? rect.height / 2
+      : Math.max(SIDE_GAP, Math.min(right, anchor.x - rect.x));
+  for (let step = 0; step < rect.width; step += refine ? 1 : 2) {
+    for (const offset of [start + side * step, start - side * step]) {
+      if (offset < SIDE_GAP || offset > right) continue;
+      const x = rect.x + offset;
+      if (!mayReach(x, edge, below)) continue;
+      const from = { x, y: edge };
+      const dx = x - anchor.x;
+      const to =
+        Math.abs(dx) < 1
+          ? { x, y: anchor.y + (below ? model.bottom : model.top) * 0.7 }
+          : {
+              x:
+                anchor.x +
+                Math.sign(dx) * Math.min(Math.abs(dx), model.halfWidth * 0.8),
+              y: anchor.y,
+            };
+      const leader = { from, bends: [{ x, y: to.y }], to };
+      if (!leaderMeets(leader, obstacles)) return leader;
+      if (!refine) continue;
+      // When a control covers the centre, connect at the visible rim.
+      const y = anchor.y + (below ? model.bottom - 1 : model.top + 1);
+      const rim = { from, bends: [{ x, y }], to: { x: to.x, y } };
+      if (!leaderMeets(rim, obstacles)) return rim;
+    }
+  }
+  return null;
+}
+
+/** Reserve each leg separately so the empty inside of a bend stays free. */
+export function leaderSpans({
+  from,
+  bends,
+  to,
+}: NonNullable<ILabelPlacement['leader']>): ILabelRect[] {
+  // The outlined live connector is 3.5px wide. Plain lines keep their
+  // original centre-line collision test.
+  const pad = bends ? 2 : 0;
+  const span = (a: ILabelPoint, b: ILabelPoint) => ({
+    x: Math.min(a.x, b.x) - pad,
+    y: Math.min(a.y, b.y) - pad,
+    width: Math.abs(a.x - b.x) + pad * 2,
+    height: Math.abs(a.y - b.y) + pad * 2,
+  });
+  const points = [from, ...(bends ?? []), to];
+  return points.slice(1).map((point, i) => span(points[i], point));
+}
+
 export function leaderMeets(
   leader: NonNullable<ILabelPlacement['leader']>,
   rects: readonly ILabelRect[],
 ): boolean {
-  const span = {
-    x: Math.min(leader.from.x, leader.to.x),
-    y: Math.min(leader.from.y, leader.to.y),
-    width: Math.abs(leader.to.x - leader.from.x),
-    height: Math.abs(leader.to.y - leader.from.y),
-  };
-  return rects.some((r) => rectsIntersect(span, r));
+  return leaderSpans(leader).some((span) =>
+    rects.some((r) => rectsIntersect(span, r)),
+  );
 }

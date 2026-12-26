@@ -101,7 +101,7 @@ describe('while the player of two sides is missing', () => {
   it('gives both seats to the computer, which plays on', async () => {
     await open('ffa-3', ['host', 'guest', 'host']);
     await battle.untilPhase(GamePhase.Movement);
-    await battle.drop('host');
+    await battle.away('host');
     expect(refusals(await letComputerPlay('alpha-1'))).toEqual([]);
     expect(awaited()).toEqual(['charlie-1']);
     expect(refusals(await letComputerPlay('charlie-1'))).toEqual([]);
@@ -116,8 +116,8 @@ describe('while the player of two sides is missing', () => {
   /** On one side a teammate stands in; on the other nobody is there. */
   async function oneSideCovered() {
     await open('2v2', ['host', 'guest', 'host', 'ally']);
-    await battle.drop('ally');
-    await battle.drop('host');
+    await battle.away('ally');
+    await battle.away('host');
     expect(
       refusals(
         await battle.order('guest', { kind: 'TakeOver', slotId: 'alpha-1' }),
@@ -137,7 +137,7 @@ describe('while the player of two sides is missing', () => {
 
 it('lets the host take over on either of their sides', async () => {
   await open('2v2', ['host', 'guest', 'host', 'ally']);
-  await battle.drop('ally');
+  await battle.away('ally');
   const answer = await battle.order('host', {
     kind: 'TakeOver',
     slotId: 'bravo-2',
@@ -211,6 +211,7 @@ describe('after a restart, until the host opens the home door again', () => {
 
   it('lets the host give the seat to the computer instead', async () => {
     await restartWithGuest('1v1', ['host', 'guest']);
+    await battle.awayTimeCounts();
     const answer = await battle.order('host', {
       kind: 'MarkSeatAi',
       slotId: 'bravo-1',
@@ -224,6 +225,7 @@ describe('after a restart, until the host opens the home door again', () => {
     await restartWithGuest('2v2', ['host', 'guest', 'ally', 'rival']);
     await battle.join('ally');
     await battle.join('rival');
+    await battle.awayTimeCounts();
     const takeOver = { kind: 'TakeOver', slotId: 'alpha-2' } as const;
     expect(refusals(await battle.order('host', takeOver))).toEqual([]);
     expect(battle.commander('unit-2')).toBe('host');

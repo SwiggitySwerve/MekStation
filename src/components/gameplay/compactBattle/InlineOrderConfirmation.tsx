@@ -4,6 +4,8 @@
  */
 import React, { useEffect, useId, useRef } from 'react';
 
+import { Button } from '@/components/ui/Button';
+
 interface IInlineOrderConfirmationProps {
   readonly id?: string;
   readonly title: string;
@@ -68,25 +70,27 @@ export function InlineOrderConfirmation({
           </div>
         )}
       </div>
-      <div className="flex flex-wrap gap-2">
-        <button
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button
+          data-match-action
           type="button"
           ref={cancel}
           data-testid={testId && testId + '-cancel'}
-          className="border-tactical-border bg-tactical-surface-raised focus-visible:outline-tactical-primary min-h-11 flex-auto rounded-md border px-2 py-1 font-medium focus-visible:outline-2"
+          variant="ghost"
           onClick={onCancel}
         >
           Cancel
-        </button>
-        <button
+        </Button>
+        <Button
+          data-match-action
           type="button"
           disabled={disabled}
           data-testid={testId && testId + '-confirm'}
-          className={`${harmless ? 'border-tactical-primary bg-tactical-primary/15 text-tactical-primary' : 'border-tactical-danger bg-tactical-danger/15 text-tactical-danger'} focus-visible:outline-tactical-primary min-h-11 flex-auto rounded-md border px-2 py-1 font-semibold focus-visible:outline-2 disabled:opacity-50`}
+          variant={harmless ? 'primary' : 'danger'}
           onClick={onConfirm}
         >
           {confirmLabel}
-        </button>
+        </Button>
       </div>
     </section>
   );
