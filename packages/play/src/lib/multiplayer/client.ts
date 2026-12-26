@@ -59,6 +59,7 @@ import {
   type OrderAnswer,
   type ILastOrder,
 } from './lastOrder';
+import { isPrivateVote } from './privateVote';
 import { createReconnector, type IReconnector } from './reconnector';
 import { isLobbySetup } from './server/matchIntentKinds';
 import { startOpenDeadline, startSilenceDeadline } from './silenceDeadline';
@@ -504,7 +505,7 @@ const SERVER_MESSAGE_HANDLERS: Record<
       if (
         type === GameEventType.AttackInvalid &&
         typeof id === 'string' &&
-        state.orders.isAttack(id) &&
+        state.orders.orderFor(id)?.intent.kind === 'Attack' &&
         payload
       ) {
         state.orders.answer(
@@ -595,8 +596,14 @@ const SERVER_MESSAGE_HANDLERS: Record<
     )
       return;
     // Other refusals are final, including a failure before commit.
+    const original = error.intentId
+      ? state.orders.orderFor(error.intentId)
+      : undefined;
     settlePendingIntent(state, error.intentId);
     emit('error', {
+      // Trust the order sent from this tab, even if the board has changed hands.
+      ...(original &&
+        isPrivateVote(original.intent) && { privateVote: original }),
       code: error.code,
       reason: error.reason,
       conflictHead: error.conflictHead,

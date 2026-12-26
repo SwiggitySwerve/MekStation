@@ -63,7 +63,8 @@ import { REPLAY_FIDELITY_RELOAD_REASON } from '@/types/gameplay/ReplayFidelityVe
 
 import type { IntentNoticeKind } from './multiplayerNotices';
 
-import { lastOrderNotice } from './multiplayerNotices';
+import { lastOrderNotice, ordersForSide } from './multiplayerNotices';
+import { useBoardSide } from './useBoardSide';
 import {
   connectMultiplayerSession,
   resetMultiplayerConnectionState,
@@ -99,6 +100,8 @@ export interface IMultiplayerError {
   readonly reason?: string;
   /** The last order in words, when this says what became of it. */
   readonly order?: string;
+  /** A private vote belongs only to the board that sent it. */
+  readonly side?: string;
 }
 
 /**
@@ -367,7 +370,16 @@ export function useMultiplayerSession(
     clientRef.current?.reconnectNow();
   }, []);
 
-  const firstOrder = orders[0];
+  const { heldSides, side } = useBoardSide(
+    mirrorSession,
+    lobbyState?.seats ?? [],
+    auth?.playerId,
+  );
+  const visibleOrders = ordersForSide(
+    orders,
+    heldSides.includes(side) ? side : null,
+  );
+  const firstOrder = visibleOrders[0];
   const clearIntentError = useCallback(() => {
     if (intentError || !firstOrder) {
       setIntentError(null);
@@ -404,7 +416,7 @@ export function useMultiplayerSession(
     sendGameIntent,
     intentError:
       intentError ??
-      (firstOrder ? lastOrderNotice(firstOrder, orders.length) : null),
+      (firstOrder ? lastOrderNotice(firstOrder, visibleOrders.length) : null),
     reconnectNow: offersReconnect ? reconnectNow : null,
     clearIntentError,
     pausedInfo,

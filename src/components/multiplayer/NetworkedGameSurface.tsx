@@ -337,7 +337,7 @@ function NetworkedBattle({
   pausedInfo,
   closedInfo,
   onReconnect,
-  intentError,
+  intentError: notice,
   wentBackTo,
   onClearIntentError,
   onSendGameIntent,
@@ -402,6 +402,11 @@ function NetworkedBattle({
           localSideFromSeats(seats, playerId)),
     [spectator, shared?.side, verifiedLocalSide, seats, playerId],
   );
+  const intentError =
+    notice?.side === undefined ||
+    (notice.side === localSide && !shared?.onTakeOver)
+      ? notice
+      : null;
   const ownership = useMemo(
     () => deriveTurnOwnership(mirrorSession, localSide),
     [mirrorSession, localSide],

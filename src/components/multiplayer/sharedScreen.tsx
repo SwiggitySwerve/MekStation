@@ -11,15 +11,12 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { freeForAllName } from '@/components/gameplay/sideLook';
 import { Button } from '@/components/ui';
+import { useBoardSide } from '@/hooks/useBoardSide';
 import { minefieldEventFor } from '@/lib/battle-session/hiddenMinefields';
 import { filterSealedChoices } from '@/lib/battle-session/sealedChoices';
 import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
-import {
-  activeSideFromSession,
-  localSidesFromSeats,
-} from '@/lib/multiplayer/turnOwnership';
 import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
-import { battleSides, sidesStanding } from '@/utils/gameplay/battleSides';
+import { battleSides } from '@/utils/gameplay/battleSides';
 
 import { sideInk, SideMark } from './SidePanel';
 
@@ -82,28 +79,13 @@ export function useSharedScreen({
   readonly playerId: string;
   readonly spectator: boolean;
 }): ISharedScreen | null {
-  const heldSides = useMemo(
-    () => (spectator ? [] : localSidesFromSeats(seats, playerId)),
-    [spectator, seats, playerId],
+  const { heldSides, turnOf, side } = useBoardSide(
+    session,
+    seats,
+    spectator ? null : playerId,
   );
-  const [first] = heldSides;
   const several = heldSides.length > 1;
-  const turnOf = several ? activeSideFromSession(session) : null;
-  const [lastSide, setLastSide] = useState<GameSide | null>(null);
   const [atScreen, setAtScreen] = useState<GameSide | null>(null);
-  // Between turns the board stays where it was, unless that side is out.
-  const side = useMemo(() => {
-    const standing = session ? sidesStanding(session.currentState) : [];
-    const fighting = heldSides.filter((held) => standing.includes(held));
-    return (
-      [turnOf, lastSide].find((s) => s !== null && fighting.includes(s)) ??
-      fighting[0] ??
-      lastSide ??
-      first ??
-      GameSide.Player
-    );
-  }, [session, heldSides, turnOf, lastSide, first]);
-  if (several && lastSide !== side) setLastSide(side);
 
   const view = useMemo(
     () =>

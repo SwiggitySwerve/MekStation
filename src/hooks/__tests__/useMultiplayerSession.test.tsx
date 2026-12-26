@@ -12,15 +12,17 @@ import { useP2PCommandGate } from '@/hooks/useP2PCommandGate';
 import { passActivationIntent } from '@/lib/multiplayer/gameIntentMap';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import { useGameplayStore } from '@/stores/useGameplayStore';
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import { GamePhase, GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import {
   RECORDED_BATTLE_RELEASE,
   REPLAY_FIDELITY_READER_MAX_VERSION,
 } from '@/types/gameplay/ReplayFidelityVersion';
+import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { RECONNECT_MAX_MS } from '@/types/multiplayer/Protocol';
 import {
   advancePhase,
   createGameSession,
+  passPhaseActivation,
   rollInitiative,
   startGame,
 } from '@/utils/gameplay/gameSessionCore';
@@ -29,6 +31,7 @@ import {
   GameEventIdCollisionError,
   GameEventSequenceError,
 } from '@/utils/gameplay/gameSessionEvents';
+import { chooseFirstMover } from '@/utils/gameplay/turnSequence';
 
 jest.mock('@/utils/gameplay/gameSessionEvents', () => {
   const actual = jest.requireActual<
@@ -403,7 +406,7 @@ describe('useMultiplayerSession reconnect lifecycle', () => {
  * Build a small authoritative event log through the engine reducer so
  * the hook test feeds the mirror builder a representative stream.
  */
-function buildEventLog(): IGameSession {
+function buildEventLog(shared = false): IGameSession {
   let session = createGameSession(
     {
       mapRadius: 6,
@@ -431,9 +434,25 @@ function buildEventLog(): IGameSession {
         piloting: 5,
       },
     ],
-    { id: 'match-1', createdAt: '2026-05-19T00:00:00.000Z' },
+    {
+      ...(shared && { sequencedTurns: true }),
+      id: 'match-1',
+      createdAt: '2026-05-19T00:00:00.000Z',
+    },
   );
   session = startGame(session, GameSide.Player);
+  if (shared) {
+    const dice = [6, 6, 1, 1];
+    session = chooseFirstMover(
+      rollInitiative(session, undefined, () => dice.shift()!),
+      GameSide.Player,
+      GameSide.Player,
+    );
+    if (session.currentState.phase !== GamePhase.Movement)
+      session = advancePhase(session);
+    expect(session.currentState.phase).toBe(GamePhase.Movement);
+    return session;
+  }
   session = rollInitiative(session, GameSide.Player);
   session = advancePhase(session);
   return session;
@@ -492,15 +511,143 @@ describe('useMultiplayerSession last order', () => {
   });
 
   /** A page that has the battle on its screen. */
-  function openPage() {
+  function openPage(events: readonly unknown[] = []) {
     const page = mountLifecycleSession();
-    act(() => emitReplay(page.sockets[0], []));
+    act(() => emitReplay(page.sockets[0], events));
     const orders = () =>
       page.sockets[0].sent
         .map((text) => JSON.parse(text) as { kind: string; intentId?: string })
         .filter(({ kind }) => kind === 'Intent');
     return { ...page, orders };
   }
+
+  function shareBoard(socket: MockSocket) {
+    act(() =>
+      socket.emit({
+        kind: 'LobbyUpdated',
+        matchId: 'match-1',
+        hostPlayerId: auth.playerId,
+        ts,
+        status: 'active',
+        seats: defaultSeats('1v1').map((seat) => ({
+          ...seat,
+          ready: true,
+          occupant: {
+            playerId: auth.playerId,
+            displayName: 'Hana',
+          },
+        })),
+      }),
+    );
+  }
+
+  function passToBravo(socket: MockSocket, alpha: IGameSession) {
+    const bravo = passPhaseActivation(alpha, 'player-1');
+    act(() => {
+      for (const [deliverySequence, event] of bravo.events.entries()) {
+        if (deliverySequence >= alpha.events.length)
+          socket.emit({
+            kind: 'Event',
+            matchId: 'match-1',
+            ts,
+            deliverySequence,
+            event,
+          });
+      }
+    });
+  }
+
+  it.each([
+    { kind: 'Concede', side: 'opponent', proposalOnly: true },
+    { kind: 'DeclineConcede', side: 'opponent' },
+  ] as const)(
+    'keeps a recovered $kind out of the other side’s queue and count',
+    (vote) => {
+      const page = openPage();
+      act(() => {
+        page.result.current.sendIntent(vote);
+        page.result.current.sendIntent({ kind: 'AdvancePhase' });
+      });
+      const [privateOrder, publicOrder] = page.orders();
+      page.unmount();
+
+      const alpha = buildEventLog(true);
+      const back = openPage(alpha.events);
+      const socket = back.sockets[0];
+      shareBoard(socket);
+      act(() => {
+        socket.emit({
+          kind: 'OrderStatus',
+          matchId: 'match-1',
+          ts,
+          intentId: privateOrder.intentId!,
+          result: 'missed',
+        });
+        socket.emit({
+          kind: 'OrderStatus',
+          matchId: 'match-1',
+          ts,
+          intentId: publicOrder.intentId!,
+          result: 'accepted',
+        });
+      });
+      expect(back.result.current.intentError).toEqual({
+        kind: IntentNoticeKind.LastOrderAccepted,
+        order: 'End Phase',
+      });
+      act(() => back.result.current.clearIntentError());
+      expect(back.result.current.intentError).toBeNull();
+      passToBravo(socket, alpha);
+      expect(back.result.current.intentError).toMatchObject({
+        kind: IntentNoticeKind.LastOrderUnconfirmed,
+        side: 'opponent',
+      });
+      act(() => back.result.current.clearIntentError());
+      expect(back.result.current.intentError).toBeNull();
+      back.unmount();
+    },
+  );
+
+  it('keeps a late live refusal with its original side and leaves public refusals visible', () => {
+    const alpha = buildEventLog(true);
+    const page = openPage(alpha.events);
+    const socket = page.sockets[0];
+    shareBoard(socket);
+    act(() =>
+      page.result.current.sendIntent({
+        kind: 'DeclineConcede',
+        side: 'player',
+      }),
+    );
+    const [vote] = page.orders();
+
+    const refuse = (reason: string, intentId?: string) =>
+      act(() =>
+        socket.emit({
+          kind: 'Error',
+          code: 'INVALID_INTENT',
+          matchId: 'match-1',
+          ts,
+          intentId,
+          reason,
+        }),
+      );
+    passToBravo(socket, alpha);
+    refuse('The vote changed.', vote.intentId);
+    expect(page.result.current.intentError).toBeNull();
+    refuse('Public refusal');
+    expect(page.result.current.intentError?.reason).toBe('Public refusal');
+    act(() => page.result.current.clearIntentError());
+    expect(page.result.current.intentError).toBeNull();
+    page.unmount();
+    const original = openPage(alpha.events);
+    shareBoard(original.sockets[0]);
+    expect(original.result.current.intentError).toMatchObject({
+      side: 'player',
+      reason: 'The vote changed.',
+    });
+    original.unmount();
+  });
 
   it('tells after a reload what became of the order nobody had answered', () => {
     const page = openPage();
