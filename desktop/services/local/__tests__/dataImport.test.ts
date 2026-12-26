@@ -273,7 +273,7 @@ describe('data import', () => {
     expect(devices(mine)).toEqual([{ proof: 'proof of mine' }]);
   });
 
-  it('refuses a database with a device grant before installing it', async () => {
+  it('leaves out the devices that an older app kept in its export', async () => {
     const from = await profile('from', 'atlas', 'secret');
     const sources = await sourcesOf(from);
     await writeZip(zip, {
@@ -282,11 +282,26 @@ describe('data import', () => {
         sources.databases.matches,
       ),
     });
+    const exported = await fs.readFile(zip);
+    const empty = path.join(root, 'empty');
+    await fs.mkdir(empty);
     const mine = await profile('mine', 'locust', 'secret');
-    await expect(
-      stageImport(zip, stagingOf(mine), { versionRefusal: anyVersion }),
-    ).rejects.toThrow(/device/i);
+    for (const userData of [empty, mine]) {
+      await stageImport(zip, stagingOf(userData), {
+        versionRefusal: anyVersion,
+      });
+      const staged = await fs.readdir(stagingOf(userData), { recursive: true });
+      for (const name of staged.filter((file) => file.endsWith('.db')))
+        expect(
+          (await fs.readFile(path.join(stagingOf(userData), name))).includes(
+            'proof of from',
+          ),
+        ).toBe(false);
+      await swapIn(userData, await journalFor(userData));
+    }
+    expect(devices(empty)).toEqual([]);
     expect(devices(mine)).toEqual([{ proof: 'proof of mine' }]);
+    expect(await fs.readFile(zip)).toEqual(exported);
   });
 
   /** A replay library holding these files, each with its owner's name. */
