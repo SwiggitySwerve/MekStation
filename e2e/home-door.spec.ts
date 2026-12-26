@@ -91,7 +91,24 @@ test('a friend joins the battle over the home network with the code', async ({
     // A phone's keyboard may write the code small.
     await friend.getByLabel('Code').fill(code.toLowerCase());
     await friend.getByLabel('Your Name').fill('Robin');
+    // Lose the first seat lookup after the successful join redirect.
+    // Its retry must stay on this game even if the room code is reused.
+    await friend.route(
+      '**/api/door/identity',
+      (route) => route.abort('internetdisconnected'),
+      { times: 1 },
+    );
     await friend.getByRole('button', { name: 'Join Game' }).tap();
+    await expect(friend).toHaveURL(
+      url + '/multiplayer/lobby/' + roomCode + '?game=' + matchId,
+    );
+    await expect(
+      friend.getByRole('heading', { name: 'Waiting for the Host' }),
+    ).toBeVisible();
+    await expect(
+      friend.getByRole('link', { name: 'Enter Code' }),
+    ).toHaveAttribute('href', '/?game=' + matchId);
+    await picture(friend, info, 'interrupted-join');
 
     await expect(friend.getByText('Robin').first()).toBeVisible({
       timeout: 20_000,

@@ -99,9 +99,11 @@ function setBattle(status: MatchStatus, playerId: string): void {
  * battle never gets an end, so its record is not passed on yet.
  */
 async function expectServed(cookie: string): Promise<void> {
-  const landing = await ask(PAGE, cookie);
-  expect(landing.headers.get('location')).toBe(PAGE + '?game=' + MATCH);
-  expect(await (await ask(PAGE + '?game=' + MATCH, cookie)).text()).toBe('app');
+  const bookmark = await ask(PAGE, cookie);
+  expect(bookmark.headers.get('location')).toBe(PAGE + '?game=' + MATCH);
+  expect(
+    await (await ask(bookmark.headers.get('location')!, cookie)).text(),
+  ).toBe('app');
   const record = await ask(RECORD, cookie);
   await expect(record.json()).resolves.toMatchObject({
     kind: 'refused',
@@ -396,9 +398,8 @@ it.each([
     expect(await oldLink.text()).toContain('Open the Current Game');
     // One matching association is enough, even with other codes in this browser.
     const correct = await ask(current, current === PAGE ? b : cookies);
-    if (restart)
-      expect(correct.headers.get('location')).toBe('/multiplayer/lobby/' + bId);
-    else expect(correct.headers.get('location')).toBe(current + '?game=' + bId);
+    expect(correct.headers.get('location')).toBe(link);
+    expect(await (await ask(link, cookies)).text()).toBe('app');
     const legacy = await ask(current, b.split(';')[0]);
     expect(legacy.headers.get('location')).toBeNull();
     expect(await legacy.text()).toContain('Open the Current Game');
@@ -525,4 +526,32 @@ it('Open the Current Game keeps the game on offer if the host switches again', a
   expect(retry.status).toBe(412);
   expect(await retry.text()).toContain('href="' + homeEntry(changed) + '"');
   expect(store.homeGuests.list(changed)).toEqual([]);
+});
+
+it('the successful redirect and the unavailable bookmark both keep the selected game', async () => {
+  const id = 'd49117e4-8e91-4315-809f-b3c19c1219b0';
+  await store.updateMatchMeta(MATCH, { roomCode: null });
+  await store.createMatch({
+    ...warmReconnectMeta,
+    matchId: id,
+    status: 'lobby',
+    roomCode: 'ABC234',
+  });
+  await openDoor(id);
+  const offer = await submitReturn(MATCH);
+  const choice = (await offer.text()).match(
+    /href="([^"]+)">Open the Current Game/,
+  )?.[1];
+  if (!choice) throw new Error('Missing choice');
+  const retry = await submitReturn(
+    formGame(await (await ask(choice)).text()),
+    'wrong',
+  );
+  const joined = await submitReturn(formGame(await retry.text()));
+  expect(joined.status).toBe(303);
+  const target = joined.headers.get('location')!;
+  expect(target).toBe(PAGE + '?game=' + id);
+  const unavailable = await ask(target);
+  expect(unavailable.status).toBe(403);
+  expect(await unavailable.text()).toContain('href="' + homeEntry(id) + '"');
 });
