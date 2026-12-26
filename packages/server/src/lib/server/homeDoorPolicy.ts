@@ -101,7 +101,7 @@ export type DoorRoute =
   | 'pass'
   /** A page the guest is sent on from, to the game. */
   | 'home'
-  /** A former lobby URL. Verify the association before redirecting. */
+  /** A lobby code, which another game may also have used. */
   | 'bookmark';
 
 /** The game the door is open for: a battle, or a co-op campaign. */
@@ -117,7 +117,17 @@ export interface IDoorGame {
 export function doorGamePage({ roomCode, campaignId }: IDoorGame): string {
   return campaignId
     ? `/gameplay/campaigns/${encodeURIComponent(campaignId)}`
-    : `/multiplayer/lobby/${roomCode}`;
+    : `/multiplayer/lobby/${encodeURIComponent(roomCode)}`;
+}
+
+const gameQuery = (game: IDoorGame) =>
+  '?game=' + encodeURIComponent(game.matchId);
+
+/** Naming the match prevents a reused code from looping back to the question. */
+export function confirmedBattlePage(game: IDoorGame): string {
+  return (
+    doorGamePage(game) + (game.roomCode === game.matchId ? '' : gameQuery(game))
+  );
 }
 
 /**
@@ -160,16 +170,18 @@ export function allowedDoorRoute(
   if (read && PUBLIC_FILE.test(path)) return 'app';
   if (raw !== path || !read) return null;
   if (campaign && isCampaignPage(path, query, campaign)) return 'app';
+  if (!campaign && target === confirmedBattlePage(game)) return 'app';
+  const code = /^\/multiplayer\/lobby\/([^/]+)$/.exec(path)?.[1];
+  const former =
+    !campaign &&
+    get &&
+    game.roomCode === game.matchId &&
+    !!code &&
+    parseRoomCode(code) === code;
+  // A previously confirmed link can outlive the original listener.
+  if (former && query === gameQuery(game)) return 'home';
   if (query !== '') return null;
   if (path === '/' || path === '/multiplayer') return 'home';
   if (campaign) return path === '/gameplay/campaigns' ? 'home' : null;
-  if (path === doorGamePage(game)) return 'app';
-  // The code alone cannot tell us which match a saved URL belonged to.
-  const oldCode = /^\/multiplayer\/lobby\/([^/]+)$/.exec(path)?.[1];
-  return get &&
-    game.roomCode === game.matchId &&
-    oldCode &&
-    parseRoomCode(oldCode) === oldCode
-    ? 'bookmark'
-    : null;
+  return former || path === doorGamePage(game) ? 'bookmark' : null;
 }

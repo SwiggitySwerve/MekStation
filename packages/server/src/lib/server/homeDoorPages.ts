@@ -59,13 +59,16 @@ ${problem ? `<p class="problem" role="alert">${problem}</p>` : ''}
   );
 }
 
-export function writeBookmarkChoice(res: ServerResponse): void {
+export function writeBookmarkChoice(
+  res: ServerResponse,
+  confirmedPage: string,
+): void {
   writePage(
     res,
     409,
     `<h1>Check the Battle</h1>
 <p>This link may be for a different battle. Ask the host which game is open.</p>
-<p><a style="color:#67e8f9" href="/">Open the Current Game</a></p>`,
+<p><a style="color:#67e8f9" href="${confirmedPage}">Open the Current Game</a></p>`,
   );
 }
 

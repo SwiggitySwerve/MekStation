@@ -150,13 +150,17 @@ describe('home door routes', () => {
     const running = { ...battle, roomCode: battle.matchId };
     const read = (path: string) => allowedDoorRoute('GET', path, running, ME);
     expect(read('/multiplayer/lobby/ABC234')).toBe('bookmark');
+    expect(read('/multiplayer/lobby/ABC234?game=match-1')).toBe('home');
+    expect(read('/multiplayer/lobby/ABC234?game=match-2')).toBeNull();
     expect(read('/multiplayer/lobby/match-1')).toBe('app');
     expect(read('/multiplayer/lobby/match-2')).toBeNull();
     expect(read('/api/multiplayer/invites/ABC234')).toBeNull();
   });
 
   it('allows the battle page, its code lookup, its identity and public files', () => {
-    expect(route('GET', '/multiplayer/lobby/ABC234')).toBe('app');
+    expect(route('GET', '/multiplayer/lobby/ABC234')).toBe('bookmark');
+    expect(route('GET', '/multiplayer/lobby/ABC234?game=match-1')).toBe('app');
+    expect(route('GET', '/multiplayer/lobby/ABC234?game=match-2')).toBeNull();
     expect(route('GET', '/api/multiplayer/invites/ABC234')).toBe('app');
     expect(route('POST', '/api/door/identity')).toBe('identity');
     expect(route('GET', '/_next/static/chunks/0a~b.c.js')).toBe('app');

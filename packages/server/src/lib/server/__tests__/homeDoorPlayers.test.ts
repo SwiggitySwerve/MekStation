@@ -278,50 +278,69 @@ it('takes anybody with the code into a co-op campaign, running or not', async ()
   ).resolves.toMatchObject({ kind: 'campaign', matchId: 'session-1' });
 });
 
-it('refreshing the first battle bookmark never redirects to a second active battle', async () => {
-  const a = await cookieOf('Robin');
-  setBattle('active', await playerOf(a));
-  const bId = 'd49117e4-8e91-4315-809f-b3c19c1219b0';
-  await store.createMatch({
-    ...warmReconnectMeta,
-    matchId: bId,
-    status: 'lobby',
-    roomCode: 'DEF567',
-  });
-  const bind = async (roomCode: string) => {
-    await door.open({ address: '127.0.0.1', matchId: bId, roomCode });
-    const status = door.status();
-    if (!status.open) throw new Error('closed');
-    ({ url, code } = status);
-  };
-  await bind('DEF567');
-  const b = await cookieOf('Robin');
-  const newPlayer = await playerOf(b);
-  await store.updateMatchMeta(bId, {
-    status: 'active',
-    roomCode: null,
-    seats: warmReconnectMeta.seats!.map((s, i) =>
-      i === 1
-        ? { ...s, occupant: { playerId: newPlayer, displayName: 'Robin' } }
-        : s,
-    ),
-  });
-  await bind(bId);
-  const cookies = a + '; ' + b;
-  expect(await playerOf(cookies)).toBe(newPlayer);
-  const response = await ask(PAGE, cookies);
-  expect(response.headers.get('location')).toBeNull();
-  expect(await response.text()).toContain('Open the Current Game');
-  const correct = await ask('/multiplayer/lobby/DEF567', cookies);
-  expect(correct.headers.get('location')).toBe('/multiplayer/lobby/' + bId);
-  const ambiguous = cookies.replace('=ABC234', '=DEF567');
-  expect(
-    (await ask('/multiplayer/lobby/DEF567', ambiguous)).headers.get('location'),
-  ).toBeNull();
-  const legacy = await ask('/multiplayer/lobby/DEF567', b.split(';')[0]);
-  expect(legacy.headers.get('location')).toBeNull();
-  expect(await legacy.text()).toContain('Open the Current Game');
-});
+it.each([
+  { roomCode: 'DEF567', restart: true },
+  { roomCode: 'ABC234', restart: true },
+  { roomCode: 'ABC234', restart: false },
+])(
+  'checks a saved lobby link before opening another battle ($roomCode, restart $restart)',
+  async ({ roomCode, restart }) => {
+    await store.updateMatchMeta(MATCH, { roomCode: 'ABC234' });
+    const a = await cookieOf('Robin');
+    setBattle('active', await playerOf(a));
+    await store.updateMatchMeta(MATCH, { roomCode: null });
+    const bId = 'd49117e4-8e91-4315-809f-b3c19c1219b0';
+    await store.createMatch({
+      ...warmReconnectMeta,
+      matchId: bId,
+      status: 'lobby',
+      roomCode,
+    });
+    const bind = async (roomCode: string) => {
+      await door.open({ address: '127.0.0.1', matchId: bId, roomCode });
+      const status = door.status();
+      if (!status.open) throw new Error('closed');
+      ({ url, code } = status);
+    };
+    await bind(roomCode);
+    const b = await cookieOf('Robin');
+    const newPlayer = await playerOf(b);
+    await store.updateMatchMeta(bId, {
+      status: 'active',
+      roomCode: null,
+      seats: warmReconnectMeta.seats!.map((s, i) =>
+        i === 1
+          ? { ...s, occupant: { playerId: newPlayer, displayName: 'Robin' } }
+          : s,
+      ),
+    });
+    if (restart) await bind(bId);
+    else
+      expect(
+        await door.open({ resume: true, matchId: bId, roomCode: bId }),
+      ).toEqual({ ok: true });
+    const cookies = a + '; ' + b;
+    expect(await playerOf(cookies)).toBe(newPlayer);
+    const response = await ask(PAGE, cookies);
+    expect(response.status).toBe(409);
+    expect(response.headers.get('location')).toBeNull();
+    const choice = await response.text();
+    expect(choice).toContain('Open the Current Game');
+    const link = choice.match(/href="([^"]+)">Open the Current Game/)?.[1];
+    if (!link) throw new Error('No way to open the second game');
+    expect(await (await ask(link, cookies)).text()).toBe('app');
+    expect((await ask(link, a)).status).toBe(403);
+    // One matching association is enough, even with other codes in this browser.
+    const current = '/multiplayer/lobby/' + roomCode;
+    const correct = await ask(current, current === PAGE ? b : cookies);
+    if (restart)
+      expect(correct.headers.get('location')).toBe('/multiplayer/lobby/' + bId);
+    else expect(await correct.text()).toBe('app');
+    const legacy = await ask(current, b.split(';')[0]);
+    expect(legacy.headers.get('location')).toBeNull();
+    expect(await legacy.text()).toContain('Open the Current Game');
+  },
+);
 
 it('prior lobby observers cannot fill returning player places after a restart', async () => {
   const observers: string[] = [];

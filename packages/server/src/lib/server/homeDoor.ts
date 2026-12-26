@@ -44,6 +44,7 @@ import {
 import { returningGuest } from './homeDoorPlayers';
 import {
   allowedDoorRoute,
+  confirmedBattlePage,
   doorGamePage,
   doorHeadersOk,
   plainTarget,
@@ -202,11 +203,12 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
         ? writeEntryPage(res, 200)
         : writeRefusal(res);
     }
-    const route = allowedDoorRoute(req.method, req.url, game, guest.playerId);
-    if (route === 'bookmark' && target)
-      return ownsBookmark(req, game, target.path)
-        ? redirect(res, doorGamePage(game))
-        : writeBookmarkChoice(res);
+    let route = allowedDoorRoute(req.method, req.url, game, guest.playerId);
+    if (route === 'bookmark' && target) {
+      if (!ownsBookmark(req, game, target.path))
+        return writeBookmarkChoice(res, confirmedBattlePage(game));
+      route = target.path === doorGamePage(game) ? 'app' : 'home';
+    }
     if (route === 'home') return redirect(res, doorGamePage(game));
     if (route === 'identity') {
       const { token, expiresAt } = guests.token(guest, tokenScope(game));

@@ -14,6 +14,7 @@ import {
 } from '@/components/multiplayer/__tests__/hostedMovement.test-helpers';
 import {
   readMultiplayerToken,
+  storeLaunchedMatch,
   storeMultiplayerToken,
 } from '@/pages-modules/multiplayer/multiplayerAuthTokenStore';
 import LobbyPage from '@/pages/multiplayer/lobby/[roomCode]';
@@ -124,6 +125,22 @@ afterEach(() => {
   mockSockets.length = 0;
   sessionStorage.clear();
   document.cookie = 'mekstation_door=; Max-Age=0; Path=/';
+});
+
+it('joins the confirmed game even if this tab saw another game launch with its code', async () => {
+  document.cookie = 'mekstation_door=1; Path=/';
+  storeLaunchedMatch('ROOM01', 'previous-game');
+  storeMultiplayerToken('ROOM01', signIn(), matchId);
+  jest
+    .spyOn(global, 'fetch')
+    .mockResolvedValue({ ok: false, status: 404 } as Response);
+  await act(async () => {
+    render(<LobbyPage />);
+  });
+  await act(async () => mockSockets[0].onopen?.({}));
+  expect(mockSockets[0].sent).toContainEqual(
+    expect.objectContaining({ kind: 'SessionJoin', matchId }),
+  );
 });
 
 it.each([6, 7 * 24])(
