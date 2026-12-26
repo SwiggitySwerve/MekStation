@@ -83,6 +83,21 @@ describe('MissionCard launch affordance', () => {
     expect(mockRetry).toHaveBeenCalledTimes(1);
   });
 
+  it('launches nothing while it cannot tell whether a shared battle runs', () => {
+    const retry = jest.fn();
+    render(
+      <MissionCard
+        campaignId="campaign-one"
+        mission={makeContract(MissionStatus.ACTIVE)}
+        onRetryBattles={retry}
+      />,
+    );
+    expect(screen.queryByRole('link', { name: 'Launch' })).toBeNull();
+    expect(screen.getByText(/could not check/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
   it.each([true, false])(
     'ends a contract only without a running battle (running: %s)',
     (battleOpen) => {
