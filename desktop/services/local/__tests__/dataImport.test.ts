@@ -322,6 +322,122 @@ describe('data import', () => {
     expect((await countStored(mine)).replays).toBe(1);
   });
 
+  function addSeat(file: string, owner: string) {
+    const db = new DatabaseSync(file);
+    try {
+      db.exec(`
+        CREATE TABLE local_seat_credentials (seat_id TEXT PRIMARY KEY, encrypted_private_key TEXT);
+        CREATE TABLE local_seat_credential_operations (operation_id TEXT PRIMARY KEY, seat_id TEXT, result_generation INTEGER);
+        CREATE UNIQUE INDEX seat_generation ON local_seat_credential_operations (seat_id, result_generation);
+        INSERT INTO local_seat_credentials VALUES ('one', '${owner}-key');
+        INSERT INTO local_seat_credential_operations VALUES ('${owner}-create', 'one', 1);
+      `);
+    } finally {
+      db.close();
+    }
+  }
+
+  const operations =
+    'SELECT operation_id FROM local_seat_credential_operations';
+
+  it.each(['no database', 'no seat tables', 'legacy seat history'])(
+    'keeps this computer’s seat and history through a restart with %s',
+    async (incoming) => {
+      const mine = await profile('mine', 'locust', 's');
+      const file = (await sourcesOf(mine)).databases.main;
+      addSeat(file, 'mine');
+      const from = await profile('from', 'atlas', 's');
+      const source = (await sourcesOf(from)).databases.main;
+      if (incoming === 'legacy seat history') {
+        addSeat(source, 'their');
+        query(
+          source,
+          "INSERT INTO local_seat_credential_operations VALUES ('their-revoke', 'one', 2)",
+        );
+      }
+      await writeZip(zip, {
+        ...BASICS,
+        ...(incoming === 'no database'
+          ? {}
+          : { 'databases/mekstation.db': await fs.readFile(source) }),
+      });
+      await stageImport(zip, stagingOf(mine), { versionRefusal: anyVersion });
+      const journal = await journalFor(mine);
+      await expect(
+        swapIn(mine, journal, async (source, target) => {
+          await fs.rename(source, target);
+          throw new Error('power cut');
+        }),
+      ).rejects.toThrow('power cut');
+      await swapIn(mine, journal);
+      expect(
+        query(file, 'SELECT encrypted_private_key FROM local_seat_credentials'),
+      ).toEqual([{ encrypted_private_key: 'mine-key' }]);
+      expect(query(file, operations)).toEqual([
+        { operation_id: 'mine-create' },
+      ]);
+      query(
+        file,
+        "INSERT INTO local_seat_credential_operations VALUES ('mine-revoke', 'one', 2)",
+      );
+      expect(() =>
+        query(
+          file,
+          "INSERT INTO local_seat_credential_operations VALUES ('duplicate', 'one', 2)",
+        ),
+      ).toThrow(/UNIQUE/);
+      if (incoming !== 'no database')
+        expect(units(mine)).toEqual([{ id: 'atlas' }]);
+    },
+  );
+
+  it('keeps later seat changes when restoring the same backup twice', async () => {
+    const mine = await profile('mine', 'locust', 's');
+    const sources = await sourcesOf(mine);
+    const file = sources.databases.main;
+    addSeat(file, 'mine');
+    await exportUserData(sources, zip, { ownBackup: true });
+    query(
+      file,
+      "INSERT INTO local_seat_credential_operations VALUES ('mine-revoke', 'one', 2)",
+    );
+    query(
+      file,
+      "UPDATE local_seat_credentials SET encrypted_private_key = 'new-key'",
+    );
+    for (const previous of ['first', 'second']) {
+      await stageImport(zip, stagingOf(mine), { versionRefusal: anyVersion });
+      await swapIn(mine, { ...(await journalFor(mine)), previous });
+      expect(
+        query(file, 'SELECT encrypted_private_key FROM local_seat_credentials'),
+      ).toEqual([{ encrypted_private_key: 'new-key' }]);
+      expect(query(file, operations + ' ORDER BY result_generation')).toEqual([
+        { operation_id: 'mine-create' },
+        { operation_id: 'mine-revoke' },
+      ]);
+    }
+  });
+
+  it('discards legacy seat history even on a new computer', async () => {
+    const from = await profile('from', 'atlas', 's');
+    const source = (await sourcesOf(from)).databases.main;
+    addSeat(source, 'their');
+    query(source, 'DELETE FROM local_seat_credentials');
+    await writeZip(zip, {
+      ...BASICS,
+      'databases/mekstation.db': await fs.readFile(source),
+    });
+    const empty = path.join(root, 'empty');
+    await stageImport(zip, stagingOf(empty), { versionRefusal: anyVersion });
+    await swapIn(empty, await journalFor(empty));
+    const file = (await sourcesOf(empty)).databases.main;
+    query(
+      file,
+      "INSERT INTO local_seat_credential_operations VALUES ('mine-create', 'one', 1)",
+    );
+    expect(query(file, operations)).toEqual([{ operation_id: 'mine-create' }]);
+  });
+
   it('keeps the keys of friends for a game both sides hold', async () => {
     // The same game on both sides, as after playing on from an export.
     const from = await profile('from', 'atlas', 's');
