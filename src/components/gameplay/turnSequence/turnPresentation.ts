@@ -175,6 +175,13 @@ function alternationCue(
   done: string,
   both: string,
 ): string {
+  // A partial roster cannot tell us which sides still have orders.
+  if (state.fogView) {
+    const { activeSide } = state.fogView;
+    return activeSide
+      ? `${viewedSide(activeSide, viewer, battleSides(state.units))} acts next.`
+      : done;
+  }
   const sides = sidesLeftToAct(state);
   if (sides.length === 0) return done;
   if (sides.length === 1)
