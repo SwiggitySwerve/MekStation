@@ -213,11 +213,13 @@ export function advanceInteractiveSessionPhase(
     session = settle(checkAndQueueDamagePSRs(shelled));
     // A withdrawing unit that
     // moved onto its target edge exits here via `UnitRetreated`.
-    session = settlePhaseEnd(
-      session,
-      context.diceRollerForResolvers() ?? missingDiceRoller,
-      context.movementByUnit,
-      context.grid?.(),
+    session = settle(
+      settlePhaseEnd(
+        session,
+        context.diceRollerForResolvers() ?? missingDiceRoller,
+        context.movementByUnit,
+        context.grid?.(),
+      ),
     );
     session = runMoraleAndWithdrawalPass(session);
     session = applyMissionExits(session);
@@ -244,11 +246,13 @@ export function advanceInteractiveSessionPhase(
     // Weapon-phase destruction
     // / vital crits feed the morale pass, which may break a side and
     // trip the Forced Withdrawal check.
-    session = settlePhaseEnd(
-      session,
-      context.diceRollerForResolvers() ?? missingDiceRoller,
-      context.movementByUnit,
-      context.grid?.(),
+    session = settle(
+      settlePhaseEnd(
+        session,
+        context.diceRollerForResolvers() ?? missingDiceRoller,
+        context.movementByUnit,
+        context.grid?.(),
+      ),
     );
     session = runMoraleAndWithdrawalPass(session);
     session = advancePhase(session);
@@ -272,11 +276,13 @@ export function advanceInteractiveSessionPhase(
     // Physical-attack damage can
     // also breach the 20+ threshold.
     session = checkAndQueueDamagePSRs(session);
-    session = settlePhaseEnd(
-      session,
-      context.diceRollerForResolvers() ?? missingDiceRoller,
-      context.movementByUnit,
-      context.grid?.(),
+    session = settle(
+      settlePhaseEnd(
+        session,
+        context.diceRollerForResolvers() ?? missingDiceRoller,
+        context.movementByUnit,
+        context.grid?.(),
+      ),
     );
     session = runMoraleAndWithdrawalPass(session);
     session = advancePhase(session);
@@ -369,11 +375,13 @@ export function advanceInteractiveSessionPhase(
     // forced-withdrawal pass runs before the game-over guard so a
     // forced withdrawal that empties the board is reflected in the
     // victory check this same advance.
-    session = settlePhaseEnd(
-      session,
-      context.diceRollerForResolvers() ?? missingDiceRoller,
-      context.movementByUnit,
-      context.grid?.(),
+    session = settle(
+      settlePhaseEnd(
+        session,
+        context.diceRollerForResolvers() ?? missingDiceRoller,
+        context.movementByUnit,
+        context.grid?.(),
+      ),
     );
     session = runMoraleAndWithdrawalPass(session);
     session = runSessionObjectivePass(session);

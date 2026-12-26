@@ -11,6 +11,7 @@ import {
   PSRTrigger,
   type IGameEvent,
 } from '@/types/gameplay';
+import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
 import {
   createDamageAppliedEvent,
   createPSRTriggeredEvent,
@@ -18,11 +19,13 @@ import {
 
 import type { InteractiveSession } from '../InteractiveSession';
 
+import { catalogBattle } from './catalogBattle';
 import {
   makePsrFixtureHost,
-  PSR_FIXTURE_PLAYER as unitId,
+  PSR_FIXTURE_PLAYER,
 } from './InteractiveSession.psrEndFixture.test-helpers';
 
+const unitId = PSR_FIXTURE_PLAYER;
 const PHASES = [
   GamePhase.Initiative,
   GamePhase.Movement,
@@ -45,7 +48,7 @@ const checks = (host: InteractiveSession): readonly IGameEvent[] =>
     .events.filter(({ type }) => type === GameEventType.PSRResolved);
 
 /** 20 points of damage in the running phase. */
-function hurt(host: InteractiveSession): void {
+function hurt(host: InteractiveSession, unitId = PSR_FIXTURE_PLAYER): void {
   const { id, events, currentState } = host.getSession();
   host.appendEvent({
     ...createDamageAppliedEvent({
@@ -132,3 +135,38 @@ it('has a unit that fell to weapon fire lying down before the physical attacks',
   }
   throw new Error('No seed fails the check');
 });
+
+it.each([GamePhase.Movement, GamePhase.WeaponAttack, GamePhase.PhysicalAttack])(
+  'opens the hull of a unit that falls in a vacuum in the same %s phase',
+  (phase) => {
+    const atlas = 'battlemechs/2-star-league/standard/Atlas AS7-D';
+    const { session, load } = catalogBattle(atlas, 5, atlas, [], {
+      conditions: createEnvironmentalConditions({ atmosphere: 'vacuum' }),
+    });
+    while (session.getState().phase !== phase) session.advancePhase();
+    hurt(session, 'target');
+    const from = session.getSession().events.length;
+    // The check reads the first die of each pair and fails on 2; every later
+    // roll is a 10, which breaches the location the fall hits.
+    load([1, 1, 1, 1, ...Array<number>(60).fill(5)]);
+    session.advancePhase();
+    const events = session.getSession().events.slice(from);
+    const order = events.flatMap(({ type }) =>
+      type === GameEventType.UnitFell ||
+      type === GameEventType.LocationBreached ||
+      type === GameEventType.PhaseChanged
+        ? [type]
+        : [],
+    );
+    expect([...new Set(order)]).toEqual([
+      GameEventType.UnitFell,
+      GameEventType.LocationBreached,
+      GameEventType.PhaseChanged,
+    ]);
+    expect(
+      events
+        .filter(({ type }) => type === GameEventType.LocationBreached)
+        .every((event) => event.phase === phase),
+    ).toBe(true);
+  },
+);

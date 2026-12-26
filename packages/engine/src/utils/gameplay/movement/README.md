@@ -130,7 +130,7 @@ into a hex (domino today): bog-down and water entry only
 The runner applies the effects in `queueMovementTerrainPSRs`. Interactive paths
 (the session, its AI, `GameEngine` movement and P2P host translation) apply them
 through `gameSessionMovementTerrain`, right after `MovementDeclared` and before
-the movement is locked; the End-phase PSR drain resolves them. Interactive
+the movement is locked; the end of the phase resolves them. Interactive
 steps come from the canonical decomposition of the declared path, so
 `movement-step:<n>` matches the runner's numbering without adding steps to the
 declared payload.
