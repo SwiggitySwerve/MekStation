@@ -81,7 +81,7 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 - **"(AI)" marks the player's side's units that the computer plays on the battle map's name plates** (25 December 2026).
 - **A game master who only watches may go back in a battle with hidden information** (25 December 2026). They are warned first, everybody is told, and each side sees only what it had seen at that moment.
 - **A game master who only watches may also go back in an open battle** (25 December 2026), one without hidden information. The same for the host of a co-op mission was offered and not chosen.
-- **The enemy in campaign battles comes closer to its set strength** (25 December 2026). Its force is drawn until it has 95% of that strength, not 85%, and it may bring up to twice as many units as the player, not one and a half times.
+- **The enemy in campaign battles comes closer to its set strength** (25 December 2026). Its force is drawn until it has 95% of that strength, not 85%, and it may bring up to twice as many units as the player, not one and a half times. A single unit therefore meets at most two (chosen by an agent).
 - **Enemy fighters come in about one of ten contract battles** (25 December 2026) in a new campaign. A campaign that already runs stays at none until the player raises the option.
 - **Real Journey Costs becomes a campaign option** (25 December 2026), off by default.
 - **Units may ride in vehicles in campaign battles and co-op missions** (25 December 2026), once both have been played as a test. Enemy infantry that rides in its vehicles is the step after it.
