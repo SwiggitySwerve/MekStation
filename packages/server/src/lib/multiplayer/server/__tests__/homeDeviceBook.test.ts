@@ -295,6 +295,137 @@ describe('first use on copies of a saved battle and its journal', () => {
     expect(book.find(MATCH, 'first')).toBeUndefined();
   });
 
+  // @spec packages/server/src/lib/server/homeDoor.rules.md#storage
+  async function failTableCreation() {
+    const db = store.getDatabase();
+    const exec = db.exec.bind(db);
+    let fail = true;
+    jest.spyOn(db, 'exec').mockImplementation((sql: string) => {
+      if (fail && sql.includes('CREATE TABLE IF NOT EXISTS mp_home_devices')) {
+        fail = false;
+        throw new Error('temporarily busy');
+      }
+      return exec(sql);
+    });
+    await expect(store.homeGuests.prepareDevices()).rejects.toThrow(
+      'temporarily busy',
+    );
+    expect(schema(db)).not.toContain('mp_home_devices');
+    expect(backups()).toHaveLength(1);
+    return backups()[0]!;
+  }
+
+  it('keeps the verified pair on retry after a transient table creation failure', async () => {
+    const backup = jest.spyOn(Database.prototype, 'backup');
+    const first = await failTableCreation();
+    const book = store.homeGuests;
+    await Promise.all([book.prepareDevices(), book.prepareDevices()]);
+    expect(backups()).toEqual([first]);
+    expect(backup).toHaveBeenCalledTimes(2);
+    expect(schema(store.getDatabase())).toContain('mp_home_devices');
+    for (const file of files) {
+      const copy = new Database(path.join(run, first, file), {
+        readonly: true,
+      });
+      try {
+        expect(copy.pragma('integrity_check', { simple: true })).toBe('ok');
+        expect(schema(copy)).not.toContain('mp_home_devices');
+      } finally {
+        copy.close();
+      }
+    }
+  });
+
+  it('does not adopt an old backup directory when the book reopens', async () => {
+    const first = await failTableCreation();
+    store.close();
+    store = new DurableMatchStore({
+      path: path.join(run, 'multiplayer-matches.db'),
+    });
+    await store.homeGuests.prepareDevices();
+    expect(backups()).toHaveLength(2);
+    expect(backups()).toContain(first);
+    expect(schema(store.getDatabase())).toContain('mp_home_devices');
+  });
+
+  it('detects another connection writing after the snapshots were pinned', async () => {
+    const db = store.getDatabase();
+    db.exec('CREATE TABLE turn (n INTEGER); INSERT INTO turn VALUES (1)');
+    const backup = Database.prototype.backup;
+    jest
+      .spyOn(Database.prototype, 'backup')
+      .mockImplementationOnce(
+        async function (this: Database.Database, file, options) {
+          const writer = new Database(db.name);
+          try {
+            writer.exec('UPDATE turn SET n = 2');
+          } finally {
+            writer.close();
+          }
+          return backup.call(this, file, options);
+        },
+      );
+    const first = await failTableCreation();
+    await store.homeGuests.prepareDevices();
+    expect(backups()).toHaveLength(2);
+    expect(backups()).toContain(first);
+  });
+
+  it.each(files)(
+    'takes a fresh pair if %s changed in the WAL before retry',
+    async (file) => {
+      const db =
+        file === 'mekstation.db'
+          ? getSQLiteService().getDatabase()
+          : store.getDatabase();
+      db.pragma('wal_autocheckpoint = 0');
+      db.exec('CREATE TABLE turn (n INTEGER); INSERT INTO turn VALUES (1)');
+      const first = await failTableCreation();
+      db.exec('UPDATE turn SET n = 2');
+      await store.homeGuests.prepareDevices();
+      expect(backups()).toHaveLength(2);
+      expect(backups()).toContain(first);
+      for (const folder of backups()) {
+        expect(fs.readdirSync(path.join(run, folder)).sort()).toEqual(files);
+        const copy = new Database(path.join(run, folder, file), {
+          readonly: true,
+        });
+        try {
+          expect(copy.prepare('SELECT n FROM turn').pluck().get()).toBe(
+            folder === first ? 1 : 2,
+          );
+        } finally {
+          copy.close();
+        }
+      }
+    },
+  );
+
+  it.each(['missing', 'replaced'])(
+    'requires another complete pair when a copy is %s before retry',
+    async (problem) => {
+      const first = await failTableCreation();
+      const journal = path.join(run, first, 'mekstation.db');
+      const matches = path.join(run, first, 'multiplayer-matches.db');
+      if (problem === 'missing') fs.renameSync(journal, journal + '.moved');
+      else fs.copyFileSync(journal, matches);
+      const kept = fs.readFileSync(matches);
+      jest
+        .spyOn(Database.prototype, 'backup')
+        .mockRejectedValueOnce(new Error('Disk full'));
+      await expect(store.homeGuests.prepareDevices()).rejects.toThrow(
+        'Disk full',
+      );
+      expect(schema(store.getDatabase())).not.toContain('mp_home_devices');
+      await store.homeGuests.prepareDevices();
+      expect(backups()).toHaveLength(2);
+      expect(fs.readFileSync(matches)).toEqual(kept);
+      const fresh = backups().find((folder) => folder !== first)!;
+      expect(fs.readdirSync(path.join(run, fresh)).sort()).toEqual(files);
+      expect(schema(store.getDatabase())).toContain('mp_home_devices');
+    },
+  );
+
   it('leaves both saves alone on a failed second backup and permits retry', async () => {
     const db = store.getDatabase();
     const book = store.homeGuests;

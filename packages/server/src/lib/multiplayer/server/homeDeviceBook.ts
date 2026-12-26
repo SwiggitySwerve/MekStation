@@ -13,7 +13,10 @@ import type {
   IKeptGuest,
 } from '@/lib/multiplayer/server/IMatchStore';
 
-import { backupBeforeHomeDevices } from './homeDeviceBackup';
+import {
+  backupBeforeHomeDevices,
+  type IHomeDeviceBackup,
+} from './homeDeviceBackup';
 
 interface IBinding {
   readonly matchId: string;
@@ -49,6 +52,7 @@ const DEVICE_SCHEMA = `
 /** The same binding and revocation rules for the dev book and SQLite. */
 export abstract class HomeDeviceBook {
   private preparing?: Promise<void>;
+  private pendingBackup?: IHomeDeviceBackup;
   private readonly memory = new Map<string, IDeviceRow>();
 
   constructor(private readonly storage?: Database.Database) {}
@@ -75,9 +79,11 @@ export abstract class HomeDeviceBook {
   async prepareDevices(): Promise<void> {
     const db = this.storage;
     if (!db || this.hasTable()) return;
-    this.preparing ??= backupBeforeHomeDevices(db)
-      .then(() => {
+    this.preparing ??= backupBeforeHomeDevices(db, this.pendingBackup)
+      .then((backup) => {
+        this.pendingBackup = backup;
         db.exec(DEVICE_SCHEMA);
+        this.pendingBackup = undefined;
       })
       .finally(() => {
         this.preparing = undefined;
