@@ -6,4 +6,11 @@ import list from './parts.json';
 export const centurion = sculptedBody(
   list,
   /^ct-(frame-(waist|belt|pelvis|bumper|axle)|belt|bearing-clip|pelvis|vent-|hatch$|rear-(disc|louvre)|lamp|bumper)/,
+  [
+    'la-elbow-lug-1',
+    'la-frame-hand',
+    'la-finger-c2',
+    'hd-nape-side-b-l',
+    'hd-nape-side-b-r',
+  ],
 );
