@@ -12,6 +12,7 @@ import {
   createAttackDeclaredEvent,
   createAttackResolvedEvent,
   createTerrainChangedEvent,
+  createUnitDestroyedEvent,
 } from '@/utils/gameplay/gameEvents';
 
 import {
@@ -248,4 +249,62 @@ it('uses the compact board’s shared shot and adjacent pager without a results 
   );
   fireEvent.click(next);
   expect(select).toHaveBeenCalledWith(shots[1].sequence);
+});
+
+// @spec docs/features/playing-a-battle.md#the-battle-screen
+it('keeps the finished shot count with both arrows and separates the loss from the roll', () => {
+  const shots = [
+    createAttackResolvedEvent('g', 1, 2, 'mad', 'atlas', 'ppc', 4, 7, false),
+    createAttackResolvedEvent(
+      'g',
+      2,
+      2,
+      'atlas',
+      'mad',
+      'ac',
+      10,
+      6,
+      true,
+      'head',
+      20,
+    ),
+    createUnitDestroyedEvent(
+      'g',
+      3,
+      2,
+      GamePhase.WeaponAttack,
+      'mad',
+      'damage',
+    ),
+  ];
+  render(
+    <BattleSurface.Provider value={{ panel: 'log' } as IBattleSurface}>
+      <VolleyReview
+        state={{ ...state, status: GameStatus.Completed }}
+        events={shots}
+        names={{ atlas: 'Atlas AS7-D', mad: 'Marauder MAD-3R' }}
+        weaponNames={{ ppc: 'PPC', ac: 'AC/20' }}
+        compact
+      />
+    </BattleSurface.Provider>,
+  );
+  const review = screen.getByRole('region', { name: 'Shooting Results' });
+  const pager = within(review).getByRole('group', { name: 'Shot navigation' });
+  const previous = within(pager).getByRole('button', { name: 'Previous Shot' });
+  const next = within(pager).getByRole('button', { name: 'Next Shot' });
+  expect(pager).toHaveTextContent('1 of 2');
+  expect(previous).toBeDisabled();
+  expect(review).toHaveTextContent(
+    'Marauder MAD-3R PPC missed Atlas AS7-D (rolled 4, needed 7+)',
+  );
+  expect(review).toHaveTextContent('Short by 3');
+  next.focus();
+  fireEvent.click(next);
+  expect(pager).toHaveTextContent('2 of 2');
+  expect(next).toBeDisabled();
+  expect(previous).toHaveFocus();
+  expect(review).toHaveTextContent(
+    'Atlas AS7-D AC/20 hit Marauder MAD-3R (rolled 10, needed 6+): 20 damage to Head',
+  );
+  expect(within(review).getByText('Target destroyed')).toBeVisible();
 });
