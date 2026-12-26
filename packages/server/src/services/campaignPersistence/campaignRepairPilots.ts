@@ -152,8 +152,7 @@ function previousRecount(
 ) {
   let previous: string | undefined;
   let group = origin.waiting;
-  let olderSave = false;
-  let payments: ICampaignCutoverMarker['pilotXpPayments'];
+  let original: ICampaignCutoverMarker | undefined;
   for (const copy of campaignRepairLine(db, origin.campaignId)) {
     if (!previous && copy.version !== origin.version) {
       // The newer save may have become unreadable since the last repair.
@@ -170,11 +169,10 @@ function previousRecount(
         !copy.waiting.every((id) => lost.includes(id))
       )
         break;
-      olderSave = true;
       group = copy.waiting;
       const source = readCampaignMigrationMarker(origin.campaignId, db);
       if (source.kind !== 'ok') throw new UncertainPilotCredit();
-      payments = source.marker.pilotXpPayments;
+      original = source.marker;
     }
     if (!sameRecount(group, copy.waiting)) {
       if (previous) break;
@@ -183,7 +181,7 @@ function previousRecount(
     }
     previous = copy.campaignId;
   }
-  return { previous, olderSave, payments };
+  return { previous, original };
 }
 
 /** Reading the plan is safe during preview. Commit only in the journal transaction. */
@@ -196,28 +194,47 @@ export function planRepairPilots(
 ) {
   const prepaid = new Map<string, number>();
   const loss = body.battleCorrections?.at(-1)?.lost;
-  const { previous, olderSave, payments } = previousRecount(
+  const { previous, original } = previousRecount(
     db,
     origin,
     loss?.battleIds ?? [],
   );
   const prior = readCampaignMigrationMarker(previous ?? origin.campaignId, db);
   const priorOrigin = prior.kind === 'ok' ? prior.marker.repairOf : undefined;
-  // A damaged copy can itself be the source. Its purchase survives a
-  // zero-point correction only for the result that is being reopened.
-  const repeating = previous && !olderSave;
-  const shared =
-    repeating ||
-    (!previous && sameRecount(origin.waiting, priorOrigin?.waiting));
-  const correction =
-    prior.kind === 'ok' ? prior.marker.correctedPilotSpending : undefined;
+  // The most recent recount owns replacement payments. When the chosen
+  // save changed, its original marker still owns the earlier correction.
+  const repeating = previous && !original;
+  const selected = original ?? (prior.kind === 'ok' ? prior.marker : undefined);
+  const repair = selected?.repairOf;
+  const correction = selected?.correctedPilotSpending;
   const spent = {
-    ...repairSpending(shared ? priorOrigin : undefined),
-    ...(!previous &&
-      correction &&
+    ...repairSpending(
+      repeating || sameRecount(origin.waiting, repair?.waiting)
+        ? repair
+        : undefined,
+    ),
+    ...(correction &&
       sameRecount(origin.waiting, correction.waiting) &&
       correction.spent),
   };
+  // A later recount can reduce the live receipt to zero. Keep earlier
+  // purchases only up to this pilot's receipt at the selected save. That
+  // limit excludes awards for battles that came after the save.
+  const previousSpent = original ? repairSpending(priorOrigin) : {};
+  const keptCorrection = correction?.waiting?.every(
+    (id) =>
+      body.processedBattleIds?.includes(id) && !loss?.battleIds.includes(id),
+  )
+    ? correction.spent
+    : {};
+  for (const { pilot, credited } of savedPilots) {
+    const id = String(pilot.id);
+    const earlier = Math.min(
+      credited ?? 0,
+      Math.max(previousSpent[id] ?? 0, keptCorrection[id] ?? 0),
+    );
+    if (earlier > (spent[id] ?? 0)) spent[id] = earlier;
+  }
   const counted = previous ? priorOrigin?.earned : undefined;
   const credits = db
     .prepare(
@@ -267,7 +284,7 @@ export function planRepairPilots(
       )
         continue;
       const retained = Math.max(paid, roster[pilotId] ?? 0);
-      let grants = payments?.[pilotId];
+      let grants = original?.pilotXpPayments?.[pilotId];
       const suffix =
         prior.kind === 'ok'
           ? prior.marker.pilotXpPayments?.[pilotId]

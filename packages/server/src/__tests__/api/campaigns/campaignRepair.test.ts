@@ -2428,9 +2428,16 @@ describe('recounting a repaired battle after correction', () => {
         { copies: 1, relief: 'receipt only' },
         { copies: 1, relief: 'legacy' },
         { copies: 1, relief: 'ambiguous' },
+        { copies: 1, relief: 'old copy', recount: true },
+        ...['current', 'receipt only', 'no correction', 'legacy'].flatMap(
+          (relief) =>
+            [false, true].map((recount) => ({ copies: 1, relief, recount })),
+        ),
       ])(
-        'remembers the purchase through $copies zero-point copies, relief $relief',
-        async ({ copies, relief }) => {
+        'remembers a purchase through $copies zero-point copies, relief $relief, deleted after recount $recount',
+        async (scenario) => {
+          const { copies, relief } = scenario;
+          const deleted = 'recount' in scenario;
           const gun = skill === 'gunnery';
           const service = getPilotService();
           const { cost } = gun
@@ -2489,6 +2496,43 @@ describe('recounting a repaired battle after correction', () => {
             expect(getPilotRepository().getById(replacement)?.career?.xp).toBe(
               1,
             );
+            if (relief !== 'current' && relief !== 'no correction')
+              db()
+                .prepare(
+                  "UPDATE campaign_authority_migration SET payload=json_remove(payload,'$.pilotXpPayments') WHERE campaign_id=?",
+                )
+                .run(ID);
+            if (
+              relief === 'legacy' ||
+              relief === 'ambiguous' ||
+              relief === 'no correction'
+            )
+              db()
+                .prepare(
+                  "UPDATE campaign_authority_migration SET payload=json_remove(payload,'$.correctedPilotSpending') WHERE campaign_id=?",
+                )
+                .run(ID);
+            if (deleted) {
+              cutOff();
+              const source = stored();
+              const latest = await repair();
+              if (scenario.recount)
+                await count(
+                  latest.body.pendingBattleOutcomes![0]!,
+                  latest.campaignId,
+                );
+              if (relief === 'old copy')
+                db()
+                  .prepare(
+                    "UPDATE campaign_authority_migration SET payload=json_remove(payload,'$.repairOf.spent') WHERE campaign_id=?",
+                  )
+                  .run(latest.campaignId);
+              expect(
+                (await call(idHandler, 'DELETE', undefined, latest.campaignId))
+                  .status,
+              ).toBe(204);
+              expect(stored()).toEqual(source);
+            }
             expect(
               db()
                 .prepare(
@@ -2496,22 +2540,10 @@ describe('recounting a repaired battle after correction', () => {
                 )
                 .run(ID, ID).changes,
             ).toBe(1);
-            if (relief !== 'current')
-              db()
-                .prepare(
-                  "UPDATE campaign_authority_migration SET payload=json_remove(payload,'$.pilotXpPayments') WHERE campaign_id=?",
-                )
-                .run(ID);
-            if (relief === 'legacy' || relief === 'ambiguous')
-              db()
-                .prepare(
-                  "UPDATE campaign_authority_migration SET payload=json_remove(payload,'$.correctedPilotSpending') WHERE campaign_id=?",
-                )
-                .run(ID);
           }
           let id = ID;
           for (let i = 0; i < copies; i++) {
-            cutOff(id);
+            if (!deleted || i) cutOff(id);
             const before = stored(id);
             if (relief === 'ambiguous') {
               expect(await look(id)).toMatchObject({

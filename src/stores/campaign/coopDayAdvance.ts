@@ -166,7 +166,10 @@ async function saveDay(
     keepQueuedOutcomes(set, get, sent.id, queued);
   }
   const live = get().campaign;
-  if (live && matchesSavedDay(live, sent)) return { committed: true };
+  // A conflict explicitly rejected this write. Another window can save
+  // the same date and timestamp while committing a different change.
+  if (!result.isConflict && live && matchesSavedDay(live, sent))
+    return { committed: true };
   failed(
     result.isConflict
       ? { kind: 'conflict' }

@@ -1194,6 +1194,10 @@ describe('a co-op day and another change at the same time', () => {
   });
 
   it('is not applied again when another window saved the same day first', async () => {
+    jest.useFakeTimers({
+      now: new Date('2026-12-25T10:00:00Z'),
+      doNotFake: ['setTimeout', 'clearTimeout'],
+    });
     const { store, server, host, startDate, startVersion } = await buildWorld();
     server.onDaySave = () => {
       host.commitGuestChange({
