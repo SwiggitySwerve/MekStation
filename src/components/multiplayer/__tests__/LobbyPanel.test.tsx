@@ -703,10 +703,13 @@ describe('the next step', () => {
     expect(launch).toBeDisabled();
     fireEvent.click(launch);
     expect(onIntent).not.toHaveBeenCalled();
-    // The host can still free the seat.
-    expect(
-      screen.getByRole('button', { name: 'Manage Bravo Seat' }),
-    ).toBeEnabled();
+    // One press opens the seat. The server takes a player's seat back only
+    // through the computer, so both steps go out in this order.
+    fireEvent.click(screen.getByRole('button', { name: 'Free Bravo Seat' }));
+    expect(onIntent.mock.calls).toEqual([
+      [{ kind: 'SetAiSlot', slotId: 'bravo-1' }],
+      [{ kind: 'SetHumanSlot', slotId: 'bravo-1' }],
+    ]);
   });
 
   it('does not ask a player who is gone to get ready', () => {
@@ -728,6 +731,7 @@ describe('the next step', () => {
     );
     expect(status()).toHaveTextContent(/is disconnected\.$/);
     expect(status()).not.toHaveTextContent(/free the seat/);
+    expect(screen.queryByRole('button', { name: /^Free/ })).toBeNull();
   });
 
   it('launches once everybody is ready', () => {

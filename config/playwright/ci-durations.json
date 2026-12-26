@@ -68,6 +68,7 @@
     "hidden-information-match.spec.ts": 47000,
     "home-door-campaign.spec.ts": 36000,
     "home-door-design.spec.ts": 6000,
+    "home-door-game-tab.spec.ts": 90000,
     "home-door-own-mekstation.spec.ts": 24000,
     "home-door.spec.ts": 14000,
     "networked-command-proof.spec.ts": 1975,

@@ -159,7 +159,14 @@ export function HomeDoorGuest({
     if (moved && confirmed) navigateHomeEntry(homeEntry(confirmed), 'replace');
   }, [moved, confirmed]);
 
-  if (problem) return <HomeDoorReturn reason={problem} matchId={confirmed} />;
+  if (problem)
+    return (
+      <HomeDoorReturn
+        reason={problem}
+        matchId={confirmed}
+        roomCode={typeof roomCode === 'string' ? roomCode : undefined}
+      />
+    );
   if (!seat || !router.isReady || (confirmed && seat.matchId !== confirmed)) {
     return <LoadingState message="Joining the game..." />;
   }

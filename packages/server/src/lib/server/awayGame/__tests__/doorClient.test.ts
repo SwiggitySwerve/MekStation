@@ -453,7 +453,16 @@ describe('asking the host to allow this device', () => {
     await expect(door.check(waiting.ticket)).resolves.toMatchObject({
       kind: 'refused',
       message:
-        'We couldn’t confirm approval. Choose Ask to Join again. A code works for an open lobby or a campaign.',
+        'We couldn’t confirm approval. Choose Ask to Join again. An invitation code works for an open lobby or a campaign.',
+    });
+  });
+
+  it('says that the host declined when the door says so', async () => {
+    answer = reply(403, JSON.stringify({ declined: true }));
+    await expect(client().check(waiting.ticket)).resolves.toMatchObject({
+      kind: 'refused',
+      message:
+        'The host declined. Speak to them before you ask again. An invitation code works for an open lobby or a campaign.',
     });
   });
 

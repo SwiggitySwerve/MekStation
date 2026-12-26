@@ -185,10 +185,12 @@ function DeviceRequest({
 export function HomeDoorDevices({
   status: { requests = [], devices = [], awayPlayers },
   inBattle,
+  completed,
   onDecide,
 }: {
   readonly status: OpenDoor;
   readonly inBattle: boolean;
+  readonly completed?: boolean;
   readonly onDecide: (decision: HomeDoorDeviceAction) => Promise<unknown>;
 }): React.ReactElement | null {
   const [busy, setBusy] = useState(false);
@@ -232,7 +234,7 @@ export function HomeDoorDevices({
                 to its device, so Forget does not promise to disconnect it. */}
             <span id={forgetEffect}>
               {inBattle
-                ? 'Forgotten devices may disconnect and must ask again. Turn Off Network disconnects all.'
+                ? `Forgotten devices may disconnect and must ask again. ${completed ? 'Close Guest Access' : 'Turn Off Network'} disconnects all.`
                 : 'Forgotten devices may disconnect and must ask again or use a code. Turn Off disconnects all.'}
             </span>
           </p>

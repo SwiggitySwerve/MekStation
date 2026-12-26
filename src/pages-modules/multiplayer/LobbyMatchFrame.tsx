@@ -210,7 +210,7 @@ export function LobbyMatchHeader({
             className="text-text-theme-secondary hover:text-text-theme-primary flex min-h-11 cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden"
           >
             <span>
-              Hosted <span>{notice.label}</span>
+              <span>{notice.label}</span> · May Stop Early
             </span>
             <AppIcon
               name="chevron-down"

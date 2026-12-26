@@ -16,6 +16,7 @@ import type {
 import { lifecycleRulesRequestHeaders } from '@/lib/campaign/persistence/lifecycleReaderGate';
 import {
   DEVICE_APPROVAL_UNCONFIRMED,
+  DEVICE_DECLINED,
   DEVICE_TRY_LATER,
   GUEST_LIST_FULL,
   HOME_RECORD_FEATURE,
@@ -32,6 +33,7 @@ import { campaignRecordSchema, type ICampaignRecord } from './campaignCopy';
 import { isDoorAddress, type IDoorAddress } from './doorAddress';
 import {
   challengeSchema,
+  declinedSchema,
   gameSchema,
   identitySchema,
   passSchema,
@@ -63,6 +65,7 @@ const PROBLEMS = {
   'bad-name': 'Type a name of up to 64 characters.',
   'not-joined': 'We couldn’t confirm access to this game.',
   unconfirmed: DEVICE_APPROVAL_UNCONFIRMED,
+  declined: DEVICE_DECLINED,
   busy: DEVICE_TRY_LATER,
   full: GUEST_LIST_FULL,
   'not-a-door': 'That address did not answer like a MekStation home door.',
@@ -161,7 +164,7 @@ function jsonResult<T>(
   schema: z.ZodType<T>,
   expected = 200,
 ): DoorReply<T> {
-  if (status === 403) return refused('not-joined');
+  if (status === 403 && expected !== 403) return refused('not-joined');
   if (status === 429) return refused('blocked');
   if (status !== expected) return refused('not-a-door');
   let json: unknown;
@@ -256,15 +259,20 @@ export function createDoorClient(options: IDoorClientOptions): IDoorClient {
     return result;
   }
 
-  // Device requests have no code. The host deliberately gives no reason
-  // when a decision or its pickup is no longer available.
+  // Device requests have no code. The host says when they declined, and gives
+  // no reason when a decision or its pickup is no longer available.
   async function devicePost(
     path: string,
     form: Record<string, string>,
   ): Promise<IAnswer | IDoorRefusal> {
     const answer = await post(path, form);
     if ('kind' in answer) return answer;
-    if (answer.status === 403) return refused('unconfirmed');
+    if (answer.status === 403)
+      return refused(
+        jsonResult(answer, declinedSchema, 403).kind === 'answer'
+          ? 'declined'
+          : 'unconfirmed',
+      );
     if (answer.status === 429) return refused('busy');
     if (answer.status === 503 && path === '/door/request')
       return refused('full');

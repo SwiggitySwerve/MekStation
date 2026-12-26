@@ -642,6 +642,29 @@ it('tells the host when the connection closes with Close Guest Access beside it'
   );
 });
 
+it('still forgets a device after the battle', async () => {
+  const device = { deviceId: 'd', displayName: 'Robin', kind: 'browser' };
+  current = {
+    ...openState,
+    status: { ...openState.status, devices: [device] },
+  } as never;
+  render(control({ status: 'completed' }));
+  fireEvent.click(await screen.findByText('Remembered Devices'));
+  expect(
+    screen.getByText(/ask again. Close Guest Access disconnects all/),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Forget' }));
+  await waitFor(() =>
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/multiplayer/home-door',
+      expect.objectContaining({
+        method: 'POST',
+        body: expect.stringContaining('"action":"forget","deviceId":"d"'),
+      }),
+    ),
+  );
+});
+
 it('distinguishes automatic closure from turning off shared designs after the battle', async () => {
   current = {
     addresses,

@@ -28,6 +28,8 @@ export interface ISeatRowProps {
   readonly onOccupy: () => void;
   readonly onSetAi: () => void;
   readonly onSetHuman: () => void;
+  /** Host only: opens the seat of a player who lost the connection. */
+  readonly onFree: () => void;
   /** Host only: the seats this player can be moved to. */
   readonly moveTargets: readonly IMatchSeat[];
   readonly onMove: (target: IMatchSeat) => void;
@@ -145,6 +147,11 @@ export function SeatRow(props: ISeatRowProps): React.ReactElement {
         {isOpen && props.canHostManage && (
           <Button onClick={props.onSetAi} aria-label={`Set AI: ${place}`}>
             Set AI
+          </Button>
+        )}
+        {props.disconnected && props.canHostManage && (
+          <Button onClick={props.onFree} aria-label={`Free ${place}`}>
+            Free Seat
           </Button>
         )}
         <ActionMenu

@@ -440,6 +440,11 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
                 onSetHuman={() =>
                   onIntent({ kind: 'SetHumanSlot', slotId: seat.slotId })
                 }
+                onFree={() => {
+                  // The server opens a player's seat only through the computer.
+                  onIntent({ kind: 'SetAiSlot', slotId: seat.slotId });
+                  onIntent({ kind: 'SetHumanSlot', slotId: seat.slotId });
+                }}
               />
             ))}
           </SidePanel>

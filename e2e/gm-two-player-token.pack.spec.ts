@@ -424,7 +424,7 @@ test('E2E-17 active route uses durable identity after invite expiry @token-pack 
     // page cannot take the reloader's fallback.
     await newcomerPage.goto('/multiplayer/lobby/' + staleRoomCode);
     await expect(
-      newcomerPage.getByText('Invite code not found or expired'),
+      newcomerPage.getByText('Room code not found or expired'),
     ).toBeVisible({ timeout: 20_000 });
 
     // handleRoomCodeGuestJoin.ts:119-120: when getRoomCode() is null

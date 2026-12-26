@@ -127,7 +127,7 @@ function useInviteResolution(roomCode: string | null): {
           }
           setResolveError({
             missing: true,
-            message: 'Invite code not found or expired',
+            message: 'Room code not found or expired',
           });
           return;
         }
@@ -447,11 +447,22 @@ export default function LobbyPage(): React.ReactElement {
         : null,
     [tokenState],
   );
-  const session = useMultiplayerSession(
-    wsUrl,
+  // The door no longer answers for a finished battle. Its result stays here.
+  const [left, setLeft] = useState(false);
+  const live = useMultiplayerSession(
+    left ? null : wsUrl,
     resolution?.matchId ?? null,
     auth,
   );
+  const session: typeof live = left
+    ? {
+        ...live,
+        status: 'ready',
+        error: null,
+        clientLifecycle: undefined,
+        reconnectNow: null,
+      }
+    : live;
   useAutoOccupySeat(session, tokenState);
   const launchedMatchId = hasLaunched(session.lobbyState)
     ? session.lobbyState?.matchId
@@ -465,9 +476,9 @@ export default function LobbyPage(): React.ReactElement {
   )?.slotId;
   const [lastSeat, setLastSeat] = useState(ownSeat);
   if (ownSeat !== undefined && ownSeat !== lastSeat) setLastSeat(ownSeat);
-  const completed =
-    session.lobbyState?.status === 'completed' ||
+  const hasResult =
     session.mirrorSession?.currentState.status === GameStatus.Completed;
+  const completed = session.lobbyState?.status === 'completed' || hasResult;
   const forgetNotice = useForgetNotice(
     launchedMatchId,
     !!session.pausedInfo?.pendingSlots.length,
@@ -481,12 +492,14 @@ export default function LobbyPage(): React.ReactElement {
   const doorProblem = useGuestReconnect({
     checking:
       atDoor &&
-      !completed &&
       (!!session.clientLifecycle?.reconnectScheduled || !!expiredGuest),
     matchId: resolution?.matchId,
     playerId: expiredGuest ?? tokenState?.token.playerId,
     onRenew: expiredGuest ? renew : undefined,
   });
+  // Without the result, only a refusal ends the wait for it.
+  if (completed && (hasResult ? doorProblem : doorProblem === 'refused'))
+    setLeft(true);
   useEffect(() => {
     const signInEnded = signInEndedText(closedCode);
     if (!roomCode || !signInEnded || (atDoor && completed)) {
@@ -522,10 +535,16 @@ export default function LobbyPage(): React.ReactElement {
     resolution?.matchId ??
     readMultiplayerMatchId(roomCode) ??
     undefined;
-  if (doorProblem)
-    return <HomeDoorReturn matchId={guestMatch} reason={doorProblem} />;
+  if (doorProblem && !completed)
+    return (
+      <HomeDoorReturn
+        matchId={guestMatch}
+        roomCode={roomCode}
+        reason={doorProblem}
+      />
+    );
   if (atDoor && (refused || resolveError))
-    return <HomeDoorReturn matchId={guestMatch} />;
+    return <HomeDoorReturn matchId={guestMatch} roomCode={roomCode} />;
 
   if (resolveError) {
     return <LobbyResolveError error={resolveError} onRetry={askAgain} />;
