@@ -149,7 +149,7 @@ describe('the count of units left to act', () => {
     const shown = pendingView(['a', 'e', 'b']);
     within(true, top(shown));
     const count = screen.getByTestId('compact-pending');
-    expect(count).toHaveTextContent('3 Left');
+    expect(count).toHaveTextContent('3 Units Left');
     expect(count).toHaveAccessibleName('3 left to act. Show Blackjack BJ-1');
     fireEvent.click(count);
     // The enemy is counted, but its place is unknown: it is never named.
@@ -175,6 +175,9 @@ describe('the count of units left to act', () => {
 
   it('only counts when no waiting unit can be shown, and goes when none waits', () => {
     const hidden = within(true, top(pendingView(['e'], 'e')));
+    expect(screen.getByTestId('compact-pending')).toHaveTextContent(
+      '1 Unit Left',
+    );
     expect(screen.getByTestId('compact-pending')).toBeDisabled();
     expect(screen.getByTestId('compact-pending')).toHaveAccessibleName(
       '1 left to act',

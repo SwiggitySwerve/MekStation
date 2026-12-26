@@ -36,6 +36,8 @@ export interface IBattleSurface extends IBattleShots {
   readonly directSummaryId?: string;
   readonly feedback?: HTMLElement | null;
   readonly checks?: HTMLElement | null;
+  /** Below what the service says, so neither notice covers the other. */
+  readonly news?: HTMLElement | null;
   /** The route price the player can already see next to Lock In. */
   readonly visibleMoveBudget?: Pick<IBudgetOption, 'mode' | 'ledgerMp'>;
   readonly posture?: HTMLElement | null;
@@ -76,6 +78,7 @@ export function BattleOutlet({
     | 'commit'
     | 'feedback'
     | 'checks'
+    | 'news'
     | 'posture'
     | 'actions'
     | 'systems'
