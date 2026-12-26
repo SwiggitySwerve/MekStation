@@ -139,6 +139,18 @@ describe('exportUserData', () => {
       expect(settings).not.toHaveProperty(key);
   });
 
+  it('takes the backups of campaigns along', async () => {
+    const name = 'campaign-backups/c1--2026-12-25T10-00-00-000Z.json.gz';
+    const file = path.join(path.dirname(sources.databases.main), name);
+    await fs.mkdir(path.dirname(file));
+    await fs.writeFile(file, 'backup');
+
+    await exportUserData(sources, destination);
+
+    const zip = await readZip(destination);
+    expect(zip.get(`files/${name}`)?.toString()).toBe('backup');
+  });
+
   it('leaves out keys, codes and sign-ins, even deleted ones', async () => {
     const db = await liveDatabase(
       path.join(userDataPath, 'data', 'secrets.db'),
