@@ -298,7 +298,7 @@ async function count(outcome: ICombatOutcome, id = ID): Promise<void> {
 }
 
 /** Everything stored of the damaged campaign, byte for byte. */
-const stored = () =>
+const stored = (id = ID) =>
   [
     'SELECT * FROM campaigns WHERE id = ?',
     `SELECT * FROM event_journal_events WHERE stream_id = ?
@@ -308,7 +308,7 @@ const stored = () =>
     'SELECT * FROM campaign_unit_construction WHERE campaign_id = ?',
     'SELECT * FROM campaign_unit_assignment WHERE campaign_id = ?',
     'SELECT * FROM campaign_authority_migration WHERE campaign_id = ?',
-  ].map((sql) => db().prepare(sql).all(ID));
+  ].map((sql) => db().prepare(sql).all(id));
 
 const look = async (id = ID) =>
   (await call<ICampaignRepairResponse>(repairHandler, 'GET', undefined, id))
@@ -1966,6 +1966,95 @@ it.each([
   },
 );
 
+it.each([
+  { missing: 8, torn: 0, recount: 11, nested: false },
+  { missing: 11, torn: 0, recount: 10, nested: false },
+  { missing: 10, torn: 11, recount: 9, nested: false },
+  { missing: 11, torn: 10, recount: 9, nested: true },
+])(
+  'keeps an ordinary battle closed across a missing save (missing $missing, torn $torn, repaired copy $nested)',
+  async ({ missing, torn, recount, nested }) => {
+    const rounds = Array.from({ length: 11 }, (_, i) =>
+      wounded('round-' + (i + 1)),
+    );
+    await put(first().body);
+    await count(rounds[0]!);
+    let id = ID;
+    if (nested) {
+      cutOff();
+      const firstCopy = await repair();
+      id = firstCopy.campaignId;
+      await count(firstCopy.body.pendingBattleOutcomes![0]!, id);
+    }
+    for (const round of rounds.slice(1)) await count(round, id);
+    expect(history()).toEqual(
+      rounds.map(({ matchId }, i) => [matchId, i === 0 ? ID : id]),
+    );
+    const saves = () =>
+      db()
+        .prepare(
+          'SELECT * FROM campaign_battle_saves WHERE campaign_id=? ORDER BY version',
+        )
+        .all(id);
+    expect(saves()).toHaveLength(10);
+    cutOff(id);
+    expect(
+      db()
+        .prepare(
+          'DELETE FROM campaign_battle_saves WHERE campaign_id=? AND version=?',
+        )
+        .run(id, missing).changes,
+    ).toBe(1);
+    if (torn)
+      expect(
+        db()
+          .prepare(
+            "UPDATE campaign_battle_saves SET save=X'00' WHERE campaign_id=? AND version=?",
+          )
+          .run(id, torn).changes,
+      ).toBe(1);
+    const evidence = () => [
+      stored(),
+      saves(),
+      vaultPilot().battleRecords,
+      xpRows(),
+      db().prepare('SELECT * FROM campaigns WHERE id=?').get(id),
+      db()
+        .prepare('SELECT * FROM pilot_campaign_xp WHERE campaign_id=?')
+        .all(id),
+    ];
+    const original = evidence();
+    const excluded = ids(rounds.slice(recount));
+    const waiting = rounds[recount - 1]!;
+    const preview = (await look(id))!.save!;
+    expect(preview).toMatchObject({
+      source: 'battle',
+      version: recount,
+      lost: { battleIds: excluded, recountedBattleIds: [waiting.matchId] },
+    });
+    const copy = await repair(id);
+    expect(copy.body.battleCorrections?.at(-1)?.lost.battleIds).toEqual(
+      excluded,
+    );
+    expect(ids(copy.body.pendingBattleOutcomes)).toEqual([waiting.matchId]);
+    expect(copy.body.processedBattleIds).toEqual(
+      ids(rounds.filter((r) => r !== waiting)),
+    );
+    await count(copy.body.pendingBattleOutcomes![0]!, copy.campaignId);
+    const late = rounds[missing - 1]!;
+    const result = planSavedBattle(
+      record(copy.campaignId),
+      late,
+      [vaultPilot()],
+      copy.savedAt,
+    );
+    expect(result.plan.summary.skippedDuplicate).toBe(true);
+    await count(late, copy.campaignId);
+    expect(vaultPilot().career!.xp).toBe(recount);
+    expect(evidence()).toEqual(original);
+  },
+);
+
 it('keeps a paid roster receipt sent before a backup’s waiting battle was saved', async () => {
   const pending = wounded('roster-first');
   const { cost } = getPilotService().canImproveGunnery(vaultPilot());
@@ -2530,6 +2619,80 @@ describe('recounting a repaired battle after correction', () => {
         xp: expected.xp + 1,
         total: expected.total + 1,
       });
+      expect(original()).toEqual(source);
+    },
+  );
+
+  it.each([
+    { trained: true, hits: 6, outside: 0 },
+    { trained: true, hits: 6, outside: 1 },
+    { trained: false, hits: 6, outside: 0 },
+    { trained: false, hits: 6, outside: 1 },
+    { trained: true, hits: 2, outside: 0 },
+    { trained: true, hits: 2, outside: 1 },
+  ])(
+    'repairs a damaged copy without returning spent credit (training $trained, hits $hits, outside $outside)',
+    async ({ trained, hits, outside }) => {
+      const { cost } = getPilotService().canImproveGunnery(vaultPilot());
+      if (cost === null) throw new Error('No training');
+      getPilotRepository().addXp(pilotId, cost - 1);
+      await put({
+        ...first().body,
+        coopSession: { mode: 'host', matchId: 'session' },
+      });
+      await settle(ID, won());
+      cutOff();
+      const source = original();
+      const countCopy = async (id: string) => {
+        const copy = await repair(id);
+        await settle(copy.campaignId, copy.body.pendingBattleOutcomes![0]!);
+        return copy.campaignId;
+      };
+      let id = await countCopy(ID);
+      if (trained)
+        expect(
+          (await call(trainHandler, 'POST', { purchaseId: 'skill' }, pilotId))
+            .status,
+        ).toBe(200);
+      if (outside)
+        applyCampaignPilotRecords(db(), {
+          campaignId: 'outside',
+          pilots: [{ pilotId, earned: outside, unspent: outside }],
+        });
+      const expected = career();
+      const salvage = pool(id);
+      for (let depth = 0; depth < 2; depth++) {
+        await settle(id, await correct(id, matchId, hits));
+        const afterCorrection = career();
+        cutOff(id);
+        const damaged = stored(id);
+        const nested = await countCopy(id);
+        expect(career()).toEqual(afterCorrection);
+        await settle(nested, await correct(nested, matchId, 1));
+        expect(career()).toEqual(expected);
+        expect(pool(nested)).toBe(salvage);
+        expect(stored(id)).toEqual(damaged);
+        expect(original()).toEqual(source);
+        id = nested;
+      }
+      // The next fallback contains a different result. The old price
+      // must not swallow a later roster payment while that result waits.
+      await settle(id, await correct(id, matchId, 6));
+      const fresh = won();
+      await settle(id, {
+        ...fresh,
+        matchId: 'different',
+        report: { ...fresh.report, matchId: 'different' },
+      });
+      cutOff(id);
+      const later = await repair(id);
+      expect(ids(later.body.pendingBattleOutcomes)).toEqual(['different']);
+      const before = career();
+      applyCampaignPilotRecords(db(), {
+        campaignId: later.campaignId,
+        pilots: [{ pilotId, earned: 1, unspent: 1 }],
+      });
+      expect(career().xp).toBe(before.xp + 1);
       expect(original()).toEqual(source);
     },
   );

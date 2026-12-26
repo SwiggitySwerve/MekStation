@@ -301,11 +301,7 @@ export function battlesCountedSince(
     .iterate(campaignId, version) as IterableIterator<IKeptBattleRow>;
   const counted = new Set<string>();
   let indexOnly = false;
-  let retained = 0;
-  let oldest: number | undefined;
   for (const row of rows) {
-    oldest ??= row.version;
-    retained++;
     const { ids, save } = readKeptBattle(campaignId, row);
     // Damage to the roster or the deltas can prevent replay without
     // destroying the identity shared by the result and its report.
@@ -347,15 +343,13 @@ export function battlesCountedSince(
       return null;
     for (const id of supported) counted.add(id);
   }
-  const missing = [...recorded].filter((id) => !counted.has(id));
+  if ([...recorded].every((id) => counted.has(id))) return [...counted];
   // A standalone index and a different unmatched record might describe
   // the same lost save. Neither a count nor their order can settle it.
-  if (indexOnly && missing.length) return null;
-  // An older backup can predate the entire rolling window. Only actual
-  // campaign records can identify battles whose saves have expired.
-  return retained === KEPT_SAVES && oldest !== version
-    ? [...missing, ...counted]
-    : [...counted];
+  if (indexOnly) return null;
+  // A missing row can be anywhere, even after the newest usable save.
+  // The campaign records already exclude battles processed before it.
+  return [...new Set([...recorded, ...counted])];
 }
 
 /** Drops the saves from `version` on: the campaign they belong to is gone. */

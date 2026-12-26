@@ -144,10 +144,15 @@ export function creditRepairPilots(
     origin.campaignId,
     origin.version,
   )?.campaignId;
-  const prior = previous && readCampaignMigrationMarker(previous, db);
-  const priorOrigin =
-    prior && prior.kind === 'ok' ? prior.marker.repairOf : undefined;
-  const spent = { ...repairSpending(priorOrigin) };
+  const prior = readCampaignMigrationMarker(previous ?? origin.campaignId, db);
+  const priorOrigin = prior.kind === 'ok' ? prior.marker.repairOf : undefined;
+  // A damaged copy can itself be the source. Its purchase survives a
+  // zero-point correction only for the result that is being reopened.
+  const shared =
+    previous ||
+    origin.waiting?.some((id) => priorOrigin?.waiting?.includes(id));
+  const spent = { ...repairSpending(shared ? priorOrigin : undefined) };
+  const counted = previous ? priorOrigin?.earned : undefined;
   const credits = db
     .prepare(
       `SELECT pilot_id AS pilotId, credited, pilots.xp, pilots.total_xp_earned AS total
@@ -183,7 +188,6 @@ export function creditRepairPilots(
     if (pilotHeldBySoloWorkspace(db, pilotId)) continue;
     // A deleted copy may have played on. Only its inherited results
     // belong to this repair, even when the latest award dropped to zero.
-    const counted = priorOrigin?.earned;
     const award = counted
       ? Math.min(credited, counted[pilotId] ?? 0)
       : credited;
