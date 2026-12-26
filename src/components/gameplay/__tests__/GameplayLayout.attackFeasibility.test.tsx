@@ -292,10 +292,7 @@ describe('GameplayLayout attack-infeasible markers', () => {
       });
     });
     renderLayout(game, [status('w1')], grid);
-    expect(screen.getByTestId('unit-token-target')).not.toHaveAttribute(
-      'data-fog-status',
-      'visible',
-    );
+    expect(screen.queryByTestId('unit-token-target')).toBeNull();
     expect(screen.getByTestId('weapon-toggle-w1')).toBeDisabled();
     expect(screen.queryByTestId('tabletop-label-target-marker')).toBeNull();
   });

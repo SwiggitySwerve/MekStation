@@ -189,6 +189,8 @@ export function deriveSupplementalDisplayData(
     'getSession' | 'getUnitWeapons' | 'hasUnitWeaponRoster'
   > &
     Partial<Pick<InteractiveSession, 'getBuiltWeapons'>>,
+  /** The battle itself, where the page is handed the player's view of it. */
+  battle: Pick<InteractiveSession, 'getSession'> = interactiveSession,
 ): Pick<
   SessionSlice,
   'maxArmor' | 'maxStructure' | 'pilotNames' | 'heatSinks' | 'unitWeapons'
@@ -199,7 +201,7 @@ export function deriveSupplementalDisplayData(
   const pilotNames: Record<string, string> = {};
   const heatSinks: Record<string, number> = {};
   const unitWeapons: Record<string, readonly IWeaponStatus[]> = {};
-  const namesArePilots = recordsEncounterPilotNames(session);
+  const namesArePilots = recordsEncounterPilotNames(battle.getSession());
 
   for (const unit of session.units) {
     if (unit.armorByLocation) {
@@ -274,7 +276,7 @@ export function setInteractiveSessionLogic(
     validMovementHexes: [],
     validTargetIds: [],
     hitChance: null,
-    ...deriveSupplementalDisplayData(interactiveSession),
+    ...deriveSupplementalDisplayData(interactiveSession, battle),
     ...(pilotNames && { pilotNames, unitSpas: {} }),
   });
 }

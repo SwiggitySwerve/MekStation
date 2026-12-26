@@ -1,5 +1,3 @@
-import { useMemo, useRef } from 'react';
-
 import type { IMovementInvalidPayload } from '@/types/gameplay/GameSessionMovementEvents';
 
 import { minefieldEventFor } from '@/lib/battle-session/hiddenMinefields';
@@ -8,15 +6,11 @@ import { hasCommittedGameEnded } from '@/lib/multiplayer/server/matchTerminalEve
 import {
   GameEventType,
   type GameSide,
+  type IGameConfig,
   type IGameEvent,
   type IGameSession,
-  type IHexGrid,
 } from '@/types/gameplay';
 import { battleSides } from '@/utils/gameplay/battleSides';
-import {
-  redactEventsForViewer,
-  type IFogEventCheckpoint,
-} from '@/utils/gameplay/fogEventProjection';
 import {
   isGhostTargetChoice,
   withoutGhostTarget,
@@ -115,53 +109,16 @@ export function withoutEnemySecrets(
 }
 
 /**
- * The event list the live battle page may show its viewer. Fog off: the
- * session's events, unchanged. Fog on: `redactEventsForViewer`, with the
- * same viewer, side owners and grid as the token projection, and movement
- * rejections that could disclose a hidden occupant shown as a safe copy. The
- * battle itself refuses a move, so a battle that arrives as a view needs the
- * safe copy too. After the battle nothing is kept back.
+ * The events a battle page shows of the ones it was given. With hidden
+ * information those are already the viewer's own, but the battle itself refuses
+ * a move, and its reason could name an unseen unit's hex. After the battle
+ * nothing is kept back.
  */
-export function useFogRedactedEvents(
-  session: Pick<
-    IGameSession,
-    'id' | 'events' | 'config' | 'sideOwners' | 'currentState'
-  >,
-  viewerPlayerId: string,
-  grid: IHexGrid | null,
+export function eventsForViewer(
+  events: readonly IGameEvent[],
+  { fogOfWar }: Pick<IGameConfig, 'fogOfWar'>,
 ): readonly IGameEvent[] {
-  const checkpointRef = useRef<IFogEventCheckpoint | null>(null);
-  const fogOfWar = session.config.fogOfWar === true;
-  const isView = session.currentState.fogView !== undefined;
-  const optionalRules = session.config.optionalRules;
-  const { id: gameId, events, sideOwners } = session;
-  return useMemo(() => {
-    if (!fogOfWar || hasCommittedGameEnded(events)) return events;
-    // The events of a view are already the viewer's.
-    if (isView) return displayMovementRejections(events);
-    const checkpoint = redactEventsForViewer(
-      events,
-      {
-        gameId,
-        viewerPlayerId,
-        sideOwners: sideOwners ?? null,
-        grid,
-        ...(optionalRules !== undefined ? { optionalRules } : {}),
-      },
-      checkpointRef.current,
-    );
-    // A pure function of the event prefix and viewer, so keeping it from a
-    // render React discards is still correct for the next one.
-    checkpointRef.current = checkpoint;
-    return displayMovementRejections(checkpoint.delivered);
-  }, [
-    events,
-    fogOfWar,
-    gameId,
-    grid,
-    isView,
-    optionalRules,
-    sideOwners,
-    viewerPlayerId,
-  ]);
+  return fogOfWar !== true || hasCommittedGameEnded(events)
+    ? events
+    : displayMovementRejections(events);
 }

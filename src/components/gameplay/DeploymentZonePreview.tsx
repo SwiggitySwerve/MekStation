@@ -18,12 +18,17 @@ import type { EncounterMission } from '@/types/scenario/BattleMission';
 import { Button, Card } from '@/components/ui';
 import { hexToPixel as layoutHexToPixel } from '@/constants/hexMap';
 import { TERRAIN_COLORS } from '@/constants/terrain';
-import { TerrainPreset, type IImportedBoard } from '@/types/encounter';
+import {
+  TerrainPreset,
+  type IImportedBoard,
+  type IMapConfiguration,
+} from '@/types/encounter';
 import { GameSide, type IHexCoordinate, type IHexGrid } from '@/types/gameplay';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { plural } from '@/utils/formatting/plural';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+import { soloHiddenOpening } from '@/utils/gameplay/hiddenInformation';
 import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
 import { getPrimaryTerrainFeatureFromTerrainTag } from '@/utils/gameplay/terrainMovementCost';
 
@@ -53,6 +58,8 @@ export interface DeploymentZonePreviewProps {
   startsOn?: StartsOnMap;
   /** What the battle is about; a convoy has a road and its own start rows. */
   mission?: EncounterMission;
+  /** With it the sides may start on another row, and a convoy's road with them. */
+  hiddenInformation?: IMapConfiguration['hiddenInformation'];
 }
 
 // =============================================================================
@@ -107,6 +114,7 @@ export function DeploymentZonePreview({
   board,
   startsOn,
   mission: given,
+  hiddenInformation,
 }: DeploymentZonePreviewProps): React.ReactElement {
   // A page may hand over a new object for the same mission at every render.
   const kind = given?.kind;
@@ -125,8 +133,9 @@ export function DeploymentZonePreview({
         mapNumber,
         board,
         mission,
+        deployRow: soloHiddenOpening(hiddenInformation, radius)?.deployRow,
       }),
-    [radius, preset, mapNumber, board, mission],
+    [radius, preset, mapNumber, board, mission, hiddenInformation],
   );
   const hexes = useMemo(
     () =>

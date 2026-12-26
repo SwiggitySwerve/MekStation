@@ -7,6 +7,7 @@ import type {
 
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
 import { CoreRuleFolds } from '@/components/gameplay/CoreRuleFolds';
+import { HiddenInformationSelect } from '@/components/gameplay/HiddenInformationSelect';
 import { Button, Card, Select } from '@/components/ui';
 import { Switch } from '@/components/ui/Switch';
 import {
@@ -25,7 +26,6 @@ import { BiomeType } from '@/types/scenario';
 import { plural } from '@/utils/formatting/plural';
 
 import { EnemyControls } from './QuickGameEnemyControls';
-import { HiddenInformationControl } from './QuickGameHiddenInformation';
 
 type ScenarioConfigUpdate = Partial<IQuickGameScenarioConfig>;
 type SetScenarioConfig = (config: ScenarioConfigUpdate) => void;
@@ -284,9 +284,11 @@ function ScenarioControlsCard({
           setScenarioConfig={setScenarioConfig}
         />
         <AiTierControl config={config} setScenarioConfig={setScenarioConfig} />
-        <HiddenInformationControl
-          config={config}
-          setScenarioConfig={setScenarioConfig}
+        <HiddenInformationSelect
+          value={config?.hiddenInformation}
+          onChange={(hiddenInformation) =>
+            setScenarioConfig({ hiddenInformation })
+          }
         />
         <BattleModifiersControl
           config={config}

@@ -48,7 +48,7 @@
 import { test, expect, type Page } from '@playwright/test';
 
 import { makeAdvanceFixturePhase } from './helpers/advanceFixturePhase';
-import { openBattleRoster, closeBattleRoster } from './helpers/battleRail';
+import { expectEveryUnitPlaced } from './helpers/battleRail';
 import {
   createSeamMaterializedRowTracker,
   createUniqueSeamCampaignWithMirroredRoster,
@@ -56,6 +56,7 @@ import {
   launchedForces,
   launchSelectedRosterToPreBattle,
   openSeamMissionLaunchBriefing,
+  putEnemyTroopsAboard,
   selectAllRosterUnits,
   type SeamMaterializedRowIds,
 } from './helpers/seamCampaign';
@@ -160,42 +161,19 @@ test.afterAll(async ({}, testInfo) => {
 });
 
 /**
- * Distinct per-instance unit identities rendered under a `data-testid`
- * prefix, counted by the DISTINCT id suffix rather than DOM node totals
- * (spec scenario "Seeded launch constructs a full battle with distinct
- * unit identities" explicitly forbids the latter — the #1019 collapse
- * signature is one id for two units, not a raw node count).
- */
-async function distinctUnitIds(
-  page: Page,
-  prefix: 'unit-token-' | 'rail-unit-',
-): Promise<string[]> {
-  // Status marks and labels share the rail prefix. Only the buttons own units.
-  const tag = prefix === 'rail-unit-' ? 'button' : '';
-  const ids = await page
-    .locator(`${tag}[data-testid^="${prefix}"]`)
-    .evaluateAll(
-      (elements, start) =>
-        elements.map((el) => el.getAttribute('data-testid')!.slice(start)),
-      prefix.length,
-    );
-  return [...new Set(ids)].sort();
-}
-
-/**
  * Navigate to the pre-battle route for `encounterId` carrying the fixed
  * `?seed=1337` override, launch interactive mode (`play-manually-btn`),
  * and hard-assert the mounted battle exposes exactly `expectedIdentities`
- * distinct per-instance unit ids on BOTH the hex map (`unit-token-${id}`)
- * and the turn rail (`rail-unit-${id}`) — a real route-mounted `?seed=N`
+ * distinct per-instance unit ids in the turn rail, and those that stand on
+ * the map there too (`expectEveryUnitPlaced`) — a real route-mounted `?seed=N`
  * pre-battle mount and a real launch click, never store injection past
- * this seam (design D5).
+ * this seam (design D5). Returns the units that ride in another.
  */
 async function launchSeededInteractiveBattle(
   page: Page,
   encounterId: string,
   expectedIdentities: number,
-): Promise<void> {
+): Promise<readonly string[]> {
   await page.goto(
     `/gameplay/encounters/${encodeURIComponent(encounterId)}/pre-battle?seed=${SEED}`,
     { waitUntil: 'domcontentloaded', timeout: 60_000 },
@@ -212,19 +190,7 @@ async function launchSeededInteractiveBattle(
   await expect(page.getByTestId('game-session')).toBeVisible({
     timeout: 20_000,
   });
-  await openBattleRoster(page);
-
-  await expect
-    .poll(async () => (await distinctUnitIds(page, 'unit-token-')).length, {
-      timeout: 20_000,
-      message: 'waiting for every unit token to mount on the battle map',
-    })
-    .toBe(expectedIdentities);
-  expect(
-    await distinctUnitIds(page, 'rail-unit-'),
-    'the turn rail and the map must expose the same unit identities',
-  ).toEqual(await distinctUnitIds(page, 'unit-token-'));
-  await closeBattleRoster(page);
+  return expectEveryUnitPlaced(page, expectedIdentities);
 }
 
 /** Advance one real phase, including the order choice and explicit passes.
@@ -393,6 +359,31 @@ test.describe('Fresh Construction No-Instant-Defeat Trust Anchor', () => {
       )
       .toBe('completed');
   });
+  test('an enemy riding in a vehicle has a place in the roster and none on the map', async ({
+    page,
+  }) => {
+    page.on('dialog', (dialog) => dialog.accept());
+    const { encounterId } = await materializeFreshEncounter(page);
+    // An enemy of our own making: the drawn one brings troops only by luck.
+    const enemy = await putEnemyTroopsAboard(page, encounterId);
+    tracker.forceIds.add(enemy.forceId);
+    const { units } = await launchedForces(
+      page,
+      encounterId,
+      MIRRORED_ROSTER_SIZE,
+    );
+    expect(units).toBe(MIRRORED_ROSTER_SIZE + 2);
+
+    const aboard = await launchSeededInteractiveBattle(
+      page,
+      encounterId,
+      units,
+    );
+    expect(aboard).toHaveLength(1);
+    await concedeLocalBattle(page);
+    await page.waitForURL(/\/gameplay\/games\/[^/?]+\/victory/);
+  });
+
   test('a refused manual launch shows a visible error and enables retry', async ({
     page,
   }) => {

@@ -7,6 +7,8 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { FOG_DETAILS, type FogDetail } from '@/types/gameplay/FogView';
 
+import { hiddenDeployRow } from './hiddenDeployRow';
+
 /** The most a side learns about an enemy unit it finds. */
 const LABELS: Readonly<Record<FogDetail, string>> = {
   exact: 'On: Everything',
@@ -30,7 +32,7 @@ export const HIDDEN_INFORMATION_HELP =
 
 /** For a battle against the computer that the player fights. */
 export const HIDDEN_INFORMATION_SOLO_HELP =
-  'An enemy shows once one of your units sees it, and you learn more each phase, up to the level chosen here. The review still lists the enemy units. An order cannot be taken back. Battles you only watch or auto-resolve hide nothing.';
+  'An enemy shows once one of your units sees it, and you learn more each phase, up to the level chosen here. The setup still lists the enemy units. An order cannot be taken back. Battles you only watch or auto-resolve hide nothing.';
 
 /**
  * Why these seats cannot stand, or null when they can. With hidden information
@@ -65,6 +67,22 @@ export type HiddenInformation = Pick<IGameConfig, 'fogOfWar' | 'fogDetail'>;
 export function hiddenInformationOf(value: string): HiddenInformation {
   const detail = FOG_DETAILS.find((each) => each === value);
   return detail ? { fogOfWar: true, fogDetail: detail } : { fogOfWar: false };
+}
+
+/**
+ * What a battle against the computer that the player fights opens with;
+ * undefined when nothing is hidden. Who only watches a battle sees both sides.
+ */
+export function soloHiddenOpening(
+  detail: FogDetail | null | undefined,
+  mapRadius: number,
+): Pick<IGameConfig, 'fogOfWar' | 'fogDetail' | 'deployRow'> | undefined {
+  return detail
+    ? {
+        ...hiddenInformationOf(detail),
+        deployRow: hiddenDeployRow(mapRadius),
+      }
+    : undefined;
 }
 
 /** One line for the lobby and the setup page, or nothing when it is off. */

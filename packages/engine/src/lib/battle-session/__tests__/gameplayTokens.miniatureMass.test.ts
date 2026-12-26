@@ -7,6 +7,7 @@
  */
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { fogViewOf } from '@/testing/fogViewOf';
 import { WeightClass } from '@/types/enums/WeightClass';
 import {
   Facing,
@@ -60,7 +61,7 @@ function woods(grid: IHexGrid, coord: IHexCoordinate): IHexGrid {
   return { ...grid, hexes };
 }
 
-function build(grid: IHexGrid) {
+function build(grid: IHexGrid, fogView?: IGameState['fogView']) {
   const currentState: IGameState = {
     gameId: 'miniature-mass',
     status: GameStatus.Active,
@@ -72,6 +73,7 @@ function build(grid: IHexGrid) {
       wasp: unitState('wasp', GameSide.Opponent, { q: 3, r: 0 }),
     },
     turnEvents: [],
+    fogView,
   };
   const sideOwners = {
     [GameSide.Player]: 'player-1',
@@ -141,17 +143,17 @@ describe('buildGameplayTokens miniature weight', () => {
   });
 
   it('gives a fogged contact no size', () => {
-    let grid = createMinimalGrid(4);
-    grid = woods(grid, { q: 1, r: 0 });
-    grid = { ...grid, hexes: new Map(grid.hexes) };
-    const light = grid.hexes.get(coordToKey({ q: 2, r: 0 }))!;
-    grid.hexes.set(coordToKey({ q: 2, r: 0 }), {
-      ...light,
-      terrain: TerrainType.LightWoods,
-    });
-    const tokens = build(grid);
+    const tokens = build(
+      createMinimalGrid(4),
+      fogViewOf({
+        wasp: {
+          seen: false,
+          lastKnown: { position: { q: 3, r: 0 }, facing: Facing.South },
+        },
+      }),
+    );
     const wasp = tokens.find((token) => token.unitId === 'wasp');
-    expect(wasp?.fogStatus).not.toBe('visible');
+    expect(wasp?.fogStatus).toBe('lastKnown');
     expect(wasp).not.toHaveProperty('weightClass');
     expect(weightOf(tokens, 'wolverine')).toBe(WeightClass.MEDIUM);
   });
