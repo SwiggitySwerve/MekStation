@@ -196,7 +196,7 @@ describeBody('enforcer', ({ body, parts, raw }) => {
   });
 
   // The converter averages the normals of all faces at a corner that are less
-  // than 43 degrees apart. A shallow panel or a soft edge then smears its
+  // than 14 degrees apart. A shallow panel or a soft edge then smears its
   // shading over the whole flat face, unless a narrow border keeps it off. The
   // map model has too few triangles for the borders and is not held to this.
   it('shades the flat rear faces of both calves evenly on the full model', async () => {
