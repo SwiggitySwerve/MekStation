@@ -93,7 +93,8 @@ import {
   passActivations,
 } from './helpers/gmTwoPlayerMatchFlow';
 import { unitIdOnSide } from './helpers/gmTwoPlayerRewind';
-import { aimWheelAtFirstTarget } from './helpers/sharedBattle';
+import { holdPosition } from './helpers/gmTwoPlayerTurns';
+import { aimWheelAtFirstTarget, battleAdvance } from './helpers/sharedBattle';
 
 const HOST_PASSWORD = 'LifecycleHost123!';
 const GUEST_PASSWORD = 'LifecycleGuest123!';
@@ -355,8 +356,8 @@ test('E2E-75 lifecycle postures pending and blocked are distinct, announced and 
       guestName: 'Lifecycle B Guest',
       hostPassword: HOST_PASSWORD,
       guestPassword: GUEST_PASSWORD,
-      // The drives below advance the phase repeatedly; 5 would end the match.
       turnLimit: '20',
+      first: 'host',
     });
     identityIds = live.identityIds;
     matchId = live.match.matchId;
@@ -374,11 +375,13 @@ test('E2E-75 lifecycle postures pending and blocked are distinct, announced and 
       .poll(() => postureState(guestPage), { timeout: 60_000 })
       .toBe('live');
 
-    // pending: one of the guest's own commands swallowed in flight. Armed
-    // BEFORE the drive, because only this page is routed and the arm has to
-    // wait for the guest's own next intent rather than be paired with a click.
+    // Let the host finish Movement for its unit before dropping the guest's
+    // Pass. The guest keeps the activation because the Pass never arrives.
+    expect(await passActivation(hostPage, guestPage)).toBe(hostPage);
+    await expect(pass(guestPage)).toBeEnabled({ timeout: 15_000 });
+    await expect(pass(hostPage)).toHaveCount(0);
     harness.dropNextIntent();
-    await driveUntilPosture(guestPage, hostPage, 'pending');
+    await passActivation(guestPage);
     await capturePosture(guestPage, 'pending', seenText, evidence);
     // PERMANENT, not the one round trip a healthy command takes. Nothing
     // settles an intent the server never received, and this is the read that
@@ -386,12 +389,15 @@ test('E2E-75 lifecycle postures pending and blocked are distinct, announced and 
     await guestPage.waitForTimeout(2_000);
     expect(await postureState(guestPage)).toBe('pending');
 
-    // blocked: two event identities claim one delivery sequence. Precedence 1
-    // (tacticalLifecycleState.ts:189), so it outranks the pending still held
-    // and the ladder stays additive - no fault is torn down to reach it.
+    // OrderHistory suppresses an identical unanswered Pass on the same
+    // board. Hold Position is a distinct legal order for this activation.
+    // Its delivery must block the guest even with the Pass still pending.
+    await expect(pass(guestPage)).toBeEnabled();
+    const hold = await holdPosition(guestPage);
     harness.collideNextDelivery();
-    await driveUntilPosture(guestPage, hostPage, 'blocked');
+    await hold.click();
     await capturePosture(guestPage, 'blocked', seenText, evidence);
+    await expect(battleAdvance(hostPage)).toBeEnabled();
     // Each rendered sentence IS the product's own message for that posture.
     // This is what licenses comparing a DERIVED row-A message against a
     // RENDERED row-B one on the next assertion.
@@ -437,62 +443,6 @@ test('E2E-75 lifecycle postures pending and blocked are distinct, announced and 
     await guestPage.context().close();
   }
 });
-
-/**
- * Advances the phase until the guest reaches `state`, or fails naming what it
- * actually reached.
- *
- * THE GUEST IS PASSED FIRST, and that is a measurement rather than a style.
- * `advancePhase` takes the FIRST page whose control is enabled
- * (helpers/gmTwoPlayerTurns.ts:84-106); with the host first, eight
- * advances ran without the guest ever clicking and the drive failed `Guest
- * never reached pending; last posture finalized`. Both row-B faults are armed
- * on the guest's own socket, so the drive has to prefer the guest and fall
- * back to the host only when the turn gate has not opened the guest's control.
- *
- * A loop rather than a paired click, because the fault fires on the guest's
- * own next intent or next delivery whenever the rotation reaches it. The throw
- * is tolerated for the same reason the loop exists - a collided client
- * self-pauses and its phase control DETACHES, so the advance that DELIVERS the
- * collision can be the advance whose click loses its target. A lost click is
- * only a lost click; a genuinely stuck drive still runs out of attempts.
- *
- * Each attempt passes the pending activations before the advance, because
- * the advance never auto-passes and the phase cannot lock until they are
- * done. A pass is itself one of the guest's own intents and deliveries, so
- * an armed fault may fire on it; a dropped pass can leave the phase unable
- * to lock, which is the same tolerated throw.
- *
- * Under version 4 that is how both arms land, with no re-arm needed after
- * the passes. `pending`: the host holds the first activation, so the first
- * guest intent the drive sends is its own Pass, which the armed drop
- * swallows; the server never moves the activation on and the pass loop
- * times out on an unchanged actor. `blocked`: the guest still holds that
- * same activation and its Pass stays enabled (the gate allows `pending`),
- * so the next drive re-sends Pass, the server accepts it, and the armed
- * collision fires on the first delivery answering it.
- */
-async function driveUntilPosture(
-  guestPage: Page,
-  hostPage: Page,
-  state: string,
-): Promise<void> {
-  for (let attempt = 0; attempt < 8; attempt += 1) {
-    if ((await postureState(guestPage)) === state) return;
-    try {
-      await passActivations(guestPage, hostPage);
-      await advancePhase(guestPage, hostPage);
-    } catch {
-      // See above.
-    }
-    if ((await postureState(guestPage)) === state) return;
-    await guestPage.waitForTimeout(500);
-  }
-  if ((await postureState(guestPage)) === state) return;
-  throw new Error(
-    `Guest never reached ${state}; last posture ${await postureState(guestPage)}`,
-  );
-}
 
 /**
  * The posture the product derives for one state name, checked to BE that
