@@ -2,7 +2,9 @@
  * What a journey costs under the option Real Journey Costs: the ships a
  * company hires, after MekHQ e7adc2c TransportCostCalculations.java (rates
  * :62-104). The crew of a hired ship is a regular one. Stores are not weighed,
- * so MekHQ's price for cargo (83 C-bills a ton each month) is left out.
+ * so MekHQ's price for cargo (83 C-bills a ton each month) is left out. A
+ * DropShip of the company's own costs a bay like other units; MekHQ gives it a
+ * collar and lets it carry the rest.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';

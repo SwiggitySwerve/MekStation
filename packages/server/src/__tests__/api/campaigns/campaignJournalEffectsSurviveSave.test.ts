@@ -8,7 +8,8 @@
  * whole-envelope PUT of what the client holds at the pre-command version.
  * Row (c2) does the same for an accepted contract and the salvage pool
  * through the co-op door. Row (s) is a client's own edit saved at the
- * pre-command version after a committed command.
+ * pre-command version after a committed command. Row (c3) signs an offer whose
+ * employer pays for the journey: host, journal and saved books agree.
  *
  * Each row asserts the behavior: the stale PUT answers 409 with the server
  * record (the command rewrote the saved record and advanced its version)
@@ -303,5 +304,52 @@ describe('U35e journal-only campaign effects survive a whole-envelope save', () 
     expect(currentPut.status).toBe(200);
     expect(afterCurrentPut.contracts).toEqual(['contract-c2']);
     expect(afterCurrentPut.salvagePool).toBe(30_000);
+  });
+
+  it('(c3) journey money is paid once, alike for the host, the journal and the saved books', async () => {
+    const id = 'u35e-coop-journey';
+    const steps = { pay: 7, support: 5, transport: 7, salvage: 9, command: 7 };
+    const contract = {
+      ...fixtureContract('contract-c3', 'faction-c3'),
+      terms: {
+        offered: steps,
+        agreed: steps,
+        fullPay: 1_000_000,
+        journeyPay: 500_000,
+      },
+    };
+    const { record } = await createJournalNative(id, {
+      contractMarket: {
+        offers: [contract],
+        declinedOfferIds: [],
+      },
+    });
+    const host = await openCoopHost(record, marketOf([], [contract]));
+    const before = host.getState().balance;
+    const sign = (intentId: string) =>
+      host.applyHostIntent(
+        intentOf(id, intentId, 'AcceptContract', {
+          contract: {
+            contractId: contract.id,
+            name: contract.name,
+            employerFactionId: contract.employerId,
+          },
+        }),
+      );
+    const signed = await sign('intent-c3-accept');
+    const again = await sign('intent-c3-again');
+
+    expect([signed.ok, again.ok]).toEqual([true, false]);
+    // Transport step 7 pays half.
+    expect(host.getState().balance).toBe(before + 250_000);
+    expect((await replayed(id)).balance).toBe(before + 250_000);
+    expect(storedRow(id).balance).toBe(before + 250_000);
+    const saved = (await callId('GET', id))
+      .json as unknown as SerializedCampaign;
+    expect(
+      saved.body.finances.transactions.filter(
+        (entry) => entry.id === 'tx-journey-pay-contract-c3',
+      ),
+    ).toHaveLength(1);
   });
 });
