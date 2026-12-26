@@ -52,7 +52,7 @@ The requirements are in the owner's [order of work](OWNER-DECISIONS.md#order-of-
 
 ### History and repair
 
-11. **Missing** (repair under way in pull request #4123). A friend's copy notices every difference, is never lost and shows who went back and how far; when records differ, proof comes first, then the leader chooses, and everybody sees what was set aside.
+11. **Partly** (a friend's copy now notices a different history, also of the same length, and stays until the new one is checked). Still missing: the copy that loses is kept, everybody sees who went back and how far, and when records differ proof comes first, then the leader chooses, and everybody sees what was set aside.
 12. **Missing.** When the leading computer is lost, the others open a sealed copy together (with two people: the rescue code and the friend's device), and the old computer cannot go on as leader.
 13. **Missing.** A damaged campaign opens read-only and offers the last good save or a friend's matching copy, and the damaged one stays until the campaign is deleted. A friend's copy of a campaign is unsigned and incomplete today, so the last good save comes first.
 14. **Partly** (a friend's MekStation refuses another key for a game). A device that answers with another signing key under a known name is refused until the change is proven.

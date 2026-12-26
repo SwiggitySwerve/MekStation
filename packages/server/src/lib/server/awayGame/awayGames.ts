@@ -32,8 +32,8 @@ export interface IAwayGamesOptions {
   readonly book: AwayGameBook;
   readonly store: IRecordStore;
   readonly build: IDoorBuild;
-  /** Puts a complete battle in the Replay Library. */
-  readonly saveReplay: (matchId: string) => Promise<void>;
+  /** Puts a complete battle in the Replay Library; false when it is not there. */
+  readonly saveReplay: (matchId: string) => Promise<boolean>;
   /** Replaced only by tests. */
   readonly connect?: (options: IDoorClientOptions) => IDoorClient;
   readonly askMs?: number;
@@ -64,7 +64,10 @@ interface IFollowed {
   row: IAwayGameRow;
   door: IDoorClient;
   state: AwayGameState;
+  /** Battles in the Replay Library. */
   readonly saved: Set<string>;
+  /** Battles that are complete here but not in the library yet. */
+  readonly unsaved: Set<string>;
   buildNotice: string | null;
   recordNotice: string | null;
   campaignNotice: string | null;
@@ -74,6 +77,9 @@ interface IFollowed {
   wait: number;
   lastAnswer: number;
 }
+
+const NOT_SAVED =
+  'The battle is here, but could not be put in your Replay Library yet. It is tried again by itself.';
 
 const refuse = (error: string) => ({ ok: false, error }) as const;
 
@@ -115,18 +121,34 @@ export function createAwayGames(options: IAwayGamesOptions): IAwayGames {
     }
   }
 
-  /** Copies what is new; true when nothing more will come. */
-  async function copyAll(
-    game: IFollowed,
-    info: IDoorGameInfo,
-  ): Promise<boolean> {
+  /** Tries to save a complete battle; the next round tries again if it fails. */
+  async function save(game: IFollowed, matchId: string): Promise<boolean> {
+    const done = await saveReplay(matchId);
+    if (done) {
+      game.unsaved.delete(matchId);
+      game.saved.add(matchId);
+    } else game.unsaved.add(matchId);
+    return done;
+  }
+
+  /** Notes that nothing more will come once the single battle is saved. */
+  function finish(game: IFollowed): boolean {
+    const { row, saved } = game;
+    if (row.kind !== 'battle' || !saved.has(row.matchId)) return false;
+    game.state = 'finished';
+    book.finish(row.matchId);
+    return true;
+  }
+
+  /** Copies what is new. */
+  async function copyAll(game: IFollowed, info: IDoorGameInfo): Promise<void> {
     const { row, door, saved } = game;
     const signer = row.recordKey;
     if (!signer || info.recordKey !== signer) {
       game.recordNotice = signer
         ? 'Another computer answers at this address, so no copy is kept.'
         : 'The host keeps no signed record, so there is no copy.';
-      return false;
+      return;
     }
     let notice: string | null = null;
     for (const matchId of info.battles) {
@@ -140,17 +162,18 @@ export function createAwayGames(options: IAwayGamesOptions): IAwayGames {
       });
       if (step.kind === 'refused') throw new Error(step.reason);
       notice ??= step.notice;
-      if (!step.finished) continue;
-      await saveReplay(matchId);
-      saved.add(matchId);
+      if (step.finished && !(await save(game, matchId))) notice = NOT_SAVED;
     }
     game.recordNotice = notice;
     if (info.campaignId) await copyCampaign(game, info.campaignId);
-    return row.kind === 'battle' && saved.has(row.matchId);
   }
 
   /** One round. Returns whether to ask again. */
   async function ask(game: IFollowed): Promise<boolean> {
+    // A complete battle needs no answer from the host any more.
+    for (const matchId of game.unsaved)
+      if (await save(game, matchId)) game.recordNotice = null;
+    if (finish(game)) return false;
     const info = await game.door.game();
     if (info.kind === 'refused') {
       if (info.reason === 'not-joined') {
@@ -165,12 +188,11 @@ export function createAwayGames(options: IAwayGamesOptions): IAwayGames {
       return false;
     }
     game.buildNotice = compareBuilds(info.value.build, build);
-    const finished = await copyAll(game, info.value);
+    await copyAll(game, info.value);
     game.lastAnswer = Date.now();
     game.wait = askMs;
-    game.state = finished ? 'finished' : 'following';
-    if (finished) book.finish(game.row.matchId);
-    return !finished;
+    game.state = 'following';
+    return !finish(game);
   }
 
   function follow(game: IFollowed): void {
@@ -201,6 +223,7 @@ export function createAwayGames(options: IAwayGamesOptions): IAwayGames {
       door,
       state: 'following',
       saved: new Set(),
+      unsaved: new Set(),
       buildNotice: null,
       recordNotice: null,
       campaignNotice: null,
