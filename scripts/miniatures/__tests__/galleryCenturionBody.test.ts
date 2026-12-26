@@ -20,6 +20,7 @@ const shin =
 describeBodyLosses('centurion', {
   chassisId: 'centurion-original',
   waist: 61,
+  solidFittings: true,
   panes: ['hd-glass-visor'],
   missing: [S.RIGHT_HAND],
   losses: [

@@ -12,5 +12,10 @@ export const centurion = sculptedBody(
     'la-finger-c2',
     'hd-nape-side-b-l',
     'hd-nape-side-b-r',
+    'hd-crest-hook-l',
+    'hd-crest-hook-r',
+    'hd-nape-side-a-l',
+    'hd-nape-side-a-r',
+    'ct-bearing-clip-l',
   ],
 );
