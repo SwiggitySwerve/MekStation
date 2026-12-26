@@ -911,6 +911,91 @@ function damageNewest(
     .run(gzipSync(JSON.stringify(bad)));
 }
 it.each([
+  { coop: false, damage: 'index' },
+  { coop: true, damage: 'index' },
+  { coop: false, damage: 'unrelated result' },
+  { coop: false, damage: 'torn save' },
+])(
+  'closes only the excluded battle after a damaged $damage (co-op $coop)',
+  async ({ coop, damage }) => {
+    await put({
+      ...first().body,
+      ...(coop && {
+        coopSession: { mode: 'host' as const, matchId: 'session' },
+      }),
+    });
+    // In co-op the pilot died in the first battle. Only the receipt can
+    // corroborate the second result.
+    await count(coop ? lostBattle('battle-1') : wounded('battle-1'));
+    const later = wounded('battle-2');
+    await count(later);
+    const receipts = () =>
+      db()
+        .prepare(
+          'SELECT * FROM campaign_combat_outcome_inbox WHERE campaign_id=?',
+        )
+        .all(ID);
+    expect(receipts()).toHaveLength(coop ? 2 : 0);
+    cutOff();
+    if (damage === 'unrelated result') damageNewest(damage);
+    else
+      db()
+        .prepare(
+          'UPDATE campaign_battle_saves SET battle_ids=?, save=coalesce(?, save) WHERE campaign_id=? AND version=2',
+        )
+        .run(
+          JSON.stringify([damage === 'index' ? 'phantom' : later.matchId]),
+          damage === 'torn save' ? Buffer.from('torn') : null,
+          ID,
+        );
+    const evidence = () => [stored(), receipts(), history(), xpRows()];
+    const original = evidence();
+    const preview = (await look())!.save!;
+    expect(preview).toMatchObject({
+      source: 'battle',
+      version: 1,
+      lost: { battleIds: ['battle-2'], recountedBattleIds: ['battle-1'] },
+    });
+    const copy = await repair();
+    expect(copy.body.battleCorrections?.at(-1)?.lost.battleIds).toEqual([
+      'battle-2',
+    ]);
+    expect(copy.body.processedBattleIds).toEqual(['battle-2']);
+    await count(copy.body.pendingBattleOutcomes![0]!, copy.campaignId);
+    const late = planSavedBattle(
+      record(copy.campaignId),
+      later,
+      [vaultPilot()],
+      copy.savedAt,
+    );
+    expect(late.plan.summary.skippedDuplicate).toBe(true);
+    expect(evidence()).toEqual(original);
+  },
+);
+
+it.each(['unrelated result', 'no index or payload'])(
+  'refuses repair when no record identifies the excluded battle (%s)',
+  async (damage) => {
+    await play();
+    cutOff();
+    if (damage === 'unrelated result') damageNewest(damage);
+    else
+      db()
+        .prepare(
+          "UPDATE campaign_battle_saves SET save=X'00', battle_ids='[]' WHERE version=2",
+        )
+        .run();
+    const original = stored();
+    expect((await look())?.save).toBeNull();
+    expect(
+      (await call(repairHandler, 'POST', { source: 'battle', version: 1 }))
+        .status,
+    ).toBe(404);
+    expect(stored()).toEqual(original);
+  },
+);
+
+it.each([
   'authority',
   'id',
   'forces',
@@ -933,7 +1018,6 @@ it.each([
   'wrong report',
   'null pilot receipt',
   'malformed pilot total',
-  'unrelated result',
   'null force',
   'null standing',
   'deployed units',
@@ -2052,7 +2136,7 @@ describe('recounting a repaired battle after correction', () => {
     }
   }
 
-  async function correct(id: string, target = matchId) {
+  async function correct(id: string, target = matchId, hits = 2) {
     const result = await call(
       correctionHandler,
       'POST',
@@ -2060,13 +2144,13 @@ describe('recounting a repaired battle after correction', () => {
         matchId: target,
         baseVersion: record(id).version,
         reason: 'Another pilot hit',
-        correction: { pilotHits: { 'unit-a': 2 } },
+        correction: { pilotHits: { 'unit-a': hits } },
       },
       id,
     );
     expect(result.status).toBe(200);
     const pending = record(id).body.pendingBattleOutcomes![0]!;
-    expect(pending.unitDeltas[0]!.pilotState.wounds).toBe(2);
+    expect(pending.unitDeltas[0]!.pilotState.wounds).toBe(hits);
     return pending;
   }
 
@@ -2207,6 +2291,76 @@ describe('recounting a repaired battle after correction', () => {
         xp: elsewhere + 1,
         total: expected.total + 1,
       });
+    },
+  );
+
+  it.each(['before', 'after', 'none', 'untrained'])(
+    'keeps vault purchases between corrections with outside credit %s',
+    async (timing) => {
+      const { cost } = getPilotService().canImproveGunnery(vaultPilot());
+      if (cost === null) throw new Error('No training');
+      getPilotRepository().addXp(pilotId, cost - (timing === 'before' ? 2 : 1));
+      await put({
+        ...first().body,
+        coopSession: { mode: 'host', matchId: 'session' },
+      });
+      await settle(ID, won());
+      const later = won();
+      await settle(ID, {
+        ...later,
+        matchId: 'later',
+        report: { ...later.report, matchId: 'later' },
+      });
+      cutOff();
+      damageNewest('missing player delta');
+      const source = original();
+      const copy = await repair();
+      const id = copy.campaignId;
+      await settle(id, copy.body.pendingBattleOutcomes![0]!);
+      await settle(id, await correct(id));
+      const outside = () =>
+        applyCampaignPilotRecords(db(), {
+          campaignId: 'other',
+          pilots: [{ pilotId, earned: 1, unspent: 1 }],
+        });
+      if (timing === 'before') outside();
+      if (timing !== 'untrained') {
+        expect(
+          (
+            await call(
+              trainHandler,
+              'POST',
+              { purchaseId: 'training' },
+              pilotId,
+            )
+          ).status,
+        ).toBe(200);
+        expect(career()).toEqual({ gunnery: 3, xp: 0, total: cost });
+      }
+      if (timing === 'after' || timing === 'untrained') outside();
+      const expected = career();
+      const salvage = pool(id);
+      for (const hits of [1, 6, 6, 1, 2]) {
+        await settle(id, await correct(id, matchId, hits));
+        const lost = Number(timing === 'untrained' && hits === 6);
+        expect(career()).toEqual({
+          ...expected,
+          xp: expected.xp - lost,
+          total: expected.total - lost,
+        });
+        // A fatal result has no award. Its old paid receipt must not
+        // absorb a point from the next battle.
+        expect(
+          db()
+            .prepare(
+              'SELECT credited FROM pilot_campaign_xp WHERE campaign_id=? AND pilot_id=?',
+            )
+            .pluck()
+            .get(id, pilotId),
+        ).toBe(hits === 6 ? 0 : 1);
+        expect(original()).toEqual(source);
+        expect(pool(id)).toBe(salvage);
+      }
     },
   );
 

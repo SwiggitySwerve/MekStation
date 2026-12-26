@@ -125,11 +125,10 @@ function goodBody(save: ICampaignBattleSave): SerializedCampaignBody | null {
  * indexed save has aged out. A co-op receipt or a pilot's record of this
  * campaign proves it. A result still waiting for its first count does not.
  */
-function countedWhileWaiting(
+function recordedBattles(
   db: Database.Database,
   saved: SerializedCampaignBody,
-): string[] {
-  if (!saved.pendingBattleOutcomes?.length) return [];
+): (id: string) => boolean {
   const recorded = new Set(
     readBattlePilots(getPilotRepository(), saved).flatMap((pilot) =>
       (pilot.battleRecords ?? []).flatMap((battle) =>
@@ -137,12 +136,9 @@ function countedWhileWaiting(
       ),
     ),
   );
-  return saved.pendingBattleOutcomes.flatMap(({ matchId }) =>
+  return (matchId) =>
     recorded.has(matchId) ||
-    readCombatOutcomeReceipt(db, matchId)?.campaignId === saved.id
-      ? [matchId]
-      : [],
-  );
+    readCombatOutcomeReceipt(db, matchId)?.campaignId === saved.id;
 }
 
 /** The newest state of the campaign that is whole; null without one. */
@@ -191,6 +187,20 @@ function lastGoodSave(
     .toSorted((a, b) => b.save.record.version - a.save.record.version)[0];
   if (!found) return null;
   const { saved, save } = found;
+  const counted = battlesCountedSince(
+    db,
+    campaignId,
+    save.record.version,
+    (candidate) => {
+      const body = goodBody(candidate);
+      if (!body) return null;
+      const recorded = recordedBattles(db, body);
+      return (id) => !body.processedBattleIds?.includes(id) && recorded(id);
+    },
+  );
+  if (!counted) return null;
+  const waiting =
+    saved.pendingBattleOutcomes?.map(({ matchId }) => matchId) ?? [];
   return {
     ...found,
     current: {
@@ -203,8 +213,8 @@ function lastGoodSave(
           // The log covers co-op results even after their saves expire.
           // Unshared battles still need the local save index.
           ...combatOutcomesAfter(db, campaignId, save.journalRevision),
-          ...battlesCountedSince(db, campaignId, save.record.version),
-          ...countedWhileWaiting(db, saved),
+          ...counted,
+          ...(waiting.length ? waiting.filter(recordedBattles(db, saved)) : []),
         ]),
       ],
     },

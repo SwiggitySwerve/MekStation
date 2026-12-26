@@ -61,12 +61,7 @@ export function recordRepairRecount(
   );
   if (!repair) return;
   const read = readCampaignMigrationMarker(campaignId, db);
-  if (
-    read.kind !== 'ok' ||
-    !read.marker.repairOf ||
-    read.marker.repairOf.earned
-  )
-    return;
+  if (read.kind !== 'ok' || !read.marker.repairOf) return;
   const inherited =
     read.marker.repairOf.waiting ?? repair.lost.recountedBattleIds;
   if (
@@ -77,7 +72,7 @@ export function recordRepairRecount(
   const earned = earnedByPilot(body);
   // Spent credit may include later battles the fallback lost altogether.
   // Once the recount is complete, only its own earnings can offset future XP.
-  if (repair.lost.battleIds.length) {
+  if (repair.lost.battleIds.length || read.marker.repairOf.prepaid) {
     const cap = db.prepare(
       'UPDATE pilot_campaign_xp SET credited = ? WHERE campaign_id = ? AND pilot_id = ? AND credited > ?',
     );
@@ -85,12 +80,34 @@ export function recordRepairRecount(
       cap.run(amount, campaignId, pilotId, amount);
     }
   }
+  // Later corrections can lower the actual award. Release the excess
+  // receipt, but keep the initial paid limit in case the result changes back.
+  if (read.marker.repairOf.earned) return;
   writeCampaignMigrationMarker(
     {
       ...read.marker,
       repairOf: { ...read.marker.repairOf, earned },
     },
     db,
+  );
+}
+
+/** Only unspent credit from this campaign can be taken back. A purchase
+ * can exhaust the balance before an outside award arrives. */
+export function reclaimablePilotXp(
+  xp: number,
+  total: number,
+  credited: number,
+  retained: number,
+  saved?: ICampaignBattleSave['pilots'][number],
+): number {
+  const outsideAtSave = saved
+    ? Number(saved.pilot.total_xp_earned) - (saved.credited ?? 0)
+    : 0;
+  const outsideGains = Math.max(0, total - credited - outsideAtSave);
+  return Math.min(
+    Math.max(0, credited - retained),
+    Math.max(0, xp - outsideGains),
   );
 }
 
@@ -125,11 +142,8 @@ export function creditRepairPilots(
   const roster = earnedByPilot(body);
   // Use the vault receipt here. A browser may send the pilot credit
   // before the campaign save, while its saved roster still trails by one.
-  const otherEarningsAtSave = new Map(
-    savedPilots.map(({ pilot, credited }) => [
-      pilot.id,
-      Number(pilot.total_xp_earned) - (credited ?? 0),
-    ]),
+  const pilotsAtSave = new Map(
+    savedPilots.map((saved) => [saved.pilot.id, saved]),
   );
   const debit = db.prepare(
     'UPDATE pilots SET xp=xp-?, total_xp_earned=max(0,total_xp_earned-?) WHERE id=?',
@@ -160,15 +174,13 @@ export function creditRepairPilots(
       // The vault keeps purchased skills. Only experience actually taken
       // back may be paid again when a pending battle is recounted.
       const retained = Math.min(credited, roster[pilotId] ?? 0);
-      const sinceSave = credited - retained;
-      // Lifetime gains since this save beyond this campaign's own awards
-      // belong to other work. A purchase may have exhausted the balance
-      // before those gains arrived. Never use them to pay for the repair.
-      const elsewhere = Math.max(
-        0,
-        total - credited - (otherEarningsAtSave.get(pilotId) ?? 0),
+      const reclaimed = reclaimablePilotXp(
+        xp,
+        total,
+        credited,
+        retained,
+        pilotsAtSave.get(pilotId),
       );
-      const reclaimed = Math.min(sinceSave, Math.max(0, xp - elsewhere));
       if (reclaimed > 0) debit.run(reclaimed, reclaimed, pilotId);
       // The pilot receipt can also arrive before the battle record or
       // campaign save. Carry paid credit across that interruption, without
