@@ -55,69 +55,117 @@ function DeviceRequest({
   request,
   inBattle,
   awayPlayers = [],
+  primary,
   decide,
 }: {
   readonly request: IHomeDoorRequest;
   readonly inBattle: boolean;
   readonly awayPlayers: OpenDoor['awayPlayers'];
+  readonly primary: boolean;
   readonly decide: (decision: HomeDoorDeviceAction) => void;
 }) {
   const { requestId, word } = request;
   const reason = useId();
+  const check = useId();
   const [picked, setPicked] = useState('');
   // Only the server knows which guest seats can move. Clear a choice on
   // return, even if that player goes away again during the same request.
-  const player =
-    inBattle && awayPlayers.find(({ playerId }) => playerId === picked);
+  const options = inBattle ? awayOptions(awayPlayers) : [];
+  const player = options.find(({ value }) => value === picked);
+  const blocked = inBattle && !options.length;
   if (picked && !player) setPicked('');
+  const destination = (
+    <>
+      <bdi>{request.displayName}’s</bdi>{' '}
+      {request.kind === 'browser' ? 'browser' : 'MekStation'}
+    </>
+  );
   return (
     <div
       data-testid="home-door-request"
       role="group"
       aria-label={`Request from ${request.displayName}`}
-      className="flex flex-wrap items-center gap-2 py-1"
+      className="flex min-w-0 flex-wrap items-end gap-2 py-2 [overflow-wrap:anywhere]"
     >
-      <div className="flex min-w-0 flex-1 basis-48 flex-wrap items-center gap-x-3">
-        <DeviceName {...request} />
-        <strong
-          data-testid="home-door-check-word"
-          className="text-text-theme-primary font-mono text-base"
-        >
-          {word}
-        </strong>
-      </div>
-      {inBattle &&
-        (awayPlayers.length ? (
-          <div className="w-48 max-w-full">
-            <Select
-              id={reason}
-              variant="compact"
-              aria-label="Away Player"
-              placeholder="Choose Away Player"
-              value={picked}
-              onChange={(event) => setPicked(event.target.value)}
-              options={awayOptions(awayPlayers)}
-            />
+      <div className="min-w-0 flex-1 basis-80 space-y-1">
+        <div id={check} className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <div className="min-w-0">
+            <h3 className="text-text-theme-primary font-semibold">
+              {inBattle ? 'Seat Request' : 'Join Request'}
+            </h3>
+            <DeviceName {...request} />
           </div>
-        ) : (
-          <span id={reason}>No guest is away.</span>
-        ))}
-      <div className="ml-auto flex items-center gap-2">
+          <strong
+            data-testid="home-door-check-word"
+            className="text-accent font-mono text-2xl"
+          >
+            {word}
+          </strong>
+          {!blocked && (
+            <p className="basis-full">
+              Check both screens. Decline if the words differ.
+            </p>
+          )}
+        </div>
+        {options.length > 0 && (
+          <Select
+            label="Away Player"
+            variant="compact"
+            placeholder="Choose Away Player"
+            value={picked}
+            onChange={(event) => setPicked(event.target.value)}
+            options={options}
+          />
+        )}
+        <div id={reason}>
+          {blocked ? (
+            <p>
+              No guest is away. Only an away guest’s seat can move. Decline or
+              wait.
+            </p>
+          ) : (
+            <>
+              {inBattle && (
+                <p className="text-text-theme-primary">
+                  {player ? (
+                    <>
+                      Move <bdi>{player.label}’s</bdi> seat to {destination}?
+                      The old device disconnects.
+                    </>
+                  ) : (
+                    <>
+                      Choose an away player to move their seat to {destination}.
+                    </>
+                  )}
+                </p>
+              )}
+              <p>
+                Allow remembers this device. It can join future lobbies without
+                a code.
+              </p>
+            </>
+          )}
+        </div>
+      </div>
+      <div className="ml-auto flex items-center gap-2 max-sm:w-full">
         <Button
-          variant="ghost"
+          variant={blocked ? 'secondary' : 'ghost'}
+          aria-describedby={check}
           onClick={() => decide({ action: 'decline', requestId })}
         >
           Decline
         </Button>
         <Button
+          variant={primary ? 'primary' : 'secondary'}
+          className="min-w-24 max-sm:grow"
           disabled={inBattle && !player}
-          aria-describedby={inBattle && !player ? reason : undefined}
+          aria-describedby={`${check} ${reason}`}
           onClick={() => {
             if (inBattle && !player) return;
             decide({
               action: 'allow',
               requestId,
-              ...(player && { playerId: player.playerId }),
+              ...(player && { playerId: player.value }),
             });
           }}
         >
@@ -138,6 +186,7 @@ export function HomeDoorDevices({
   readonly onDecide: (decision: HomeDoorDeviceAction) => Promise<unknown>;
 }): React.ReactElement | null {
   const [busy, setBusy] = useState(false);
+  const forgetEffect = useId();
   if (!requests.length && !devices.length) return null;
   const numbers = duplicateNumbers(
     devices.map(({ kind, displayName }) => `${kind}:${displayName}`),
@@ -147,33 +196,31 @@ export function HomeDoorDevices({
     void onDecide(decision).finally(() => setBusy(false));
   };
 
+  const primary = requests.length === 1;
   return (
     <fieldset disabled={busy} className="mt-2 min-w-0 space-y-1">
       {requests.length > 0 && (
-        <div className="border-border-theme border-t pt-2">
-          <p>
-            Check that both screens show the same word. Allow remembers this
-            device.
-            {inBattle && ' Moving a seat disconnects the old device.'}
-          </p>
-          <div className="divide-border-theme divide-y">
-            {requests.map((request) => (
-              <DeviceRequest
-                key={request.requestId}
-                request={request}
-                inBattle={inBattle}
-                awayPlayers={awayPlayers}
-                decide={decide}
-              />
-            ))}
-          </div>
+        <div className="border-border-theme divide-border-theme divide-y border-t">
+          {requests.map((request) => (
+            <DeviceRequest
+              key={request.requestId}
+              request={request}
+              inBattle={inBattle}
+              awayPlayers={awayPlayers}
+              primary={primary}
+              decide={decide}
+            />
+          ))}
         </div>
       )}
       {devices.length > 0 && (
-        <Disclosure title="Remembered Devices">
-          <p>
-            Forget disconnects the device. It will need permission to join
-            again.
+        <Disclosure
+          title="Remembered Devices"
+          className="border-border-theme-subtle rounded border max-md:[&>summary]:min-h-11"
+        >
+          <p id={forgetEffect}>
+            Forget disconnects the device. It will need approval or a code to
+            join again.
           </p>
           {numbers.some(Boolean) && (
             <p>Matching devices are numbered in the order you allowed them.</p>
@@ -187,11 +234,12 @@ export function HomeDoorDevices({
                   data-testid="home-door-device"
                   key={device.deviceId}
                   aria-label={label}
-                  className="flex items-center justify-between gap-2 pt-2"
+                  className="flex items-center gap-3 pt-2"
                 >
                   <DeviceName {...device} number={number} />
                   <Button
                     variant="danger"
+                    aria-describedby={forgetEffect}
                     aria-label={number ? `Forget ${label}` : undefined}
                     onClick={() =>
                       decide({ action: 'forget', deviceId: device.deviceId })

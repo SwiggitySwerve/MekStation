@@ -54,6 +54,7 @@ function renderLobby(
   match?: ILobbyUpdated['match'],
   disconnectedSlots?: ILobbyUpdated['disconnectedSlots'],
   sharing?: React.ReactNode,
+  pendingRequest = false,
 ) {
   const onIntent = jest.fn();
   const onLeave = jest.fn();
@@ -74,10 +75,33 @@ function renderLobby(
       onIntent={onIntent}
       onLeave={onLeave}
       sharing={sharing}
+      pendingRequest={pendingRequest}
     />,
   );
   return { onIntent, onLeave };
 }
+
+it.each([false, true])(
+  'puts a pending request before setup and keeps the host controls available (ready %s)',
+  (ready) => {
+    renderLobby(
+      'host',
+      duel({ ready }, { occupant: guest, ready: true }),
+      undefined,
+      undefined,
+      <span>Join Request</span>,
+      true,
+    );
+    expect(screen.getByText('Join Request')).toAppearBefore(
+      screen.getByText('Battle Setup'),
+    );
+    const action = screen.getByRole('button', {
+      name: ready ? 'Launch Match' : 'Ready',
+    });
+    expect(action).toBeEnabled();
+    expect(action).not.toHaveClass('bg-accent');
+  },
+);
 
 describe('a match with hidden information', () => {
   const hidden = {

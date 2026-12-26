@@ -391,6 +391,7 @@ export default function LobbyPage(): React.ReactElement {
 
   const { resolution, resolveError, askAgain } = useInviteResolution(roomCode);
   const [atDoor] = useState(isAtHomeDoor);
+  const [pendingRequest, setPendingRequest] = useState(false);
   // Someone who signed in on the Multiplayer page is not signed in again.
   const [signedIn, setSignedIn] = usePlayerSession();
   const [tokenState, setTokenState] = useState(signedIn);
@@ -709,8 +710,10 @@ export default function LobbyPage(): React.ReactElement {
           </Notice>
         )}
         <LobbyPanel
+          pendingRequest={pendingRequest}
           sharing={
             <HomeDoorControl
+              onPendingChange={setPendingRequest}
               matchId={resolution.matchId}
               auth={tokenState}
               session={session}

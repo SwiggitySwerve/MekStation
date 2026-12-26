@@ -26,6 +26,15 @@ export const PAGE_HEADERS = {
 
 // The door serves no app assets. Match the default theme and the primary
 // button in src/components/ui, including the fine-pointer rule in controlSize.
+// Emphasize Ask to Join for a name alone and the invitation for both fields.
+// The battle request sits outside the form and stays primary.
+const OUTLINED = `:is(
+  form:invalid button:not([formaction]),
+  form #code:valid ~ button[formaction],
+  form #name:invalid ~ button[formaction],
+  .secondary,
+  .alternative a
+)`;
 const STYLE = `
 body{font:16px/1.5 system-ui,sans-serif;background:#0c0f11;color:#f6f4ed;max-width:24rem;margin:3rem auto;padding:0 1rem;overflow-wrap:anywhere}
 h1{font-size:1.875rem;line-height:1.2;margin:0 0 .5rem}
@@ -38,18 +47,21 @@ summary:hover{background:#20272b}
 input::placeholder{color:#a2acb3;opacity:1}
 input + .problem{margin-top:.5rem}
 strong{color:#f6f4ed}
-main:has(> a,> details){margin-top:22svh}
+main:has(> a:last-child){margin-top:22svh}
+details,.returning,.alternative{margin-top:1.5rem;padding-top:1rem;border-top:1px solid #394249}
+.returning,.alternative{font-size:.875rem}
+.word{margin:1.5rem 0;text-align:center}
+.word strong{display:block;font-size:2.5rem;line-height:1.2;color:#fbbf24}
 label{display:block;margin:1rem 0 .25rem;font-size:.875rem;font-weight:500}
 input,button,a{box-sizing:border-box;width:100%;min-height:44px;padding:4px 12px;border:1px solid transparent;border-radius:6px}
 @media (min-width:768px) and (pointer:fine){input,button,a{min-height:32px}summary{line-height:32px}}
 input{font:inherit;line-height:1.25;border-color:#87929a;background:#14181a;color:inherit}
 button,a{display:flex;align-items:center;justify-content:center;margin-top:1.25rem;font:500 .875rem/1.25rem system-ui,sans-serif;text-align:center;text-decoration:none;background:#fbbf24;color:#07121c;cursor:pointer}
 button:hover,a:hover{background:#f59e0b}
-form:invalid button:not([formaction]){background:transparent;border-color:#87929a;color:inherit}
-form:invalid button:not([formaction]):hover{background:#14181a}
-form:valid .required{visibility:hidden}
-.secondary{margin-top:.5rem;background:transparent;border-color:#87929a;color:inherit}
-.secondary:hover{background:#14181a}
+form button + button,.alternative a{margin-top:.5rem}
+${OUTLINED}{background:transparent;border-color:#87929a;color:inherit}
+${OUTLINED}:hover{background:#14181a}
+#name:valid + .required{visibility:hidden}
 input:focus,:focus-visible{outline:2px solid #f6f4ed;outline-offset:2px}`;
 
 export function writePage(
@@ -62,6 +74,9 @@ export function writePage(
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MekStation</title><style>${STYLE}</style></head><body><main>${body}</main></body></html>`,
   );
 }
+
+// A first visit and a return without a usable seat can show the same page.
+const RETURN_HELP = `<p class="returning"><strong>Returning?</strong> If your seat didn’t open here, use the device that controls it or choose Ask to Join to request a move.</p>`;
 
 /**
  * The code form. `problem` is one of the door's own sentences; `code` comes
@@ -80,23 +95,21 @@ export function writeEntryPage(
     : '';
   const codeError = status === 401;
   const focusCode = !code && (!problem || codeError);
-  const codeAttributes = code
-    ? `value="${code}"`
-    : `placeholder="XXXX XXXX" aria-describedby="${codeError ? 'problem ' : ''}code-hint"`;
+  const codeAttributes = code ? `value="${code}"` : 'placeholder="XXXX XXXX"';
   // Keep one name and match selection for both submissions. During a battle
   // the request stays visible while the lobby code is behind the disclosure.
   const nameField = `<label for="name">Your Name</label>
-<input id="name" name="name" form="entry" autocomplete="nickname" required maxlength="64"${code ? ' autofocus' : ''} aria-describedby="required">
-<p id="required" class="hint required">${started ? 'Enter your name to ask for your seat.' : code ? 'Enter your name to join.' : 'Enter your name. You can ask to join without a code.'}</p>`;
-  const ask = `<button type="submit" form="entry" ${started ? '' : 'class="secondary" '}formaction="${ASK_TO_JOIN}" formnovalidate>Ask to Join</button>`;
+<input id="name" name="name" form="entry" autocomplete="nickname" required maxlength="64"${code ? ' autofocus aria-describedby="required"' : ''}>
+${code ? '<p id="required" class="hint required">Enter your name to join.</p>' : ''}`;
+  const ask = `<button type="submit" form="entry" formaction="${ASK_TO_JOIN}" formnovalidate>Ask to Join</button>`;
   const form = `<form method="post" action="${returnMatchId ? RETURN_TO_GAME : '/door'}" id="entry"${problem && !started ? ' aria-describedby="problem"' : ''}>
 ${returnMatchId ? `<input type="hidden" name="returnMatchId" value="${encodeURIComponent(returnMatchId)}">` : ''}
-<label for="code">Code</label>
-<input id="code" name="code" autocomplete="off" autocapitalize="characters" required maxlength="16" ${codeAttributes}${codeError ? ' aria-invalid="true"' : ''}${focusCode ? ' autofocus' : ''}>
+<label for="code">Invitation Code</label>
+<input id="code" name="code" autocomplete="off" autocapitalize="characters" required maxlength="16" ${codeAttributes} aria-describedby="${codeError ? 'problem ' : ''}code-hint"${codeError ? ' aria-invalid="true"' : ''}${focusCode ? ' autofocus' : ''}>
 ${codeError ? alert : ''}
-${code ? '' : '<p id="code-hint" class="hint">Ask the host for the current Home Network code.</p>'}
+<p id="code-hint" class="hint">Use the host’s current Home Network code.${started ? '' : ' Or leave it blank and choose Ask to Join.'}</p>
 ${started ? '' : nameField}
-<button type="submit"${started ? ' class="secondary"' : ''}>${started ? 'Join Open Lobby' : 'Join Game'}</button>
+<button type="submit"${started ? ' class="secondary"' : ''}>${started ? 'Join Open Lobby' : 'Join Game With Code'}</button>
 ${started ? '' : ask}
 </form>`;
   if (started) {
@@ -105,7 +118,7 @@ ${started ? '' : ask}
       status,
       `<h1>How to Rejoin</h1>
 ${alert}
-<p>If you can’t use that browser, contact the host to move your seat.</p>
+<p>If that doesn’t work, choose Ask to Join. The host can move your seat here.</p>
 ${nameField}
 ${ask}
 <details><summary>Enter Code for an Open Lobby</summary>
@@ -118,8 +131,28 @@ ${form}</details>`,
     status,
     `<h1>Join a Game</h1>
 ${codeError ? '' : alert}
-<p>Returning? Use the browser you joined with to find your seat.</p>
-${form}`,
+<p>Use an invitation code or ask the host to let you in with just your name.</p>
+${form}
+${RETURN_HELP}`,
+  );
+}
+
+/** The check word comes from the fixed list in homeDoorDevices. */
+export function writeWaitingPage(
+  res: ServerResponse,
+  word: string,
+  matchId: string,
+): void {
+  writePage(
+    res,
+    200,
+    `<meta http-equiv="refresh" content="2">
+<h1>Waiting for the Host</h1>
+<p class="word">Check Word <strong>${word}</strong></p>
+<p>Read the word to the host. They should press Allow only if the words match.</p>
+<p>Returning to a battle? Tell the host which player you are so they can choose your seat.</p>
+<div class="alternative">Stay here for approval. For an open lobby, you can use a code instead.
+<a href="${homeEntry(matchId)}">Enter Code</a></div>`,
   );
 }
 
@@ -164,9 +197,10 @@ export function writeRefusal(
   writePage(
     res,
     403,
-    `<h1>Link Not Available Here</h1>
-<p>To return to your seat, open this link in the browser you joined with.</p>
-<p>Joining with a new invitation? Ask the host for the code under Home Network.</p>
-<a href="${homeEntry(returnMatchId)}">Join a Game</a>`,
+    `<h1>Request Unavailable</h1>
+<p>If you asked to join, this page couldn’t confirm approval. You can stop waiting.</p>
+<p>Ask the host for a new invitation or the current Home Network code.</p>
+<a href="${homeEntry(returnMatchId)}">Back to Join Options</a>
+${RETURN_HELP}`,
   );
 }

@@ -124,7 +124,8 @@ it('leads with the saved seat and opens it without using the device name or a co
     within(first).getByRole('heading', { name: 'Return as Robin' }),
   ).toBeVisible();
   expect(first).toHaveTextContent(game.address);
-  expect(first).toHaveTextContent('No code needed.');
+  expect(first).toHaveTextContent('Host responded for this saved game.');
+  expect(first).not.toHaveTextContent(/no code needed|remembered/i);
   expect(
     screen.getByText('A copy of each battle is kept here once it is over.'),
   ).toBeVisible();
@@ -352,8 +353,12 @@ it('explains the filled code after a mismatch and reports a failed retry without
   const alternative = screen.getByRole('button', {
     name: 'Open the Game as Blair',
   });
-  expect(screen.getByText('No code needed.')).toAppearBefore(alternative);
-  expect(alternative).toHaveAccessibleDescription(/No code needed.*Host at/);
+  expect(
+    screen.getByText('Host responded for this saved game.'),
+  ).toAppearBefore(alternative);
+  expect(alternative).toHaveAccessibleDescription(
+    /Host responded for this saved game.*Host at/,
+  );
   expect(retry).toHaveAccessibleDescription(/retry when the host confirms/i);
   fireEvent.click(retry);
   expect(await screen.findByText('Still a Different Game')).toBeVisible();
@@ -408,7 +413,9 @@ it('keeps the selected campaign details with its form and the other saved action
   const open = screen.getByRole('button', { name: 'Open the Game as Blair' });
   expect(saved).toAppearBefore(open);
   expect(open).toAppearBefore(screen.getByText(/Dec 25/));
-  expect(open).toHaveAccessibleDescription(/No code needed/);
+  expect(open).toHaveAccessibleDescription(
+    /Host responded for this saved game/,
+  );
   expect(
     screen.getByRole('list', { name: 'Games You Joined' }).children,
   ).toHaveLength(1);
@@ -604,6 +611,95 @@ function askToJoin(): void {
   fireEvent.click(screen.getByRole('button', { name: 'Ask to Join' }));
 }
 
+it('places the request before the separate code route and keeps the browser note last', () => {
+  render(<AwayGames />);
+  fireEvent.change(screen.getByLabelText('Address'), {
+    target: { value: game.address },
+  });
+  fireEvent.change(screen.getByLabelText('Your Name'), {
+    target: { value: 'Robin' },
+  });
+  const ask = screen.getByRole('button', { name: 'Ask to Join' });
+  const code = screen.getByLabelText('Code');
+  expect(ask).toHaveAccessibleDescription(/without a code/i);
+  expect(ask).toAppearBefore(code);
+  expect(code).toHaveAccessibleDescription(/without a code/i);
+  const join = screen.getByRole('button', { name: 'Join Game' });
+  expect(code).toAppearBefore(join);
+  expect(join).toHaveAccessibleDescription(/code is required/i);
+  expect(join).toAppearBefore(screen.getByText(/opens in your browser/));
+  expect(posted).toEqual([]);
+});
+
+it('keeps the code route self-contained when requests are unavailable', () => {
+  useIdentityStore.setState({ lacksPassword: true });
+  render(<AwayGames />);
+  fireEvent.change(screen.getByLabelText('Address'), {
+    target: { value: game.address },
+  });
+  fireEvent.change(screen.getByLabelText('Your Name'), {
+    target: { value: 'Robin' },
+  });
+  expect(screen.queryByRole('button', { name: 'Ask to Join' })).toBeNull();
+  expect(screen.getByLabelText('Code')).toHaveAccessibleDescription(
+    /address and code.*Home Network/,
+  );
+  expect(screen.queryByText(/without a code|without asking/i)).toBeNull();
+});
+
+it('leads with the word and then the code route when approval ends with saved games present', async () => {
+  jest.useFakeTimers();
+  try {
+    waiting = true;
+    render(<AwayGames />);
+    askToJoin();
+    const word = await screen.findByTestId('away-check-word');
+    games = [game];
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(5000);
+    });
+    const saved = screen.getByRole('list', { name: 'Games You Joined' });
+    expect(word).toAppearBefore(saved);
+    expect(word).toHaveClass('block', 'text-3xl');
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /Robin.*Cedar.*both screens.*Allow/,
+    );
+    expect(
+      screen.getByRole('button', { name: 'Open the Game' }),
+    ).not.toHaveClass('bg-accent');
+    refusal =
+      'The host did not let you in. Join again with the code on their screen.';
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(2000);
+    });
+    const code = screen.getByLabelText('Code');
+    expect(screen.getByText(refusal)).toAppearBefore(code);
+    const join = screen.getByRole('button', { name: 'Join Game' });
+    expect(code).toAppearBefore(join);
+    expect(join).toAppearBefore(
+      screen.getByRole('button', { name: 'Ask to Join' }),
+    );
+    expect(join).toAppearBefore(
+      screen.getByRole('list', { name: 'Games You Joined' }),
+    );
+    expect(join).toHaveAccessibleDescription(/host did not let you in/i);
+    expect(screen.getByLabelText('Your Name')).toHaveValue('Robin');
+    expect(screen.getByLabelText('Address')).toHaveValue('192.168.1.20');
+    expect(window.open).not.toHaveBeenCalled();
+    refusal = null;
+    fireEvent.change(code, { target: { value: 'ABCD EFGH' } });
+    expect(join).toHaveClass('bg-accent');
+    fireEvent.click(join);
+    await waitFor(() => expect(window.open).toHaveBeenCalledTimes(1));
+    expect(posted.slice(-2)).toEqual([
+      { address: '192.168.1.20', name: 'Robin', code: 'ABCD EFGH' },
+      { matchId: game.matchId },
+    ]);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 it('shows the check word until Allowed, then opens the game without a code', async () => {
   jest.useFakeTimers();
   try {
@@ -625,6 +721,14 @@ it('shows the check word until Allowed, then opens the game without a code', asy
       { matchId: 'match-1' },
     ]);
     expect(screen.queryByText('Cedar')).toBeNull();
+    const saved = screen.getByRole('button', { name: 'Open the Game' });
+    expect(saved).toHaveClass('bg-accent');
+    expect(saved).toAppearBefore(
+      screen.getByRole('heading', { name: 'Another Invitation' }),
+    );
+    expect(screen.getByRole('button', { name: 'Ask to Join' })).not.toHaveClass(
+      'bg-accent',
+    );
   } finally {
     jest.useRealTimers();
   }

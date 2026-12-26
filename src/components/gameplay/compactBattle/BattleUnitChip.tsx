@@ -51,6 +51,12 @@ export function BattleUnitChip({
     viewer && view.serverBattle?.mode === 'hosted'
       ? view.serverBattle.sideNames?.[viewer]
       : undefined;
+  // Follow the visible camera subject, even when the other side is acting.
+  const enemy = ownSide && unit && unit.side !== viewer;
+  const rosterName =
+    name && !name.includes(visibleName)
+      ? `${visibleName}, ${name}`
+      : (name ?? visibleName);
   const sideId = React.useId();
   // Camera focus only. Cycling never selects another actor in the command store.
   const cycle = useUnitCycle(allies, known, surface?.focusUnit);
@@ -81,10 +87,15 @@ export function BattleUnitChip({
         data-camera-focused={!!known && surface?.focusedId === known}
         title={panel === 'team' ? 'Close team roster' : 'Open team roster'}
         aria-describedby={ownSide ? sideId : undefined}
-        aria-label={`${name && !name.includes(visibleName) ? visibleName + ', ' : ''}${name ?? visibleName}, team roster`}
+        aria-label={`${enemy ? 'Enemy ' : ''}${rosterName}, team roster`}
       >
         <span>
-          <strong>{visibleName}</strong>
+          <span className={enemy ? 'flex items-baseline gap-1' : undefined}>
+            {enemy && (
+              <span className="shrink-0 text-xs leading-none">Enemy</span>
+            )}
+            <strong>{visibleName}</strong>
+          </span>
           {viewer && ownSide && (
             <ViewerSideLabel id={sideId} side={viewer} name={ownSide} />
           )}

@@ -40,6 +40,7 @@ export interface ILobbyPanelProps {
   /** The connection is down: every control is off, so no step is named. */
   readonly offline?: boolean;
   readonly sharing?: React.ReactNode;
+  readonly pendingRequest?: boolean;
 }
 
 /**
@@ -216,6 +217,7 @@ function ActionBar({
   onIntent,
   onLeave,
   message,
+  pendingRequest,
 }: ILobbyPanelProps & { readonly message: string }): React.ReactElement {
   const { seats, hostPlayerId, match, disconnectedSlots = [] } = lobbyState;
   const isHost = hostPlayerId === myPlayerId;
@@ -276,7 +278,11 @@ function ActionBar({
         >
           {mine && !blocked && (
             <Button
-              variant={mine.ready || missing ? 'secondary' : 'primary'}
+              variant={
+                pendingRequest || mine.ready || missing
+                  ? 'secondary'
+                  : 'primary'
+              }
               className={wide}
               disabled={missing}
               aria-describedby="lobby-next-step"
@@ -290,7 +296,7 @@ function ActionBar({
           )}
           {isHost && (
             <Button
-              variant={launchable ? 'primary' : 'secondary'}
+              variant={launchable && !pendingRequest ? 'primary' : 'secondary'}
               disabled={!launchable}
               className={wide}
               aria-describedby="lobby-next-step"
@@ -301,7 +307,7 @@ function ActionBar({
           )}
           {opponent && (
             <Button
-              variant="primary"
+              variant={pendingRequest ? 'secondary' : 'primary'}
               className={wide}
               aria-describedby="lobby-next-step"
               onClick={() =>
@@ -344,16 +350,20 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
     onIntent,
   });
 
+  // Keep the network control mounted when its pending request moves first.
+  const network = <LobbyNetwork key="network">{props.sharing}</LobbyNetwork>;
+  const setup = (
+    <section key="setup" className="flex flex-col gap-2 md:gap-3">
+      <h2 className="text-base font-semibold">
+        {match?.roles ? 'Battle Setup and Roles' : 'Battle Setup'}
+      </h2>
+      <MatchSummary {...lobbyState} />
+      <MatchRoles {...lobbyState} myPlayerId={myPlayerId} />
+    </section>
+  );
   return (
     <div className="flex flex-1 flex-col gap-2 md:gap-4">
-      <section className="flex flex-col gap-2 md:gap-3">
-        <h2 className="text-base font-semibold">
-          {match?.roles ? 'Battle Setup and Roles' : 'Battle Setup'}
-        </h2>
-        <MatchSummary {...lobbyState} />
-        <MatchRoles {...lobbyState} myPlayerId={myPlayerId} />
-      </section>
-      <LobbyNetwork>{props.sharing}</LobbyNetwork>
+      {props.pendingRequest ? [network, setup] : [setup, network]}
       <div className="grid gap-4 md:grid-cols-2">
         {Array.from(grouped.entries()).map(([side, sideSeats]) => (
           <SidePanel

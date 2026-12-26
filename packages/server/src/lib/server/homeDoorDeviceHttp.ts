@@ -8,7 +8,6 @@ import {
   deviceChallenge,
 } from '@/lib/multiplayer/homeDoorDevices';
 import { ASK_TO_JOIN } from '@/lib/multiplayer/homeDoorGame';
-import { homeEntry } from '@/lib/multiplayer/homeDoorStatus';
 import { verifySignature } from '@/services/vault/IdentityService';
 
 import type { IDeviceRequests, DoorAdmission } from './homeDoorDevices';
@@ -28,7 +27,11 @@ import {
   entryRetry,
 } from './homeDoorEntry';
 import { redirect, writeJson } from './homeDoorHttp';
-import { writeEntryPage, writePage, writeRefusal } from './homeDoorPages';
+import {
+  writeEntryPage,
+  writeRefusal,
+  writeWaitingPage,
+} from './homeDoorPages';
 import { returningGuest } from './homeDoorPlayers';
 
 const DEVICE = 'mekstation_home_device';
@@ -135,15 +138,7 @@ export async function deviceRequest(
     );
     if (result.kind !== 'waiting')
       return answer(res, game, result, value, wait.matchId);
-    return writePage(
-      res,
-      200,
-      `<meta http-equiv="refresh" content="2">
-<h1>Waiting for the Host</h1>
-<p>Check word <strong>${result.word}</strong></p>
-<p>Tell the host this word. Ask them to press Allow if it matches.</p>
-<p><a href="${homeEntry(game.matchId)}">Enter Code</a></p>`,
-    );
+    return writeWaitingPage(res, result.word, game.matchId);
   }
   const form = await readDoorForm(req);
   if (!form) return writeRefusal(res);

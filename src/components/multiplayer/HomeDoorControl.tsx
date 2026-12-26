@@ -4,7 +4,7 @@
  * is connected, and Turn Off. It talks to `/api/multiplayer/home-door`, which
  * only answers this computer.
  */
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
@@ -25,6 +25,7 @@ import { useHomeDoor } from './useHomeDoor';
 
 export interface IHomeDoorControlProps {
   readonly matchId: string;
+  readonly onPendingChange?: (pending: boolean) => void;
   /**
    * The viewer's own sign-in. Only the host's is shown the control, and in a
    * battle also the first host's.
@@ -77,8 +78,10 @@ export function HomeDoorPanel({
   waiting = false,
   playerIds,
   marked,
+  onPendingChange,
 }: {
   readonly matchId: string;
+  readonly onPendingChange?: IHomeDoorControlProps['onPendingChange'];
   readonly auth: Pick<IHomeDoorControlProps['auth'], 'wireToken'>;
   /** Nothing while the door is shut and nobody is away. */
   readonly inBattle?: boolean;
@@ -101,6 +104,15 @@ export function HomeDoorPanel({
     matchId: string;
     name: string;
   } | null>(null);
+  const pending = Boolean(
+    state?.status.open &&
+    state.status.matchId === matchId &&
+    state.status.requests?.length,
+  );
+  useEffect(() => {
+    onPendingChange?.(pending);
+    return () => onPendingChange?.(false);
+  }, [pending, onPendingChange]);
   if (!state) return null;
   const { addresses, status } = state;
   // Open for designs only is shut as far as a game goes, and the address and
@@ -374,6 +386,13 @@ export function HomeDoorPanel({
         {!folded && !inBattle && (
           <h2 className="text-text-theme-primary font-semibold">{title}</h2>
         )}
+        {isOpen && (
+          <HomeDoorDevices
+            status={status}
+            inBattle={inBattle}
+            onDecide={post}
+          />
+        )}
         {folded ? (
           <Disclosure
             title={
@@ -393,13 +412,6 @@ export function HomeDoorPanel({
           </Disclosure>
         ) : (
           content
-        )}
-        {isOpen && (
-          <HomeDoorDevices
-            status={status}
-            inBattle={inBattle}
-            onDecide={post}
-          />
         )}
         {isOpen && forgotten?.matchId === matchId && (
           <Notice tone="success" className="mt-2">
@@ -431,6 +443,7 @@ export function HomeDoorControl({
   matchId,
   auth,
   session,
+  onPendingChange,
   friendAway,
   completed,
   waiting,
@@ -449,6 +462,7 @@ export function HomeDoorControl({
     <HomeDoorPanel
       matchId={matchId}
       auth={auth}
+      onPendingChange={onPendingChange}
       inBattle={inBattle}
       seatsFull={
         !lobby.seats.some((seat) => seat.kind === 'human' && !seat.occupant)
