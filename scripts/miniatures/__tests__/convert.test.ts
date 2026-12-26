@@ -503,12 +503,15 @@ describe('light on a plate with narrow borders', () => {
     return worst;
   }
 
+  // Exact values: half or double the weight would also look flat enough.
   it('stays flat on a body painted by part', () => {
     const armor = { group: G.Upper, material: M.Armor };
-    expect(tilt(Array.from({ length: 8 }, () => armor))).toBeLessThan(5);
+    const lean = tilt(Array.from({ length: 8 }, () => armor));
+    expect(lean).toBeLessThan(5);
+    expect(lean).toBeCloseTo(3.33, 1);
   });
 
   it('leaves printed models as they are', () => {
-    expect(tilt()).toBeGreaterThan(8);
+    expect(tilt()).toBeCloseTo(17.26, 1);
   });
 });

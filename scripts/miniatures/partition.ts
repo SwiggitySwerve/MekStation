@@ -19,19 +19,11 @@ import type { IModelTreatment, IVertexFinish } from './convert';
 import type { IIndexedMesh } from './stl';
 
 import { capContours, hangingArms, type IContourPoint } from './articulation';
+import { areaVector } from './bodies/mesh';
 import { createPainter, type ICorner, lerp } from './paintRegions';
 
-/** At a right angle to the triangle, twice its area long. */
-function cross(a: Vec3, b: Vec3, c: Vec3): V3 {
-  const x = b[0] - a[0],
-    y = b[1] - a[1],
-    z = b[2] - a[2];
-  const u = c[0] - a[0],
-    v = c[1] - a[1],
-    w = c[2] - a[2];
-  return [y * w - z * v, z * u - x * w, x * v - y * u];
-}
-const normal = (a: Vec3, b: Vec3, c: Vec3): V3 => normalize(cross(a, b, c));
+const normal = (a: Vec3, b: Vec3, c: Vec3): V3 =>
+  normalize([...areaVector([a, b, c])]);
 class Surface {
   private readonly ids = new Map<number, number>();
   private readonly positions: number[] = [];
@@ -113,8 +105,8 @@ export function partition(
     const a = indices[i],
       b = indices[i + 1],
       c = indices[i + 2];
-    const area = cross(verts[a], verts[b], verts[c]);
-    const n = normalize(area);
+    const area = areaVector([verts[a], verts[b], verts[c]]);
+    const n = normalize([...area]);
     const face = normals.push(n) - 1;
     weights.push(finishes ? Math.hypot(...area) : 1);
     if (dot(n, n) < 0.99) continue;
