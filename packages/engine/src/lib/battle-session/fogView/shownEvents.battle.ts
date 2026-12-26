@@ -31,7 +31,6 @@ import { BY, WEAPON } from './shownEvents.attack';
 import {
   COMMAND_DICE,
   isRecord,
-  orderRule,
   partyRule,
   publicRule,
   unitRule,
@@ -319,12 +318,16 @@ export const BATTLE_RULES = {
   } satisfies Record<keyof IObjectiveProgressPayload, Field>),
   // It rises when an enemy is lost, seen or not.
   [GameEventType.MoraleShifted]: null,
-  [GameEventType.UnitControlChanged]: orderRule({
-    unitId: 'owner',
-    ownerPlayerId: 'owner',
-    controllerPlayerId: 'owner',
-    reason: 'owner',
-  } satisfies Record<keyof IUnitControlChangedPayload, Field>),
+  // Who plays for whom is agreed in the open; which unit it is, is not.
+  [GameEventType.UnitControlChanged]: {
+    ...publicRule({
+      unitId: 'contact',
+      ownerPlayerId: 'open',
+      controllerPlayerId: 'open',
+      reason: 'open',
+    } satisfies Record<keyof IUnitControlChangedPayload, Field>),
+    roles: UNIT,
+  },
   // The game master speaks to the side that learns of the unit. Its owner
   // reads of it after the battle, and so do the watchers.
   [GameEventType.UnitRevealed]: {

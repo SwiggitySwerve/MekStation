@@ -769,7 +769,7 @@ export type IGmCorrectionAppliedPayload =
       readonly droppedRoll?: number;
     };
 
-/** `controllerPlayerId` of a unit whose seat was given to the computer. */
+/** `controllerPlayerId` of a unit the computer plays for an absent player. */
 export const COMPUTER_CONTROLLER = 'computer';
 
 /**
@@ -793,12 +793,11 @@ export interface IUnitControlChangedPayload {
   readonly ownerPlayerId: string;
   readonly controllerPlayerId: string;
   /**
-   * `owner-disconnected`: the owner's reconnect time ran out, or the host
-   * took over before that.
-   * `controller-disconnected`: the teammate standing in dropped as well.
+   * `owner-disconnected`: the owner is away and a teammate stands in.
+   * `controller-disconnected`: the teammate standing in is away as well.
    * `owner-returned`: the owner is back and commands the unit again.
-   * `given-to-computer`: the computer plays the seat for the rest of the
-   * battle.
+   * `given-to-computer`: the computer stands in. In battles from before
+   * 26 December 2026 it kept the seat for good, which the seat then says.
    */
   readonly reason:
     | 'owner-disconnected'

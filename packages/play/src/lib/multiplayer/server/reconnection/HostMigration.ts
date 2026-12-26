@@ -6,7 +6,7 @@
  * server-authoritative model the authoritative `InteractiveSession`
  * lives on the *server*, not on the host's client. The "host" is just
  * the player holding `hostPlayerId` for privileged operations (close
- * match, lobby overrides, `MarkSeatAi` / `ForfeitMatch`). When the
+ * match, lobby changes). When the
  * host's *socket* drops the engine keeps running — host migration is
  * therefore not a state-transfer problem, it is a *privilege
  * reassignment* problem.
@@ -117,12 +117,9 @@ export async function migrateHostIfNeeded(
   // A mission retains the campaign host; a tactical survivor is not its GM.
   if (meta.coopMission) return { migrated: false, reason: 'campaign-gm' };
 
-  // Whoever runs a match with hidden information has seen both sides. Nobody
-  // who plays in it may take that over, and they get it back on return.
-  if (
-    meta.config.fogOfWar === true &&
-    isSpectatorPlayer(meta.seats ?? [], droppedPlayerId)
-  )
+  // The battle waits for a game master who holds no side. Nobody who plays in
+  // it may take the role over; they may even have seen what is hidden.
+  if (isSpectatorPlayer(meta.seats ?? [], droppedPlayerId))
     return { migrated: false, reason: 'game-master' };
 
   const gmRefusal = await refuseIfCampaignGm(ctx, meta, droppedPlayerId);
