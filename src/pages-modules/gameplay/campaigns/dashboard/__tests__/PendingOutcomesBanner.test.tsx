@@ -39,7 +39,7 @@ it('only calls a result recovered when it was counted again by this repair', () 
     <PendingOutcomesBanner outcomes={outcomes} recoveredIds={['battle']} />,
   );
   expect(screen.getByTestId('pending-outcomes-count')).toHaveTextContent(
-    '1 Recovered Battle Result',
+    '1 Recovered Battle Result Pending',
   );
   rerender(
     <PendingOutcomesBanner outcomes={outcomes} recoveredIds={['different']} />,

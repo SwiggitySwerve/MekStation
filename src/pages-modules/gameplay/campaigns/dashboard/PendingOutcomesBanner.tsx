@@ -60,7 +60,11 @@ export function PendingOutcomesBanner({
   return (
     <Notice
       tone={errorCount > 0 ? 'error' : 'warning'}
-      className="mb-6"
+      className={
+        recovered
+          ? 'mb-4 flex-wrap sm:ml-auto sm:max-w-2xl [&>svg]:mt-1 [&>svg]:self-start'
+          : 'mb-6'
+      }
       data-testid="pending-outcomes-banner"
     >
       <p className="font-semibold" data-testid="pending-outcomes-count">
@@ -68,6 +72,7 @@ export function PendingOutcomesBanner({
           outcomes.length,
           recovered ? 'Recovered Battle Result' : 'Pending Battle Result',
         )}
+        {recovered && ' Pending'}
       </p>
       {errorCount > 0 && (
         <p
@@ -83,9 +88,13 @@ export function PendingOutcomesBanner({
           ? 'You can review results here. Damage, salvage and pay require a playable campaign.'
           : guest
             ? 'The host advances the day to apply damage, salvage and pay.'
-            : 'Review the results or advance a day to apply damage, salvage and pay.'}
+            : recovered
+              ? 'Advance a day to apply damage, salvage and pay.'
+              : 'Review the results or advance a day to apply damage, salvage and pay.'}
       </p>
-      <ul className="mt-3 flex flex-wrap gap-2">
+      <ul
+        className={`mt-3 flex flex-wrap gap-2 ${recovered ? 'sm:justify-end' : ''}`}
+      >
         {outcomes.map((outcome, index) => {
           const error = applyErrors[outcome.matchId];
           const isError = Boolean(error);

@@ -75,15 +75,51 @@ jest.mock('@/stores/campaign/useCampaignPersistenceStore', () => ({
 }));
 
 import CampaignsListPage from '@/pages/gameplay/campaigns/index';
+import {
+  noteCampaignBlocked,
+  useCampaignDamageStore,
+} from '@/stores/campaign/campaignRepair';
 
 /** D2: the list projection surfaces the stored authority fact. */
 const TEST_HOST_INSTANCE_ID = 'host-instance-test';
 
 describe('CampaignsListPage multi-campaign backend list', () => {
   beforeEach(() => {
+    useCampaignDamageStore.setState({ damaged: {} });
     mockRouterPush.mockReset();
     mockLoadCampaign.mockClear();
     mockCampaignStoreState.campaign = null;
+  });
+
+  /** @spec docs/OWNER-DECISIONS.md#shared-history-and-repair */
+  it('marks only known read-only cards and offers a keyboard action without extra reads', async () => {
+    noteCampaignBlocked('restricted');
+    globalThis.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () =>
+        ['restricted', 'ordinary'].map((id) => ({
+          id,
+          name: id,
+          factionId: 'mercenary',
+          currentDate: '3025-02-01',
+        })),
+    });
+    render(<CampaignsListPage />);
+    const restricted = await screen.findByTestId('campaign-card-restricted');
+    expect(restricted).toHaveTextContent('Read Only');
+    expect(screen.getByTestId('campaign-card-ordinary')).not.toHaveTextContent(
+      'Read Only',
+    );
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    fireEvent.click(
+      within(restricted).getByRole('button', { name: /Check Save/ }),
+    );
+    await waitFor(() =>
+      expect(mockRouterPush).toHaveBeenCalledWith(
+        '/gameplay/campaigns/restricted',
+      ),
+    );
+    expect(mockLoadCampaign).toHaveBeenCalledTimes(1);
   });
 
   it('opens a server-owned solo campaign without replacing a local roster', async () => {

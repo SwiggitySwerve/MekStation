@@ -587,6 +587,93 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     ).toBeNull();
   });
 
+  /** @spec docs/OWNER-DECISIONS.md#shared-history-and-repair */
+  it('separates the confirmed server save from recovered browser edits when read only', () => {
+    const lastSavedAt = '2026-12-21T13:00:00.000Z';
+    useCampaignPersistenceStore.setState({
+      saveState: 'idle',
+      dirty: true,
+      recoveredPendingWrite: true,
+      saveConflict: null,
+      conflictServerRecord: null,
+      metadata: {
+        ...useCampaignPersistenceStore.getState().metadata,
+        version: 6,
+        lastSavedAt,
+      },
+    });
+    render(<CampaignSaveStatusCard readOnly />);
+    const card = screen.getByTestId('campaign-save-status-card');
+    expect(card).toHaveTextContent(localCampaign.name);
+    expect(card).toHaveTextContent(/last session/i);
+    expect(card).toHaveTextContent('Changes stay local and unsent');
+    expect(card).toHaveTextContent(/autosave is off/i);
+    expect(card).toHaveTextContent(
+      /repair leaves out edits held only in this browser/i,
+    );
+    expect(card).toHaveTextContent(/note .*before opening the copy/i);
+    const saved = screen.getByTestId('campaign-last-saved');
+    expect(saved).toHaveTextContent(/last server save.*version 6/i);
+    expect(saved).toHaveTextContent(new Date(lastSavedAt).toLocaleString());
+    expect(card).not.toHaveTextContent(
+      /saving now|saving automatically|recovered unsaved changes/i,
+    );
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Back to Recovery Options' }),
+    ).toHaveAttribute('href', '#campaign-repair');
+  });
+
+  it('compares versions once when the campaign dates and clocks match, ignoring stale metadata', () => {
+    useCampaignStore().setState({ campaign: server });
+    useCampaignPersistenceStore.setState({
+      metadata: {
+        ...useCampaignPersistenceStore.getState().metadata,
+        version: 88,
+        lastSavedAt: '2025-01-01T00:00:00.000Z',
+      },
+    });
+    render(<CampaignSaveStatusCard readOnly />);
+    const card = screen.getByTestId('campaign-save-status-card');
+    expect(card).toHaveTextContent('Nothing was replaced.');
+    expect(card).toHaveTextContent(
+      /repair leaves out edits held only in this browser/i,
+    );
+    expect(card).toHaveTextContent(/autosave is off/i);
+    expect(screen.queryByTestId('campaign-last-saved')).toBeNull();
+    const local = screen.getByTestId('campaign-pending-write-local');
+    const remote = screen.getByTestId('campaign-pending-write-server');
+    expect(local).toHaveTextContent(/this browser.*based on version 7/i);
+    expect(remote).toHaveTextContent(/server.*version 9.*higher/i);
+    expect(card.textContent?.split(dateText(server.currentDate))).toHaveLength(
+      2,
+    );
+    expect(
+      card.textContent?.split(new Date(server.updatedAt).toLocaleString()),
+    ).toHaveLength(2);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it.each([undefined, 9, 11])(
+    'does not rank a server version above a browser base of %s',
+    (localBaseVersion) => {
+      const { saveConflict } = useCampaignPersistenceStore.getState();
+      if (!saveConflict) throw new Error('Expected a pending conflict');
+      useCampaignPersistenceStore.setState({
+        saveConflict: { ...saveConflict, localBaseVersion },
+      });
+      render(<CampaignSaveStatusCard readOnly />);
+      const local = screen.getByTestId('campaign-pending-write-local');
+      const remote = screen.getByTestId('campaign-pending-write-server');
+      expect(local).toHaveTextContent(
+        `Based on version ${localBaseVersion ?? 'unknown'}`,
+      );
+      expect(local).toHaveTextContent(dateText(localCampaign.currentDate));
+      expect(remote).toHaveTextContent(dateText(server.currentDate));
+      expect(remote).not.toHaveTextContent(/higher|newer/i);
+    },
+  );
+
   it('states what the browser holds and what the server holds', () => {
     render(<CampaignSaveStatusCard />);
 

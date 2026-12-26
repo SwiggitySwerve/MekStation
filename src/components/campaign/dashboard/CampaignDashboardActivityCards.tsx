@@ -84,25 +84,41 @@ export function OperationsQueueCard({
       ) : (
         <ul className="space-y-2">
           {visibleItems.map((item) => {
-            const priority =
-              readOnly && item.priority === 'ready'
-                ? { variant: 'muted' as const, label: 'View Only' }
-                : OPERATION_PRIORITY[item.priority];
+            const viewOnly = readOnly && item.priority === 'ready';
+            const priority = OPERATION_PRIORITY[item.priority];
             return (
               <CampaignRow
                 key={item.id}
                 data-testid={`operations-queue-item-${item.id}`}
                 level={4}
-                title={item.title}
+                title={
+                  viewOnly ? (
+                    <span className="flex flex-wrap items-center gap-2">
+                      {item.id === 'choose-contract'
+                        ? 'View Contracts'
+                        : item.title}
+                      <span
+                        data-testid={`operations-queue-priority-${item.id}`}
+                        className="text-amber-300"
+                      >
+                        View Only
+                      </span>
+                    </span>
+                  ) : (
+                    item.title
+                  )
+                }
                 facts={item.detail}
                 actions={
-                  <Badge
-                    size="sm"
-                    variant={priority.variant}
-                    data-testid={`operations-queue-priority-${item.id}`}
-                  >
-                    {priority.label}
-                  </Badge>
+                  !viewOnly && (
+                    <Badge
+                      size="sm"
+                      variant={priority.variant}
+                      data-testid={`operations-queue-priority-${item.id}`}
+                    >
+                      {priority.label}
+                    </Badge>
+                  )
                 }
               >
                 {item.href ? (

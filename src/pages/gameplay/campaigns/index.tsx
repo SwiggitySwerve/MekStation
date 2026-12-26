@@ -10,6 +10,7 @@ import { useStore } from 'zustand';
 import type { ICampaignListOmission } from '@/lib/campaign/persistence';
 import type { ICampaignSummary } from '@/types/campaign/SerializedCampaign';
 
+import { CampaignDeletionNotice } from '@/components/campaign/CampaignDeletionNotice';
 import { CampaignFact } from '@/components/campaign/CampaignRow';
 import { plural } from '@/components/gameplay/soloDesk/roster/soloRosterModel';
 import {
@@ -62,6 +63,9 @@ function CampaignCard({
   onClick,
   onAdopt,
 }: CampaignCardProps): React.ReactElement {
+  const readOnly = useCampaignDamageStore(
+    ({ damaged }) => !!damaged[campaign.id],
+  );
   // Per PR4 of `wire-iperson-hard-cutover`: roster store is the canonical
   // personnel source - no legacy `campaign.personnel.size` fallback.
   // The roster store holds only the open campaign; no other count is known.
@@ -72,14 +76,15 @@ function CampaignCard({
   );
   return (
     <Card
-      className="hover:border-accent/50 group h-full cursor-pointer transition-all"
+      className="hover:border-border-theme-strong flex h-full cursor-pointer flex-col transition-colors"
       onClick={onClick}
       data-testid={`campaign-card-${campaign.id}`}
     >
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-text-theme-primary group-hover:text-accent text-base font-semibold transition-colors">
+        <h2 className="text-text-theme-primary min-w-0 text-base font-semibold [overflow-wrap:anywhere]">
           {campaign.name}
         </h2>
+        {readOnly && <Badge variant="warning">Read Only</Badge>}
         {campaign.solo && <Badge variant="amber">Solo Campaign Battles</Badge>}
       </div>
 
@@ -107,7 +112,7 @@ function CampaignCard({
         </Notice>
       )}
 
-      <div className="text-text-theme-secondary flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      <div className="text-text-theme-secondary mt-auto flex flex-wrap gap-x-4 gap-y-1 text-sm">
         <CampaignFact icon="calendar" word="Date">
           {formatCampaignDate(campaign.currentDate)}
         </CampaignFact>
@@ -127,6 +132,14 @@ function CampaignCard({
           <span>{plural(campaign.missionsCount, 'Mission')}</span>
         )}
       </div>
+      <Button
+        variant="ghost"
+        className="mt-2 self-start"
+        aria-label={`${readOnly ? 'Check Save' : 'Open'} — ${campaign.name}`}
+        rightIcon={<AppIcon name="arrow-right" size="inline" />}
+      >
+        {readOnly ? 'Check Save' : 'Open'}
+      </Button>
     </Card>
   );
 }
@@ -177,29 +190,31 @@ function CampaignListOmissionsNotice({
       tone="warning"
       className="mb-4"
       data-testid="campaigns-list-omissions"
+      action={
+        <ul className="grid w-full gap-2 xl:grid-cols-2">
+          {omitted.map(({ id, name }) => (
+            <li key={id}>
+              <Link
+                href={`/gameplay/campaigns/${encodeURIComponent(id)}`}
+                prefetch={false}
+                aria-label={name || 'Unnamed Campaign'}
+                className="border-border-theme-strong/60 hover:bg-surface-raised flex min-h-11 items-center justify-between gap-2 rounded-md border px-2 py-1 md:pointer-fine:min-h-8"
+              >
+                <span className="min-w-0 text-base font-semibold [overflow-wrap:anywhere]">
+                  {name || 'Unnamed Campaign'}
+                </span>
+                <span className="flex shrink-0 items-center gap-1">
+                  Check Save <AppIcon name="arrow-right" size="inline" />
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      }
     >
       <h2 className="text-base font-semibold">
         Needs Attention ({omitted.length})
       </h2>
-      <ul className="mt-2 grid gap-2">
-        {omitted.map(({ id, name }) => (
-          <li key={id}>
-            <Link
-              href={`/gameplay/campaigns/${encodeURIComponent(id)}`}
-              prefetch={false}
-              aria-label={name || 'Unnamed Campaign'}
-              className="border-border-theme-strong/60 hover:bg-surface-raised flex min-h-11 items-center justify-between gap-2 rounded-md border px-3 py-1 md:pointer-fine:min-h-8"
-            >
-              <span className="min-w-0 text-base font-semibold">
-                {name || 'Unnamed Campaign'}
-              </span>
-              <span className="flex shrink-0 items-center gap-1">
-                Check Save <AppIcon name="arrow-right" size="inline" />
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
     </Notice>
   );
 }
@@ -365,6 +380,7 @@ export default function CampaignsListPage(): React.ReactElement {
             </Notice>
           )}
 
+          <CampaignDeletionNotice />
           <CampaignListOmissionsNotice omitted={campaignListOmissions} />
 
           {campaignListError && campaigns.length === 0 ? (

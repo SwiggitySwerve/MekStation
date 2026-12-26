@@ -1,23 +1,18 @@
 /** @spec docs/OWNER-DECISIONS.md#shared-history-and-repair */
-import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import type { ICampaignRepairInfo } from '@/types/campaign/CampaignRepair';
 
-import { useElectron } from '@/components/settings/useElectron';
-import { toast } from '@/components/shared/Toast';
 import {
-  ActionMenu,
   Button,
+  IconButton,
   ConfirmDialog,
-  Dialog,
   LoadingState,
   Notice,
   PageLayout,
 } from '@/components/ui';
 import { useLeaveSignal } from '@/hooks/useLeaveSignal';
-import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import {
   loadCampaignRepair,
   repairCampaign,
@@ -27,64 +22,20 @@ import { forgetUnsavedCopy } from '@/stores/campaign/campaignWindowCopies';
 import { clearLiveCampaign } from '@/stores/campaign/coopSessionActions';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
 
-import { RepairFacts } from './CampaignRepairFacts';
+import { showDeletedOriginal } from './CampaignDeletionNotice';
+import { RecoveryAction, RecoveryHelp } from './CampaignRecoveryHelp';
+import {
+  RepairFacts,
+  RepairSummary,
+  recoveryReason,
+} from './CampaignRepairFacts';
+import { RepairSaveSummary } from './CampaignSaveIndicator';
 
-const Preferences = dynamic(
-  () =>
-    import('@/components/settings/DesktopSettingsDialog').then(
-      (m) => m.DesktopSettingsDialog,
-    ),
-  { ssr: false },
-);
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
 const pathOf = (campaignId: string): string =>
   `/gameplay/campaigns/${encodeURIComponent(campaignId)}`;
-
-/** Export Data and the updater belong to the desktop app, not web Settings. */
-function RecoveryHelp({ update }: { readonly update: boolean }) {
-  const [open, setOpen] = useState(false);
-  const desktop = useElectron();
-  const title = update ? 'Update Help' : 'Export Help';
-  const close = () => setOpen(false);
-  return (
-    <>
-      <Button
-        variant="primary"
-        className="mt-3 max-sm:w-full"
-        onClick={() => setOpen(true)}
-      >
-        {desktop ? 'Open Preferences' : title}
-      </Button>
-      {desktop ? (
-        <>
-          <p className="mt-2">
-            {update
-              ? 'Choose Updates, then Check for Updates Now.'
-              : 'Choose Data, then Export Data to back up the original.'}
-          </p>
-          {open && <Preferences isOpen onClose={close} />}
-        </>
-      ) : (
-        <Dialog isOpen={open} onClose={close} title={title}>
-          {update ? (
-            <p>
-              Ask the host to update MekStation, then reopen this campaign. In
-              the desktop app, open Help and choose Check for Updates.
-            </p>
-          ) : (
-            <p>
-              Ask the host to back up the campaign. In the desktop app, open
-              Preferences, choose Data, then Export Data. This backs up all your
-              data.
-            </p>
-          )}
-        </Dialog>
-      )}
-    </>
-  );
-}
 
 interface IRecoveryProps {
   readonly campaignId: string;
@@ -124,6 +75,9 @@ function CampaignRecovery({
   const [checkError, setCheckError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [dialog, setDialog] = useState<'repair' | 'delete'>();
+  const [deleted, setDeleted] = useState(false);
+  const [managing, setManaging] = useState(false);
+  const manageButton = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const close = () => {
@@ -172,9 +126,10 @@ function CampaignRecovery({
       if (left.aborted) return;
       // The server may have created the copy before the reply was lost.
       // Never offer another POST until a fresh check has found no copy.
-      const message = `Could not confirm the copy. ${messageOf(failure)}`;
+      const message = messageOf(failure);
       try {
         const latest = await loadCampaignRepair(campaignId);
+        if (left.aborted) return;
         setInfo(latest ?? null);
         if (latest?.save && !latest.repaired && latest.damage !== 'newer') {
           const changed =
@@ -187,8 +142,9 @@ function CampaignRecovery({
           );
         } else close();
       } catch {
+        if (left.aborted) return;
         close();
-        setCheckError(message);
+        setCheckError(`Could not confirm the copy. ${message}`);
       }
     } finally {
       setBusy(false);
@@ -196,20 +152,17 @@ function CampaignRecovery({
   };
 
   const remove = async () => {
-    if (!deleteOriginal || !info || busy) return;
+    if (!deleteOriginal || !info || busy || deleted) return;
     const left = untilLeft();
     setBusy(true);
     setError(null);
     try {
       await deleteOriginal();
       if (left.aborted) return;
+      setDeleted(true);
       forgetDeletedCampaign(campaignId);
       close();
-      toast({
-        variant: 'success',
-        message: `${info.name} deleted.${info.repaired ? ` ${info.repaired.name} kept.` : ''}`,
-      });
-      await router.push('/gameplay/campaigns');
+      await showDeletedOriginal(info, () => router.push('/gameplay/campaigns'));
     } catch (failure) {
       setError(messageOf(failure));
     } finally {
@@ -230,97 +183,135 @@ function CampaignRecovery({
           'Recovery information is unavailable. Reopen the campaign or check again.'}
       </Notice>
     ) : !info ? (
-      <LoadingState
-        inline
-        message={
-          page
-            ? 'Checking for a usable save…'
-            : 'Read only. Checking for a usable save…'
-        }
-      />
+      <div className="[&_p]:text-text-theme-primary [&_p]:text-base [&_p]:font-medium">
+        <LoadingState
+          inline
+          message={
+            page
+              ? 'Checking for a usable save…'
+              : 'Read only. Checking for a usable save…'
+          }
+        />
+      </div>
     ) : (
       <Notice
         tone={copy && !newer ? 'info' : 'warning'}
-        className="mb-4 max-w-2xl"
+        className={`mb-4 max-w-2xl [&>svg]:self-start ${!newer && deleteOriginal ? '[&>svg]:mt-3.5 md:pointer-fine:[&>svg]:mt-2' : '[&>svg]:mt-1'}`}
         data-testid="campaign-repair-notice"
       >
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-base font-semibold">
+        <div className="flex flex-wrap items-center justify-between gap-x-2">
+          <h2
+            id="campaign-repair"
+            tabIndex={-1}
+            className="min-w-0 flex-1 text-base font-semibold"
+          >
             {newer
-              ? 'Read Only · Update Required'
+              ? page
+                ? 'Read Only · Update Required to Open'
+                : 'Read Only · Update Required'
               : copy
-                ? 'Read Only · Original Campaign'
+                ? page
+                  ? 'Original Cannot Open'
+                  : 'Read Only · Original Campaign'
                 : save
                   ? 'Read Only'
-                  : 'Read Only · No Usable Save on This Computer'}
+                  : 'Read Only · No Usable Save Here'}
           </h2>
           {!newer && deleteOriginal && (
-            <ActionMenu
+            <IconButton
+              ref={manageButton}
+              icon="more"
               label="Manage Original"
-              items={[
-                {
-                  label: 'Delete Original',
-                  danger: true,
-                  onSelect: () => {
-                    setError(null);
-                    setDialog('delete');
-                  },
-                },
-              ]}
+              aria-expanded={managing}
+              className="aria-expanded:bg-surface-raised aria-expanded:ring-border-theme-strong aria-expanded:ring-1"
+              onClick={() => setManaging(!managing)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') setManaging(false);
+              }}
             />
           )}
         </div>
-        <p>
-          {info.detail}
-          {!page && ' Changes won’t be saved here.'}
+        {copy && !newer && (
+          <p>
+            <strong>{copy.name}</strong> is the playable copy from the last good
+            save.
+          </p>
+        )}
+        <p
+          className={
+            copy && !newer ? 'text-text-theme-secondary mt-2' : undefined
+          }
+        >
+          {recoveryReason(info, page)}
+          {!page && !newer && ' Changes won’t be saved here.'}
         </p>
         {newer ? (
           <RecoveryHelp update />
         ) : copy ? (
-          <>
-            <p className="mt-2">
-              <strong>{copy.name}</strong> is the playable copy from the last
-              good save.
-            </p>
-            <Button
-              className="mt-3 max-sm:w-full"
-              variant="primary"
-              onClick={() =>
-                void open(copy.campaignId).catch((failure) =>
-                  setError(messageOf(failure)),
-                )
-              }
-            >
-              Open Repaired Campaign
-            </Button>
-          </>
+          <RecoveryAction
+            onClick={() =>
+              void open(copy.campaignId).catch((failure) =>
+                setError(messageOf(failure)),
+              )
+            }
+          >
+            Open Repaired Campaign
+          </RecoveryAction>
         ) : save ? (
           <>
-            <p className="mt-2">
-              Start a playable copy from the last good save on campaign day{' '}
-              <strong>{formatCampaignDate(save.date)}</strong>. The original
-              stays unchanged.
-            </p>
-            <Button
-              className="mt-3 max-sm:w-full"
-              variant="primary"
-              onClick={() => setDialog('repair')}
+            <RepairSummary save={save} />
+            {!page && (
+              <RepairSaveSummary
+                campaignId={campaignId}
+                saveVersion={save.version}
+              />
+            )}
+            <RecoveryAction
+              onClick={() => {
+                setManaging(false);
+                setDialog('repair');
+              }}
             >
               Review Repair
-            </Button>
+            </RecoveryAction>
           </>
         ) : (
-          <>
-            <p className="mt-2">
-              Keep the original in a backup with Export Data.
-            </p>
-            <RecoveryHelp update={false} />
-          </>
+          <RecoveryHelp update={false} />
+        )}
+        {managing && !newer && deleteOriginal && (
+          <div
+            className="border-border-theme-strong mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                setManaging(false);
+                manageButton.current?.focus();
+              }
+            }}
+          >
+            <strong>{info.name}</strong>
+            <Button
+              variant="danger"
+              onClick={() => {
+                setManaging(false);
+                manageButton.current?.focus();
+                setError(null);
+                setDialog('delete');
+              }}
+            >
+              Delete Original
+            </Button>
+          </div>
         )}
       </Notice>
     );
 
-  const body = (
+  const body = deleted ? (
+    error ? (
+      <Notice>{error}</Notice>
+    ) : (
+      <LoadingState inline message="Original deleted. Opening Campaigns…" />
+    )
+  ) : (
     <>
       {content}
       {!dialog && error && <Notice>{error}</Notice>}
@@ -330,7 +321,7 @@ function CampaignRecovery({
             <ConfirmDialog
               isOpen={dialog === 'repair'}
               tone="primary"
-              title="Create a Repaired Copy?"
+              title={error ? 'Copy Not Confirmed' : 'Create a Repaired Copy?'}
               confirmTestId="campaign-repair-confirm"
               confirmLabel={
                 busy
@@ -345,8 +336,17 @@ function CampaignRecovery({
               error={error}
             >
               <p className="mb-3">
-                A playable copy of <strong>{info.name}</strong> will open. The
-                original stays unchanged.
+                {error ? (
+                  <>
+                    We checked again and found no copy of{' '}
+                    <strong>{info.name}</strong>.
+                  </>
+                ) : (
+                  <>
+                    A playable copy of <strong>{info.name}</strong> will open.
+                  </>
+                )}{' '}
+                The original stays unchanged.
               </p>
               <RepairFacts save={save} />
             </ConfirmDialog>
@@ -363,7 +363,13 @@ function CampaignRecovery({
             >
               <p>
                 {info.name} and its saves will be gone for good.{' '}
-                {copy ? `${copy.name} stays.` : 'You cannot undo this.'}
+                {copy ? (
+                  <span className="text-text-theme-primary mt-2 block">
+                    <strong>{copy.name}</strong> stays.
+                  </span>
+                ) : (
+                  'You cannot undo this.'
+                )}
               </p>
             </ConfirmDialog>
           )}
@@ -373,7 +379,10 @@ function CampaignRecovery({
   );
   return page ? (
     <PageLayout
-      title={info?.name || 'Campaign'}
+      title={
+        info?.name ||
+        (info === undefined && !checkError ? 'Checking Saves' : 'Campaign')
+      }
       backLink="/gameplay/campaigns"
       backLabel="Back to Campaigns"
       maxWidth="narrow"

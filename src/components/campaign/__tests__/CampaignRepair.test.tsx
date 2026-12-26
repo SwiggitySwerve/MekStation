@@ -12,6 +12,7 @@ import {
   useCampaignDamageStore,
 } from '@/stores/campaign/campaignRepair';
 
+import { CampaignDeletionNotice } from '../CampaignDeletionNotice';
 import { CampaignRepairNotice, DamagedCampaignPage } from '../CampaignRepair';
 
 const mockPush = jest.fn();
@@ -104,7 +105,7 @@ describe('a campaign that cannot be opened', () => {
         else {
           await press('Manage Original');
           fireEvent.click(
-            screen.getByRole('menuitem', { name: 'Delete Original' }),
+            screen.getByRole('button', { name: 'Delete Original' }),
           );
         }
         wait();
@@ -140,6 +141,9 @@ describe('a campaign that cannot be opened', () => {
     );
     expect(screen.queryByText(/damaged/i)).toBeNull();
     expect(
+      screen.getByRole('heading', { name: 'Checking Saves' }),
+    ).toBeVisible();
+    expect(
       screen.getByRole('link', { name: 'Back to Campaigns' }),
     ).toHaveAttribute('href', '/gameplay/campaigns');
   });
@@ -161,6 +165,10 @@ describe('a campaign that cannot be opened', () => {
     ).toBeNull();
     await press('Update Help');
     expect(screen.getByRole('dialog')).toHaveTextContent(/Check for Updates/);
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      /desktop.*Help → Check for Updates.*reopen/i,
+    );
+    await press('Close');
     expect(requests()).toHaveLength(1);
   });
 
@@ -185,6 +193,7 @@ describe('a campaign that cannot be opened', () => {
     expect(dialog).toHaveTextContent(/same campaign day and balance/i);
     expect(dialog).toHaveTextContent(/no later battles/i);
     expect(dialog).toHaveTextContent(/pilots, units and missions/i);
+    expect(dialog).toHaveTextContent(/backup.*before.*shared log/i);
     expect(dialog).not.toHaveTextContent(/→|Pending Battles/);
   });
 
@@ -231,8 +240,16 @@ describe('a campaign that cannot be opened', () => {
     posted = { ok: true, body: {} };
     await press('Create Repaired Copy');
     expect(mockPush).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert')).toHaveTextContent(/could not confirm/i);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /no copy was identified/i,
+    );
+    expect(screen.getByRole('alert')).not.toHaveTextContent(
+      /could not confirm/i,
+    );
     expect(screen.getByRole('alert')).toHaveTextContent(/save changed/i);
+    const retry = screen.getByRole('dialog', { name: 'Copy Not Confirmed' });
+    expect(retry).toHaveTextContent(/checked.*no copy/i);
+    expect(retry).not.toHaveTextContent(/will open/);
     posted = { ok: true, body: { campaignId: 'new' } };
     await press('Retry Repair');
     expect(requests().at(-1)?.[2]).toEqual({ source: 'battle', version: 8 });
@@ -248,6 +265,9 @@ describe('a campaign that cannot be opened', () => {
     expect(notice).toHaveTextContent(/cannot be read/);
     expect(notice).toHaveTextContent(day('3025-06-01'));
     expect(notice).toHaveTextContent(/playable copy/i);
+    expect(notice).toHaveTextContent(
+      /pre-battle save.*19 campaign days earlier/i,
+    );
     expect(
       screen.queryByRole('button', { name: 'Create Repaired Copy' }),
     ).toBeNull();
@@ -263,14 +283,70 @@ describe('a campaign that cannot be opened', () => {
     expect(gone).toHaveTextContent(
       `${day('3025-06-20')} → ${day('3025-06-01')}`,
     );
-    expect(gone).toHaveTextContent('Pending Battles1');
+    expect(save).toHaveTextContent('Last Battle Counted');
+    expect(gone).toHaveTextContent(/1 later battle excluded/i);
+    expect(gone).toHaveTextContent(/1 other result pending/i);
+    expect(gone).not.toHaveTextContent(/b1|b2|Garrison/);
     expect(gone).toHaveTextContent('Balance Change');
     expect(gone).toHaveTextContent('19 days');
     expect(screen.getByRole('dialog')).toHaveTextContent(/advance a day/i);
-    expect(gone).toHaveTextContent('Battles Excluded1');
+    expect(gone).toHaveTextContent('damage, salvage and pay');
     // Nobody can count them, so no zero is claimed.
     expect(gone).not.toHaveTextContent('Transactions');
     expect(screen.getByText(/new invitation/)).toBeInTheDocument();
+  });
+
+  it('distinguishes an earlier battle on the same day from a result still pending', async () => {
+    info = {
+      ...broken,
+      save: {
+        ...broken.save!,
+        lastBattle: { missionName: 'First patrol', countedOn: lost.backTo },
+        lost: { ...lost, battleIds: [] },
+      },
+    };
+    await show(<DamagedCampaignPage campaignId="c" />);
+    await press('Review Repair');
+    expect(screen.getByTestId('campaign-repair-save')).toHaveTextContent(
+      /Last Battle CountedFirst patrol/,
+    );
+    const gone = screen.getByTestId('battle-correction-loss');
+    expect(gone).toHaveTextContent(/No later battles excluded/i);
+    expect(gone).toHaveTextContent(/1 result pending/i);
+    expect(gone).not.toHaveTextContent(/other|again|First patrol/i);
+  });
+
+  it('previews the pending count independently of the later battles left out', async () => {
+    info = {
+      ...broken,
+      save: {
+        ...broken.save!,
+        lost: { ...lost, battleIds: ['excluded-1', 'excluded-2'] },
+      },
+    };
+    await show(<DamagedCampaignPage campaignId="c" />);
+    expect(screen.getByTestId('campaign-repair-notice')).toHaveTextContent(
+      /19 campaign days earlier.*1 result pending/i,
+    );
+    await press('Review Repair');
+    const gone = screen.getByTestId('battle-correction-loss');
+    expect(gone).toHaveTextContent(
+      /2 later battles excluded.*1 other result pending/i,
+    );
+    expect(gone).not.toHaveTextContent(/excluded-1|excluded-2|b2/);
+  });
+
+  it('does not leave a success message for a later visit if navigation is cancelled', async () => {
+    mockPush.mockResolvedValueOnce(false);
+    await show(<DamagedCampaignPage campaignId="c" />);
+    await press('Manage Original');
+    await press('Delete Original');
+    await press('Delete Original');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /deleted.*reopen campaigns/i,
+    );
+    expect(render(<CampaignDeletionNotice />).container).toBeEmptyDOMElement();
+    expect(screen.queryByRole('button', { name: 'Review Repair' })).toBeNull();
   });
 
   it('repairs from the save it showed and opens the new campaign', async () => {
@@ -307,7 +383,7 @@ describe('a campaign that cannot be opened', () => {
       'Grey Wolves (Repaired)',
     );
     await press('Manage Original');
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete Original' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Original' }));
     expect(screen.getByRole('dialog')).toHaveTextContent(
       'Grey Wolves (Repaired) stays',
     );
@@ -317,11 +393,42 @@ describe('a campaign that cannot be opened', () => {
     expect(mockPush).toHaveBeenCalledWith('/gameplay/campaigns/old');
   });
 
+  it('keeps the named copy reachable from the inline deletion confirmation', async () => {
+    info = {
+      ...broken,
+      repaired: { campaignId: 'retained/1', name: 'Survivor' },
+    };
+    await show(<DamagedCampaignPage campaignId="c" />);
+    await press('Manage Original');
+    expect(
+      screen.getByRole('button', { name: 'Manage Original' }),
+    ).toHaveAttribute('aria-expanded', 'true');
+    const deletion = screen.getByRole('button', { name: 'Delete Original' });
+    fireEvent.keyDown(deletion, { key: 'Escape' });
+    expect(
+      screen.getByRole('button', { name: 'Manage Original' }),
+    ).toHaveFocus();
+    expect(
+      screen.queryByRole('button', { name: 'Delete Original' }),
+    ).toBeNull();
+    await press('Manage Original');
+    await press('Delete Original');
+    await press('Delete Original');
+    const receipt = render(<CampaignDeletionNotice />);
+    expect(
+      within(receipt.container).getByRole('link', { name: 'Survivor' }),
+    ).toHaveAttribute('href', '/gameplay/campaigns/retained%2F1');
+    expect(mockToast).not.toHaveBeenCalled();
+  });
+
   it('offers nothing without a good save, and deletes only when asked twice', async () => {
     info = { ...broken, save: null };
     await show(<DamagedCampaignPage campaignId="c" />);
     expect(screen.getByText(/No Usable Save/)).toBeInTheDocument();
-    await press('Export Help');
+    expect(screen.getByTestId('campaign-repair-notice')).toHaveTextContent(
+      /desktop host.*backup/i,
+    );
+    await press('How to Back Up');
     expect(screen.getByRole('dialog')).toHaveTextContent(
       /Preferences.*Data.*Export Data/,
     );
@@ -329,9 +436,11 @@ describe('a campaign that cannot be opened', () => {
     expect(
       screen.queryByRole('button', { name: 'Review Repair' }),
     ).not.toBeInTheDocument();
-    expect(screen.queryByRole('menuitem')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Delete Original' }),
+    ).toBeNull();
     await press('Manage Original');
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete Original' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Original' }));
     expect(requests()).toHaveLength(1);
     await press('Delete Original');
     expect(requests().at(-1)?.slice(0, 2)).toEqual([
@@ -339,11 +448,14 @@ describe('a campaign that cannot be opened', () => {
       '/api/campaigns/c',
     ]);
     expect(mockPush).toHaveBeenCalledWith('/gameplay/campaigns');
-    expect(mockToast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        message: expect.stringMatching(/Grey Wolves.*deleted/i),
-      }),
+    expect(mockToast).not.toHaveBeenCalled();
+    const receipt = render(<CampaignDeletionNotice />);
+    expect(within(receipt.container).getByRole('status')).toHaveTextContent(
+      /Grey Wolves deleted/i,
     );
+    receipt.unmount();
+    const revisit = render(<CampaignDeletionNotice />);
+    expect(revisit.container).toBeEmptyDOMElement();
   });
 });
 
@@ -357,6 +469,20 @@ describe('over a campaign that opens', () => {
     detail: 'Step 2 of the 4 in this campaign was changed.',
     save: { ...broken.save!, source: 'record' },
   };
+
+  it('leads with the playable name before the reason and preserves both history numbers', async () => {
+    info = {
+      ...history,
+      detail:
+        "Step 5 of the 5 in this campaign's history was changed after it was saved.",
+      repaired: { campaignId: 'copy', name: 'Silver Guard' },
+    };
+    noteCampaignDamage('c', damagedAnswer);
+    await show(<CampaignRepairNotice campaignId="c" />);
+    expect(screen.getByTestId('campaign-repair-notice')).toHaveTextContent(
+      /Silver Guard.*History step 5 of 5 changed after saving/,
+    );
+  });
 
   it('asks nothing and shows nothing while the campaign is sound', async () => {
     noteCampaignDamage('c', { headers: new Headers() });
@@ -372,6 +498,9 @@ describe('over a campaign that opens', () => {
     expect(screen.getByTestId('campaign-repair-notice')).toHaveTextContent(
       /Read Only.*Step 2 of the 4/,
     );
+    const heading = screen.getByRole('heading', { name: 'Read Only' });
+    expect(heading).toHaveAttribute('id', 'campaign-repair');
+    expect(heading).toHaveAttribute('tabindex', '-1');
     await press('Review Repair');
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent('Salvage Pool125');
@@ -402,6 +531,8 @@ describe('over a campaign that opens', () => {
     expect(dialog).toHaveTextContent(/salvage pool will be 0/i);
     expect(dialog).toHaveTextContent(/pilots and contracts/i);
     expect(dialog).toHaveTextContent(/Locust/);
+    expect(within(dialog).getAllByRole('status')).toHaveLength(1);
+    expect(dialog).toHaveTextContent(/new shared log/i);
     expect(dialog).toHaveTextContent(/end the co-op session first/i);
   });
 
@@ -428,7 +559,7 @@ describe('over a campaign that opens', () => {
     noteCampaignDamage('c', damagedAnswer);
     await show(<CampaignRepairNotice campaignId="c" deleteOriginal={remove} />);
     await press('Manage Original');
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete Original' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Original' }));
     expect(remove).not.toHaveBeenCalled();
     await press('Delete Original');
     expect(remove).toHaveBeenCalledTimes(1);

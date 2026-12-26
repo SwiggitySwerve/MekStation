@@ -8,7 +8,7 @@ import { useStore } from 'zustand';
 
 import type { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 
-import { Notice } from '@/components/ui';
+import { Notice, StatList, StatRow } from '@/components/ui';
 import { battlesOnlyHere } from '@/lib/campaign/battle/battlesOnlyHere';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { mergeBattleOutcomeState } from '@/stores/campaign/campaignBattleOutcomeState';
@@ -49,6 +49,65 @@ export function PendingWriteConflictDetail({
 }): React.ReactElement {
   const local = useStore(useCampaignStore(), (s) => s.campaign);
   const server = serverRecord?.body;
+  if (readOnly) {
+    const here = campaignDateText(local?.currentDate);
+    const there = campaignDateText(server?.currentDate);
+    const localTime = lastChangedText(local?.updatedAt);
+    const serverTime = lastChangedText(server?.updatedAt);
+    const sameDates = here === there && localTime === serverTime;
+    const base = conflict.localBaseVersion;
+    const higher = base !== undefined && conflict.currentVersion > base;
+    return (
+      <div
+        data-testid="campaign-pending-write-conflict"
+        className="border-border-theme-subtle border-y py-3"
+      >
+        <StatList className="text-base tabular-nums">
+          <div data-testid="campaign-pending-write-local">
+            <StatRow
+              label="This Browser"
+              mono={false}
+              value={
+                <>
+                  Based on <strong>version {base ?? 'unknown'}</strong>
+                </>
+              }
+            />
+            {!sameDates && (
+              <p className="text-text-theme-secondary text-sm">
+                Campaign date {here}
+                {localTime}
+              </p>
+            )}
+          </div>
+          <div data-testid="campaign-pending-write-server">
+            <StatRow
+              label="Server Save"
+              mono={false}
+              value={
+                <>
+                  <strong>version {conflict.currentVersion}</strong>
+                  {higher && ' (higher)'}
+                </>
+              }
+            />
+            {!sameDates && (
+              <p className="text-text-theme-secondary text-sm">
+                Campaign date {there}
+                {serverTime}
+              </p>
+            )}
+          </div>
+        </StatList>
+        {sameDates && (
+          <p className="text-text-theme-secondary mt-2 text-sm">
+            Both show campaign date {here}
+            {localTime}.
+          </p>
+        )}
+      </div>
+    );
+  }
   return (
     <Notice data-testid="campaign-pending-write-conflict">
       <p>
@@ -65,13 +124,11 @@ export function PendingWriteConflictDetail({
         version {conflict.currentVersion}
         {lastChangedText(server?.updatedAt, local?.updatedAt)}.
       </p>
-      {!readOnly && (
-        <p>
-          Your changes stay in this window until you choose. Using the
-          server&apos;s version discards them for good, except battle results it
-          can still take.
-        </p>
-      )}
+      <p>
+        Your changes stay in this window until you choose. Using the
+        server&apos;s version discards them for good, except battle results it
+        can still take.
+      </p>
     </Notice>
   );
 }

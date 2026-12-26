@@ -68,7 +68,7 @@ describe('OperationsQueueCard', () => {
           items: [
             ATTENTION_SUMMARY.items[0],
             {
-              id: 'contracts',
+              id: 'choose-contract',
               title: 'Choose a Contract',
               priority: 'ready',
               detail: 'A contract brings battles and pay.',
@@ -78,7 +78,10 @@ describe('OperationsQueueCard', () => {
       />,
     );
     expect(screen.queryByText('Ready')).toBeNull();
-    expect(screen.getByText('View Only')).toBeVisible();
+    expect(
+      screen.getByRole('heading', { name: /View Contracts.*View Only/i }),
+    ).toBeVisible();
+    expect(screen.queryByText('Choose a Contract')).toBeNull();
     expect(screen.queryByText('Battle Outcome Waiting')).toBeNull();
     expect(screen.queryByText('Critical')).toBeNull();
     expect(screen.queryByTestId('operations-queue-status')).toBeNull();

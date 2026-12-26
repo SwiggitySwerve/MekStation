@@ -456,29 +456,34 @@ export default function CampaignDashboardPage(): React.ReactElement {
       subtitle={`Faction: ${factionName(campaign.factionId)}`}
       maxWidth="wide"
       headerContent={
-        <CampaignHeaderContent
-          currentDate={campaign.currentDate}
-          onAdvanceDay={handleAdvanceDay}
-          onAdvanceWeek={handleAdvanceWeek}
-          onAdvanceMonth={handleAdvanceMonth}
-          isAdvancing={isAdvancing}
-        />
+        <>
+          {repair && !readOnly && (
+            <p
+              role="status"
+              className="order-last flex w-full flex-wrap items-center gap-x-3 text-sm max-sm:order-none"
+            >
+              Playable copy. The original was kept unchanged.{' '}
+              {canUseCampaignGmControls(campaign.coopSession, hostsSession) && (
+                <Link
+                  prefetch={false}
+                  className="inline-flex min-h-11 items-center text-sky-400 underline md:pointer-fine:min-h-8"
+                  href={`/gameplay/campaigns/${encodeURIComponent(campaign.id)}/gm-ledger`}
+                >
+                  View Repair Details
+                </Link>
+              )}
+            </p>
+          )}
+          <CampaignHeaderContent
+            currentDate={campaign.currentDate}
+            onAdvanceDay={handleAdvanceDay}
+            onAdvanceWeek={handleAdvanceWeek}
+            onAdvanceMonth={handleAdvanceMonth}
+            isAdvancing={isAdvancing}
+          />
+        </>
       }
     >
-      {repair && !readOnly && (
-        <p role="status" className="mb-3 text-sm">
-          Playable copy. The original was kept unchanged.{' '}
-          {canUseCampaignGmControls(campaign.coopSession, hostsSession) && (
-            <Link
-              prefetch={false}
-              className="inline-flex min-h-8 items-center text-sky-400 underline pointer-coarse:min-h-11"
-              href={`/gameplay/campaigns/${encodeURIComponent(campaign.id)}/gm-ledger`}
-            >
-              Repair History
-            </Link>
-          )}
-        </p>
-      )}
       <PendingOutcomesBanner
         outcomes={pendingOutcomes}
         recoveredIds={repair?.lost.recountedBattleIds}

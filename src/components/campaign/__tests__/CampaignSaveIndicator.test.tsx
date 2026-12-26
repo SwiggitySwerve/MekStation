@@ -7,13 +7,17 @@ import {
   useCampaignDamageStore,
 } from '@/stores/campaign/campaignRepair';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import {
   createGuestCoopSession,
   createHostCoopSession,
 } from '@/types/campaign/CoopSession';
 
 import { CampaignNavigation } from '../CampaignNavigation';
-import { CampaignSaveIndicator } from '../CampaignSaveIndicator';
+import {
+  CampaignSaveIndicator,
+  RepairSaveSummary,
+} from '../CampaignSaveIndicator';
 
 const campaign = buildPopulatedCampaign();
 
@@ -188,6 +192,105 @@ describe('CampaignSaveIndicator in shared campaign navigation', () => {
       `/gameplay/campaigns/${campaign.id}#campaign-save-status`,
     );
     expect(link).not.toHaveAccessibleName(/Use Server Version/);
+  });
+
+  /** @spec docs/OWNER-DECISIONS.md#shared-history-and-repair */
+  it('points to save details for unsent edits on a read-only campaign', () => {
+    useCampaignPersistenceStore.setState({
+      saveState: 'idle',
+      dirty: true,
+      recoveredPendingWrite: true,
+    });
+    noteCampaignBlocked(campaign.id);
+    render(<CampaignSaveIndicator campaignId={campaign.id} />);
+    const link = screen.getByRole('link');
+    expect(link).toHaveTextContent(/local edits unsent/i);
+    expect(link).toHaveTextContent('Save Details');
+    expect(link).toHaveAccessibleName(/local and unsent/i);
+    expect(link).toHaveAttribute(
+      'href',
+      `/gameplay/campaigns/${campaign.id}#campaign-save-status`,
+    );
+  });
+
+  /** @spec docs/OWNER-DECISIONS.md#shared-history-and-repair */
+  it('names the selected repair version even when the server and browser differ', () => {
+    useCampaignPersistenceStore.setState({
+      campaignId: null,
+      saveState: 'conflict',
+      dirty: true,
+      conflictServerRecord: buildSerializedCampaign(campaign, 'device', 9),
+      saveConflict: {
+        reason: 'local-edits-predate-server',
+        recoveryAction: 'resync-to-active-head',
+        conflictingFields: [],
+        currentVersion: 9,
+        localBaseVersion: 7,
+      },
+    });
+    noteCampaignBlocked(campaign.id);
+    const { rerender, container } = render(
+      <RepairSaveSummary campaignId="other" saveVersion={4} />,
+    );
+    expect(container).toBeEmptyDOMElement();
+    rerender(<RepairSaveSummary campaignId={campaign.id} saveVersion={4} />);
+    expect(container).toHaveTextContent(/conflict/i);
+    expect(container).toHaveTextContent(/unsent.*this browser/i);
+    expect(container).toHaveTextContent(
+      /copy starts from version 4.*leaves them out/i,
+    );
+    expect(screen.getByRole('link', { name: 'Compare Saves' })).toHaveAttribute(
+      'href',
+      `/gameplay/campaigns/${campaign.id}#campaign-save-status`,
+    );
+  });
+
+  it('only warns before repair for a held write from this campaign', () => {
+    noteCampaignBlocked(campaign.id);
+    const { container } = render(
+      <RepairSaveSummary campaignId={campaign.id} saveVersion={5} />,
+    );
+    expect(container).toBeEmptyDOMElement();
+    act(() =>
+      useCampaignPersistenceStore.setState({
+        saveState: 'idle',
+        dirty: true,
+        recoveredPendingWrite: true,
+      }),
+    );
+    expect(container).toHaveTextContent(/unsent.*this browser/i);
+    expect(container).toHaveTextContent(
+      /copy starts from version 5.*leaves them out/i,
+    );
+    expect(
+      screen.getByRole('link', { name: 'View Save Details' }),
+    ).toBeVisible();
+  });
+
+  it('keeps a guest out of the host’s save comparison', () => {
+    const store = useCampaignStore();
+    const previous = store.getState().campaign;
+    store.setState({
+      campaign: {
+        ...campaign,
+        coopSession: createGuestCoopSession('match-1', 'ROOM12'),
+      },
+    });
+    try {
+      noteCampaignBlocked(campaign.id);
+      useCampaignPersistenceStore.setState({
+        saveState: 'idle',
+        dirty: true,
+        recoveredPendingWrite: true,
+      });
+      const { container } = render(
+        <RepairSaveSummary campaignId={campaign.id} saveVersion={5} />,
+      );
+      expect(container).toBeEmptyDOMElement();
+    } finally {
+      cleanup();
+      store.setState({ campaign: previous });
+    }
   });
 
   it('announces a new pending state after a clean render', () => {

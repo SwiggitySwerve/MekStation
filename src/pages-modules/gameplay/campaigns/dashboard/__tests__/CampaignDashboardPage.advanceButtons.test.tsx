@@ -325,7 +325,7 @@ describe('CampaignDashboardPage advance buttons', () => {
     render(<CampaignDashboardPage />);
     expect(screen.getByText(/original.*kept/i)).toBeVisible();
     expect(
-      screen.getByRole('link', { name: 'Repair History' }),
+      screen.getByRole('link', { name: 'View Repair Details' }),
     ).toHaveAttribute('href', `/gameplay/campaigns/${original.id}/gm-ledger`);
   });
 

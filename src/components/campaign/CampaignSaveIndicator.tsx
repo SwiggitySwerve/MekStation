@@ -1,19 +1,13 @@
 import Link from 'next/link';
 
-import { Badge } from '@/components/ui';
+import { AppIcon, Badge } from '@/components/ui';
 import { useCampaignDamageStore } from '@/stores/campaign/campaignRepair';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 
 import { campaignSaveHref, describeSaveState } from './campaignSaveStatus';
+import { HostOnly } from './coop/HostOnly';
 
-/** Shared navigation status; the dashboard card owns recovery actions. */
-export function CampaignSaveIndicator({
-  campaignId,
-  className = 'min-h-11 px-3',
-}: {
-  campaignId: string;
-  className?: string;
-}): React.ReactElement {
+function useSaveIndicator(campaignId: string) {
   // On a conflicting reload the server record identifies the campaign,
   // but its save token has deliberately not been adopted.
   const heldCampaignId = useCampaignPersistenceStore(
@@ -36,6 +30,23 @@ export function CampaignSaveIndicator({
     readOnly,
   );
 
+  return {
+    status:
+      heldCampaignId === campaignId && status.showInNavigation ? status : null,
+    readOnly,
+    conflict: saveState === 'conflict',
+  };
+}
+
+/** Shared navigation status; the dashboard card owns recovery actions. */
+export function CampaignSaveIndicator({
+  campaignId,
+  className = 'min-h-11 px-3',
+}: {
+  campaignId: string;
+  className?: string;
+}): React.ReactElement {
+  const { status, readOnly, conflict } = useSaveIndicator(campaignId);
   return (
     <div
       role="status"
@@ -43,19 +54,67 @@ export function CampaignSaveIndicator({
       aria-live="polite"
       aria-atomic="true"
     >
-      {heldCampaignId === campaignId && status.showInNavigation && (
+      {status && (
         <Link
           prefetch={false}
           href={campaignSaveHref(campaignId)}
           className={`text-text-theme-secondary focus-visible:ring-accent flex items-center gap-2 rounded text-sm focus-visible:ring-2 focus-visible:outline-none ${className}`}
           aria-label={`Campaign save: ${status.label}. ${status.unsentDetail ?? ''} View save details.`}
         >
-          <Badge variant={status.variant} size="sm">
-            {status.label}
-          </Badge>
-          {status.unsentDetail && <span>Changes unsent</span>}
+          {readOnly && status.unsentDetail ? (
+            <>
+              <AppIcon
+                name="warning"
+                size="inline"
+                className="text-amber-400"
+              />
+              <span className="text-text-theme-primary font-medium">
+                {conflict ? 'Conflict · Edits Unsent' : status.label}
+              </span>
+              <span className="text-accent underline underline-offset-2">
+                Save Details
+              </span>
+            </>
+          ) : (
+            <>
+              <Badge variant={status.variant} size="sm">
+                {status.label}
+              </Badge>
+              {status.unsentDetail && <span>Changes unsent</span>}
+            </>
+          )}
         </Link>
       )}
     </div>
+  );
+}
+
+/** The selected save can predate both the server row and the browser's base. */
+export function RepairSaveSummary({
+  campaignId,
+  saveVersion,
+}: {
+  campaignId: string;
+  saveVersion: number;
+}): React.ReactElement | null {
+  const { status, readOnly, conflict } = useSaveIndicator(campaignId);
+  if (!readOnly || !status?.unsentDetail) return null;
+  return (
+    <HostOnly evenDamaged>
+      <div className="border-border-theme-subtle mt-3 border-t pt-2 text-base">
+        <p>
+          {conflict && <strong>Save conflict. </strong>}
+          Unsent edits are only in this browser. The copy starts from{' '}
+          <strong>version {saveVersion}</strong> and leaves them out.
+        </p>
+        <Link
+          prefetch={false}
+          href={campaignSaveHref(campaignId)}
+          className="text-accent focus-visible:ring-accent inline-flex min-h-11 items-center rounded underline underline-offset-2 focus-visible:ring-2 md:pointer-fine:min-h-8"
+        >
+          {conflict ? 'Compare Saves' : 'View Save Details'}
+        </Link>
+      </div>
+    </HostOnly>
   );
 }
