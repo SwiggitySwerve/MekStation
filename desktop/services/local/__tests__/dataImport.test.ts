@@ -438,6 +438,48 @@ describe('data import', () => {
     expect(query(file, operations)).toEqual([{ operation_id: 'mine-create' }]);
   });
 
+  it.each([
+    [
+      'a trigger that puts a seat back',
+      'CREATE TRIGGER "ex""tra" AFTER DELETE ON local_seat_credentials BEGIN INSERT INTO local_seat_credentials VALUES (\'two\', \'their-key\'); END',
+    ],
+    [
+      'a trigger that adds a seat later',
+      "CREATE TRIGGER extra AFTER INSERT ON custom_units BEGIN INSERT INTO LOCAL_SEAT_CREDENTIALS VALUES ('two', 'their-key'); END",
+    ],
+    [
+      'its seat table named in capitals',
+      'ALTER TABLE local_seat_credentials RENAME TO other; ALTER TABLE other RENAME TO LOCAL_SEAT_CREDENTIALS',
+    ],
+  ])('takes no seat from an altered file with %s', async (_what, change) => {
+    const from = await profile('from', 'atlas', 's');
+    const source = (await sourcesOf(from)).databases.main;
+    addSeat(source, 'their');
+    const altered = new DatabaseSync(source);
+    altered.exec(change);
+    altered.close();
+    await writeZip(zip, {
+      ...BASICS,
+      'databases/mekstation.db': await fs.readFile(source),
+    });
+    const mine = await profile('mine', 'locust', 's');
+    addSeat((await sourcesOf(mine)).databases.main, 'mine');
+    for (const [userData, seats] of [
+      [path.join(root, 'empty'), []],
+      [mine, [{ encrypted_private_key: 'mine-key' }]],
+    ] as const) {
+      await stageImport(zip, stagingOf(userData), {
+        versionRefusal: anyVersion,
+      });
+      await swapIn(userData, await journalFor(userData));
+      const file = (await sourcesOf(userData)).databases.main;
+      query(file, "INSERT INTO custom_units VALUES ('later')");
+      expect(
+        query(file, 'SELECT encrypted_private_key FROM local_seat_credentials'),
+      ).toEqual(seats);
+    }
+  });
+
   it('keeps the keys of friends for a game both sides hold', async () => {
     // The same game on both sides, as after playing on from an export.
     const from = await profile('from', 'atlas', 's');

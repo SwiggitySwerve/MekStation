@@ -288,7 +288,9 @@ const RESTORES: Readonly<Record<string, (columns: string) => string>> = {
 /**
  * A seat and the operations claiming its generations belong to this computer.
  * Older exports kept the sender's operations. Replace both sets together, even
- * on a retry, and bring over missing tables and their unique indexes.
+ * on a retry, and bring over missing tables and their unique indexes. An
+ * altered file can also hold triggers that write seats. The app has none, so
+ * they are removed first.
  */
 export function restoreLocalSeats(
   replaced: string | null,
@@ -298,10 +300,18 @@ export function restoreLocalSeats(
   try {
     if (replaced) db.prepare('ATTACH DATABASE ? AS before').run(replaced);
     db.exec('BEGIN');
+    const triggers = db
+      .prepare(
+        `SELECT name FROM main.sqlite_master
+         WHERE type = 'trigger' AND instr(lower(sql), 'local_seat_credential')`,
+      )
+      .all();
+    for (const { name } of triggers)
+      db.exec(`DROP TRIGGER main."${String(name).replace(/"/g, '""')}"`);
     for (const [table, remove] of Object.entries(LOCAL_SEATS)) {
       const present = db
         .prepare(
-          "SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = ?",
+          "SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = ? COLLATE NOCASE",
         )
         .get(table);
       if (present) db.exec(remove);
