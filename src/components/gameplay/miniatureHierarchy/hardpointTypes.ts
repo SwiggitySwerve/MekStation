@@ -135,6 +135,9 @@ export interface ICoverPlate {
 export interface ISeatSaddle {
   /** Rear face depth change per unit across and up. Front stays square. */
   readonly rake?: readonly [number, number];
+  /** A round collar around the bore instead of a block: the clear radius of
+   * its mouth and how deep that mouth is. The width is its diameter. */
+  readonly mouth?: readonly [radius: number, depth: number];
   readonly center: FrameVec3;
   readonly size: FrameVec3;
 }
@@ -195,6 +198,9 @@ export interface IHardpoint {
   };
   /** Reviewed child poses for known weapon combinations on this attachment. */
   readonly weaponLayouts?: readonly IWeaponLayout[];
+  /** A weapon split between this location and the named one, which owns it in
+   * the rules, is drawn here. The loadout itself does not change. */
+  readonly splitWith?: MechLocation;
   readonly saddle?: ISeatSaddle;
   /** Paint of the saddle and brackets under a gun, dark metal by default. */
   readonly supportMaterial?: MechPartMaterial;

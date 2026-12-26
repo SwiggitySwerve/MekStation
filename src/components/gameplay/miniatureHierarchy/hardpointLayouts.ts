@@ -147,6 +147,11 @@ export function validateLayouts(
       )
         errors.push(where + ': invalid launcher plate');
     }
+    if (
+      layout.bank !== undefined &&
+      (layout.bank !== true || layout.slots.length < 2 || !layout.support)
+    )
+      errors.push(where + ': a bank needs two or more guns and a support');
     const key = layoutKey(styles);
     if (seen.has(key)) errors.push(where + ': duplicate weapon combination');
     seen.add(key);

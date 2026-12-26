@@ -208,6 +208,23 @@ export function isCenteredBacking(saddle: unknown): boolean {
   );
 }
 
+/** A round collar stands around the bore, at any distance along it. */
+function isCollar({ center, size, rake, mouth }: Record<string, unknown>) {
+  if (
+    !isFiniteVec3(center) ||
+    !isFiniteVec3(size) ||
+    !Array.isArray(mouth) ||
+    mouth.length !== 2 ||
+    !mouth.every(isPositiveFinite) ||
+    center[0] !== 0 ||
+    center[2] !== 0 ||
+    rake !== undefined
+  )
+    return false;
+  const [width, depth, height] = size;
+  return width === height && mouth[0] < width / 2 && mouth[1] < depth;
+}
+
 export function validateSeatGeometry(
   hp: Record<string, unknown>,
   where: string,
@@ -278,7 +295,7 @@ export function validateSeatGeometry(
     if (
       !isRecord(saddle) ||
       !isFiniteVec3(saddle.center) ||
-      (saddle.center[0] === 0 && !backing) ||
+      (saddle.center[0] === 0 && !backing && !isCollar(saddle)) ||
       !isFiniteVec3(saddle.size) ||
       !saddle.size.every(isPositiveFinite) ||
       (saddle.rake !== undefined &&
@@ -292,7 +309,8 @@ export function validateSeatGeometry(
             -saddle.center[0] * saddle.rake[0],
           ) +
             (Math.abs(saddle.rake[1]) * saddle.size[2]) / 2 >=
-            saddle.size[1]))
+            saddle.size[1])) ||
+      (saddle.mouth !== undefined && !isCollar(saddle))
     ) {
       errors.push(
         `${where}: saddle requires a lateral offset or centered backing, finite center and positive finite size with a non-intersecting rear face`,

@@ -91,14 +91,44 @@ const rear = [L.CENTER_TORSO, L.LEFT_TORSO, L.RIGHT_TORSO].flatMap((at) =>
   row(at, [laser]).map((gun) => ({ ...gun, isRearMounted: true })),
 );
 
-/** The middle of the closed plate in the cannon housing. The staged model is
- * the body at 0.49 of its size. */
-function housingCentre(): readonly [x: number, z: number] {
-  const plate = hunchback().filter(({ name }) => name === 'rt-face');
-  expect(plate).toHaveLength(1);
-  const { lo, hi } = bounds(plate[0].mesh);
-  return [((lo[0] + hi[0]) / 2) * 0.49, ((lo[2] + hi[2]) / 2) * 0.49];
+/** The closed plate in the cannon housing and the rim around it. The staged
+ * model is the body at 0.49 of its size. */
+function housing() {
+  const box = (part: string) => {
+    const found = hunchback().filter(({ name }) => name === part);
+    expect(found).toHaveLength(1);
+    const { lo, hi } = bounds(found[0].mesh);
+    return { lo: lo.map((v) => v * 0.49), hi: hi.map((v) => v * 0.49) };
+  };
+  return { plate: box('rt-face'), rim: box('rt-mouth') };
 }
+const middle = ({ lo, hi }: { lo: readonly number[]; hi: readonly number[] }) =>
+  lo.map((v, i) => (v + hi[i]) / 2);
+
+/** What stands in the housing of each version, by its number of guns. */
+const IN_HOUSING: Readonly<Record<string, readonly string[]>> = {
+  'hunchback-c': ['autocannon.ultra.s3.r20'],
+  'hunchback-hbk-4h': ['autocannon.s2.r10', 'laser.s2', 'laser.s2'],
+  'hunchback-hbk-4j': Array(2).fill('missile.lrm.s2.r10'),
+  'hunchback-hbk-4n': [
+    'autocannon.s1.r5',
+    'missile.lrm.s1.r5',
+    'missile.lrm.s1.r5',
+  ],
+  'hunchback-hbk-4p': Array(6).fill('laser.s2'),
+  'hunchback-hbk-4sp': ['missile.srm.s1.r6'],
+  'hunchback-hbk-5p': Array(3).fill('laser.er.s2'),
+  'hunchback-hbk-5s': ['autocannon.lb-x.s3.r20'],
+  'hunchback-hbk-5sg': ['gauss.s2'],
+  'hunchback-hbk-5ss': ['laser.er.s2', 'missile.mml.s2.r9'],
+  'hunchback-hbk-6p': Array(3).fill('ppc.light.s1'),
+  'hunchback-hbk-6s': ['autocannon.lb-x.s3.r20'],
+  'hunchback-hbk-7r': ['autocannon.ultra.s2.r10'],
+  'hunchback-hbk-7s': ['missile.srm.s1.r6'],
+  'hunchback-hbk-7x-4': ['autocannon.ultra.s2.r10'],
+  'hunchback-hbk-lgn-pin-drizella': ['pulse.s1', 'pulse.s1', 'pulse.s2'],
+};
+const CANNON = ['autocannon.s3.r20'];
 
 type Tree = ReturnType<typeof meshTree>;
 type Level = Awaited<ReturnType<typeof measure>>[MountLevel];
@@ -277,7 +307,7 @@ for (const level of LEVELS) {
         surfaces.filter((s) => s.material === M.Eye),
         G.Upper,
       );
-      const housing = housingCentre();
+      const { plate, rim } = housing();
       const seen = new Set<string>();
       const draw = (
         id: string,
@@ -289,27 +319,56 @@ for (const level of LEVELS) {
           (seat, styles, at, sizing) => {
             const hardware = seatHardware(seat, styles, at, sizing);
             if (!styles.length) return hardware;
-            expect([seat.id, styles]).toEqual([seat.id, [styles[0]]]);
-            const key = [seat.id, styles[0], inStock].join('/');
+            const key = [seat.id, styles.join('+'), inStock].join('/');
             if (seen.has(key)) return hardware;
             seen.add(key);
             const armor = own(seat.section);
-            const drawn = [...hardware.supports, ...hardware.weapons[0]];
+            const drawn = [...hardware.supports, ...hardware.weapons.flat()];
+            expect(hardware.weapons).toHaveLength(styles.length);
             expect([key, crosses(meshTree(drawn), armor)]).toEqual([key, true]);
-            const { lo, hi } = groupBounds(hardware.weapons[0], seat.group);
-            const middle = [(lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2];
+            expect(hardware.supports.map((s) => s.material)).toEqual(
+              hardware.supports.map(() => M.Armor),
+            );
+            const guns = groupBounds(hardware.weapons.flat(), seat.group);
+            const { lo, hi } = guns;
             // The center guns stand on the center line, the head gun on the
             // pod left of the cab, and the main weapon in the housing.
             if (seat.section === S.CENTER_TORSO)
-              expect(middle[0]).toBeCloseTo(0, 1);
+              expect(middle(guns)[0]).toBeCloseTo(0, 1);
             if (seat.section === S.HEAD) expect(hi[0]).toBeLessThan(-2);
             if (seat.section === S.LEFT_TORSO) expect(hi[0]).toBeLessThan(0);
             if (seat.section === S.RIGHT_TORSO)
               expect(lo[0]).toBeGreaterThan(0);
             if (seat.id === 'rt-front') {
-              expect(middle[0]).toBeCloseTo(housing[0], 1);
-              // A sight or a rail makes a gun a little taller above its bore.
-              expect(Math.abs(middle[1] - housing[1])).toBeLessThan(0.25);
+              const [x, , z] = middle(plate);
+              const { origin } = seat.anchor.rest;
+              expect(origin[0]).toBeCloseTo(x, 1);
+              expect(origin[2]).toBeCloseTo(z, 1);
+              // A sight or a rail lifts the box of a gun above its bore.
+              expect(Math.abs(middle(guns)[0] - x)).toBeLessThan(0.05);
+              expect(Math.abs(middle(guns)[2] - z)).toBeLessThan(0.3);
+              // The breech is out of sight and every muzzle past the rim.
+              for (const weapon of hardware.weapons) {
+                const one = groupBounds(weapon, seat.group);
+                expect(one.lo[1]).toBeLessThan(plate.hi[1]);
+                expect(one.hi[1]).toBeGreaterThan(rim.hi[1] + 0.5);
+              }
+              // The front fills the opening and stays on the housing.
+              const front = groupBounds(drawn, seat.group);
+              for (const d of [0, 2]) {
+                const share =
+                  (front.hi[d] - front.lo[d]) / (plate.hi[d] - plate.lo[d]);
+                expect([key, d, share > 0.65, share < 1.35]).toEqual([
+                  key,
+                  d,
+                  true,
+                  true,
+                ]);
+              }
+              if (styles[0] === CANNON[0]) {
+                // As drawn: a round muzzle flush in the mouth.
+                expect(hi[1] - rim.hi[1]).toBeLessThan(1.25);
+              }
             }
             const box = groupBounds(drawn, seat.group);
             const covers =
@@ -338,9 +397,53 @@ for (const level of LEVELS) {
           [],
           status.weapons.length,
         ]);
+        expect([
+          id,
+          placements
+            .filter((p) => p.hardpointId === 'rt-front')
+            .map((p) => p.style)
+            .sort(),
+        ]).toEqual([id, IN_HOUSING[id] ?? CANNON]);
       }
       const { placements } = draw('battery', battery, false);
-      expect(new Set(placements.map((p) => p.hardpointId)).size).toBe(47);
+      expect(placements).toHaveLength(47);
+      // Six lasers fill the housing together; every other one stands alone.
+      const alone = placements.filter((p) => p.hardpointId !== 'rt-front');
+      expect(alone).toHaveLength(41);
+      expect(new Set(alone.map((p) => p.hardpointId)).size).toBe(41);
+    },
+  );
+
+  withPrint(
+    'gives the HBK-4G and the split cannon their places on ' + level,
+    async () => {
+      const { stock, tonnage, [level]: found } = await measured();
+      const { table } = found.record;
+      const places = (id: string, omittedSections: readonly S[] = []) =>
+        Object.fromEntries(
+          assembleCustomMount({
+            assetId,
+            level,
+            tonnage,
+            table,
+            loadout: stock.find((s) => s.id === id)!.roster.loadout,
+            bodySurfaces: [],
+            omittedSections,
+          }).placements.map((p) => [p.instanceId, [p.hardpointId, p.section]]),
+        );
+      expect(places(reference)).toEqual({
+        'mount:Right Torso:ac-20:0': ['rt-front', S.RIGHT_TORSO],
+        'mount:Left Arm:medium-laser:0': ['la-front', S.LEFT_FOREARM],
+        'mount:Right Arm:medium-laser:0': ['ra-front', S.RIGHT_FOREARM],
+        'mount:Head:small-laser:0': ['hd-front', S.HEAD],
+      });
+      // Most of this cannon is in the right torso, though the center torso
+      // owns it. It is lost with the housing in which it is drawn.
+      for (const id of ['hunchback-hbk-5s', 'hunchback-hbk-6s']) {
+        const cannon = 'mount:Center Torso:lb-20-x-ac:0';
+        expect(places(id)[cannon]).toEqual(['rt-front', S.RIGHT_TORSO]);
+        expect(places(id, [S.RIGHT_TORSO])[cannon]).toBeUndefined();
+      }
     },
   );
 }

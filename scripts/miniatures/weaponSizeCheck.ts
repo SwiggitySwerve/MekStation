@@ -379,7 +379,11 @@ function inspect({
     }
     const sizingAt = placedSizing(seats, placements, rule);
     for (const [seatId, [seat, styles, size]] of drawn) {
-      if (styles.length > 1) {
+      // The guns of a bank each have a place of their own in one opening.
+      if (
+        styles.length > 1 &&
+        !weaponLayout(seat.weaponLayouts, styles)?.bank
+      ) {
         const ids = onSeat(seatId);
         const each = ids.map(
           (id) => `${name(id)} (${named.get(id)?.location})`,

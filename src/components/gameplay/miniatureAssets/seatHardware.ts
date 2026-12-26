@@ -268,7 +268,7 @@ function buildSeat(
   }
 
   const cradle = seat.saddle;
-  if (cradle) support((f) => saddle(f, cradle), rest);
+  if (cradle && !layout?.bank) support((f) => saddle(f, cradle), rest);
 
   if (layout) {
     const block = layout.support;

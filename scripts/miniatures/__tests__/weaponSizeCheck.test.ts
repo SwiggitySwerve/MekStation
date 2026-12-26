@@ -479,6 +479,14 @@ describe('the exact list of missing stock guns', () => {
     expect(weaponSizeReport(rows, []).found).toMatchObject([
       { kind: StockGapKind.Shared, gun: 'Large Laser + Small Laser' },
     ]);
+    // In a bank every gun has a place of its own. Its size still counts.
+    const [{ slots }] = mixed.weaponLayouts;
+    const bank = { ...mixed, weaponLayouts: [{ slots, bank: true as const }] };
+    const banked = [{ ...rows[0], table: row([], [bank]).table }];
+    expect(weaponSizeReport(banked, []).found).toEqual([]);
+    expect(weaponSizeReport(banked, []).wrong).toEqual([]);
+    shrinkWeapons();
+    expect(weaponSizeReport(banked, []).wrong).not.toEqual([]);
   });
 
   it('never accepts a wrong size', () => {

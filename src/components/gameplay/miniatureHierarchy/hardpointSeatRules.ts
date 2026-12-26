@@ -285,3 +285,8 @@ export function isWholeArmLauncherSeat(table: unknown, hp: unknown): boolean {
     sign * (hp.anchor.rest.origin[0] - cut.plane.point[0]) > 0
   );
 }
+
+/** Whether every layout of a seat is a bank of guns. */
+export const onlyBanks = (layouts: unknown): boolean =>
+  Array.isArray(layouts) &&
+  layouts.every((l) => isRecord(l) && l.bank === true);

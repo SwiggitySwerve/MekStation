@@ -30,6 +30,7 @@ import { effectiveSection } from '../miniatureHierarchy/sectionHierarchy';
 import { weaponLayout } from '../miniatureHierarchy/weaponLayouts';
 import { partsFromSurfaces } from './decode';
 import { holds, refit, type ISeatRequest } from './extraPointFit';
+import { seatBanks, whereDrawn } from './gunBanks';
 import { isKnownTonnage } from './knownTonnage';
 import { loadoutSizing } from './loadoutSizing';
 import { bayPairs, customMountSeats, seatHardware } from './seatHardware';
@@ -233,7 +234,7 @@ function assignSeats(
     return chosen;
   });
   const leftOff: IMiniatureMount[] = [];
-  const requests = loadout.flatMap((mount): ISeatRequest[] => {
+  const all = loadout.flatMap((mount): ISeatRequest[] => {
     const style = weaponModuleStyle(mount);
     if (!style) return [];
     if (!mount.location) {
@@ -279,6 +280,10 @@ function assignSeats(
   /** The point of every gun that has one. */
   const at = new Map<ISeatRequest, ISeatHardpoint>();
   const used = new Set<ISeatHardpoint>();
+  // Guns that fill one opening together take it before any single gun does.
+  const inOrder = seatBanks(all, seats, now, at);
+  for (const seat of at.values()) used.add(seat);
+  const requests = inOrder.filter((request) => !at.has(request));
   const free = (points: readonly ISeatHardpoint[], style: ModuleStyle) =>
     points.find((seat) => !used.has(seat) && holds(seat, style, sizing));
   for (const request of requests) {
@@ -379,7 +384,7 @@ function assignSeats(
 
   // The requests are in the caller's original order.
   const placed: Assigned[] = [];
-  for (const request of requests) {
+  for (const request of inOrder) {
     const { mount, style } = request;
     const seat = at.get(request);
     if (seat) placed.push({ mount, style, seat: now.get(seat)! });
@@ -430,7 +435,8 @@ export function assembleCustomMount(
     tonnage: input.tonnage,
     chassisId: input.table.chassisId,
   };
-  const { placed, leftOff } = assignSeats(eligibleSeats, input.loadout, sizing);
+  const loadout = whereDrawn(input.loadout, eligibleSeats);
+  const { placed, leftOff } = assignSeats(eligibleSeats, loadout, sizing);
   // Every gun of the intact mech counts, so losing one never changes another.
   const intact = new Map<ISeatHardpoint, ModuleStyle[]>();
   for (const { seat, style } of placed)

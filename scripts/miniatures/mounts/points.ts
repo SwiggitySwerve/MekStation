@@ -49,6 +49,7 @@ const FITTED = [
   'lensLengths',
   'weaponLayouts',
   'supportMaterial',
+  'splitWith',
 ] as const;
 /** What an extra seat is made of; anything else was never measured. */
 const EXTRA_KEYS = [
@@ -164,6 +165,7 @@ function fittedAfterMove(
     coveredLengths: point.coveredLengths,
     lensLengths: point.lensLengths,
     supportMaterial: point.supportMaterial,
+    splitWith: point.splitWith,
     weaponLayouts,
   };
 }

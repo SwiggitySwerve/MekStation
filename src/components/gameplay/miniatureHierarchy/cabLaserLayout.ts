@@ -16,7 +16,10 @@ export const CAB_MAX_DEPTH_CHANGE = 0.25;
 /** The plate center follows the measured armor. Three equal bays give each
  * housing a little clearance at 3/8 scale (one quarter larger than the
  * ordinary three-way split). The rear 0.15 of each heel enters the plate. */
-export function cabLaserLayout(x: number, y: number): Required<IWeaponLayout> {
+export function cabLaserLayout(
+  x: number,
+  y: number,
+): Required<Omit<IWeaponLayout, 'bank'>> {
   const pitch = 4 / 3;
   return {
     support: {

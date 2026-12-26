@@ -4224,6 +4224,7 @@
   "src/components/gameplay/miniatureAssets/__tests__/decodeSurfaces.test.ts",
   "src/components/gameplay/miniatureAssets/__tests__/encode.test.ts",
   "src/components/gameplay/miniatureAssets/__tests__/extraPointChoice.test.ts",
+  "src/components/gameplay/miniatureAssets/__tests__/gunBanks.test.ts",
   "src/components/gameplay/miniatureAssets/__tests__/gunSizes.test.ts",
   "src/components/gameplay/miniatureAssets/__tests__/knownTonnage.test.ts",
   "src/components/gameplay/miniatureAssets/__tests__/launcherReservations.test.ts",

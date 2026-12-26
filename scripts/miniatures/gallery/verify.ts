@@ -8,6 +8,7 @@ import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeo
 import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons';
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
+import { showsSplit } from '@/components/gameplay/miniatureAssets/gunBanks';
 import { placedSizing } from '@/components/gameplay/miniatureAssets/loadoutSizing';
 import { customMountSeats } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { weaponModuleStyle } from '@/components/gameplay/miniatureAssets/weaponStyle';
@@ -85,7 +86,8 @@ export function createGalleryVerifier(
       if (
         !expected ||
         !seat ||
-        seat.location !== expected.mount.location ||
+        (seat.location !== expected.mount.location &&
+          !showsSplit(seat, expected.mount)) ||
         style !== expected.style ||
         section !== effectiveSection(seat.section, seat.location)
       ) {

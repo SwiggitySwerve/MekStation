@@ -31,6 +31,7 @@ import {
   isCabLaserSeat,
   fixedHullBore,
   isWholeArmLauncherSeat,
+  onlyBanks,
 } from './hardpointSeatRules';
 import {
   ChassisSource,
@@ -222,6 +223,12 @@ export function hardpointTableErrors(value: unknown): string[] {
           `${where}: section ${hp.section} does not belong to ${String(hp.location)}`,
         );
       }
+      if (
+        hp.splitWith !== undefined &&
+        (hp.splitWith === hp.location ||
+          !locations.includes(hp.splitWith as MechLocation))
+      )
+        errors.push(`${where}: splitWith must name another location`);
       if (typeof hp.facing !== 'string' || !FACING_VALUES.has(hp.facing)) {
         errors.push(`${where}: invalid facing ${String(hp.facing)}`);
       }
@@ -347,6 +354,7 @@ export function hardpointTableErrors(value: unknown): string[] {
         const cab =
           isCabLaserSeat(hp, configuration, rigid) &&
           isCabLaserLayout(hp.weaponLayouts, HEEL_INSET);
+        const banks = candidate && onlyBanks(hp.weaponLayouts);
         const armRack =
           isWholeArmLauncherSeat(value, hp) &&
           Array.isArray(hp.weaponLayouts) &&
@@ -357,13 +365,13 @@ export function hardpointTableErrors(value: unknown): string[] {
               isLauncherStyle(l.slots[0]?.style),
           );
         if (
-          (!prepared && !wrist && !armRack && !cab && !shoulder) ||
+          (!prepared && !wrist && !armRack && !cab && !shoulder && !banks) ||
           !isRecord(hp.anchor) ||
           hp.anchor.kind !== HardpointAnchorKind.SEAT ||
           (hp.role ?? SeatRole.PRIMARY) !== SeatRole.PRIMARY
         )
           errors.push(
-            `${where}: weaponLayouts require a prepared primary seat, a measured gallery wrist or one-piece launcher arm, a bare shoulder or a fitted quad cab bracket`,
+            `${where}: weaponLayouts require a prepared primary seat, a measured gallery wrist or one-piece launcher arm, a bare shoulder, a fitted quad cab bracket or banks of a gallery seat`,
           );
       }
       if (
@@ -377,7 +385,7 @@ export function hardpointTableErrors(value: unknown): string[] {
         hp,
         where,
         errors,
-        shoulder ? HEEL_INSET : undefined,
+        shoulder && !onlyBanks(hp.weaponLayouts) ? HEEL_INSET : undefined,
       );
     }
   }
