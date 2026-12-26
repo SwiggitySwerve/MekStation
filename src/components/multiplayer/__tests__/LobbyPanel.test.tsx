@@ -188,6 +188,34 @@ describe('who does what', () => {
           : entry.textContent,
       );
 
+  it.each([
+    ['rules', 'The rules decide the result.'],
+    ['host', 'The host can decide the custom result.'],
+    ['agreement', 'Both sides must agree on a custom result.'],
+  ] as const)(
+    'leads the returning guest with Ready and keeps %s authority and visibility',
+    (result, authority) => {
+      const { onIntent } = renderLobby('guest', duel({}, { occupant: guest }), {
+        ...match,
+        roles: { reveals: [], goesBack: [hana], result },
+      });
+      const ready = screen.getByRole('button', { name: 'Ready' });
+      expect(ready).toHaveAccessibleDescription(
+        'Press Ready. Waiting for Hana to get ready. ' + authority,
+      );
+      expect(screen.getByRole('status')).toHaveTextContent(/^Press Ready\./);
+      expect(
+        within(screen.getByTestId('match-roles')).getByText('No Hidden Units'),
+      ).toBeVisible();
+      fireEvent.click(ready);
+      expect(onIntent).toHaveBeenCalledWith({
+        kind: 'SetReady',
+        slotId: 'bravo-1',
+        ready: true,
+      });
+    },
+  );
+
   it('keeps the roles and setup together before the network controls', () => {
     renderLobby(
       'host',
@@ -631,6 +659,12 @@ describe('seats', () => {
     expect(alpha.getByText('Ready')).toBeVisible();
     expect(alpha.getByText('Host')).toBeVisible();
     expect(bravo.getByText('Not Ready')).toBeVisible();
+    expect(
+      bravo.getByText('Not Ready').querySelector('[data-icon-name="circle"]'),
+    ).toBeInTheDocument();
+    expect(
+      alpha.getByText('Ready').querySelector('[data-icon-name="check-circle"]'),
+    ).toBeInTheDocument();
     expect(bravo.getByText('You')).toBeVisible();
     expect(alpha.queryByRole('button')).toBeNull();
     expect(bravo.queryByRole('button')).toBeNull();

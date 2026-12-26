@@ -361,6 +361,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 md:mb-5">
         {asksPassword === false && (
           <DeviceName
+            localProfile={hasReturn}
             onEditingChange={setEditingName}
             onRenamed={() => {
               latest.current = { revision: nameRevision + 1, auth: null };

@@ -332,6 +332,11 @@ it('explains the filled code after a mismatch and reports a failed retry without
     /change the code only if the host gives you another/i,
   );
   expect(screen.queryByText(/enter the new Home Network code/i)).toBeNull();
+  const alternative = screen.getByRole('button', {
+    name: 'Open the Game as Blair',
+  });
+  expect(screen.getByText('No code needed.')).toAppearBefore(alternative);
+  expect(alternative).toHaveAccessibleDescription(/No code needed.*Host at/);
   expect(retry).toHaveAccessibleDescription(/retry when the host confirms/i);
   fireEvent.click(retry);
   expect(await screen.findByText('Still a Different Game')).toBeVisible();
@@ -417,7 +422,16 @@ it('labels another invitation and keeps both saved choices available under the n
   expect(saved).toAppearBefore(
     screen.getByRole('button', { name: 'Open the Game as Blair' }),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Enter Code for Robin' }));
+  const robin = screen.getByRole('button', { name: 'Enter Code for Robin' });
+  const invitation = screen.getByText(
+    /Ask the host for a new Home Network code/,
+  );
+  expect(invitation).toAppearBefore(robin);
+  expect(robin).toHaveAccessibleDescription(/Home Network code.*Host at/);
+  expect(robin).toAppearBefore(
+    within(screen.getByTestId('away-game-match-1')).getByText(/Host at/),
+  );
+  fireEvent.click(robin);
   expect(screen.getByLabelText('Your Name')).toHaveValue('Robin');
   expect(screen.getByLabelText('Code')).toHaveFocus();
   expect(posted).toEqual([]);
