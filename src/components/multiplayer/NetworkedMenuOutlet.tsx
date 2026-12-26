@@ -18,3 +18,8 @@ export function MenuOutlet({
   if (host === null) return null;
   return createPortal(children, host);
 }
+
+/** The pause places a prerequisite before decisions, but keeps optional help below. */
+export const PauseRecoveryHost = React.createContext<
+  HTMLElement | null | undefined
+>(undefined);

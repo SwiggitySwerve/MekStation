@@ -4,7 +4,7 @@
  * is connected, and Turn Off. It talks to `/api/multiplayer/home-door`, which
  * only answers this computer.
  */
-import { useId, useRef, useState } from 'react';
+import { useContext, useId, useRef, useState } from 'react';
 
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
@@ -18,6 +18,7 @@ import {
 import { isAtHomeDoor } from '@/utils/browserPage';
 
 import { HomeNetworkSelect, homeAddress } from './HomeNetworkSelect';
+import { MenuOutlet, PauseRecoveryHost } from './NetworkedMenuOutlet';
 import { PictureCode } from './PictureCode';
 import { useHomeDoor } from './useHomeDoor';
 
@@ -85,6 +86,7 @@ export function HomeDoorPanel({
   readonly playerIds?: readonly string[];
 }): React.ReactElement | null {
   const { state, error, ask } = useHomeDoor();
+  const recovery = useContext(PauseRecoveryHost);
   const reasonId = useId();
   const choiceId = useId();
   const connectionId = useId();
@@ -297,6 +299,23 @@ export function HomeDoorPanel({
           {needsChoice && (
             <p id={choiceId}>Choose the network your friends use.</p>
           )}
+          <Button
+            variant={waiting ? 'primary' : 'secondary'}
+            disabled={address === ''}
+            aria-describedby={reopenDescription}
+            onClick={() =>
+              void ask({
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${auth.wireToken}`,
+                },
+                body: JSON.stringify({ address, matchId }),
+              })
+            }
+          >
+            {inBattle ? 'Let Friends Back In' : 'Let a Friend Join'}
+          </Button>
           {waiting && addresses.length > 0 ? (
             <Disclosure title="Network Help" className="rounded-lg">
               <p id={reasonId}>
@@ -313,77 +332,62 @@ export function HomeDoorPanel({
               </span>
             )
           )}
-          <Button
-            variant="secondary"
-            disabled={address === ''}
-            aria-describedby={reopenDescription}
-            onClick={() =>
-              void ask({
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  Authorization: `Bearer ${auth.wireToken}`,
-                },
-                body: JSON.stringify({ address, matchId }),
-              })
-            }
-          >
-            {inBattle ? 'Let Friends Back In' : 'Let a Friend Join'}
-          </Button>
         </div>
       )}
     </>
   );
 
   return (
-    <section
-      ref={panel}
-      data-testid="home-door-control"
-      data-match-actions={inBattle || undefined}
-      aria-label={title}
-      className={`border-border-theme bg-surface-deep text-text-theme-secondary shrink-0 border text-sm ${layout} ${pictured ? 'sm:flex sm:items-start sm:justify-between sm:gap-4' : ''}`}
-    >
-      <div className={inBattle && folded ? 'mx-auto max-w-3xl' : 'min-w-0'}>
-        {!folded && !inBattle && (
-          <h2 className="text-text-theme-primary font-semibold">{title}</h2>
+    <MenuOutlet host={waiting && rejoining ? recovery : undefined}>
+      <section
+        ref={panel}
+        data-testid="home-door-control"
+        data-match-actions={inBattle || undefined}
+        aria-label={title}
+        className={`border-border-theme bg-surface-deep text-text-theme-secondary shrink-0 border text-sm ${layout} ${pictured ? 'sm:flex sm:items-start sm:justify-between sm:gap-4' : ''}`}
+      >
+        <div className={inBattle && folded ? 'mx-auto max-w-3xl' : 'min-w-0'}>
+          {!folded && !inBattle && (
+            <h2 className="text-text-theme-primary font-semibold">{title}</h2>
+          )}
+          {folded ? (
+            <Disclosure
+              title={
+                <>
+                  {title}
+                  {closedStatus}
+                </>
+              }
+              className="rounded-lg"
+              onOpenChange={(open) => {
+                // Keep the invitation above the lobby's sticky launch bar.
+                if (open && !inBattle)
+                  panel.current?.scrollIntoView?.({ block: 'center' });
+              }}
+            >
+              {content}
+            </Disclosure>
+          ) : (
+            content
+          )}
+          <Notice className="mt-2">
+            {error ?? (status.open ? undefined : status.closedBecause)}
+          </Notice>
+        </div>
+        {/* Beside the text on a wide screen, so the seats stay in view. */}
+        {pictured && (
+          <figure className="flex shrink-0 flex-col gap-1 max-sm:mt-2 sm:w-32 sm:items-center">
+            <PictureCode
+              text={scanLink(status.url, status.code, status.matchId)}
+              label="Picture code with the address and the code"
+            />
+            <figcaption className="text-xs sm:text-center">
+              Or scan this with a phone&rsquo;s camera.
+            </figcaption>
+          </figure>
         )}
-        {folded ? (
-          <Disclosure
-            title={
-              <>
-                {title}
-                {closedStatus}
-              </>
-            }
-            className="rounded-lg"
-            onOpenChange={(open) => {
-              // Keep the invitation above the lobby's sticky launch bar.
-              if (open && !inBattle)
-                panel.current?.scrollIntoView?.({ block: 'center' });
-            }}
-          >
-            {content}
-          </Disclosure>
-        ) : (
-          content
-        )}
-        <Notice className="mt-2">
-          {error ?? (status.open ? undefined : status.closedBecause)}
-        </Notice>
-      </div>
-      {/* Beside the text on a wide screen, so the seats stay in view. */}
-      {pictured && (
-        <figure className="flex shrink-0 flex-col gap-1 max-sm:mt-2 sm:w-32 sm:items-center">
-          <PictureCode
-            text={scanLink(status.url, status.code, status.matchId)}
-            label="Picture code with the address and the code"
-          />
-          <figcaption className="text-xs sm:text-center">
-            Or scan this with a phone&rsquo;s camera.
-          </figcaption>
-        </figure>
-      )}
-    </section>
+      </section>
+    </MenuOutlet>
   );
 }
 

@@ -130,6 +130,21 @@ it('leads with the saved seat and opens it without using the device name or a co
   expect(screen.getByLabelText('Your Name')).toHaveValue('Dana');
 });
 
+it.each(['following', 'needs-code'] as const)(
+  'keeps the single saved host legible when %s',
+  async (state) => {
+    games = [{ ...game, state }];
+    render(<AwayGames />);
+    expect(await screen.findByText(/Host at 192.168.1.20/)).toHaveClass(
+      'text-base',
+    );
+    if (state === 'needs-code')
+      expect(
+        screen.getByText(/Ask the host for a new Home Network code/),
+      ).toHaveClass('text-balance');
+  },
+);
+
 it('keeps a failed return beside the saved seat, ahead of its action', async () => {
   games = [game];
   refusal = 'The host is not answering.';

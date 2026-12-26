@@ -45,8 +45,12 @@ const status: Record<AwayGameState, React.ReactElement> = {
     </p>
   ),
   'needs-code': (
-    <Notice tone="warning" title="Invitation Needed">
-      {invitation}
+    <Notice
+      tone="warning"
+      title="Invitation Needed"
+      className="[&_p]:text-text-theme-primary [&_p]:text-base"
+    >
+      <span className="text-balance">{invitation}</span>
     </Notice>
   ),
   away: (
@@ -284,7 +288,7 @@ export function AwayGames({
               {name}
             </h3>
           )}
-          <p>
+          <p className={savedFirst && !multiple ? 'text-base' : undefined}>
             <KindSign kind={game.kind} /> Host at {game.address}
           </p>
           {(multiple || inForm) && Number.isFinite(joined.getTime()) && (
