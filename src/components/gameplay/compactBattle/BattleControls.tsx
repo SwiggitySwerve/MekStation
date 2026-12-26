@@ -21,11 +21,15 @@ import { BattleTopControls } from './BattleTopControls';
 import { BattleUnitChip } from './BattleUnitChip';
 import styles from './CompactBattle.module.css';
 import { FocusedMovementEffects } from './FocusedMovementEffects';
+import move from './MoveTools.module.css';
 import { battlePanelTrigger } from './useBattlePanels';
 
 export interface IControls extends IBattlePanelControls {
   readonly choosing: boolean;
 }
+
+/** What the letters on the reachable hexes stand for. */
+const GAIT_KEY = 'W Walk · R Run';
 
 type MovementDecision = ReturnType<typeof movementDecision> | null;
 
@@ -196,6 +200,8 @@ export function BattleControls({
     shooting: !!shooting,
     passOnly: !!passOnly,
   });
+  // The open movement tools hold their own Pass. Turning hides them.
+  const toolsOpen = panel === 'orders' && !surface?.turning;
   return (
     <div
       className={styles.controls}
@@ -319,7 +325,13 @@ export function BattleControls({
               aria-expanded={
                 panel === 'orders' || (moving && surface?.turning === true)
               }
-              title={moving ? 'Movement' : undefined}
+              title={
+                startMove
+                  ? `Movement · ${GAIT_KEY}`
+                  : moving
+                    ? 'Movement'
+                    : undefined
+              }
             >
               {summaryId && decision?.selected ? (
                 <>
@@ -361,7 +373,15 @@ export function BattleControls({
                   />
                   {startMove ? (
                     <span>
-                      {passControl && !showPass ? 'Move or Pass' : 'Move'}
+                      {passControl && !showPass && !toolsOpen
+                        ? 'Move or Pass'
+                        : 'Move'}
+                      {/* On a phone the key takes the room "or Pass" had. */}
+                      {toolsOpen && !surface?.desktop && (
+                        <small className={move.gaitKey} aria-hidden="true">
+                          {GAIT_KEY}
+                        </small>
+                      )}
                     </span>
                   ) : (
                     hosted && (

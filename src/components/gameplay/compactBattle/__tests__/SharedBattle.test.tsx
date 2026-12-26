@@ -155,11 +155,35 @@ it.each([390, 1440])(
       expect(
         screen.queryByRole('button', { name: 'Pass Activation' }),
       ).toBeNull();
+      expect(within(orders).queryByText('W Walk · R Run')).toBeNull();
       fireEvent.click(orders);
       expect(orders).not.toHaveClass('primaryMove');
+      // The open tools hold their own Pass, so this button only names Move.
+      expect(within(orders).getByText('Move')).toBeVisible();
+      expect(orders).not.toHaveTextContent('or Pass');
+      expect(within(orders).getByText('W Walk · R Run')).toBeVisible();
+      expect(orders).toHaveAccessibleName(/Plot or stay.*Move$/);
+      // Turning folds the tools and their Pass away again.
+      fireEvent.click(screen.getByTestId('facing-picker-trigger'));
+      expect(
+        screen.queryByRole('button', { name: 'Pass Activation' }),
+      ).toBeNull();
+      expect(within(orders).getByText('Move or Pass')).toBeVisible();
+      fireEvent.click(screen.getByTestId('facing-picker-trigger'));
     } else {
       expect(orders).not.toHaveTextContent('or Pass');
+      fireEvent.click(orders);
+      expect(orders).not.toHaveTextContent('W Walk');
     }
+    expect(orders).toHaveAttribute('title', 'Movement · W Walk · R Run');
+    expect(
+      screen.getByRole('button', {
+        name: 'Hold Position (lock in as Stationary)',
+      }),
+    ).toBeEnabled();
+    expect(
+      screen.getAllByRole('button', { name: 'Pass Activation' }),
+    ).toHaveLength(1);
     expect(peer.onSendGameIntent).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Pass Activation' }));
     expect(peer.onSendGameIntent).toHaveBeenCalledTimes(1);
