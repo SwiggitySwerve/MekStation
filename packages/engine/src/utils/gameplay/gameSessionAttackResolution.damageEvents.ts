@@ -8,7 +8,6 @@ import {
   type CombatLocation,
   GamePhase,
   type IGameSession,
-  PSRTrigger,
 } from '@/types/gameplay';
 import { entryAt } from '@/utils/indexed';
 
@@ -394,6 +393,7 @@ export function emitDamageCriticalEvents(input: {
   };
 }
 
+/** Ask for the phase-damage check on the hit that crosses its threshold. */
 export function emitDamagePsrEvents(input: {
   readonly session: IGameSession;
   readonly damageResult: AttackDamageResult;
@@ -407,9 +407,9 @@ export function emitDamagePsrEvents(input: {
     return currentSession;
 
   const target = currentSession.currentState.units[input.targetId];
+  const damagePSR = target && checkPhaseDamagePSR(target);
   if (
-    target &&
-    checkPhaseDamagePSR(target) &&
+    damagePSR &&
     !checkPhaseDamagePSR({
       ...target,
       damageThisPhase: input.preAttackDamageThisPhase,
@@ -423,12 +423,12 @@ export function emitDamagePsrEvents(input: {
         turn: input.turn,
         phase: GamePhase.WeaponAttack,
         unitId: input.targetId,
-        reason: '20+ damage this phase',
-        additionalModifier: 0,
-        triggerSource: 'phase_damage_20_plus',
+        reason: damagePSR.reason,
+        additionalModifier: damagePSR.additionalModifier,
+        triggerSource: damagePSR.triggerSource,
         basePilotingSkill: skillsInBattle(currentSession, input.targetId)
           .piloting,
-        reasonCode: PSRTrigger.PhaseDamage20Plus,
+        reasonCode: damagePSR.reasonCode,
       }),
     );
   }

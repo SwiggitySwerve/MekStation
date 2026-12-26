@@ -93,7 +93,8 @@ describe('A catalog tripod', () => {
       );
 
     expect(rolls).toHaveLength(1);
-    // Piloting 5, -1 dedicated pilot, -1 tripod bonus (TripodMek.java:274-288).
-    expect(rolls[0].payload).toMatchObject({ targetNumber: 3 });
+    // Piloting 5, -1 dedicated pilot, -1 tripod bonus (TripodMek.java:274-288),
+    // +1 for the damage (TWGameManager.java:17885).
+    expect(rolls[0].payload).toMatchObject({ targetNumber: 4, modifiers: -1 });
   });
 });

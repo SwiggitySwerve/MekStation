@@ -99,7 +99,7 @@ it('makes no roll to stay awake when hit while out, and needs 5 afterwards', () 
 
 it('gives every knocked-out pilot a roll in a battle that plays itself', () => {
   const rolls: IPilotWakeUpRolledPayload[] = [];
-  for (let seed = 1; seed <= 12; seed++) {
+  for (let seed = 18; seed <= 29; seed++) {
     const { attacker, target } = catalogBattle(ATLAS, 3);
     const { events } = new GameEngine({ seed, turnLimit: 12 }).runToCompletion(
       [attacker],

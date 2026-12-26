@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 
 import { useBattleViewport } from '@/components/common/BattleViewport';
 import Layout from '@/components/common/Layout';
+import { InstallPrompt } from '@/components/pwa/InstallPrompt';
 import { useMobileSidebarStore } from '@/stores/useNavigationStore';
 
 jest.mock('next/head', () => ({
@@ -15,8 +16,12 @@ const RESERVED_PADDING = 'pb-[calc(5rem+env(safe-area-inset-bottom,0px))]';
 const RESERVED_SCROLL_PADDING =
   'scroll-pb-[calc(5rem+env(safe-area-inset-bottom,0px))]';
 
-function Battle(): React.ReactElement {
-  useBattleViewport();
+function Battle({
+  showNavigation = false,
+}: {
+  readonly showNavigation?: boolean;
+}): React.ReactElement {
+  useBattleViewport(!showNavigation);
   return <div data-testid="battle">Battle</div>;
 }
 
@@ -150,6 +155,32 @@ describe('battle viewport boundary', () => {
 
     rerender(<Page battles={0} />);
     expect(main.scrollTop).toBe(120);
+  });
+
+  // Hidden, not removed: the browser offers the installation only once.
+  it('keeps the install prompt off a battle, with or without navigation', () => {
+    jest.useFakeTimers();
+    window.matchMedia = jest.fn(() => ({ matches: false }) as MediaQueryList);
+    const page = (battle: React.ReactNode) => (
+      <Layout installPrompt={<InstallPrompt />}>{battle}</Layout>
+    );
+    const { rerender } = render(page(<Battle />));
+    act(() => {
+      window.dispatchEvent(new Event('beforeinstallprompt'));
+      jest.advanceTimersByTime(3000);
+    });
+    jest.useRealTimers();
+    const prompt = () => screen.getByText('Install MekStation');
+    expect(prompt()).not.toBeVisible();
+
+    rerender(page(<Battle showNavigation />));
+    expect(
+      screen.getByRole('navigation', { name: 'Mobile navigation' }),
+    ).toBeInTheDocument();
+    expect(prompt()).not.toBeVisible();
+
+    rerender(page(null));
+    expect(prompt()).toBeVisible();
   });
 
   it('is a safe no-op when rendered without Layout', () => {

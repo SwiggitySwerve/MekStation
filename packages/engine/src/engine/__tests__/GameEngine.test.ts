@@ -774,7 +774,8 @@ describe('GameEngine', () => {
         phase: GamePhase.WeaponAttack,
         payload: {
           unitId: 'opponent-1',
-          triggerSource: 'phase_damage_20_plus',
+          additionalModifier: 1,
+          triggerSource: PSRTrigger.PhaseDamage20Plus,
         },
       });
     });
