@@ -40,7 +40,12 @@ const blows = (events: readonly IGameEvent[]) =>
   );
 
 /** Two units apart in the air, or two hexes from a target on the ground. */
-function battleOf(file: string, name: RegExp, target = STUKA, distance = 18) {
+function battleOf(
+  file: Parameters<typeof catalogBattle>[0],
+  name: RegExp,
+  target = STUKA,
+  distance = 18,
+) {
   const battle = catalogBattle(file, distance, target);
   const weapon = battle.session
     .getUnitWeapons('attacker')
@@ -115,6 +120,62 @@ it('deals a rack its attack value at a target on the ground, and a platoon as ev
       18,
     ),
   ).toBeUndefined();
+});
+
+// LRMFragHandler.java:75-101, SRMFragHandler.java:75-103.
+describe.each(['lrm-20', 'srm-4'])('fragmentation %s from the air', (rack) => {
+  const fighter = JSON.parse(
+    JSON.stringify(readCatalogUnit(STUKA)).replaceAll(
+      `is-ammo-${rack}`,
+      `ammo-${rack}-fragmentation`,
+    ),
+  ) as ReturnType<typeof readCatalogUnit>;
+  const shoot = (target: string) => {
+    const name = new RegExp(`^${rack.replace('-', ' ')}`, 'i');
+    const { battle, weapon } = battleOf(
+      fighter,
+      name,
+      target,
+      target === STUKA ? 18 : 2,
+    );
+    const { units } = battle.session.getSession().currentState;
+    const status = {
+      ...weapon,
+      ranges: { short: 6, medium: 12, long: 20, extreme: 25 },
+    } as unknown as IWeaponStatus;
+    return {
+      foretold: weaponImpactForStatus(status, 2, units.target, units.attacker)
+        .damage,
+      shots: [
+        computerShot(battle, weapon.id),
+        battle.fire([weapon.id], [6, 6]).events,
+      ],
+    };
+  };
+
+  it.each([STUKA, ATLAS])('does nothing to %s', (target) => {
+    const { foretold, shots } = shoot(target);
+    expect(foretold).toBe(0);
+    for (const events of shots) {
+      expect(
+        payloads<IAttackResolvedPayload>(events, GameEventType.AttackResolved),
+      ).toEqual([expect.objectContaining({ hit: true, damage: 0 })]);
+      expect(blows(events)).toEqual([]);
+    }
+  });
+
+  it('strikes a platoon with the whole rack at once', () => {
+    const { foretold, shots } = shoot(PLATOON);
+    expect(foretold).toBeGreaterThan(0);
+    // Doubled in the open; the platoon has 25 troopers.
+    const points = { 'lrm-20': 25, 'srm-4': 16 }[rack];
+    for (const events of shots) {
+      expect(
+        payloads<IAttackResolvedPayload>(events, GameEventType.AttackResolved),
+      ).toEqual([expect.objectContaining({ hit: true, damage: points })]);
+      expect(blows(events)).toHaveLength(1);
+    }
+  });
 });
 
 it('leaves a landed aircraft and a battle saved before its cluster rolls', () => {

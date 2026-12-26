@@ -522,6 +522,7 @@ function resolveShotOnBoard(
       attackValues: baseWeapon.inFlight ? baseWeapon.attackValues : undefined,
       shotsFired,
       clusterRound: selectedMode?.id === 'Cluster',
+      bin,
     },
     targetBefore,
     distance,

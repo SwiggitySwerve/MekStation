@@ -52,6 +52,11 @@ export function weaponImpactForStatus(
   shelter = 0,
 ): ICombatWeaponImpact {
   const ammoRemaining = weapon.ammoRemaining;
+  const round = findAvailableAmmoBin(
+    usableAmmo(shooter) ?? {},
+    weapon.name,
+    weapon.id,
+  );
   const inAir =
     target && distance !== undefined
       ? airAttackValue(
@@ -62,6 +67,7 @@ export function weaponImpactForStatus(
             attackValues: weapon.inFlight ? weapon.attackValues : undefined,
             shotsFired: shotsOfMode(weapon.mode),
             clusterRound: weapon.mode === 'Cluster',
+            bin: round,
           },
           target,
           distance,
@@ -101,11 +107,7 @@ export function weaponImpactForStatus(
         target,
         facts: shooter?.smallUnitWeaponsById?.[weapon.id],
         weapon: rated,
-        round: findAvailableAmmoBin(
-          usableAmmo(shooter) ?? {},
-          weapon.name,
-          weapon.id,
-        ),
+        round,
         shotsFired: shotsOfMode(weapon.mode),
         clusterRound: weapon.mode === 'Cluster',
         distance: distance ?? 0,

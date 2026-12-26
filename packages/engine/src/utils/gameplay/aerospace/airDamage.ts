@@ -5,7 +5,11 @@
  * WeaponHandler.java:603-612, :1129-1140, :1466-1504, :2103-2118). A gun that
  * lands in one blow keeps its own damage, as on the ground (:1038).
  */
-import type { IUnitGameState, WeaponFireMode } from '@/types/gameplay';
+import type {
+  IAmmoSlotState,
+  IUnitGameState,
+  WeaponFireMode,
+} from '@/types/gameplay';
 import type {
   AirReach,
   AttackValues,
@@ -16,6 +20,7 @@ import { weaponAttackValues } from '@/utils/construction/equipmentBV/weaponAttac
 
 import { isRotaryAutocannon, isUltraAutocannon } from '../autocannonModes';
 import { clusterRackSize } from '../clusterWeapons/missileRack';
+import { isFragmentationBin } from '../fragmentation';
 import { flightRanges } from './flightRanges';
 import { isInFlight } from './flightStatus';
 
@@ -97,6 +102,8 @@ interface IAirShot {
   readonly attackValues?: AttackValues;
   readonly shotsFired: number;
   readonly clusterRound: boolean;
+  /** The bin the shot draws from. */
+  readonly bin?: Pick<IAmmoSlotState, 'munition'> | null;
 }
 
 /** Undefined for a gun that lands in one blow. */
@@ -124,8 +131,9 @@ const INDEX = { short: 0, medium: 1, long: 2, extreme: 3 } as const;
 /**
  * The attack value of this shot and how it lands; undefined for a shot that
  * deals damage as on the ground. A platoon on the ground takes that from every
- * weapon (MissileWeaponHandler.java:877-881), and infernos and flamers set to heat go by their own
- * rules (SRMInfernoHandler.java, FlamerHandler.java).
+ * weapon (MissileWeaponHandler.java:877-881), and infernos, fragmentation
+ * missiles and flamers set to heat go by their own rules
+ * (SRMInfernoHandler.java, LRMFragHandler.java, FlamerHandler.java).
  */
 export function airAttackValue(
   shot: IAirShot,
@@ -133,6 +141,7 @@ export function airAttackValue(
   distance: number,
 ): { readonly value: number; readonly groups: AirGroups } | undefined {
   if (!shot.attackValues || shot.mode === 'Heat') return undefined;
+  if (isFragmentationBin(shot.bin)) return undefined;
   if (!isInFlight(target) && target.combatState?.kind === 'platoon')
     return undefined;
   const groups = groupsOf(shot);
