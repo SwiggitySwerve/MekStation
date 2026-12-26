@@ -9,9 +9,9 @@ import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/fo
 
 import { MechPartMaterial as M } from '@/components/gameplay/tabletop/mechKitParts';
 
-import { meshTree } from '../mounts/checks';
+import { firstHit, meshTree } from '../mounts/checks';
 import { fittedGuns, type IFittedView } from './fittedGuns.test-support';
-import { depth, type Tree } from './meshRays.test-support';
+import { type Tree } from './meshRays.test-support';
 
 /** The ways from which the window is looked at: level and from a little
  * above, from the front and from both front quarters. */
@@ -62,14 +62,14 @@ function cockpitWindow(
     rays: spots
       .filter(({ out }) => out.dot(way) > 0.05)
       .map(({ at }) => new Ray(at, way))
-      .filter((ray) => !Number.isFinite(depth(body, ray, hit))),
+      .filter((ray) => !Number.isFinite(firstHit(body, ray, hit))),
   }));
   return (hardware: Tree) =>
     looks.map(({ look, rays }) => {
       // Each look must show the glass, or nothing could hide it.
       if (rays.length < 50) throw Error(`No window to see ${look}`);
       const hidden = rays.filter((ray) =>
-        Number.isFinite(depth(hardware, ray, hit)),
+        Number.isFinite(firstHit(hardware, ray, hit)),
       );
       return { look, hidden: hidden.length / rays.length };
     });
