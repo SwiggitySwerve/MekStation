@@ -46,6 +46,7 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 - **Old matches** (24 December 2026). Finished battles and their replays stay until the player deletes them. Lobbies that never started are removed after a week.
 - **The warning about uneven sides stays at 20% Battle Value** (24 December 2026).
 - **A friend at home may join a battle** (24 December 2026), with the known limits: the host turns it on, a code is needed, the connection is not encrypted.
+- **A match server says when it refuses a sign-in** (25 December 2026), so the page stops trying and asks to sign in again. Nobody gets more or fewer rights. Built.
 - **The home door during a battle** (25 December 2026). On the host's own computer the present or the first host may open it with a new code. The first host may take the role back after 60 seconds, only while the present host is away. While a battle runs only its players get in; a friend whose browser lost its sign-in stays out. Built.
 - **An imported export file takes control of its solo campaigns** (24 December 2026), in the desktop app only. The old computer keeps its own copy.
 - **Lost troopers are replaced by unnamed replacements** (24 December 2026), bought between battles. A trooper has no name or record.
