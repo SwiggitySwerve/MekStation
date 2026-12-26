@@ -103,7 +103,7 @@ export async function resumeCommittedCommand(
         ctx.matchId,
         'DUPLICATE_INTENT',
         'legacy-command-id',
-        envelope.intentId,
+        envelope,
       );
       ctx.sendRefusal(refusal);
       return finishJournalCommand(journal, [refusal], null);
@@ -185,7 +185,7 @@ export async function resumeCommittedCommand(
       ctx.matchId,
       'INTERNAL_ERROR',
       error.message,
-      envelope.intentId,
+      envelope,
     );
     ctx.sendRefusal(refusal);
     return finishJournalCommand(journal, [refusal], null);
@@ -208,7 +208,8 @@ export async function resumeCommittedCommand(
 
 export async function commitJournalAuthorityCommand(
   ctx: IServerMatchHostIntentContext,
-  envelope: Pick<IIntent, 'playerId' | 'intentId'>,
+  envelope: Pick<IIntent, 'playerId' | 'intentId'> &
+    Partial<Pick<IIntent, 'intent'>>,
   decide: (deps: IDecideCommandBatchDeps) => ICommandDecision,
   intentFingerprint?: string,
 ): Promise<IJournalAuthorityPathResult> {
@@ -265,7 +266,7 @@ export async function commitJournalAuthorityCommand(
       ctx.matchId,
       'INVALID_INTENT',
       engineRefusal(e, ctx.session.getSession().config),
-      envelope.intentId,
+      envelope,
     );
     ctx.sendRefusal(err);
     return finishJournalCommand(journal, [err], null);
@@ -292,7 +293,7 @@ export async function commitJournalAuthorityCommand(
       ctx.matchId,
       'INTERNAL_ERROR',
       error.message,
-      envelope.intentId,
+      envelope,
     );
     ctx.sendRefusal(refusal);
     return finishJournalCommand(journal, [refusal], null);
@@ -349,7 +350,7 @@ export async function commitJournalAuthorityCommand(
       ctx.matchId,
       'STORE_FAILURE',
       'sequence-conflict',
-      envelope.intentId,
+      envelope,
     );
     ctx.sendRefusal(err);
     return finishJournalCommand(journal, [err], {
@@ -367,7 +368,7 @@ export async function commitJournalAuthorityCommand(
       ctx.matchId,
       result.superseded ? 'STALE_BRANCH' : 'INVALID_INTENT',
       result.superseded ? 'superseded-command' : 'intent-identity-conflict',
-      envelope.intentId,
+      envelope,
     );
     ctx.sendRefusal(err);
     return finishJournalCommand(journal, [err], null);

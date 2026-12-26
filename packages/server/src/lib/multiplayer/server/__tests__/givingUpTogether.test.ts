@@ -6,6 +6,8 @@
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
+import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
+import { REBUILD_RETRY_ACTION } from '@/lib/events/journal/EventHistoryCommandAdmission';
 import { createUnitDestroyedEvent } from '@/utils/gameplay/gameEvents';
 import { logger } from '@/utils/logger';
 
@@ -41,6 +43,128 @@ const votes = (playerId: string) =>
     .flatMap((frame) => (frame.kind === 'LobbyUpdated' ? [frame] : []))
     .at(-1)?.away?.votes;
 const PROPOSED = [{ slotId: 'bravo-1', by: 'guest', standIn: 'gives-up' }];
+
+describe('lost acknowledgements in a journaled battle', () => {
+  const agree = { kind: 'Concede', side: 'opponent' } as const;
+  const propose = { ...agree, proposalOnly: true } as const;
+  const cancel = { kind: 'DeclineConcede', side: 'opponent' } as const;
+
+  it('requires a fresh agreement after the third player leaves', async () => {
+    battle = await openSeated(
+      '3v3',
+      ['host', 'ally', 'friend', 'guest', 'rival', 'third'],
+      {},
+      true,
+    );
+    expect(await concede('guest')).toEqual([]);
+    const head = () => {
+      const replay = frames('rival');
+      const streamGeneration = replay.find(
+        (frame) => frame.kind === 'ReplayStart',
+      )?.streamGeneration;
+      if (!streamGeneration) throw new Error('Expected a journaled replay');
+      return {
+        streamGeneration,
+        deliveryCursor:
+          replay.find((frame) => frame.kind === 'ReplayEnd')
+            ?.toDeliverySequence ?? -1,
+      };
+    };
+    const expectedHead = head();
+    const again = () =>
+      battle.host.handleIntent(
+        {
+          kind: 'Intent',
+          matchId: CREW_MATCH,
+          playerId: 'rival',
+          ts: '2026-12-26T00:00:00.000Z',
+          intent: agree,
+          intentId: 'second',
+          expectedHead,
+        },
+        'rival-connection',
+        'rival',
+        'socket',
+      );
+    expect(refusals(await again())).toEqual([]);
+    expect(votes('guest')).toHaveLength(2);
+    await battle.away('third');
+    await battle.drop('rival');
+    await battle.join('rival');
+    expect(head()).toEqual(expectedHead);
+    expect(refusals(await again())).toEqual([]);
+    expect(await battle.ended()).toBe(false);
+    expect(await concede('rival')).toEqual([]);
+    expect(await battle.ended()).toBe(true);
+  });
+
+  it('does not reopen a declined proposal or cancel a new one after restart', async () => {
+    battle = await openSeated('2v2', PLAYERS, {}, true);
+    const ask = () =>
+      battle.order('guest', propose, { intentId: 'private-ask' });
+    const no = () => battle.order('rival', cancel, { intentId: 'private-no' });
+    expect(refusals(await ask())).toEqual([]);
+    expect(votes('rival')).toEqual(PROPOSED);
+    expect(refusals(await no())).toEqual([]);
+    await battle.restart();
+    for (const id of PLAYERS) await battle.join(id);
+    const before = await battle.store.getMatchMeta(CREW_MATCH);
+    expect(refusals(await ask())).toEqual([]);
+    expect(await battle.store.getMatchMeta(CREW_MATCH)).toEqual(before);
+    expect(votes('rival')).toBeUndefined();
+    expect(await concede('guest')).toEqual([]);
+    expect(refusals(await no())).toEqual([]);
+    expect(votes('guest')).toEqual(PROPOSED);
+    const meta = await battle.store.getMatchMeta(CREW_MATCH);
+    for (const id of PLAYERS)
+      expect(JSON.stringify(matchMetaFor(meta, id))).not.toContain('private-');
+    expect(JSON.stringify(frames('host'))).not.toContain('private-');
+  });
+
+  it('binds each id to its voter and decision, including an earlier no-op decline', async () => {
+    battle = await openSeated('2v2', PLAYERS, {}, true);
+    const id = { intentId: 'shared-id' };
+    expect(refusals(await battle.order('rival', cancel, id))).toEqual([]);
+    expect(refusals(await battle.order('guest', propose, id))).toEqual([]);
+    expect(votes('rival')).toEqual(PROPOSED);
+    expect(refusals(await battle.order('rival', cancel, id))).toEqual([]);
+    expect(votes('guest')).toEqual(PROPOSED);
+    expect(refusals(await battle.order('rival', agree, id))).toHaveLength(1);
+    expect(await battle.ended()).toBe(false);
+    expect(await decline('rival')).toEqual([]);
+    expect(votes('guest')).toBeUndefined();
+  });
+
+  it.each([false, true])(
+    'keeps rebuild and branch refusals private with fog %s',
+    async (fogOfWar) => {
+      battle = await openSeated('2v2', PLAYERS, { fogOfWar }, true);
+      const warn = jest.spyOn(logger, 'warn');
+      jest.spyOn(battle.store, 'readMatchStreamRebuild').mockReturnValueOnce({
+        kind: 'rebuilding',
+        code: 'PROJECTION_REBUILDING',
+        action: REBUILD_RETRY_ACTION,
+        retryable: true,
+        leaseId: 'lease',
+        owner: 'owner',
+        fencingEpoch: 1,
+        activeHead: { branchId: 'main', revision: 1, effectiveGeneration: 1 },
+      });
+      expect(await battle.order('guest', propose)).toMatchObject([
+        { code: 'PROJECTION_REBUILDING' },
+      ]);
+      jest
+        .spyOn(battle.store, 'readEffectiveHead')
+        .mockImplementationOnce(() => {
+          throw new EventHistoryBranchError('branch-integrity', 'broken');
+        });
+      expect(await battle.order('guest', agree)).toMatchObject([
+        { code: 'MATCH_QUARANTINED' },
+      ]);
+      expect(warn).not.toHaveBeenCalled();
+    },
+  );
+});
 
 describe('giving up together', () => {
   it('ends the battle once the teammate agrees', async () => {

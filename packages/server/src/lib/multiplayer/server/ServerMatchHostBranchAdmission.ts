@@ -208,7 +208,7 @@ export function refuseDuringHistoryRebuild(
     ctx.matchId,
     rebuilding.code,
     rebuilding.action,
-    envelope.intentId,
+    envelope,
   );
   ctx.sendRefusal(err);
   return [err];
@@ -261,7 +261,7 @@ function refuse(
       ctx.matchId,
       code,
       LIVE_BRANCH_ADMISSION_PHRASING[code],
-      envelope.intentId,
+      envelope,
     ),
     ...(activeHead != null && !ctx.privateHead
       ? { conflictHead: activeHead }
@@ -282,7 +282,7 @@ function answerAcceptedForGmReview(
     ctx.matchId,
     'INVALID_INTENT',
     ACCEPTED_FOR_GM_REVIEW,
-    envelope.intentId,
+    envelope,
   );
   ctx.sendRefusal(err);
   return [err];

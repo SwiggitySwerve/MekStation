@@ -16,6 +16,7 @@ export async function openSeated(
   layout: TeamLayout,
   players: readonly (string | null)[],
   config: Partial<IMatchMeta['config']> = {},
+  authority = false,
 ): Promise<CrewBattle> {
   const seated = (meta: IMatchMeta): IMatchMeta => {
     const { unitRef } = meta.unitBootstrap![0];
@@ -47,7 +48,7 @@ export async function openSeated(
   };
   const battle = await CrewBattle.open({
     versus: true,
-    authority: false,
+    authority,
     neverJoined: ['host', 'guest'],
     meta: seated,
   });

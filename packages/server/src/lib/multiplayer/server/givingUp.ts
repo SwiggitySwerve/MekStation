@@ -13,7 +13,7 @@ import type {
   IMatchMetaPatch,
   IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
-import type { IAwayState } from '@/types/multiplayer/Protocol';
+import type { IAwayState, IIntent } from '@/types/multiplayer/Protocol';
 
 import {
   sideAssignmentsOfSeats,
@@ -63,6 +63,51 @@ export function awayFor(
     : undefined;
 }
 
+type VoteReceipt = NonNullable<IMatchMeta['voteReceipts']>[number];
+
+export function voteReceipt(
+  playerId: string,
+  intentId: string | undefined,
+  intent: Extract<IIntent['intent'], { kind: 'Concede' | 'DeclineConcede' }>,
+): VoteReceipt | undefined {
+  return intentId === undefined
+    ? undefined
+    : {
+        playerId,
+        intentId,
+        kind: intent.kind,
+        side: intent.side,
+        proposalOnly: intent.kind === 'Concede' && !!intent.proposalOnly,
+      };
+}
+
+/** Check before counting teammates. An earlier agreement may now end the game. */
+export function priorVote(meta: IMatchMeta, receipt: VoteReceipt | undefined) {
+  if (!receipt) return 'new';
+  const prior = meta.voteReceipts?.find(
+    ({ playerId, intentId }) =>
+      playerId === receipt.playerId && intentId === receipt.intentId,
+  );
+  if (!prior) return 'new';
+  return prior.kind === receipt.kind &&
+    prior.side === receipt.side &&
+    prior.proposalOnly === receipt.proposalOnly
+    ? 'same'
+    : 'conflict';
+}
+
+// Keep the acknowledgement and vote in a single guarded metadata write.
+// Even an accepted no-op must not affect a later proposal.
+function recordVote(
+  meta: IMatchMeta,
+  receipt: VoteReceipt | undefined,
+  patch: IMatchMetaPatch | null,
+): IMatchMetaPatch | null {
+  if (!receipt) return patch;
+  if (priorVote(meta, receipt) !== 'new') return null;
+  return { ...patch, voteReceipts: [...(meta.voteReceipts ?? []), receipt] };
+}
+
 /** Records that the player gives up for the side, once. */
 export async function proposeGivingUp(
   store: IMatchStore,
@@ -70,16 +115,21 @@ export async function proposeGivingUp(
   units: SidedUnits,
   playerId: string,
   side: string,
+  receipt: VoteReceipt | undefined,
 ): Promise<IMatchMeta> {
   const stored = await updateMatchSeats(store, matchId, (meta) => {
     const { away = { marked: [], votes: [] }, seats = [] } = meta;
     if (playersGivingUp(away.votes, seats, side, units).includes(playerId))
-      return null;
+      return recordVote(meta, receipt, null);
     const vote = seats
       .filter(({ occupant }) => occupant?.playerId === playerId)
       .map(({ slotId }) => ({ slotId, by: playerId, standIn: GIVES_UP }))
       .find((each) => isFor(each, seats, side, units));
-    return vote ? awayPatch({ ...away, votes: [...away.votes, vote] }) : null;
+    return recordVote(
+      meta,
+      receipt,
+      vote ? awayPatch({ ...away, votes: [...away.votes, vote] }) : null,
+    );
   });
   if (stored.kind === 'busy')
     throw new Error('The proposal conflicted with other changes; try again');
@@ -92,15 +142,20 @@ export async function declineGivingUp(
   matchId: string,
   units: SidedUnits,
   side: string,
+  receipt: VoteReceipt | undefined,
 ): Promise<IMatchMeta> {
   const stored = await updateMatchSeats(store, matchId, (meta) => {
     const { away, seats = [] } = meta;
     const votes = (away?.votes ?? []).filter(
       (vote) => !isFor(vote, seats, side, units),
     );
-    return !away || votes.length === away.votes.length
-      ? null
-      : awayPatch({ ...away, votes });
+    return recordVote(
+      meta,
+      receipt,
+      !away || votes.length === away.votes.length
+        ? null
+        : awayPatch({ ...away, votes }),
+    );
   });
   if (stored.kind === 'busy')
     throw new Error('The answer conflicted with other changes; give it again');

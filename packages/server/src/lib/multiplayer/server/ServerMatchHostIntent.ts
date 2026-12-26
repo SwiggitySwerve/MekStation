@@ -74,7 +74,7 @@ import type { MatchViewerHead } from './matchViewerHead';
 import type { IPlayerPresence } from './playerPresence';
 
 import { hostsAsWatcher, leadsFoggedMatch } from './fogFrames';
-import { proposeGivingUp } from './givingUp';
+import { proposeGivingUp, priorVote, voteReceipt } from './givingUp';
 import { awaitsLaunch } from './lobby/lobbyPresence';
 import { markMatchCompleted } from './matchCompletion';
 import { admitMatchIntent } from './matchIntentIdentity';
@@ -509,6 +509,7 @@ export async function handleIntent(
     matchId: ctx.matchId,
     events: newEvents,
     intentId: envelope.intentId,
+    intent: envelope.intent,
     appendEvent: (event) => ctx.store.appendEvent(ctx.matchId, event),
     sendRefusal: ctx.sendRefusal,
     broadcastEvent: ctx.broadcastEvent,
@@ -711,7 +712,25 @@ async function refuseForeignUnitCommand(
   const crewSpeaksForPlayer =
     coopCampaign || (coopMission && callerSides.length === 0);
   const played = crewSpeaksForPlayer ? ['player'] : callerSides;
+  const acknowledgeVote = () => {
+    const { intentId } = envelope;
+    if (intentId !== undefined)
+      ctx.sendRefusal({
+        kind: 'IntentAck',
+        matchId: ctx.matchId,
+        ts: nowIso(),
+        intentId,
+      });
+    return [];
+  };
   const refuseGivingUp = async (side: string) => {
+    const receipt =
+      intent.kind === 'Concede'
+        ? voteReceipt(verifiedPrincipalId, envelope.intentId, intent)
+        : undefined;
+    const prior = priorVote(meta, receipt);
+    if (prior === 'same') return acknowledgeVote();
+    if (prior === 'conflict') return refuse('vote-id-already-used');
     if (
       intent.kind === 'Concede' &&
       intent.proposalOnly &&
@@ -751,18 +770,11 @@ async function refuseForeignUnitCommand(
         session.units,
         verifiedPrincipalId,
         side,
+        receipt,
       ),
       side,
     );
-    const { intentId } = envelope;
-    if (intentId !== undefined)
-      ctx.sendRefusal({
-        kind: 'IntentAck',
-        matchId: ctx.matchId,
-        ts: nowIso(),
-        intentId,
-      });
-    return [];
+    return acknowledgeVote();
   };
   if (intent.kind === 'Concede') {
     if (!played.includes(intent.side)) return refuse('side-not-played');

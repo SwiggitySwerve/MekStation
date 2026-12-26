@@ -2449,6 +2449,34 @@ describe('multiplayer client', () => {
     expect(f.socketsCreated).toBe(41);
   });
 
+  it.each([
+    { kind: 'Concede', side: 'opponent', proposalOnly: true },
+    { kind: 'Concede', side: 'opponent' },
+    { kind: 'DeclineConcede', side: 'opponent' },
+  ] as const)(
+    'never repeats an unanswered $kind decision on reconnect',
+    (decision) => {
+      const f = makeMockSocketFactory();
+      const client = connect(
+        'ws://localhost/x',
+        'm1',
+        { playerId: 'p1', token: 'tok' },
+        { socketFactory: f.factory },
+      );
+      f.lastSocket().fireOpen();
+      finishReplay(f);
+      client.send(decision);
+      expect(client.lifecycle().pendingIntentCount).toBe(1);
+      f.lastSocket().fireClose();
+      jest.advanceTimersByTime(RECONNECT_MAX_MS);
+      f.lastSocket().fireOpen();
+      finishReplay(f);
+      expect(f.lastSocket().sentRaw.join()).not.toContain(decision.kind);
+      expect(client.lifecycle().pendingIntentCount).toBe(0);
+      client.close();
+    },
+  );
+
   it('sends an unanswered order once more after many failed tries, under its own id', () => {
     const f = makeMockSocketFactory();
     const client = connect(

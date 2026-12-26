@@ -28,7 +28,13 @@ export function recordIsClosedTo(meta: IMatchMeta, playerId: string): boolean {
  * of changes would tell the others that there was one.
  */
 export function matchMetaFor(
-  { sealedPicks: _sealed, away: told, revision, ...rest }: IMatchMeta,
+  {
+    sealedPicks: _sealed,
+    voteReceipts: _receipts,
+    away: told,
+    revision,
+    ...rest
+  }: IMatchMeta,
   playerId: string,
 ): IMatchMeta {
   const away = awayFor(told, rest.seats ?? [], rest.unitBootstrap, playerId);

@@ -8,6 +8,7 @@ import type { IErrorCode, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { REBUILD_RETRY_ACTION } from '@/lib/events/journal/EventHistoryCommandAdmission';
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
+import { isPrivateVote } from '@/lib/multiplayer/privateVote';
 import { hidesInformation } from '@/lib/multiplayer/server/fogMatchAdmission';
 import { nowIso, RETRY_COMMITTED_ORDER } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
@@ -51,12 +52,14 @@ export function committedOrderPendingMessage(
   intentId: string,
   diagnostic: string,
   retryable: boolean,
+  intent?: IIntent['intent'],
 ): IntentRefusal {
-  logger.warn('[multiplayer] committed order awaiting publication', {
-    matchId,
-    intentId,
-    diagnostic,
-  });
+  if (!intent || !isPrivateVote(intent))
+    logger.warn('[multiplayer] committed order awaiting publication', {
+      matchId,
+      intentId,
+      diagnostic,
+    });
   return {
     kind: 'Error',
     matchId,
@@ -82,19 +85,18 @@ export const engineRefusal = (error: unknown, config: IGameConfig): string =>
     ? error.message
     : 'Engine rejected intent';
 
-/** The hosting player must not learn of a private vote, even a refused one. */
-export function isPrivateVote(intent: IIntent['intent']): boolean {
-  return intent.kind === 'Concede' || intent.kind === 'DeclineConcede';
-}
-
 export function intentRefusalMessage(
   matchId: string,
   code: IErrorCode,
   diagnostic: string,
-  command?: string | IIntent,
+  command?: string | Partial<Pick<IIntent, 'intentId' | 'intent'>>,
 ): IntentRefusal {
   const intentId = typeof command === 'string' ? command : command?.intentId;
-  if (typeof command !== 'object' || !isPrivateVote(command.intent))
+  if (
+    typeof command !== 'object' ||
+    !command.intent ||
+    !isPrivateVote(command.intent)
+  )
     logger.warn('[multiplayer] intent refused', {
       matchId,
       intentId,

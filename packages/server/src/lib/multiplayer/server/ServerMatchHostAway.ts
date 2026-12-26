@@ -42,7 +42,7 @@ import { battleUnits } from '@/utils/gameplay/gameState/reinforcementState';
 
 import type { IServerMatchHostLobbyContext } from './ServerMatchHostLobbyIntents';
 
-import { awayPatch, declineGivingUp } from './givingUp';
+import { awayPatch, declineGivingUp, priorVote, voteReceipt } from './givingUp';
 import { updateMatchSeats } from './lobby/seatUpdate';
 import { lobbyUpdate } from './lobbyUpdate';
 import { countsAsHere, isAtTheTable } from './playerPresence';
@@ -330,9 +330,19 @@ export async function handleAwayIntent(
   if (intent.kind === 'DeclineConcede') {
     if (meta.coopMission || !hasSayIn(ctx, meta, by, intent.side))
       throw new LobbyStateError(`${by} has no say for ${intent.side}`);
+    const receipt = voteReceipt(by, intentId, intent);
+    const prior = priorVote(meta, receipt);
+    if (prior === 'same') return [];
+    if (prior === 'conflict') throw new LobbyStateError('Vote id already used');
     const { units } = ctx.session.getSession();
     ctx.tellSide(
-      await declineGivingUp(ctx.store, ctx.matchId, units, intent.side),
+      await declineGivingUp(
+        ctx.store,
+        ctx.matchId,
+        units,
+        intent.side,
+        receipt,
+      ),
       intent.side,
     );
     return [];

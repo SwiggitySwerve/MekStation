@@ -50,6 +50,7 @@ import {
 import { readClientBattleOpening } from '@/utils/gameplay/battleOpening';
 
 import { credentialExpired } from './credentialExpiry';
+import { isPrivateVote } from './privateVote';
 import { createReconnector, type IReconnector } from './reconnector';
 import { startOpenDeadline, startSilenceDeadline } from './silenceDeadline';
 import {
@@ -1700,7 +1701,7 @@ function sendClientIntent(
 /**
  * Re-send everything still waiting for an answer, oldest first.
  *
- * Retry all writes once the replay window closes. Until then
+ * Retry eligible writes once the replay window closes. Until then
  * the client is still being caught up, and a command sent into that
  * window races the very replay meant to tell it whether the command
  * already landed.
@@ -1715,6 +1716,12 @@ function resendPendingIntents(
     runtime.state.pendingIntents.values(),
   )) {
     if (scope === 'committed' && !awaitingPublication) continue;
+    // A changed team can make an old agreement decisive. Read the current
+    // proposal from the replay and leave any new decision to the player.
+    if (envelope.kind === 'Intent' && isPrivateVote(envelope.intent)) {
+      settlePendingIntent(runtime.state, envelope.intentId);
+      continue;
+    }
     try {
       socket.send(JSON.stringify(envelope));
     } catch (e) {

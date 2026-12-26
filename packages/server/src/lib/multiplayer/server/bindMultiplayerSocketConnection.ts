@@ -1,6 +1,6 @@
+import { isPrivateVote } from '@/lib/multiplayer/privateVote';
 import {
   intentRefusalMessage,
-  isPrivateVote,
   SETTLING_REFUSAL,
 } from '@/lib/multiplayer/server/intentRefusal';
 import {
