@@ -37,6 +37,7 @@ const control = (
     host?: string;
     status?: string;
     friendAway?: boolean;
+    waiting?: boolean;
     firstHost?: string;
     full?: boolean;
   } = {},
@@ -45,6 +46,7 @@ const control = (
     matchId="match-1"
     auth={{ wireToken: 'wire', token: { playerId: 'pid_host' } }}
     friendAway={props.friendAway}
+    waiting={props.waiting}
     session={{
       lobbyState: {
         hostPlayerId: props.host ?? 'pid_host',
@@ -299,6 +301,73 @@ it('during the battle lets friends back in only while a player is away', async (
   fireEvent.click(start);
   expect(await screen.findByText('ABCD EFGH')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Turn Off' })).toBeEnabled();
+});
+
+describe('while the board waits for a friend', () => {
+  const waiting = () =>
+    control({ status: 'active', friendAway: true, waiting: true });
+
+  it('keeps the shared network and new code instructions with the selected address', async () => {
+    render(waiting());
+    const help = await screen.findByText('Help Friends Rejoin');
+    const start = screen.getByRole('button', { name: 'Let Friends Back In' });
+    expect(start).toBeVisible();
+    expect(start).toBeDisabled();
+    expect(start).toHaveAccessibleDescription(/network.*friends.*new code/i);
+    expect(screen.getByText('Home Network')).toBeVisible();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Network' }), {
+      target: { value: addresses[1]!.address },
+    });
+    expect(start).toBeEnabled();
+    expect(start).toHaveClass('bg-accent');
+    expect(start).toHaveAccessibleDescription(/friends.*network.*new code/i);
+    fireEvent.click(help);
+    expect(start).not.toBeVisible();
+    fireEvent.click(help);
+    expect(screen.getByLabelText('Network')).toHaveValue(addresses[1]!.address);
+    fireEvent.click(start);
+    expect(await screen.findByText('ABCD EFGH')).toBeVisible();
+    expect(
+      fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST'),
+    ).toEqual([
+      [
+        '/api/multiplayer/home-door',
+        expect.objectContaining({
+          body: JSON.stringify({
+            address: addresses[1]!.address,
+            matchId: 'match-1',
+          }),
+        }),
+      ],
+    ]);
+    expect(screen.queryByText('Let Friends Back In')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Turn Off' })).toBeVisible();
+  });
+
+  it('identifies the only available address before reopening it', async () => {
+    current = { addresses: addresses.slice(0, 1), status: { open: false } };
+    render(waiting());
+    const start = await screen.findByRole('button', {
+      name: 'Let Friends Back In',
+    });
+    expect(start).toBeEnabled();
+    expect(start).toHaveAccessibleDescription(/new code/);
+    expect(screen.getByText(/192.168.1.20/)).toBeVisible();
+    expect(screen.queryByRole('combobox')).toBeNull();
+  });
+
+  it('explains a missing address without offering a code', async () => {
+    current = { addresses: [], status: { open: false } };
+    render(waiting());
+    const start = await screen.findByRole('button', {
+      name: 'Let Friends Back In',
+    });
+    expect(start).toBeDisabled();
+    expect(start).toHaveAccessibleDescription(
+      'This computer has no home network address.',
+    );
+    expect(screen.queryByText(/new code/i)).toBeNull();
+  });
 });
 
 it('during the battle says why the door closed itself', async () => {

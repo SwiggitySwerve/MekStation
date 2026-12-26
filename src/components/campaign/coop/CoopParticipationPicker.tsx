@@ -87,7 +87,7 @@ export function CoopParticipationPicker({
     hostHiddenInformation === undefined
       ? {
           deploy: 'Command your force on the battlefield.',
-          'command-hq': 'Manage the campaign without deploying a force.',
+          'command-hq': 'Manage the campaign from HQ.',
         }
       : {
           deploy: hidden
@@ -117,7 +117,7 @@ export function CoopParticipationPicker({
       level={3}
       data-testid="coop-participation-picker"
     >
-      <div className="space-y-2">
+      <div className="grid gap-2 xl:grid-cols-2">
         {OPTIONS.map((option) => {
           const selected = option.choice === value;
           const disabled = option.choice === 'deploy' && !canDeploy;
@@ -132,15 +132,15 @@ export function CoopParticipationPicker({
               onClick={() => onChange(option.choice)}
               className={
                 selected
-                  ? 'w-full rounded-lg border border-sky-500/60 bg-sky-600/20 p-3 text-left'
-                  : 'border-border-theme bg-surface-base/60 hover:border-border-theme w-full rounded-lg border p-3 text-left disabled:cursor-not-allowed disabled:opacity-60'
+                  ? 'flex w-full flex-col rounded-lg border border-sky-500/60 bg-sky-600/20 p-3 text-left'
+                  : 'border-border-theme bg-surface-base/60 hover:border-border-theme flex w-full flex-col rounded-lg border p-3 text-left disabled:cursor-not-allowed disabled:opacity-60'
               }
             >
               <span
-                className={`flex items-center justify-between gap-2 text-sm font-semibold ${selected ? 'text-sky-200' : disabled ? 'text-text-theme-secondary' : 'text-text-theme-primary'}`}
+                className={`flex w-full items-center justify-between gap-2 text-sm font-semibold ${selected ? 'text-sky-200' : disabled ? 'text-text-theme-secondary' : 'text-text-theme-primary'}`}
               >
                 {option.label}
-                {selected && <AppIcon name="check" />}
+                <AppIcon name={selected ? 'check' : 'circle'} />
               </span>
               <span className="text-text-theme-secondary mt-1 block text-sm">
                 {descriptions[option.choice]}

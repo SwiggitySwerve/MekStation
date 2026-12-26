@@ -50,6 +50,7 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { resetIdentityRepository } from '@/services/vault/IdentityRepository';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { nowIso } from '@/types/multiplayer/Protocol';
@@ -151,6 +152,7 @@ function _resetMatchHostRegistryKeepingMatches(): void {
 beforeEach(() => {
   directory = mkdtempSync(path.join(tmpdir(), 'sealed-picks-'));
   resetSQLiteService();
+  resetIdentityRepository();
   getSQLiteService({ path: path.join(directory, 'app.db') }).initialize();
   _resetRateLimitBucketsForTests();
   // The unit catalog is fetched; serve it from the repository.
@@ -1243,6 +1245,62 @@ describe('who does what, as the lobby says it', () => {
 });
 
 describe('the log of the hosting computer', () => {
+  // Its chainsaw has no weapon entry. Adapting the design still succeeds.
+  const crosscut = 'crosscut-ed-x4-loggermech';
+
+  it('keeps a successful guest pick silent through launch and recovery', async () => {
+    await createLobby();
+    const host = await connect(HOST);
+    const guest = await connect(GUEST);
+    await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+    await pick(host, HOST, 'alpha-1', WARHAMMER);
+    const before = host.sent.length;
+    const warn = jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    expect(
+      await pick(guest, GUEST, 'bravo-1', { unitRef: crosscut }),
+    ).toBeUndefined();
+    expect(lastOwnPicks(guest)?.units['bravo-1']?.unitRef).toBe(crosscut);
+    expect(host.sent.slice(before)).toEqual([]);
+    const picked = warn.mock.calls.slice();
+    warn.mockClear();
+    await ready(host, HOST, 'alpha-1');
+    await ready(guest, GUEST, 'bravo-1');
+    expect(await send(host, HOST, { kind: 'LaunchMatch' })).toBeUndefined();
+    const launched = warn.mock.calls.slice();
+    warn.mockClear();
+    await restart();
+    await connect(HOST);
+    expect({ picked, launched, reopened: warn.mock.calls }).toEqual({
+      picked: [],
+      launched: [],
+      reopened: [],
+    });
+  });
+
+  it.each([true, false])(
+    'logs equipment diagnostics only for an open roster, fog=%s',
+    async (fogOfWar) => {
+      getDefaultPlayerStore();
+      const warn = jest
+        .spyOn(logger, 'warn')
+        .mockImplementation(() => undefined);
+      await createLobby({
+        layout: undefined,
+        playerIds: [HOST, GUEST],
+        config: { mapRadius: 8, turnLimit: 20, fogOfWar },
+        unitBootstrap: [
+          { unitId: 'player-1', unitRef: WARHAMMER.unitRef, side: 'player' },
+          { unitId: 'opponent-1', unitRef: crosscut, side: 'opponent' },
+        ],
+      });
+      if (fogOfWar) expect(warn).not.toHaveBeenCalled();
+      else
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringMatching(/chainsaw.*crosscut-ed-x4-loggermech/),
+        );
+    },
+  );
+
   it('names no unit the other side chose, not even one that is refused', async () => {
     const said: string[] = [];
     for (const level of ['info', 'warn', 'error', 'debug'] as const) {

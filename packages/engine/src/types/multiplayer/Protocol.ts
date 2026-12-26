@@ -410,6 +410,13 @@ export const ConcedeIntentSchema = z.object({
   side: z.enum(GameSide) as z.ZodType<`${GameSide}`>,
 });
 
+export const HostedConcedeIntentSchema = ConcedeIntentSchema.extend({
+  /** A delayed proposal must never count as confirmation of a loss. */
+  proposalOnly: z.literal(true).optional(),
+  /** The private proposal this player saw when answering. */
+  proposalNumber: z.number().int().positive().optional(),
+});
+
 /** GmCorrection: host only. Sets a value in the battle, on either side. */
 export const GmCorrectionIntentSchema = z.object({
   kind: z.literal('GmCorrection'),
@@ -570,6 +577,7 @@ const EndAwayIntentSchema = z.object({ kind: z.literal('EndAway') });
  */
 const DeclineConcedeIntentSchema = z.object({
   kind: z.literal('DeclineConcede'),
+  proposalNumber: z.number().int().positive().optional(),
   side: z.string().min(1),
 });
 
@@ -615,10 +623,7 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   RequestSpotIntentSchema,
   AdvancePhaseIntentSchema,
   PassIntentSchema,
-  ConcedeIntentSchema.extend({
-    /** A delayed proposal must never count as confirmation of a loss. */
-    proposalOnly: z.literal(true).optional(),
-  }),
+  HostedConcedeIntentSchema,
   GmCorrectionIntentSchema,
   DeclareResultIntentSchema,
   EjectIntentSchema,
@@ -1206,6 +1211,8 @@ const AwayStateSchema = z.object({
        * with the seat of the voter: told to that side alone.
        */
       standIn: z.string().min(1).nullable(),
+      /** Only for a concession. Older votes are the first proposal. */
+      proposalNumber: z.number().int().positive().optional(),
     }),
   ),
   /**

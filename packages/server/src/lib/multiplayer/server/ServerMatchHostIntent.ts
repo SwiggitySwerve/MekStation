@@ -79,7 +79,12 @@ import type { MatchViewerHead } from './matchViewerHead';
 import type { IPlayerPresence } from './playerPresence';
 
 import { hostsAsWatcher, leadsFoggedMatch } from './fogFrames';
-import { proposeGivingUp, priorVote, voteReceipt } from './givingUp';
+import {
+  matchesConcession,
+  proposeGivingUp,
+  priorVote,
+  voteReceipt,
+} from './givingUp';
 import { awaitsLaunch } from './lobby/lobbyPresence';
 import { markMatchCompleted } from './matchCompletion';
 import { admitMatchIntent } from './matchIntentIdentity';
@@ -719,17 +724,17 @@ async function refuseForeignUnitCommand(
       });
     return [];
   };
-  const refuseGivingUp = async (side: string) => {
-    const receipt =
-      intent.kind === 'Concede'
-        ? voteReceipt(verifiedPrincipalId, envelope.intentId, intent)
-        : undefined;
+  if (intent.kind === 'Concede') {
+    if (!played.includes(intent.side)) return refuse('side-not-played');
+    // Leave completed games to the normal completion guard without writing a vote.
+    if (session.currentState.status === GameStatus.Completed) return null;
+    const { side, proposalNumber, proposalOnly } = intent;
+    const receipt = voteReceipt(verifiedPrincipalId, envelope.intentId, intent);
     const prior = priorVote(meta, receipt);
     if (prior === 'same') return acknowledgeVote();
     if (prior === 'conflict') return refuse('vote-id-already-used');
     if (
-      intent.kind === 'Concede' &&
-      intent.proposalOnly &&
+      (proposalOnly || proposalNumber !== undefined) &&
       (coopMission || coopCampaign)
     )
       return refuse('no-team-vote');
@@ -745,20 +750,20 @@ async function refuseForeignUnitCommand(
       session.units,
     );
     const isHere = countsAsHere(ctx.presence, meta);
+    const complete = playersWhoFight(owners, units, side, isHere).every(
+      (id) => id === verifiedPrincipalId || agreed.includes(id),
+    );
+    // A proposal may neither join a different vote nor cause a loss when
+    // the last teammate leaves before it arrives.
     if (
-      playersWhoFight(owners, units, side, isHere).every(
-        (id) => id === verifiedPrincipalId || agreed.includes(id),
-      )
-    ) {
-      // The last teammate may have left or voted while the proposal was in flight.
-      if (intent.kind === 'Concede' && intent.proposalOnly)
-        return refuse(
-          'proposal-outdated',
-          'The vote changed. Review it before conceding.',
-        );
-      return null;
-    }
-    if (intent.kind !== 'Concede') return refuse('teammate-still-fights');
+      !matchesConcession(meta, side, agreed.length > 0, proposalNumber) ||
+      (proposalOnly && (agreed.length > 0 || complete))
+    )
+      return refuse(
+        'proposal-outdated',
+        'The vote changed. Review it before conceding.',
+      );
+    if (complete) return null;
     ctx.tellSide(
       await proposeGivingUp(
         ctx.store,
@@ -767,16 +772,11 @@ async function refuseForeignUnitCommand(
         verifiedPrincipalId,
         side,
         receipt,
+        proposalNumber,
       ),
       side,
     );
     return acknowledgeVote();
-  };
-  if (intent.kind === 'Concede') {
-    if (!played.includes(intent.side)) return refuse('side-not-played');
-    // Leave completed games to the normal completion guard without writing a vote.
-    if (session.currentState.status === GameStatus.Completed) return null;
-    return refuseGivingUp(intent.side);
   }
   if (intent.kind === 'DeclareResult') {
     const { side, winner, proposalNumber } = intent;

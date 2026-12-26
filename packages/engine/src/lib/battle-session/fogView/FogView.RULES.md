@@ -62,7 +62,8 @@ tell that the other side has entries.
 - Orders and plans are the owner's alone until the battle rules reveal them.
   A sealed order of the other side gives no frame until then. The host's
   logs omit orders, receipts, sealed picks and refusals, even anonymous
-  warnings that could reveal the timing or number of attempts. Only the
+  warnings that could reveal the timing or number of attempts. This includes
+  equipment warnings when a unit is picked, launched or restored. Only the
   sender hears why a pick failed. Only the host keeps the running record,
   even when a guest has MekStation installed.
 - A custom objective has two sides. A host who plays proposes a win or a
@@ -79,6 +80,11 @@ tell that the other side has entries.
   Withdraw name no result, so they count every public proposal. Older guests
   can still answer with a current viewer head. Without either reference,
   only the first matching proposal is unambiguous.
+- Only teammates see a proposal to concede or its number. A decline or
+  withdrawal advances that side's number even across restarts. The first
+  proposal accepts older replies without a number. A replacement requires
+  its own number because a private vote does not advance the battle history.
+  A receipt for an earlier vote acknowledges only that same decision.
 - Artillery that lands on a later turn is ordered in secret, and the turn it
   lands is not told. Where the shell comes down is told to everyone, without
   who fired it unless that unit is in sight.

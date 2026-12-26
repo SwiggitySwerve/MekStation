@@ -269,7 +269,10 @@ export interface IMatchMeta {
     readonly kind: 'Concede' | 'DeclineConcede';
     readonly side: string;
     readonly proposalOnly: boolean;
+    readonly proposalNumber?: number;
   }[];
+  /** Private per-side number retained when the last vote is withdrawn. */
+  readonly concessionNumbers?: Readonly<Record<string, number>>;
   /**
    * Compare-and-swap token for metadata writes. Every `updateMatchMeta`,
    * `updateMatchMetaIf` and `closeMatch` bumps it; an event append does not.
@@ -310,6 +313,7 @@ export type IMatchMetaPatch = Partial<
     | 'firstHost'
     | 'away'
     | 'voteReceipts'
+    | 'concessionNumbers'
   >
 > & {
   readonly roomCode?: string | null;

@@ -92,7 +92,7 @@ test('a friend joins the co-op campaign over the home network', async ({
         .getByRole('button', { name: 'I Have Reviewed These Rules' })
         .click();
     await expect(friend.getByTestId('mission-forces')).toContainText(
-      /Mission Host \(Host\): .*In open play, only the host can rewind\./,
+      /Mission Host \(Host\): .*The host cannot rewind while deployed, even in open play\./,
     );
     const deploy = friend.getByRole('button', { name: /^deploy on the map/i });
     await deploy.click();
@@ -102,7 +102,7 @@ test('a friend joins the co-op campaign over the home network', async ({
       host.getByLabel('Force for Robin').locator('option:checked'),
     ).toHaveText(/Second Lance/);
     await expect(friend.getByTestId('mission-forces')).toContainText(
-      'Mission Host (Host): Command HQ',
+      /Mission Host \(Host\): Command HQ.*The host is the game master, sees both sides and can rewind\./,
     );
     await picture(friend, info, 'friend-mission');
     await host.getByTestId('coop-launch-mission').click();

@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { useBattleSurface } from '@/components/gameplay/compactBattle/BattleSurface';
 import { Button, buttonClasses, Notice } from '@/components/ui';
 
 import { ConfirmedOrder } from './NetworkedConfirmedOrder';
@@ -13,6 +14,7 @@ export type IConcession =
   | { readonly kind: 'propose' }
   | {
       readonly kind: 'open';
+      readonly proposalNumber: number;
       /** Whether this player has proposed it or agreed. */
       readonly agreed: boolean;
       /** Whether this player still has a say. */
@@ -26,6 +28,8 @@ export type IConcession =
 interface IConcedeControlProps {
   readonly enabled: boolean;
   readonly describedBy?: string | undefined;
+  /** The local reason or consequence shown beside the button in Match Details. */
+  readonly explanation?: string | undefined;
   /** Session and seat the forfeit is sent for; a change closes the dialog. */
   readonly authorityKey: string;
   /** The side, by name, for a player who holds several. */
@@ -49,25 +53,28 @@ const STEP_LABELS = {
 export function ConcedeControl({
   enabled,
   describedBy,
+  explanation,
   authorityKey,
   sideName,
   step,
   alternative,
   onConcede,
 }: IConcedeControlProps): React.ReactElement {
+  const surface = useBattleSurface();
   const label = step
     ? STEP_LABELS[step]
     : sideName
       ? `Concede for ${sideName}`
       : 'Concede';
-  return (
+  const explanationId = React.useId();
+  const control = (
     <ConfirmedOrder
       testId="concede-button"
       label={label}
       replaceInline
       alternative={alternative}
       enabled={enabled}
-      describedBy={describedBy}
+      describedBy={explanation ? explanationId : describedBy}
       authorityKey={authorityKey + ':' + (step ?? 'alone')}
       title={
         step
@@ -78,7 +85,7 @@ export function ConcedeControl({
       }
       body={
         step === 'propose'
-          ? 'Your teammates have to agree. Only your side sees the proposal. If everyone agrees, your side loses.'
+          ? 'Only your side sees this proposal. If all teammates agree, your side loses.'
           : step === 'agree'
             ? 'If yours is the last vote needed, your side loses immediately. Otherwise, the proposal stays open.'
             : sideName
@@ -98,8 +105,27 @@ export function ConcedeControl({
           ? buttonClasses('secondary')
           : `${buttonClasses('danger')} enabled:not-hover:bg-tactical-surface`
       }
-      onConfirm={onConcede}
+      onConfirm={() => {
+        onConcede();
+        if (step === 'propose') surface?.dismissDetails?.();
+      }}
     />
+  );
+  if (!explanation) return control;
+  return (
+    <div
+      role="group"
+      aria-label="Concession"
+      className="flex min-w-0 basis-full flex-wrap items-center gap-2"
+    >
+      <p
+        id={explanationId}
+        className="text-text-theme-secondary flex-1 basis-44 text-sm"
+      >
+        {explanation}
+      </p>
+      {control}
+    </div>
   );
 }
 
@@ -133,6 +159,8 @@ export function ConcessionNotice({
     <div className="bg-tactical-surface max-w-lg rounded-lg text-left">
       <Notice
         tone="warning"
+        title="Team Only"
+        data-testid="concession-notice"
         className="text-balance"
         action={
           answers && (

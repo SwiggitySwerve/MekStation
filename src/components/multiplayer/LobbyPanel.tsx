@@ -22,6 +22,7 @@ import { TerrainPreset } from '@/types/encounter';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { isPlayingSeat } from '@/types/multiplayer/Lobby';
 
+import { LobbyNetwork } from './LobbyMenu';
 import { MatchActionBar } from './MatchActionBar';
 import { MatchRoles, MatchSummary, resultAuthority } from './MatchRoles';
 import { SeatRow } from './SeatRow';
@@ -222,6 +223,9 @@ function ActionBar({
   // play at the same computer.
   const own = seats.filter((seat) => seat.occupant?.playerId === myPlayerId);
   const mine = own.find((seat) => !seat.ready) ?? own[0];
+  // A game master has no Ready button. Keep Launch beside the status on
+  // phones so the sticky bar clears the first seat and its menu.
+  const launchOnly = isHost && !mine;
   const wide = 'flex-1 sm:flex-none';
   const blocked = isHost && !!match?.roles?.launchRefusal;
   const opponent =
@@ -264,7 +268,7 @@ function ActionBar({
       </p>
       {(mine || isHost) && (
         <div
-          className={`flex gap-2 sm:w-auto sm:shrink-0 ${blocked ? 'order-3 flex-1 sm:flex-none' : 'w-full'}`}
+          className={`flex gap-2 sm:w-auto sm:shrink-0 ${blocked ? 'order-3 flex-1 sm:flex-none' : launchOnly ? 'shrink-0' : 'w-full'}`}
         >
           {mine && !blocked && (
             <Button
@@ -337,7 +341,7 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
   });
 
   return (
-    <div className="flex flex-1 flex-col gap-3 md:gap-4">
+    <div className="flex flex-1 flex-col gap-2 md:gap-4">
       <section className="flex flex-col gap-2 md:gap-3">
         <h2 className="text-base font-semibold">
           {match?.roles ? 'Battle Setup and Roles' : 'Battle Setup'}
@@ -345,7 +349,7 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
         <MatchSummary {...lobbyState} />
         <MatchRoles {...lobbyState} myPlayerId={myPlayerId} />
       </section>
-      {props.sharing}
+      <LobbyNetwork>{props.sharing}</LobbyNetwork>
       <div className="grid gap-4 md:grid-cols-2">
         {Array.from(grouped.entries()).map(([side, sideSeats]) => (
           <SidePanel

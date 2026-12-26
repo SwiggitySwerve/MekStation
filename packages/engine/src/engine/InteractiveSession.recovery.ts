@@ -201,7 +201,10 @@ export async function adaptAssignedCatalogUnits(
           `Cannot verify the assigned design for ${sessionUnitId}.`,
         );
       return {
-        ...adaptAssignedConstruction(slot.unitRef, copy, { side: slot.side }),
+        ...adaptAssignedConstruction(slot.unitRef, copy, {
+          side: slot.side,
+          secret: session.config.fogOfWar,
+        }),
         id: sessionUnitId,
       };
     },
@@ -222,7 +225,11 @@ export async function deriveAdaptedUnitsFromSession(
   const adapted = await loadTogether(session.units, async (gameUnit) => {
     const adaptedUnit =
       assigned.get(gameUnit.id) ??
-      (await adaptRecoveredGameUnit(gameUnit, readCustom));
+      (await adaptRecoveredGameUnit(
+        gameUnit,
+        session.config.fogOfWar,
+        readCustom,
+      ));
     return adaptedUnit && { ...adaptedUnit, id: gameUnit.id };
   });
   return adapted.filter((unit) => unit !== null);
@@ -230,10 +237,11 @@ export async function deriveAdaptedUnitsFromSession(
 
 async function adaptRecoveredGameUnit(
   gameUnit: IGameUnit,
+  secret = false,
   readCustom?: ReadCustomCombatDefinition,
 ): Promise<IAdaptedUnit | null> {
   const { adaptUnit } = await import('./adapters/CompendiumAdapter');
-  const options: IAdaptUnitOptions = { side: gameUnit.side };
+  const options: IAdaptUnitOptions = { side: gameUnit.side, secret };
   if (gameUnit.customUnitDefinition !== undefined) {
     const snapshot = requireRecordedCustomCombatSnapshot(
       gameUnit.customUnitDefinition,
@@ -261,11 +269,12 @@ async function adaptRecoveredGameUnit(
       `Custom unit '${gameUnit.id}' (unitRef '${gameUnit.unitRef}') has no recorded snapshot and no authoritative definition`,
     );
   }
-  logger.warn(
-    `[InteractiveSession.fromSessionAsync] unit '${gameUnit.id}' ` +
-      `(unitRef '${gameUnit.unitRef}') not found in the canonical ` +
-      `catalog - skipping. The recovered host will not have adapted ` +
-      `state for this unit and any action targeting it will fail.`,
-  );
+  if (!secret)
+    logger.warn(
+      `[InteractiveSession.fromSessionAsync] unit '${gameUnit.id}' ` +
+        `(unitRef '${gameUnit.unitRef}') not found in the canonical ` +
+        `catalog - skipping. The recovered host will not have adapted ` +
+        `state for this unit and any action targeting it will fail.`,
+    );
   return null;
 }

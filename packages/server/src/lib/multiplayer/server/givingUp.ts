@@ -15,6 +15,7 @@ import type {
 } from '@/lib/multiplayer/server/IMatchStore';
 import type { IAwayState, IIntent } from '@/types/multiplayer/Protocol';
 
+import { LobbyStateError } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
 import {
   sideAssignmentsOfSeats,
   sidesOfPlayer,
@@ -78,6 +79,9 @@ export function voteReceipt(
         kind: intent.kind,
         side: intent.side,
         proposalOnly: intent.kind === 'Concede' && !!intent.proposalOnly,
+        ...(intent.proposalNumber !== undefined && {
+          proposalNumber: intent.proposalNumber,
+        }),
       };
 }
 
@@ -91,7 +95,8 @@ export function priorVote(meta: IMatchMeta, receipt: VoteReceipt | undefined) {
   if (!prior) return 'new';
   return prior.kind === receipt.kind &&
     prior.side === receipt.side &&
-    prior.proposalOnly === receipt.proposalOnly
+    prior.proposalOnly === receipt.proposalOnly &&
+    prior.proposalNumber === receipt.proposalNumber
     ? 'same'
     : 'conflict';
 }
@@ -108,6 +113,20 @@ function recordVote(
   return { ...patch, voteReceipts: [...(meta.voteReceipts ?? []), receipt] };
 }
 
+// An older client has no number. Its answer is unambiguous only for the
+// first proposal. A numbered answer can never start a vote or concede alone
+// after a withdrawal, even if no replacement has been proposed yet.
+export function matchesConcession(
+  meta: IMatchMeta,
+  side: string,
+  open: boolean,
+  proposalNumber: number | undefined,
+): boolean {
+  return open
+    ? (proposalNumber ?? 1) === (meta.concessionNumbers?.[side] ?? 1)
+    : proposalNumber === undefined;
+}
+
 /** Records that the player gives up for the side, once. */
 export async function proposeGivingUp(
   store: IMatchStore,
@@ -116,14 +135,24 @@ export async function proposeGivingUp(
   playerId: string,
   side: string,
   receipt: VoteReceipt | undefined,
+  proposalNumber: number | undefined,
 ): Promise<IMatchMeta> {
   const stored = await updateMatchSeats(store, matchId, (meta) => {
     const { away = { marked: [], votes: [] }, seats = [] } = meta;
-    if (playersGivingUp(away.votes, seats, side, units).includes(playerId))
-      return recordVote(meta, receipt, null);
+    const agreed = playersGivingUp(away.votes, seats, side, units);
+    if (!matchesConcession(meta, side, agreed.length > 0, proposalNumber))
+      throw new LobbyStateError('The proposal changed.');
+    if (agreed.includes(playerId)) return recordVote(meta, receipt, null);
     const vote = seats
       .filter(({ occupant }) => occupant?.playerId === playerId)
-      .map(({ slotId }) => ({ slotId, by: playerId, standIn: GIVES_UP }))
+      .map(({ slotId }) => ({
+        slotId,
+        by: playerId,
+        standIn: GIVES_UP,
+        ...(meta.concessionNumbers?.[side] && {
+          proposalNumber: meta.concessionNumbers[side],
+        }),
+      }))
       .find((each) => isFor(each, seats, side, units));
     return recordVote(
       meta,
@@ -143,18 +172,28 @@ export async function declineGivingUp(
   units: SidedUnits,
   side: string,
   receipt: VoteReceipt | undefined,
+  proposalNumber: number | undefined,
 ): Promise<IMatchMeta> {
   const stored = await updateMatchSeats(store, matchId, (meta) => {
     const { away, seats = [] } = meta;
     const votes = (away?.votes ?? []).filter(
       (vote) => !isFor(vote, seats, side, units),
     );
+    const open = away && votes.length !== away.votes.length;
+    if (!matchesConcession(meta, side, !!open, proposalNumber))
+      throw new LobbyStateError('The proposal changed.');
     return recordVote(
       meta,
       receipt,
-      !away || votes.length === away.votes.length
-        ? null
-        : awayPatch({ ...away, votes }),
+      open
+        ? {
+            ...awayPatch({ ...away, votes }),
+            concessionNumbers: {
+              ...meta.concessionNumbers,
+              [side]: (meta.concessionNumbers?.[side] ?? 1) + 1,
+            },
+          }
+        : null,
     );
   });
   if (stored.kind === 'busy')

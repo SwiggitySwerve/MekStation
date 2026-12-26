@@ -95,12 +95,14 @@ export function useSharedScreen({
   if (!several) return null;
 
   const state = session?.currentState;
+  // The first seat is only a fallback while the battle is loading.
+  const changingHands =
+    atScreen !== side && state?.status === GameStatus.Active;
   const covered =
-    atScreen !== side &&
-    state?.status === GameStatus.Active &&
+    changingHands &&
     ((turnOf !== null && ordersAreSealed(state)) || holdsSecrets(view));
   // In the open phases the screen changes hands without a word.
-  if (!covered && atScreen !== side) setAtScreen(side);
+  if (changingHands && !covered) setAtScreen(side);
   return {
     heldSides,
     side,
@@ -134,18 +136,24 @@ export function SharedTurn({
 export function PassScreen({
   side,
   onTakeOver,
+  duringPause = false,
 }: {
   readonly side: GameSide;
   readonly onTakeOver: () => void;
+  readonly duringPause?: boolean;
 }): ReactElement {
   const name = freeForAllName(side);
   return (
     <div
-      role="dialog"
-      aria-modal="true"
+      role={duringPause ? 'group' : 'dialog'}
+      aria-modal={duringPause ? undefined : true}
       aria-labelledby="pass-screen-title"
       data-testid="pass-screen"
-      className="bg-surface-deep absolute inset-0 z-10 grid place-items-center p-4"
+      className={
+        duringPause
+          ? 'mt-3 w-full max-w-sm'
+          : 'bg-surface-deep absolute inset-0 z-10 grid place-items-center p-4'
+      }
     >
       <div
         className="bg-surface-base text-text-theme-primary flex w-full max-w-sm flex-col items-center gap-3 rounded-lg border-2 p-6 text-center"

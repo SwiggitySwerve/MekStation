@@ -48,6 +48,8 @@ export interface IBattleSurface extends IBattleShots {
   readonly ledger?: HTMLElement | null;
   readonly legend?: HTMLElement | null;
   readonly panel: BattlePanel | null;
+  /** A team request sent from Match Details continues on the board. */
+  readonly dismissDetails?: (() => void) | undefined;
   readonly hud: React.ReactNode;
   readonly map: HTMLElement | null;
   readonly mapSection?: MapSection;

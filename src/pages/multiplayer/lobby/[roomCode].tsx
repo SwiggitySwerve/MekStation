@@ -344,19 +344,26 @@ function hasLaunched(lobby: ILobbyUpdated | null): boolean {
   return lobby !== null && lobby.status !== 'lobby';
 }
 
-/** Whether a running battle waits for a player, or somebody stands in for one. */
-function isPlayerAway({
+/** Keep the host's one network control with the player who needs it. */
+function homeNetworkPlacement({
   lobbyState,
   pausedInfo,
   mirrorSession,
-}: ReturnType<typeof useMultiplayerSession>): boolean {
-  if (lobbyState?.status !== 'active') return false;
-  if (pausedInfo && pausedInfo.pendingSlots.length > 0) return true;
-  if (!mirrorSession) return false;
-  return fieldCommands(
-    matchUnitOwners(lobbyState, mirrorSession.units),
-    mirrorSession.currentState.units,
-  ).some(({ owner, commander }) => commander !== owner);
+  status,
+}: ReturnType<typeof useMultiplayerSession>): 'pause' | 'board' | 'menu' {
+  if (lobbyState?.status !== 'active') return 'menu';
+  if (pausedInfo && pausedInfo.pendingSlots.length > 0)
+    return status === 'paused' && mirrorSession ? 'pause' : 'board';
+  // The battle can continue with a substitute while a friend is away.
+  if (
+    mirrorSession &&
+    fieldCommands(
+      matchUnitOwners(lobbyState, mirrorSession.units),
+      mirrorSession.currentState.units,
+    ).some(({ owner, commander }) => commander !== owner)
+  )
+    return 'board';
+  return 'menu';
 }
 
 /**
@@ -598,29 +605,28 @@ export default function LobbyPage(): React.ReactElement {
   // Room navigation lives in the menu while the map fills the viewport. Pregame
   // keeps the narrow lobby column and the application navigation.
   if (hasLaunched(session.lobbyState)) {
-    const friendAway = !completed && isPlayerAway(session);
-    const showAboveBoard = friendAway || completed;
+    const placement = completed ? 'board' : homeNetworkPlacement(session);
     const homeDoor = (
       <HomeDoorControl
         matchId={resolution.matchId}
         auth={tokenState}
         session={session}
         completed={completed}
-        friendAway={friendAway}
+        friendAway={!completed && placement !== 'menu'}
+        waiting={placement === 'pause'}
       />
     );
-    // Show the way back while a friend is away, then Turn Off at the end.
-    // During uninterrupted play the board gets the whole height.
     return (
       <LobbyMatchFrame notice={sessionNotice}>
-        {showAboveBoard && homeDoor}
+        {placement === 'board' && homeDoor}
         <NetworkedGameSurface
+          rejoin={placement === 'pause' && homeDoor}
           roomHeader={
             <>
               <LobbyMatchHeader
                 roomCode={isMatchId(roomCode) ? undefined : roomCode}
               />
-              {!showAboveBoard && homeDoor}
+              {placement === 'menu' && homeDoor}
             </>
           }
           compactAvailability
