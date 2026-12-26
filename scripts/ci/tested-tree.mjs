@@ -13,20 +13,26 @@
 //     from the results main saved last, so after a change of the lockfile or the
 //     Jest config main runs once instead of every open pull request.
 // Then PR Checks turns its test jobs off for the push and saves that run's Jest
-// results as main's (keep-jest-results.mjs). Any doubt, a missing
+// results as main's (keep-jest-results.mjs). One job counts only when that run
+// really did it: Simulation Checks and Linux Pack, which pull requests mostly
+// leave to main. It still runs when the push changes what the app holds. The
+// daily run covers what else a pull request leaves to main. Any doubt, a missing
 // answer or an API error means the push is checked in full. The daily run and
 // manual runs never ask.
 //
 // Usage: node scripts/ci/tested-tree.mjs name    prints `name=...` (GITHUB_OUTPUT)
 //        node scripts/ci/tested-tree.mjs repeat  prints `repeat=true|false`
 //                                                 and, when true, `run=<run id>`
+//                                                 and `pack=true|false`
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import cachedTests from '../jest/cached-tests.js';
+import { isInApp } from './ci-changes.mjs';
 
 const WORKFLOW = '.github/workflows/pr-checks.yml';
+const PACK_JOB = 'Simulation Checks and Linux Pack';
 const SHA = /^[0-9a-f]{40}$/;
 
 export function testedName({ tree, parent }) {
@@ -41,7 +47,10 @@ const passed = (run, event) =>
   run.status === 'completed' &&
   run.conclusion === 'success';
 
-/** `{ repeat, reason, run }`; `api(path)` returns the parsed GitHub answer. */
+/**
+ * `{ repeat, reason, run, pack }`; `pack`: that run left the pack job to this
+ * push. `api(path)` returns the parsed GitHub answer.
+ */
 export async function repeatsTestedRun(
   { event, ref, before, tree, parent, repo, changed },
   api,
@@ -72,7 +81,19 @@ export async function repeatsTestedRun(
     );
     if (!earlier.some((run) => run.head_sha === parent && passed(run, 'push')))
       return checkAll('PR Checks did not pass on the commit before it');
-    return { repeat: true, reason: tested.html_url, run: tested.id };
+    const { jobs } = await api(
+      `repos/${repo}/actions/runs/${tested.id}/jobs?per_page=100`,
+    );
+    const packed = jobs.some(
+      ({ name: job, conclusion }) =>
+        job === PACK_JOB && conclusion === 'success',
+    );
+    return {
+      repeat: true,
+      reason: tested.html_url,
+      run: tested.id,
+      pack: !packed && changed.some(isInApp),
+    };
   } catch (error) {
     return checkAll(`could not tell: ${error.message}`);
   }
@@ -120,11 +141,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
     console.log(
       answer.repeat
-        ? `::notice title=Already tested::The same code passed ${answer.reason}, so the test jobs do not run again.`
+        ? `::notice title=Already tested::The same code passed ${answer.reason}, so the test jobs do not run again${answer.pack ? `, except ${PACK_JOB}, which it left out` : ''}.`
         : `Checking everything: ${answer.reason}`,
     );
     output = `repeat=${answer.repeat}`;
-    if (answer.repeat) output += `\nrun=${answer.run}`;
+    if (answer.repeat) output += `\nrun=${answer.run}\npack=${answer.pack}`;
   }
   console.log(output);
   if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, `${output}\n`);

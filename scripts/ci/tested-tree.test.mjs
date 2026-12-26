@@ -30,15 +30,26 @@ const artifact = {
 const pullRun = passedRun(1, 'pull_request');
 const parentRun = { ...passedRun(2, 'push'), head_sha: parent };
 
+const packJob = (conclusion) => ({
+  name: 'Simulation Checks and Linux Pack',
+  conclusion,
+});
+
 /** GitHub with one recorded pull request run and a passed parent, or changes. */
 const github =
-  ({ artifacts = [artifact], run = pullRun, earlier = [parentRun] } = {}) =>
+  ({
+    artifacts = [artifact],
+    run = pullRun,
+    earlier = [parentRun],
+    jobs = [packJob('success')],
+  } = {}) =>
   async (path) => {
     if (path.startsWith(`repos/${repo}/actions/artifacts?`)) {
       assert.ok(path.endsWith(`&name=${artifact.name}`), path);
       return { artifacts };
     }
     if (path === `repos/${repo}/actions/runs/1`) return run;
+    if (path.startsWith(`repos/${repo}/actions/runs/1/jobs?`)) return { jobs };
     if (path.startsWith(`repos/${repo}/actions/workflows/pr-checks.yml/runs?`))
       return { workflow_runs: earlier };
     throw new Error(`unexpected ${path}`);
@@ -50,6 +61,7 @@ test('a push repeats a complete pull request run of the same tree on the same, p
     repeat: true,
     reason: pullRun.html_url,
     run: pullRun.id,
+    pack: false,
   });
   // An earlier failed main run of the parent does not matter once one passed.
   assert.equal(
@@ -62,6 +74,29 @@ test('a push repeats a complete pull request run of the same tree on the same, p
       )
     ).repeat,
     true,
+  );
+});
+
+test('a repeat still packs the app when the finished run did not and the push may change it', async () => {
+  const pack = async (jobs, changed = push.changed) =>
+    (await repeatsTestedRun({ ...push, changed }, github({ jobs }))).pack;
+  // Left out, under its own name, or not there at all.
+  for (const jobs of [[packJob('skipped')], [packJob('failure')], []])
+    assert.equal(await pack(jobs), true);
+  assert.equal(await pack([packJob('success')]), false);
+  // The file that broke main run 51877433023, and the two real repeats before.
+  const authority = 'packages/server/src/lib/campaign/authority';
+  const left = [packJob('skipped')];
+  assert.equal(await pack(left, [`${authority}/campaignBackupFiles.ts`]), true);
+  assert.equal(await pack(left, ['Dockerfile']), false);
+  assert.equal(
+    await pack(left, [
+      'config/jest/no-jest-dom-tests.json',
+      'scripts/miniatures/bodies/vindicator/index.ts',
+      'src/components/__tests__/Nav.test.tsx',
+      '',
+    ]),
+    false,
   );
 });
 
@@ -152,6 +187,7 @@ test('any doubt checks everything', async () => {
         throw new Error('GitHub HTTP 503');
       },
     ],
+    'no job list': [push, github({ jobs: null })],
     'malformed answer': [push, async () => ({})],
     'a new lockfile empties the saved results': [
       { ...push, changed: ['src/a.ts', 'package-lock.json'] },
