@@ -81,7 +81,7 @@ export type PipLocationState =
   | 'partial' // 0 < armor < max (some armor remains)
   | 'structure' // armor === 0, internal structure exposed
   | 'destroyed' // structure === 0, location lost
-  | 'missing'; // location does not exist on this archetype
+  | 'missing'; // not on this archetype, or its condition is unknown: no dot
 
 /**
  * Biped location keys — eight pip groups around the silhouette.

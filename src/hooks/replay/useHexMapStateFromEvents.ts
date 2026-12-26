@@ -67,7 +67,9 @@ import {
   applyDamageAppliedToPips,
   applyLocationDestroyedToPips,
   canonicalMechLocationCode,
+  carriedDamagePips,
   isCenterTorsoLocation,
+  uniformArmorPipState,
 } from './useHexMapStateFromEvents.pips';
 import {
   accumulatorToToken,
@@ -219,7 +221,10 @@ function seedLegacyAccumulators(
 
   const discoveredUnits = discoverLegacyUnits(events, currentSequence);
   discoveredUnits.forEach((unit) => {
-    context.accumulators.set(unit.id, seedAccumulator(unit));
+    const acc = seedAccumulator(unit);
+    // Nothing says how the unit entered the battle.
+    acc.armorPipState = uniformArmorPipState(acc.mechArchetype, 'missing');
+    context.accumulators.set(unit.id, acc);
   });
   context.mapRadius = 17;
 
@@ -259,6 +264,12 @@ function applyGameCreatedEvent(
     acc.position = placements[index].position;
     acc.facing = placements[index].facing;
     acc.carrierId = unit.aboard?.carrierId;
+    if (acc.unitType === TokenUnitType.Mech)
+      acc.armorPipState = carriedDamagePips(
+        unit,
+        acc.mechArchetype,
+        payload.wholeTorsoLoss,
+      );
     (unit.arrivesOnTurn === undefined
       ? context.accumulators
       : context.coming
