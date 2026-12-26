@@ -1,88 +1,49 @@
 import { useRouter } from 'next/router';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import { IdentitySetupLink } from '@/components/multiplayer/IdentitySetupLink';
 import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurface';
 import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequired';
-import { Button, Input, LoadingState, Notice } from '@/components/ui';
+import { LoadingState, Notice } from '@/components/ui';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
 import { useSpectatorRegistration } from '@/hooks/useSpectatorRegistration';
-import { buildWsUrl, mintToken } from '@/lib/multiplayer/client/playerToken';
+import { SIGN_IN_REFUSED } from '@/lib/multiplayer/client';
+import {
+  buildWsUrl,
+  mintToken,
+  type MultiplayerTokenState,
+} from '@/lib/multiplayer/client/playerToken';
 import { recallRunningMatch } from '@/lib/multiplayer/client/runningMatches';
 import {
   LobbyMatchFrame,
   LobbyMatchHeader,
   MatchPageHeader,
+  MatchSignIn,
   sessionErrorNotice,
   signInEndedText,
 } from '@/pages-modules/multiplayer/LobbyMatchFrame';
+import { useDeviceSignIn } from '@/pages-modules/multiplayer/useDeviceSignIn';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
+import { ensureNoPassword } from '@/stores/useIdentityStore';
 
-function SpectatorAuthPrompt({
+/** Which match it is, as far as this browser saw it in a list. */
+function WatchedMatch({
   matchId,
-  password,
-  authError,
-  onPasswordChange,
-  onSubmit,
 }: {
   readonly matchId: string;
-  readonly password: string;
-  readonly authError: string | null;
-  readonly onPasswordChange: (password: string) => void;
-  readonly onSubmit: () => void;
-}): React.ReactElement {
+}): React.ReactElement | null {
   const match = useMemo(() => recallRunningMatch(matchId), [matchId]);
   return (
-    <div className="text-text-theme-primary mx-auto max-w-md px-4 pt-4 pb-8 md:pt-8">
-      <MatchPageHeader title="Watch Match">
-        {match && (
-          <p
-            data-testid="watched-match"
-            className="w-full [overflow-wrap:anywhere]"
-          >
-            {match.players}
-            <span className="text-text-theme-secondary block text-sm">
-              {match.created}
-            </span>
-          </p>
-        )}
-      </MatchPageHeader>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          onSubmit();
-        }}
+    match && (
+      <p
+        data-testid="watched-match"
+        className="w-full [overflow-wrap:anywhere]"
       >
-        <Input
-          type="password"
-          required
-          autoComplete="current-password"
-          label="Vault Password"
-          aria-describedby="password-reason"
-          value={password}
-          onChange={(e) => onPasswordChange(e.target.value)}
-        />
-        <p
-          id="password-reason"
-          className="text-text-theme-secondary mt-2 text-sm"
-        >
-          Enter your vault password to watch. It shows the players that it is
-          you.
-        </p>
-        <Button
-          type="submit"
-          aria-describedby="password-reason"
-          variant="primary"
-          fullWidth
-          className="mt-4"
-          disabled={!password}
-        >
-          Watch Match
-        </Button>
-        <Notice className="mt-2">{authError}</Notice>
-        <IdentitySetupLink className="mt-2" />
-      </form>
-    </div>
+        {match.players}
+        <span className="text-text-theme-secondary block text-sm">
+          {match.created}
+        </span>
+      </p>
+    )
   );
 }
 
@@ -105,8 +66,20 @@ export default function SpectatePage(): React.ReactElement {
     typeof router.query.matchId === 'string' ? router.query.matchId : null;
 
   const [tokenState, setTokenState] = usePlayerSession();
-  const [password, setPassword] = useState<string>('');
   const [authError, setAuthError] = useState<string | null>(null);
+  // A server that refused a sign-in would refuse the next one too.
+  const [refused, setRefused] = useState(false);
+  const signIn = useCallback(
+    (auth: MultiplayerTokenState) => {
+      setAuthError(null);
+      setTokenState(auth);
+    },
+    [setTokenState],
+  );
+  const { asksPassword, problem } = useDeviceSignIn(
+    !tokenState && !refused && matchId !== null,
+    signIn,
+  );
   const { registered, registerError, reRegister, markBound } =
     useSpectatorRegistration(matchId, tokenState);
 
@@ -133,12 +106,14 @@ export default function SpectatePage(): React.ReactElement {
   useEffect(() => {
     if (admissionRefused) reRegister();
   }, [admissionRefused, reRegister]);
-  const signInEnded = signInEndedText(session.closedInfo?.code);
+  const closedCode = session.closedInfo?.code;
   useEffect(() => {
+    const signInEnded = signInEndedText(closedCode);
     if (!signInEnded) return;
     setTokenState(null);
     setAuthError(signInEnded);
-  }, [signInEnded, setTokenState]);
+    setRefused(closedCode === SIGN_IN_REFUSED);
+  }, [closedCode, setTokenState]);
   useEffect(() => {
     if (session.status === 'ready') markBound();
   }, [session.status, markBound]);
@@ -148,26 +123,26 @@ export default function SpectatePage(): React.ReactElement {
   }
 
   if (!tokenState) {
+    if (!asksPassword && !refused && !problem)
+      return <LoadingState message="Signing in..." />;
     return (
-      <SpectatorAuthPrompt
-        matchId={matchId}
-        password={password}
-        authError={authError}
-        onPasswordChange={setPassword}
-        onSubmit={() => {
-          setAuthError(null);
-          void (async () => {
-            try {
-              const t = await mintToken(password);
-              setTokenState(t);
-            } catch (e) {
-              setAuthError(
-                e instanceof Error ? e.message : 'Failed to mint token',
-              );
-            }
-          })();
+      <MatchSignIn
+        title="Watch Match"
+        asksPassword={asksPassword === true}
+        reason="Enter your vault password to watch. It shows the players that it is you."
+        action="Watch Match"
+        problem={authError ?? problem}
+        onSignIn={async (password) => {
+          signIn(
+            await mintToken(
+              password ||
+                (await ensureNoPassword('Enter your vault password first.')),
+            ),
+          );
         }}
-      />
+      >
+        <WatchedMatch matchId={matchId} />
+      </MatchSignIn>
     );
   }
 

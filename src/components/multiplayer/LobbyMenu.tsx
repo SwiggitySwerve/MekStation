@@ -1,15 +1,21 @@
 /** The host's rare lobby actions, away from the seats and the next step. */
 import { useState } from 'react';
 
-import { ActionMenu, ConfirmDialog } from '@/components/ui';
+import { ActionMenu, Button, ConfirmDialog, Dialog } from '@/components/ui';
+
+import { RoomCode } from './RoomCode';
 
 export function LobbyMenu({
+  roomCode,
   onEndLobby,
 }: {
+  /** Of use only at this computer, so the lobby itself does not show it. */
+  readonly roomCode: string;
   /** Ends the lobby for everybody. Rejects with the reason. */
   readonly onEndLobby: () => Promise<void>;
 }): React.ReactElement {
   const [asking, setAsking] = useState(false);
+  const [showsCode, setShowsCode] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,6 +35,7 @@ export function LobbyMenu({
       <ActionMenu
         label="Lobby Actions"
         items={[
+          { label: 'Room Code', onSelect: () => setShowsCode(true) },
           {
             label: 'End Lobby',
             danger: true,
@@ -36,6 +43,18 @@ export function LobbyMenu({
           },
         ]}
       />
+      <Dialog
+        isOpen={showsCode}
+        onClose={() => setShowsCode(false)}
+        title="Room Code"
+        className="max-w-md"
+        footer={<Button onClick={() => setShowsCode(false)}>Close</Button>}
+      >
+        <RoomCode
+          code={roomCode}
+          note="It works only on this computer. A friend on another device joins with the code under Home Network."
+        />
+      </Dialog>
       <ConfirmDialog
         isOpen={asking}
         title="End Lobby?"

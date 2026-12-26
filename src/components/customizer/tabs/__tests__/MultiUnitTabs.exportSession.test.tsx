@@ -182,6 +182,7 @@ describe('MultiUnitTabs export session and dialog keying (A9-3)', () => {
       initialized: true,
       hasIdentity: true,
       isUnlocked: true,
+      asksPassword: true,
       loading: false,
       error: null,
       publicIdentity: {
