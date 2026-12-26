@@ -3,14 +3,16 @@
  * store judges every entry; nothing is kept that the game's key did not sign.
  */
 
+import type { DoorRecordAnswer } from '@/lib/multiplayer/homeDoorGame';
 import type { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
+import type { IMatchRecordEntry } from '@/lib/multiplayer/server/matchRecordTypes';
 
 import type { AwayGameBook } from './awayGameBook';
 import type { IDoorClient, IDoorRefusal } from './doorClient';
 
 export type IRecordStore = Pick<
   DurableMatchStore,
-  'adoptMatchRecord' | 'forgetKeptRecord' | 'keptFrom'
+  'adoptMatchRecord' | 'keptFrom' | 'recheckMatchRecord' | 'replaceKeptRecord'
 >;
 
 export type CopyStep =
@@ -35,32 +37,64 @@ export interface ICopySource {
   readonly keptFrom: string;
 }
 
+type RecordPage = Extract<DoorRecordAnswer, { kind: 'copy' }>;
+
+const here = (finished: boolean, notice: string | null): CopyStep => ({
+  kind: 'here',
+  finished,
+  notice,
+});
+
+/** One page of this battle, or why there is none. */
+async function askPage(
+  matchId: string,
+  from: number,
+  door: IDoorClient,
+): Promise<RecordPage | CopyStep> {
+  const reply = await door.record(matchId, from);
+  if (reply.kind === 'refused') return reply;
+  const page = reply.value;
+  if (page.kind === 'refused')
+    // `not-held`: the battle has not begun.
+    return here(false, page.reason === 'not-held' ? null : page.message);
+  return page.header.matchId === matchId
+    ? page
+    : here(false, 'The host sent the record of another battle.');
+}
+
+/** Whether the host's record no longer holds the entry `last`. */
+function wentBack(
+  page: RecordPage,
+  last: Pick<IMatchRecordEntry, 'sequence' | 'digest'>,
+): boolean {
+  return (
+    page.lastSequence < last.sequence ||
+    // An older host does not name the digest.
+    (page.lastSequence === last.sequence &&
+      page.lastDigest !== undefined &&
+      page.lastDigest !== last.digest)
+  );
+}
+
 /**
- * Asks page after page. When the host went back to an earlier point, or the
- * pages do not follow the copy, the copy is taken once more from the start.
+ * Asks page after page. When the host went back to an earlier point, the
+ * pages do not follow the copy or the finished copy is damaged, the whole
+ * record is taken once more.
  */
 export async function copyRecord(
   matchId: string,
-  { door, store, book, signer, keptFrom }: ICopySource,
+  source: ICopySource,
 ): Promise<CopyStep> {
-  let anew = false;
+  const { door, store, book, signer, keptFrom } = source;
   let differs = false;
   for (;;) {
-    const from = book.lastEntry(matchId) + 1;
-    const reply = await door.record(matchId, from);
-    if (reply.kind === 'refused') return reply;
-    const page = reply.value;
-    if (page.kind === 'refused')
-      // `not-held`: the battle has not begun.
-      return {
-        kind: 'here',
-        finished: false,
-        notice: page.reason === 'not-held' ? null : page.message,
-      };
+    const last = book.lastEntry(matchId);
+    const page = await askPage(matchId, last.sequence + 1, door);
+    if (page.kind !== 'copy') return page;
 
-    const wentBack = page.lastSequence < from - 1;
+    const other = wentBack(page, last);
     const result =
-      wentBack || page.entries.length === 0
+      other || page.entries.length === 0
         ? null
         : store.adoptMatchRecord({
             header: page.header,
@@ -69,25 +103,46 @@ export async function copyRecord(
             keptFrom,
             finished: page.finished,
           });
-    if (wentBack || result?.kind === 'refused') {
-      if (anew || from === 0 || store.keptFrom(matchId) === null)
-        return {
-          kind: 'here',
-          finished: false,
-          notice: result?.kind === 'refused' ? result.message : null,
-        };
-      anew = true;
-      store.forgetKeptRecord(matchId);
-      continue;
-    }
+    const finished = page.finished && !page.more;
+    if (
+      other ||
+      result?.kind === 'refused' ||
+      (finished && store.recheckMatchRecord(matchId))
+    )
+      return store.keptFrom(matchId) === null
+        ? here(false, result?.kind === 'refused' ? result.message : null)
+        : takeAnew(matchId, source);
     if (result?.kind === 'accepted' && result.stateDiffersAt !== null)
       differs = true;
     // A page without entries that says "more" would be asked for ever.
     if (page.more && page.entries.length > 0) continue;
-    return {
-      kind: 'here',
-      finished: page.finished && !page.more,
-      notice: differs ? DIFFERS : null,
-    };
+    return here(finished, differs ? DIFFERS : null);
+  }
+}
+
+/** Fetches the whole record, and only then puts it in place of the copy. */
+async function takeAnew(
+  matchId: string,
+  { door, store, signer, keptFrom }: ICopySource,
+): Promise<CopyStep> {
+  const entries: IMatchRecordEntry[] = [];
+  for (;;) {
+    const page = await askPage(matchId, entries.length, door);
+    if (page.kind !== 'copy') return page;
+    entries.push(...page.entries);
+    if (page.more && page.entries.length > 0) continue;
+    const last = entries.at(-1);
+    // The host went back between two pages: the next round asks again.
+    if (page.more || !last || wentBack(page, last)) return here(false, null);
+    const result = store.replaceKeptRecord({
+      header: page.header,
+      entries,
+      expectedSigner: signer,
+      keptFrom,
+      finished: page.finished,
+    });
+    return result.kind === 'refused'
+      ? here(false, result.message)
+      : here(page.finished, result.stateDiffersAt === null ? null : DIFFERS);
   }
 }
