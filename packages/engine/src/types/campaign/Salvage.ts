@@ -2,9 +2,8 @@
  * Salvage Types
  *
  * Salvage = the right to recover battlefield equipment after a contract
- * battle. Phase 3 Wave 3 (`add-salvage-rules-engine`) introduces the
- * canonical post-battle data shapes used by the salvage engine and the
- * day-pipeline `salvageProcessor`.
+ * battle. These are the post-battle data shapes used by the salvage engine
+ * and the day-pipeline `salvageProcessor`.
  *
  * Reading order:
  *
@@ -23,9 +22,7 @@
 import type { RosterUnitSource } from './RosterUnitSource';
 import type { IUnitCombatState } from './UnitCombatState';
 
-// =============================================================================
 // Enums
-// =============================================================================
 
 /**
  * Damage classification for a salvage candidate. Mirrors the Total
@@ -50,7 +47,7 @@ export enum DamageLevel {
  *   converted into inventory by the processor.
  * - `accepted` — the player took this part and it went into stores. Whole
  *   units stay `awarded`; force or roster membership shows they were taken.
- * - `declined` — candidate has been deliberately skipped (Wave 4 UI).
+ * - `declined` — candidate has been deliberately skipped.
  */
 export type SalvageStatus =
   | 'pending'
@@ -87,9 +84,7 @@ export type SalvageSplitMethod =
   | 'hostile_withdrawal'
   | 'standalone';
 
-// =============================================================================
 // Recovery Percentage Table (canonical)
-// =============================================================================
 
 /**
  * Canonical recovery percentages keyed by `DamageLevel`. Pulled out into
@@ -108,8 +103,8 @@ export const RECOVERY_PERCENTAGE_BY_DAMAGE: Readonly<
 
 /**
  * Canonical Campaign Ops C-Bills-per-ton repair cost factor by damage
- * level. These are MVP placeholders sized so unit tests have stable
- * arithmetic; Wave 4 / repair pipeline will tune to canon tables.
+ * level. These are placeholders sized so unit tests have stable
+ * arithmetic, not the values of the canon tables.
  */
 export const REPAIR_COST_PER_TON_BY_DAMAGE: Readonly<
   Record<DamageLevel, number>
@@ -127,9 +122,7 @@ export const REPAIR_COST_PER_TON_BY_DAMAGE: Readonly<
  */
 export const CBILLS_PER_BATTLE_VALUE = 2_500;
 
-// =============================================================================
 // Candidates
-// =============================================================================
 
 /** Recorded whole-unit recovery facts; unknown source facts stay absent. */
 export interface ISalvageUnitRecovery {
@@ -153,12 +146,17 @@ export interface ISalvageUnitRecovery {
 export interface ISalvageCandidate {
   /** Source classification. */
   readonly source: SalvageCandidateSource;
-  /** Whole-unit recovery only. Legacy candidates may have no recorded facts. */
+  /**
+   * Whole-unit recovery only, and stored only in the company's award. Older
+   * saves may have no recorded facts, or repeat them elsewhere.
+   */
   readonly recovery?: ISalvageUnitRecovery;
   /** Stable identifier for the unit this candidate came from. */
   readonly unitId: string;
   /** Display designation (e.g. "Atlas AS7-D") for UI / reports. */
   readonly designation: string;
+  /** Tons of the wreck a part came off, when its design was read. */
+  readonly unitTonnage?: number;
   /** matchId that produced this candidate (for audit and dedupe). */
   readonly destroyedFromBattle: string;
   /** Final status of the originating unit at battle end. */
@@ -186,9 +184,7 @@ export interface ISalvageCandidate {
   readonly status: SalvageStatus;
 }
 
-// =============================================================================
 // Pool / Award / Allocation
-// =============================================================================
 
 /**
  * The raw output of `aggregateSalvageCandidates`: every candidate produced
@@ -200,8 +196,14 @@ export interface ISalvagePool {
   readonly battleId: string;
   /** contractId the battle resolved (null for standalone skirmishes). */
   readonly contractId: string | null;
-  /** Every candidate aggregated from the outcome. */
+  /** Every candidate of the battle, or none while the awards hold them. */
   readonly candidates: readonly ISalvageCandidate[];
+  /**
+   * On battles whose salvage is stored once (`storedSalvage.ts`): where each
+   * candidate of the pool is, counting the company's award, then the
+   * employer's.
+   */
+  readonly order?: readonly number[];
   /** Sum of `recoveredValue` across all candidates. */
   readonly totalEstimatedValue: number;
   /** Whether the battle was fought in hostile territory. */
@@ -237,14 +239,11 @@ export interface ISalvageAllocation {
   readonly processed: boolean;
 }
 
-// =============================================================================
 // Report (UI / DTO)
-// =============================================================================
 
 /**
- * UI-facing summary of a single battle's salvage. The processor persists
- * this alongside the full `ISalvageAllocation` so report screens can
- * render without re-deriving anything.
+ * UI-facing summary of a single battle's salvage. Older saves store it; for
+ * newer battles `salvageReport` in `storedSalvage.ts` builds it.
  */
 export interface ISalvageReport {
   readonly matchId: string;

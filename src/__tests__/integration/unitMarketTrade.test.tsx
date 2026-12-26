@@ -48,11 +48,15 @@ jest.mock('@/pages-modules/gameplay/campaigns/campaignPageShell', () => ({
   CampaignPageFrameFromShell: ({ children }: React.PropsWithChildren) => (
     <div>{children}</div>
   ),
-  renderCampaignCommandFeedback: ({
+  CampaignCommandBody: ({
     actionError,
-  }: {
-    actionError?: string | null;
-  }) => (actionError ? <p data-testid="action-error">{actionError}</p> : null),
+    children,
+  }: React.PropsWithChildren<{ actionError?: string | null }>) => (
+    <>
+      {actionError && <p data-testid="action-error">{actionError}</p>}
+      {children}
+    </>
+  ),
 }));
 
 const LOCUST_PRICE = 1_512_400;
@@ -243,9 +247,10 @@ it('warns before a black market purchase and says after that the seller cheated'
   const { id, lost } = blackMarket(true);
   render(<UnitMarketPage />);
   expect(screen.getByTestId(`unit-offer-${id}`)).toHaveTextContent(
-    'Risk: the seller may cheat. One time in three no unit arrives, and all or half of the price is lost.',
+    'Risk: the seller may cheat and deliver nothing.',
   );
   await userEvent.click(screen.getByTestId(`buy-unit-${id}`));
+  await userEvent.click(screen.getByTestId('buy-black-market'));
   expect(await screen.findByTestId('unit-swindle')).toHaveTextContent(
     `Swindled. ${new Money(lost).format()} paid for Locust LCT-1V, and no unit was delivered.`,
   );
@@ -259,10 +264,42 @@ it('warns before a black market purchase and says after that the seller cheated'
   expect(save).toHaveBeenCalled();
 });
 
+it('buys nothing on the black market until the risk is accepted', async () => {
+  const { id } = blackMarket(false);
+  render(<UnitMarketPage />);
+  await userEvent.click(screen.getByTestId(`buy-unit-${id}`));
+  const question = screen.getByRole('dialog', {
+    name: 'Buy on the Black Market?',
+  });
+  expect(question).toHaveTextContent(
+    'Locust LCT-1V costs 1,663,640 C-bills. One seller in three cheats: no unit arrives, and all or half of the price is lost.',
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(live().finances.balance.amount).toBe(START);
+  expect(live().unitMarket).toHaveLength(1);
+});
+
+it('speaks of no lost price where units cost nothing', async () => {
+  const { id } = blackMarket(false);
+  campaignStore()
+    .getState()
+    .updateCampaign({ options: { ...live().options, payForUnits: false } });
+  render(<UnitMarketPage />);
+  await userEvent.click(screen.getByRole('switch', { name: 'Affordable' }));
+  await userEvent.click(screen.getByTestId(`buy-unit-${id}`));
+  const question = screen.getByRole('dialog');
+  expect(question).toHaveTextContent(
+    'Locust LCT-1V costs nothing in this campaign. One seller in three cheats: no unit arrives.',
+  );
+  expect(question).not.toHaveTextContent('lost');
+});
+
 it('delivers a black market unit whose seller does not cheat', async () => {
   const { id } = blackMarket(false);
   render(<UnitMarketPage />);
   await userEvent.click(screen.getByTestId(`buy-unit-${id}`));
+  await userEvent.click(screen.getByTestId('buy-black-market'));
   await screen.findByTestId(`owned-unit-bought-${id}`);
   expect(screen.queryByTestId('unit-swindle')).toBeNull();
   expect(live().finances.balance.amount).toBe(START - 1_663_640);

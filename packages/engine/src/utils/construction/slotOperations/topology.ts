@@ -86,9 +86,6 @@ export function getFixedSlotNames(
   const slots = new Map<number, string>();
   const cockpit = getCockpitSystemSlots(cockpitType);
   const superheavy = gyroType === GyroType.SUPERHEAVY;
-  const put = (index: number, name: string): void => {
-    slots.set(index, name);
-  };
   switch (location) {
     case MechLocation.HEAD:
       return configuration === MechConfiguration.LAM
@@ -103,23 +100,23 @@ export function getFixedSlotNames(
         getGyroDefinition(gyroType)?.criticalSlots ?? 4,
         superheavy,
       );
-      for (let i = 0; i < Math.min(3, engine); i++) put(i, 'Engine');
+      for (let i = 0; i < Math.min(3, engine); i++) slots.set(i, 'Engine');
       for (let i = 0; i < gyro; i++)
-        put(3 + i, getGyroDefinition(gyroType)?.name ?? 'Gyro');
-      for (let i = 3; i < engine; i++) put(gyro + i, 'Engine');
+        slots.set(3 + i, getGyroDefinition(gyroType)?.name ?? 'Gyro');
+      for (let i = 3; i < engine; i++) slots.set(gyro + i, 'Engine');
       // Mek.java:5810-5820: getFirstEmptyCrit after engine and gyro.
       for (const name of cockpit.centerTorso) {
         let index = 0;
         while (slots.has(index)) index++;
-        put(index, name);
+        slots.set(index, name);
       }
       break;
     }
     case MechLocation.LEFT_TORSO:
     case MechLocation.RIGHT_TORSO:
-      cockpit.sideTorso.forEach((name, index) => put(index, name));
+      cockpit.sideTorso.forEach((name, index) => slots.set(index, name));
       for (let i = 0; i < getEngineSideTorsoSlots(engineType, superheavy); i++)
-        put(cockpit.sideTorso.length + i, 'Engine');
+        slots.set(cockpit.sideTorso.length + i, 'Engine');
       break;
     default:
       return getFixedLimbSlotNames(location, armActuators);

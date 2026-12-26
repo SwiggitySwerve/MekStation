@@ -190,7 +190,6 @@ export function usePhysicalAttackDeclaration({
           targetTonnage,
           attackerWeapons,
           commitPhysicalAttack,
-          meleeTargets,
           selectedMeleeTarget: selectCurrentMeleeTarget(meleeTargets, plan),
         }),
         plan,
@@ -227,7 +226,11 @@ export function usePhysicalAttackDeclaration({
         stageOption(option);
         const needsPreview =
           !option.toHit.allowed ||
-          showZweihanderToggleFor(option.attackType, selected?.state.abilities);
+          showZweihanderToggleFor(
+            option.attackType,
+            selected?.state.abilities,
+            option.limb,
+          );
         if (needsPreview) return;
       }
       if (!option.toHit.allowed) return;

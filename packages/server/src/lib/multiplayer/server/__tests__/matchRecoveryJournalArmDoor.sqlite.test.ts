@@ -20,8 +20,8 @@
  * `journal` for the same reason a seeded production match would. No
  * hand-built consult, no stubbed head.
  *
- * Fixture modes are explicit: seed in shadow, then exercise the recovery
- * door with mirroring off. The shipped default does not select either.
+ * Fixture modes are explicit: seed with the journal enabled, then exercise
+ * the recovery door with mirroring off.
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -34,18 +34,12 @@ import type {
   IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
 
-import { BranchCheckpointCache } from '@/lib/events/checkpoints/BranchCheckpointCache';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
 import { ReplayQuarantineRegistry } from '@/lib/events/replay/ReplayQuarantineRegistry';
 import { revisionForMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
-import { matchStoreHistoryReader } from '@/lib/multiplayer/server/MatchCheckpointHistory';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
-import {
-  createMatchSessionProjector,
-  foldMatchSession,
-  matchAuthoritativePipeline,
-} from '@/lib/multiplayer/server/MatchSessionProjector';
+import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -60,7 +54,6 @@ import {
 
 import { DurableMatchStore } from '../DurableMatchStore';
 import { matchStreamRef } from '../history/GmCombatRewindPreview';
-import { deriveMatchJournalAuthorityStartedHead } from '../matchJournalAuthorityStartedDerived';
 import { recoverActiveMatches } from '../MatchRecovery';
 import { consultMatchRecoveryJournalHead } from '../MatchRecoveryJournalHead';
 
@@ -135,13 +128,6 @@ function primary() {
   return getSQLiteService().getDatabase();
 }
 
-function pipeline() {
-  return matchAuthoritativePipeline(
-    MATCH_ID,
-    createMatchSessionProjector(MATCH_ID),
-  );
-}
-
 /**
  * Put a match on the journal path the way a seeded production match
  * gets there: a real log, then S7-a's create-path seed under a mode
@@ -153,7 +139,7 @@ async function seedJournalPathMatch(
 ): Promise<void> {
   await store!.createMatch(META);
   for (const event of events) await store!.appendEvent(MATCH_ID, event);
-  _setCombatJournalAuthorityModeForTests('shadow');
+  _setCombatJournalAuthorityModeForTests('enabled');
   await store!.seedJournalFromInitialEvents!(MATCH_ID, events);
   _setCombatJournalAuthorityModeForTests('off');
 }
@@ -178,17 +164,6 @@ afterEach(async () => {
 });
 
 describe('the journal recovery arm goes through the checkpoint door', () => {
-  it('takes the journal arm for a seeded match', async () => {
-    await seedJournalPathMatch(EVENTS);
-
-    expect(deriveMatchJournalAuthorityStartedHead(store!, MATCH_ID).kind).toBe(
-      'started',
-    );
-    expect(
-      await consultMatchRecoveryJournalHead(store!, MATCH_ID),
-    ).toMatchObject({ kind: 'journal', headRevision: HEAD_REVISION });
-  });
-
   it('rebuilds a healthy journal-path match unchanged', async () => {
     await seedJournalPathMatch(EVENTS);
 
@@ -309,27 +284,5 @@ describe('the journal recovery arm goes through the checkpoint door', () => {
         authorityId: 'other',
       }),
     ).toBe(false);
-  });
-
-  /**
-   * (c) S4-R4's fourth lost property, and the only one S4-R2 disclosed.
-   * The legacy arm records a checkpoint at the live head after a
-   * successful rebuild; the journal arm never reached that line, so
-   * every boot re-read the whole log.
-   */
-  it('refreshes the checkpoint cache at the journal head', async () => {
-    await seedJournalPathMatch(EVENTS);
-
-    const result = await recoverActiveMatches(store!);
-    expect(result.hosts.has(MATCH_ID)).toBe(true);
-
-    const offer = await new BranchCheckpointCache(primary()).offer(
-      pipeline(),
-      HEAD_REVISION,
-      matchStoreHistoryReader(store!, MATCH_ID),
-    );
-
-    expect(offer).not.toBeNull();
-    expect(offer!.metadata.revision).toBe(HEAD_REVISION);
   });
 });

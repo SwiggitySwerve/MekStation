@@ -62,6 +62,8 @@ import {
 export interface IOracleTurnRules {
   readonly turnsAreFree: boolean;
   readonly onlyFirstOfConsecutiveTurnsCosts: boolean;
+  /** An artillery platoon with 1 MP (MoveStep.java:2489-2494). */
+  readonly artillery?: boolean;
 }
 
 export interface IOracleTurnOptions {
@@ -86,6 +88,8 @@ interface IRoute {
   readonly path: readonly IHexCoordinate[];
   readonly facing: number;
   readonly cost: number;
+  /** Turned free into its only hex, so it goes no further. */
+  readonly endOnly?: boolean;
 }
 
 /** `TripodMek.java:101-103` & `Mek.java:1397-1404` leg locations. */
@@ -110,7 +114,13 @@ const ORACLE_MEK_HULL_DOWN_MODES = new Set<string | undefined>([
  */
 export function oracleTurnRulesForUnit(
   unit: Pick<IUnitGameState, 'isTripod' | 'destroyedLocations'>,
-  capability: Pick<IMovementCapability, 'turnsAreFree'> | null | undefined,
+  capability:
+    | Pick<
+        IMovementCapability,
+        'turnsAreFree' | 'walkMP' | 'pavementRoadBonusProfile'
+      >
+    | null
+    | undefined,
 ): IOracleTurnRules {
   const hasBadLeg = unit.destroyedLocations.some((location) =>
     ORACLE_LEG_LOCATIONS.has(location),
@@ -118,7 +128,24 @@ export function oracleTurnRulesForUnit(
   return {
     turnsAreFree: capability?.turnsAreFree === true,
     onlyFirstOfConsecutiveTurnsCosts: unit.isTripod === true && !hasBadLeg,
+    ...(capability?.turnsAreFree !== true &&
+    capability?.pavementRoadBonusProfile === 'tacops_infantry' &&
+    capability.walkMP === 1
+      ? { artillery: true }
+      : {}),
   };
+}
+
+/** One hexside on the way into the only hex of an artillery platoon's move. */
+function freeIntoOnlyHex(
+  from: number,
+  to: number,
+  turnRules?: IOracleTurnRules,
+): boolean {
+  const difference = Math.abs(from - to);
+  return (
+    turnRules?.artillery === true && Math.min(difference, 6 - difference) === 1
+  );
 }
 
 /**
@@ -230,7 +257,12 @@ export function oracleTurnOptionsForProjection(
   >,
   capability: Pick<
     IMovementCapability,
-    'walkMP' | 'runMP' | 'movementMode' | 'movementHeatProfile' | 'turnsAreFree'
+    | 'walkMP'
+    | 'runMP'
+    | 'movementMode'
+    | 'movementHeatProfile'
+    | 'turnsAreFree'
+    | 'pavementRoadBonusProfile'
   >,
   mpType: MovementType,
   standUpMode: StandUpMode = 'normal',
@@ -304,7 +336,10 @@ export function oracleGroundPathTurningMpCost(
         currentCoord.q + q === next.q && currentCoord.r + r === next.r,
     );
     if (dir >= 0) {
-      if (!freeInitialTurns) {
+      if (
+        !freeInitialTurns &&
+        !(path.length === 2 && freeIntoOnlyHex(currentFacing, dir, turnRules))
+      ) {
         total += oracleHexsideTurnCost(currentFacing, dir, turnRules);
       }
       currentFacing = dir;
@@ -341,7 +376,9 @@ function turnCost(
         path[i - 1].q + q === path[i].q && path[i - 1].r + r === path[i].r,
     );
     if (dir < 0) throw new Error('Non-adjacent reference path');
-    if (!free) total += turns(facing, dir, turnOptions);
+    const intoOnlyHex =
+      path.length === 2 && freeIntoOnlyHex(facing, dir, turnOptions?.turnRules);
+    if (!free && !intoOnlyHex) total += turns(facing, dir, turnOptions);
     free = false;
     facing = dir;
   }
@@ -371,14 +408,14 @@ function routesByBudget(
       const key = coordToKey(from);
       if (route.path.length > 1) {
         if (!best.has(key)) best.set(key, route);
-        if (isOccupied(grid, from)) continue;
+        if (isOccupied(grid, from) || route.endOnly) continue;
       }
       for (const [dir, delta] of AXIAL_DIRECTION_DELTAS.entries()) {
         const next = { q: from.q + delta.q, r: from.r + delta.r };
         if (hexEquals(start, next) || !isInBounds(grid, next)) continue;
         if (
           options?.requirePavementRoadBonusSurface &&
-          !hexHasPavementRoadBonusSurface(grid, next, movementType)
+          !hexHasPavementRoadBonusSurface(grid, next)
         )
           continue;
         const entry = getHexMovementCost(
@@ -388,8 +425,13 @@ function routesByBudget(
           from,
           movementCostContextForStep(context, route.path.length === 1),
         );
+        const intoOnlyHex =
+          route.path.length === 1 &&
+          freeIntoOnlyHex(route.facing, dir, turnOptions?.turnRules);
         const stepTurn =
-          route.path.length === 1 && turnOptions?.startsAfterStanding === true
+          (route.path.length === 1 &&
+            turnOptions?.startsAfterStanding === true) ||
+          intoOnlyHex
             ? 0
             : turns(route.facing, dir, turnOptions);
         const cost = mp + stepTurn + entry;
@@ -398,7 +440,12 @@ function routesByBudget(
           throw new Error('Expected whole MP in the search corpus');
         const state = coordToKey(next) + '|' + dir;
         if (cost < (routes.get(state)?.cost ?? Infinity)) {
-          routes.set(state, { path: [...route.path, next], facing: dir, cost });
+          routes.set(state, {
+            path: [...route.path, next],
+            facing: dir,
+            cost,
+            endOnly: intoOnlyHex,
+          });
         }
       }
     }

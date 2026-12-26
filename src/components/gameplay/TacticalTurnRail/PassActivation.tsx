@@ -18,17 +18,20 @@ export function PassActivation({
     <>
       <button
         type="button"
-        aria-label="Pass activation"
+        aria-label="Pass Activation"
         aria-describedby={reason ? reasonId : undefined}
-        title={`Pass activation · ${passControl.unitName}`}
+        title={`Pass Activation · ${passControl.unitName}`}
         disabled={passControl.disabled}
         onClick={passControl.onPass}
         className="border-tactical-border-strong text-tactical-text hover:bg-tactical-surface-hover focus-visible:outline-tactical-text-strong h-11 min-w-11 shrink-0 rounded-[3px] border !px-2 !text-xs font-semibold focus-visible:outline focus-visible:outline-2 lg:order-last lg:mx-2 lg:self-center"
       >
         {iconOnly ? (
-          <AppIcon name="arrow-right" className="size-5" />
+          <>
+            <AppIcon name="arrow-right" className="size-5" />
+            <span data-button-word>Pass</span>
+          </>
         ) : expanded ? (
-          'Pass activation'
+          'Pass Activation'
         ) : (
           'Pass'
         )}

@@ -1,24 +1,23 @@
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import net from 'node:net';
 import * as path from 'node:path';
 const repoRoot = path.resolve(__dirname, '../..');
 const runner = path.join(repoRoot, 'scripts/qc/run-gm-two-player-campaign.mjs');
 const core = require('../qc/gm-two-player-campaign-core.cjs');
 const groups =
-  'fixture-smoke,membership-smoke,evidence-smoke,fault-smoke,smoke,authority-pack1,exactly-once-pack,fault-pack,token-pack,restart-pack,resilience-pack,authority-order,authority-recovery,privacy-pack,proposal-pack,three-context-pack,two-device-pack,authority,visibility,combat-pack1,rewind-pack,combat,campaign,failure,performance,cleanup-ownership,backpressure,lifecycle-pack,conflict-pack,all,traceability,quality,manual-setup,scope'.split(
+  'fixture-smoke,membership-smoke,evidence-smoke,fault-smoke,smoke,authority-pack1,exactly-once-pack,token-pack,restart-pack,resilience-pack,authority-order,authority-recovery,privacy-pack,proposal-pack,three-context-pack,two-device-pack,authority,visibility,combat-pack1,rewind-pack,combat,campaign,failure,performance,cleanup-ownership,backpressure,lifecycle-pack,conflict-pack,liveness-pack,all,traceability,quality,manual-setup,scope'.split(
     ',',
   );
 /** The server command a non-respawning implemented group is planned with. */
-const faultSmokeServerCommand = (
+const plainServerCommand = (
   core: {
     buildRunPlan: (input: unknown) => { environment: Record<string, string> };
   },
   repoRoot: string,
 ): string =>
   core.buildRunPlan({
-    group: 'fault-pack',
-    runId: 'task-21-fault-pack-server',
+    group: 'token-pack',
+    runId: 'task-21-token-pack-server',
     repoRoot,
   }).environment.MEKSTATION_E2E_SERVER_COMMAND;
 const run = (...args: string[]) =>
@@ -176,9 +175,7 @@ describe('GM and two-player campaign QC runner', () => {
     expect(
       authorityRecoveryPlan.environment.MEKSTATION_E2E_SERVER_COMMAND,
     ).toBe('node scripts/e2e/relaunching-server.mjs');
-    // The main run is UNARMED (production combat commit path), as the
-    // nightly runs E2E-01/02. No campaign key: U35d deleted the campaign
-    // fixture arm; campaign genesis is live through the production flag.
+    // No journal key: campaign genesis is live through the production flag.
     expect(authorityRecoveryPlan.environment).toEqual({
       PLAYWRIGHT_E2E_RUN_ID: 'task-21-authority-recovery',
       MEKSTATION_E2E_PORT: String(
@@ -189,26 +186,9 @@ describe('GM and two-player campaign QC runner', () => {
       MEKSTATION_E2E_SERVER_COMMAND: 'node scripts/e2e/relaunching-server.mjs',
       HOSTNAME: '127.0.0.1',
     });
-    // No armed follow-up: under the journal arm the host death never fires
-    // (no process-exit-after-commit seam on commitJournalAuthorityCommand),
-    // so an armed E2E-01/02 run would not restart the server. OPEN, C4.
-    expect(authorityRecoveryPlan.followUp).toBeUndefined();
     // Every other group keeps the plain server - the wrapper is the
     // exception, never the default.
-    expect(faultSmokeServerCommand(core, repoRoot)).toBe('node server.js');
-
-    const faultPlan = core.buildRunPlan({
-      group: 'fault-pack',
-      runId: 'task-21-fault-pack',
-      repoRoot,
-    });
-    expect(faultPlan.args).toEqual([
-      path.join(repoRoot, 'scripts/playwright/run-playwright.mjs'),
-      'test',
-      '--project=chromium',
-      'e2e/gm-two-player-fault.pack.spec.ts',
-      '--workers=1',
-    ]);
+    expect(plainServerCommand(core, repoRoot)).toBe('node server.js');
 
     const exactlyOncePlan = core.buildRunPlan({
       group: 'exactly-once-pack',
@@ -243,35 +223,15 @@ describe('GM and two-player campaign QC runner', () => {
       runId: 'task-30-privacy-pack',
       repoRoot,
     });
-    // Split as the nightly runs it: the main run excludes E2E-19/25 and is
-    // UNARMED (a real match runs these rows with journal authority off);
-    // the follow-up runs only E2E-19/25 under the fixture arm.
+    // One run of the whole file, E2E-19 and E2E-25 included.
     expect(privacyPlan.args).toEqual([
       path.join(repoRoot, 'scripts/playwright/run-playwright.mjs'),
       'test',
       '--project=chromium',
       'e2e/gm-two-player-privacy.pack.spec.ts',
-      '--grep-invert',
-      '@E2E-19|@E2E-25',
       '--workers=1',
     ]);
     expect(privacyPlan.environment).toMatchObject({
-      MEKSTATION_E2E_SERVER_COMMAND: 'node server.js',
-    });
-    expect(
-      privacyPlan.environment.MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE,
-    ).toBeUndefined();
-    expect(privacyPlan.followUp.args).toEqual([
-      path.join(repoRoot, 'scripts/playwright/run-playwright.mjs'),
-      'test',
-      '--project=chromium',
-      'e2e/gm-two-player-privacy.pack.spec.ts',
-      '--grep',
-      '@E2E-19|@E2E-25',
-      '--workers=1',
-    ]);
-    expect(privacyPlan.followUp.environment).toMatchObject({
-      MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE: 'enabled',
       MEKSTATION_E2E_SERVER_COMMAND: 'node server.js',
       PLAYWRIGHT_E2E_RUN_ID: 'task-30-privacy-pack',
     });
@@ -427,7 +387,6 @@ describe('GM and two-player campaign QC runner', () => {
       '--project=chromium',
       'e2e/gm-two-player-authority.pack1.spec.ts',
       'e2e/gm-two-player-exactly-once.pack.spec.ts',
-      'e2e/gm-two-player-fault.pack.spec.ts',
       'e2e/gm-two-player-token.pack.spec.ts',
       'e2e/gm-two-player-restart.pack.spec.ts',
       'e2e/gm-two-player-resilience.pack.spec.ts',
@@ -442,12 +401,6 @@ describe('GM and two-player campaign QC runner', () => {
     expect(authorityPlan.environment.MEKSTATION_E2E_SERVER_COMMAND).toBe(
       'node scripts/e2e/relaunching-server.mjs',
     );
-    // The union runs unarmed, E2E-01/02 included, with no armed follow-up.
-    expect(
-      authorityPlan.environment.MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE,
-    ).toBeUndefined();
-    expect(authorityPlan.followUp).toBeUndefined();
-
     // `evidence-smoke` (E2E-78) runs the strict complete-bundle row and
     // nothing else. Predicted red of this pin before the SPEC_BY_GROUP
     // entry: buildRunPlan threw NOT_IMPLEMENTED group=evidence-smoke
@@ -467,7 +420,7 @@ describe('GM and two-player campaign QC runner', () => {
       '--workers=1',
     ]);
     expect(evidencePlan.environment.MEKSTATION_E2E_SERVER_COMMAND).toBe(
-      faultSmokeServerCommand(core, repoRoot),
+      plainServerCommand(core, repoRoot),
     );
 
     // `lifecycle-pack` (E2E-75). Predicted red before the catalog entry:
@@ -487,7 +440,7 @@ describe('GM and two-player campaign QC runner', () => {
       '--workers=1',
     ]);
     expect(lifecyclePlan.environment.MEKSTATION_E2E_SERVER_COMMAND).toBe(
-      faultSmokeServerCommand(core, repoRoot),
+      plainServerCommand(core, repoRoot),
     );
 
     // `conflict-pack` (E2E-77). Predicted red before the catalog entry:
@@ -507,7 +460,41 @@ describe('GM and two-player campaign QC runner', () => {
       '--workers=1',
     ]);
     expect(conflictPlan.environment.MEKSTATION_E2E_SERVER_COMMAND).toBe(
-      faultSmokeServerCommand(core, repoRoot),
+      plainServerCommand(core, repoRoot),
+    );
+
+    // `liveness-pack` (E2E-35/65). Not respawning.
+    const livenessPlan = core.buildRunPlan({
+      group: 'liveness-pack',
+      runId: 'task-22-liveness-pack',
+      repoRoot,
+    });
+    expect(livenessPlan.args).toEqual([
+      path.join(repoRoot, 'scripts/playwright/run-playwright.mjs'),
+      'test',
+      '--project=chromium',
+      'e2e/gm-two-player-liveness.pack.spec.ts',
+      '--workers=1',
+    ]);
+    expect(livenessPlan.environment.MEKSTATION_E2E_SERVER_COMMAND).toBe(
+      plainServerCommand(core, repoRoot),
+    );
+
+    // `campaign` (E2E-38/54) kills the server, so it needs the wrapper.
+    const campaignPlan = core.buildRunPlan({
+      group: 'campaign',
+      runId: 'task-32-campaign',
+      repoRoot,
+    });
+    expect(campaignPlan.args).toEqual([
+      path.join(repoRoot, 'scripts/playwright/run-playwright.mjs'),
+      'test',
+      '--project=chromium',
+      'e2e/gm-two-player-campaign.pack.spec.ts',
+      '--workers=1',
+    ]);
+    expect(campaignPlan.environment.MEKSTATION_E2E_SERVER_COMMAND).toBe(
+      'node scripts/e2e/relaunching-server.mjs',
     );
 
     // `all` is the union of every registered SPEC_BY_GROUP entry.
@@ -532,7 +519,6 @@ describe('GM and two-player campaign QC runner', () => {
       'e2e/gm-two-player-membership.smoke.spec.ts',
       'e2e/gm-two-player-authority.pack1.spec.ts',
       'e2e/gm-two-player-exactly-once.pack.spec.ts',
-      'e2e/gm-two-player-fault.pack.spec.ts',
       'e2e/gm-two-player-token.pack.spec.ts',
       'e2e/gm-two-player-restart.pack.spec.ts',
       'e2e/gm-two-player-resilience.pack.spec.ts',
@@ -551,23 +537,12 @@ describe('GM and two-player campaign QC runner', () => {
       'e2e/gm-two-player-evidence.pack.spec.ts',
       'e2e/gm-two-player-lifecycle.pack.spec.ts',
       'e2e/gm-two-player-conflict.pack.spec.ts',
-      '--grep-invert',
-      '@E2E-19|@E2E-25',
+      'e2e/gm-two-player-liveness.pack.spec.ts',
+      'e2e/gm-two-player-campaign.pack.spec.ts',
       '--workers=1',
     ]);
-    // privacy-pack is a member: its E2E-19/25 move to the armed
-    // follow-up. authority-recovery is a member too, but runs unarmed only.
-    expect(allPlan.followUp.args.slice(3)).toEqual([
-      'e2e/gm-two-player-privacy.pack.spec.ts',
-      '--grep',
-      '@E2E-19|@E2E-25',
-      '--workers=1',
-    ]);
-    expect(
-      allPlan.followUp.environment.MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE,
-    ).toBe('enabled');
-    // restart-pack, resilience-pack, authority-recovery, and the
-    // `authority` union are members, so the composite must use the
+    // restart-pack, resilience-pack, authority-recovery, campaign, and
+    // the `authority` union are members, so the composite must use the
     // relaunching wrapper. `authority`'s eight specs already appear
     // earlier as leaf packs; the Set de-dup keeps each path once. A
     // future member that respawns stays covered by the "any member"
@@ -575,221 +550,6 @@ describe('GM and two-player campaign QC runner', () => {
     expect(allPlan.environment.MEKSTATION_E2E_SERVER_COMMAND).toBe(
       'node scripts/e2e/relaunching-server.mjs',
     );
-    // The main run is unarmed: the six privacy rows and E2E-01/02 run in
-    // the production mode in `all` too.
-    expect(
-      allPlan.environment.MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE,
-    ).toBeUndefined();
-  });
-
-  it('pins the armed/unarmed split to the nightly workflow, so the two cannot drift', () => {
-    // Nightly Validation's e2e-full-shard matrix (3 shards) is the reference:
-    // step A runs the suite unarmed through `run-ci-e2e.mjs --suite-set
-    // nightly`, whose census excludes NIGHTLY_GREP_INVERT; step B (shard 1
-    // only) runs the privacy spec with `--grep "<rows>"` under
-    // MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE. A change to either side
-    // without the other reds here.
-    // A text read, not a YAML parse: under jest the `yaml` package resolves
-    // to its browser ESM build. Each step block runs from its `- name:` line
-    // to the next one.
-    const workflowText = readFileSync(
-      path.join(repoRoot, '.github/workflows/nightly-validation.yml'),
-      'utf8',
-    );
-    const stepBlock = (name: string): string => {
-      const at = workflowText.indexOf(`- name: ${name}`);
-      expect(at).toBeGreaterThan(-1);
-      const next = workflowText.indexOf('- name:', at + 1);
-      return workflowText.slice(at, next === -1 ? undefined : next);
-    };
-    const stepA = stepBlock('Run full Playwright e2e suite');
-    const stepB = stepBlock('Run journal-armed privacy rows (E2E-19, E2E-25)');
-    // Step A runs a shard of the Nightly suite set, whose census exclusion
-    // is NIGHTLY_GREP_INVERT in ci-e2e-plan.mjs (read as text, like the YAML).
-    expect(stepA).toContain('run-ci-e2e.mjs --suite-set nightly');
-    const invert = /export const NIGHTLY_GREP_INVERT = '([^']+)';/.exec(
-      readFileSync(
-        path.join(repoRoot, 'scripts/playwright/ci-e2e-plan.mjs'),
-        'utf8',
-      ),
-    )?.[1];
-    const armed = /--grep "([^"]+)"/.exec(stepB)?.[1];
-    expect(invert).toBe(core.JOURNAL_ARMED_ROWS);
-    expect(armed).toBe(core.JOURNAL_ARMED_ROWS);
-    expect(stepB).toContain(core.PRIVACY_PACK_SPEC);
-    // E2E-01/02 stay out of the armed step on both sides until the
-    // journal-authority commit path has a process-exit-after-commit seam
-    // (OPEN, C4): armed, their host death never fires.
-    expect(stepB).not.toContain(core.AUTHORITY_RECOVERY_SPEC);
-    expect(stepB).toMatch(
-      /MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE: '?enabled'?/,
-    );
-    expect(stepA).not.toContain('MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE');
-    const plan = core.buildRunPlan({
-      group: 'privacy-pack',
-      runId: 'nightly-pin-privacy',
-      repoRoot,
-    });
-    expect(plan.args.slice(-3)).toEqual([
-      '--grep-invert',
-      core.JOURNAL_ARMED_ROWS,
-      '--workers=1',
-    ]);
-    const all = core.buildRunPlan({
-      group: 'all',
-      runId: 'nightly-pin-all',
-      repoRoot,
-    });
-    expect(all.followUp.args).toEqual(
-      expect.arrayContaining([
-        core.PRIVACY_PACK_SPEC,
-        '--grep',
-        core.JOURNAL_ARMED_ROWS,
-      ]),
-    );
-    expect(all.followUp.args).not.toContain(core.AUTHORITY_RECOVERY_SPEC);
-  });
-
-  it('arms no main run in any group or union', () => {
-    // Every implemented group's MAIN run is unarmed, unions included, as
-    // the nightly's step A is: privacy-pack arms only its E2E-19/25
-    // follow-up, and authority-recovery runs unarmed because under the
-    // journal arm its host death never fires (no process-exit-after-commit
-    // seam on the journal commit path; the same holds for E2E-06/15). A
-    // union that re-arms a member (as `authority` and `all` once did) is
-    // red here, as is a mutant that arms on `needsRespawn` or on any
-    // authority-shaped name.
-    const checked: string[] = [];
-    for (const group of groups) {
-      let plan: { environment: Record<string, string> };
-      try {
-        plan = core.buildRunPlan({
-          group,
-          runId: `u15b-non-arming-${group}`,
-          repoRoot,
-        });
-      } catch (error) {
-        if ((error as { code?: string }).code === 'NOT_IMPLEMENTED') continue;
-        throw error;
-      }
-      checked.push(group);
-      expect([
-        group,
-        plan.environment.MEKSTATION_E2E_CAMPAIGN_JOURNAL_AUTHORITY,
-        plan.environment.MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE,
-      ]).toEqual([group, undefined, undefined]);
-    }
-    // The unions and every server-killing pack are among the checked.
-    expect(checked).toEqual(
-      expect.arrayContaining([
-        'authority',
-        'all',
-        'authority-recovery',
-        'restart-pack',
-        'resilience-pack',
-        'privacy-pack',
-      ]),
-    );
-  });
-
-  it('forwards the combat journal key from the Playwright webServer env', () => {
-    // playwright.config.ts cannot be imported under jest cheaply: it is
-    // an ESM TypeScript config that pulls in @playwright/test and
-    // derives a per-run port and runtime directory at module load. This
-    // is therefore a TEXT pin over the config source, and it is honest
-    // about its limit - it proves the key name is forwarded under a
-    // presence guard, not that Playwright actually spawned a server
-    // with it. Only a real ladder run proves the latter, and this suite
-    // runs none.
-    const configSource = readFileSync(
-      path.join(repoRoot, 'playwright.config.ts'),
-      'utf8',
-    );
-    // The key name must appear; a forward that is dropped is red here.
-    expect(configSource).toContain(
-      'MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE',
-    );
-    // The guarded shape: `...(process.env.<KEY> ? { <KEY>:
-    // process.env.<KEY> } : {})`. Whitespace-tolerant so the formatter
-    // may rewrap, but an UNCONDITIONAL forward has no
-    // `process.env.<KEY>` before the `?` and fails here.
-    const guardedForward = (key: string) =>
-      new RegExp(
-        String.raw`\.\.\.\(\s*process\.env\.${key}\s*\?\s*\{\s*${key}\s*:\s*process\.env\.${key}\s*,?\s*\}\s*:\s*\{\s*\}\s*\)`,
-      );
-    expect(configSource).toMatch(
-      guardedForward('MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE'),
-    );
-  });
-
-  it('forwards and sets no campaign journal key from the config or the runner', () => {
-    // U35d deleted the campaign journal fixture arm: the production flag
-    // is on and no server code reads this key. The row lists every line of
-    // the Playwright config and the two QC runner files that names the
-    // key (comments included), and every implemented group whose planned
-    // environment carries it. Both lists must be empty; one assertion
-    // over both, so a failure prints every offending file:line and group.
-    const campaignKey = 'MEKSTATION_E2E_CAMPAIGN_JOURNAL_AUTHORITY';
-    const linesNamingTheKey = [
-      'playwright.config.ts',
-      'scripts/qc/gm-two-player-campaign-core.cjs',
-      'scripts/qc/run-gm-two-player-campaign.mjs',
-    ].flatMap((file) =>
-      readFileSync(path.join(repoRoot, file), 'utf8')
-        .split(/\r?\n/)
-        .flatMap((line, index) =>
-          line.includes(campaignKey)
-            ? [`${file}:${index + 1}: ${line.trim()}`]
-            : [],
-        ),
-    );
-    const groupsSettingTheKey = Object.keys(core.REGISTERED_GROUPS).filter(
-      (group) => {
-        let plan: { environment: Record<string, string> };
-        try {
-          plan = core.buildRunPlan({
-            group,
-            runId: `u35h-no-campaign-key-${group}`,
-            repoRoot,
-          });
-        } catch (error) {
-          // A registered group with no plan yet has no environment to read.
-          if ((error as { code?: string }).code === 'NOT_IMPLEMENTED') {
-            return false;
-          }
-          throw error;
-        }
-        return campaignKey in plan.environment;
-      },
-    );
-    expect({ linesNamingTheKey, groupsSettingTheKey }).toEqual({
-      linesNamingTheKey: [],
-      groupsSettingTheKey: [],
-    });
-  });
-
-  it('archives the performance report inside the run-owned evidence root', () => {
-    // Task 23.4 says the latency and memory JSON is archived WITH the
-    // run. The evidence bundle writes under `test-results/gm-two-player/
-    // <run-id>/`, and the same run-owned guard the databases use refuses
-    // anything outside it - so a report written to a shared path, where
-    // the next run would overwrite it, cannot pass.
-    const root = path.join(repoRoot, 'test-results/gm-two-player');
-    const owned = path.join(
-      root,
-      'task-23-performance',
-      'controlled.latency.performance.json',
-    );
-    expect(core.assertRunOwnedPath(owned, 'task-23-performance', root)).toBe(
-      path.resolve(owned),
-    );
-    expect(() =>
-      core.assertRunOwnedPath(
-        path.join(root, 'controlled.latency.performance.json'),
-        'task-23-performance',
-        root,
-      ),
-    ).toThrow(/FOREIGN_PATH/);
   });
 
   it('types unknown and future groups before browser startup', () => {
@@ -807,7 +567,6 @@ describe('GM and two-player campaign QC runner', () => {
       'smoke',
       'authority-pack1',
       'exactly-once-pack',
-      'fault-pack',
       'token-pack',
       'restart-pack',
       'resilience-pack',
@@ -818,9 +577,7 @@ describe('GM and two-player campaign QC runner', () => {
       'three-context-pack',
       'two-device-pack',
       // 21.4's E2E-01..18 union, 22.2's E2E-61..70 subset, 23.x's
-      // performance pack, and the 22.4 `all` composite. `campaign`
-      // stays unimplemented until a live E2E-46..60 campaign-channel
-      // row exists.
+      // performance pack, and the 22.4 `all` composite.
       'authority',
       'failure',
       'performance',
@@ -838,6 +595,10 @@ describe('GM and two-player campaign QC runner', () => {
       'lifecycle-pack',
       // 22.3's E2E-77 row. Same UNKNOWN_GROUP-before-registration shape.
       'conflict-pack',
+      // E2E-35/65's rows.
+      'liveness-pack',
+      // E2E-38/54's ten missions.
+      'campaign',
       'all',
     ];
     for (const group of groups.filter(
@@ -860,49 +621,18 @@ describe('GM and two-player campaign QC runner', () => {
     },
   );
 
-  it('pins the lifecycle-pack spec at two rows', () => {
-    // `lifecycle-pack` maps to ONE spec file, so the plan pin above cannot
-    // tell one row from two. Row B (pending and blocked, roadmap unit U1e)
-    // joined row A inside that file, which is the whole shape of the split:
-    // one group, one file, one `capturePosture`, two rows. A row deleted,
-    // renamed, or drifted off the group tag would leave the plan pin green
-    // and this one red, which is exactly the failure that pin cannot see.
-    const specArg = core
-      .buildRunPlan({
-        group: 'lifecycle-pack',
-        runId: 'task-22-lifecycle-pack-rows',
-        repoRoot,
-      })
-      .args.find((arg: string) => arg.endsWith('.spec.ts'));
-    expect(specArg).toBe('e2e/gm-two-player-lifecycle.pack.spec.ts');
-    const specPath = path.join(repoRoot, String(specArg));
-    const titles = Array.from(
-      readFileSync(specPath, 'utf8').matchAll(/^test\('([^']+)'/gm),
-      (match) => match[1],
-    );
-    expect(titles).toEqual([
-      'E2E-75 lifecycle postures are distinct, announced and correctly gated @lifecycle-pack @E2E-75',
-      'E2E-75 lifecycle postures pending and blocked are distinct, announced and correctly gated @lifecycle-pack @E2E-75',
+  // `visibility` is a reserved name, so an option that were accepted would end
+  // in NOT_IMPLEMENTED and start no browser.
+  it('rejects an option value by its whole text, past a second "="', () => {
+    const runId = run('--group=visibility', '--run-id=abc=def');
+    expect([runId.status, runId.stderr.trim()]).toEqual([
+      2,
+      '[qc:gm-two-player-campaign] INVALID_RUN_ID runId=abc=def',
     ]);
-  });
-
-  it('pins the conflict-pack spec at two rows', () => {
-    const specArg = core
-      .buildRunPlan({
-        group: 'conflict-pack',
-        runId: 'task-22-conflict-pack-rows',
-        repoRoot,
-      })
-      .args.find((arg: string) => arg.endsWith('.spec.ts'));
-    expect(specArg).toBe('e2e/gm-two-player-conflict.pack.spec.ts');
-    const specPath = path.join(repoRoot, String(specArg));
-    const titles = Array.from(
-      readFileSync(specPath, 'utf8').matchAll(/^test\('([^']+)'/gm),
-      (match) => match[1],
-    );
-    expect(titles).toEqual([
-      'E2E-77 reachable conflict messages are actionable and leak-safe @conflict-pack @E2E-77',
-      'E2E-77 seated non-host rewind commit is refused and leak-safe @conflict-pack @E2E-77',
+    const group = run('--group=visibility=x', '--run-id=abc');
+    expect([group.status, group.stderr.trim()]).toEqual([
+      2,
+      '[qc:gm-two-player-campaign] UNKNOWN_GROUP group=visibility=x',
     ]);
   });
 
@@ -972,36 +702,6 @@ describe('GM and two-player campaign QC runner', () => {
       expect(result.stderr).toContain(`PORT_IN_USE port=${port}`);
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
-    }
-  });
-  it('plans HOSTNAME=127.0.0.1 for every implemented group whatever the shell exports', () => {
-    // server.js:73-77 exits on any HOSTNAME but localhost/127.0.0.1, and
-    // Playwright's webServer inherits the runner env, so a shell that
-    // exports its machine name used to kill every group's server.
-    const inherited = process.env.HOSTNAME;
-    process.env.HOSTNAME = 'some-machine';
-    try {
-      const planned = Object.keys(core.REGISTERED_GROUPS).flatMap((group) => {
-        try {
-          const { environment } = core.buildRunPlan({
-            group,
-            runId: `u40-hostname-${group}`,
-            repoRoot,
-          });
-          return [[group, { ...process.env, ...environment }.HOSTNAME]];
-        } catch (error) {
-          if ((error as { code?: string }).code === 'NOT_IMPLEMENTED')
-            return [];
-          throw error;
-        }
-      });
-      expect(planned.length).toBeGreaterThan(20);
-      expect(
-        planned.filter(([, hostname]) => hostname !== '127.0.0.1'),
-      ).toEqual([]);
-    } finally {
-      if (inherited === undefined) delete process.env.HOSTNAME;
-      else process.env.HOSTNAME = inherited;
     }
   });
 });

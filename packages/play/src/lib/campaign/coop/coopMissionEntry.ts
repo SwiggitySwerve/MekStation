@@ -13,8 +13,6 @@ import { z } from 'zod';
 import { readUnitOwners, type UnitOwners } from '@/lib/multiplayer/unitCommand';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
-export { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
-
 export interface ICoopMissionExpectation {
   readonly matchId: string;
   readonly campaignId: string;
@@ -61,7 +59,11 @@ const coopMissionMetaSchema = z.object({
   status: z.enum(['lobby', 'active', 'completed']),
   unitBootstrap: z
     .array(
-      z.object({ unitId: z.string(), ownerPlayerId: z.string().optional() }),
+      z.object({
+        unitId: z.string(),
+        ownerPlayerId: z.string().optional(),
+        playedBy: z.literal('computer').optional(),
+      }),
     )
     .optional(),
   coopMission: z

@@ -1,3 +1,9 @@
+import type { SourceRulesLevel } from '@/utils/construction/unitTechnologyDecoder';
+
+import {
+  pickedRulesLevelPatch,
+  type IRulesLevelSource,
+} from '@/utils/serialization/unofficialRulesLevel';
 import { composeUnitName } from '@/utils/unit/composeUnitName';
 
 export interface UnitIdentityState {
@@ -26,6 +32,8 @@ export type UnitIdentityActions<TState extends UnitIdentityState> = {
   setMulId: (mulId: string) => void;
   setYear: (year: number) => void;
   setRulesLevel: (rulesLevel: TState['rulesLevel']) => void;
+  /** The level picked in the editor, which may be the loaded Unofficial. */
+  pickRulesLevel: (choice: SourceRulesLevel) => void;
 };
 
 export function modifiedPatch<TPatch extends object>(
@@ -78,6 +86,14 @@ export function createUnitIdentityActions<TState extends UnitIdentityState>(
 
     setRulesLevel: (rulesLevel) =>
       set(modifiedPatch({ rulesLevel }) as Partial<TState>),
+
+    pickRulesLevel: (choice) =>
+      set(
+        (state) =>
+          modifiedPatch(
+            pickedRulesLevelPatch(state as IRulesLevelSource, choice),
+          ) as Partial<TState>,
+      ),
   };
 }
 
@@ -97,26 +113,5 @@ export function pickPersistedUnitIdentity<
     mulId: state.mulId,
     year: state.year,
     rulesLevel: state.rulesLevel,
-  };
-}
-
-export function pickPersistedUnitIdentityWithClanName<
-  TState extends PersistedUnitIdentityState & { clanName: string },
->(
-  state: TState,
-): Pick<
-  TState,
-  | 'id'
-  | 'name'
-  | 'chassis'
-  | 'model'
-  | 'mulId'
-  | 'year'
-  | 'rulesLevel'
-  | 'clanName'
-> {
-  return {
-    ...pickPersistedUnitIdentity(state),
-    clanName: state.clanName,
   };
 }

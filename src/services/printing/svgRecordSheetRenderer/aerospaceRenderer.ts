@@ -34,13 +34,12 @@ function pipBar(
   x: number,
   y: number,
   w: number,
-  current: number,
-  maximum: number,
+  value: number,
   label: string,
 ): string {
-  const fillW = maximum > 0 ? Math.round((current / maximum) * w) : 0;
+  const fillW = value > 0 ? w : 0;
   return `
-    <text x="${x}" y="${y - 2}" font-family="${FONT}" font-size="7" fill="#000">${esc(label)} ${esc(current)}/${esc(maximum)}</text>
+    <text x="${x}" y="${y - 2}" font-family="${FONT}" font-size="7" fill="#000">${esc(label)} ${esc(value)}/${esc(value)}</text>
     <rect x="${x}" y="${y}" width="${w}" height="8" fill="#e0e0e0" stroke="#000" stroke-width="0.5"/>
     <rect x="${x}" y="${y}" width="${fillW}" height="8" fill="#2d4a6e"/>`;
 }
@@ -98,13 +97,12 @@ export function renderAerospaceSVG(data: IAerospaceRecordSheetData): string {
     siY,
     barW,
     structuralIntegrity,
-    structuralIntegrity,
     'Structural Integrity',
   );
 
   // ── Fuel track ───────────────────────────────────────────────────────────
   const fuelY = siY + 22;
-  body += pipBar(MARGIN + 5, fuelY, barW, fuelPoints, fuelPoints, 'Fuel');
+  body += pipBar(MARGIN + 5, fuelY, barW, fuelPoints, 'Fuel');
 
   // ── Bomb bay slots ───────────────────────────────────────────────────────
   const bombY = fuelY + 22;

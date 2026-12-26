@@ -20,15 +20,6 @@ export const CAMPAIGN_REPLICA_STREAM_TYPE = 'campaign-replica' as const;
 /** Injected clock. Replica production sources never read the system clock. */
 export type CampaignReplicaClock = () => string;
 
-/** Runtime link to the source. Not durable; restart defaults to disconnected. */
-export type CampaignReplicaConnectionStatus = 'connected' | 'disconnected';
-
-/** Offline mutation refusal. Distinct from `failed` so UI can say offline. */
-export const REPLICA_OFFLINE_REFUSAL_REASON = 'replica-offline' as const;
-
-/** Connected-path validation failure; never used for a mere disconnect. */
-export const REPLICA_INVALID_INTENT_REASON = 'invalid-intent' as const;
-
 /**
  * Builds the per-grant replica stream id. The hash separator is literal
  * because grant ids are opaque hex and do not contain it.
@@ -126,32 +117,6 @@ export interface ICampaignReplicaReadResult {
   readonly lastDeliverySequence: number;
   readonly lastCursor: IDeliveryCursor | null;
 }
-
-/** Caller-supplied mutation intent. This module never queues or sends it. */
-export interface ICampaignReplicaMutationIntent {
-  readonly campaignId: string;
-  readonly grantId: string;
-  readonly commandId: string;
-  readonly type: string;
-}
-
-/**
- * Mutation decision. `refused` is offline; `failed` is a real error;
- * `forward` means the caller may send (task 3.5/3.6 owns the wire).
- */
-export type CampaignReplicaMutationResult =
-  | {
-      readonly kind: 'refused';
-      readonly reason: typeof REPLICA_OFFLINE_REFUSAL_REASON;
-    }
-  | {
-      readonly kind: 'failed';
-      readonly reason: typeof REPLICA_INVALID_INTENT_REASON;
-    }
-  | {
-      readonly kind: 'forward';
-      readonly intent: ICampaignReplicaMutationIntent;
-    };
 
 /** Fail-closed ingest faults reuse the task-3.3 apply vocabulary. */
 export type CampaignReplicaIngestFault = Extract<

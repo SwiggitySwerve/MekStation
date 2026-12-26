@@ -22,10 +22,12 @@ import {
 } from '@/services/conversion/blkEngineIdentity';
 import { parseJavaInt } from '@/services/conversion/BlkParserService.helpers';
 import { isClanSourceChassis } from '@/services/conversion/ValueMappings';
-import { EngineType } from '@/types/construction/EngineType';
+import {
+  EngineType,
+  isFusionEngineType,
+} from '@/types/construction/EngineType';
 import { ceilToHalfTon } from '@/utils/physical/weightUtils';
 
-import { isFusionEngine } from '../engineCalculations';
 import {
   capitalDriveWeight,
   capitalGravDeckWeight,
@@ -36,9 +38,6 @@ import { aerospaceEngineTons } from './engineTons';
 import { aerospaceFuelWeight } from './fuelCalculations';
 import { aerospaceStructureTons } from './siCalculations';
 import { aerospaceControlsTons } from './sourceControls';
-
-export { aerospaceControlsTons } from './sourceControls';
-
 import {
   type AerospaceCapitalChassisFamily,
   type AerospaceFighterChassisFamily,
@@ -48,11 +47,6 @@ import {
   resolveAerospaceChassisFamily,
   isAerospaceSourcePrimitive,
   resolveCapitalDriveCoreType,
-} from './sourceFamily';
-
-export {
-  resolveAerospaceChassisFamily,
-  isAerospaceSourcePrimitive,
 } from './sourceFamily';
 
 /** Typed BLK source projection accepted by source-driven aerospace chassis owners. */
@@ -157,7 +151,7 @@ function resolveOriginalBuildYear(
  */
 function fighterEngineFreeHeatSinks(engineType: EngineType | null): number {
   if (!engineType) return 0;
-  if (isFusionEngine(engineType)) return 10;
+  if (isFusionEngineType(engineType)) return 10;
   if (engineType === EngineType.FISSION) return 5;
   if (engineType === EngineType.FUEL_CELL) return 1;
   return 0;

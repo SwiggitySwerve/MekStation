@@ -26,6 +26,9 @@ import {
 } from '@/services/persistence/SQLiteService';
 import { generateKeyPair, signData } from '@/services/vault/IdentityService';
 
+import { seedRow } from './campaignLifecycleGateFixture';
+import { storedCampaign } from './campaignRouteFixture';
+
 const CAMPAIGN_ID = 'campaign-to-redeem';
 const SOURCE_INSTANCE = 'a-different-host-instance';
 
@@ -46,21 +49,7 @@ function storeCampaign(
   campaignId: string,
   authority: SerializedCampaign['authority'],
 ): void {
-  const record: SerializedCampaign = {
-    ...envelope(campaignId),
-    instanceId: 'local-host',
-    authority,
-  };
-  getSQLiteService()
-    .getDatabase()
-    .prepare(
-      `INSERT OR REPLACE INTO campaigns
-         (id, version, schema_version, name, faction_id, campaign_date,
-          balance, origin_device_id, saved_at, payload)
-       VALUES (?, 1, 2, ?, 'mercenary', '3025-01-01T00:00:00.000Z',
-               0, 'device-test', '2026-08-23T00:00:00.000Z', ?)`,
-    )
-    .run(campaignId, campaignId, JSON.stringify(record));
+  seedRow(storedCampaign(campaignId, authority));
 }
 
 async function call(body: Body): Promise<{ status: number; json: unknown }> {
@@ -109,7 +98,8 @@ describe('campaign redeem route', () => {
       issuerPublicKey: toBase64(keys.publicKey),
       scopes: ['campaign'],
       issuedAt: '2026-08-23T00:00:00.000Z',
-      expiresAt: '2026-12-31T00:00:00.000Z',
+      // Read against the real clock, so a fixed date would one day be in the past.
+      expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
     });
     if (issued.kind !== 'ok') throw new Error('grant issue failed');
     // The consuming device does not hold the source campaign row.
@@ -173,6 +163,21 @@ describe('campaign redeem route', () => {
     expect(
       (JSON.parse(row?.payload ?? '{}') as SerializedCampaign).authority.role,
     ).toBe('replica');
+  });
+
+  it('replaces its own replica on a second redeem', async () => {
+    const grant = issueGrantFor(CAMPAIGN_ID);
+    const redeem = {
+      token: await tokenFor(grant),
+      sourceInstanceId: SOURCE_INSTANCE,
+      body: envelope(CAMPAIGN_ID).body,
+    };
+    expect((await call(redeem)).status).toBe(201);
+
+    const second = await call(redeem);
+
+    expect(second.status).toBe(201);
+    expect(second.json).toMatchObject({ version: 2 });
   });
 
   it('refuses to redeem over a campaign this host sources', async () => {

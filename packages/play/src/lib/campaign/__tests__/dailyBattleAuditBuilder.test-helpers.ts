@@ -14,7 +14,7 @@ import type {
 } from '@/types/combat/CombatOutcome';
 
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
@@ -203,6 +203,84 @@ describe('buildDailyBattleAuditEntry', () => {
     expect(entry?.pilotsWounded).toBe(1);
     expect(entry?.pilotsKia).toBe(1);
     expect(entry?.pilotsMia).toBe(1);
+  });
+
+  it('leaves the other side out of the pilot tallies', () => {
+    const killed = {
+      conscious: false,
+      wounds: 6,
+      killed: true,
+      finalStatus: PilotFinalStatus.KIA,
+    };
+    const entry = buildDailyBattleAuditEntry({
+      before: makeCampaign(),
+      after: makeCampaign(),
+      beforeRoster: [],
+      afterRoster: [],
+      appliedOutcomes: [
+        makeOutcome({
+          unitDeltas: [
+            makeDelta({ unitId: 'pilot-A' }),
+            makeDelta({
+              unitId: 'enemy-1',
+              side: GameSide.Opponent,
+              pilotState: killed,
+            }),
+            makeDelta({
+              unitId: 'enemy-2',
+              side: GameSide.Opponent,
+              pilotState: killed,
+            }),
+          ],
+        }),
+      ],
+      events: [],
+      date: new Date('3025-06-15'),
+    });
+
+    expect(entry?.pilotsKia).toBe(0);
+  });
+
+  // A battle names its units by itself, so two pilots of the same design carry
+  // the same unit id in two battles of one day.
+  it('counts two pilots whose units share an id, and one pilot once', () => {
+    const wounded = {
+      conscious: true,
+      wounds: 1,
+      killed: false,
+      finalStatus: PilotFinalStatus.Wounded,
+    };
+    const fight = (
+      matchId: string,
+      pilotRef: string,
+      pilotState?: IUnitCombatDelta['pilotState'],
+    ) =>
+      makeOutcome({
+        matchId,
+        unitDeltas: [
+          makeDelta({
+            unitId: 'player-1-atlas-as7-d',
+            pilotRef,
+            ...(pilotState && { pilotState }),
+          }),
+        ],
+      });
+    const entry = buildDailyBattleAuditEntry({
+      before: makeCampaign(),
+      after: makeCampaign(),
+      beforeRoster: [],
+      afterRoster: [],
+      appliedOutcomes: [
+        fight('match-1', 'pilot-A', wounded),
+        fight('match-2', 'pilot-B'),
+        fight('match-3', 'pilot-C', wounded),
+        fight('match-4', 'pilot-C', wounded),
+      ],
+      events: [],
+      date: new Date('3025-06-15'),
+    });
+
+    expect(entry?.pilotsWounded).toBe(2);
   });
 
   it('sums campaignXpEarned delta across before/after roster snapshots', () => {
@@ -396,29 +474,6 @@ describe('appendDailyBattleAuditEntry', () => {
     const campaign = makeCampaign() as ICampaign;
     const updated = appendDailyBattleAuditEntry(campaign, null);
     expect(updated).toBe(campaign);
-  });
-
-  it('appends entry to empty ledger', () => {
-    const campaign = makeCampaign() as ICampaign;
-    const entry = {
-      date: '3025-06-15',
-      matchesProcessed: 1,
-      matches: [],
-      totalXpAwarded: 0,
-      pilotsWounded: 0,
-      pilotsKia: 0,
-      pilotsMia: 0,
-      salvageValueSecured: 0,
-      repairTicketsCreated: 0,
-      contractsClosed: [],
-    };
-    const updated = appendDailyBattleAuditEntry(
-      campaign,
-      entry,
-    ) as ICampaign & {
-      dailyBattleAudit?: readonly (typeof entry)[];
-    };
-    expect(updated.dailyBattleAudit).toEqual([entry]);
   });
 
   it('appends entry to existing ledger without losing prior entries', () => {

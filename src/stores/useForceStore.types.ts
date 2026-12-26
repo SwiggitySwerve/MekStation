@@ -32,6 +32,8 @@ export interface DeleteForceResponse {
 
 export interface AssignmentResponse {
   success: boolean;
+  /** The changed forces; missing when the server could not read them back. */
+  forces?: IForce[];
   error?: string;
 }
 

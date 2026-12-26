@@ -10,6 +10,7 @@ import { calculateEngineWeight } from './engineCalculations';
 import { JumpJetType } from './movementCalculations';
 import {
   getRetainedEquipmentWeightBreakdown,
+  installedJumpJetLocations,
   type RetainedEquipmentWeightBreakdown,
 } from './retainedEquipmentWeight';
 
@@ -49,6 +50,7 @@ export function resolveEditorInstallationBreakdown(
             tonnage,
             engineWeight,
             configuration,
+            frankenStructure: selections.frankenStructure,
             engineType: selections.engineType,
             techBase: selections.techBase,
             equipment: selections.equipment,
@@ -81,6 +83,14 @@ export function resolveEditorInstallationBreakdown(
       heatSinkType: selections.heatSinkType,
       totalHeatSinks: selections.heatSinkCount,
       jumpMP: jets.count,
+      ...(selections.frankenStructure && jets.count
+        ? {
+            jumpJetLocations: installedJumpJetLocations(
+              selections.equipment ?? [],
+              context?.sourceOnlySlots,
+            ),
+          }
+        : {}),
       ...(jets.count && jets.type !== JumpJetType.STANDARD
         ? { jumpJetType: jets.type }
         : {}),
@@ -89,22 +99,6 @@ export function resolveEditorInstallationBreakdown(
         : {}),
     },
   };
-}
-
-/** Resolve the live editor selections before describing installed equipment
- * to construction. The original movement summary remains available for play. */
-export function resolveEditorInstallation(
-  tonnage: number,
-  selections: EditorWeightSelections,
-  configuration: MechConfiguration = MechConfiguration.BIPED,
-): {
-  engineWeight: number;
-  retainedEquipmentWeight: number;
-  components: StructuralComponents;
-} {
-  const { engineWeight, retainedEquipmentWeight, components } =
-    resolveEditorInstallationBreakdown(tonnage, selections, configuration);
-  return { engineWeight, retainedEquipmentWeight, components };
 }
 
 export function getEditorMechWeightBreakdown(

@@ -194,5 +194,6 @@
   },
   "mulId": 6575,
   "role": "Skirmisher",
-  "source": "TR:3145:Merc,TR:DA"
+  "source": "TR:3145:Merc,TR:DA",
+  "clanName": "Savage Wolf"
 }

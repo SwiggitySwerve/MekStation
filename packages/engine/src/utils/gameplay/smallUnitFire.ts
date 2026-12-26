@@ -4,29 +4,42 @@
  * `battlearmor/squadFire.ts` and `infantry/platoonDamage.ts`; this file picks
  * between them for battles, the simulator and the previews alike.
  */
-import type { IUnitGameState } from '@/types/gameplay';
+import type { IAmmoSlotState, IUnitGameState } from '@/types/gameplay';
 import type { ISmallUnitWeaponFacts } from '@/types/gameplay/SmallUnitWeaponTypes';
 
 import { RangeBracket } from '@/types/gameplay/HexGridInterfaces';
 
 import type { D6Roller } from './diceTypes';
 
+import {
+  isPopUpMineLauncher,
+  POP_UP_MINE_DAMAGE,
+} from './battlearmor/popUpMines';
 import { resolveSquadWeaponHits } from './battlearmor/squadFire';
 import { getSurvivingTroopers } from './battlearmor/state';
-import { machineGunArraySize } from './clusterWeapons/missileRack';
+import {
+  machineGunArraySize,
+  mechMortarShells,
+} from './clusterWeapons/missileRack';
+import { impDisabledTroopers } from './damage/improvedMagneticPulse';
 import { damageAtRange } from './damage/rangeDamage';
+import { isFragmentationBin } from './fragmentation';
 import { sameHexFire } from './infantry/closeCombat';
 import {
   platoonCasualties,
   platoonDamagePoints,
 } from './infantry/platoonDamage';
-import { resolvePlatoonFire } from './infantry/platoonFire';
+import { resolvePlatoonFire, rollClusterHits } from './infantry/platoonFire';
 import {
   InfantryDamageClass,
   infantryDamageClassFor,
 } from './infantry/weaponDamageClass';
+import { isTandemChargeBin } from './tandemCharge';
 
-type Combatant = Pick<IUnitGameState, 'combatState' | 'abilities'>;
+type Combatant = Pick<
+  IUnitGameState,
+  'abilities' | 'airConditions' | 'combatState' | 'impHits' | 'impHitsLastTurn'
+>;
 
 interface ISmallUnitShot {
   readonly attacker: Combatant;
@@ -40,18 +53,30 @@ interface ISmallUnitShot {
     readonly shortRange?: number;
     readonly mediumRange?: number;
   };
+  /** The bin the shot draws from, where the weapon has one. */
+  readonly round?: IAmmoSlotState | null;
   readonly shotsFired: number;
   readonly clusterRound: boolean;
   readonly distance: number;
+  /** A building next door: nothing misses. */
+  readonly everyShotHits?: boolean;
   readonly d6Roller: D6Roller;
 }
 
-/** Troopers of a platoon or squad that can fight; 0 for any other unit. */
-export function troopersAlive({ combatState }: Combatant): number {
+/**
+ * Troopers of a platoon or squad that can fire; 0 for any other unit. Improved
+ * Magnetic Pulse warheads disable a squad's troopers one each
+ * (BattleArmor.java:927-937).
+ */
+export function troopersAlive(unit: Combatant): number {
+  const { combatState } = unit;
   if (combatState?.kind === 'platoon')
     return combatState.state.survivingTroopers;
   return combatState?.kind === 'squad'
-    ? getSurvivingTroopers(combatState.state)
+    ? Math.max(
+        0,
+        getSurvivingTroopers(combatState.state) - impDisabledTroopers(unit),
+      )
     : 0;
 }
 
@@ -59,7 +84,8 @@ export function troopersAlive({ combatState }: Combatant): number {
  * Damage groups of a hit, each with its own location. On a platoon a group is
  * the points before open terrain and armor (`gameSessionSmallUnitResolution`).
  * Undefined when neither side needs these rules, or for a field gun or a
- * marking weapon, which fire as on any other unit.
+ * marking weapon, which fire as on any other unit. Fragmentation missiles are
+ * settled here for every target: nothing of them needs a cluster roll or AMS.
  */
 export function smallUnitDamageGroups(
   shot: ISmallUnitShot,
@@ -77,6 +103,7 @@ export function smallUnitDamageGroups(
       targetIsPlatoon: platoon !== undefined,
       targetIsMechanized: platoon?.mechanized ?? false,
       burst: facts.burst ?? false,
+      everyShotHits: shot.everyShotHits,
       ...(shot.distance === 0 && {
         sameHex: sameHexFire(
           facts,
@@ -87,6 +114,17 @@ export function smallUnitDamageGroups(
       d6Roller,
     });
     return groups.length > 0 ? groups : [0];
+  }
+
+  // Each mine that goes off strikes for itself; one alone always does
+  // (PopUpMineLauncherHandler.java:75-104).
+  if (isPopUpMineLauncher(shot.weapon.id, shot.weapon.name)) {
+    const { shotsFired } = shot;
+    const hits =
+      shotsFired === 1 || shot.everyShotHits
+        ? shotsFired
+        : rollClusterHits(shotsFired, d6Roller).hits;
+    return Array.from({ length: hits }, () => POP_UP_MINE_DAMAGE);
   }
 
   if (
@@ -106,6 +144,7 @@ export function smallUnitDamageGroups(
         shot.distance,
       ),
       targetIsPlatoon: platoon !== undefined,
+      everyShotHits: shot.everyShotHits,
       d6Roller,
     });
     if (groups.length === 0) return [0];
@@ -114,6 +153,7 @@ export function smallUnitDamageGroups(
       : groups;
   }
 
+  if (isFragmentationBin(shot.round)) return [platoon ? shot.weapon.damage : 0];
   if (!platoon || shot.weapon.damage <= 0) return undefined;
   return [pointsOnPlatoon(shot, shot.weapon.damage * shot.shotsFired, platoon)];
 }
@@ -121,12 +161,16 @@ export function smallUnitDamageGroups(
 /**
  * What a hit does on average, for previews and the computer player: undefined
  * where `smallUnitDamageGroups` is. Against a platoon it counts the troopers
- * lost in open ground.
+ * lost in open ground, or in a building that takes `absorption` of each hit.
  */
 export function averageSmallUnitDamage(
   shot: Omit<ISmallUnitShot, 'd6Roller'>,
+  absorption = 0,
 ): number | undefined {
-  const groups = smallUnitDamageGroups({ ...shot, d6Roller: () => 3.5 });
+  const groups = smallUnitDamageGroups({
+    ...shot,
+    d6Roller: () => 3.5,
+  })?.map((damage) => Math.max(0, damage - absorption));
   if (!groups) return undefined;
   const { combatState } = shot.target;
   if (combatState?.kind !== 'platoon')
@@ -139,9 +183,10 @@ export function averageSmallUnitDamage(
         sum +
         platoonCasualties({
           points,
-          inOpen: true,
+          inOpen: absorption === 0,
           damageDivisor,
           areaEffect: false,
+          air: { unit: shot.target, d6Roller: () => 3.5 },
         }),
       0,
     ),
@@ -150,7 +195,14 @@ export function averageSmallUnitDamage(
 
 /** Points one hit of a weapon other than small arms does to a platoon. */
 function pointsOnPlatoon(
-  { weapon, clusterRound, shotsFired, distance, d6Roller }: ISmallUnitShot,
+  {
+    weapon,
+    round,
+    clusterRound,
+    shotsFired,
+    distance,
+    d6Roller,
+  }: ISmallUnitShot,
   damage: number,
   { mechanized }: { readonly mechanized: boolean },
 ): number {
@@ -161,7 +213,12 @@ function pointsOnPlatoon(
     mode: clusterRound ? 'cluster' : shotsFired > 1 ? 'double' : undefined,
   });
   const points = platoonDamagePoints({
-    damage,
+    // A mortar counts its shells, not their damage (MekMortarHandler.java:121-128).
+    // A tandem-charge missile counts one point (`calcDamagePerHit`).
+    damage:
+      mechMortarShells(weapon.id, weapon.name) || isTandemChargeBin(round)
+        ? damage / 2
+        : damage,
     damageClass,
     mechanized,
     attackerIsConventionalInfantry: false,

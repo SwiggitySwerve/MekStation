@@ -1,7 +1,7 @@
 /**
  * Real-boundary multiplayer tests for optional `hullDownEntryAttempt` on Move intents.
  *
- * Verifies Finding 2 (`defaults-review-28-neon.md`):
+ * Verifies:
  *   - Client `declareMovementIntent` -> `toServerIntent` -> JSON wire frame ->
  *     `bindMultiplayerSocketConnection` (`ClientMessageSchema`) -> `ServerMatchHost.handleIntent`
  *     -> `dispatchToEngine` -> `InteractiveSession.applyMovement` -> authoritative events +
@@ -29,8 +29,9 @@ import type {
   IMovementDeclaredPayload,
   IMovementInvalidPayload,
 } from '@/types/gameplay';
-import type { IServerMessage } from '@/types/multiplayer/Protocol';
+import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
+import { rulesFingerprint } from '@/constants/appVersion';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import {
   declareAttackIntent,
@@ -72,6 +73,7 @@ import {
   decideCommandBatch,
   digestCommandPostState,
 } from '../ServerMatchHostDecision';
+import { quotingHead } from './viewerHead.test-helpers';
 
 const HOST_PLAYER = 'pid_host';
 const GUEST_PLAYER = 'pid_guest';
@@ -93,8 +95,21 @@ class MockWireSocket extends EventEmitter implements IMatchSocket {
     this.emit('close');
   }
 
+  /** An order goes out as a client sends it: quoting the head it was sent. */
   inbound(raw: unknown): void {
-    this.emit('message', typeof raw === 'string' ? raw : JSON.stringify(raw));
+    if (typeof raw === 'string') {
+      this.emit('message', raw);
+      return;
+    }
+    const message = raw as { readonly kind?: string };
+    this.emit(
+      'message',
+      JSON.stringify(
+        message.kind === 'Intent'
+          ? quotingHead(message as IIntent, this.sent)
+          : message,
+      ),
+    );
   }
 }
 
@@ -333,6 +348,7 @@ async function setupCoverMatch(options: {
     playerId: HOST_PLAYER,
     token: 'tok-host',
     replayFidelityReaderMaxVersion: REPLAY_FIDELITY_READER_MAX_VERSION,
+    rulesFingerprint: rulesFingerprint(),
   });
   guestSocket.inbound({
     kind: 'SessionJoin',
@@ -341,6 +357,7 @@ async function setupCoverMatch(options: {
     playerId: GUEST_PLAYER,
     token: 'tok-guest',
     replayFidelityReaderMaxVersion: REPLAY_FIDELITY_READER_MAX_VERSION,
+    rulesFingerprint: rulesFingerprint(),
   });
   await flushSocketQueue();
 

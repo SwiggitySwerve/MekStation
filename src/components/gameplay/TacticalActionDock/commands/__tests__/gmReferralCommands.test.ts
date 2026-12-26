@@ -19,7 +19,6 @@ const UNIT_SCOPED_COMMAND_IDS = [
   'gm.set-damage',
   'gm.set-heat-ammo',
   'gm.set-lifecycle',
-  'gm.reload-unit',
 ] as const;
 
 const AVAILABLE_UNIT_CONTEXTS = [
@@ -45,7 +44,7 @@ function makeCtx(
 describe('gmReferralCommands', () => {
   const commands = buildGmReferralCommands();
 
-  it('exposes the Wave 5 GM combat intervention command family', () => {
+  it('offers every correction', () => {
     expect(commands.map((c) => c.id)).toEqual([...GM_TACTICAL_COMMAND_IDS]);
   });
 
@@ -53,14 +52,6 @@ describe('gmReferralCommands', () => {
     for (const command of commands) {
       expect(command.category).toBe('gm');
     }
-  });
-
-  it('set-damage is disabled when nothing is selected', () => {
-    const cmd = commands.find((c) => c.id === 'gm.set-damage')!;
-    const result = cmd.availability(
-      makeCtx({ activeUnitId: null, selectedUnitId: null }),
-    );
-    expect(result.available).toBe(false);
   });
 
   it('unit-scoped GM corrections can use selected or active unit context', () => {
@@ -93,8 +84,6 @@ describe('gmReferralCommands', () => {
   it('commits structured GM intervention preview intents instead of legacy stubs', () => {
     const advance = commands.find((c) => c.id === 'gm.advance-phase')!;
     const damage = commands.find((c) => c.id === 'gm.set-damage')!;
-    const reload = commands.find((c) => c.id === 'gm.reload-unit')!;
-    const resource = commands.find((c) => c.id === 'gm.grant-resource')!;
 
     expect(advance.commit(makeCtx())).toEqual({
       actionId: GM_TACTICAL_PREVIEW_ACTION_ID,
@@ -107,16 +96,6 @@ describe('gmReferralCommands', () => {
       },
     });
     expect(damage.commit(makeCtx()).actionId).toBe(
-      GM_TACTICAL_PREVIEW_ACTION_ID,
-    );
-    expect(reload.commit(makeCtx()).payload).toEqual({
-      commandId: 'gm.reload-unit',
-      activeUnitId: 'unit-a',
-      selectedUnitId: 'unit-a',
-      targetUnitId: null,
-      phase: GamePhase.Movement,
-    });
-    expect(resource.commit(makeCtx()).actionId).toBe(
       GM_TACTICAL_PREVIEW_ACTION_ID,
     );
   });

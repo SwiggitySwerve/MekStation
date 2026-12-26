@@ -57,7 +57,10 @@ describe('campaign page shell, co-op guest record', () => {
     await hostStateChanges();
 
     expect(loadCampaign.mock.calls.length).toBe(before + 1);
-    expect(loadCampaign).toHaveBeenLastCalledWith(CAMPAIGN_ID);
+    expect(loadCampaign).toHaveBeenLastCalledWith(
+      CAMPAIGN_ID,
+      expect.any(AbortSignal),
+    );
   });
 
   it("leaves the host's record alone", async () => {

@@ -1,18 +1,25 @@
+import type { EquipmentCategory } from '@/types/equipment';
+
 import { MechLocation } from '@/types/construction';
 
-export interface SlotContent {
+interface SlotDetails {
   index: number;
-  type: 'empty' | 'system' | 'equipment';
   name?: string;
   equipmentId?: string;
   isFirstSlot?: boolean;
   isLastSlot?: boolean;
   totalSlots?: number;
-  isRemovable?: boolean;
   isOmniPodMounted?: boolean;
   /** The second ammunition bin sharing a superheavy slot. */
   secondary?: SlotContent;
 }
+
+export type SlotContent = SlotDetails &
+  (
+    | { type: 'empty' | 'system' }
+    // The item's own category, which also colours it in the loadout.
+    | { type: 'equipment'; category: EquipmentCategory }
+  );
 
 export interface CritEntry {
   index: number;

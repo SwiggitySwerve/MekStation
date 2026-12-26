@@ -41,6 +41,11 @@ import {
   passActivations,
   tapErrorFrames,
 } from './helpers/gmTwoPlayerMatchFlow';
+import {
+  orderAtOnce,
+  sendOrder,
+  type IOrderingPlayer,
+} from './helpers/gmTwoPlayerOrders';
 import { battleAdvance } from './helpers/sharedBattle';
 
 const HOST_PASSWORD = 'CombatPack1Host123!';
@@ -134,20 +139,14 @@ async function unitIdOnSide(
   throw new Error(`No rendered token on side ${side}`);
 }
 
-/** WHAT: a raw Intent envelope. WHY: inject must match the product socket, not a second connection. */
-function intentFrame(
-  matchId: string,
-  playerId: string,
-  intentId: string,
-  intent: Record<string, unknown>,
-): Record<string, unknown> {
+function player(
+  match: ILaunchedMatch,
+  seat: 'host' | 'guest',
+): IOrderingPlayer {
   return {
-    kind: 'Intent',
-    matchId,
-    ts: new Date().toISOString(),
-    playerId,
-    intentId,
-    intent,
+    tap: match[`${seat}Tap`],
+    matchId: match.matchId,
+    playerId: match[`${seat}PlayerId`],
   };
 }
 
@@ -299,12 +298,10 @@ test('E2E-31 a foreign-unit command is refused typed and an owned command commit
     // The launch leaves the host's unit active. Its owned GoProne commits
     // and locks that unit, which hands the activation to the guest's unit.
     const hostOwnedId = `combat-e2e31-host-owned-${crypto.randomUUID()}`;
-    match.hostTap.inject(
-      intentFrame(match.matchId, match.hostPlayerId, hostOwnedId, {
-        kind: 'GoProne',
-        unitId: hostUnitId,
-      }),
-    );
+    sendOrder(player(match, 'host'), hostOwnedId, {
+      kind: 'GoProne',
+      unitId: hostUnitId,
+    });
     await expect
       .poll(() => hasReceipt(match.matchId, hostOwnedId), { timeout: 20_000 })
       .toBe(true);
@@ -312,12 +309,10 @@ test('E2E-31 a foreign-unit command is refused typed and an owned command commit
     // is refused for ownership alone, before any append.
     const before = readStore(match.matchId);
     const foreignIntentId = `combat-e2e31-foreign-${crypto.randomUUID()}`;
-    match.hostTap.inject(
-      intentFrame(match.matchId, match.hostPlayerId, foreignIntentId, {
-        kind: 'GoProne',
-        unitId: guestUnitId,
-      }),
-    );
+    sendOrder(player(match, 'host'), foreignIntentId, {
+      kind: 'GoProne',
+      unitId: guestUnitId,
+    });
     await expect
       .poll(() => sawInvalidIntentRefusal(match.hostTap, foreignIntentId), {
         timeout: 20_000,
@@ -329,12 +324,10 @@ test('E2E-31 a foreign-unit command is refused typed and an owned command commit
     // The same command from the owner commits, which also proves the
     // guest's unit held the activation when the foreign command was refused.
     const guestOwnedId = `combat-e2e31-guest-owned-${crypto.randomUUID()}`;
-    match.guestTap.inject(
-      intentFrame(match.matchId, match.guestPlayerId, guestOwnedId, {
-        kind: 'GoProne',
-        unitId: guestUnitId,
-      }),
-    );
+    sendOrder(player(match, 'guest'), guestOwnedId, {
+      kind: 'GoProne',
+      unitId: guestUnitId,
+    });
     await expect
       .poll(() => hasReceipt(match.matchId, guestOwnedId), { timeout: 20_000 })
       .toBe(true);
@@ -354,40 +347,15 @@ test('E2E-32 two back-to-back intents resolve in one server order on both taps @
     await advanceToHeat(match.hostPage, match.guestPage);
     const hostWatermark = match.hostTap.received.length;
     const guestWatermark = match.guestTap.received.length;
-    const hostCommandId = `combat-e2e32-p1-${crypto.randomUUID()}`;
-    const guestCommandId = `combat-e2e32-p2-${crypto.randomUUID()}`;
-    match.hostTap.inject(
-      intentFrame(match.matchId, match.hostPlayerId, hostCommandId, {
-        kind: 'AdvancePhase',
-      }),
+    const [firstId, secondId] = await orderAtOnce(
+      [player(match, 'host'), player(match, 'guest')],
+      { kind: 'AdvancePhase' },
+      (id) => hasReceipt(match.matchId, id),
     );
-    match.guestTap.inject(
-      intentFrame(match.matchId, match.guestPlayerId, guestCommandId, {
-        kind: 'AdvancePhase',
-      }),
-    );
-    await expect
-      .poll(
-        () => {
-          const ids = new Set(
-            readStore(match.matchId).receipts.map((row) => row.command_id),
-          );
-          return ids.has(hostCommandId) && ids.has(guestCommandId);
-        },
-        { timeout: 20_000 },
-      )
-      .toBe(true);
     const after = readStore(match.matchId);
-    const batchA = after.receipts.find(
-      (row) => row.command_id === hostCommandId,
-    );
-    const batchB = after.receipts.find(
-      (row) => row.command_id === guestCommandId,
-    );
-    if (!batchA || !batchB) throw new Error('Missing back-to-back receipts');
-    const [first, second] = [batchA, batchB].sort(
-      (a, b) => a.first_revision - b.first_revision,
-    );
+    const first = after.receipts.find((row) => row.command_id === firstId);
+    const second = after.receipts.find((row) => row.command_id === secondId);
+    if (!first || !second) throw new Error('Missing back-to-back receipts');
     expect(first.last_revision + 1).toBe(second.first_revision);
     const count = second.last_revision - first.first_revision + 1;
     expect(count).toBeGreaterThan(2);
@@ -422,13 +390,11 @@ test('E2E-34 a client-supplied roll cannot influence the result and viewers see 
     const hostUnitId = await unitIdOnSide(match.hostPage, 'player');
     const before = readStore(match.matchId);
     const goProneIntentId = `combat-e2e34-client-roll-${crypto.randomUUID()}`;
-    match.hostTap.inject(
-      intentFrame(match.matchId, match.hostPlayerId, goProneIntentId, {
-        kind: 'GoProne',
-        unitId: hostUnitId,
-        roll: CLIENT_ROLL,
-      }),
-    );
+    sendOrder(player(match, 'host'), goProneIntentId, {
+      kind: 'GoProne',
+      unitId: hostUnitId,
+      roll: CLIENT_ROLL,
+    });
     // Refusal is enforced at the socket door on the raw envelope.
     await expect
       .poll(() => sawInvalidIntentRefusal(match.hostTap, goProneIntentId), {
@@ -454,12 +420,10 @@ test('E2E-34 a client-supplied roll cannot influence the result and viewers see 
         (await hostControl.isEnabled())
       ) {
         const advanceIntentId = `combat-e2e34-advance-${crypto.randomUUID()}`;
-        match.hostTap.inject(
-          intentFrame(match.matchId, match.hostPlayerId, advanceIntentId, {
-            kind: 'AdvancePhase',
-            rolls: [CLIENT_ROLL, CLIENT_ROLL, CLIENT_ROLL, CLIENT_ROLL],
-          }),
-        );
+        sendOrder(player(match, 'host'), advanceIntentId, {
+          kind: 'AdvancePhase',
+          rolls: [CLIENT_ROLL, CLIENT_ROLL, CLIENT_ROLL, CLIENT_ROLL],
+        });
         await expect
           .poll(() => sawInvalidIntentRefusal(match.hostTap, advanceIntentId), {
             timeout: 20_000,
@@ -492,7 +456,6 @@ test('E2E-34 a client-supplied roll cannot influence the result and viewers see 
     // One server roll, identical for both viewers, and never the client's.
     expect(hostInitiative).toEqual(guestInitiative);
     expect(hostInitiative).not.toContain(CLIENT_ROLL);
-    expect(guestInitiative).not.toContain(CLIENT_ROLL);
     expect(readStore(match.matchId).eventCount).toBeGreaterThan(
       before.eventCount,
     );

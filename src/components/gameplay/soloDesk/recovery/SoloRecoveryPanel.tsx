@@ -17,10 +17,12 @@ import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { Button, Notice, Select } from '@/components/ui';
+import { Disclosure } from '@/components/ui/Disclosure';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { formatCBills } from '@/types/campaign/Money';
 
+import { SoloOrderResults } from './SoloOrderResults';
 import {
-  dayOf,
   groupRecoveryQuotes,
   recoveryActionLabel,
   recoveryOptionLabel,
@@ -50,14 +52,22 @@ export function SoloRecoveryPanel({
   const [choice, setChoice] = useState('');
   const [sending, setSending] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [showEarlier, setShowEarlier] = useState(false);
   const quotes = desk.recovery ?? [];
   // A refreshed desk can drop or requote an order; never keep a stale one.
   const selected = quotes.find((quote) => quote.id === choice);
   const hasOrders = quotes.length > 0;
-  // What happened during the days of the latest order, kept on its receipt.
-  const last = desk.transactions
-    .filter((row) => row.id.startsWith('solo-recovery-'))
-    .at(-1);
+  // What happened during the days of each order, kept on its receipt.
+  const orders = desk.transactions.filter((row) =>
+    row.id.startsWith('solo-recovery-'),
+  );
+  const latest = orders.at(-1);
+  const last = latest?.notes ? latest : undefined;
+  const earlier = orders
+    .slice(0, -1)
+    .filter((row) => row.notes)
+    .reverse();
+  const hasResults = Boolean(last) || earlier.length > 0;
 
   useEffect(() => {
     if (choice && !selected) setChoice('');
@@ -70,7 +80,7 @@ export function SoloRecoveryPanel({
   if (desk.operation !== null) return null;
   if (desk.recoveryUnavailable)
     return <Notice tone="warning">{desk.recoveryUnavailable}</Notice>;
-  if (!hasOrders && outcome?.kind !== 'done' && !last?.notes) return null;
+  if (!hasOrders && outcome?.kind !== 'done' && !hasResults) return null;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -96,7 +106,7 @@ export function SoloRecoveryPanel({
 
   const message =
     outcome?.kind === 'done'
-      ? `${outcome.title} complete. Date ${dayOf(desk.currentDate)} · balance ${formatCBills(desk.balance)}.`
+      ? `${outcome.title} complete. Date ${formatCampaignDate(desk.currentDate)} · balance ${formatCBills(desk.balance)}.`
       : outcome?.kind === 'unconfirmed' && selected
         ? 'Order not confirmed. It may already be saved. Retry this order safely or reload to check the date and balance.'
         : '';
@@ -171,19 +181,34 @@ export function SoloRecoveryPanel({
       >
         {message}
       </p>
-      {last?.notes && (
-        <div className="mt-3 text-sm" data-testid="recovery-results">
-          <h3 className="text-text-theme-muted text-xs font-semibold tracking-wide uppercase">
-            Last Order Results
-          </h3>
-          <p className="text-text-theme-primary mt-1 break-words">
-            {last.description}
-          </p>
-          <ul className="text-text-theme-secondary mt-1 list-disc space-y-0.5 pl-5 break-words">
-            {last.notes.map((line, index) => (
-              <li key={index}>{line}</li>
-            ))}
-          </ul>
+      {hasResults && (
+        <div className="mt-3 space-y-2 text-sm" data-testid="recovery-results">
+          {last && (
+            <>
+              <h3 className="text-text-theme-muted text-xs font-semibold tracking-wide uppercase">
+                Last Order Results
+              </h3>
+              <SoloOrderResults order={last} />
+            </>
+          )}
+          {earlier.length > 0 && (
+            <Disclosure
+              title={`Earlier Order Results (${earlier.length})`}
+              open={showEarlier}
+              onOpenChange={setShowEarlier}
+            >
+              {/* A long campaign has hundreds: drawn only when looked at. */}
+              {showEarlier && (
+                <ol className="max-h-96 space-y-2 overflow-auto">
+                  {earlier.map((order) => (
+                    <li key={order.id}>
+                      <SoloOrderResults order={order} />
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </Disclosure>
+          )}
         </div>
       )}
     </CampaignPanel>

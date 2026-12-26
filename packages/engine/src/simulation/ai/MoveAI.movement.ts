@@ -6,7 +6,7 @@ import type {
 } from '@/types/gameplay';
 
 import { getHeatMovementPenalty } from '@/constants/heat';
-import { type Facing, MovementType } from '@/types/gameplay';
+import { type Facing, MovementType, TerrainType } from '@/types/gameplay';
 import { isInBounds } from '@/utils/gameplay/hexGrid';
 import { coordToKey, hexDistance, hexEquals } from '@/utils/gameplay/hexMath';
 import {
@@ -41,12 +41,7 @@ import { itemAt } from '@/utils/indexed';
 import type { IBotBehavior, IMove } from './types';
 
 import { findAllPaths } from './AITerrainPathfinder';
-import {
-  resolveAdvancedParameters,
-  resolveCoordinationParameters,
-  resolveObjectiveParameters,
-  resolveTierParameters,
-} from './AITierRegistry';
+import { resolveTierParameters } from './AITierRegistry';
 import { RangeEstimates } from './MoveAI.range';
 import { type IScoreMoveContext, weaponBearingShares } from './MoveAI.scoring';
 
@@ -54,7 +49,8 @@ export interface IAIMoveTurnOptions extends IGroundTurnOptions {
   /**
    * MP reserved for standing up from prone or exiting Mek-style hull-down
    * before ground locomotion (MegaMek `48fcb2f64` `GetUpStep.java:62`,
-   * `CarefulStandStep.java:61-67`). Added to each ground candidate's `mpCost`
+   * `CarefulStandStep.java:61-67`), and MP used before the move was cut
+   * short. Added to each ground candidate's `mpCost`
    * and subtracted from the remaining path/turn budget `maxMP - standingCost`.
    */
   readonly standingCost?: number;
@@ -207,8 +203,11 @@ export function getValidMoveCandidates(
       partialWingJumpBonus: capability.partialWingJumpBonus,
     });
 
+    const routePastHazard = pastHazard(grid, route?.path);
+
     for (let facing = 0; facing < 6; facing++) {
       const typedFacing = facing as Facing;
+      let path = routePastHazard;
       let moveMpCost =
         distance === 0
           ? startsAfterStanding
@@ -224,6 +223,7 @@ export function getValidMoveCandidates(
         const turnAware = turnAwareSearch.routeTo(destination, typedFacing);
         if (turnAware && turnAware.mpCost < moveMpCost) {
           moveMpCost = turnAware.mpCost;
+          path = pastHazard(grid, turnAware.path);
         }
       }
 
@@ -236,11 +236,29 @@ export function getValidMoveCandidates(
         movementType,
         mpCost,
         heatGenerated,
+        ...(path ? { path } : {}),
       });
     }
   }
 
   return moves;
+}
+
+/** The path if it enters a hex with a building or ice, else nothing. */
+function pastHazard(
+  grid: IHexGrid,
+  path: readonly IHexCoordinate[] | undefined,
+): readonly IHexCoordinate[] | undefined {
+  return path?.some((hex, index) => {
+    if (index === 0) return false;
+    const terrain = grid.hexes.get(coordToKey(hex))?.terrain;
+    return (
+      terrain?.includes(TerrainType.Building) ||
+      terrain?.includes(TerrainType.Ice)
+    );
+  })
+    ? path
+    : undefined;
 }
 
 /**
@@ -284,23 +302,16 @@ export function enrichScoreContext(
   moves: readonly IMove[],
 ): IScoreMoveContext {
   const tierParams = resolveTierParameters(behavior.tier);
-  const tierMovement = tierParams.movement;
-  const tierCoordination = resolveCoordinationParameters(tierParams);
-  const tierObjective = resolveObjectiveParameters(tierParams);
-  const tierAdvanced = resolveAdvancedParameters(tierParams);
-
-  const shares = weaponBearingShares(ctx.attacker);
-  if (!tierMovement.pathfinderEnabled) {
-    return {
-      ...ctx,
-      bearingShares: shares,
-      rangeEstimates: new RangeEstimates(ctx.attacker),
-      tierMovement,
-      tierCoordination,
-      tierObjective,
-      tierAdvanced,
-    };
-  }
+  const scored: IScoreMoveContext = {
+    ...ctx,
+    bearingShares: weaponBearingShares(ctx.attacker),
+    rangeEstimates: new RangeEstimates(ctx.attacker, ctx.grid),
+    tierMovement: tierParams.movement,
+    tierCoordination: tierParams.coordination,
+    tierObjective: tierParams.objective,
+    tierAdvanced: tierParams.advanced,
+  };
+  if (!tierParams.movement.pathfinderEnabled) return scored;
 
   const movementType = itemAt(moves, 0).movementType;
   const capability = ctx.capability ?? deriveCapability(moves, movementType);
@@ -311,16 +322,7 @@ export function enrichScoreContext(
     capability,
   );
 
-  return {
-    ...ctx,
-    bearingShares: shares,
-    rangeEstimates: new RangeEstimates(ctx.attacker),
-    tierMovement,
-    tierCoordination,
-    tierObjective,
-    tierAdvanced,
-    pathByDestination,
-  };
+  return { ...scored, pathByDestination };
 }
 
 function deriveCapability(

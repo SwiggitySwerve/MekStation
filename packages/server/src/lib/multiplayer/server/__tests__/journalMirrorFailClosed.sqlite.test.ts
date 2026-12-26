@@ -15,8 +15,14 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { GameSide, type IGameUnit } from '@/types/gameplay';
+import {
+  GameEventType,
+  GamePhase,
+  GameSide,
+  type IGameUnit,
+} from '@/types/gameplay';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
+import { logger } from '@/utils/logger';
 
 import { DurableMatchStore } from '../DurableMatchStore';
 import * as mirrorModule from '../MatchStreamJournalMirror';
@@ -226,7 +232,7 @@ describe('enabled journal mirror failures fail commands closed', () => {
     matchPath = path.join(dir, 'matches.db');
     resetSQLiteService();
     getSQLiteService({ path: path.join(dir, 'mekstation.db') }).initialize();
-    matchJournalAuthority._resetProcessShadowStatsForTests();
+    matchJournalAuthority._resetJournalMirrorFailuresForTests();
     matchJournalAuthority._setCombatJournalAuthorityModeForTests('enabled');
     store = new DurableMatchStore({
       path: matchPath,
@@ -239,7 +245,7 @@ describe('enabled journal mirror failures fail commands closed', () => {
     mirrorMock.mockReset();
     mirrorMock.mockImplementation(actualMirror);
     matchJournalAuthority._setCombatJournalAuthorityModeForTests(null);
-    matchJournalAuthority._resetProcessShadowStatsForTests();
+    matchJournalAuthority._resetJournalMirrorFailuresForTests();
     store.close();
     resetSQLiteService();
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
@@ -496,7 +502,7 @@ describe('enabled journal mirror failures fail commands closed', () => {
       expect(
         await otherHandle.getCommandReceipt(second.matchId, id),
       ).toBeNull();
-      expect(matchJournalAuthority.getProcessShadowMismatchCount()).toBe(0);
+      expect(matchJournalAuthority.getJournalMirrorFailureCount()).toBe(0);
       await expectHostAtStoredHead(second, store, second.matchId);
     } finally {
       otherHandle.close();
@@ -549,7 +555,7 @@ describe('enabled journal mirror failures fail commands closed', () => {
         recoveryAction: 'retry-committed-order',
       }),
     );
-    expect(matchJournalAuthority.getProcessShadowMismatchCount()).toBe(1);
+    expect(matchJournalAuthority.getJournalMirrorFailureCount()).toBe(1);
     const storedAfterFailure = (await store.getEvents(matchId)).length;
 
     const stillOffline = await host.handleIntent(intent('lock-1', matchId));
@@ -625,7 +631,7 @@ describe('enabled journal mirror failures fail commands closed', () => {
   it('an enabled-mode legacy match records a mirror failure but still commits and emits', async () => {
     const matchId = 'match-enabled-legacy-control';
     const host = await createHost(store, matchId, false);
-    matchJournalAuthority._resetProcessShadowStatsForTests();
+    matchJournalAuthority._resetJournalMirrorFailuresForTests();
     mirrorMock.mockRejectedValueOnce(new Error('legacy mirror failed'));
 
     const result = await host.handleIntent(intent('lock-1', matchId));
@@ -634,19 +640,68 @@ describe('enabled journal mirror failures fail commands closed', () => {
     expect(result.some((message) => message.kind === 'Event')).toBe(true);
     expect(storeFailure(result)).toBeUndefined();
     expect(await store.getCommandReceipt(matchId, 'lock-1')).not.toBeNull();
-    expect(matchJournalAuthority.getProcessShadowMismatchCount()).toBe(1);
+    expect(matchJournalAuthority.getJournalMirrorFailureCount()).toBe(1);
+  });
+
+  it('logs a mirror failure once per match and reason, and counts every one', async () => {
+    const warned = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+    const line = (matchId: string, reason: string) => [
+      `[DurableMatchStore] match ${matchId} was saved but not copied to the journal: ${reason}`,
+    ];
+    const failCommand = async (matchId: string, reason: string) => {
+      const sequence = (await store.getEvents(matchId)).length;
+      mirrorMock.mockRejectedValueOnce(new Error(reason));
+      const result = await store.appendCommandBatch(matchId, {
+        commandId: `${matchId}-${sequence}`,
+        actorId: 'host-player',
+        expectedRevision: sequence,
+        events: [
+          {
+            id: `${matchId}-event-${sequence}`,
+            gameId: matchId,
+            sequence,
+            type: GameEventType.PhaseChanged,
+            timestamp: nowIso(),
+            turn: 1,
+            phase: GamePhase.Movement,
+            payload: {
+              fromPhase: GamePhase.Initiative,
+              toPhase: GamePhase.Movement,
+            },
+          },
+        ],
+        expectedPostStateDigest: null,
+      });
+      expect(result.kind).toBe('committed');
+    };
+    await createHost(store, 'match-a', false);
+    await createHost(store, 'match-b', false);
+    warned.mockClear();
+    matchJournalAuthority._resetJournalMirrorFailuresForTests();
+
+    await failCommand('match-a', 'disk full');
+    await failCommand('match-a', 'disk full');
+    await failCommand('match-a', 'locked');
+    await failCommand('match-b', 'disk full');
+
+    expect(warned.mock.calls).toEqual([
+      line('match-a', 'disk full'),
+      line('match-a', 'locked'),
+      line('match-b', 'disk full'),
+    ]);
+    expect(matchJournalAuthority.getJournalMirrorFailureCount()).toBe(4);
   });
 
   it('an identical seed replay stays idempotent and diagnostic-clean', async () => {
     const matchId = 'match-seed-replay';
     await createHost(store, matchId);
     const opening = (await store.getEvents(matchId)).slice(0, OPENING_HEAD);
-    matchJournalAuthority._resetProcessShadowStatsForTests();
+    matchJournalAuthority._resetJournalMirrorFailuresForTests();
 
     await store.seedJournalFromInitialEvents(matchId, opening);
 
     expect(journalHead(matchId)).toBe(OPENING_HEAD);
-    expect(matchJournalAuthority.getProcessShadowMismatchCount()).toBe(0);
+    expect(matchJournalAuthority.getJournalMirrorFailureCount()).toBe(0);
   });
 
   it('mode off keeps the committed command behavior and does not mirror', async () => {

@@ -46,7 +46,7 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
-import { createDefaultComponentDamage } from '@/utils/gameplay/gameSessionPSRResolution';
+import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 
 import { commitValidatedMovement } from '../phases/movementCommit';
@@ -74,7 +74,7 @@ function makeDamage(options: {
   readonly hipLocation?: CombatLocation;
 }): IComponentDamageState {
   return {
-    ...createDefaultComponentDamage(),
+    ...buildDefaultComponentDamageState(),
     gyroHits: options.gyroHits ?? 0,
     ...(options.hipLocation
       ? {
@@ -259,42 +259,6 @@ describe('runner queueMovementDamagePSRs capability & convertingNow handoff', ()
 
       expect(triggeredPsrCodes(events)).toEqual([]);
     });
-
-    it.each([
-      {
-        label: 'mekLegProfile: quad',
-        extra: { mekLegProfile: 'quad' as const },
-      },
-      {
-        label: 'standUpLegProfile: quad',
-        extra: { standUpLegProfile: 'quad' as const },
-      },
-    ])(
-      'forwards verified Quad front-leg profile ($label) when unit.isQuad is omitted',
-      ({ extra }) => {
-        const unit: IUnitGameState = {
-          ...createMinimalUnitState('quad-cap', GameSide.Player, ORIGIN),
-          unitType: 'BattleMech',
-          componentDamage: makeDamage({ hipLocation: 'right_arm' }),
-        };
-        const state = makeRunnerState('quad-cap', unit);
-        const events: IGameEvent[] = [];
-
-        queueMovementDamagePSRs({
-          currentState: state,
-          events,
-          gameId: state.gameId,
-          unitId: 'quad-cap',
-          movementType: MovementType.Run,
-          ...extra,
-          steps: RUN_STEPS,
-        });
-
-        expect(triggeredPsrCodes(events)).toEqual([
-          PSRTrigger.RunningDamagedHip,
-        ]);
-      },
-    );
   });
 
   describe('commitValidatedMovement handoff (catalog QuadVee, QuadMek, Biped, Tripod, LAM)', () => {
@@ -318,7 +282,7 @@ describe('runner queueMovementDamagePSRs capability & convertingNow handoff', ()
           conversionMode: 1,
           componentDamage: damage,
         });
-        expect('isQuad' in arion).toBe(false);
+        expect('isQuad' in arion).toBe(true);
 
         const result = runCommit({
           unitId: 'arion-settled',
@@ -339,7 +303,7 @@ describe('runner queueMovementDamagePSRs capability & convertingNow handoff', ()
         const intact = makeCatalogRunnerUnit('arion-mek', arionCatalog, {
           componentDamage: makeDamage({ hipLocation: frontLeg }),
         });
-        expect('isQuad' in intact).toBe(false);
+        expect('isQuad' in intact).toBe(true);
 
         const intactResult = runCommit({
           unitId: 'arion-mek',

@@ -106,7 +106,7 @@ function effectCodes(
   effects: readonly MovementTerrainEffect[],
 ): readonly string[] {
   return effects.map((effect) =>
-    effect.kind === 'psr' ? (effect.psr.reasonCode ?? '') : 'stuck',
+    effect.kind === 'psr' ? (effect.psr.reasonCode ?? '') : effect.kind,
   );
 }
 
@@ -251,7 +251,7 @@ describe('L1-L2: planMovementTerrainEffects handles entered-hex terrain checks o
       ).toEqual([PSRTrigger.MovingOnIce]);
     }
 
-    // Ice-covered water triggers ice only, not water.
+    // Ice over water triggers ice only, not water, and may break.
     expect(
       effectCodes(
         planMovementTerrainEffects({
@@ -267,7 +267,7 @@ describe('L1-L2: planMovementTerrainEffects handles entered-hex terrain checks o
           steps: [lateralStep(0, ORIGIN, LATERAL_RIGHT)],
         }),
       ),
-    ).toEqual([PSRTrigger.MovingOnIce]);
+    ).toEqual([PSRTrigger.MovingOnIce, 'ice']);
 
     // Swamp depth 1 and quicksand depth 2; swamp-to-swamp and paved swamp exempt.
     expect(
@@ -325,7 +325,7 @@ describe('L1-L2: planMovementTerrainEffects handles entered-hex terrain checks o
       }),
     ).toEqual([]);
 
-    // Overloaded building collapse on lateral step.
+    // The ground floor of a building carries any load; only its wall is rolled.
     const buildingTag = features({
       type: TerrainType.Building,
       level: 2,
@@ -341,16 +341,7 @@ describe('L1-L2: planMovementTerrainEffects handles entered-hex terrain checks o
           steps: [lateralStep(0, ORIGIN, LATERAL_RIGHT)],
         }),
       ),
-    ).toEqual([PSRTrigger.BuildingCollapse]);
-    expect(
-      planMovementTerrainEffects({
-        grid: makeGrid({ [coordToKey(LATERAL_RIGHT)]: buildingTag }),
-        unitId: 'm1',
-        unit: { unitType: 'BattleMech', tonnage: 40 },
-        movementType: MovementType.Walk,
-        steps: [lateralStep(0, ORIGIN, LATERAL_RIGHT)],
-      }),
-    ).toEqual([]);
+    ).toEqual([PSRTrigger.EnteringBuilding]);
 
     // Running lateral step on pavement never skids, and prone / Tank never fall-roll.
     expect(
@@ -404,7 +395,7 @@ describe('L1-L2: planMovementTerrainEffects handles entered-hex terrain checks o
     ).toEqual([
       PSRTrigger.EnteringWater,
       PSRTrigger.EnteringRubble,
-      PSRTrigger.BuildingCollapse,
+      PSRTrigger.EnteringBuilding,
     ]);
 
     // 3 running lateral steps followed by a turn on pavement: distance=3 (>2 => modifier 0, not -1).
@@ -418,6 +409,7 @@ describe('L1-L2: planMovementTerrainEffects handles entered-hex terrain checks o
         lateralStep(1, { q: 2, r: 0 }, { q: 2, r: 0 }),
         lateralStep(2, { q: 2, r: 0 }, { q: 2, r: 0 }),
         { kind: 'turn', index: 3, at: ORIGIN },
+        { kind: 'forward', index: 4, from: ORIGIN, to: LATERAL_RIGHT },
       ],
     });
     expect(skidEffects).toEqual([
@@ -434,7 +426,7 @@ describe('L1-L2: planMovementTerrainEffects handles entered-hex terrain checks o
 });
 
 describe('L3-L4: eventPathDecomposition authoritative lateral disambiguation, step-1 context & historical fallback', () => {
-  it('L3: rejects ambiguous MP-only lateral inference at authoritative paths (non-MA, post-stand biped, turnsAreFree, startedProne) while keeping valid Quad post-stand lateral', () => {
+  it('L3: rejects ambiguous MP-only lateral inference at authoritative paths (non-MA, post-stand biped, turnsAreFree) while keeping valid Quad post-stand lateral', () => {
     const grid = makeGrid();
 
     // (a) Authoritative movementContext WITHOUT maneuvering_ace must never classify as lateral.
@@ -538,39 +530,9 @@ describe('L3-L4: eventPathDecomposition authoritative lateral disambiguation, st
       'turn',
     ]);
     expect(freeTurnsQuad.turningMpCost).toBe(0);
-
-    // (e) startedProne: true never drops standUp or emits non-0-based steps.
-    const startedProneQuad = decomposeMovementSteps({
-      from: ORIGIN,
-      to: LATERAL_RIGHT,
-      fromFacing: Facing.North,
-      toFacing: Facing.North,
-      movementType: MovementType.Walk,
-      mpUsed: 1,
-      path: [ORIGIN, LATERAL_RIGHT],
-      grid,
-      startedProne: true,
-      movementCapability: {
-        walkMP: 4,
-        runMP: 6,
-        jumpMP: 0,
-        mekLegProfile: 'quad',
-      },
-      movementContext: {
-        declaredMovementType: MovementType.Walk,
-        pilotAbilities: ['maneuvering_ace'],
-      },
-    });
-    expect(startedProneQuad.steps[0]).toMatchObject({
-      kind: 'standUp',
-      index: 0,
-    });
-    expect(startedProneQuad.steps.map((s) => s.index)).toEqual(
-      startedProneQuad.steps.map((_, i) => i),
-    );
   });
 
-  it('L4: normalizes step-1 context for lateral water runs while respecting explicit isFirstStep=false and preserving historical fallback', () => {
+  it('L4: normalizes step-1 context for lateral water runs while respecting explicit isFirstStep=false', () => {
     const waterGrid = makeGrid({ [coordToKey(LATERAL_RIGHT)]: WATER_1 });
 
     // Caller omits isFirstStep (matching movementCommit.ts): step-1 Run lateral into water-1 costs 2+1=3 MP.
@@ -620,37 +582,6 @@ describe('L3-L4: eventPathDecomposition authoritative lateral disambiguation, st
       'forward',
       'turn',
     ]);
-
-    // Historical fallback (movementContext omitted): preserves biped and quad MP-based lateral classification.
-    const legacyBiped = decomposeMovementSteps({
-      from: ORIGIN,
-      to: LATERAL_RIGHT,
-      fromFacing: Facing.North,
-      toFacing: Facing.North,
-      movementType: MovementType.Walk,
-      mpUsed: 2,
-      path: [ORIGIN, LATERAL_RIGHT],
-      grid: makeGrid(),
-    });
-    expect(legacyBiped.steps.map((s) => s.kind)).toEqual(['lateral']);
-
-    const legacyQuadWoods = decomposeMovementSteps({
-      from: ORIGIN,
-      to: LATERAL_RIGHT,
-      fromFacing: Facing.North,
-      toFacing: Facing.North,
-      movementType: MovementType.Walk,
-      mpUsed: 2,
-      path: [ORIGIN, LATERAL_RIGHT],
-      grid: makeGrid({ [coordToKey(LATERAL_RIGHT)]: TerrainType.LightWoods }),
-      movementCapability: {
-        walkMP: 4,
-        runMP: 6,
-        jumpMP: 0,
-        mekLegProfile: 'quad',
-      },
-    });
-    expect(legacyQuadWoods.steps.map((s) => s.kind)).toEqual(['lateral']);
   });
 });
 
@@ -711,7 +642,7 @@ describe('L5: SimulationRunner request/commit end-to-end lateral terrain PSRs, o
     expect(rngSpy).toHaveBeenCalledTimes(2);
   });
 
-  it('L5b: non-MA commitValidatedMovement with startsAfterStanding=true on pavement/ice keeps turn-forward-turn and emits expected Skidding / double Ice PSRs', () => {
+  it('L5b: non-MA commitValidatedMovement with startsAfterStanding=true on pavement/ice keeps turn-forward-turn, without a skid for the last turn, and emits double Ice PSRs', () => {
     const makeState = (): {
       state: IGameState;
       unit: IGameState['units'][string];
@@ -737,7 +668,7 @@ describe('L5: SimulationRunner request/commit end-to-end lateral terrain PSRs, o
       };
     };
 
-    // Target pavement (Run, mpCost: 2 = 0 free turn + 1 entry + 1 final turn): must keep final turn and Skidding PSR.
+    // Target pavement (Run, mpCost: 2 = 0 free turn + 1 entry + 1 final turn): must keep the final turn, which ends the move and so never skids.
     const pavementEvents: IGameEvent[] = [];
     const { state: pavementState, unit: pavementUnit } = makeState();
     commitValidatedMovement({
@@ -771,13 +702,7 @@ describe('L5: SimulationRunner request/commit end-to-end lateral terrain PSRs, o
       'forward',
       'turn',
     ]);
-    expect(psrRecords(pavementEvents)).toEqual([
-      {
-        reasonCode: PSRTrigger.Skidding,
-        additionalModifier: -1,
-        triggerSource: 'movement-step:2',
-      },
-    ]);
+    expect(psrRecords(pavementEvents)).toEqual([]);
 
     // Target ice (Walk, mpCost: 2): entering ice + turning on ice = 2 MovingOnIce PSRs.
     const iceEvents: IGameEvent[] = [];
@@ -1028,7 +953,7 @@ describe('L6: InteractiveSession & gameSessionMovementTerrain request/commit, PS
 
   it('L6c: gameSessionMovementTerrain blocks false lateral on non-MA post-stand pavement run and falls back to session.units abilities when mover.abilities is undefined', () => {
     // Non-MA biped after standalone UnitStood with mpUsed=2 into target Pavement (Run):
-    // must NOT match lateralCost=2; must emit Skidding @ movement-step:2.
+    // must NOT match lateralCost=2. The last turn ends the move, so it never skids.
     let session = sessionAtMovement();
     const from = session.currentState.units.m1.position;
     const facing = session.currentState.units.m1.facing;
@@ -1076,13 +1001,7 @@ describe('L6: InteractiveSession & gameSessionMovementTerrain request/commit, PS
       },
       session.events.length,
     );
-    expect(psrRecords(events)).toEqual([
-      {
-        reasonCode: PSRTrigger.Skidding,
-        additionalModifier: -1,
-        triggerSource: 'movement-step:2',
-      },
-    ]);
+    expect(psrRecords(events)).toEqual([]);
 
     // When mover.abilities is undefined but session.units carries maneuvering_ace,
     // a real MA lateral shift from pavement into water-1 emits EnteringWater (step 0) and no Skidding.

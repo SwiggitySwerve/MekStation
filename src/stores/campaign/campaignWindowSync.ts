@@ -3,8 +3,9 @@
  *
  * A window that comes to hold a newer saved version announces it. A window that
  * holds an older one and no unsaved edits reads the campaign again. One with
- * unsaved edits keeps them and says so: its next save is refused, and the
- * player chooses on the save card.
+ * unsaved edits saves them at once: the server takes a change it already holds,
+ * and a change that stays unsaved is told to the player, who settles it on the
+ * save card.
  */
 import { toast } from '@/components/shared/Toast';
 
@@ -25,7 +26,21 @@ function canReadAgain(): boolean {
   );
 }
 
-function handleSavedElsewhere(saved: ICampaignSaveAnnouncement): void {
+/** Reads the saved campaign again. An edit made meanwhile stops the read. */
+export async function readSavedCampaignAgain(
+  campaignId: string,
+): Promise<void> {
+  if (!canReadAgain()) return;
+  await useCampaignPersistenceStore
+    .getState()
+    .refreshAfterCommittedCommand(
+      { kind: 'committed', state: { campaignId } },
+      { isCurrent: canReadAgain },
+    );
+}
+
+/** Bring this window to the saved version, or keep its change for the player. */
+function catchUpWithSavedCampaign(saved: ICampaignSaveAnnouncement): void {
   const state = useCampaignPersistenceStore.getState();
   const campaign = getCampaignStoreForRoster()?.getState().campaign;
   if (
@@ -43,19 +58,34 @@ function handleSavedElsewhere(saved: ICampaignSaveAnnouncement): void {
     const stop = getCampaignStoreForRoster()?.subscribe((next) => {
       if (next.dayAdvanceInFlight) return;
       stop?.();
-      handleSavedElsewhere(saved);
+      catchUpWithSavedCampaign(saved);
     });
     return;
   }
   if (canReadAgain()) {
-    // An edit made while the row is being read stops the read.
-    void state.refreshAfterCommittedCommand(
-      { kind: 'committed', state: { campaignId: saved.campaignId } },
-      { isCurrent: canReadAgain },
-    );
+    void readSavedCampaignAgain(saved.campaignId);
     return;
   }
   if (state.saveState === 'conflict') return;
+  if (campaign.coopSession) {
+    // A host's change is on its way to the server, which answers it: it is
+    // saved, or taken back with its own message. Look again once it is.
+    const stop = useCampaignPersistenceStore.subscribe((next) => {
+      if (next.dirty && next.campaignId === saved.campaignId) return;
+      stop();
+      catchUpWithSavedCampaign(saved);
+    });
+    return;
+  }
+  void state.saveCampaign().then((result) => {
+    // Refused, or the server was not reached: the change is still only here.
+    if (result.status === 'conflict' || result.status === 'error') {
+      tellChangedElsewhere();
+    }
+  });
+}
+
+function tellChangedElsewhere(): void {
   toast({
     message:
       'This campaign was changed in another window. Your latest changes here cannot be saved on top of it. Open the campaign dashboard to choose.',
@@ -69,7 +99,7 @@ let uninstall: (() => void) | null = null;
 /** Starts announcing and listening. A second call does nothing. */
 export function installCampaignWindowSync(): void {
   if (uninstall !== null || typeof window === 'undefined') return;
-  const stopListening = onCampaignSavedElsewhere(handleSavedElsewhere);
+  const stopListening = onCampaignSavedElsewhere(catchUpWithSavedCampaign);
   const stopAnnouncing = useCampaignPersistenceStore.subscribe(
     (state, previous) => {
       if (

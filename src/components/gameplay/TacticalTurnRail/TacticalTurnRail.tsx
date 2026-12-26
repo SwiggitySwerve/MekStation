@@ -2,7 +2,7 @@
  * TacticalTurnRail
  *
  * Horizontal top-band rail that displays the activation order for the
- * current phase. Replaces `PhaseBanner` in the `top-band` ShellSlot.
+ * current phase. Replaces `PhaseBanner` above the board.
  *
  * Layout (desktop — one compact dark-ink strip, hairline dividers):
  *   [Round N / PHASE · pending] [Allied force chips] [Opposing force chips]
@@ -32,7 +32,8 @@ import React, { useMemo } from 'react';
 import { getPhaseRailLabel } from '@/components/gameplay/EventLogDisplay.helpers';
 import { MoraleIndicator } from '@/components/gameplay/MoraleIndicator';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { GamePhase, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
+import { GamePhase } from '@/types/gameplay/GameSessionCoreTypes';
+import { battleSides, isFreeForAll } from '@/utils/gameplay/battleSides';
 
 import type {
   IRailUnit,
@@ -42,6 +43,7 @@ import type {
 import { PassActivation } from './PassActivation';
 import { PhaseAdvanceControl } from './TacticalTurnRail.advance';
 import { ForceGroup } from './TacticalTurnRail.forceGroup';
+import { railForces } from './TacticalTurnRail.forces';
 import { shortUnitLabels } from './TacticalTurnRail.labels';
 import {
   deriveHiddenUnitStatus,
@@ -66,8 +68,6 @@ export function getPhaseBgClass(phase: GamePhase): string {
       return 'bg-orange-700';
     case GamePhase.Heat:
       return 'bg-yellow-700';
-    case GamePhase.End:
-      return 'bg-surface-raised';
     default:
       return 'bg-surface-raised';
   }
@@ -108,7 +108,7 @@ function BlockerBadge({
 // ---------------------------------------------------------------------------
 
 /**
- * TacticalTurnRail — replaces PhaseBanner in the `top-band` ShellSlot.
+ * TacticalTurnRail — replaces PhaseBanner above the board.
  *
  * Shows phase/round header, per-unit activation tokens, and blocker badge.
  * The drawer toggle (mobile record-sheet) is preserved from PhaseBanner.
@@ -132,7 +132,6 @@ export function TacticalTurnRail({
   drawer,
   phaseAdvanceControl,
   battleMorale,
-  wrapMorale,
   className = '',
 }: TacticalTurnRailProps): React.ReactElement {
   const phaseStripe = getPhaseBgClass(phase);
@@ -160,7 +159,7 @@ export function TacticalTurnRail({
         shortName: shortNames.get(unitId),
         side: unitStates[unitId]?.side ?? gameUnit?.side ?? null,
         status,
-        isActive: status === 'active',
+        playedBy: gameUnit?.playedBy,
         prone: !hidden && unitStates[unitId]?.prone === true,
       };
     });
@@ -169,12 +168,14 @@ export function TacticalTurnRail({
   // Replay mode: show a label indicating read-only historical state.
   const isReplayMode = shellMode === 'replay';
   const isSpectatorMode = shellMode === 'spectator';
-  const useViewerRelativeLabels = shellMode === 'combat';
-  const alliedSide = useViewerRelativeLabels ? playerSide : GameSide.Player;
-  const opposingSide =
-    alliedSide === GameSide.Player ? GameSide.Opponent : GameSide.Player;
-  const alliedUnits = railUnits.filter((unit) => unit.side === alliedSide);
-  const opposingUnits = railUnits.filter((unit) => unit.side === opposingSide);
+  const sides = battleSides(gameUnits);
+  const freeForAll = isFreeForAll(sides);
+  const forces = railForces(sides, playerSide, shellMode === 'combat').map(
+    (force) => ({
+      ...force,
+      units: railUnits.filter((unit) => unit.side === force.side),
+    }),
+  );
   const unassignedUnits = railUnits.filter((unit) => unit.side === null);
   function renderToken(unit: IRailUnit, tone: ForceTone): React.ReactNode {
     return (
@@ -188,29 +189,34 @@ export function TacticalTurnRail({
       />
     );
   }
-  const alliedLabel = useViewerRelativeLabels ? 'Allied' : 'Player';
-  const opposingLabel = useViewerRelativeLabels ? 'Opposing' : 'Opponent';
-  const twoRows = [alliedUnits, opposingUnits, unassignedUnits].some(
+  const twoRows = [...forces.map((force) => force.units), unassignedUnits].some(
     (group) => group.length > 2,
   );
+  // Up to eight groups wrap onto more lines instead of one fixed strip.
+  const railHeight = freeForAll
+    ? 'lg:min-h-14'
+    : twoRows
+      ? 'lg:h-[4.25rem]'
+      : 'lg:h-14';
+  const stripColumns = freeForAll
+    ? 'grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] max-h-40 overflow-y-auto lg:max-h-none'
+    : unassignedUnits.length > 0
+      ? 'sm:grid-cols-3'
+      : 'sm:grid-cols-2';
   const moraleReadout = battleMorale ? (
     <MoraleIndicator
-      variant="compact"
       battleMorale={battleMorale}
-      sideOrder={[alliedSide, opposingSide]}
-      sideLabels={
-        {
-          [alliedSide]: alliedLabel,
-          [opposingSide]: opposingLabel,
-        } as Record<GameSide, string>
-      }
-      className={`border-t pt-1 lg:w-[7.5rem] lg:flex-shrink-0 lg:self-center lg:border-t-0 lg:border-l lg:px-2 lg:pt-0 ${RAIL_HAIRLINE_CLASS}`}
+      sideOrder={forces.map((force) => force.side)}
+      sideLabels={Object.fromEntries(
+        forces.map((force) => [force.side, force.name]),
+      )}
+      className={`border-t pt-1 ${freeForAll ? 'lg:w-[15rem]' : 'lg:w-[7.5rem]'} lg:flex-shrink-0 lg:self-center lg:border-t-0 lg:border-l lg:px-2 lg:pt-0 ${RAIL_HAIRLINE_CLASS}`}
     />
   ) : null;
 
   return (
     <div
-      className={`${RAIL_SURFACE_CLASS} flex flex-shrink-0 flex-col gap-1 border-b px-2 py-1 ${twoRows ? 'lg:h-[4.25rem]' : 'lg:h-14'} lg:flex-row lg:items-stretch lg:gap-0 lg:px-0 lg:py-0 ${RAIL_HAIRLINE_CLASS} ${className}`}
+      className={`${RAIL_SURFACE_CLASS} flex flex-shrink-0 flex-col gap-1 border-b px-2 py-1 ${railHeight} lg:flex-row lg:items-stretch lg:gap-0 lg:px-0 lg:py-0 ${RAIL_HAIRLINE_CLASS} ${className}`}
       data-testid="tactical-turn-rail"
       data-floating-roster={rosterOnly || undefined}
       data-map-fit-inset={rosterOnly ? '' : undefined}
@@ -257,13 +263,19 @@ export function TacticalTurnRail({
               </span>
             </div>
             {goal && (
-              <span
-                className="text-tactical-text-muted text-[11px] font-medium whitespace-nowrap"
-                data-testid="battle-goal"
-                title={goal.detail}
-              >
-                {goal.label}
-              </span>
+              <div className="text-tactical-text-muted flex flex-col text-[11px] font-medium whitespace-nowrap">
+                <span data-testid="battle-goal" title={goal.detail}>
+                  {goal.label}
+                </span>
+                {goal.standing && (
+                  <span
+                    className="text-tactical-text-strong tabular-nums"
+                    data-testid="battle-standing"
+                  >
+                    {goal.standing}
+                  </span>
+                )}
+              </div>
             )}
             {isReplayMode && (
               <span
@@ -322,27 +334,26 @@ export function TacticalTurnRail({
       )}
       {/* Force roster: stacked rows on phones, side by side when space permits. */}
       <div
-        className={`sm:divide-tactical-border lg:border-tactical-border grid w-full min-w-0 gap-1 sm:gap-0 sm:divide-x lg:h-full lg:flex-1 lg:border-l ${
-          unassignedUnits.length > 0 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
-        }`}
+        className={`sm:divide-tactical-border lg:border-tactical-border grid w-full min-w-0 gap-1 sm:gap-0 sm:divide-x lg:h-full lg:flex-1 lg:border-l ${stripColumns}`}
         data-testid="rail-token-strip"
         aria-label="Unit activation order"
       >
-        <ForceGroup
-          id="allied"
-          label={`${alliedLabel} Force`}
-          units={alliedUnits}
-          renderUnit={(unit) => renderToken(unit, 'allied')}
-        />
-        <ForceGroup
-          id="opposing"
-          label={`${opposingLabel} Force`}
-          units={opposingUnits}
-          renderUnit={(unit) => renderToken(unit, 'opposing')}
-        />
+        {forces.map((force) => (
+          <ForceGroup
+            key={force.id}
+            id={force.id}
+            tone={force.tone}
+            colorClass={force.colorClass}
+            note={force.note}
+            label={`${force.name} Force`}
+            units={force.units}
+            renderUnit={(unit) => renderToken(unit, force.tone)}
+          />
+        ))}
         {unassignedUnits.length > 0 && (
           <ForceGroup
             id="unassigned"
+            tone="unassigned"
             label="Unassigned"
             units={unassignedUnits}
             renderUnit={(unit) => renderToken(unit, 'unassigned')}
@@ -350,8 +361,7 @@ export function TacticalTurnRail({
         )}
       </div>
 
-      {moraleReadout &&
-        (wrapMorale ? wrapMorale(moraleReadout) : moraleReadout)}
+      {moraleReadout}
     </div>
   );
 }

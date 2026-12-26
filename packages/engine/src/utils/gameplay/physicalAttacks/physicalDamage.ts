@@ -12,6 +12,7 @@ import {
   calculateBrushOffDamage,
   calculateChargeDamageToAttacker,
   calculateChargeDamageToTarget,
+  calculateClubDamage,
   calculateDFADamageToAttacker,
   calculateDFADamageToTarget,
   calculateFlailDamage,
@@ -29,6 +30,7 @@ import {
   calculateWreckingBallDamage,
   type ToolAttackType,
 } from './damage';
+import { calculateFrenzyDamage } from './frenzy';
 import { gasAttackDamage } from './gasAttack';
 import { calculateLegAttackHitDamage } from './legAttack';
 import { selectPhysicalHitTable } from './physicalHitTable';
@@ -69,7 +71,6 @@ const PHYSICAL_DAMAGE_RESOLVERS = {
     noDamageResult(input, {
       targetDamage: calculateKickDamage(input),
       targetPSR: true,
-      hitTable: 'kick',
     }),
   charge: (input) =>
     noDamageResult(input, {
@@ -114,6 +115,9 @@ const PHYSICAL_DAMAGE_RESOLVERS = {
   'break-grapple': noDamageResult,
   swarm: noDamageResult,
   'stop-swarm': noDamageResult,
+  'find-club': noDamageResult,
+  club: (input) =>
+    noDamageResult(input, { targetDamage: calculateClubDamage(input) }),
   'leg-attack': (input) =>
     noDamageResult(input, {
       targetDamage: calculateLegAttackHitDamage(input),
@@ -121,6 +125,8 @@ const PHYSICAL_DAMAGE_RESOLVERS = {
   'toxin-gas': (input) =>
     noDamageResult(input, { targetDamage: gasAttackDamage(input) }),
   'pheromone-gas': noDamageResult,
+  frenzy: (input) =>
+    noDamageResult(input, { targetDamage: calculateFrenzyDamage(input) }),
   hatchet: (input) =>
     noDamageResult(input, {
       targetDamage: calculateHatchetDamage(input),
@@ -135,8 +141,7 @@ const PHYSICAL_DAMAGE_RESOLVERS = {
     }),
   lance: (input) =>
     noDamageResult(input, {
-      // Per task 9.4: charge-double is applied by the resolution layer.
-      targetDamage: calculateLanceDamage(input, false),
+      targetDamage: calculateLanceDamage(input),
     }),
   'retractable-blade': (input) =>
     noDamageResult(input, {
@@ -164,6 +169,16 @@ const PHYSICAL_DAMAGE_RESOLVERS = {
       targetDamage: calculateVibrobladeDamage(input),
     }),
 } satisfies Record<PhysicalAttackType, PhysicalDamageResolver>;
+
+/**
+ * What a blow that lands is worth to the one who makes it: the damage to the
+ * target less the damage to itself, which only a charge and a Death From Above
+ * do. The computer scores those two with this.
+ */
+export function netPhysicalDamage(input: IPhysicalAttackInput): number {
+  const { targetDamage, attackerDamage } = calculatePhysicalDamage(input);
+  return targetDamage - attackerDamage;
+}
 
 export function calculatePhysicalDamage(
   input: IPhysicalAttackInput,

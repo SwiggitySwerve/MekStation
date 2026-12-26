@@ -3,9 +3,6 @@
  * dotted vertical lines at every `TurnStarted` and `PhaseChanged`
  * event. Hovering a line reveals a tooltip with the turn number and
  * human-readable phase name (e.g. "Turn 7 — Weapon Attack").
- *
- * Per `add-replay-timeline-markers` (combat-analytics delta —
- * "Replay Timeline Key-Moment Markers Contract").
  */
 
 import React, { useMemo } from 'react';
@@ -28,8 +25,6 @@ import {
 export interface PhaseChangeMarkersProps extends IReplayMarkerScale {
   /** Gameplay event log used to derive phase / turn boundaries. */
   readonly events: readonly IGameEvent[];
-  /** Optional class names appended to the overlay container. */
-  readonly className?: string;
 }
 
 const MARKER_CLASS_BY_KIND: Readonly<Record<PhaseMarkerKind, string>> = {
@@ -52,7 +47,6 @@ export function PhaseChangeMarkers({
   minSequence,
   maxSequence,
   positions,
-  className = '',
 }: PhaseChangeMarkersProps): React.ReactElement | null {
   const markers = useMemo<readonly PhaseMarker[]>(
     () => derivePhaseChangeMarkers(events, minSequence, maxSequence, positions),
@@ -63,7 +57,7 @@ export function PhaseChangeMarkers({
 
   return (
     <div
-      className={`pointer-events-none absolute inset-0 ${className}`}
+      className="pointer-events-none absolute inset-0"
       data-testid="phase-change-markers"
     >
       {markers.map((marker) => (

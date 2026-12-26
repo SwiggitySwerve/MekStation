@@ -11,12 +11,12 @@ import {
 } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createBattleArmorCombatState } from '@/utils/gameplay/battlearmor/state';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import {
   canDeclareGroundRoute,
   gridWithUnitOccupants,
 } from '@/utils/gameplay/movement/occupancy';
-import { movementStackingDecision } from '@/utils/gameplay/movement/stacking';
 import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
 
 function unitState(overrides: Partial<IUnitGameState>): IUnitGameState {
@@ -197,26 +197,33 @@ describe('stacking compares the levels units stand on in water', () => {
   });
 });
 
-// MoveStep.java:4142-4146: a large support vehicle may not move on from a hex
-// that holds anything but infantry, at whatever level.
-describe('large support vehicle pass-through', () => {
-  it('stops under a VTOL as it stops behind any other vehicle', () => {
-    const large = unitState({
-      id: 'large',
-      unitType: UnitType.SUPPORT_VEHICLE,
-      tonnage: 120,
-      motionType: 'Tracked',
+// Compute.java:649-659: a flying squad is one level above the ground.
+describe('stacking and a squad that flies or has landed', () => {
+  const squad = (altitude: number): IUnitGameState =>
+    unitState({
+      id: 'squad',
+      side: GameSide.Opponent,
+      position: MIDDLE,
+      unitType: UnitType.BATTLE_ARMOR,
+      combatState: {
+        kind: 'squad',
+        state: {
+          ...createBattleArmorCombatState({
+            unitId: 'squad',
+            squadSize: 4,
+            armorPointsPerTrooper: 3,
+          }),
+          altitude,
+        },
+      },
     });
-    const above = vehicle(
-      'above',
-      GameSide.Player,
-      GroundMotionType.VTOL,
-      {},
-      5,
-    );
 
+  it.each([
+    ['flying', 1, true],
+    ['landed', 0, false],
+  ])('a hovercraft and a %s enemy squad', (_name, altitude, passes) => {
     expect(
-      movementStackingDecision({ unit: large }, [{ unit: above }]),
-    ).toMatchObject({ canPassGround: false, canLeaveStart: false });
+      decisionAt('clear', hover, squad(altitude), ALTERNATING),
+    ).toMatchObject({ canPassGround: passes });
   });
 });

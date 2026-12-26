@@ -2,9 +2,13 @@ import type { StoreApi } from 'zustand';
 
 import type { ICampaignCacheKey } from '@/lib/campaign/persistence/campaignCacheKey';
 import type { IPendingWrite } from '@/lib/campaign/persistence/campaignPendingWrite';
+import type { PilotWriteCampaign } from '@/lib/campaign/personnel/campaignPilotRecords';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
+
 import type { CampaignPendingOutcomeSource } from './campaignBattleOutcomeState';
+import type { ForcesStore } from './useForcesStore';
 import type { MissionsStore } from './useMissionsStore';
 
 interface CampaignStoreForRosterState {
@@ -24,12 +28,16 @@ interface CampaignStoreForRosterState {
   /** The unsaved-edit marker (`campaignPendingWrite`); optional for test doubles. */
   pendingWrite?: IPendingWrite | null;
   setPendingWrite?: (marker: IPendingWrite | null) => void;
+  /** The battle results it holds; optional for test doubles. */
+  pendingBattleOutcomes?: ICampaign['pendingBattleOutcomes'];
+  processedBattleIds?: ICampaign['processedBattleIds'];
   updateCampaign: (updates: Partial<ICampaign>) => void;
   switchCampaign: (
     campaign: ICampaign,
     pendingSource?: CampaignPendingOutcomeSource,
   ) => void;
   getMissionsStore?: () => StoreApi<MissionsStore> | null;
+  getForcesStore?: () => StoreApi<ForcesStore> | null;
 }
 
 type CampaignStoreForRoster = StoreApi<CampaignStoreForRosterState> & {
@@ -47,6 +55,17 @@ export function registerCampaignStoreAccessor(
 
 export function getCampaignStoreForRoster(): CampaignStoreForRoster | null {
   return getCampaignStore?.() ?? null;
+}
+
+/** What a write to a pilot tells the server about the open campaign. */
+export function pilotWriteCampaign(): PilotWriteCampaign | null {
+  const campaign = getCampaignStoreForRoster()?.getState().campaign;
+  return campaign
+    ? {
+        campaignId: campaign.id,
+        corrections: campaign.battleCorrections?.length ?? 0,
+      }
+    : null;
 }
 
 // Zustand subscriptions run synchronously inside switchCampaign. Keep the cause
@@ -67,30 +86,43 @@ export function isInstallingServerCampaign(
   return serverInstall.campaign === null || serverInstall.campaign === next;
 }
 
-/** Install an authoritative row without making the dirty bridge treat it as an edit. */
-export function installServerCampaign(campaign: ICampaign): void {
-  const store = getCampaignStoreForRoster();
-  if (!store) return;
+/**
+ * Runs one store installation whose changes are the server's, not edits. The
+ * server has them, so a full browser storage does not stop it.
+ */
+function duringServerInstall(
+  store: object,
+  campaign: ICampaign | null,
+  install: () => void,
+): void {
   const previous = serverInstall;
-  serverInstall = { store, campaign: null };
+  serverInstall = { store, campaign };
   try {
-    store.getState().switchCampaign(campaign, 'server');
+    writeIfRoom(install);
   } finally {
     serverInstall = previous;
   }
+}
+
+/** Install an authoritative row without making the dirty bridge treat it as an edit. */
+export function installServerCampaign(
+  campaign: ICampaign,
+  source: 'server' | 'server-only' = 'server',
+): void {
+  const store = getCampaignStoreForRoster();
+  if (!store) return;
+  duringServerInstall(store, null, () =>
+    store.getState().switchCampaign(campaign, source),
+  );
 }
 
 /** Read the stored campaign back into the store, without that being an edit. */
 export function rehydrateStoredCampaign(): void {
   const store = getCampaignStoreForRoster();
   if (!store) return;
-  const previous = serverInstall;
-  serverInstall = { store, campaign: null };
-  try {
+  duringServerInstall(store, null, () => {
     void store.persist?.rehydrate();
-  } finally {
-    serverInstall = previous;
-  }
+  });
 }
 
 /**
@@ -102,11 +134,17 @@ export function rehydrateStoredCampaign(): void {
 export function installProjectedServerCampaign<
   S extends { campaign: ICampaign | null },
 >(store: StoreApi<S>, campaign: ICampaign): void {
-  const previous = serverInstall;
-  serverInstall = { store, campaign };
-  try {
-    store.setState({ campaign } as Partial<S>);
-  } finally {
-    serverInstall = previous;
-  }
+  duringServerInstall(store, campaign, () =>
+    store.setState({ campaign } as Partial<S>),
+  );
+}
+
+/** Installs the open campaign with the waiting results the server has. */
+export function installWaitingResults(campaign: ICampaign): void {
+  const store = getCampaignStoreForRoster();
+  if (!store) return;
+  const { pendingBattleOutcomes } = campaign;
+  duringServerInstall(store, campaign, () =>
+    store.setState({ campaign, pendingBattleOutcomes }),
+  );
 }

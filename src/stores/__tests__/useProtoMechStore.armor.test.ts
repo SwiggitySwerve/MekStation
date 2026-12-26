@@ -54,7 +54,7 @@ it('keeps manual armor on unrelated edits and only allocates when requested', ()
   initial.structureByLocation[L.TORSO] = 7;
   const store = createProtoMechStore(initial);
   const before = { ...store.getState().armorByLocation };
-  store.getState().setCruiseMP(6);
+  store.getState().setWalkMP(6);
   expect(store.getState().armorByLocation).toEqual(before);
   store.getState().autoAllocateArmor();
   expect(store.getState().armorByLocation[L.TORSO]).toBeLessThanOrEqual(14);

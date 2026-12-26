@@ -1,10 +1,10 @@
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
-import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 import type {
-  JournalAuthorityRecovery,
-  ShadowComparisonRecord,
-} from '@/lib/multiplayer/server/matchJournalAuthority';
+  IMatchMeta,
+  IMatchStore,
+} from '@/lib/multiplayer/server/IMatchStore';
+import type { JournalAuthorityRecovery } from '@/lib/multiplayer/server/matchJournalAuthority';
 import type { IDecideCommandBatchDeps } from '@/lib/multiplayer/server/matchJournalAuthority';
 import type { MatchRollbackBlockedReason } from '@/lib/multiplayer/server/matchRollbackReaderSelection';
 import type { AcceptedIntentTracker } from '@/lib/multiplayer/server/reconnection/AcceptedIntentTracker';
@@ -46,7 +46,7 @@ import {
   commandRequestFromIntent,
   readActorUnitId,
 } from '@/lib/multiplayer/server/ServerMatchHostIntentClaims';
-import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
+import { sidesOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
 import {
   commandsAnyUnit,
   matchUnitOwners,
@@ -63,15 +63,14 @@ import {
   prepareEventForSerialization,
   UnreadableStoredEventError,
 } from '@/utils/gameplay/gameEvents/serialization';
+import { battleUnits } from '@/utils/gameplay/gameState/reinforcementState';
+import { closedToGmCorrections } from '@/utils/gameplay/gmCorrectionRules';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { ICommandRejectionAuditPort } from './audit/CommandRejectionAudit';
 import type { MatchViewerHead } from './matchViewerHead';
 
-import {
-  runLegacyShadowComparison,
-  shadowAudienceInput,
-} from './journalAuthorityShadow';
+import { hostsAsWatcher, leadsFoggedMatch } from './fogFrames';
 import { awaitsLaunch } from './lobby/lobbyPresence';
 import { markMatchCompleted } from './matchCompletion';
 import { admitMatchIntent } from './matchIntentIdentity';
@@ -87,12 +86,10 @@ import {
 } from './ServerMatchHostPublication';
 import { UNIT_CONTROL_INTENT_PREFIX } from './ServerMatchHostUnitControl';
 
-/** Per-host journal-authority handle. Absent / disabled = live dispatch. */
+/** Per-host journal-authority handle. Absent = live dispatch. */
 export interface IJournalAuthorityHostHandle {
-  readonly enabled: boolean;
   /** A committed batch still awaiting verified adoption and publication. */
   readonly pendingCommandId?: string;
-  readonly shadow: boolean;
   readonly decideDeps: IDecideCommandBatchDeps;
   readonly d6: () => number;
   replaceSession(session: InteractiveSession): void;
@@ -100,7 +97,6 @@ export interface IJournalAuthorityHostHandle {
   setLastBroadcastSeq(sequence: number): void;
   publishDurableCombatOutcome(): Promise<void>;
   recordRecovery(recovery: JournalAuthorityRecovery | null): void;
-  recordShadowComparison(record: ShadowComparisonRecord): void;
 }
 
 /**
@@ -135,7 +131,7 @@ export interface IServerMatchHostIntentContext extends IServerMatchHostCaptureCo
   readonly pauseRefusal?: string;
   readonly sendRefusal: (message: IServerMessage) => void;
   readonly broadcastEvent: (message: IEventMessage) => Promise<void>;
-  /** Undelivered-only broadcast for the outbox resume pass (7.1); optional for test contexts, production always supplies it. */
+  /** Undelivered-only broadcast for the outbox resume pass; optional for test contexts, production always supplies it. */
   readonly broadcastUndeliveredEvent?: (
     message: IEventMessage,
   ) => Promise<void>;
@@ -150,19 +146,19 @@ export interface IServerMatchHostIntentContext extends IServerMatchHostCaptureCo
    */
   readonly viewerResolver: AuthorizedViewerResolver;
   /**
-   * harden-multiplayer-transport (M2) — per-connection token-bucket
-   * rate limiter (design D6). Heartbeats and replay traffic never
+   * Per-connection token-bucket
+   * rate limiter. Heartbeats and replay traffic never
    * reach `handleIntent`, so routing every intent through this limiter
    * exempts them automatically.
    */
   readonly rateLimiter: IntentRateLimiter;
   /**
-   * harden-multiplayer-transport (M2) — per-match accepted-intent-id
-   * set for replay-attack detection (design D7).
+   * Per-match accepted-intent-id
+   * set for replay-attack detection.
    */
   readonly acceptedIntents: AcceptedIntentTracker;
   /**
-   * Append-once rejection-audit sink (umbrella 18.2). Optional because a
+   * Append-once rejection-audit sink. Optional because a
    * host without a durable database - a browser session, a unit-test
    * harness - must still be able to refuse a command; absent means the
    * refusal simply goes unrecorded, never that it is withheld.
@@ -207,7 +203,7 @@ function phaseAlreadyEnded(
  * Apply an intent.
  *
  * `connectionKey` identifies the inbound socket so the per-connection
- * rate limiter (design D6) can debit the right bucket. The WebSocket
+ * rate limiter can debit the right bucket. The WebSocket
  * upgrade handler passes the per-socket identity; tests pass any
  * stable string. When omitted (legacy callers) a shared `'default'`
  * bucket is used — still bounded, just not per-connection.
@@ -256,7 +252,7 @@ export async function handleIntent(
   );
   if (principalMismatch) return principalMismatch;
 
-  // M3 (add-matchmaking-and-spectator) design D5 — a spectator can
+  // A spectator can
   // never produce an `Intent`. The spectator surface renders no intent
   // controls, but the server independently rejects ANY intent from a
   // `kind: 'spectator'` seat — engine-mutating intents AND lobby
@@ -288,8 +284,8 @@ export async function handleIntent(
   }
 
   // A rebuild in progress refuses first; only a live stream consults the
-  // branch port (inert without one). The admission projects its own view,
-  // servedBranchId included, so a rebuilt host is admitted on its branch.
+  // branch port (inert without one). The admission reads servedBranchId, so a
+  // rebuilt host is admitted on its branch.
   const refusal =
     refuseDuringHistoryRebuild(ctx, envelope) ??
     (await refuseLiveBranchFromIntent(ctx, envelope, verifiedPrincipalId));
@@ -322,28 +318,19 @@ export async function handleIntent(
   }
 
   const admission = await admitMatchIntent(ctx, envelope);
-  if (admission.kind === 'refused') {
-    return rejectCommand(
-      ctx,
-      envelope,
-      viewer,
-      admission.code,
-      admission.diagnostic,
-    );
-  }
-  if (admission.kind === 'committed' && ctx.journalAuthority?.enabled) {
-    const result = await resumeCommittedCommand(
-      ctx,
-      ctx.journalAuthority,
-      envelope,
-      admission.receipt,
-    );
-    return result.messages;
-  }
-
   // Two players may end the same phase at once. The second press has what it
-  // asked for: it is answered, and it does not end the next phase too.
-  if (phaseAlreadyEnded(ctx.session.getSession(), envelope.intent)) {
+  // asked for: it is answered, and it does not end the next phase too. It was
+  // given on the head the first one moved, so it is stale only in position.
+  const samePhasePress =
+    admission.kind === 'fresh' ||
+    (admission.kind === 'refused' &&
+      admission.code === 'STALE_BRANCH' &&
+      ctx.viewerHead?.streamGeneration ===
+        envelope.expectedHead?.streamGeneration);
+  if (
+    samePhasePress &&
+    phaseAlreadyEnded(ctx.session.getSession(), envelope.intent)
+  ) {
     if (envelope.intentId == null) return [];
     const ack: IServerMessage = {
       kind: 'IntentAck',
@@ -353,6 +340,24 @@ export async function handleIntent(
     };
     ctx.sendRefusal(ack);
     return [ack];
+  }
+  if (admission.kind === 'refused') {
+    return rejectCommand(
+      ctx,
+      envelope,
+      viewer,
+      admission.code,
+      admission.diagnostic,
+    );
+  }
+  if (admission.kind === 'committed' && ctx.journalAuthority) {
+    const result = await resumeCommittedCommand(
+      ctx,
+      ctx.journalAuthority,
+      envelope,
+      admission.receipt,
+    );
+    return result.messages;
   }
 
   // Only a new decision depends on whose unit or initiative choice it is
@@ -373,7 +378,7 @@ export async function handleIntent(
   if (
     envelope.intentId != null &&
     ctx.acceptedIntents.isDuplicate(envelope.intentId) &&
-    ctx.journalAuthority?.enabled !== true
+    !ctx.journalAuthority
   ) {
     return rejectCommand(
       ctx,
@@ -435,7 +440,7 @@ export async function handleIntent(
 
   const intentFingerprint =
     admission.kind === 'fresh' ? admission.intentFingerprint : undefined;
-  if (ctx.journalAuthority?.enabled) {
+  if (ctx.journalAuthority) {
     const result = await commitJournalAuthorityCommand(
       ctx,
       envelope,
@@ -450,9 +455,7 @@ export async function handleIntent(
   }
 
   const rollbackDice = ctx.installFreshCapture();
-  const headIndex = ctx.session.getSession().events.length;
   let newEvents: readonly IGameEvent[] = [];
-  let shadowEvents: readonly IGameEvent[] = [];
   try {
     await ctx.session.withValidatedCommand(
       () => dispatchToEngine(ctx.session, envelope.intent),
@@ -460,10 +463,9 @@ export async function handleIntent(
         requireIntentProgress(produced);
         // Include facts appended before this dispatch, such as domain lock
         // events. Validation must cover the same batch the cursor drains.
-        shadowEvents = ctx.stampRollsOnNewEvents(ctx.peekNewEvents());
         newEvents = stampIntentIdOnNewEvents(
           envelope.intentId,
-          shadowEvents,
+          ctx.stampRollsOnNewEvents(ctx.peekNewEvents()),
         ).map((event) =>
           prepareEventForSerialization(event, 'match-broadcast'),
         );
@@ -491,17 +493,6 @@ export async function handleIntent(
   // Only a readable batch can advance the publication cursor. Its stamps
   // were included in validation, before retaining the live command state.
   ctx.drainNewEvents();
-  if (ctx.journalAuthority?.shadow === true) {
-    const audience = await shadowAudienceInput(ctx.store, ctx.matchId);
-    runLegacyShadowComparison(ctx.journalAuthority, {
-      liveSession: ctx.session,
-      headIndex,
-      liveEvents: shadowEvents,
-      intent: envelope.intent,
-      intentId: envelope.intentId,
-      ...(audience !== null ? { audience } : {}),
-    });
-  }
   const published = await commitThenPublish({
     matchId: ctx.matchId,
     events: newEvents,
@@ -600,7 +591,7 @@ async function refuseUnauthorizedCommand(
           error.message,
           envelope.intentId,
         ),
-        ...(ctx.journalAuthority?.enabled
+        ...(ctx.journalAuthority
           ? { recoveryAction: RETRY_PENDING_ADMISSION }
           : {}),
       };
@@ -626,8 +617,11 @@ async function refuseUnauthorizedCommand(
 
 /**
  * Refuses a command the caller may not give: an order for a unit someone
- * else commands, a concession for a side they do not play on, and a phase
- * advance from a caller who commands no unit. A mission is conceded only by
+ * else commands, a concession or result claim for a side they do not play on,
+ * a ruling by anyone but the host, and a phase advance from a caller who
+ * commands no unit. Only the host corrects the battle, on either side, also a
+ * host who only watches. A
+ * mission is conceded only by
  * its host; elsewhere not while a teammate still fights. Before the launch
  * every battle command is refused.
  *
@@ -654,69 +648,148 @@ async function refuseForeignUnitCommand(
   if (verifiedPrincipalId === SERVER_INTERNAL_INTENT_CALLER) return null;
   const { intent } = envelope;
   const session = ctx.session.getSession();
-  const { units } = session.currentState;
+  const units = battleUnits(session.currentState);
   const refuse = (diagnostic: string, shown?: string) =>
     // Match unknown-unit and engine refusals: ownership must not reveal a hidden unit's existence.
     rejectCommand(ctx, envelope, viewer, 'INVALID_INTENT', diagnostic, shown);
 
   const meta = await ctx.store.getMatchMeta(ctx.matchId);
   if (awaitsLaunch(meta)) return refuse('match-not-launched');
+  if (intent.kind === 'GmCorrection') {
+    if (verifiedPrincipalId !== meta.hostPlayerId)
+      return refuse('not-host', 'Only the host can correct the battle.');
+    // Refusals name hidden things, so with hidden information only a host who
+    // holds no side at this moment may ask.
+    const closed = closedToGmCorrections(session);
+    return closed && !leadsFoggedMatch(meta, verifiedPrincipalId)
+      ? refuse('hidden-information', closed)
+      : null;
+  }
+  if (intent.kind === 'RevealUnit')
+    return leadsFoggedMatch(meta, verifiedPrincipalId)
+      ? null
+      : refuse('not-game-master');
 
   const actorUnitId = readActorUnitId(intent);
-  const unitSide = actorUnitId === null ? undefined : units[actorUnitId]?.side;
+  // A unit still on its way takes no other order.
+  const orderable =
+    intent.kind === 'ChooseArrivalHex' ? units : session.currentState.units;
+  const unitSide =
+    actorUnitId === null ? undefined : orderable[actorUnitId]?.side;
   if (actorUnitId !== null && unitSide === undefined)
     return refuse('unit-unavailable');
   if (
     actorUnitId === null &&
     intent.kind !== 'AdvancePhase' &&
-    intent.kind !== 'Concede'
+    intent.kind !== 'Concede' &&
+    intent.kind !== 'DeclareResult'
   )
     return null;
 
   const { coopCampaign, coopMission, sideAssignments } = meta;
   // Co-op pools every player's units on the `player` side, whatever seat
   // they hold.
-  const callerSide = sideOfPlayer(sideAssignments, verifiedPrincipalId);
+  const callerSides: readonly string[] = sidesOfPlayer(
+    sideAssignments,
+    verifiedPrincipalId,
+  );
   const owners = matchUnitOwners(meta, session.units);
   // Someone who only watches is a member of the match, not a player in it.
   const commandsNothing =
     (coopMission !== undefined || owners.size > 0) &&
     !commandsAnyUnit(owners, units, verifiedPrincipalId);
 
-  if (intent.kind === 'Concede') {
-    // Conceding for the other side would win the battle. A mission host who
-    // only leads holds no side there and speaks for the crew.
-    const played = coopCampaign
-      ? 'player'
-      : (callerSide ?? (coopMission ? 'player' : undefined));
-    if (played !== intent.side) return refuse('side-not-played');
+  // Conceding for the other side would win the battle. A mission host who
+  // only leads holds no side there and speaks for the crew.
+  const crewSpeaksForPlayer =
+    coopCampaign || (coopMission && callerSides.length === 0);
+  const played = crewSpeaksForPlayer ? ['player'] : callerSides;
+  const refuseGivingUp = (side: string) => {
     // Only the host gives up a mission for everyone.
     if (coopMission)
       return verifiedPrincipalId === meta.hostPlayerId
         ? null
         : refuse('not-host', 'Only the host can concede this mission.');
-    return teammateStillFights(owners, units, intent.side, verifiedPrincipalId)
+    return teammateStillFights(owners, units, side, verifiedPrincipalId)
       ? refuse('teammate-still-fights')
       : null;
+  };
+  if (intent.kind === 'Concede') {
+    if (!played.includes(intent.side)) return refuse('side-not-played');
+    return refuseGivingUp(intent.side);
+  }
+  if (intent.kind === 'DeclareResult') {
+    // No side named: the game master's ruling, and the host is the game master.
+    if (intent.side === undefined)
+      return verifiedPrincipalId === meta.hostPlayerId
+        ? null
+        : refuse('not-game-master', 'Only the game master can rule.');
+    if (!played.includes(intent.side)) return refuse('side-not-played');
+    const { winner } = intent;
+    if (winner === null) return null;
+    // Naming the enemy is giving up.
+    if (winner !== 'draw' && winner !== intent.side)
+      return refuseGivingUp(intent.side);
+    return otherSideCanAnswer(meta, intent.side)
+      ? null
+      : refuse(
+          'nobody-to-answer',
+          'Nobody on the other side can answer. The game master decides.',
+        );
   }
   if (intent.kind === 'AdvancePhase') {
     if (commandsNothing) return refuse('no-unit-commanded');
     if (intent.firstMover === undefined) return null;
     const winner = pendingInitiativeWinner(session);
-    const caller = coopCampaign || coopMission ? 'player' : callerSide;
-    return winner && caller === winner ? null : refuse('initiative-not-owned');
+    const callers = coopCampaign || coopMission ? ['player'] : callerSides;
+    return winner && callers.includes(winner)
+      ? null
+      : refuse('initiative-not-owned');
   }
 
   if (coopCampaign || actorUnitId === null) return null;
-  const allowed =
-    mayCommandUnit(owners, units, actorUnitId, verifiedPrincipalId) ??
-    (!coopMission && (callerSide === undefined || callerSide === unitSide));
-  return allowed ? null : refuse('unit-not-owned');
+  const mayOrder = (unitId: string): boolean => {
+    const side = units[unitId]?.side;
+    return (
+      mayCommandUnit(owners, units, unitId, verifiedPrincipalId) ??
+      (!coopMission &&
+        (callerSides.length === 0 ||
+          (side !== undefined && callerSides.includes(side))))
+    );
+  };
+  // Getting on is an order to the infantry too: each player commands only
+  // their own units, or those they stand in for. MegaMek differs, any unit of
+  // the side gets on (MoveStep.java:3876, Entity.java:10103). Getting off is
+  // the vehicle's alone: a teammate's platoon that a stand-in took aboard must
+  // get out.
+  const boarding =
+    intent.kind === 'Move' && intent.cargo?.kind === 'load'
+      ? intent.cargo.unitIds
+      : [];
+  return [actorUnitId, ...boarding].every(mayOrder)
+    ? null
+    : refuse('unit-not-owned');
+}
+
+/** Whether a person plays the other side, and so can agree to a claim. */
+function otherSideCanAnswer(
+  { seats, sideAssignments }: IMatchMeta,
+  side: string,
+): boolean {
+  const rivals = (sideAssignments ?? []).filter((each) => each.side !== side);
+  if (!seats?.length) return rivals.length > 0;
+  return rivals.some(({ playerId }) =>
+    seats.some(
+      (seat) => seat.kind === 'human' && seat.occupant?.playerId === playerId,
+    ),
+  );
 }
 
 /**
- * M3 design D5 — reject an intent that originates from a
- * `kind: 'spectator'` seat. Returns the broadcast `Error` list when the
+ * Reject an intent that originates from a
+ * `kind: 'spectator'` seat, except that a host who watches may reveal a unit
+ * and correct the battle.
+ * Returns the broadcast `Error` list when the
  * envelope's `playerId` occupies a spectator seat, or `null` when the
  * player is a participant (or seat metadata is unavailable, in which
  * case the normal intent path runs).
@@ -730,15 +803,21 @@ async function rejectSpectatorIntent(
   envelope: IIntent,
 ): Promise<readonly IServerMessage[] | null> {
   let seats: readonly IMatchSeat[];
+  let mayRule: boolean;
   try {
     const meta = await ctx.store.getMatchMeta(ctx.matchId);
     seats = meta.seats ?? [];
+    // Whether it may be done in this battle is asked with the order's kind.
+    mayRule =
+      (envelope.intent.kind === 'RevealUnit' ||
+        envelope.intent.kind === 'GmCorrection') &&
+      hostsAsWatcher(meta, envelope.playerId);
   } catch {
     // No seat metadata — cannot classify the player. Fall through to
     // the normal intent path rather than blocking a legitimate intent.
     return null;
   }
-  if (!isSpectatorPlayer(seats, envelope.playerId)) {
+  if (!isSpectatorPlayer(seats, envelope.playerId) || mayRule) {
     return null;
   }
   const err = errorMessage(

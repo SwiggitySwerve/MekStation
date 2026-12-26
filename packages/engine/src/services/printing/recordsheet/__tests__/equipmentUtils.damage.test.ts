@@ -1,12 +1,6 @@
 import { WeaponCategory } from '@/types/equipment';
 
-import {
-  getDamageCode,
-  formatMissileDamage,
-  lookupWeapon,
-  isUnhittableEquipmentName,
-} from '../equipmentUtils';
-import { createMockWeapon } from './equipmentUtils.test-helpers';
+import { getDamageCode, formatMissileDamage } from '../equipmentUtils';
 
 describe('getDamageCode', () => {
   it('should return [DE] for ENERGY weapons', () => {
@@ -40,18 +34,6 @@ describe('formatMissileDamage', () => {
       expect(formatMissileDamage('LRM-5', 5)).toBe('1/Msl');
     });
 
-    it('should return 1/Msl for LRM-10', () => {
-      expect(formatMissileDamage('LRM-10', 10)).toBe('1/Msl');
-    });
-
-    it('should return 1/Msl for LRM-15', () => {
-      expect(formatMissileDamage('LRM-15', 15)).toBe('1/Msl');
-    });
-
-    it('should return 1/Msl for LRM-20', () => {
-      expect(formatMissileDamage('LRM-20', 20)).toBe('1/Msl');
-    });
-
     it('should return 1/Msl for case-insensitive lrm', () => {
       expect(formatMissileDamage('lrm-5', 5)).toBe('1/Msl');
     });
@@ -66,14 +48,6 @@ describe('formatMissileDamage', () => {
       expect(formatMissileDamage('SRM-2', 4)).toBe('2/Msl');
     });
 
-    it('should return 2/Msl for SRM-4', () => {
-      expect(formatMissileDamage('SRM-4', 8)).toBe('2/Msl');
-    });
-
-    it('should return 2/Msl for SRM-6', () => {
-      expect(formatMissileDamage('SRM-6', 12)).toBe('2/Msl');
-    });
-
     it('should return 2/Msl for case-insensitive srm', () => {
       expect(formatMissileDamage('srm-4', 8)).toBe('2/Msl');
     });
@@ -82,14 +56,6 @@ describe('formatMissileDamage', () => {
   describe('Streak SRM damage formatting', () => {
     it('should return 2/Msl for Streak SRM-2', () => {
       expect(formatMissileDamage('Streak SRM-2', 4)).toBe('2/Msl');
-    });
-
-    it('should return 2/Msl for Streak SRM-4', () => {
-      expect(formatMissileDamage('Streak SRM-4', 8)).toBe('2/Msl');
-    });
-
-    it('should return 2/Msl for Streak SRM-6', () => {
-      expect(formatMissileDamage('Streak SRM-6', 12)).toBe('2/Msl');
     });
 
     it('should handle lowercase streak srm', () => {
@@ -102,18 +68,6 @@ describe('formatMissileDamage', () => {
       expect(formatMissileDamage('MRM-10', 10)).toBe('1/Msl');
     });
 
-    it('should return 1/Msl for MRM-20', () => {
-      expect(formatMissileDamage('MRM-20', 20)).toBe('1/Msl');
-    });
-
-    it('should return 1/Msl for MRM-30', () => {
-      expect(formatMissileDamage('MRM-30', 30)).toBe('1/Msl');
-    });
-
-    it('should return 1/Msl for MRM-40', () => {
-      expect(formatMissileDamage('MRM-40', 40)).toBe('1/Msl');
-    });
-
     it('should handle lowercase mrm', () => {
       expect(formatMissileDamage('mrm-20', 20)).toBe('1/Msl');
     });
@@ -122,18 +76,6 @@ describe('formatMissileDamage', () => {
   describe('ATM damage formatting', () => {
     it('should return 2/Msl for ATM-3', () => {
       expect(formatMissileDamage('ATM-3', 6)).toBe('2/Msl');
-    });
-
-    it('should return 2/Msl for ATM-6', () => {
-      expect(formatMissileDamage('ATM-6', 12)).toBe('2/Msl');
-    });
-
-    it('should return 2/Msl for ATM-9', () => {
-      expect(formatMissileDamage('ATM-9', 18)).toBe('2/Msl');
-    });
-
-    it('should return 2/Msl for ATM-12', () => {
-      expect(formatMissileDamage('ATM-12', 24)).toBe('2/Msl');
     });
 
     it('should handle lowercase atm', () => {

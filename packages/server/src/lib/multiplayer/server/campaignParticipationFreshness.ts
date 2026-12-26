@@ -1,24 +1,16 @@
 /**
- * A mission choice goes stale when the units behind it do
- * (umbrella task 9.2, the readiness half).
+ * A mission choice goes stale when the units behind it do.
  *
  * A participation record is a player saying "this force, this mission,
  * deploying or not". The campaign then keeps moving underneath it —
  * days advance, battles resolve, mechs are destroyed or damaged so they
- * must stay home — and nothing revisited that choice.
+ * must stay home.
  *
- * The revision counter that looks like it should have caught this does
- * not: `ICampaignHostRegistryEntry.advanceRevision` is never called by
- * production code, so `entry.revision` is frozen at registration and the
- * `stale-revision` refusal in participation admission can never fire.
- * Grepped rather than assumed — the only references are one test and one
- * test stub.
- *
- * The harm was bounded but landed at the worst moment. A stale choice
- * naming a destroyed unit is caught at LAUNCH, by
- * `materializeCampaignMissionEncounter` throwing "roster contains
- * blocked unit" — so players discovered it as a failed launch rather
- * than as a choice that quietly needed remaking.
+ * The `stale-revision` refusal in participation admission does not catch
+ * this: nothing in production calls
+ * `ICampaignHostRegistryEntry.advanceRevision`, so `entry.revision` never
+ * moves. A stale choice that got through would fail the launch, where
+ * `materializeCampaignMissionEncounter` throws on a blocked unit.
  *
  * COMPUTED, NOT STORED. This filters at read time from current state
  * rather than clearing records when something happens. A stored

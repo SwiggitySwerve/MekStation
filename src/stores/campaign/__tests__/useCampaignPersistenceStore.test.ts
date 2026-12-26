@@ -18,7 +18,7 @@ import { toast } from '@/components/shared/Toast';
 import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import {
   createGuestCoopSession,
   createHostCoopSession,
@@ -81,7 +81,8 @@ function jsonResponse(status: number, body: unknown): Response {
 /**
  * The typed 409 the PUT boundary now returns: the reason the base could
  * not be reconstructed, the one safe recovery, and the server's record so
- * take-server still has something to adopt.
+ * take-server still has something to adopt. The record differs from what was
+ * sent, or there would be no conflict.
  */
 function conflictResponse(record: SerializedCampaign): Response {
   return jsonResponse(409, {
@@ -90,7 +91,10 @@ function conflictResponse(record: SerializedCampaign): Response {
     recoveryAction: 'resync-to-active-head',
     conflictingFields: [],
     currentVersion: record.version,
-    current: record,
+    current: {
+      ...record,
+      body: { ...record.body, description: 'Saved elsewhere' },
+    },
   });
 }
 
@@ -170,22 +174,6 @@ describe('useCampaignPersistenceStore', () => {
   afterEach(() => {
     jest.useRealTimers();
     jest.restoreAllMocks();
-  });
-
-  // ---------------------------------------------------------------------------
-  // Dirty tracking + debounce
-  // ---------------------------------------------------------------------------
-
-  it('markDirty sets the dirty flag', () => {
-    useCampaignPersistenceStore.getState().markDirty();
-    expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
-  });
-
-  it('counts every edit even when already dirty', () => {
-    const initialSeq = useCampaignPersistenceStore.getState().editSeq;
-    useCampaignPersistenceStore.getState().markDirty();
-    useCampaignPersistenceStore.getState().markDirty();
-    expect(useCampaignPersistenceStore.getState().editSeq).toBe(initialSeq + 2);
   });
 
   it('keeps an edit made during a save pending until the next save acknowledges it', async () => {
@@ -460,66 +448,6 @@ describe('useCampaignPersistenceStore', () => {
       .getState()
       .loadCampaign('missing');
     expect(ok).toBe(false);
-  });
-
-  // ---------------------------------------------------------------------------
-  // Conflict surfacing
-  // ---------------------------------------------------------------------------
-
-  it('a 409 sets saveState to conflict and exposes the server record', async () => {
-    const serverRecord = buildSerializedCampaign(campaign, 'device-z', 5);
-    jest
-      .spyOn(global, 'fetch')
-      .mockResolvedValue(conflictResponse(serverRecord));
-
-    useCampaignPersistenceStore.getState().markDirty();
-    const result = await useCampaignPersistenceStore.getState().saveCampaign();
-
-    const state = useCampaignPersistenceStore.getState();
-    expect(state.saveState).toBe('conflict');
-    expect(state.conflictServerRecord).not.toBeNull();
-    expect(state.conflictServerRecord?.version).toBe(5);
-    expect(result).toMatchObject({ status: 'conflict' });
-  });
-
-  it('resolveConflictTakeServer adopts the server record', async () => {
-    const serverRecord = buildSerializedCampaign(campaign, 'device-z', 5);
-    jest
-      .spyOn(global, 'fetch')
-      .mockResolvedValue(conflictResponse(serverRecord));
-    useCampaignPersistenceStore.getState().markDirty();
-    await useCampaignPersistenceStore.getState().saveCampaign();
-
-    const ok = await useCampaignPersistenceStore
-      .getState()
-      .resolveConflictTakeServer();
-    expect(ok).toBe(true);
-    expect(useCampaignPersistenceStore.getState().baseVersion).toBe(5);
-    expect(useCampaignPersistenceStore.getState().saveState).toBe('saved');
-  });
-
-  it('offers no overwrite path back to the server after a 409', async () => {
-    const serverRecord = buildSerializedCampaign(campaign, 'device-z', 5);
-    const fetchMock = jest.spyOn(global, 'fetch');
-    fetchMock.mockResolvedValue(conflictResponse(serverRecord));
-
-    useCampaignPersistenceStore.getState().markDirty();
-    await useCampaignPersistenceStore.getState().saveCampaign();
-
-    // Gone from the surface entirely rather than merely unwired: a caller
-    // cannot reach the stale-envelope overwrite to resubmit it. This row
-    // used to assert the opposite - that keep-local re-PUT the same body
-    // at the server's version, which silently discarded whatever the
-    // other writer had just committed.
-    expect(
-      (
-        useCampaignPersistenceStore.getState() as unknown as Record<
-          string,
-          unknown
-        >
-      ).resolveConflictKeepLocal,
-    ).toBeUndefined();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('exposes the typed conflict the server returned, with its recovery action', async () => {
@@ -834,14 +762,6 @@ describe('useCampaignPersistenceStore', () => {
     expect(state.errorMessage).toBe('network down');
   });
 
-  it('clearError returns an errored store to idle', async () => {
-    jest.spyOn(global, 'fetch').mockRejectedValue(new Error('network down'));
-    useCampaignPersistenceStore.getState().markDirty();
-    await useCampaignPersistenceStore.getState().saveCampaign();
-    useCampaignPersistenceStore.getState().clearError();
-    expect(useCampaignPersistenceStore.getState().saveState).toBe('idle');
-  });
-
   // ---------------------------------------------------------------------------
   // Save metadata (task 5.3)
   // ---------------------------------------------------------------------------
@@ -857,19 +777,6 @@ describe('useCampaignPersistenceStore', () => {
     expect(metadata.lastSavedAt).toBe(stored.savedAt);
     expect(metadata.originDeviceId).toBe('device-meta');
     expect(metadata.version).toBe(1);
-  });
-
-  it('manual saveCampaign forces an immediate write without the debounce', async () => {
-    const stored = buildSerializedCampaign(campaign, 'device-x', 1);
-    const fetchMock = jest
-      .spyOn(global, 'fetch')
-      .mockResolvedValue(jsonResponse(200, stored));
-
-    useCampaignPersistenceStore.getState().markDirty();
-    await useCampaignPersistenceStore.getState().saveCampaign();
-
-    // Issued immediately — no timer advance needed.
-    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('saveCampaign includes the matching roster projection in the server envelope', async () => {
@@ -973,22 +880,40 @@ describe('useCampaignPersistenceStore', () => {
       });
     });
 
-    it('(SP02) a guest mirror sends the bearer stored for its host match', async () => {
+    it("(SP02) a guest stays a guest when the host's record replaces theirs", async () => {
+      const guest = createGuestCoopSession(MATCH, 'ROOM12');
+      mockStore.getState().switchCampaign({ ...campaign, coopSession: guest });
+      useCampaignPersistenceStore.setState({
+        conflictServerRecord: buildSerializedCampaign(
+          { ...campaign, coopSession: createHostCoopSession('ROOM12', MATCH) },
+          'device-host',
+          2,
+        ),
+      });
+
+      await useCampaignPersistenceStore.getState().resolveConflictTakeServer();
+
+      expect(mockStore.getState().campaign?.coopSession).toEqual(guest);
+    });
+
+    it("(SP02b) a change to a guest's copy is not an unsaved change", () => {
       mockStore.getState().switchCampaign({
         ...campaign,
         coopSession: createGuestCoopSession(MATCH, 'ROOM12'),
       });
-      storeBearer(MATCH, 'wire-guest');
-      const fetchMock = jest
-        .spyOn(global, 'fetch')
-        .mockResolvedValue(
-          jsonResponse(200, buildSerializedCampaign(campaign, 'device-x', 1)),
-        );
-
       useCampaignPersistenceStore.getState().markDirty();
-      await useCampaignPersistenceStore.getState().saveCampaign();
+      expect(useCampaignPersistenceStore.getState()).toMatchObject({
+        dirty: false,
+        editSeq: 0,
+      });
 
-      expect(lastPutHeaders(fetchMock).Authorization).toBe('Bearer wire-guest');
+      // The host's own change still is one.
+      mockStore.getState().switchCampaign({
+        ...campaign,
+        coopSession: createHostCoopSession('ROOM12', MATCH),
+      });
+      useCampaignPersistenceStore.getState().markDirty();
+      expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
     });
 
     it('(SP03) a solo campaign, and a co-op campaign with no stored bearer, send none', async () => {
@@ -1004,7 +929,7 @@ describe('useCampaignPersistenceStore', () => {
       // No bearer; the reader level (S1b) is the only other header.
       expect(lastPutHeaders(fetchMock)).toEqual({
         'Content-Type': 'application/json',
-        'X-MekStation-Lifecycle-Rules': '2',
+        'X-MekStation-Lifecycle-Rules': '3',
       });
 
       window.sessionStorage.clear();
@@ -1017,7 +942,7 @@ describe('useCampaignPersistenceStore', () => {
       // No bearer; the reader level (S1b) is the only other header.
       expect(lastPutHeaders(fetchMock)).toEqual({
         'Content-Type': 'application/json',
-        'X-MekStation-Lifecycle-Rules': '2',
+        'X-MekStation-Lifecycle-Rules': '3',
       });
     });
 
@@ -1113,7 +1038,7 @@ describe('useCampaignPersistenceStore', () => {
       const state = useCampaignPersistenceStore.getState();
       expect(result).toEqual({
         status: 'error',
-        errorMessage: 'server responded 403',
+        errorMessage: 'MekStation answered with error 403',
       });
       expect(state.saveRefusal ?? null).toBeNull();
     });

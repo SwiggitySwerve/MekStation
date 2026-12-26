@@ -64,6 +64,58 @@ const QUAD_NATIVE_KEY_BY_ALIAS: Readonly<Record<string, string>> = {
   REAR_LEFT_LEG: 'LEFT_LEG',
 };
 
+/** The name a FrankenMek's per-location facts use for a location. */
+export function frankenLocationKey(location: MechLocation): string {
+  return LOCATION_SERIALIZED_KEY[location] ?? location;
+}
+
+/** The tonnage of the 'Mech a location came from: the stated value (a quad's
+ * front and rear legs also answer to the arm and leg names), else the default
+ * (MegaMek 48fcb2f64 Mek.java:655-676). */
+export function frankenDonorTonnage(
+  tonnage: number,
+  locationTonnage: Readonly<Record<string, number>>,
+  location: MechLocation,
+): number {
+  const key = frankenLocationKey(location);
+  const nativeAlias = QUAD_NATIVE_KEY_BY_ALIAS[key];
+  const declared =
+    locationTonnage[key] ??
+    (nativeAlias !== undefined ? locationTonnage[nativeAlias] : undefined);
+  return declared === undefined
+    ? defaultFrankenTonnage(tonnage)
+    : Math.max(10, Math.ceil(declared));
+}
+
+/** The structure type a location came with, as stated; the 'Mech's own where
+ * none is. */
+export function frankenDonorTypeName(
+  structure: ISerializedStructure,
+  location: MechLocation,
+): string {
+  const key = frankenLocationKey(location);
+  const alias = QUAD_NATIVE_KEY_BY_ALIAS[key];
+  const types = structure.typeByLocation ?? {};
+  return (
+    types[key] ??
+    (alias === undefined ? undefined : types[alias]) ??
+    structure.type
+  );
+}
+
+/** The tonnage that sets the weight of a jump jet in a FrankenMek location:
+ * its donor's, never more than the center torso's (MiscType.java:856-865). */
+export function frankenJumpJetTonnage(
+  tonnage: number,
+  locationTonnage: Readonly<Record<string, number>>,
+  location: MechLocation,
+): number {
+  return Math.min(
+    frankenDonorTonnage(tonnage, locationTonnage, location),
+    frankenDonorTonnage(tonnage, locationTonnage, MechLocation.CENTER_TORSO),
+  );
+}
+
 /**
  * Total FrankenMek internal structure points across every location for the
  * configuration. Each location uses its own sanitized donor tonnage, falling
@@ -75,18 +127,13 @@ export function calculateFrankenStructurePoints(
   configuration: MechConfiguration,
   locationTonnage: Readonly<Record<string, number>>,
 ): number {
-  const defaultTonnage = defaultFrankenTonnage(tonnage);
   let total = 0;
   for (const location of getLocationsForConfig(configuration)) {
-    const key = LOCATION_SERIALIZED_KEY[location];
-    const nativeAlias = key ? QUAD_NATIVE_KEY_BY_ALIAS[key] : undefined;
-    const declared =
-      (key !== undefined ? locationTonnage[key] : undefined) ??
-      (nativeAlias !== undefined ? locationTonnage[nativeAlias] : undefined);
-    const donorTonnage =
-      declared === undefined
-        ? defaultTonnage
-        : Math.max(10, Math.ceil(declared));
+    const donorTonnage = frankenDonorTonnage(
+      tonnage,
+      locationTonnage,
+      location,
+    );
     const tableTonnage =
       STRUCTURE_POINTS_TABLE[donorTonnage] !== undefined
         ? donorTonnage
@@ -199,7 +246,7 @@ function structureMass(
 
 /** Mek.locationIsLeg by key: LL/RL (Mek), plus CL on a tripod (TripodMek.java:101-103). On a quad the
  * arm indices are the front legs (QuadMek.java:265-268), the STRUCTURE_SECTIONS alias pairs. */
-function isFrankenLegKey(
+export function isFrankenLegKey(
   key: string,
   configuration: MechConfiguration,
 ): boolean {

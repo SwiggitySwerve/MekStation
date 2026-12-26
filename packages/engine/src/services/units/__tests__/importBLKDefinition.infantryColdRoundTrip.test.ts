@@ -31,11 +31,11 @@ import {
   computeInfantryCarryingWeightFromContract,
   computeInfantryCarryingWeightFromState,
 } from '@/utils/construction/infantry/carryingWeight';
+import { resolveEffectiveInfantryFacts } from '@/utils/construction/infantry/infantryEffectiveFacts';
 import {
   AMBIGUOUS_INFANTRY_MECHANIZED_REASON,
-  resolveEffectiveInfantryFacts,
   resolveEffectiveInfantryMotion,
-} from '@/utils/construction/infantry/infantryEffectiveFacts';
+} from '@/utils/construction/infantry/infantryMotionFacts';
 import { mapSourceArmorKit } from '@/utils/construction/infantry/libraryMappingHelpers';
 import { computeInfantrySourceConstruction } from '@/utils/construction/infantry/sourceWeight';
 
@@ -366,7 +366,7 @@ describe('Infantry cold BLK import, detached edits, motion identity, and custom 
       const exported = blkExporter.export(edited);
       expect(exported.success).toBe(true);
       const parsed = parseBlkOrThrow(exported.content!);
-      expect(parsed.secondary).toBe('SRM Launcher');
+      expect(parsed.secondary).toBe('SRM Launcher (Light)');
       expect(parsed.secondn).toBe(2);
 
       const projected = projectInfantryEditorDefinition(edited);

@@ -8,6 +8,8 @@ import type {
   IInterventionLedgerRecord,
 } from '@/types/interventions';
 
+import { definedObjectPatch } from './gmInterventionHelpers';
+
 type CombatRecord = IInterventionLedgerRecord<
   IGmPrivateMetadata,
   IGmCombatPublicEffect,
@@ -52,29 +54,26 @@ function applyGmCombatProjectedEffect(
   switch (effect.family) {
     case 'reposition-facing':
       return appendGmCombatEvent(
-        patchUnit(state, effect.unitId, definedUnitPatch(effect.after)),
+        patchUnit(state, effect.unitId, definedObjectPatch(effect.after)),
         effect,
       );
     case 'damage-critical':
+    case 'attack-resolution':
       return appendGmCombatEvent(
         patchUnit(state, effect.unitId, damagePatch(state, effect)),
         effect,
       );
     case 'heat-ammo':
       return appendGmCombatEvent(
-        patchUnit(state, effect.unitId, definedUnitPatch(effect.after)),
+        patchUnit(state, effect.unitId, definedObjectPatch(effect.after)),
         effect,
       );
     case 'turn-order':
       return appendGmCombatEvent(applyTurnOrderEffect(state, effect), effect);
     case 'lifecycle':
+    case 'equipment-restore':
       return appendGmCombatEvent(
         patchUnit(state, effect.unitId, effect.after),
-        effect,
-      );
-    case 'attack-resolution':
-      return appendGmCombatEvent(
-        applyAttackResolutionEffect(state, effect),
         effect,
       );
     case 'objective-state':
@@ -90,10 +89,10 @@ function damagePatch(
   state: IGmCombatInterventionState,
   effect: Extract<
     IGmCombatProjectedEffect,
-    { readonly family: 'damage-critical' }
+    { readonly family: 'damage-critical' | 'attack-resolution' }
   >,
 ): Partial<IGmCombatInterventionUnitState> {
-  const patch = definedUnitPatch(effect.after);
+  const patch = definedObjectPatch(effect.after);
   const combat = state.units[effect.unitId]?.combatState;
   if (combat?.kind !== 'vehicle') return patch;
   return {
@@ -131,22 +130,6 @@ function applyTurnOrderEffect(
     ...(effect.after.activeUnitId !== undefined
       ? { activeUnitId: effect.after.activeUnitId }
       : {}),
-  };
-}
-
-function applyAttackResolutionEffect(
-  state: IGmCombatInterventionState,
-  effect: Extract<
-    IGmCombatProjectedEffect,
-    { readonly family: 'attack-resolution' }
-  >,
-): IGmCombatInterventionState {
-  return {
-    ...state,
-    attackResolutionCorrections: {
-      ...(state.attackResolutionCorrections ?? {}),
-      [effect.attackId]: effect.after,
-    },
   };
 }
 
@@ -194,13 +177,4 @@ function appendGmCombatEvent(
     ...state,
     gmInterventionEvents: [...(state.gmInterventionEvents ?? []), effect],
   };
-}
-
-function definedUnitPatch<T extends Partial<IGmCombatInterventionUnitState>>(
-  value: T,
-): Partial<IGmCombatInterventionUnitState> {
-  const entries = Object.entries(value).filter(
-    ([, entryValue]) => entryValue !== undefined,
-  );
-  return Object.fromEntries(entries) as Partial<IGmCombatInterventionUnitState>;
 }

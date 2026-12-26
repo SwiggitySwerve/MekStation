@@ -1,19 +1,8 @@
 /**
- * The legacy campaign baseline is a per-viewer projection (umbrella 12.1).
- *
- * The 11.1 scope boundary filters EVENTS, and the six-surface inventory
- * found the hole it leaves: `CampaignSyncSession.buildBaselineEvent`
- * serialized `host.buildSnapshotPayload()` - the FULL folded campaign
- * state - to every admitted viewer. A gm-scoped fact was withheld from a
- * player's live stream and then handed to them anyway, folded into the
- * baseline they hydrate from. `projectCampaignStreamForGrant` had already
- * reasoned this through for the grant arm (a stored full-state snapshot
- * REPLACES state wholesale, so a partially-scoped viewer must not receive
- * one); the legacy arm had not.
- *
- * Every row here drives the REAL host and the REAL session. The leak rows
- * were red before `buildBaselineEvent` consumed the shared per-viewer
- * projection contract.
+ * The legacy campaign baseline is a per-viewer projection: a gm-scoped fact
+ * withheld from a player's live stream must not reach them folded into the
+ * baseline `CampaignSyncSession.buildBaselineEvent` sends. Every row drives
+ * the real host and the real session.
  */
 
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -267,8 +256,8 @@ describe('cold recovery reaches the guarded path', () => {
       P1_ID,
     );
     expect(rejoin.ok).toBe(true);
-    // Falsification: read the baseline from host.buildSnapshotPayload()
-    // and this reds while every live row stays green.
+    // Falsification: send the full folded state as the baseline and this
+    // reds while every live row stays green.
     expect(Object.keys(baselineOf(seen).payload.state.pilots)).not.toContain(
       'pilot-gm-only',
     );
@@ -574,7 +563,7 @@ describe('U94 - the small-gap tail and live fan-out obey the baseline law', () =
     const { host, session, roomCode } = await journalSession();
     await host._commitEventsForTests(hiddenPilot('gm', 'pilot-gm-only'));
     await appendCheckpoint(host);
-    session.hostDisconnected();
+    host.close();
 
     const rebuilt = new CampaignMatchHost({
       campaignId: CAMPAIGN_ID,

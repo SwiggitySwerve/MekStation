@@ -10,51 +10,14 @@
 
 import { test, expect, type Page } from '@playwright/test';
 
-import { getStoreState } from './helpers/store';
-
-// =============================================================================
-// Types
-// =============================================================================
-
-/** Minimal shape of the gameplay store for Quick Play assertions. */
-interface QuickPlayState {
-  readonly session: {
-    readonly id: string;
-    readonly units: readonly {
-      readonly id: string;
-      readonly unitRef: string;
-    }[];
-    readonly currentState: {
-      readonly status: string;
-      readonly turn: number;
-      readonly phase: string;
-      readonly result?: {
-        readonly winner: string;
-        readonly reason: string;
-      };
-      readonly units: Record<
-        string,
-        {
-          readonly id: string;
-          readonly side: 'player' | 'opponent';
-          readonly destroyed: boolean;
-          readonly armor: Record<string, number>;
-        }
-      >;
-    };
-  } | null;
-  readonly interactiveSession: {
-    getMovementCapability: (unitId: string) => unknown;
-    getUnitWeapons: (unitId: string) => readonly unknown[];
-  } | null;
-  readonly interactivePhase: string;
-}
+import { startInteractiveQuickSkirmish } from './helpers/interactiveQuickSkirmish';
 
 interface QuickPlayRecoverySnapshot {
   readonly sessionId: string | undefined;
   readonly unitIds: readonly string[];
   readonly unitRefs: readonly string[];
   readonly stateUnitIds: readonly string[];
+  readonly waitingUnitIds: readonly string[];
   readonly movementReady: Record<string, boolean>;
   readonly weaponsReady: Record<string, boolean>;
 }
@@ -71,6 +34,7 @@ async function waitForStoreReady(page: Page): Promise<void> {
     () => {
       return window.__ZUSTAND_STORES__?.gameplay !== undefined;
     },
+    undefined,
     { timeout: 15000 },
   );
 }
@@ -85,7 +49,12 @@ async function readQuickPlayRecoverySnapshot(
     const movementReady: Record<string, boolean> = {};
     const weaponsReady: Record<string, boolean> = {};
 
+    // A reinforcement has no place on the map before its turn.
+    const waiting = Object.keys(
+      state?.session?.currentState.reinforcements ?? {},
+    );
     for (const unit of units) {
+      if (waiting.includes(unit.id)) continue;
       movementReady[unit.id] =
         !!interactiveSession &&
         interactiveSession.getMovementCapability(unit.id) !== null;
@@ -97,7 +66,11 @@ async function readQuickPlayRecoverySnapshot(
       sessionId: state?.session?.id,
       unitIds: units.map((unit) => unit.id),
       unitRefs: units.map((unit) => unit.unitRef),
-      stateUnitIds: Object.keys(state?.session?.currentState.units ?? {}),
+      stateUnitIds: [
+        ...Object.keys(state?.session?.currentState.units ?? {}),
+        ...waiting,
+      ],
+      waitingUnitIds: waiting,
       movementReady,
       weaponsReady,
     };
@@ -286,12 +259,6 @@ test.describe('Quick Play Interactive Recovery', () => {
           /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(unitRef),
         ),
       ).toBe(true);
-      expect(Object.keys(launched.movementReady)).toHaveLength(
-        launched.unitIds.length,
-      );
-      expect(Object.keys(launched.weaponsReady)).toHaveLength(
-        launched.unitIds.length,
-      );
       expect(Object.values(launched.movementReady).every(Boolean)).toBe(true);
       expect(Object.values(launched.weaponsReady).every(Boolean)).toBe(true);
 
@@ -317,14 +284,9 @@ test.describe('Quick Play Interactive Recovery', () => {
       expect(recovered.sessionId).toBe(launched.sessionId);
       expect(recovered.unitIds).toEqual(launched.unitIds);
       expect(recovered.unitRefs).toEqual(launched.unitRefs);
+      expect(recovered.waitingUnitIds).toEqual(launched.waitingUnitIds);
       expect([...recovered.stateUnitIds].sort()).toEqual(
         [...recovered.unitIds].sort(),
-      );
-      expect(Object.keys(recovered.movementReady)).toHaveLength(
-        recovered.unitIds.length,
-      );
-      expect(Object.keys(recovered.weaponsReady)).toHaveLength(
-        recovered.unitIds.length,
       );
       expect(Object.values(recovered.movementReady).every(Boolean)).toBe(true);
       expect(Object.values(recovered.weaponsReady).every(Boolean)).toBe(true);
@@ -376,6 +338,15 @@ test.describe('Quick Play Interactive Recovery', () => {
         path: testInfo.outputPath('spectator-battle-cold-recovered.png'),
         fullPage: true,
       });
+
+      // Unfinished Battles opens it as watched again, in a tab of its own.
+      const list = await page.context().newPage();
+      await list.goto('/gameplay/games');
+      await list.getByRole('link', { name: /^Continue/ }).click();
+      await expect(list).toHaveURL(launchedUrl);
+      await expect(
+        list.getByRole('heading', { name: /AI vs AI.*Spectator Mode/i }),
+      ).toBeVisible({ timeout: 20_000 });
     },
   );
 });
@@ -383,6 +354,45 @@ test.describe('Quick Play Interactive Recovery', () => {
 // =============================================================================
 // Quick Play - Auto-Resolve Battle
 // =============================================================================
+
+test.describe('Quick Play On A Slow Link', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  // The app turns a route change of three seconds into a full page load, which
+  // throws the page away and fetches the battle a second time.
+  test(
+    'should open a skirmish without loading the page again',
+    { tag: ['@smoke', '@game'] },
+    async ({ page }) => {
+      test.setTimeout(120_000);
+      const loads: string[] = [];
+      page.on('request', (request) => {
+        if (
+          request.isNavigationRequest() &&
+          request.frame() === page.mainFrame()
+        )
+          loads.push(new URL(request.url()).pathname);
+      });
+      await startInteractiveQuickSkirmish(
+        page,
+        [/Atlas AS7-D/i],
+        42,
+        async () => {
+          // Every request from here on takes longer than a route change may.
+          const session = await page.context().newCDPSession(page);
+          await session.send('Network.enable');
+          await session.send('Network.emulateNetworkConditions', {
+            offline: false,
+            latency: 3500,
+            downloadThroughput: -1,
+            uploadThroughput: -1,
+          });
+        },
+      );
+      expect(loads).toEqual(['/gameplay/quick']);
+    },
+  );
+});
 
 test.describe('Quick Play Auto-Resolve', () => {
   test(
@@ -395,38 +405,7 @@ test.describe('Quick Play Auto-Resolve', () => {
         page.getByRole('heading', { name: /victory|defeat|draw/i }),
       ).toBeVisible();
       await expect(page.getByText(/battle statistics/i)).toBeVisible();
-    },
-  );
-
-  test(
-    'should display winner after auto-resolve',
-    { tag: ['@game', '@smoke'] },
-    async ({ page }) => {
-      await autoResolveQuickGame(page);
-
-      await expect(
-        page.getByRole('heading', { name: /victory|defeat|draw/i }),
-      ).toBeVisible();
-    },
-  );
-
-  test(
-    'should show battle statistics after auto-resolve',
-    { tag: ['@game', '@smoke'] },
-    async ({ page }) => {
-      await autoResolveQuickGame(page);
-
-      await expect(page.getByText(/battle statistics/i)).toBeVisible();
       await expect(page.getByText(/turns played/i).first()).toBeVisible();
-    },
-  );
-
-  test(
-    'should have replay button after battle',
-    { tag: ['@game', '@smoke'] },
-    async ({ page }) => {
-      await autoResolveQuickGame(page);
-
       await expect(page.getByRole('tab', { name: /replay/i })).toBeVisible();
       await expect(page.getByTestId('play-again-same-btn')).toBeVisible();
     },
@@ -434,60 +413,115 @@ test.describe('Quick Play Auto-Resolve', () => {
 });
 
 // =============================================================================
-// Quick Play - Store Verification
+// Quick Play - Hidden Information
 // =============================================================================
 
-test.describe('Quick Play Store State', () => {
-  test(
-    'should create game session in store after battle start',
-    { tag: ['@game', '@smoke'] },
-    async ({ page }) => {
-      await autoResolveQuickGame(page);
+/** The battle as the page holds it. */
+const readHiddenBattle = (page: Page) =>
+  page.evaluate(() => {
+    const { session } = window.__ZUSTAND_STORES__!.gameplay.getState();
+    const { turn, phase, units, fogView } = session!.currentState;
+    return {
+      turn,
+      phase,
+      units: Object.keys(units),
+      contacts: Object.values(fogView?.contacts ?? {}),
+      detail: session!.config.fogDetail,
+      all: JSON.stringify(session),
+    };
+  });
 
-      // Check store state
-      try {
-        await waitForStoreReady(page);
-        const state = await getStoreState<QuickPlayState>(page, 'gameplay');
-
-        if (state.session) {
-          // Session should exist with valid game state
-          expect(state.session.id).toBeTruthy();
-          expect(state.session.currentState.status).toBeTruthy();
-        }
-      } catch (error) {
-        if (!(error instanceof Error)) {
-          throw error;
-        }
-        // Store may not be ready if page navigated to results
-        // This is acceptable - auto-resolve may complete before store check
-        console.info('Quick Play store verification skipped:', error.message);
-      }
-    },
-  );
-
-  test(
-    'should have completed status after auto-resolve',
-    { tag: ['@game', '@smoke'] },
-    async ({ page }) => {
-      await autoResolveQuickGame(page);
-
-      // Verify game completed via store or UI
-      try {
-        await waitForStoreReady(page);
-        const state = await getStoreState<QuickPlayState>(page, 'gameplay');
-
-        if (state.session) {
-          expect(state.session.currentState.status).toBe('completed');
-          expect(state.session.currentState.result).toBeTruthy();
-          expect(state.session.currentState.result?.winner).toBeTruthy();
-        }
-      } catch {
-        // Verify via UI if store not accessible
-        const completedIndicator = page.getByText(
-          /complete|over|victory|defeat/i,
+/** One step for the player: a unit goes forward, else the phase goes on. */
+async function playStep(page: Page): Promise<void> {
+  const goFirst = page.getByRole('button', { name: 'Go first', exact: true });
+  if (await goFirst.isVisible()) return goFirst.click();
+  const acted = await page.evaluate(() => {
+    const { gameplay } = window.__ZUSTAND_STORES__!;
+    const battle = gameplay.getState().interactiveSession!;
+    const id = battle.getActiveUnitId();
+    const { phase, units } = battle.getState();
+    if (phase === 'initiative' || !id || units[id]?.side !== 'player')
+      return false;
+    const { facing, position } = units[id];
+    type Walk = Parameters<typeof battle.applyMovement>[3];
+    for (let steps = 5; phase === 'movement' && steps > 0; steps--)
+      if (battle.getActiveUnitId() === id)
+        battle.applyMovement(
+          id,
+          { q: position.q, r: position.r - steps },
+          facing,
+          'walk' as Walk,
         );
-        await expect(completedIndicator).toBeVisible({ timeout: 5000 });
-      }
+    if (battle.getActiveUnitId() === id) battle.passActivation(id);
+    gameplay.setState({ session: battle.getSession() });
+    return true;
+  });
+  if (acted) return;
+  const goOn = page.getByTestId('sp-advance-phase-button');
+  if ((await goOn.isVisible()) && (await goOn.isEnabled()))
+    // The phase can go on by itself between the look and the click.
+    await goOn.click({ timeout: 2_000 }).catch(() => undefined);
+}
+
+test.describe('Quick Play Hidden Information', () => {
+  test(
+    'shows an enemy only once a unit of the player has found it',
+    { tag: ['@game', '@recovery'] },
+    async ({ page }) => {
+      test.setTimeout(120_000);
+      const enemies = /Awesome|Stinger|Wasp|fixed-opponent/i;
+      await startInteractiveQuickSkirmish(
+        page,
+        [/Wolverine WVR-6R/i, /Marauder MAD-3R/i],
+        7,
+        undefined,
+        undefined,
+        'contact',
+      );
+      const nobodyFound = async () => {
+        const { all, contacts, detail, units } = await readHiddenBattle(page);
+        expect(detail).toBe('contact');
+        expect(units).toHaveLength(2);
+        expect(contacts).toEqual([]);
+        expect(all).not.toMatch(enemies);
+        expect(await page.locator('body').innerText()).not.toMatch(enemies);
+      };
+      await nobodyFound();
+
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await expect(page.getByTestId('game-session')).toBeVisible({
+        timeout: 20_000,
+      });
+      await page.waitForFunction(
+        () =>
+          !!window.__ZUSTAND_STORES__?.gameplay.getState().interactiveSession,
+      );
+      await nobodyFound();
+
+      // Unseen enemies move and the game goes on, until one comes in sight.
+      let foundIn = 0;
+      await expect(async () => {
+        await playStep(page);
+        const { contacts, turn } = await readHiddenBattle(page);
+        if (contacts.some(({ seen }) => seen)) foundIn ||= turn;
+        expect(foundIn).toBeGreaterThan(0);
+      }).toPass({ intervals: [50], timeout: 45_000 });
+      const token = page
+        .locator('[data-testid^="unit-token-fixed-opponent"]')
+        .first();
+      await expect(token).toBeVisible();
+      await expect(token).toContainText('Unknown Contact');
+
+      // Through the shots and the melee of a turn with it.
+      await expect(async () => {
+        await playStep(page);
+        const { turn } = await readHiddenBattle(page);
+        expect(turn).toBeGreaterThan(foundIn + 1);
+      }).toPass({ intervals: [50], timeout: 45_000 });
+      await expect(page.getByTestId('game-session')).toBeVisible();
+      expect((await readHiddenBattle(page)).all).not.toMatch(
+        /Awesome|Stinger|Wasp/i,
+      );
     },
   );
 });

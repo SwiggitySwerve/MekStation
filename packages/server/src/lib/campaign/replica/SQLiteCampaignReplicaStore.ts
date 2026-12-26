@@ -13,21 +13,15 @@
  * committed rules a page carried live in a second `campaign-replica`
  * stream per grant (`campaignReplicaRulesStreamId`), so item rows never
  * change to carry them.
- *
- * Connection status is process-local. Restart defaults to disconnected
- * (reads still work; mutation intents are refused typed, never queued).
  */
 
 import type Database from 'better-sqlite3';
 
 import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaignDeliveryTypes';
 import type { CampaignReplicaClock } from '@/lib/campaign/replica/campaignReplicaTypes';
-import type { CampaignReplicaConnectionStatus } from '@/lib/campaign/replica/campaignReplicaTypes';
 import type { CampaignReplicaIngestResult } from '@/lib/campaign/replica/campaignReplicaTypes';
-import type { CampaignReplicaMutationResult } from '@/lib/campaign/replica/campaignReplicaTypes';
 import type { CampaignReplicaChainVerifyResult } from '@/lib/campaign/replica/campaignReplicaTypes';
 import type { ICampaignReplicaEnvelope } from '@/lib/campaign/replica/campaignReplicaTypes';
-import type { ICampaignReplicaMutationIntent } from '@/lib/campaign/replica/campaignReplicaTypes';
 import type { ICampaignReplicaReadResult } from '@/lib/campaign/replica/campaignReplicaTypes';
 import type { IDeliveryCursor } from '@/lib/campaign/replica/campaignReplicaTypes';
 import type { CampaignReplicaFold } from '@/lib/campaign/replica/campaignReplicaTypes';
@@ -57,7 +51,6 @@ import {
   parseCampaignReplicaEnvelope,
   replicaEnvelopeToDeliveryItem,
 } from '@/lib/campaign/replica/campaignReplicaEnvelope';
-import { evaluateReplicaMutationIntent } from '@/lib/campaign/replica/campaignReplicaOffline';
 import { CAMPAIGN_REPLICA_STREAM_TYPE } from '@/lib/campaign/replica/campaignReplicaTypes';
 import { campaignReplicaStreamId } from '@/lib/campaign/replica/campaignReplicaTypes';
 import { planCampaignReplicaIngest } from '@/lib/campaign/replica/planCampaignReplicaIngest';
@@ -68,7 +61,6 @@ import {
 } from '@/lib/events/journal/EventJournalContract';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
-import { itemAt } from '@/utils/indexed';
 
 /**
  * Principal recorded on replica ingest commands. authorityType is the
@@ -91,11 +83,34 @@ function replicaCommandId(streamId: string, deliverySequence: number): string {
   return `campaign-replica:${streamId}:${deliverySequence}`;
 }
 
+/**
+ * Every row of one replica stream after `afterRevision`, in append order.
+ * The stream type is pinned to campaign-replica, so a caller cannot read a
+ * source campaign stream through it.
+ */
+async function readReplicaStream<TPayload>(
+  journal: IEventJournal<TPayload>,
+  streamId: string,
+  afterRevision: number,
+): Promise<readonly IStoredEvent<TPayload>[]> {
+  const events: IStoredEvent<TPayload>[] = [];
+  for (;;) {
+    const page = await journal.readStream({
+      streamType: CAMPAIGN_REPLICA_STREAM_TYPE,
+      streamId,
+      branchId: ROOT_EVENT_BRANCH_ID,
+      afterRevision: events.at(-1)?.streamRevision ?? afterRevision,
+      limit: EVENT_JOURNAL_MAX_PAGE_SIZE,
+    });
+    events.push(...page);
+    if (page.length < EVENT_JOURNAL_MAX_PAGE_SIZE) return events;
+  }
+}
+
 export class SQLiteCampaignReplicaStore {
   private readonly journal: IEventJournal<ICampaignReplicaEnvelope>;
   /** The same handle, typed for the grant's committed-rules stream. */
   private readonly rulesJournal: IEventJournal<ICampaignReplicaRulesEnvelope>;
-  private connectionStatus: CampaignReplicaConnectionStatus = 'disconnected';
   /**
    * Per replica stream id: the last stored revision this instance read
    * and the stream folded through it. Ingest reads only the rows after it
@@ -121,22 +136,6 @@ export class SQLiteCampaignReplicaStore {
       db,
       clock,
     );
-  }
-
-  /**
-   * Updates process-local connection posture. Not persisted: a restart
-   * is disconnected until the channel (task 3.3/3.5) marks connected.
-   */
-  public setConnectionStatus(status: CampaignReplicaConnectionStatus): void {
-    this.connectionStatus = status;
-  }
-
-  /**
-   * Current process-local posture. Restarting the store yields
-   * disconnected even when a cursor is already stored.
-   */
-  public getConnectionStatus(): CampaignReplicaConnectionStatus {
-    return this.connectionStatus;
   }
 
   /**
@@ -183,10 +182,9 @@ export class SQLiteCampaignReplicaStore {
    * Folds the stored replica stream through applyCampaignEvent (via the
    * shared delivery fold) and returns the resume cursor. Empty streams
    * yield empty authoritative state and a null cursor (join from zero).
-   * `fold` is the stream layout's reader; a room-code guest stream passes
-   * `foldRoomCodeGuestReplica` so its hydration snapshot keeps its rules.
-   * It also receives the latest rules fact that stands for the stored items
-   * (`recordCommittedRules`); the default plain fold ignores it.
+   * `fold` is the stream layout's reader. It also receives the latest rules
+   * fact that stands for the stored items (`recordCommittedRules`); the
+   * default plain fold ignores it.
    */
   public async readReplicaState(
     campaignId: string,
@@ -289,20 +287,9 @@ export class SQLiteCampaignReplicaStore {
   }
 
   /**
-   * Mutation-intent gate. Disconnected refuses typed and does not
-   * queue. Connected returns `forward` or `failed`; this adapter never
-   * writes a source campaign stream either way.
-   */
-  public submitMutationIntent(
-    intent: ICampaignReplicaMutationIntent,
-  ): CampaignReplicaMutationResult {
-    return evaluateReplicaMutationIntent(this.connectionStatus, intent);
-  }
-
-  /**
    * Proves the replica stream's journal digest chain. Payload tampers
    * that fail hydrateEvent surface as thrown integrity errors; a
-   * rewritten predecessor surfaces as `chain-break`.
+   * rewritten predecessor surfaces as `chain-break`. Only the tests ask.
    */
   public async verifyChain(
     campaignId: string,
@@ -311,19 +298,6 @@ export class SQLiteCampaignReplicaStore {
     const streamId = campaignReplicaStreamId(campaignId, grantId);
     const events = await this.readStoredEvents(streamId);
     return verifyCampaignReplicaStoredChain(events);
-  }
-
-  /**
-   * Count of durable replica rows for this grant. Used by ingest tests
-   * to prove a duplicate page does not write.
-   */
-  public async storedEventCount(
-    campaignId: string,
-    grantId: string,
-  ): Promise<number> {
-    const streamId = campaignReplicaStreamId(campaignId, grantId);
-    const events = await this.readStoredEvents(streamId);
-    return events.length;
   }
 
   /**
@@ -350,31 +324,19 @@ export class SQLiteCampaignReplicaStore {
 
   /**
    * Pages the replica journal stream from the row after `fromRevision`
-   * (default: the whole stream). streamType is pinned to
-   * campaign-replica so a caller cannot ask this adapter to read a
-   * source campaign stream either.
+   * (default: the whole stream) and checks every envelope.
    */
   private async readStoredEvents(
     streamId: string,
     fromRevision = 0,
   ): Promise<readonly IStoredEvent<ICampaignReplicaEnvelope>[]> {
-    const events: IStoredEvent<ICampaignReplicaEnvelope>[] = [];
-    let afterRevision = fromRevision;
-    for (;;) {
-      const page = await this.journal.readStream({
-        streamType: CAMPAIGN_REPLICA_STREAM_TYPE,
-        streamId,
-        branchId: ROOT_EVENT_BRANCH_ID,
-        afterRevision,
-        limit: EVENT_JOURNAL_MAX_PAGE_SIZE,
-      });
-      for (const stored of page) {
-        parseCampaignReplicaEnvelope(stored.payload);
-        events.push(stored);
-      }
-      if (page.length < EVENT_JOURNAL_MAX_PAGE_SIZE) return events;
-      afterRevision = itemAt(page, page.length - 1).streamRevision;
-    }
+    const events = await readReplicaStream(
+      this.journal,
+      streamId,
+      fromRevision,
+    );
+    for (const stored of events) parseCampaignReplicaEnvelope(stored.payload);
+    return events;
   }
 
   /** Every stored rules fact of one grant, in append order. */
@@ -383,22 +345,10 @@ export class SQLiteCampaignReplicaStore {
     grantId: string,
   ): Promise<readonly ICampaignReplicaCommittedRules[]> {
     const streamId = campaignReplicaRulesStreamId(campaignId, grantId);
-    const facts: ICampaignReplicaCommittedRules[] = [];
-    let afterRevision = 0;
-    for (;;) {
-      const page = await this.rulesJournal.readStream({
-        streamType: CAMPAIGN_REPLICA_STREAM_TYPE,
-        streamId,
-        branchId: ROOT_EVENT_BRANCH_ID,
-        afterRevision,
-        limit: EVENT_JOURNAL_MAX_PAGE_SIZE,
-      });
-      for (const stored of page) {
-        facts.push(parseCampaignReplicaRulesEnvelope(stored.payload));
-      }
-      if (page.length < EVENT_JOURNAL_MAX_PAGE_SIZE) return facts;
-      afterRevision = itemAt(page, page.length - 1).streamRevision;
-    }
+    const events = await readReplicaStream(this.rulesJournal, streamId, 0);
+    return events.map((stored) =>
+      parseCampaignReplicaRulesEnvelope(stored.payload),
+    );
   }
 
   /**

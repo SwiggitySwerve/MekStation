@@ -76,6 +76,7 @@ async function waitForE2EStores(page: Page): Promise<void> {
         stores.pilot,
       );
     },
+    undefined,
     { timeout: 15000 },
   );
 }
@@ -347,24 +348,6 @@ test.describe('Encounter Flow - Encounter Creation', () => {
 
 test.describe('Encounter Flow - Launch', () => {
   test(
-    'should show launch button on encounter detail',
-    { tag: ['@encounter', '@smoke'] },
-    async ({ page }) => {
-      const { encounterId } = await createConfiguredEncounter(
-        page,
-        'Launch Button Flow',
-      );
-
-      await page.goto(`/gameplay/encounters/${encounterId}`);
-      await expect(page.getByTestId('encounter-detail-page')).toBeVisible({
-        timeout: 15000,
-      });
-      await expect(page.getByTestId('launch-encounter-btn')).toBeVisible();
-      await expect(page.getByTestId('launch-encounter-btn')).toBeEnabled();
-    },
-  );
-
-  test(
     'should disable launch without forces configured',
     { tag: ['@encounter', '@smoke'] },
     async ({ page }) => {
@@ -443,12 +426,13 @@ test.describe('Encounter Flow - Auto-Resolve', () => {
         /^(Turn limit reached|Last side standing|Your side has no units left|No units left on either side|Objective complete|(Your|Enemy) Force Crippled|Both Forces Crippled)$/,
       );
 
-      // On a phone the last column, Status, is not cut off.
+      // On a phone the last figure, Status, is not cut off.
       await page.setViewportSize({ width: 390, height: 844 });
       const results = page.getByTestId('victory-unit-summary');
       const box = (await results.boundingBox())!;
       const status = (await results
-        .getByRole('columnheader', { name: 'Status' })
+        .locator('[data-label="Status"]')
+        .first()
         .boundingBox())!;
       expect(status.x + status.width).toBeLessThanOrEqual(box.x + box.width);
 
@@ -499,12 +483,22 @@ test(
       timeout: 15000,
     });
 
+    // The limit goes along when the battle is opened before it is saved.
+    await page.getByText('Edit Victory Conditions and Rules').click();
+    await page.getByLabel('Max Turns').fill('');
+    await page.getByLabel('Max Turns').pressSequentially('18');
+    await page.getByTestId('launch-encounter-btn').click();
+    await expect(page.getByTestId('pre-battle-page')).toBeVisible();
+    await expect(page.getByLabel('Max Turns')).toHaveValue('18');
+
     // The pre-battle page edits the same rules, and typing survives its saves.
-    await page.goto(`/gameplay/encounters/${encounterId}/pre-battle`);
     await page.getByLabel('Max Turns').selectText();
     await page.getByLabel('Max Turns').pressSequentially('24');
+    await page.getByLabel('Cripple Threshold %').fill('');
+    await page.getByLabel('Cripple Threshold %').pressSequentially('75');
     await expect(page.getByTestId('auto-resolve-btn')).toBeEnabled();
     await expect(page.getByLabel('Max Turns')).toHaveValue('24');
+    await expect(page.getByLabel('Cripple Threshold %')).toHaveValue('75');
   },
 );
 

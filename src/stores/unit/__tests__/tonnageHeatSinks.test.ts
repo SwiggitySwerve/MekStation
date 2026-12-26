@@ -24,3 +24,21 @@ it('mounts only the heat sinks the new engine does not hold', () => {
   expect(mountedSinks(100, 75)).toBe(1);
   expect(mountedSinks(75, 100)).toBe(0);
 });
+
+it('lowers jump MP with the walk a heavier chassis can keep', () => {
+  const store = createUnitStore(
+    createDefaultUnitState({
+      name: 'Jumper',
+      tonnage: 20,
+      walkMP: 8,
+      techBase: TechBase.INNER_SPHERE,
+    }),
+  );
+  store.getState().setJumpMP(8);
+  store.getState().setTonnage(100);
+  const { jumpMP, equipment } = store.getState();
+  expect(jumpMP).toBe(5);
+  expect(equipment.filter(({ name }) => /jump jet/i.test(name))).toHaveLength(
+    5,
+  );
+});

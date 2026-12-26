@@ -8,6 +8,7 @@ import type { IDeriveCombatOutcomeOptions } from '@/lib/battle-session/outcome/c
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
+import type { FogDetail } from '@/types/gameplay/FogView';
 import type {
   IBattleLaunchLinkage,
   IGameplaySessionIntents,
@@ -25,20 +26,30 @@ import type {
   IIndirectFireResolution,
   WeaponFireMode,
 } from '@/types/gameplay/IndirectFireInterfaces';
+import type { IBattleMissionSetting } from '@/types/scenario/BattleMission';
+import type { IAircraftOrders } from '@/utils/gameplay/aerospace/flightState';
+import type { IBombOrder } from '@/utils/gameplay/bombAttack';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
 import type {
-  PhysicalAttackLimb,
+  PhysicalOrderLimb,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 
+import { movementStateFacts } from '@/lib/battle-session/planning/movementStateContext';
+import {
+  movementStateChange,
+  movementStateRefusal,
+} from '@/lib/battle-session/planning/movementStateOrders';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededD6Roller, SeededRandom } from '@/simulation/core';
 import {
   GameEventType,
+  GamePhase,
   GameSide,
   GameStatus,
+  isMovementStateOrder,
   type IGameSession,
   type IGameConfig,
   type IGameCreatedPayload,
@@ -46,17 +57,23 @@ import {
   type IGameEvent,
   type IGameState,
   type MovementEnhancementActivationKind,
+  type MovementStateOrder,
   type StandUpMode,
+  type IUnitOrderChoice,
   type UnitOrder,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { weaponsAboard } from '@/utils/gameplay/aerospace/podWeapons';
+import { chooseArrivalHex } from '@/utils/gameplay/arrivalHex';
 import {
   dispatchVibroClawAttack,
   type VibroClawDispatchResult,
 } from '@/utils/gameplay/battlearmor/vibroClawDispatch';
 import { assertBattleOpeningMatches } from '@/utils/gameplay/battleOpening';
+import { battleSides, isFreeForAll } from '@/utils/gameplay/battleSides';
 import { chooseC3Network } from '@/utils/gameplay/c3Network/order';
 import { orderEquipmentSwitch } from '@/utils/gameplay/equipmentSwitch';
 import { createGmCorrectionAppliedEvent } from '@/utils/gameplay/gameEvents/gmCorrection';
+import { createUnitRevealedEvent } from '@/utils/gameplay/gameEvents/unitRevealed';
 import {
   createGameSession,
   lockAttack,
@@ -64,12 +81,27 @@ import {
 } from '@/utils/gameplay/gameSession';
 import {
   assertActiveUnit,
+  GameplayActionRefused,
   getActivePhaseUnitId,
 } from '@/utils/gameplay/gameSessionActivation';
 import { passPhaseActivation } from '@/utils/gameplay/gameSessionCore';
+import { withGhostTargetRolls } from '@/utils/gameplay/ghostTargetOrders';
 import { getGmCorrectionRefusal } from '@/utils/gameplay/gmCorrectionRules';
+import { coordToKey } from '@/utils/gameplay/hexMath';
+import { withHullBreaches } from '@/utils/gameplay/hullBreach';
+import { layMinesAfterMove } from '@/utils/gameplay/minefields/mineLaying';
+import {
+  altitudeOrderPatch,
+  checkedMovementStatePatch,
+  type AltitudeDirection,
+} from '@/utils/gameplay/movement/altitudeOrder';
+import { battleMissionOpening } from '@/utils/gameplay/objectives/battleMission';
+import { type VictoryWinner } from '@/utils/gameplay/objectives/customVictory';
+import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 import { cloneRecoveredGameConfig } from '@/utils/gameplay/recoveredGameConfig';
+import { seedHexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
 import { orderStealthArmor } from '@/utils/gameplay/stealthArmorSwitch';
+import { withPassengerLosses } from '@/utils/gameplay/transport/passengerLosses';
 import { giveUnitOrder } from '@/utils/gameplay/unitOrders';
 import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
 import { mayOrderWeaponJamCleared } from '@/utils/gameplay/vehicleWeaponJam';
@@ -78,17 +110,20 @@ import type { IVolleyGroup } from './InteractiveSession.actions';
 import type { IInteractiveSessionRuntimeContext } from './InteractiveSession.runtime';
 import type { IAdaptedUnit, IAvailableActions } from './types';
 
-import { CombatOutcomeJournal } from './combatOutcomeJournal';
-import { seedHexTerrainFromGrid } from './GameEngine.helpers';
+import {
+  CombatOutcomeJournal,
+  type IOutcomePublicationStorage,
+} from './combatOutcomeJournal';
 import {
   computeInteractiveSessionIndirectFireContext,
   getInteractiveSessionAvailableActions,
-  getInteractiveSessionGrid,
   getInteractiveSessionMovementCapability,
-  getInteractiveSessionSession,
-  getInteractiveSessionState,
   getInteractiveSessionUnitWeapons,
 } from './InteractiveSession.accessors';
+import {
+  applyInteractiveSessionFlight,
+  lockMovementOrFlyOn,
+} from './InteractiveSession.actions.flight';
 import {
   activateInteractiveSessionMovementEnhancement,
   applyInteractiveSessionAttackCommand,
@@ -107,7 +142,10 @@ import {
   type ApplyMovementArgs,
   type IInteractiveSessionPhysicalAttackOptions,
 } from './InteractiveSession.commands';
-import { applyInteractiveSessionHexAttackCommand } from './InteractiveSession.hexAttack';
+import {
+  applyInteractiveSessionBombing,
+  applyInteractiveSessionHexAttackCommand,
+} from './InteractiveSession.hexAttack';
 import {
   getInteractiveSessionHost,
   requireHostMatchLog,
@@ -116,6 +154,7 @@ import {
   abortInteractiveSession,
   advanceInteractiveSession,
   concedeInteractiveSession,
+  declareInteractiveResult,
   getInteractiveSessionOutcome,
   getInteractiveSessionResult,
   hasInteractiveSessionPublishedOutcome,
@@ -128,7 +167,6 @@ import {
   hydrateRecoverableSessionFromMatchLog,
   hydrateSessionFromMatchLog,
   loadSessionOutcomePublication,
-  type OutcomePublicationStorage,
   type MatchLogHydrationStorage,
 } from './InteractiveSession.persistence';
 import {
@@ -146,12 +184,11 @@ import {
   buildInteractiveSessionUnitMaps,
   gameUnitsWithAdaptedCombatSeeds,
 } from './InteractiveSession.setup';
+import {
+  applyInteractiveSessionStrafe,
+  type IStrafeOrder,
+} from './InteractiveSession.strafing';
 import { createLegacyUnseededRecoveryD6Roller } from './legacyUnseededRecoveryD6Roller';
-
-export {
-  deriveAdaptedUnitsFromSession,
-  type ReadCustomCombatDefinition,
-} from './InteractiveSession.recovery';
 
 type InteractiveSessionConstructorArgs = [
   mapRadius: number,
@@ -165,7 +202,7 @@ type InteractiveSessionConstructorArgs = [
   d6Roller?: D6Roller,
   optionalRules?: readonly string[],
   victoryConditions?: readonly string[],
-  // Per `add-sp-combat-determinism` design D3: the resolved seed the
+  // The resolved seed the
   // caller's `d6Roller` (and, for engine callers, `random`) was
   // derived from. Hosted private dice always use the injected callback.
   seed?: number,
@@ -178,6 +215,8 @@ type InteractiveSessionConstructorArgs = [
     readonly suppressOutcomePublication?: boolean;
     readonly houseRules?: IGameConfig['houseRules'];
     readonly minefields?: IGameCreatedPayload['minefields'];
+    readonly mission?: IBattleMissionSetting | null;
+    readonly hidden?: Pick<IGameConfig, 'fogOfWar' | 'fogDetail' | 'deployRow'>;
   },
   // Local GameEngine battles only: stamps the random each batch consumed.
   localRandom?: LocalRandomRecorder,
@@ -207,15 +246,16 @@ function recoveredLinkageFromSession(
 export class InteractiveSession
   implements IGameplaySessionPort, IGameplaySessionIntents
 {
+  /** Commands replace it through `runtimeContext.setSession`, which saves it. */
   private session: IGameSession;
   private gameConfig: IGameConfig;
   private readonly weaponsByUnit: Map<string, readonly IWeapon[]>;
   private readonly movementByUnit: Map<string, IMovementCapability>;
   private readonly gunneryByUnit: Map<string, number>;
-  // Per `wire-bot-ai-helpers-and-capstone`: piloting + tonnage are
+  // Piloting + tonnage are
   // required by `declarePhysicalAttack` / `resolveAllPhysicalAttacks`.
-  // Sourced from `IGameUnit` (piloting) and the adapter (tonnage stays
-  // as the Phase 1 default until catalog data flows through).
+  // Sourced from `IGameUnit` (piloting) and the adapter (tonnage falls
+  // back to 65t when the catalog value is unusable).
   private readonly pilotingByUnit: Map<string, number>;
   private readonly tonnageByUnit: Map<string, number>;
   private readonly random: SeededRandom;
@@ -223,7 +263,7 @@ export class InteractiveSession
   private readonly botPlayer: BotPlayer;
   private runtimeContext: IInteractiveSessionRuntimeContext;
   /**
-   * Per `add-authoritative-roll-arbitration` (Wave 3a): on the server
+   * On the server
    * path, callers (`ServerMatchHost`) inject a roller backed by
    * `crypto.randomBytes` (or by a debug `SeededRandom` when the
    * `?seed=N` query param is set) so the server is the SOLE source of
@@ -237,7 +277,7 @@ export class InteractiveSession
   private readonly d6Roller?: D6Roller;
   private startedAt: string;
   private readonly outcomeJournal = new CombatOutcomeJournal();
-  private outcomePublicationStorage: OutcomePublicationStorage | undefined =
+  private outcomePublicationStorage: IOutcomePublicationStorage | undefined =
     getInteractiveSessionHost()?.matchLog;
 
   /** Scratch flag: finalize state on game-over but never touch the bus. */
@@ -306,6 +346,7 @@ export class InteractiveSession
       seed ?? random.snapshot() >>> 0,
       environmentalConditions,
       opening?.houseRules,
+      opening?.hidden,
     );
     this.linkage = linkage;
 
@@ -313,13 +354,18 @@ export class InteractiveSession
       gameUnits,
       playerUnits,
       opponentUnits,
-      config.environmentalConditions?.temperature,
+      config.environmentalConditions,
     );
 
     this.session = createGameSession(config, gameUnitsWithCombatSeeds, {
       id: opening?.id,
       sequencedTurns: opening?.sequencedTurns,
       minefields: opening?.minefields,
+      ...battleMissionOpening(
+        opening?.mission ?? recordedMission(victoryConditions),
+        this.grid,
+        gameUnits,
+      ),
       encounterMeta: linkage.encounterMeta,
       quickMeta: linkage.quickMeta,
       hexTerrain: seedHexTerrainFromGrid(this.grid),
@@ -330,9 +376,36 @@ export class InteractiveSession
   }
 
   private createRuntimeContext(): IInteractiveSessionRuntimeContext {
+    // Before the shooting the guns reach as on land, for a unit may move on.
+    const armedNow = () => {
+      const { phase, units } = this.session.currentState;
+      return weaponsAboard(
+        this.weaponsByUnit,
+        units,
+        phase === GamePhase.WeaponAttack ? this.grid : undefined,
+      );
+    };
+    const adoptSession = (session: IGameSession): void => {
+      const previousSession = this.session;
+      this.session = this.localRandom
+        ? this.localRandom.adopt(
+            previousSession,
+            session,
+            !this.deferCommandEffects,
+          )
+        : session;
+      if (!this.suppressOutcomePublication && !this.deferCommandEffects)
+        persistNewInteractiveSessionEvents(
+          this.runtimeContext,
+          previousSession,
+        );
+    };
     return {
       gameConfig: this.gameConfig,
-      weaponsByUnit: this.weaponsByUnit,
+      // An aircraft takes weapons aboard as it takes off.
+      get weaponsByUnit() {
+        return armedNow();
+      },
       movementByUnit: this.movementByUnit,
       gunneryByUnit: this.gunneryByUnit,
       pilotingByUnit: this.pilotingByUnit,
@@ -343,21 +416,29 @@ export class InteractiveSession
       startedAt: this.startedAt,
       linkage: this.linkage,
       getSession: () => this.session,
+      // Whatever a command or phase just did may have holed a location in thin
+      // air; those rolls join the same commit. So do the rolls for ghost
+      // targets, once the last unit has named its own, and what becomes of the
+      // passengers of a vehicle that was hit or lost.
       setSession: (session) => {
-        const previousSession = this.session;
-        this.session = this.localRandom
-          ? this.localRandom.adopt(
-              previousSession,
-              session,
-              !this.deferCommandEffects,
-            )
-          : session;
-        if (!this.suppressOutcomePublication && !this.deferCommandEffects)
-          persistNewInteractiveSessionEvents(
-            this.runtimeContext,
-            previousSession,
-          );
+        const from = this.session.events.length;
+        const d6Roller = this.d6Roller ?? (() => this.random.nextInt(6) + 1);
+        adoptSession(
+          withGhostTargetRolls(
+            withPassengerLosses(
+              withHullBreaches(session, from, d6Roller),
+              from,
+              {
+                grid: this.grid,
+                movementByUnit: this.movementByUnit,
+                d6Roller,
+              },
+            ),
+            d6Roller,
+          ),
+        );
       },
+      adoptSession: (session) => adoptSession(session),
       outcomeJournal: this.outcomeJournal,
       getOutcomePublicationStorage: () => this.outcomePublicationStorage,
       getSuppressOutcomePublication: () => this.suppressOutcomePublication,
@@ -437,7 +518,7 @@ export class InteractiveSession
   }
 
   /**
-   * Per `harden-multiplayer-transport` (M2), design D3 — adopt a
+   * Adopt a
    * pre-built `IGameSession` (rebuilt by replaying a persisted event
    * log) into a live `InteractiveSession`.
    *
@@ -566,7 +647,7 @@ export class InteractiveSession
   static async fromSessionAsync(
     session: IGameSession,
     readCustom?: ReadCustomCombatDefinition,
-    publicationStorage?: OutcomePublicationStorage,
+    publicationStorage?: IOutcomePublicationStorage,
     assignedCatalogUnits?: readonly IAssignedCatalogUnit[],
   ): Promise<InteractiveSession> {
     // Refuse a changed identity or settings before resolving any design.
@@ -594,7 +675,7 @@ export class InteractiveSession
   static async fromLocalSessionWithUnits(
     session: IGameSession,
     adapted: readonly IAdaptedUnit[],
-    publicationStorage?: OutcomePublicationStorage,
+    publicationStorage?: IOutcomePublicationStorage,
   ): Promise<InteractiveSession> {
     const playerAdapted = adapted.filter((u) => u.side === GameSide.Player);
     const opponentAdapted = adapted.filter((u) => u.side === GameSide.Opponent);
@@ -645,14 +726,14 @@ export class InteractiveSession
   }
 
   getState = (): IGameState => {
-    return getInteractiveSessionState(this.runtimeContext);
+    return this.runtimeContext.getSession().currentState;
   };
 
   /** A phase pass and an AI order must use the same effective roster. */
   getActiveUnitId = (): string | null => getActivePhaseUnitId(this.session);
 
   getSession = (): IGameSession => {
-    return getInteractiveSessionSession(this.runtimeContext);
+    return this.runtimeContext.getSession();
   };
 
   appendEvent = (event: IGameEvent): void => {
@@ -666,7 +747,7 @@ export class InteractiveSession
   };
 
   /**
-   * Per `add-movement-phase-ui` § 2: surface the cached
+   * Surface the cached
    * `IMovementCapability` (walk/run/jump MP) for a unit so the
    * Movement-phase UI can derive reachable hexes without
    * re-adapting the unit catalog. Returns `null` when the id is
@@ -687,6 +768,10 @@ export class InteractiveSession
     return getInteractiveSessionUnitWeapons(this.runtimeContext, unitId);
   };
 
+  /** The same weapons as built, wherever the unit is now. */
+  getBuiltWeapons = (unitId: string): readonly IWeapon[] =>
+    this.weaponsByUnit.get(unitId) ?? [];
+
   /**
    * The existing accessor returns [] for both an unarmed unit and an
    * unknown id. Display projections must preserve that distinction.
@@ -702,14 +787,14 @@ export class InteractiveSession
     this.tonnageByUnit.get(unitId);
 
   /**
-   * Per `add-movement-phase-ui` § 2: expose the cached `IHexGrid`
+   * Expose the cached `IHexGrid`
    * the engine builds at session start. The UI's
    * `deriveReachableHexes` + A* path-preview helpers both need the
    * same grid the pathfinder uses so movement costs stay in lockstep
    * with simulation outcomes.
    */
   getGrid = (): IHexGrid => {
-    return getInteractiveSessionGrid(this.runtimeContext);
+    return this.runtimeContext.grid;
   };
 
   getAvailableActions = (unitId: string): IAvailableActions => {
@@ -717,8 +802,7 @@ export class InteractiveSession
   };
 
   /**
-   * Per `add-indirect-fire-and-spotter-network` §1 (Engine Integration Contract):
-   * single integration point between the engine and the indirect-fire helper.
+   * Single integration point between the engine and the indirect-fire helper.
    *
    * Enumerates `ISpotterCandidate[]` from the current `gameState`, calls the
    * existing `resolveIndirectFire` helper, and returns an `IIndirectFireResolution`
@@ -747,6 +831,22 @@ export class InteractiveSession
     assertActiveUnit(this.session, args[0]);
     this.assertActiveForAction();
     applyInteractiveSessionMovementCommand(this.runtimeContext, ...args);
+  };
+
+  /** Fly an aircraft; it moves in no other way while it is in the air. */
+  fly = (unitId: string, orders: IAircraftOrders): void => {
+    assertActiveUnit(this.session, unitId);
+    this.assertActiveForAction();
+    this.runtimeContext.setSession(
+      applyInteractiveSessionFlight(
+        this.session,
+        unitId,
+        orders,
+        this.getGrid(),
+        this.d6Roller ?? (() => this.random.nextInt(6) + 1),
+      ),
+    );
+    tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
   };
 
   attemptStandUp = (unitId: string, mode?: StandUpMode): void => {
@@ -786,7 +886,7 @@ export class InteractiveSession
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
     if (!mayOrderTurretJamCleared(this.session, unitId)) return;
-    this.session = lockAttack(this.session, unitId, true);
+    this.runtimeContext.setSession(lockAttack(this.session, unitId, true));
     tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
   };
 
@@ -795,38 +895,87 @@ export class InteractiveSession
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
     if (!mayOrderWeaponJamCleared(this.session, unitId, weaponId)) return;
-    this.session = lockAttack(this.session, unitId, false, weaponId);
+    this.runtimeContext.setSession(
+      lockAttack(this.session, unitId, false, weaponId),
+    );
     tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
   };
 
   /** An ECM mode, a shutdown or startup, or a dodge (`unitOrders`). */
-  giveUnitOrder = (unitId: string, order: UnitOrder): void => {
+  giveUnitOrder = (
+    unitId: string,
+    order: UnitOrder | MovementStateOrder,
+    choice?: IUnitOrderChoice,
+  ): void => {
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
-    this.session = giveUnitOrder(this.session, unitId, order, {
-      d6Roller: this.d6Roller ?? (() => this.random.nextInt(6) + 1),
-      grid: this.grid,
-    });
+    if (isMovementStateOrder(order)) {
+      this.changeMovementState(unitId, order);
+      return;
+    }
+    this.runtimeContext.setSession(
+      giveUnitOrder(
+        this.session,
+        unitId,
+        order,
+        {
+          d6Roller: this.d6Roller ?? (() => this.random.nextInt(6) + 1),
+          grid: this.grid,
+        },
+        choice,
+      ),
+    );
   };
+
+  /** Another mode or altitude; throws the reason when the unit may not. */
+  private changeMovementState(unitId: string, order: MovementStateOrder): void {
+    const { units, phase } = this.session.currentState;
+    const unit = units[unitId];
+    const ctx = {
+      ...movementStateFacts(
+        unit,
+        unit && this.grid.hexes.get(coordToKey(unit.position)),
+      ),
+      activeUnitId: unitId,
+      canAct: phase === GamePhase.Movement,
+      optionalRules: this.session.config.optionalRules,
+      movementCapability: this.getMovementCapability(unitId),
+    };
+    const refusal = movementStateRefusal(ctx, order);
+    if (refusal) throw new GameplayActionRefused(refusal);
+    this.applyRuntimeMovementState(unitId, movementStateChange(ctx, order));
+  }
 
   /** Who the unit links with, before its side first moves (`c3Network/order`). */
   chooseC3Network = (unitId: string, peerId: string | null): void => {
     this.assertActiveForAction();
-    this.session = chooseC3Network(this.session, unitId, peerId);
+    this.runtimeContext.setSession(
+      chooseC3Network(this.session, unitId, peerId),
+    );
+  };
+
+  /** Where a unit still on its way is to arrive (`arrivalHex`). */
+  chooseArrivalHex = (unitId: string, hex: IHexCoordinate | null): void => {
+    this.assertActiveForAction();
+    this.runtimeContext.setSession(
+      chooseArrivalHex(this.session, this.grid, unitId, hex),
+    );
   };
 
   /** Takes effect next turn; the unit's activation goes on. */
   switchStealthArmor = (unitId: string, on: boolean): void => {
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
-    this.session = orderStealthArmor(this.session, unitId, on);
+    this.runtimeContext.setSession(orderStealthArmor(this.session, unitId, on));
   };
 
   /** Charge or let go a PPC capacitor, or switch the Blue Shield. */
   switchEquipment = (unitId: string, on: boolean, weaponId?: string): void => {
-    assertActiveUnit(this.session, unitId);
+    assertActiveUnit(this.session, unitId, { namesGhostTarget: true });
     this.assertActiveForAction();
-    this.session = orderEquipmentSwitch(this.session, unitId, on, weaponId);
+    this.runtimeContext.setSession(
+      orderEquipmentSwitch(this.session, unitId, on, weaponId),
+    );
   };
 
   torsoTwist = (unitId: string, secondaryFacing: Facing): void => {
@@ -840,6 +989,33 @@ export class InteractiveSession
   ): void => {
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
+    const checked = checkedMovementStatePatch(
+      this.session,
+      this.grid,
+      this.getMovementCapability(unitId),
+      unitId,
+      patch,
+    );
+    if (!checked) return;
+    applyInteractiveSessionRuntimeMovementStateCommand(
+      this.runtimeContext,
+      unitId,
+      checked,
+    );
+  };
+
+  /** Climb or descend one level, if the unit may (`altitudeOrder.ts`). */
+  changeAltitude = (unitId: string, direction: AltitudeDirection): void => {
+    assertActiveUnit(this.session, unitId);
+    this.assertActiveForAction();
+    const patch = altitudeOrderPatch(
+      this.session,
+      this.grid,
+      this.getMovementCapability(unitId),
+      unitId,
+      direction,
+    );
+    if (!patch) return;
     applyInteractiveSessionRuntimeMovementStateCommand(
       this.runtimeContext,
       unitId,
@@ -887,11 +1063,23 @@ export class InteractiveSession
     applyInteractiveSessionHexAttackCommand(this.runtimeContext, order);
   };
 
+  /** Fly a strafing run with the aircraft's energy weapons; refusals throw. */
+  strafe = (order: IStrafeOrder): void => {
+    this.assertActiveForAction();
+    applyInteractiveSessionStrafe(this.runtimeContext, order);
+  };
+
+  /** Drop bombs on hexes the aircraft flew over; refusals throw. */
+  bomb = (order: IBombOrder): void => {
+    this.assertActiveForAction();
+    applyInteractiveSessionBombing(this.runtimeContext, order);
+  };
+
   applyPhysicalAttack = (
     attackerId: string,
     targetId: string,
     attackType: PhysicalAttackType,
-    limb?: PhysicalAttackLimb,
+    limb?: PhysicalOrderLimb,
     options?: IInteractiveSessionPhysicalAttackOptions,
   ): void => {
     this.assertActiveForAction();
@@ -918,7 +1106,7 @@ export class InteractiveSession
   };
 
   /**
-   * Per `add-combat-morale-and-withdrawal` (D4): the player-facing
+   * The player-facing
    * withdrawal action. Declares withdrawal for an owned unit toward the
    * chosen map `edge`. Emits a `WithdrawalDeclared` event
    * (`declaredBy: 'player'`) — the unit is then routed through the same
@@ -937,17 +1125,44 @@ export class InteractiveSession
     declareInteractiveSessionWithdrawal(this.runtimeContext, unitId, edge);
   };
 
+  /**
+   * The game master tells the other side about a unit on the map: `toSide`
+   * where there are several, or all of them without it.
+   */
+  revealUnit = (unitId: string, detail: FogDetail, toSide?: GameSide): void => {
+    this.assertActiveForAction();
+    const { id, events, currentState, config } = this.getSession();
+    const unit = currentState.units[unitId];
+    if (config.fogOfWar !== true || !unit || unit.hasRetreated)
+      throw new GameplayActionRefused('There is nothing to reveal');
+    const sides = battleSides(currentState.units);
+    if (toSide && (toSide === unit.side || !sides.includes(toSide)))
+      throw new GameplayActionRefused('That side cannot be told of this unit');
+    this.appendEvent(
+      createUnitRevealedEvent(
+        id,
+        events.length,
+        currentState.turn,
+        currentState.phase,
+        {
+          unitId,
+          detail,
+          ...(toSide && isFreeForAll(sides) ? { toSide } : {}),
+        },
+      ),
+    );
+  };
+
   ejectUnit = (unitId: string): void => {
     ejectInteractiveSessionUnit(this.runtimeContext, unitId);
   };
 
   /**
-   * Per `wire-vibroclaw-attack-dispatch` (battle-armor-combat "Vibroclaw
-   * Attack"): declare and resolve a BA vibro-claw melee attack. Legality
-   * (squad attacker with claws, adjacency, supported target type) is
-   * checked in the dispatch; success appends the `VibroClawAttackResolved`
-   * record event plus per-cluster `DamageApplied` events; rejections
-   * return the typed reason for the UI.
+   * Battle-armor-combat "Vibroclaw Attack": declare and resolve a BA vibro-claw
+   * melee attack. Legality (squad attacker with claws, adjacency, supported
+   * target type) is checked in the dispatch; success appends the
+   * `VibroClawAttackResolved` record event plus per-cluster `DamageApplied`
+   * events; rejections return the typed reason for the UI.
    */
   declareVibroClawAttack = (
     squadId: string,
@@ -968,20 +1183,45 @@ export class InteractiveSession
 
   passActivation = (unitId: string): void => {
     this.assertActiveForAction();
-    this.runtimeContext.setSession(passPhaseActivation(this.session, unitId));
+    if (this.session.currentState.phase !== GamePhase.Movement) {
+      this.runtimeContext.setSession(passPhaseActivation(this.session, unitId));
+      return;
+    }
+    assertActiveUnit(this.session, unitId);
+    this.runtimeContext.setSession(
+      layMinesAfterMove(
+        lockMovementOrFlyOn(
+          this.session,
+          unitId,
+          this.getGrid(),
+          this.d6Roller ?? (() => this.random.nextInt(6) + 1),
+        ),
+        unitId,
+        this.getGrid(),
+      ),
+    );
+    tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
   };
 
   /**
-   * Records a GM's exact new values as a battle event. Refuses, and records
-   * nothing, when the values do not fit the battle. A rescue that takes a
-   * side's last unit ends the battle.
+   * Records a GM's exact new values, each as a battle event. Refuses, and
+   * records nothing, when one of them does not fit the battle as it is now. A
+   * rescue that takes a side's last unit ends the battle.
    */
-  applyGmCorrection = (correction: IGmCorrectionAppliedPayload): void => {
-    const refusal = this.getGmCorrectionRefusal(correction);
-    if (refusal) throw new Error(refusal);
-    this.appendEvent(createGmCorrectionAppliedEvent(this.session, correction));
-    if (correction.family === 'rescue')
-      tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
+  applyGmCorrection = (
+    ...corrections: readonly IGmCorrectionAppliedPayload[]
+  ): void => {
+    for (const correction of corrections) {
+      const refusal = this.getGmCorrectionRefusal(correction);
+      if (refusal) throw new Error(refusal);
+    }
+    for (const correction of corrections) {
+      this.appendEvent(
+        createGmCorrectionAppliedEvent(this.session, correction),
+      );
+      if (correction.family === 'rescue')
+        tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
+    }
   };
 
   /** Why applyGmCorrection would refuse these values, or undefined. */
@@ -999,31 +1239,35 @@ export class InteractiveSession
   };
 
   /**
-   * Per `add-victory-and-post-battle-summary` task 1.3 + B3 from the
-   * Phase 1 review: end the match by surrender from `side`. Appends a
-   * `GameEnded` event with `reason: 'concede'` and the OPPOSITE side
-   * as winner.
+   * End the match by surrender from `side`. Appends a `GameEnded` event with
+   * `reason: 'concede'` and the OPPOSITE side as winner.
    *
-   * Per `add-victory-and-post-battle-summary` design D2 + spec scenario
-   * "Concede rejected after completion": when the session is not in
-   * `GameStatus.Active` (e.g., already `Completed` because the AI just
-   * destroyed the player force, or the session is still in `Setup`),
-   * the call SHALL throw `Error('Game is not active')` rather than
-   * silently no-op. Surfacing the contract violation is what lets
-   * tests + UI guards catch a wrongly-routed concede press.
+   * Spec scenario "Concede rejected after completion": when the session is not
+   * in `GameStatus.Active` (e.g., already `Completed` because the AI just
+   * destroyed the player force, or the session is still in `Setup`), the call
+   * SHALL throw `Error('Game is not active')` rather than silently no-op.
+   * Surfacing the contract violation is what lets tests + UI guards catch a
+   * wrongly-routed concede press.
    *
-   * Wave 5 (`wire-encounter-to-campaign-round-trip`): every entry point
-   * that may transition the session into `Completed` (concede here,
-   * advancePhase / runAITurn / applyAttack indirectly via the auto-end
-   * check) routes through `tryFinalizeAndPublish` so the
-   * `CombatOutcomeReady` bus event fires exactly once per session.
+   * Every entry point that may transition the session into `Completed` (concede
+   * here, advancePhase / runAITurn / applyAttack indirectly via the auto-end
+   * check) routes through `tryFinalizeAndPublish` so the `CombatOutcomeReady`
+   * bus event fires exactly once per session.
    */
   concede = (side: GameSide): void => {
     concedeInteractiveSession(this.runtimeContext, side);
   };
 
+  /** Claims, agrees, refuses or rules a custom objective's result. */
+  declareResult = (
+    by: GameSide | undefined,
+    winner: VictoryWinner | null,
+  ): void => {
+    declareInteractiveResult(this.runtimeContext, by, winner);
+  };
+
   /**
-   * Wave 4 reconnect timeout: an expired grace window is neither side's
+   * Reconnect timeout: an expired grace window is neither side's
    * victory, but it must still append a terminal `GameEnded` event so
    * persisted logs and reconnect replay converge on a completed match.
    */
@@ -1061,15 +1305,14 @@ export class InteractiveSession
   };
 
   /**
-   * Per `add-combat-outcome-model` task 3.1: derive the campaign-facing
+   * Derive the campaign-facing
    * `ICombatOutcome` for the just-finished match. Only valid once the
    * session has reached `GameStatus.Completed`; throws
    * `CombatNotCompleteError` otherwise so callers cannot accidentally
    * persist outcomes mid-match.
    *
-   * `options.contractId` / `options.scenarioId` are the Wave 5 wiring
-   * hooks: the engine never knows them, but the campaign orchestrator
-   * passes them through here so the persisted outcome is self-describing.
+   * `options.contractId` / `options.scenarioId` override the session's
+   * own linkage, so the persisted outcome is self-describing.
    */
   getOutcome = (options: IDeriveCombatOutcomeOptions = {}): ICombatOutcome => {
     return getInteractiveSessionOutcome(this.runtimeContext, options);
@@ -1083,7 +1326,7 @@ export async function recoverInteractiveSession(
 ): Promise<InteractiveSession> {
   const session = await hydrateRecoverableSessionFromMatchLog(matchId, storage);
   const acknowledge = storage.acknowledgeOutcomePublication;
-  const publicationStorage: OutcomePublicationStorage = {
+  const publicationStorage: IOutcomePublicationStorage = {
     getOutcomePublication: (publicationMatchId, terminalEventId) =>
       storage.getOutcomePublication?.(publicationMatchId, terminalEventId) ??
       Promise.resolve(undefined),

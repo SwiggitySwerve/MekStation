@@ -93,14 +93,30 @@ describe('SettingsService', () => {
     });
   });
 
-  describe('get', () => {
+  describe('when the saved settings cannot be read', () => {
     beforeEach(async () => {
+      mockLocalStorage.get.mockResolvedValue(
+        Result.error('Failed to retrieve data: incorrect header check'),
+      );
       await settingsService.initialize();
     });
 
-    it('should return specific setting value', () => {
+    it('runs on the defaults and leaves the file alone at start, window close and quit', async () => {
+      await settingsService.updateWindowBounds({ width: 1600 });
+      await settingsService.cleanup();
+
+      expect(mockLocalStorage.set).not.toHaveBeenCalled();
       expect(settingsService.get('launchAtLogin')).toBe(false);
-      expect(settingsService.get('maxRecentFiles')).toBe(15);
+    });
+
+    it('saves a change the player makes, and saves as usual afterwards', async () => {
+      await settingsService.set('launchAtLogin', true);
+      mockLocalStorage.set.mockClear();
+
+      await settingsService.updateWindowBounds({ width: 1600 });
+      await settingsService.cleanup();
+
+      expect(mockLocalStorage.set).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -208,6 +224,20 @@ describe('SettingsService', () => {
       expect(result.success).toBe(true);
       expect(settingsService.get('launchAtLogin')).toBe(false);
       expect(settingsService.get('maxRecentFiles')).toBe(15);
+    });
+
+    it('announces each setting it changes, so side effects run', async () => {
+      await settingsService.set('launchAtLogin', true);
+      await settingsService.set('maxRecentFiles', 30);
+      const changeHandler = jest.fn();
+      settingsService.on('change', changeHandler);
+
+      await settingsService.reset();
+
+      expect(changeHandler.mock.calls).toEqual([
+        [{ key: 'launchAtLogin', oldValue: true, newValue: false }],
+        [{ key: 'maxRecentFiles', oldValue: 30, newValue: 15 }],
+      ]);
     });
 
     it('should emit reset event', async () => {

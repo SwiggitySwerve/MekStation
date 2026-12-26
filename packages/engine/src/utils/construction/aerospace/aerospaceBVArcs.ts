@@ -46,6 +46,7 @@ import {
 } from './aerospaceBVCalculations';
 import { getAerospaceDefensiveEquipmentKind } from './aerospaceBVEquipment';
 import { isRearMountedAerospaceEquipment } from './aerospaceMountFlags';
+import { getArcsForSubType } from './armorArcCalculations';
 
 const LEGACY_ARC_LOCATION_MAP: Readonly<Partial<Record<string, AerospaceArc>>> =
   {
@@ -56,34 +57,6 @@ const LEGACY_ARC_LOCATION_MAP: Readonly<Partial<Record<string, AerospaceArc>>> =
     Hull: AerospaceArc.FUSELAGE,
     Wings: AerospaceArc.FUSELAGE,
   };
-
-// ============================================================================
-// Arc-Pool Fire Weighting
-// ============================================================================
-
-/**
- * Return the set of "main" (non-fuselage) arcs for the given sub-type.
- * ASF and Conventional Fighter use NOSE/LEFT_WING/RIGHT_WING/AFT.
- * Small Craft uses NOSE/LEFT_SIDE/RIGHT_SIDE/AFT.
- */
-function getMainArcsForSubType(
-  subType: AerospaceSubType,
-): readonly AerospaceArc[] {
-  if (subType === AerospaceSubType.SMALL_CRAFT) {
-    return [
-      AerospaceArc.NOSE,
-      AerospaceArc.LEFT_SIDE,
-      AerospaceArc.RIGHT_SIDE,
-      AerospaceArc.AFT,
-    ];
-  }
-  return [
-    AerospaceArc.NOSE,
-    AerospaceArc.LEFT_WING,
-    AerospaceArc.RIGHT_WING,
-    AerospaceArc.AFT,
-  ];
-}
 
 /**
  * Map a raw location string onto an `AerospaceArc` value.
@@ -104,10 +77,6 @@ export function normalizeArcLocation(
   }
   return arc;
 }
-
-// ============================================================================
-// Offensive BV (Arc Fire Pool)
-// ============================================================================
 
 interface IAerospaceWeaponBV {
   equipmentIndex: number;
@@ -181,7 +150,7 @@ export function calculateAerospaceArcContributions(input: IAerospaceBVInput): {
   fuselageWeaponBV: number;
   weaponMountBV?: readonly IAerospaceBVWeaponMount[];
 } {
-  const mainArcs = getMainArcsForSubType(input.subType);
+  const mainArcs = getArcsForSubType(input.subType);
   const drone = hasBVDroneOS(input.equipment.map((item) => item.id));
   // Keep support FCS on its existing path. BVCalculator.java:880-891 applies
   // the ordinary aircraft TC bonus before direction selection and heat sorting.

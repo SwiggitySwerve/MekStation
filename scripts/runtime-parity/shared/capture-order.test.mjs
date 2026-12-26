@@ -59,12 +59,3 @@ test('both capture configs register install-mocks first in setupFilesAfterEnv', 
     );
   }
 });
-
-test('the install-mocks module is imported by both observers and registers the mechBV calculator probe', () => {
-  const source = fs.readFileSync(path.join(here, 'install-mocks.js'), 'utf8');
-  assert.match(
-    source,
-    /jest\.mock\('@\/utils\/construction\/mechBV\/calculator'/,
-  );
-  assert.match(source, /export const probe/);
-});

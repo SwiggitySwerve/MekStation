@@ -3,6 +3,7 @@ import {
   type AttackVisualCategory,
   type IGameEvent,
 } from '@/types/gameplay';
+import { strikesNobody } from '@/utils/gameplay/chainWhipHold';
 
 import {
   firstPositiveInteger,
@@ -48,33 +49,11 @@ export function resolveWeaponEffect(
   payload: AttackWeaponEffectPayload,
 ): WeaponEffectDescriptor {
   const fallbackKey = fallbackWeaponKey(payload);
-  const subtype = normalizeWeaponKey(payload.visualSubtype ?? fallbackKey);
-  const explicitCategory = normalizeCategory(
-    payload.visualCategory ?? payload.weaponCategory ?? payload.category,
-  );
-  const category = explicitCategory ?? categoryFromWeaponKey(fallbackKey);
-  const projectileResult = projectileCountFor(payload, subtype, category);
-  const staggerResult = staggerMsFor(
+  return describeEffect(
     payload,
-    subtype,
-    category,
-    projectileResult.value,
+    normalizeWeaponKey(payload.visualSubtype ?? fallbackKey),
+    categoryFromWeaponKey(fallbackKey),
   );
-  const colorResult = colorFor(payload, subtype, category);
-
-  return buildDescriptor({
-    category,
-    subtype,
-    color: colorResult.value,
-    projectileCount: projectileResult.value,
-    staggerMs: staggerResult.value,
-    metadataSource: {
-      category: explicitCategory ? 'event' : 'fallback',
-      color: colorResult.source,
-      projectiles: projectileResult.source,
-      stagger: staggerResult.source,
-    },
-  });
 }
 
 export function resolvePhysicalAttackEffect(
@@ -86,10 +65,22 @@ export function resolvePhysicalAttackEffect(
       payload.weaponType ??
       payload.attackType,
   );
+  return describeEffect(payload, subtype, 'physical');
+}
+
+/**
+ * Build the descriptor for a payload: the category it names, else the given
+ * one, then its colour, projectile count and stagger.
+ */
+function describeEffect(
+  payload: AttackWeaponEffectPayload | PhysicalAttackEffectPayload,
+  subtype: string,
+  fallbackCategory: AttackVisualCategory,
+): WeaponEffectDescriptor {
   const explicitCategory = normalizeCategory(
     payload.visualCategory ?? payload.weaponCategory ?? payload.category,
   );
-  const category = explicitCategory ?? 'physical';
+  const category = explicitCategory ?? fallbackCategory;
   const projectileResult = projectileCountFor(payload, subtype, category);
   const staggerResult = staggerMsFor(
     payload,
@@ -122,9 +113,8 @@ export function resolveAttackEventEffect(
   }
 
   if (event.type === GameEventType.PhysicalAttackResolved) {
-    return resolvePhysicalAttackEffect(
-      event.payload as PhysicalAttackEffectPayload,
-    );
+    const strike = event.payload as PhysicalAttackEffectPayload;
+    return strikesNobody(strike) ? null : resolvePhysicalAttackEffect(strike);
   }
 
   return null;

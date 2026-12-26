@@ -1,0 +1,330 @@
+/**
+ * Keeps the campaign as it was before a battle counted, and brings back what
+ * a campaign's record does not hold: its pilots' own records and the designs
+ * assigned to its units. `campaignBattleCorrection.ts` decides when.
+ *
+ * A save is kept in the transaction that counts the battle, so a counted
+ * battle has one or was counted before this existed.
+ */
+import type Database from 'better-sqlite3';
+
+import { gunzipSync, gzipSync } from 'node:zlib';
+
+import type { IPilotAward } from '@/types/award/AwardInterfaces';
+import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
+import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';
+import type { IPilotBattleRecord } from '@/types/pilot';
+
+import { pilotHeldBySoloWorkspace } from '@/api-routes/legacySoloWorkspaceGuard';
+import { newlyCountedBattles } from '@/lib/campaign/battle/battleCorrection';
+
+import { deleteCampaignUnitConstructions } from './CampaignUnitConstructionStore';
+import { findSoloWorkspace } from './SoloWorkspaceStore';
+
+/** Older saves are dropped: going back further loses too much to be of use. */
+const KEPT_SAVES = 10;
+
+const DESIGN_TABLES = [
+  'campaign_unit_assignment',
+  'campaign_unit_construction',
+] as const;
+
+type Row = Readonly<Record<string, string | number | null>>;
+
+interface IPilotSave {
+  readonly pilot: Row;
+  readonly abilities: readonly Row[];
+  /** `pilot_campaign_xp.credited` of this campaign, null without a row. */
+  readonly credited: number | null;
+}
+
+export interface ICampaignBattleSave {
+  readonly record: SerializedCampaign;
+  /** The results the next save counted, in their order. */
+  readonly outcomes: readonly IAppliedCombatOutcome[];
+  readonly pilots: readonly IPilotSave[];
+  readonly designs: Readonly<Record<string, readonly Row[]>>;
+  /** Head of the campaign's log on the root branch; 0 without one. */
+  readonly journalRevision: number;
+}
+
+function insert(db: Database.Database, table: string, row: Row): void {
+  const columns = Object.keys(row);
+  db.prepare(
+    `INSERT INTO ${table} (${columns.map((name) => `"${name}"`).join(', ')})
+     VALUES (${columns.map(() => '?').join(', ')})`,
+  ).run(...Object.values(row));
+}
+
+function readPilot(
+  db: Database.Database,
+  campaignId: string,
+  pilotId: string,
+): IPilotSave | null {
+  const pilot = db.prepare('SELECT * FROM pilots WHERE id = ?').get(pilotId) as
+    | Row
+    | undefined;
+  if (!pilot) return null;
+  const credited = db
+    .prepare(
+      'SELECT credited FROM pilot_campaign_xp WHERE pilot_id = ? AND campaign_id = ?',
+    )
+    .pluck()
+    .get(pilotId, campaignId) as number | undefined;
+  return {
+    pilot,
+    abilities: db
+      .prepare('SELECT * FROM pilot_abilities WHERE pilot_id = ?')
+      .all(pilotId) as Row[],
+    credited: credited ?? null,
+  };
+}
+
+/** The stored campaign `payload` with what its record does not hold. */
+function saveOf(
+  db: Database.Database,
+  payload: string,
+  outcomes: ICampaignBattleSave['outcomes'],
+): ICampaignBattleSave {
+  const record = JSON.parse(payload) as SerializedCampaign;
+  const { campaignId } = record;
+  return {
+    record,
+    outcomes,
+    pilots: (record.body.rosterProjection?.pilots ?? []).flatMap(
+      ({ pilotId }) => readPilot(db, campaignId, pilotId) ?? [],
+    ),
+    designs: Object.fromEntries(
+      DESIGN_TABLES.map((table) => [
+        table,
+        db
+          .prepare(`SELECT * FROM ${table} WHERE campaign_id = ?`)
+          .all(campaignId) as Row[],
+      ]),
+    ),
+    journalRevision:
+      (db
+        .prepare(
+          `SELECT stream_revision FROM event_journal_stream_heads
+            WHERE stream_type = 'campaign' AND stream_id = ? AND branch_id = 'root'`,
+        )
+        .pluck()
+        .get(campaignId) as number | undefined) ?? 0,
+  };
+}
+
+/** The campaign as it is stored now; null without a readable row. */
+export function campaignSaveNow(
+  db: Database.Database,
+  campaignId: string,
+): ICampaignBattleSave | null {
+  const payload = db
+    .prepare(
+      'SELECT payload FROM campaigns WHERE id = ? AND json_valid(payload)',
+    )
+    .pluck()
+    .get(campaignId) as string | undefined;
+  return payload === undefined ? null : saveOf(db, payload, []);
+}
+
+/**
+ * Called before `next` replaces the campaign's row, in the same transaction:
+ * keeps the row when `next` counts a battle it did not. A Solo workspace
+ * settles its battles by itself and keeps none.
+ */
+export function keepSaveBeforeBattle(
+  db: Database.Database,
+  next: SerializedCampaign,
+): void {
+  const { campaignId } = next;
+  if (!next.body.processedBattleIds?.length) return;
+  const row = db
+    .prepare(
+      `SELECT version, payload,
+              json_extract(payload, '$.body.processedBattleIds') AS counted
+         FROM campaigns WHERE id = ? AND json_valid(payload)`,
+    )
+    .get(campaignId) as
+    | { version: number; payload: string; counted: string | null }
+    | undefined;
+  if (!row) return;
+  const battles = newlyCountedBattles(
+    { processedBattleIds: JSON.parse(row.counted ?? '[]') as string[] },
+    next.body,
+  );
+  const outcomes = battles.flatMap(
+    (id) =>
+      next.body.recentlyAppliedOutcomes?.find(
+        ({ matchId }) => matchId === id,
+      ) ?? [],
+  );
+  if (outcomes.length === 0 || findSoloWorkspace(db, campaignId)) return;
+  const save = saveOf(db, row.payload, outcomes);
+  db.prepare(
+    `INSERT OR REPLACE INTO campaign_battle_saves
+       (campaign_id, version, battle_ids, save) VALUES (?, ?, ?, ?)`,
+  ).run(
+    campaignId,
+    row.version,
+    JSON.stringify(outcomes.map(({ matchId }) => matchId)),
+    gzipSync(JSON.stringify(save)),
+  );
+  db.prepare(
+    `DELETE FROM campaign_battle_saves WHERE campaign_id = ? AND version NOT IN (
+       SELECT version FROM campaign_battle_saves WHERE campaign_id = ?
+        ORDER BY version DESC LIMIT ${KEPT_SAVES})`,
+  ).run(campaignId, campaignId);
+}
+
+/** The battles that can be corrected, the newest first. */
+export function listCorrectableBattles(
+  db: Database.Database,
+  campaignId: string,
+): readonly string[] {
+  return db
+    .prepare(
+      `SELECT battle.value FROM campaign_battle_saves, json_each(battle_ids) AS battle
+        WHERE campaign_id = ? ORDER BY version DESC, battle.key DESC`,
+    )
+    .pluck()
+    .all(campaignId) as string[];
+}
+
+/** The newest save from before `matchId` counted. */
+export function readSaveBeforeBattle(
+  db: Database.Database,
+  campaignId: string,
+  matchId: string,
+): ICampaignBattleSave | null {
+  const save = db
+    .prepare(
+      `SELECT save FROM campaign_battle_saves
+        WHERE campaign_id = ?
+          AND EXISTS (SELECT 1 FROM json_each(battle_ids) WHERE value = ?)
+        ORDER BY version DESC LIMIT 1`,
+    )
+    .pluck()
+    .get(campaignId, matchId) as Buffer | undefined;
+  return save
+    ? (JSON.parse(gunzipSync(save).toString('utf8')) as ICampaignBattleSave)
+    : null;
+}
+
+/** Drops the saves from `version` on: the campaign they belong to is gone. */
+export function dropBattleSaves(
+  db: Database.Database,
+  campaignId: string,
+  version = 0,
+): void {
+  db.prepare(
+    'DELETE FROM campaign_battle_saves WHERE campaign_id = ? AND version >= ?',
+  ).run(campaignId, version);
+}
+
+/** The designs the campaign's units had. The rows are write-once: replaced. */
+export function restoreAssignedDesigns(
+  db: Database.Database,
+  { record, designs }: ICampaignBattleSave,
+): void {
+  deleteCampaignUnitConstructions(db, record.campaignId);
+  for (const table of DESIGN_TABLES)
+    for (const row of designs[table] ?? []) insert(db, table, row);
+}
+
+/** `awards` without what `battles` earned. */
+function withoutBattleAwards(
+  awards: readonly IPilotAward[],
+  battles: ReadonlySet<string>,
+): readonly IPilotAward[] {
+  return awards.flatMap((award) => {
+    const { matchIds = [] } = award.context;
+    const kept = matchIds.filter((id) => !battles.has(id));
+    const timesEarned = award.timesEarned - (matchIds.length - kept.length);
+    if (kept.length === matchIds.length) return award;
+    return timesEarned > 0
+      ? { ...award, timesEarned, context: { ...award.context, matchIds: kept } }
+      : [];
+  });
+}
+
+/**
+ * The pilots' own records as they were before the battle. The browser may
+ * write a battle's records, awards and experience ahead of the campaign, so
+ * the kept copy is freed of `battles` and of what its own roster had not
+ * earned as well. A pilot who has fought
+ * for another campaign since keeps that and gives back only what this one
+ * brought: `battles` and the experience counted since. So does one of
+ * `rosterNow` without a kept copy, who joined the campaign since.
+ */
+export function restorePilots(
+  db: Database.Database,
+  { record, pilots }: ICampaignBattleSave,
+  battles: ReadonlySet<string>,
+  rosterNow: readonly string[],
+): void {
+  const { campaignId } = record;
+  const cleaned = (row: Row) => {
+    const records = JSON.parse(
+      String(row.battle_records),
+    ) as IPilotBattleRecord[];
+    return {
+      battle_records: JSON.stringify(
+        records.filter(({ matchId }) => !battles.has(matchId)),
+      ),
+      awards: JSON.stringify(
+        withoutBattleAwards(
+          JSON.parse(String(row.awards)) as IPilotAward[],
+          battles,
+        ),
+      ),
+    };
+  };
+  const elsewhere = (row: Row): string =>
+    JSON.stringify(
+      (JSON.parse(String(row.battle_records)) as IPilotBattleRecord[])
+        .filter((entry) => entry.campaignId !== campaignId)
+        .map(({ matchId }) => matchId),
+    );
+  const kept = new Map(pilots.map((save) => [String(save.pilot.id), save]));
+  for (const pilotId of new Set([...kept.keys(), ...rosterNow])) {
+    const saved = kept.get(pilotId);
+    const now = readPilot(db, campaignId, pilotId);
+    if (!now || pilotHeldBySoloWorkspace(db, pilotId)) continue;
+    const onRoster =
+      record.body.rosterProjection?.pilots.find(
+        (entry) => entry.pilotId === pilotId,
+      )?.campaignXpEarned ?? 0;
+    const earnedThen = Math.min(saved?.credited ?? onRoster, onRoster);
+    // The copy to put back; without one the pilot's record of now is cleaned.
+    const back =
+      saved && elsewhere(now.pilot) === elsewhere(saved.pilot) ? saved : null;
+    const { pilot, credited: counted } = back ?? now;
+    const gained = Math.max(0, (counted ?? earnedThen) - earnedThen);
+    const next: Row = {
+      ...pilot,
+      ...cleaned(pilot),
+      xp: Math.max(0, Number(pilot.xp) - gained),
+      total_xp_earned: Math.max(0, Number(pilot.total_xp_earned) - gained),
+    };
+    const { id: _id, ...columns } = next;
+    db.prepare(
+      `UPDATE pilots SET ${Object.keys(columns)
+        .map((name) => `"${name}" = ?`)
+        .join(', ')} WHERE id = ?`,
+    ).run(...Object.values(columns), pilotId);
+    if (back) {
+      db.prepare('DELETE FROM pilot_abilities WHERE pilot_id = ?').run(pilotId);
+      for (const row of back.abilities) insert(db, 'pilot_abilities', row);
+    }
+    const credited = !back || counted !== null ? earnedThen : null;
+    db.prepare(
+      'DELETE FROM pilot_campaign_xp WHERE pilot_id = ? AND campaign_id = ?',
+    ).run(pilotId, campaignId);
+    if (credited !== null)
+      insert(db, 'pilot_campaign_xp', {
+        pilot_id: pilotId,
+        campaign_id: campaignId,
+        credited,
+      });
+  }
+}

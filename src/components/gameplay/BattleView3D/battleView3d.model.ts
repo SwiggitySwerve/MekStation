@@ -18,6 +18,7 @@ import { HEX_COLORS, HEX_SIZE } from '@/constants/hexMap';
 import { TERRAIN_COLORS } from '@/constants/terrain';
 import { WeightClass } from '@/types/enums/WeightClass';
 import { TerrainType, TokenUnitType } from '@/types/gameplay';
+import { foliageLevel } from '@/utils/gameplay/foliage';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { getPrimaryTerrainFeature } from '@/utils/gameplay/terrainMovementCost';
 import { TERRAIN_ART_BASE_FILLS } from '@/utils/terrain/terrainVisualMap';
@@ -61,7 +62,7 @@ export interface IBoardHex3D {
   readonly terrainType: TerrainType;
   /** Water surface height when the hex holds water, else null. */
   readonly waterSurfaceY: number | null;
-  /** Number of tree cones to scatter (woods only). */
+  /** Number of tree cones to scatter (woods and jungle). */
   readonly treeCount: number;
 }
 
@@ -106,11 +107,8 @@ export function terrainColour(terrain: IHexTerrain | undefined): string {
   return shadeHex(base, -0.06 * (terrain?.elevation ?? 0));
 }
 
-function treeCountFor(type: TerrainType): number {
-  if (type === TerrainType.HeavyWoods) return 6;
-  if (type === TerrainType.LightWoods) return 3;
-  return 0;
-}
+/** Three trees for each level of woods or jungle. */
+const TREES_PER_LEVEL = 3;
 
 /**
  * Every hex inside the board radius, plus any terrain hex outside it, with
@@ -155,7 +153,7 @@ export function buildBoard3D(
       colour: terrainColour(terrain),
       terrainType,
       waterSurfaceY: isWater ? elevation * LEVEL_HEIGHT : null,
-      treeCount: treeCountFor(terrainType),
+      treeCount: feature ? foliageLevel(feature) * TREES_PER_LEVEL : 0,
     });
   });
 

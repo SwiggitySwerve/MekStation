@@ -50,8 +50,6 @@ import {
 } from './soloAuthority';
 import { soloJournalMarker } from './soloJournal';
 
-export { StaleHouseRulesError } from './campaignRulesCommand';
-
 /** A new local source only. An existing or previously shared campaign cannot be claimed here. */
 export function createSoloCampaign(
   envelope: SerializedCampaign,
@@ -131,6 +129,7 @@ export function createSoloCampaign(
     .immediate();
 }
 
+/** What the stored record says the rules are; only the tests ask. */
 export function readSoloRules(access: ISoloCampaignAccess): {
   readonly head: SoloHead;
   readonly rules: ReturnType<typeof reviewHouseRules>;

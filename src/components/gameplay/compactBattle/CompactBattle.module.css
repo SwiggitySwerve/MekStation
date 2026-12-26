@@ -34,65 +34,115 @@
   container-name: battle;
   container-type: size;
 }
-.battle[data-compact-ready] {
+/* Never ask `:has()` of the battle or of anything else that holds the map,
+   nor give it a variable that changes during play. The browser checks such a
+   condition again at every change of the map, and then restyles every element
+   that has a test id if any `:has()` rule on the page ends in one. A changed
+   variable restyles every hex. Put both on the few parts that read them. */
+.battle[data-compact-ready] > .panel {
   --order-rows: 3;
 }
-.battle:has(.bottom .passTurn) {
+.battle[data-pass-beside] > .panel {
   --pass-space: var(--tool-step);
 }
-/* The target list and the map key start above the unit's own system orders. */
-.battle:has(.systems:not([hidden]) button) {
-  --systems-space: calc(48px + var(--refusal-space, 0px));
-}
-.battle:has(.systems:not([hidden]) > :nth-child(2)) {
+/* The target list and the map key start above the unit's own system orders.
+   The list stands in the controls, the key beside them. */
+.controls:has(.systems:not([hidden]) button),
+.field
+  [data-testid='map-paint-key']:has(~ .controls .systems:not([hidden]) button) {
   --systems-space: calc(
-    96px + var(--refusal-space, 0px) - var(--beside-space, 0px)
+    48px + var(--refusal-space, 0px) + var(--list-space, 0px)
   );
 }
-.battle:has(.systems:not([hidden]) > :nth-child(3)) {
+.controls:has(.systems:not([hidden]) > :nth-child(2)),
+.field
+  [data-testid='map-paint-key']:has(
+    ~ .controls .systems:not([hidden]) > :nth-child(2)
+  ) {
   --systems-space: calc(
-    144px + var(--refusal-space, 0px) - var(--beside-space, 0px)
+    96px + var(--refusal-space, 0px) + var(--list-space, 0px)
   );
 }
-.battle:has(.systems:not([hidden]) > :nth-child(4)) {
+.controls:has(.systems:not([hidden]) > :nth-child(3)),
+.field
+  [data-testid='map-paint-key']:has(
+    ~ .controls .systems:not([hidden]) > :nth-child(3)
+  ) {
   --systems-space: calc(
-    192px + var(--refusal-space, 0px) - var(--beside-space, 0px)
+    144px + var(--refusal-space, 0px) + var(--list-space, 0px)
   );
 }
-.battle:has(.systems:not([hidden]) > :nth-child(5)) {
+.controls:has(.systems:not([hidden]) > :nth-child(4)),
+.field
+  [data-testid='map-paint-key']:has(
+    ~ .controls .systems:not([hidden]) > :nth-child(4)
+  ) {
   --systems-space: calc(
-    240px + var(--refusal-space, 0px) - var(--beside-space, 0px)
+    192px + var(--refusal-space, 0px) + var(--list-space, 0px)
+  );
+}
+.controls:has(.systems:not([hidden]) > :nth-child(5)),
+.field
+  [data-testid='map-paint-key']:has(
+    ~ .controls .systems:not([hidden]) > :nth-child(5)
+  ) {
+  --systems-space: calc(
+    240px + var(--refusal-space, 0px) + var(--list-space, 0px)
   );
 }
 /* An order that is refused has its reason on a line of its own. */
-.battle:has(.systems:not([hidden]) [data-refusal]) {
+.controls:has(.systems:not([hidden]) [data-refusal]),
+.field
+  [data-testid='map-paint-key']:has(
+    ~ .controls .systems:not([hidden]) [data-refusal]
+  ) {
   --refusal-space: 24px;
+}
+/* From the fourth charge on their orders scroll in one part, 120px high. */
+.controls:has(.systems:not([hidden]) [data-charge-list]),
+.field
+  [data-testid='map-paint-key']:has(
+    ~ .controls .systems:not([hidden]) [data-charge-list]
+  ) {
+  --list-space: 76px;
 }
 /* So does the key above the chips of what the unit's movement did. */
 @container battle (orientation: landscape) {
-  .battle:has(.effectsRow:not([hidden]) [data-effect])
-    .field
-    [data-testid='map-paint-key'] {
+  .field
+    [data-testid='map-paint-key']:has(
+      ~ .controls .effectsRow:not([hidden]) [data-effect]
+    ) {
     --effects-space: 32px;
   }
 }
-/* A chosen shot's modifiers take the target list's corner. */
-.battle:has([data-testid='compact-shot-modifiers'])
-  .field
-  [data-testid='map-paint-key'] {
-  --targets-space: 6.25rem;
-}
-/* The question takes the target list's place until it is answered. */
-.battle:has(.systems [data-order-confirmation])
+/* The question takes the target list's place until it is answered, and so do
+   the dump orders until they are closed. */
+.controls:has(.systems :is([data-order-confirmation], details[open]))
   [data-testid='compact-targets'] {
   visibility: hidden;
+}
+/* In landscape both reach over the map key as well, which makes way in the
+   same manner. */
+@container battle (orientation: landscape) {
+  .field
+    [data-testid='map-paint-key']:has(
+      ~ .controls
+        .systems:not([hidden])
+        :is([data-order-confirmation], details[open])
+    ) {
+    visibility: hidden;
+  }
+}
+/* On a narrow phone the list ends above the heat of the volley. */
+@container battle (orientation: portrait) and (max-width: 429px) {
+  .controls .systems details[open] {
+    margin-bottom: 52px;
+  }
 }
 /* On a phone it needs the room of the orders it came from. They stay
    focusable, for the focus returns there. */
 @container battle (orientation: portrait) {
-  .battle:has(.systems [data-order-confirmation])
-    [data-battle-panel='orders']
-    > div {
+  .battle[data-asking] > .panel[data-battle-panel='orders'] > div {
     opacity: 0;
     pointer-events: none;
   }
@@ -124,9 +174,13 @@
   left: 50%;
   transform: translateX(-50%);
   z-index: 35;
-  width: min(80%, 28rem);
+  width: min(28rem, 100% - 2 * (var(--edge) + var(--tool-step) + 4px));
   max-height: 40%;
   overflow: auto;
+  /* The map stays usable beside a narrow notice. */
+  pointer-events: none;
+}
+.serviceNotice > * {
   pointer-events: auto;
 }
 /* Below the camera buttons, so it covers none of them. */
@@ -153,7 +207,8 @@
   min-height: 0;
 }
 /* The map key stands on the unit bar; portrait screens stack a second row.
-   While shooting, the target list has that corner and the key moves beside it. */
+   While shooting, the target list or the chosen shot's modifiers have that
+   corner and the key moves beside them. */
 .field [data-testid='map-paint-key'] {
   --key-rows: 1;
   bottom: calc(
@@ -166,7 +221,14 @@
       max(var(--chips-space, 0px), var(--forces-space, 0px))
   );
 }
-.battle:has([data-testid='compact-targets']) {
+.field
+  [data-testid='map-paint-key']:has(
+    ~ .controls
+      :is(
+        [data-testid='compact-targets'],
+        [data-testid='compact-shot-modifiers']
+      )
+  ) {
   --targets-space: 6.25rem;
 }
 /* The open forces list unfolds over that corner: the key stands beside it. */
@@ -184,15 +246,17 @@
     max-width: 7.25rem;
   }
   /* The chips of the unit's movement are a column up the left edge. */
-  .battle:has(.effectsRow:not([hidden]) [data-effect])
-    .field
-    [data-testid='map-paint-key'] {
+  .field
+    [data-testid='map-paint-key']:has(
+      ~ .controls .effectsRow:not([hidden]) [data-effect]
+    ) {
     --chips-space: 48px;
   }
   /* A column of orders would lift the key onto the units: it goes on top. */
-  .battle:has(.systems:not([hidden]) button)
-    .field
-    [data-testid='map-paint-key'] {
+  .field
+    [data-testid='map-paint-key']:has(
+      ~ .controls .systems:not([hidden]) button
+    ) {
     top: calc(
       max(var(--edge), env(safe-area-inset-top)) + var(--camera-space) + 6px
     );
@@ -200,9 +264,10 @@
     left: max(var(--edge), env(safe-area-inset-left));
   }
   /* Folded, it is as narrow as those buttons and covers no framed unit. */
-  .battle:has(.systems:not([hidden]) button)
-    .field
-    [data-testid='map-paint-key']:has([aria-expanded='false']) {
+  .field
+    [data-testid='map-paint-key']:has(
+      ~ .controls .systems:not([hidden]) button
+    ):has([aria-expanded='false']) {
     width: 46px;
     padding-inline: 0;
   }
@@ -212,9 +277,10 @@
     text-align: center;
   }
   /* Beside the folded strip of automatic steps, which has that corner. */
-  .battle:has(.systems:not([hidden]) button):has([data-folded])
-    .field
-    [data-testid='map-paint-key'] {
+  .field
+    [data-testid='map-paint-key']:has(
+      ~ .controls[data-steps-folded] .systems:not([hidden]) button
+    ) {
     left: calc(
       max(var(--edge), env(safe-area-inset-left)) + var(--tool-step) + 4px
     );
@@ -286,8 +352,10 @@
   }
   /* The unit's own orders fill the left half above its name. Moving the
      route higher would cover the mover, so it takes the right half. */
-  .battle:has(.systems:not([hidden]) button)
-    .field
+  .field
+    [data-testid='battle-view-3d']:has(
+      ~ .controls .systems:not([hidden]) button
+    )
     [data-testid='battle-view-3d-route-total'] {
     --route-edge: calc(var(--edge) + var(--tool-step) + 4px);
     right: calc(50% - 50cqw + var(--route-edge));
@@ -658,6 +726,15 @@ section.panel[data-battle-panel='orders'] {
   border: 0;
   padding: 0;
 }
+/* A long order, such as an ammunition dump, takes a second line. */
+.orderBody [data-testid='tactical-action-dock'] [data-command-id] {
+  white-space: normal;
+  text-align: start;
+}
+/* Its list of locked orders opens inside the panel, which would cut it. */
+.orderBody [data-testid='tactical-action-dock-locked-panel'] {
+  width: min(19rem, 100cqw - 4.5rem);
+}
 /* In a column the hint's preferred width would become its height. */
 .orderBody [data-testid='tactical-action-dock-instruction'] {
   flex: none;
@@ -720,6 +797,18 @@ section.panel[data-battle-panel='orders'] {
 .controls .status :is([data-testid='turn-number'], strong) {
   display: inline;
 }
+/* One line each: a taller pill reaches the turn list and the units under it. */
+.controls
+  .status
+  :is([data-testid='battle-goal'], [data-testid='battle-standing']) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.controls .status > span {
+  min-width: 0;
+}
 /* The amber count says units still owe an action. It takes no width, so the
    phase pill and the panel under it stay centered. */
 .pendingSlot {
@@ -751,9 +840,10 @@ section.panel[data-battle-panel='orders'] {
   color: var(--tactical-warning);
   font-size: 14px;
 }
-/* The pill stays centred, so on a narrow phone it leaves room for the count
-   between itself and the menu button. */
-@media (max-width: 379px) {
+/* The pill stays centred, so on a narrow battle, as on a phone inside the
+   mission page, it leaves room for the count between itself and the menu
+   button. */
+@container battle (max-width: 379px) {
   .controls .row .status {
     max-width: calc(100cqw - 204px);
     padding-inline: 10px;
@@ -765,6 +855,10 @@ section.panel[data-battle-panel='orders'] {
 @media (max-width: 339px) {
   .controls .row .status {
     max-width: calc(100cqw - 196px);
+  }
+}
+@container battle (max-width: 339px) {
+  .controls .row .status {
     padding-inline: 8px;
   }
   .controls .status :is(small, strong) {
@@ -816,50 +910,96 @@ section.panel[data-battle-panel='orders'] {
   justify-content: center;
   gap: 6px;
 }
-/* A small screen has no height for one more row: Request Spot stands as its
-   icon beside the first order, unless its refusal has to be read. */
+/* A small screen has no height for a row per order: two or more orders with an
+   icon share the first row as icons. The question an order asks names it. An
+   order without an icon, a refusal and the open dump orders keep their rows. */
 @media (max-width: 479px), (max-height: 539px) {
-  .battle:has(
-    .systems
-      > :nth-child(n + 2)
-      [data-command-id='utility.request-spot']:enabled
-  ) {
-    --beside-space: 48px;
-  }
   .systems:has(
-    > :nth-child(n + 2) [data-command-id='utility.request-spot']:enabled
+    > [data-icon-order]:not([open]) ~ [data-icon-order]:not([open])
   ) {
     display: grid;
-    grid-template-columns: auto auto;
-    justify-content: start;
+    grid-template-columns: repeat(5, 44px) auto;
     justify-items: start;
   }
-  .systems
-    > :nth-child(n + 2):has([data-command-id='utility.request-spot']:enabled) {
-    grid-area: 1 / 2;
+  .systems:has(> [data-icon-order]:not([open]) ~ [data-icon-order]:not([open]))
+    > * {
+    grid-column: 1 / -1;
+  }
+  .systems:has(> [data-icon-order]:not([open]) ~ [data-icon-order]:not([open]))
+    > [data-icon-order]:not([open]) {
+    grid-column: auto;
+    order: -1;
   }
   .controls
-    .systems
-    > :nth-child(n + 2)
-    [data-command-id='utility.request-spot']:enabled {
+    .systems:has(
+      > [data-icon-order]:not([open]) ~ [data-icon-order]:not([open])
+    )
+    > [data-icon-order]:not([open])
+    > :is(button, summary) {
     width: 44px;
     padding: 0;
   }
-  .systems
-    > :nth-child(n + 2)
-    [data-command-id='utility.request-spot']:enabled
+  .systems:has(> [data-icon-order]:not([open]) ~ [data-icon-order]:not([open]))
+    > [data-icon-order]:not([open])
     [data-order-words] {
     display: none;
   }
-}
-/* The volley's chips stand to the right: a mount order gives up its words too.
-   The question it asks before it turns names the mount. */
-@media (max-width: 479px) {
-  .systems:has(
-      > :nth-child(n + 2) [data-command-id='utility.request-spot']:enabled
-    )
-    [data-order-words] {
-    display: none;
+  .controls:has(
+    .systems:not([hidden])
+      > [data-icon-order]:not([open])
+      ~ [data-icon-order]:not([open])
+  ),
+  .field
+    [data-testid='map-paint-key']:has(
+      ~ .controls
+        .systems:not([hidden])
+        > [data-icon-order]:not([open])
+        ~ [data-icon-order]:not([open])
+    ) {
+    --systems-space: calc(
+      48px + var(--refusal-space, 0px) + var(--list-space, 0px)
+    );
+  }
+  .controls:has(
+      .systems:not([hidden])
+        > [data-icon-order]:not([open])
+        ~ [data-icon-order]:not([open])
+    ):has(.systems > :is(:not([data-icon-order]), [open])),
+  .field
+    [data-testid='map-paint-key']:has(
+      ~ .controls
+        .systems:not([hidden])
+        > [data-icon-order]:not([open])
+        ~ [data-icon-order]:not([open])
+    ):has(~ .controls .systems > :is(:not([data-icon-order]), [open])) {
+    --systems-space: calc(
+      96px + var(--refusal-space, 0px) + var(--list-space, 0px)
+    );
+  }
+  .controls:has(
+      .systems:not([hidden])
+        > [data-icon-order]:not([open])
+        ~ [data-icon-order]:not([open])
+    ):has(
+      .systems
+        > :is(:not([data-icon-order]), [open])
+        ~ :is(:not([data-icon-order]), [open])
+    ),
+  .field
+    [data-testid='map-paint-key']:has(
+      ~ .controls
+        .systems:not([hidden])
+        > [data-icon-order]:not([open])
+        ~ [data-icon-order]:not([open])
+    ):has(
+      ~ .controls
+        .systems
+        > :is(:not([data-icon-order]), [open])
+        ~ :is(:not([data-icon-order]), [open])
+    ) {
+    --systems-space: calc(
+      144px + var(--refusal-space, 0px) + var(--list-space, 0px)
+    );
   }
 }
 .systems [data-order-confirmation] {
@@ -1363,6 +1503,15 @@ section.panel .teamList svg {
   margin: 8px 12px;
   color: var(--tactical-text-secondary);
 }
+.roster [data-testid='battle-goal-full'] {
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.roster [data-testid='battle-goal-full'] strong {
+  color: var(--tactical-text);
+}
 .menu {
   padding: 8px;
 }
@@ -1524,6 +1673,33 @@ section.panel .teamList svg {
   position: absolute;
   inset: min(0px, 50% - 22px);
 }
+/* A phone has no tooltip, so a round order button names itself below its
+   icon, inside its 44px. */
+.battle :is([data-button-word], [data-round-commit] [data-commit-name]) {
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 11px;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  overflow: visible;
+  color: inherit;
+}
+.battle [data-round-commit] [data-long-name] {
+  display: none;
+}
+.battle button:has(> [data-button-word]),
+.battle [data-round-commit] button:has(> [data-commit-name]) {
+  display: grid;
+  place-items: center;
+  place-content: center;
+  gap: 0;
+  padding: 0;
+}
+.battle button:has(> [data-button-word]) svg,
+.battle [data-round-commit] button:has(> [data-commit-name]) svg {
+  width: 17px;
+  height: 17px;
+}
 .moveNotice {
   display: none;
 }
@@ -1544,7 +1720,8 @@ section.panel .teamList svg {
   --unit-name-width: clamp(148px, 18cqw, 14rem);
 }
 .battle[data-testid='desktop-battle'] .controls .row .status {
-  max-width: 15rem;
+  /* The pill's text is in px. */
+  max-width: max(15rem, 240px);
 }
 .battle[data-testid='desktop-battle'] .controls .row .unit {
   max-width: min(24rem, 50cqw - 10px);

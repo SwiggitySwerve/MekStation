@@ -23,16 +23,8 @@ import {
   VALID_VAULT_EXPIRY_SQL,
 } from '@/services/vault/vaultExpiry';
 
-// =============================================================================
-// Constants
-// =============================================================================
-
 /** Token length in bytes (will be base64url encoded to ~32 chars) */
 const TOKEN_LENGTH = 24;
-
-// =============================================================================
-// Repository
-// =============================================================================
 
 /**
  * Repository for share link persistence
@@ -49,7 +41,6 @@ export class ShareLinkRepository {
     const database = getSQLiteService();
     await database.initialize();
 
-    // Create share_links table if not exists
     database.getDatabase().exec(`
       CREATE TABLE IF NOT EXISTS vault_share_links (
         id TEXT PRIMARY KEY,
@@ -85,25 +76,7 @@ export class ShareLinkRepository {
     const bytes = new Uint8Array(TOKEN_LENGTH);
     crypto.getRandomValues(bytes);
 
-    // Convert to base64url (URL-safe base64 without padding)
-    // In Node.js environment
-    if (typeof Buffer !== 'undefined') {
-      return Buffer.from(bytes)
-        .toString('base64')
-        .replace(/\+/g, '-')
-        .replace(/\//g, '_')
-        .replace(/=/g, '');
-    }
-
-    // In browser environment
-    let binary = '';
-    for (const byte of bytes) {
-      binary += String.fromCharCode(byte);
-    }
-    return btoa(binary)
-      .replace(/\+/g, '-')
-      .replace(/\//g, '_')
-      .replace(/=/g, '');
+    return Buffer.from(bytes).toString('base64url');
   }
 
   /**
@@ -184,25 +157,6 @@ export class ShareLinkRepository {
       .get(token) as IStoredShareLink | undefined;
 
     return row ? this.rowToLink(row) : null;
-  };
-
-  /**
-   * Get all share links for an item
-   */
-  readonly getByItem = async (
-    scopeType: PermissionScopeType,
-    scopeId: string,
-  ): Promise<IShareLink[]> => {
-    await this.initialize();
-    const database = getSQLiteService().getDatabase();
-
-    const rows = database
-      .prepare(
-        'SELECT * FROM vault_share_links WHERE scope_type = ? AND scope_id = ? ORDER BY created_at DESC',
-      )
-      .all(scopeType, scopeId) as IStoredShareLink[];
-
-    return rows.map((row) => this.rowToLink(row));
   };
 
   /**
@@ -311,7 +265,6 @@ export class ShareLinkRepository {
       };
     }
 
-    // Return updated link
     const updatedLink = await this.getByToken(token);
     return { success: true, data: { link: updatedLink! } };
   };
@@ -416,42 +369,6 @@ export class ShareLinkRepository {
   };
 
   /**
-   * Delete all share links for an item
-   */
-  readonly deleteByItem = async (
-    scopeType: PermissionScopeType,
-    scopeId: string,
-  ): Promise<number> => {
-    await this.initialize();
-    const database = getSQLiteService().getDatabase();
-
-    const result = database
-      .prepare(
-        'DELETE FROM vault_share_links WHERE scope_type = ? AND scope_id = ?',
-      )
-      .run(scopeType, scopeId);
-
-    return result.changes;
-  };
-
-  /**
-   * Remove expired share links
-   */
-  readonly cleanupExpired = async (): Promise<number> => {
-    await this.initialize();
-    const database = getSQLiteService().getDatabase();
-    const now = new Date().toISOString();
-
-    const result = database
-      .prepare(
-        'DELETE FROM vault_share_links WHERE expires_at IS NOT NULL AND expires_at < ?',
-      )
-      .run(now);
-
-    return result.changes;
-  };
-
-  /**
    * Convert database row to IShareLink
    */
   private rowToLink(row: IStoredShareLink): IShareLink {
@@ -471,10 +388,6 @@ export class ShareLinkRepository {
     };
   }
 }
-
-// =============================================================================
-// Singleton
-// =============================================================================
 
 const shareLinkRepositoryFactory: SingletonFactory<ShareLinkRepository> =
   createSingleton((): ShareLinkRepository => new ShareLinkRepository());

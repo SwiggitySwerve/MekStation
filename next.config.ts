@@ -4,31 +4,20 @@ import {
   PHASE_ANALYZE,
   PHASE_DEVELOPMENT_SERVER,
   PHASE_PRODUCTION_BUILD,
+  PHASE_TEST,
 } from 'next/constants';
-import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { buildSecurityHeaders } from './desktop/electron/securityPolicy';
-import { buildIdentity } from './scripts/next/build-identity.mjs';
+import {
+  buildIdentity,
+  buildNumberOf,
+  runCommand,
+} from './scripts/next/build-identity.mjs';
 import { deploymentTraceExcludes } from './scripts/next/deployment-files.mjs';
 
 const FALLBACK_APP_VERSION = '0.0.0';
-const FALLBACK_BUILD_NUMBER = '0';
-
-function runCommand(command: string): string | undefined {
-  try {
-    const output = execSync(command, {
-      stdio: ['ignore', 'pipe', 'ignore'],
-    })
-      .toString()
-      .trim();
-
-    return output.length > 0 ? output : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 function readPackageVersion(): string {
   try {
@@ -52,11 +41,7 @@ function readPackageVersion(): string {
 
 const appVersion =
   process.env.npm_package_version?.trim() || readPackageVersion();
-const buildNumber =
-  process.env.BUILD_NUMBER?.trim() ||
-  process.env.GITHUB_RUN_NUMBER?.trim() ||
-  runCommand('git rev-list --count HEAD') ||
-  FALLBACK_BUILD_NUMBER;
+const buildNumber = buildNumberOf();
 const gitSha = runCommand('git rev-parse --short HEAD') || 'unknown';
 const buildVersion = `${appVersion}+${buildNumber}`;
 
@@ -131,6 +116,9 @@ const nextConfig = (phase: string): NextConfig => ({
 
   experimental: {
     agentUpgrade: false,
+    // Loading every page and route at start would keep the first page waiting.
+    // multiplayerHttpServer.js loads the largest part afterwards.
+    preloadEntriesOnStart: false,
     // 16.3 turned the on-disk build cache on by default. Builds stay uncached,
     // as before the upgrade, until the cache is adopted deliberately: Next waits
     // for it to be written before exiting and a corrupt cache fails a build.
@@ -181,7 +169,9 @@ const nextConfig = (phase: string): NextConfig => ({
     NEXT_PUBLIC_BUILD_NUMBER: buildNumber,
     NEXT_PUBLIC_BUILD_VERSION: buildVersion,
     NEXT_PUBLIC_GIT_SHA: gitSha,
-    ...buildIdentity(process.cwd()),
+    // A test run is no build. Jest loads this file on every start, and reading
+    // all sources and the whole catalog would delay each run.
+    ...(phase === PHASE_TEST ? {} : buildIdentity(process.cwd())),
   },
 });
 

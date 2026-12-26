@@ -36,8 +36,9 @@ function shownUnitCount(statuses: ICampaignRosterUnit['status'][]): string {
           ...createEmptyCampaignState('campaign-1'),
           rosterUnits,
         },
-        mirrorPaused: false,
-        mirrorLastSequence: 1,
+        accessEnded: false,
+        reconnecting: false,
+        gmAway: false,
         hasToken: true,
       })}
     />,

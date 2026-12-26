@@ -2,14 +2,14 @@
  * Scenario Generator Component
  * UI for generating scenarios with configurable difficulty and modifiers.
  */
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 
 import { runBusyErrorOperation } from '@/components/common/runUiOperation';
 import { Card, Button, Select, Notice } from '@/components/ui';
 import {
   ENEMY_ERA_OPTIONS,
   enemyFactionsForEra,
-  Faction,
+  loadEnemyForces,
   resolveEnemyChoice,
 } from '@/constants/scenario/rats';
 import { scenarioGenerator } from '@/services/generators';
@@ -19,7 +19,8 @@ import {
   OpForSkillLevel,
   ScenarioObjectiveType,
 } from '@/types/scenario';
-import { Era, getEraDefinition } from '@/types/temporal/Era';
+import { Era } from '@/types/temporal/Era';
+import { plural } from '@/utils/formatting/plural';
 
 import {
   GeneratorConfig,
@@ -37,7 +38,6 @@ export interface ScenarioGeneratorProps {
   playerBV: number;
   playerUnitCount: number;
   onGenerate: (scenario: IGeneratedScenario) => void;
-  variant?: 'panel' | 'modal';
 }
 
 // =============================================================================
@@ -48,10 +48,9 @@ export function ScenarioGenerator({
   playerBV,
   playerUnitCount,
   onGenerate,
-  variant = 'panel',
 }: ScenarioGeneratorProps): React.ReactElement {
   const [config, setConfig] = useState<GeneratorConfig>({
-    faction: Faction.PIRATES,
+    faction: 'PIR',
     era: Era.CLAN_INVASION,
     biome: '',
     difficulty: 1.0,
@@ -62,22 +61,29 @@ export function ScenarioGenerator({
   const [preview, setPreview] = useState<IGeneratedScenario | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // A force asked for before the settings changed is dropped.
+  const request = useRef(0);
+
   // Update config field
   const updateConfig = useCallback(
     <K extends keyof GeneratorConfig>(field: K, value: GeneratorConfig[K]) => {
       setConfig((prev) => ({ ...prev, [field]: value }));
       setPreview(null); // Clear preview when config changes
+      request.current += 1;
     },
     [],
   );
 
   // Generate scenario
   const handleGenerate = useCallback(async () => {
+    const asked = ++request.current;
     await runBusyErrorOperation(
       setIsGenerating,
       setError,
       'Failed to generate scenario',
-      () => {
+      async () => {
+        await loadEnemyForces();
+        if (asked !== request.current) return;
         const scenario = scenarioGenerator.generate({
           playerBV,
           playerUnitCount,
@@ -86,7 +92,6 @@ export function ScenarioGenerator({
           scenarioType: ScenarioObjectiveType.Destroy,
           faction: config.faction,
           era: config.era,
-          year: getEraDefinition(config.era)?.endYear,
           biome: config.biome || undefined,
           difficulty: config.difficulty,
           skillLevel: config.skillLevel,
@@ -102,35 +107,27 @@ export function ScenarioGenerator({
   // Accept generated scenario
   const handleAccept = useCallback(() => {
     if (preview) {
+      request.current += 1;
       onGenerate(preview);
       setPreview(null);
     }
   }, [preview, onGenerate]);
 
-  // Regenerate with same settings
-  const handleRegenerate = useCallback(() => {
-    handleGenerate();
-  }, [handleGenerate]);
-
-  const isCompact = variant === 'panel';
-
   return (
-    <div className={isCompact ? '' : 'space-y-6'}>
+    <div className="space-y-6">
       {/* Configuration Form */}
-      <Card className={isCompact ? 'p-4' : ''}>
+      <Card>
         <h3 className="text-text-theme-primary mb-4 text-lg font-medium">
           Generate Scenario
         </h3>
 
-        <div
-          className={`grid gap-4 ${isCompact ? 'grid-cols-2' : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'}`}
-        >
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {/* Enemy Faction */}
           <Select
             label="Enemy Faction"
             options={[...enemyFactionsForEra(config.era)]}
             value={config.faction}
-            onChange={(e) => updateConfig('faction', e.target.value as Faction)}
+            onChange={(e) => updateConfig('faction', e.target.value)}
             data-testid="faction-select"
           />
 
@@ -187,7 +184,7 @@ export function ScenarioGenerator({
           <div className="text-text-theme-secondary text-sm">
             Player Force:{' '}
             <span className="text-text-theme-primary font-medium">
-              {playerUnitCount} units
+              {plural(playerUnitCount, 'unit')}
             </span>{' '}
             |{' '}
             <span className="text-text-theme-primary font-medium">
@@ -220,7 +217,7 @@ export function ScenarioGenerator({
         <ScenarioPreview
           scenario={preview}
           onAccept={handleAccept}
-          onRegenerate={handleRegenerate}
+          onRegenerate={handleGenerate}
         />
       )}
     </div>

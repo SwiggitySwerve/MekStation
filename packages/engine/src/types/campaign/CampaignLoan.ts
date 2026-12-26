@@ -1,8 +1,7 @@
 /**
  * Campaign Loan
  *
- * The small loan record introduced by `add-campaign-command-ui` (CP2b,
- * design D4). Distinct from the amortisation-engine `ILoan`
+ * The small loan record. Distinct from the amortisation-engine `ILoan`
  * (`./Loan.ts`): `ICampaignLoan` carries flat C-bill scalars and a
  * *daily* repayment so loan repayment can reuse the existing daily-cost
  * pipeline without any new amortisation math.
@@ -51,11 +50,21 @@ export interface ICampaignLoan {
 
   /** Lifecycle status. */
   readonly status: CampaignLoanStatus;
+
+  /** C-bills of the company's property pledged for it. Absent on a loan taken without limits. */
+  readonly collateral?: number;
+
+  /** The last instalment could not be paid. It is tried again every day. */
+  readonly overdue?: boolean;
+
+  /** ISO 8601 campaign date of the default. */
+  readonly defaultedOn?: string;
+
+  /** The company defaulted and handed nothing over. */
+  readonly collateralRefused?: true;
 }
 
-// =============================================================================
-// Loan Math (fixed at creation time — design D4)
-// =============================================================================
+// Loan Math (fixed at creation time)
 
 /**
  * Compute the total amount repayable over the loan term:
@@ -97,10 +106,16 @@ export function loanInstalment(
   return loan.remainingBalance <= due + 0.01 ? loan.remainingBalance : due;
 }
 
+/** An instalment is paid in full or not at all. */
+export const canPayInstalment = (
+  loan: Parameters<typeof loanInstalment>[0],
+  funds: number,
+): boolean => funds >= loanInstalment(loan);
+
 /**
  * Create a fresh `ICampaignLoan`. The total repayable and the daily
  * repayment are computed once here and never recomputed — repayment is
- * a pure decrement of `remainingBalance` by `dailyRepayment` (design D4).
+ * a pure decrement of `remainingBalance` by `dailyRepayment`.
  *
  * @param params - loan creation inputs
  */
@@ -115,6 +130,8 @@ export function createCampaignLoan(params: {
   readonly termDays: number;
   /** ISO 8601 date taken. */
   readonly takenOnDate: string;
+  /** C-bills pledged, when lenders ask for it. */
+  readonly collateral?: number;
 }): ICampaignLoan {
   const total = computeTotalRepayable(params.principal, params.interestRate);
   const dailyRepayment = computeDailyRepayment(
@@ -132,27 +149,6 @@ export function createCampaignLoan(params: {
     remainingBalance: total,
     dailyRepayment,
     status: 'active',
+    ...(params.collateral !== undefined && { collateral: params.collateral }),
   };
-}
-
-/**
- * Type guard for `ICampaignLoan`.
- *
- * @param value - candidate value
- */
-export function isCampaignLoan(value: unknown): value is ICampaignLoan {
-  if (typeof value !== 'object' || value === null) return false;
-  const loan = value as ICampaignLoan;
-  return (
-    typeof loan.id === 'string' &&
-    typeof loan.principal === 'number' &&
-    typeof loan.interestRate === 'number' &&
-    typeof loan.termDays === 'number' &&
-    typeof loan.takenOnDate === 'string' &&
-    typeof loan.remainingBalance === 'number' &&
-    typeof loan.dailyRepayment === 'number' &&
-    (loan.status === 'active' ||
-      loan.status === 'repaid' ||
-      loan.status === 'defaulted')
-  );
 }

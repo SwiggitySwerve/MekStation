@@ -27,6 +27,8 @@ import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
 import { Notice } from '@/components/ui';
+import { useGameplaySelector } from '@/stores/useGameplayStore';
+import { heatToCome } from '@/utils/gameplay/heatToCome';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { IAttackComposerContext } from './AttackIntentComposer';
@@ -44,9 +46,12 @@ import type {
 } from './TacticalActionDock';
 import type { PhaseAdvanceControlProps } from './TacticalTurnRail';
 
+import { BattleSidesProvider } from './battleSidesContext';
 import { C3NetworkOrder } from './C3NetworkOrder';
 import { PlayableBattle } from './compactBattle/PlayableBattle';
 import { useBattleFullscreen } from './compactBattle/useBattleFullscreen';
+import { ElectedSpottersProvider } from './ElectedSpotters';
+import { unitToFly } from './FlightOrders/flightOrders.model';
 import { GameplayActionDockSlot } from './GameplayLayout.actionDockSlot';
 import { RecordSheetOrInspector } from './GameplayLayout.desktopRightTray';
 import {
@@ -57,7 +62,6 @@ import { GameplayMainContentArea } from './GameplayLayout.mainContent';
 import { RecordSheetBody } from './GameplayLayout.sections';
 import { GameplayTopBand } from './GameplayLayout.topBand';
 import { viewerSideOf } from './GameplayLayout.types';
-import { TacticalCommandShell } from './TacticalCommandShell';
 import { TacticalTurnRail } from './TacticalTurnRail';
 import { LocalTurnBar } from './turnSequence/LocalTurnBar';
 
@@ -67,6 +71,8 @@ type PhaseQueueProjection = React.ComponentProps<
 
 export interface IGameplayLayoutViewProps {
   readonly serverBattle?: import('./GameplayLayout.types').IServerBattleControls;
+  /** Who commands a unit of this side that is not this player's to order. */
+  readonly commandedBy: (unitId: string) => string | undefined;
   readonly compact: boolean;
   readonly phoneLayout?: boolean;
   readonly className: string;
@@ -123,7 +129,6 @@ export interface IGameplayLayoutViewProps {
   readonly heatSinks: Record<string, number>;
   readonly unitSpas: Record<string, readonly IPilotSpaSummary[]>;
   readonly actionContext: ITacticalCommandContext;
-  readonly canUndo: boolean;
   readonly isPlayerTurn: boolean;
   readonly onAction: TacticalActionHandler;
   readonly commandPreviewInputs: ICommandPreviewInputs;
@@ -134,9 +139,31 @@ export interface IGameplayLayoutViewProps {
   readonly onEventLogCollapsedChange: (collapsed: boolean) => void;
 }
 
-export function GameplayLayoutView(
+/**
+ * In the battle layout the game master's tools take the place of the unit's own
+ * orders: a tap picks the unit to correct and plots nothing.
+ */
+function withoutUnitOrders(
   view: IGameplayLayoutViewProps,
+): IGameplayLayoutViewProps {
+  return {
+    ...view,
+    planningPanel: undefined,
+    intentComposer: undefined,
+    composerDockContext: undefined,
+    attackComposerContext: undefined,
+    mpLegend: undefined,
+    onMovementModeSelect: undefined,
+  };
+}
+
+export function GameplayLayoutView(
+  props: IGameplayLayoutViewProps,
 ): React.ReactElement {
+  const gmTools =
+    props.shellMode === 'gm' &&
+    (props.compact || !!props.controls.battleLayout);
+  const view = gmTools ? withoutUnitOrders(props) : props;
   const {
     className,
     planningPanel,
@@ -188,7 +215,6 @@ export function GameplayLayoutView(
     heatSinks,
     unitSpas,
     actionContext,
-    canUndo,
     isPlayerTurn,
     onAction,
     commandPreviewInputs,
@@ -201,15 +227,24 @@ export function GameplayLayoutView(
   const { compact } = view;
   const liveControls = compact || !!controls.battleLayout;
   const fullscreen = useBattleFullscreen(liveControls ? session.id : null);
-  const choosing = !!liveControls && !!pendingInitiativeWinner(session);
+  // Set Initiative is one of the tools, so the choice does not cover them.
+  const choosing =
+    !!liveControls && !gmTools && !!pendingInitiativeWinner(session);
   const activeId = phaseQueueProjection.activeUnitId;
   const busy = commandGate?.available === false || !isPlayerTurn;
+  const flightDraft = useGameplaySelector((state) => state.flightOrders);
+  const showsFlightOrders =
+    activeId === selectedUnitId &&
+    !!unitToFly(session, activeId, playerSide, flightDraft);
+  // The flight orders carry their own pass, "Fly Straight On".
   const passControl =
     liveControls &&
+    !gmTools &&
+    !showsFlightOrders &&
     viewerSideOf(view) &&
     activeId &&
     session.currentState.units[activeId]?.side === playerSide &&
-    !view.serverBattle?.commandedBy?.(activeId)
+    !view.commandedBy(activeId)
       ? {
           unitName: eventActorLookup[activeId] ?? activeId,
           disabled: busy,
@@ -227,6 +262,7 @@ export function GameplayLayoutView(
       floating={!!liveControls || !isNarrow}
       locatedUnitIds={controls.locatedUnitIds}
       onCenterUnit={controls.centerOnUnit}
+      wentBackTo={view.serverBattle?.wentBackTo}
     />
   );
   const supplemental = {
@@ -262,12 +298,14 @@ export function GameplayLayoutView(
         {...supplemental}
         unitSpas={unitSpas}
         visibleEvents={visibleEvents}
+        heatToCome={id && !contact ? heatToCome(session, id) : 0}
         roster={session.units}
+        passengers={session.currentState.passengers}
       />
     );
     return (
       <>
-        {id && !contact && !view.serverBattle?.commandedBy?.(id) && (
+        {id && !contact && !view.commandedBy(id) && (
           <C3NetworkOrder
             session={session}
             unitId={id}
@@ -282,7 +320,7 @@ export function GameplayLayoutView(
   };
   const recordSheetBody = sheetFor(selectedUnitId);
   const inspectSheet = (id: string | null) => {
-    const commander = id && view.serverBattle?.commandedBy?.(id);
+    const commander = id && view.commandedBy(id);
     return (
       <>
         {commander && (
@@ -393,7 +431,6 @@ export function GameplayLayoutView(
       attackComposerContext={attackComposerContext}
       interactivePhase={interactivePhase}
       isPlayerTurn={isPlayerTurn}
-      canUndo={canUndo}
       interactiveSession={interactiveSession}
       sessionId={session.id}
       playerSide={playerSide}
@@ -401,59 +438,57 @@ export function GameplayLayoutView(
     />
   );
   return (
-    <TacticalCommandShell
-      viewerPlayerId={localFogPlayerId}
-      shellMode={shellMode}
-      sessionId={session.id}
-    >
-      <div
-        className={`bg-surface-base flex h-full min-h-0 flex-col ${liveControls ? 'overflow-hidden' : 'overflow-x-hidden overflow-y-auto'} ${className}`}
-        data-testid="gameplay-layout"
-      >
-        {liveControls ? (
-          <PlayableBattle
-            key={session.id}
-            fullscreen={fullscreen}
-            view={view}
-            board={board}
-            dock={dock}
-            inspectSheet={inspectSheet}
-            turnBar={turnBar}
-            choosing={choosing}
-            passControl={passControl}
-            history={eventLog}
-          />
-        ) : (
-          <>
-            <GameplayTopBand
-              projection={phaseQueueProjection}
-              session={session}
-              shellMode={shellMode}
-              playerSide={playerSide}
-              isHiddenFromViewer={isHiddenFromViewer}
-              selectedUnitId={selectedUnitId}
-              onUnitSelect={onUnitSelect}
-              isNarrow={isNarrow}
-              drawerOpen={drawerOpen}
-              onToggleDrawer={onToggleDrawer}
+    <BattleSidesProvider units={session.units}>
+      <ElectedSpottersProvider>
+        <div
+          className={`bg-surface-base flex h-full min-h-0 flex-col ${liveControls ? 'overflow-hidden' : 'overflow-x-hidden overflow-y-auto'} ${className}`}
+          data-testid="gameplay-layout"
+        >
+          {liveControls ? (
+            <PlayableBattle
+              key={session.id}
+              fullscreen={fullscreen}
+              view={view}
+              board={board}
+              dock={dock}
+              inspectSheet={inspectSheet}
+              turnBar={turnBar}
+              choosing={choosing}
               passControl={passControl}
-              phaseAdvanceControl={choosing ? undefined : phaseAdvanceControl}
+              history={eventLog}
             />
-            {turnBar}
-            {board}
-            <GameplayMobileRecordSheetDrawer
-              isNarrow={isNarrow}
-              drawerOpen={drawerOpen}
-              onToggleDrawer={onToggleDrawer}
-            >
-              {inspectSheet(selectedUnitId)}
-            </GameplayMobileRecordSheetDrawer>
-            {isNarrow && planningPanel}
-            {dock}
-            {isNarrow && eventLog}
-          </>
-        )}
-      </div>
-    </TacticalCommandShell>
+          ) : (
+            <>
+              <GameplayTopBand
+                projection={phaseQueueProjection}
+                session={session}
+                shellMode={shellMode}
+                playerSide={playerSide}
+                isHiddenFromViewer={isHiddenFromViewer}
+                selectedUnitId={selectedUnitId}
+                onUnitSelect={onUnitSelect}
+                isNarrow={isNarrow}
+                drawerOpen={drawerOpen}
+                onToggleDrawer={onToggleDrawer}
+                passControl={passControl}
+                phaseAdvanceControl={choosing ? undefined : phaseAdvanceControl}
+              />
+              {turnBar}
+              {board}
+              <GameplayMobileRecordSheetDrawer
+                isNarrow={isNarrow}
+                drawerOpen={drawerOpen}
+                onToggleDrawer={onToggleDrawer}
+              >
+                {inspectSheet(selectedUnitId)}
+              </GameplayMobileRecordSheetDrawer>
+              {isNarrow && planningPanel}
+              {dock}
+              {isNarrow && eventLog}
+            </>
+          )}
+        </div>
+      </ElectedSpottersProvider>
+    </BattleSidesProvider>
   );
 }

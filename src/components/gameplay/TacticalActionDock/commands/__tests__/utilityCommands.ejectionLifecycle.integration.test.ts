@@ -133,7 +133,6 @@ describe('representative BattleMech ejection lifecycle integration', () => {
     expect(after.armor).toEqual(before.armor);
     expect(after.structure).toEqual(before.structure);
     expect(session.getAvailableActions(player.id)).toEqual({
-      validMoves: [],
       validTargets: [],
     });
     expect(

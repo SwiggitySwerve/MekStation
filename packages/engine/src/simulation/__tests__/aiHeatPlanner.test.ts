@@ -6,11 +6,7 @@
  * list reports no risk", and the `heatLookaheadTurns: 0` skip path.
  */
 
-import {
-  SHUTDOWN_RISK_HEAT,
-  effectiveHeatBudget,
-  projectHeat,
-} from '../ai/AIHeatPlanner';
+import { effectiveHeatBudget, projectHeat } from '../ai/AIHeatPlanner';
 
 describe('AIHeatPlanner.projectHeat', () => {
   describe('rising heat curve flags the shutdown turn', () => {
@@ -52,6 +48,13 @@ describe('AIHeatPlanner.projectHeat', () => {
       expect(projection.perTurnHeat).toEqual([6, 8, 10, 12]);
       expect(projection.shutdownRiskTurn).toBe(-1);
     });
+
+    it('a curve that ends exactly one below the ceiling reports -1', () => {
+      // Net +3/turn from 4 → 7, 10, 13; shutdown rolls start at 14.
+      const projection = projectHeat(4, 4, 7, 3);
+      expect(projection.perTurnHeat).toEqual([7, 10, 13]);
+      expect(projection.shutdownRiskTurn).toBe(-1);
+    });
   });
 
   describe('heatLookaheadTurns: 0 skips projection entirely', () => {
@@ -74,10 +77,6 @@ describe('AIHeatPlanner.projectHeat', () => {
       const b = projectHeat(8, 6, 12, 4);
       expect(a).toEqual(b);
     });
-  });
-
-  it('SHUTDOWN_RISK_HEAT is the canonical heat-14 ceiling', () => {
-    expect(SHUTDOWN_RISK_HEAT).toBe(14);
   });
 });
 

@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useToast } from '@/components/shared/Toast';
 import { logger } from '@/utils/logger';
 
+import { discardDraftOnClose } from '../shared/draftDiscard';
 import { NO_LIBRARY_SAVE_TARGET_REASON } from './MultiUnitTabsUnitState';
 import {
   type GetTabById,
@@ -74,10 +75,16 @@ export function useDialogHandlers(
 
   const handleCloseDialogDiscard = useCallback(() => {
     if (closeDialog.tabId) {
+      const tab = getTabById(closeDialog.tabId);
+      if (tab) {
+        discardDraftOnClose(tab).catch((error: unknown) =>
+          logger.warn('The closed browser draft was not deleted:', error),
+        );
+      }
       performCloseTab(closeDialog.tabId);
     }
     setCloseDialog(INITIAL_CLOSE_DIALOG);
-  }, [closeDialog.tabId, performCloseTab]);
+  }, [closeDialog.tabId, getTabById, performCloseTab]);
 
   const openSaveDialogForTab = useCallback(
     (tabId: string, closeAfterSave: boolean) => {

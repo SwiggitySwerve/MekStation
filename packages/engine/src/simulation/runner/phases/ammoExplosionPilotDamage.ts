@@ -4,11 +4,9 @@ import {
   type IGameEvent,
   type IGameState,
 } from '@/types/gameplay';
-import {
-  resolveBattleMechAmmoExplosionPilotDamage,
-  type CASEProtectionLevel,
-} from '@/utils/gameplay/ammoTracking';
+import { resolveBattleMechAmmoExplosionPilotDamage } from '@/utils/gameplay/ammoTracking';
 import { clearAttackLinks } from '@/utils/gameplay/attackLinks';
+import { seatFields } from '@/utils/gameplay/crewSeats';
 import { applyPilotDamage } from '@/utils/gameplay/damage';
 
 import { buildDamageState } from '../SimulationRunnerState';
@@ -22,7 +20,6 @@ interface IApplyAmmoExplosionPilotDamageOptions {
   readonly sourceUnitId: string;
   readonly phase: GamePhase;
   readonly totalExplosionDamage: number;
-  readonly caseProtection: CASEProtectionLevel;
   readonly optionalRules?: readonly string[];
   readonly d6Roller: () => number;
 }
@@ -31,7 +28,6 @@ export function applyAmmoExplosionPilotDamage(
   options: IApplyAmmoExplosionPilotDamageOptions,
 ): { readonly currentState: IGameState; readonly pilotDestroyed: boolean } {
   const {
-    caseProtection,
     currentState,
     d6Roller,
     events,
@@ -42,13 +38,13 @@ export function applyAmmoExplosionPilotDamage(
     totalExplosionDamage,
   } = options;
   const target = currentState.units[targetId];
-  if (!target) {
+  // A crew that has left takes no more hits (TWGameManager.java:19004).
+  if (!target || target.hasEjected) {
     return { currentState, pilotDestroyed: false };
   }
 
   const wounds = resolveBattleMechAmmoExplosionPilotDamage({
     totalDamage: totalExplosionDamage,
-    caseProtection,
     pilotAbilities: target.abilities,
     optionalRules: options.optionalRules,
   });
@@ -57,7 +53,7 @@ export function applyAmmoExplosionPilotDamage(
   }
 
   const pilotDamage = applyPilotDamage(
-    buildDamageState(target),
+    buildDamageState(target, phase),
     wounds,
     'ammo_explosion',
     d6Roller,
@@ -70,6 +66,8 @@ export function applyAmmoExplosionPilotDamage(
         ...target,
         pilotWounds: pilotDamage.state.pilotWounds,
         pilotConscious: pilotDamage.state.pilotConscious,
+        ...(pilotDamage.state.crewSeats &&
+          seatFields(target, pilotDamage.state.crewSeats)),
         edgePointsRemaining:
           pilotDamage.state.edgePointsRemaining ?? target.edgePointsRemaining,
         destroyed: pilotDamage.state.destroyed,
@@ -93,6 +91,8 @@ export function applyAmmoExplosionPilotDamage(
         consciousnessCheckRequired:
           pilotDamage.result.consciousnessCheckRequired,
         consciousnessCheckPassed: pilotDamage.result.conscious,
+        knockedOutRoles: pilotDamage.result.knockedOutRoles,
+        pilotExtraHits: pilotDamage.result.pilotExtraHits,
         edgeReroll: pilotDamage.result.edgeReroll,
         edgeSuperseded: pilotDamage.result.edgeSuperseded,
         edgeTrigger: pilotDamage.result.edgeTrigger,

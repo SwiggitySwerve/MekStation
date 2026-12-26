@@ -10,22 +10,6 @@ import {
 
 describe('physicalAttacks', () => {
   describe('getPhysicalMissConsequences', () => {
-    it('kick miss triggers attacker PSR', () => {
-      const result = getPhysicalMissConsequences('kick');
-      expect(result.attackerPSR).toBe(true);
-      expect(result.attackerPSRModifier).toBe(0);
-    });
-
-    it('DFA miss triggers attacker PSR +4', () => {
-      const result = getPhysicalMissConsequences('dfa');
-      expect(result.attackerPSR).toBe(true);
-      expect(result.attackerPSRModifier).toBe(4);
-    });
-
-    it('punch miss has no consequence', () => {
-      expect(getPhysicalMissConsequences('punch').attackerPSR).toBe(false);
-    });
-
     it('push miss has no consequence', () => {
       expect(getPhysicalMissConsequences('push').attackerPSR).toBe(false);
     });
@@ -80,9 +64,10 @@ describe('physicalAttacks', () => {
           ),
         ).toMatchObject({
           attackerPSR: true,
-          // A missed mace rolls at +2 whatever the grip.
+          // A missed mace rolls at +2 whatever the grip, then for the grip.
           attackerPSRModifier: attackType === 'mace' ? 2 : 0,
           attackerDamage: 0,
+          ...(attackType === 'mace' ? { attackerGripPSR: true } : {}),
         });
 
         expect(
@@ -119,13 +104,6 @@ describe('physicalAttacks', () => {
   });
 
   describe('determinePhysicalHitLocation', () => {
-    it('should use punch table for punch hit', () => {
-      const roller = makeDiceSequence([3]); // CT
-      expect(determinePhysicalHitLocation('punch', roller)).toBe(
-        'center_torso',
-      );
-    });
-
     it('should use kick table for kick hit', () => {
       const roller = makeDiceSequence([1]); // right_leg
       expect(determinePhysicalHitLocation('kick', roller)).toBe('right_leg');

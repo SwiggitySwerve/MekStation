@@ -44,7 +44,6 @@ export type CommandAuthorityControl =
   | 'commit'
   | 'approve'
   | 'veto'
-  | 'manual-takeover'
   | 'gm-correction'
   | 'submit-proposal'
   | 'send-intent'
@@ -53,7 +52,6 @@ export type CommandAuthorityControl =
 export type CommandPreviewStatus =
   | 'ready'
   | 'blocked'
-  | 'requires-manual-takeover'
   | 'stale'
   | 'unsupported';
 

@@ -1,19 +1,4 @@
-/**
- * PilotService — SPA editor (Phase 5 Wave 2a) unit tests.
- *
- * Covers `purchaseSPA` + `removeSPA` per `add-pilot-spa-editor-integration`
- * task list section 10. The repository is mocked in-memory so the tests
- * run without SQLite and validate the service logic + error codes
- * end-to-end.
- *
- * Scenarios pinned here:
- *   - Standard purchase deducts XP from the pool.
- *   - Insufficient XP rejects with the right error code.
- *   - Flaw purchase credits XP without inflating totalXpEarned.
- *   - Origin-only purchase outside creation flow is rejected.
- *   - Removal outside creation flow is rejected.
- *   - Removal inside creation flow refunds the recorded XP.
- */
+/** `purchaseSPA` and `removeSPA` over an in-memory repository, without SQLite. */
 
 import {
   type IPilot,
@@ -24,14 +9,6 @@ import {
 } from '@/types/pilot';
 
 import { type IPilotOperationResult, PilotErrorCode } from '../PilotRepository';
-
-// =============================================================================
-// In-memory repository mock
-// =============================================================================
-//
-// Hoisted alongside the existing PilotService.test mock so we don't have
-// to duplicate the SQLiteService bootstrap. Implements only the methods
-// `purchaseSPA` / `removeSPA` reach for.
 
 const mockPilots = new Map<string, IPilot>();
 let idCounter = 0;
@@ -64,8 +41,6 @@ const mockRepo = {
           defeats: 0,
           draws: 0,
           totalKills: 0,
-          killRecords: [],
-          missionHistory: [],
           xp: options.startingXp ?? 0,
           totalXpEarned: options.startingXp ?? 0,
           rank: 'MechWarrior',
@@ -203,7 +178,7 @@ jest.mock('../PilotRepository', () => ({
   },
 }));
 
-import { getAllSPAs, getPurchasableSPAs, isOfferedSPA } from '@/lib/spa';
+import { getAllSPAs, isOfferedSPA } from '@/lib/spa';
 
 // Import AFTER mock so PilotService binds to it.
 import { PilotService, resetPilotService } from '../PilotService';
@@ -225,8 +200,9 @@ function makePilot(startingXp: number): IPilot {
 
 // Pull the cheapest purchasable SPA so XP arithmetic stays predictable.
 function getCheapPurchasable() {
-  return getPurchasableSPAs()
+  return getAllSPAs()
     .filter((s) => s.xpCost !== null && s.xpCost > 0 && !s.isOriginOnly)
+    .filter((s) => !s.isFlaw)
     .filter((s) => isOfferedSPA(s) && !s.requiresDesignation)
     .sort((a, b) => (a.xpCost ?? 0) - (b.xpCost ?? 0))[0];
 }
@@ -275,6 +251,54 @@ describe('PilotService.createRandom', () => {
 // =============================================================================
 
 describe('PilotService.purchaseSPA', () => {
+  it('sells Fit to an Unfit pilot, who then is Unfit no more', () => {
+    const { id } = makePilot(50);
+    mockRepo.addAbility(id, 'flaw_unfit');
+    expect(new PilotService().purchaseSPA(id, 'atow_fit').success).toBe(true);
+    const pilot = mockPilots.get(id)!;
+    expect(pilot.abilities.map((one) => one.abilityId)).toEqual(['atow_fit']);
+    expect(pilot.career?.xp).toBe(10);
+  });
+
+  it('ends a creation with the experience it began with', () => {
+    mockRepo.isInCreation.mockReturnValue(true);
+    const { id } = makePilot(40);
+    const service = new PilotService();
+    const xp = () => mockPilots.get(id)!.career?.xp;
+    service.purchaseSPA(id, 'flaw_unfit');
+    expect(xp()).toBe(80);
+    service.purchaseSPA(id, 'atow_fit');
+    expect(xp()).toBe(0);
+    service.purchaseSPA(id, 'flaw_unfit');
+    expect(xp()).toBe(80);
+    service.removeSPA(id, 'flaw_unfit');
+    expect(xp()).toBe(40);
+    expect(mockPilots.get(id)!.abilities).toEqual([]);
+  });
+
+  it('keeps an Unfit pilot who cannot give the 40 back and pay for Fit', () => {
+    mockRepo.isInCreation.mockReturnValue(true);
+    const { id } = makePilot(39);
+    const service = new PilotService();
+    service.purchaseSPA(id, 'flaw_unfit');
+    const before = mockPilots.get(id);
+    expect(service.purchaseSPA(id, 'atow_fit').errorCode).toBe(
+      PilotErrorCode.InsufficientXp,
+    );
+    expect(mockPilots.get(id)).toBe(before);
+  });
+
+  it.each(['flaw_unfit', 'unofficial_hypochondriac'])(
+    'gives %s only to a pilot still being created',
+    (flaw) => {
+      const { id } = makePilot(0);
+      expect(new PilotService().purchaseSPA(id, flaw).success).toBe(false);
+      mockRepo.isInCreation.mockReturnValue(true);
+      expect(new PilotService().purchaseSPA(id, flaw).success).toBe(true);
+      expect(mockPilots.get(id)!.career?.xp).toBeGreaterThan(0);
+    },
+  );
+
   it.each([
     ['iron-man', 'iron_man'],
     ['iron-will', 'iron_man'],
@@ -469,63 +493,6 @@ describe('PilotService.purchaseSPA', () => {
     expect(result.success).toBe(false);
     expect(result.errorCode).toBe(PilotErrorCode.ValidationError);
     expect(result.error).toMatch(/Designation type mismatch/i);
-  });
-});
-
-// =============================================================================
-// getPilotDesignation (Wave 2b)
-// =============================================================================
-
-describe('PilotService.getPilotDesignation', () => {
-  it('returns the stored designation for an owned SPA', () => {
-    const spa = getAllSPAs().find((s) => s.id === 'weapon_specialist')!;
-    const pilot = makePilot(500);
-    const service = new PilotService();
-    const designation: IPilotAbilityDesignation = {
-      kind: 'weapon_type',
-      weaponTypeId: 'gauss_rifle',
-      displayLabel: 'Gauss Rifle',
-    };
-    service.purchaseSPA(pilot.id, spa.id, { designation });
-
-    const updated = mockPilots.get(pilot.id)!;
-    const got = service.getPilotDesignation(updated, 'weapon_specialist');
-    expect(got).toEqual(designation);
-  });
-
-  it('returns undefined when the pilot does not own the SPA', () => {
-    const pilot = makePilot(0);
-    const service = new PilotService();
-    expect(
-      service.getPilotDesignation(pilot, 'weapon_specialist'),
-    ).toBeUndefined();
-  });
-
-  it('resolves a legacy alias id to the canonical SPA', () => {
-    const spa = getAllSPAs().find((s) => s.id === 'weapon_specialist')!;
-    const pilot = makePilot(500);
-    const service = new PilotService();
-    service.purchaseSPA(pilot.id, spa.id, {
-      designation: {
-        kind: 'weapon_type',
-        weaponTypeId: 'ppc',
-        displayLabel: 'PPC',
-      },
-    });
-
-    const updated = mockPilots.get(pilot.id)!;
-    // 'weapon-specialist' is a legacy alias for 'weapon_specialist' —
-    // both should resolve to the same row.
-    const fromLegacy = service.getPilotDesignation(
-      updated,
-      'weapon-specialist',
-    );
-    const fromCanonical = service.getPilotDesignation(
-      updated,
-      'weapon_specialist',
-    );
-    expect(fromLegacy).toBeDefined();
-    expect(fromLegacy).toEqual(fromCanonical);
   });
 });
 

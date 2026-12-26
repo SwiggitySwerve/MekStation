@@ -16,6 +16,12 @@ for (const [route, sentence] of [
 ] as const) {
   test(`release limitation on ${route} @game`, async ({ page }) => {
     await page.goto(route);
+    // The Games page keeps its peer-to-peer lobby folded.
+    if (route === '/gameplay/games')
+      await page
+        .getByRole('main')
+        .getByText('Networked 1v1', { exact: true })
+        .click();
     await expect(page.getByText(sentence, { exact: true })).toBeVisible();
     await expect(
       page.getByRole('main').getByText('Preview', { exact: true }).first(),

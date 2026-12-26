@@ -9,10 +9,6 @@ import {
   type IUnitValidationContext,
 } from '@/types/validation/UnitValidationInterfaces';
 import { projectMechWeight } from '@/utils/validation/mechValidationProjection';
-import {
-  assessUnitWeight,
-  type IUnitOverweightContext,
-} from '@/utils/validation/unitWeight';
 
 function mount(instanceId: string, weight: number): IMountedEquipmentInstance {
   return {
@@ -127,72 +123,5 @@ describe('projectMechWeight precision and raw-sum preservation', () => {
     );
     expect(infStructural.remainingWeight).toBeNaN();
     expect(infStructural.isValid).toBe(false);
-  });
-});
-
-const getRemainingWeight = (maxWeight: number, used: number): number =>
-  assessUnitWeight(used, maxWeight).remaining;
-const isWithinWeightLimit = (
-  maxWeight: number,
-  used: number,
-  context?: IUnitOverweightContext,
-): boolean => !assessUnitWeight(used, maxWeight, context).overweight;
-const getWeightOverflow = (
-  maxWeight: number,
-  used: number,
-  context?: IUnitOverweightContext,
-): number => {
-  const { excess } = assessUnitWeight(used, maxWeight, context);
-  return Number.isFinite(excess) ? Math.max(0, excess) : Number.NaN;
-};
-
-describe('assessUnitWeight hundredths boundary and NaN handling', () => {
-  it('treats sub-hundredth drift as within limit with zero overflow and zero remaining', () => {
-    expect(getRemainingWeight(50, 50.004)).toBe(0);
-    expect(Object.is(getRemainingWeight(50, 50.004), -0)).toBe(false);
-    expect(isWithinWeightLimit(50, 50.004)).toBe(true);
-    expect(getWeightOverflow(50, 50.004)).toBe(0);
-
-    expect(getRemainingWeight(50, 50.005)).toBe(-0.01);
-    expect(isWithinWeightLimit(50, 50.005)).toBe(false);
-    expect(getWeightOverflow(50, 50.005)).toBe(0.01);
-  });
-
-  it('distinguishes design capacity from family-specific excess when unit context is supplied', () => {
-    const aero = { unitType: UnitType.AEROSPACE };
-    // Pinned MegaMek 48fcb2f64: TestXMLOption.java:54-55, TestEntity.java:1083 -> +0.25t aero allowance.
-    expect(getRemainingWeight(50, 50.25)).toBe(-0.25);
-    expect(isWithinWeightLimit(50, 50.25, aero)).toBe(true);
-    expect(getWeightOverflow(50, 50.25, aero)).toBe(0);
-
-    expect(getRemainingWeight(50, 50.3)).toBe(-0.3);
-    expect(isWithinWeightLimit(50, 50.3, aero)).toBe(false);
-    expect(getWeightOverflow(50, 50.3, aero)).toBe(0.05);
-  });
-
-  it('fails closed on nonpositive or non-finite whole-unit tonnage while allowing 0 used and tiny positive design', () => {
-    for (const [maxWeight, allocatedWeight] of [
-      [0, 0],
-      [-0, 0],
-      [-0.001, 0],
-      [50, -0.001],
-      [50, Number.NaN],
-      [Number.NaN, 50],
-      [50, Number.POSITIVE_INFINITY],
-      [Number.POSITIVE_INFINITY, 50],
-      [50, Number.NEGATIVE_INFINITY],
-    ] as const) {
-      expect(getRemainingWeight(maxWeight, allocatedWeight)).toBeNaN();
-      expect(isWithinWeightLimit(maxWeight, allocatedWeight)).toBe(false);
-      expect(getWeightOverflow(maxWeight, allocatedWeight)).toBeNaN();
-    }
-
-    expect(getRemainingWeight(50, 0)).toBe(50);
-    expect(isWithinWeightLimit(50, 0)).toBe(true);
-    expect(getWeightOverflow(50, 0)).toBe(0);
-
-    expect(getRemainingWeight(0.004, 0.004)).toBe(0);
-    expect(isWithinWeightLimit(0.004, 0.004)).toBe(true);
-    expect(getWeightOverflow(0.004, 0.004)).toBe(0);
   });
 });

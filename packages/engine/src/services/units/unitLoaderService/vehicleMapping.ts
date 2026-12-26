@@ -63,8 +63,6 @@ import { isDefinitionForFamily } from './definitionTypes';
 import { resolveEquipmentId } from './equipmentResolution';
 import { UnsupportedUnitConfigurationError } from './movementConfiguration';
 
-export { vehicleEditorSchema } from '@/types/unit/VehicleSerialization';
-
 type UnsupportedVehicleField =
   | 'unitType'
   | 'motionType'
@@ -90,8 +88,6 @@ const UNSUPPORTED_VEHICLE_COPY: Readonly<
 };
 
 export class UnsupportedVehicleConfigurationError extends UnsupportedUnitConfigurationError {
-  readonly code = 'unsupported-configuration';
-
   constructor(
     readonly field: UnsupportedVehicleField,
     readonly value: string,

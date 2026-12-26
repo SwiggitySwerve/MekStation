@@ -1,7 +1,7 @@
 /**
  * Light, weather, wind, gravity, air pressure and temperature of a battle about
- * to be set up. Quick Game and encounters share it. Each choice says what it
- * does.
+ * to be set up. Quick Game, encounters, hosted matches and solo campaigns share
+ * it. Each choice says what it does.
  */
 import type { IEnvironmentalConditions } from '@/types/gameplay';
 
@@ -26,6 +26,8 @@ interface BattleConditionsControlsProps {
   readonly disabled?: boolean;
   /** Offered for what the player leaves open, where something else decides. */
   readonly openLabel?: string;
+  /** Gravity, air and temperature in words where the planet sets them, not the player. */
+  readonly planet?: string;
 }
 
 interface ConditionSelectProps {
@@ -76,12 +78,15 @@ export function BattleConditionsControls({
   onChange,
   disabled,
   openLabel,
+  planet,
 }: BattleConditionsControlsProps): React.ReactElement {
   const {
     light,
     wind,
     gravity = 1,
     atmosphere,
+    taint: _planetAir,
+    taintKind: _planetAirKind,
     temperature,
     ...weather
   } = conditions;
@@ -128,8 +133,14 @@ export function BattleConditionsControls({
       />
       <ConditionSelect
         label="Weather"
-        value={isOpen(weather.fog) ? '' : chosenWeather(weather)}
-        options={WEATHER_OPTIONS}
+        value={
+          isOpen(weather.fog) ? '' : chosenWeather(battleConditions(conditions))
+        }
+        // Only what the chosen air can hold.
+        options={WEATHER_OPTIONS.filter(
+          ({ value, sets }) =>
+            chosenWeather(battleConditions({ ...sets, atmosphere })) === value,
+        )}
         openLabel={openLabel}
         disabled={disabled}
         onChange={changeWeather}
@@ -141,45 +152,58 @@ export function BattleConditionsControls({
             ? ''
             : battleConditions(conditions).wind
         }
-        options={WIND_OPTIONS}
+        options={WIND_OPTIONS.filter(
+          ({ value }) =>
+            battleConditions({ wind: value, atmosphere }).wind === value,
+        )}
         openLabel={openLabel}
         disabled={disabled}
         onChange={(value) => change({ wind: value || undefined })}
       />
-      <ConditionSelect
-        label="Air Pressure"
-        value={isOpen(atmosphere) ? '' : (atmosphere ?? 'standard')}
-        options={ATMOSPHERE_OPTIONS}
-        openLabel={openLabel}
-        disabled={disabled}
-        onChange={(value) => change({ atmosphere: value || undefined })}
-      />
-      <ConditionSelect
-        label="Temperature"
-        value={isOpen(temperature) ? '' : (temperature ?? 'normal')}
-        options={TEMPERATURE_OPTIONS}
-        openLabel={openLabel}
-        disabled={disabled}
-        onChange={(value) => change({ temperature: value || undefined })}
-      />
-      <div>
-        <Input
-          // A new number from outside starts the field again.
-          key={gravity}
-          label="Gravity (G)"
-          type="number"
-          min={GRAVITY_RANGE.min}
-          max={GRAVITY_RANGE.max}
-          step={0.1}
-          defaultValue={gravity}
-          disabled={disabled}
-          onBlur={(event) => keepGravity(event.currentTarget)}
-        />
-        <p className="text-text-theme-muted mt-1 text-xs">
-          Divides walking and jumping MP and scales falling damage. Each 0.2 G
-          from normal adds 1 to hit with missiles and ballistic weapons.
+      {!planet && (
+        <>
+          <ConditionSelect
+            label="Air Pressure"
+            value={isOpen(atmosphere) ? '' : (atmosphere ?? 'standard')}
+            options={ATMOSPHERE_OPTIONS}
+            openLabel={openLabel}
+            disabled={disabled}
+            onChange={(value) => change({ atmosphere: value || undefined })}
+          />
+          <ConditionSelect
+            label="Temperature"
+            value={isOpen(temperature) ? '' : (temperature ?? 'normal')}
+            options={TEMPERATURE_OPTIONS}
+            openLabel={openLabel}
+            disabled={disabled}
+            onChange={(value) => change({ temperature: value || undefined })}
+          />
+        </>
+      )}
+      {planet ? (
+        <p className="text-text-theme-secondary text-sm md:col-span-2">
+          From the planet: {planet}
         </p>
-      </div>
+      ) : (
+        <div>
+          <Input
+            // A new number from outside starts the field again.
+            key={gravity}
+            label="Gravity (G)"
+            type="number"
+            min={GRAVITY_RANGE.min}
+            max={GRAVITY_RANGE.max}
+            step={0.1}
+            defaultValue={gravity}
+            disabled={disabled}
+            onBlur={(event) => keepGravity(event.currentTarget)}
+          />
+          <p className="text-text-theme-muted mt-1 text-xs">
+            Divides walking and jumping MP and scales falling damage. Each 0.2 G
+            from normal adds 1 to hit with missiles and ballistic weapons.
+          </p>
+        </div>
+      )}
     </div>
   );
 }

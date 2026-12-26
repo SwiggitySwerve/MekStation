@@ -38,9 +38,6 @@ export interface IRecoveryEvidenceHost {
 /** Reserved creation-mission id from campaignCreationCheckpoint.ts ~58. */
 export const CAMPAIGN_CREATION_MISSION_ID = 'campaign-creation';
 
-export const JOURNAL_CUTOVER_FAIL_REASON =
-  'red until the journal cutover (task 5.7): no production path writes campaign events to the journal, finding #48';
-
 export interface IParticipantRow {
   readonly campaign_id: string;
   readonly session_id: string;

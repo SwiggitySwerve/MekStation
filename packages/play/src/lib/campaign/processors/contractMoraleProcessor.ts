@@ -17,8 +17,8 @@
  *  - The 2d6 roll comes from the campaign's seeded stream, one stream per
  *    contract (`createDailyRandom`), so a replayed day rolls identically and
  *    one contract's roll never depends on another's. Never `Math.random`.
- *  - Reliability is 0: MekStation has no faction-trait catalog and no
- *    per-contract enemy skill (`targetId` is a bare id). OPEN limitation.
+ *  - Reliability is 0 on a contract from before the enemy's skill was rated
+ *    (`contracts/enemySkill.ts`). A new enemy after a rout keeps the skill.
  *  - Performance counts the applied outcomes recorded for the contract
  *    (`appliedOn`, the in-game application day). No code writes a scenario's
  *    victory or defeat status, so applied outcomes and refused contract battles are the only sources.
@@ -51,6 +51,7 @@ import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
 import { refusedBattles } from '../contracts/contractBattles';
 import { employersOn } from '../contracts/contractMarketConstants';
 import { randomTarget } from '../contracts/contractSelection';
+import { enemyTraits } from '../contracts/enemySkill';
 import {
   DayPhase,
   type IDayEvent,
@@ -59,9 +60,11 @@ import {
 } from '../dayPipeline';
 import {
   DEFAULT_MORALE_MODIFIERS,
+  getReliability,
   performMoraleCheck,
   type IMoraleScenario,
 } from '../scenario/contractMorale';
+import { roll1d6, roll2d6 } from '../utils/campaignDice';
 import { createDailyRandom } from '../utils/campaignRng';
 
 /** This contract's applied outcomes, as the scenarios the pin's performance modifier counts. */
@@ -179,6 +182,18 @@ function reinforcements(
   };
 }
 
+const reliabilityOf = ({ enemySkill, targetId }: IContract): number =>
+  enemySkill === undefined
+    ? 0
+    : getReliability(enemySkill, enemyTraits(targetId));
+
+/** Whether the check on `date` reads faction facts (loadStarMap). */
+export const moraleNeedsStarMap = (campaign: ICampaign, date: Date): boolean =>
+  date.getUTCDate() === 1 &&
+  selectActiveContracts(campaign).some(
+    ({ enemySkill }) => enemySkill !== undefined,
+  );
+
 export const contractMoraleProcessor: IDayProcessor = {
   id: 'contract-morale',
   phase: DayPhase.MISSIONS + 10,
@@ -201,7 +216,7 @@ export const contractMoraleProcessor: IDayProcessor = {
         date,
         `contract-morale:${contract.id}`,
       );
-      const d6 = () => Math.floor(random() * 6) + 1;
+      const d6 = () => roll1d6(random);
       const from = contract.moraleLevel ?? AtBMoraleLevel.STALEMATE;
       const routedUntil = contract.lifecycle?.routedUntil;
       if (routedUntil) {
@@ -223,12 +238,12 @@ export const contractMoraleProcessor: IDayProcessor = {
         continue;
       }
 
-      const roll = d6() + d6();
+      const roll = roll2d6(random);
       const result = performMoraleCheck({
         level: from,
         today: date.toISOString().slice(0, 10),
         roll,
-        reliability: 0,
+        reliability: reliabilityOf(contract),
         scenarios: scenariosFor(campaign, contract),
         modifiers: DEFAULT_MORALE_MODIFIERS,
       });

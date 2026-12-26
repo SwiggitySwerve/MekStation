@@ -11,20 +11,27 @@ import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import {
   Badge,
   Button,
-  Disclosure,
   EmptyState,
   Input,
   Notice,
   Select,
 } from '@/components/ui';
-import { displayPartNames } from '@/lib/campaign/repair/partDisplayName';
+import { DEFAULT_PART_AVAILABILITY } from '@/lib/campaign/acquisition/shoppingList';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { formatCBills } from '@/types/campaign/Money';
 
 import { NameSearch } from '../NameSearch';
+import {
+  AcquisitionRequestRow,
+  InventoryRow,
+  RowsFold,
+} from './AcquisitionRows';
+import { OrderPrice } from './OrderPrice';
 
 interface AcquisitionFormValues {
   readonly partName: string;
@@ -37,6 +44,8 @@ interface AcquisitionFormValues {
 interface AcquisitionsPanelProps {
   /** The parts the campaign can order. */
   readonly parts: readonly IOrderablePart[];
+  /** A part's availability this year; undefined leaves it to the player. */
+  readonly availabilityOf: (partId: string) => AvailabilityRating | undefined;
   readonly shoppingList: IShoppingList;
   readonly partsInventory: readonly IPartsInventoryItem[];
   /** Parts open repair tickets wait for that nobody has ordered. */
@@ -60,7 +69,10 @@ interface AcquisitionsPanelProps {
   readonly onAdvanceDay: () => void;
   /** A day advance is in flight: the advance button is disabled. */
   readonly isAdvancing?: boolean;
-  readonly actionError?: string | null;
+  /** How long a part takes to arrive, as a sentence. */
+  readonly arrivalOf?: (availability: AvailabilityRating) => string;
+  /** The day a part that was not found is searched for again. */
+  readonly nextSearchOf?: (request: IAcquisitionRequest) => Date | undefined;
 }
 
 const availabilityOptions = Object.values(AvailabilityRating).map((value) => ({
@@ -68,163 +80,13 @@ const availabilityOptions = Object.values(AvailabilityRating).map((value) => ({
   label: value,
 }));
 
-const STATUS_VARIANT = {
-  delivered: 'emerald',
-  failed: 'red',
-  in_transit: 'cyan',
-  pending: 'slate',
-  rolling: 'amber',
-} as const;
-
-function formatDate(value: string): string {
-  return new Date(value).toISOString().slice(0, 10);
-}
-
-/** The price of an order, and whether the campaign can pay it. */
-function OrderPrice({
-  price,
-  funds,
-  testId,
-}: {
-  readonly price: number;
-  readonly funds: number;
-  readonly testId: string;
-}): React.ReactElement {
-  return (
-    <p
-      id={testId}
-      className={`text-sm ${price > funds ? 'text-red-400' : 'text-text-theme-secondary'}`}
-      data-testid={testId}
-    >
-      {price === 0 ? 'No charge' : formatCBills(price)}
-      {price > funds ? ' (not enough funds)' : ''}
-    </p>
-  );
-}
-
-function oddsText({ needed, who, where }: ISearchOdds): string {
-  if (needed > 12)
-    return where
-      ? 'This part cannot be found on any planet in reach.'
-      : 'This part cannot be found on this planet.';
-  const roll = `on a roll of ${Math.max(2, needed)} or more on two dice`;
-  const best = [who, where].filter(Boolean).join(' on ');
-  return best ? `Best chance: ${best}, ${roll}.` : `Found ${roll}.`;
-}
-
-function AcquisitionRequestRow({
-  onRemove,
-  refundOf,
-  request,
-  odds,
-}: {
-  readonly refundOf: (paid: number) => number;
-  readonly odds?: ISearchOdds;
-  readonly request: IAcquisitionRequest;
-  readonly onRemove: (requestId: string) => void;
-}): React.ReactElement {
-  return (
-    <CampaignRow
-      title={displayPartNames(request.partName)}
-      data-testid={`acquisition-request-${request.id}`}
-      facts={
-        <>
-          <span>Qty {request.quantity}</span>
-          <span>Availability {request.availability}</span>
-          <span>Attempts {request.attempts}</span>
-          {request.price ? (
-            <CampaignFact icon="c-bills" word="Paid">
-              {formatCBills(request.price)}
-            </CampaignFact>
-          ) : null}
-          {request.orderedDate ? (
-            <span>Ordered: {formatDate(request.orderedDate)}</span>
-          ) : null}
-          {request.deliveryDate ? (
-            <span className="text-text-theme-primary font-semibold">
-              Arrives: {formatDate(request.deliveryDate)}
-            </span>
-          ) : null}
-        </>
-      }
-      actions={
-        <>
-          <Badge
-            variant={STATUS_VARIANT[request.status] ?? 'slate'}
-            className="capitalize"
-            data-testid={`acquisition-status-${request.id}`}
-          >
-            {request.status.replace('_', ' ')}
-          </Badge>
-          {request.price && request.status !== 'delivered' ? (
-            <span
-              id={`acquisition-refund-${request.id}`}
-              className="text-text-theme-secondary text-sm"
-            >
-              Refund: {formatCBills(refundOf(request.price))}
-            </span>
-          ) : null}
-          <Button
-            type="button"
-            variant="ghost"
-            aria-describedby={
-              request.price && request.status !== 'delivered'
-                ? `acquisition-refund-${request.id}`
-                : undefined
-            }
-            onClick={() => onRemove(request.id)}
-            data-testid={`acquisition-remove-${request.id}`}
-          >
-            {request.status === 'delivered' ? 'Remove' : 'Cancel Order'}
-          </Button>
-        </>
-      }
-    >
-      {odds && request.status === 'pending' ? (
-        <p
-          className="text-text-theme-secondary mt-1 text-xs"
-          data-testid={`acquisition-roll-${request.id}`}
-        >
-          {oddsText(odds)}
-        </p>
-      ) : null}
-    </CampaignRow>
-  );
-}
-
-function InventoryRow({
-  item,
-}: {
-  readonly item: IPartsInventoryItem;
-}): React.ReactElement {
-  return (
-    <CampaignRow
-      title={displayPartNames(item.partName)}
-      data-testid={`acquisition-inventory-${item.partId}`}
-      facts={
-        <>
-          <CampaignFact icon="calendar" word="Acquired">
-            {new Date(item.acquiredAt).toISOString().slice(0, 10)}
-          </CampaignFact>
-        </>
-      }
-      actions={
-        <span
-          className="text-text-theme-primary text-sm tabular-nums"
-          data-testid={`acquisition-inventory-qty-${item.partId}`}
-        >
-          x{item.quantity}
-        </span>
-      }
-    />
-  );
-}
-
 export function AcquisitionsPanel({
-  actionError,
+  arrivalOf,
+  availabilityOf,
   currentDate,
   funds,
   isAdvancing = false,
+  nextSearchOf,
   onAddRequest,
   onAdvanceDay,
   onRemoveRequest,
@@ -237,10 +99,10 @@ export function AcquisitionsPanel({
   odds,
   shoppingList,
 }: AcquisitionsPanelProps): React.ReactElement {
-  const [partId, setPartId] = useState('medium-laser');
+  const [partId, setPartId] = useState('');
   const [quantity, setQuantity] = useState('1');
   const [availability, setAvailability] = useState<AvailabilityRating>(
-    AvailabilityRating.D,
+    DEFAULT_PART_AVAILABILITY,
   );
   const items = useMemo(
     () =>
@@ -252,6 +114,7 @@ export function AcquisitionsPanel({
     [parts],
   );
   const part = parts.find((one) => one.partId === partId);
+  const rated = part && availabilityOf(part.partId);
 
   const units = Number(quantity);
   const formPrice =
@@ -268,6 +131,16 @@ export function AcquisitionsPanel({
   const delivered = shoppingList.items.filter(
     (item) => item.status === 'delivered',
   );
+  const orderRow = (request: IAcquisitionRequest): React.ReactElement => (
+    <AcquisitionRequestRow
+      key={request.id}
+      request={request}
+      refundOf={refundOf}
+      odds={typeof odds === 'function' ? odds(request) : undefined}
+      nextSearch={nextSearchOf?.(request)}
+      onRemove={onRemoveRequest}
+    />
+  );
   const acquisitionInventory = partsInventory.filter(
     (item) => item.source === 'acquisition',
   );
@@ -279,8 +152,8 @@ export function AcquisitionsPanel({
       partId: part.partId,
       partName: part.partName,
       quantity: Number(quantity),
-      availability,
-      isConsumable: false,
+      availability: rated ?? availability,
+      isConsumable: part.isAmmunition === true,
     });
   };
 
@@ -306,68 +179,83 @@ export function AcquisitionsPanel({
         }
         data-testid="acquisition-request-form-card"
       >
-        <form
-          className="grid gap-4 lg:grid-cols-[2fr_1fr_1fr_auto]"
-          onSubmit={handleSubmit}
-        >
-          <NameSearch
-            label="Part"
-            items={items}
-            selected={items.find((one) => one.id === partId)}
-            onSelect={setPartId}
-            placeholder="Type a part's name"
-            noMatch="No part you can order has that name."
-            testId="acquisition-part-name"
-          />
-          <Input
-            label="Quantity"
-            type="number"
-            min={1}
-            step={1}
-            value={quantity}
-            onChange={(event) => setQuantity(event.target.value)}
-            data-testid="acquisition-quantity"
-          />
-          <Select
-            label="Availability"
-            options={availabilityOptions}
-            value={availability}
-            onChange={(event) =>
-              setAvailability(event.target.value as AvailabilityRating)
-            }
-            data-testid="acquisition-availability"
-          />
-          <div className="flex flex-col justify-end">
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={!part || (formPrice !== null && formPrice > funds)}
-              aria-describedby={orderWhyId}
-              data-testid="acquisition-add-request"
-            >
-              Order
-            </Button>
-          </div>
-        </form>
-        <div className="mt-2 flex justify-end">
-          {!part ? (
-            <p
-              id="acquisition-no-part"
-              className="text-text-theme-secondary text-sm"
-            >
-              Choose a part to order.
-            </p>
-          ) : formPrice !== null ? (
-            <OrderPrice
-              price={formPrice}
-              funds={funds}
-              testId="acquisition-price"
+        <HostOnly to="order parts">
+          <form
+            className="grid gap-4 lg:grid-cols-[2fr_1fr_1fr_auto]"
+            onSubmit={handleSubmit}
+          >
+            <NameSearch
+              label="Part"
+              items={items}
+              selected={items.find((one) => one.id === partId)}
+              onSelect={setPartId}
+              onClear={() => setPartId('')}
+              placeholder="Type a part's name"
+              noMatch="No part you can order has that name."
+              testId="acquisition-part-name"
             />
-          ) : null}
-        </div>
-        <Notice className="mt-3" data-testid="acquisition-error">
-          {actionError}
-        </Notice>
+            <Input
+              label={part?.isAmmunition ? 'Rounds' : 'Quantity'}
+              type="number"
+              min={1}
+              step={1}
+              value={quantity}
+              onChange={(event) => setQuantity(event.target.value)}
+              data-testid="acquisition-quantity"
+            />
+            <Select
+              label="Availability"
+              options={availabilityOptions}
+              value={rated ?? availability}
+              disabled={!part || !!rated}
+              variant="compact"
+              description={
+                !part || rated
+                  ? 'Set by the part, year and faction.'
+                  : 'Not known for this part. You choose.'
+              }
+              onChange={(event) =>
+                setAvailability(event.target.value as AvailabilityRating)
+              }
+              data-testid="acquisition-availability"
+            />
+            <div className="flex flex-col justify-end">
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={!part || (formPrice !== null && formPrice > funds)}
+                aria-describedby={orderWhyId}
+                data-testid="acquisition-add-request"
+              >
+                Order
+              </Button>
+            </div>
+          </form>
+          <div className="mt-2 flex justify-end">
+            {!part ? (
+              <p
+                id="acquisition-no-part"
+                className="text-text-theme-secondary text-sm"
+              >
+                Choose a part to order.
+              </p>
+            ) : formPrice !== null ? (
+              <div className="text-right">
+                <OrderPrice
+                  price={formPrice}
+                  funds={funds}
+                  testId="acquisition-price"
+                />
+                <p
+                  className="text-text-theme-secondary text-xs"
+                  data-testid="acquisition-arrival"
+                >
+                  {arrivalOf?.(rated ?? availability)}
+                </p>
+              </div>
+            ) : null}
+          </div>
+        </HostOnly>
       </CampaignPanel>
 
       {repairNeeds.length > 0 ? (
@@ -395,19 +283,34 @@ export function AcquisitionsPanel({
                   }
                   data-testid={`acquisition-need-${need.partId}`}
                   actions={
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      aria-label={`Order ${need.partName}`}
-                      aria-describedby={price > funds ? priceId : undefined}
-                      disabled={price > funds}
-                      onClick={() => onAddRequest({ ...need, availability })}
-                      data-testid={`acquisition-order-${need.partId}`}
-                    >
-                      Order
-                    </Button>
+                    <HostOnly>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        aria-label={`Order ${need.partName}`}
+                        aria-describedby={price > funds ? priceId : undefined}
+                        disabled={price > funds}
+                        onClick={() =>
+                          onAddRequest({
+                            ...need,
+                            availability:
+                              availabilityOf(need.partId) ?? availability,
+                          })
+                        }
+                        data-testid={`acquisition-order-${need.partId}`}
+                      >
+                        Order
+                      </Button>
+                    </HostOnly>
                   }
                 >
+                  <p className="text-text-theme-secondary text-xs">
+                    {availabilityOf(need.partId)
+                      ? `Availability ${availabilityOf(need.partId)}`
+                      : `Availability ${availability}, your choice`}
+                    {arrivalOf &&
+                      `. ${arrivalOf(availabilityOf(need.partId) ?? availability)}`}
+                  </p>
                   <OrderPrice price={price} funds={funds} testId={priceId} />
                 </CampaignRow>
               );
@@ -428,12 +331,13 @@ export function AcquisitionsPanel({
               className="text-text-theme-secondary text-sm"
             >
               Today:{' '}
-              <span
+              <time
                 className="text-text-theme-primary tabular-nums"
+                dateTime={currentDate.toISOString().slice(0, 10)}
                 data-testid="acquisition-current-date"
               >
-                {currentDate.toISOString().slice(0, 10)}
-              </span>
+                {formatCampaignDate(currentDate)}
+              </time>
             </CampaignFact>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -448,16 +352,18 @@ export function AcquisitionsPanel({
                 </Badge>
               ) : null,
             )}
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={onAdvanceDay}
-              disabled={isAdvancing}
-              aria-describedby={isAdvancing ? 'acquisition-busy' : undefined}
-              data-testid="acquisitions-advance-day"
-            >
-              Process Next Day
-            </Button>
+            <HostOnly to="advance the day">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={onAdvanceDay}
+                disabled={isAdvancing}
+                aria-describedby={isAdvancing ? 'acquisition-busy' : undefined}
+                data-testid="acquisitions-advance-day"
+              >
+                Process Next Day
+              </Button>
+            </HostOnly>
           </div>
         </div>
         {isAdvancing ? (
@@ -479,36 +385,38 @@ export function AcquisitionsPanel({
           {shoppingList.items.length === 0 ? (
             <EmptyState
               title="No Orders"
-              message="Order a part above. It is listed here with the day it arrives."
+              message="Ordered parts are listed here with the day they arrive."
               data-testid="command-empty"
             />
           ) : (
-            <ul className="space-y-2">
-              {shoppingList.items.map((request) => (
-                <AcquisitionRequestRow
-                  key={request.id}
-                  request={request}
-                  refundOf={refundOf}
-                  odds={typeof odds === 'function' ? odds(request) : undefined}
-                  onRemove={onRemoveRequest}
+            <div className="space-y-2">
+              <ul className="space-y-2 empty:hidden">
+                {shoppingList.items
+                  .filter((item) => item.status !== 'delivered')
+                  .map(orderRow)}
+              </ul>
+              {delivered.length > 0 && (
+                <RowsFold
+                  title={`Delivered Orders (${delivered.length})`}
+                  testId="acquisition-delivered-list"
+                  rows={() => delivered.map(orderRow)}
                 />
-              ))}
-            </ul>
+              )}
+            </div>
           )}
         </div>
       </section>
 
       {acquisitionInventory.length > 0 ? (
-        <Disclosure
+        <RowsFold
           title={`Delivery History (${acquisitionInventory.length})`}
-          data-testid="acquisition-inventory-list"
-        >
-          <ul className="space-y-2">
-            {acquisitionInventory.map((item) => (
+          testId="acquisition-inventory-list"
+          rows={() =>
+            acquisitionInventory.map((item) => (
               <InventoryRow key={item.inventoryId} item={item} />
-            ))}
-          </ul>
-        </Disclosure>
+            ))
+          }
+        />
       ) : null}
     </div>
   );

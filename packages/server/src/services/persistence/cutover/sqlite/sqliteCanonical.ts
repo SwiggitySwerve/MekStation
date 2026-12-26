@@ -41,16 +41,26 @@ export function hashSortedLines(header: string, lines: string[]): string {
   return hash.digest('hex');
 }
 
+/** Code-unit order, the same on every machine and locale. */
+export function compareText(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 /** JSON with object keys sorted at every depth. */
 export function canonicalJson(value: unknown): string {
   return JSON.stringify(value, (_key, inner: unknown) => {
     if (inner && typeof inner === 'object' && !Array.isArray(inner)) {
       return Object.fromEntries(
         Object.entries(inner as Record<string, unknown>).sort(([a], [b]) =>
-          a < b ? -1 : a > b ? 1 : 0,
+          compareText(a, b),
         ),
       );
     }
     return inner;
   });
+}
+
+/** A table or column name as a quoted SQL identifier. */
+export function quoteIdent(name: string): string {
+  return `"${name.replace(/"/g, '""')}"`;
 }

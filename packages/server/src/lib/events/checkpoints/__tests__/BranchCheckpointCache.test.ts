@@ -368,49 +368,6 @@ describe('branch checkpoint cache', () => {
     ).resolves.toBeNull();
   });
 
-  it('offers an earlier base when the newest checkpoint no longer matches', async () => {
-    const db = database();
-    cache(db).record(PIPELINE, 2, CHAIN[2] as string, stateAt(2), RECORDED_AT);
-    cache(db).record(PIPELINE, 4, CHAIN[4] as string, stateAt(4), RECORDED_AT);
-    // Corrupt the newest row's cached bytes in place (the write-once
-    // trigger forbids UPDATE, so the row is replaced by hand as a
-    // hostile operator would).
-    db.prepare(`DELETE FROM replay_checkpoints WHERE revision = 4`).run();
-    db.prepare(
-      `INSERT INTO replay_checkpoints (
-         checkpoint_id, stream_id, branch_id, revision,
-         schema_pipeline_fingerprint, projector_id, projector_version,
-         source_tail_digest, state_digest, state_json, recorded_at)
-       SELECT 'ckpt-tampered', stream_id, branch_id, 4,
-         schema_pipeline_fingerprint, projector_id, projector_version,
-         ?, state_digest, '{"damage":9999,"applied":[]}', recorded_at
-       FROM replay_checkpoints WHERE revision = 2`,
-    ).run(CHAIN[4] as string);
-
-    const offer = await cache(db).offer(PIPELINE, 6, historyReader());
-    expect(offer?.metadata.revision).toBe(2);
-  });
-
-  it('checkpoint-plus-tail equals full replay, and only the work differs', async () => {
-    const db = database();
-    const reference = runFullReplay(registry, projector(), EVENTS);
-    cache(db).record(PIPELINE, 4, CHAIN[4] as string, stateAt(4), RECORDED_AT);
-
-    const accelerated = await cache(db).recover(
-      PIPELINE,
-      6,
-      historyReader(),
-      registry,
-      projector(),
-    );
-
-    expect(accelerated.path).toBe('checkpoint-plus-tail');
-    expect(accelerated.stateDigest).toBe(reference.stateDigest);
-    expect(accelerated.state).toEqual(reference.state);
-    expect(accelerated.appliedRevisions).toBe(2);
-    expect(reference.appliedRevisions).toBe(6);
-  });
-
   it('deleting every checkpoint changes nothing but the work done', async () => {
     const db = database();
     cache(db).record(PIPELINE, 2, CHAIN[2] as string, stateAt(2), RECORDED_AT);

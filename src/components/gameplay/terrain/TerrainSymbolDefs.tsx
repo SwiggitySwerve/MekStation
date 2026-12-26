@@ -53,19 +53,16 @@ const EXTRA_BUILDING_VARIANTS = Array.from(
 export function TerrainSymbolDefs(): React.ReactElement {
   return (
     <>
-      {TERRAIN_VISUAL_KEYS.map((key) => {
-        const body = renderSymbolBody[key];
-        return (
-          <symbol
-            key={key}
-            id={symbolIdFor(key)}
-            viewBox="0 0 200 200"
-            data-testid={`terrain-symbol-${key}`}
-          >
-            {body ? body() : null}
-          </symbol>
-        );
-      })}
+      {TERRAIN_VISUAL_KEYS.map((key) => (
+        <symbol
+          key={key}
+          id={symbolIdFor(key)}
+          viewBox="0 0 200 200"
+          data-testid={`terrain-symbol-${key}`}
+        >
+          {renderSymbolBody[key]()}
+        </symbol>
+      ))}
       {TERRAIN_VISUAL_KEYS.filter(isBuildingVisualKey).flatMap((key) =>
         EXTRA_BUILDING_VARIANTS.map((variant) => (
           <symbol

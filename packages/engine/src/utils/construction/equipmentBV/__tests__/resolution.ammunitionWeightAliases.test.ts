@@ -114,13 +114,6 @@ describe('getAmmunitionWeightEntry alias map', () => {
       ]);
   });
 
-  it('gives the same answer on every call', () => {
-    const first = getAmmunitionWeightEntry('MG Ammo');
-    expect(first).toBeDefined();
-    for (let call = 0; call < 3; call++)
-      expect(getAmmunitionWeightEntry('MG Ammo')).toBe(first);
-  });
-
   // Aliases are stored under prefixed spellings, so probe a few and take the
   // first hit; every answer is also pinned to the previous implementation.
   const found = (name: string) => {

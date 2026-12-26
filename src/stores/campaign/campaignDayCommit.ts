@@ -7,14 +7,18 @@
  * is an ICampaignAdvance of several days in one commit.
  */
 
-import type { DayReport } from '@/lib/campaign/dayAdvancement';
 import type { IDayEvent } from '@/lib/campaign/dayPipeline';
+import type { DayReport } from '@/lib/campaign/dayReportTypes';
+import type { IDayPilotRecords } from '@/lib/campaign/personnel/dayPilotRecords';
+import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { toast } from '@/components/shared/Toast';
 import { dueUnitDeliveries } from '@/lib/campaign/markets/unitDelivery';
+import { withoutSurplusCrew } from '@/lib/campaign/personnel/vehicleCrew';
 import { persistDayAwardGrants } from '@/lib/campaign/processors';
 import { rosterAfterRefits } from '@/lib/campaign/refit/refitDesign';
+import { isStorageFull } from '@/stores/utils/clientSafeStorage';
 import { ICampaign } from '@/types/campaign/Campaign';
 
 import type { IDayAdvanceSnapshot } from './dayAdvanceSnapshot';
@@ -35,25 +39,20 @@ import {
 } from './campaignDayCompute';
 import { campaignDayStores } from './campaignDayStores';
 import { syncCampaignPilotRecords } from './campaignPilotRecords';
+import { MAKE_ROOM, whatIsKept } from './campaignStorageFull';
 import {
   captureDayAdvanceSnapshot,
+  dayPilotRecords,
   recordStoredCampaign,
   rollbackDayAdvance,
 } from './dayAdvanceSnapshot';
+import { exportFinancialYears } from './financialYearExport';
+import { dropLostDayAwards, keepLostDayAwards } from './lostDayAwards';
+import { isPromiseLike } from './maybePromise';
+import { addMissionsToStore } from './missionsStoreSync';
 import { deliverDueUnits } from './unitDeliveryActions';
 import { announceAwardGrants } from './useAwardNoticeStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
-
-function syncReportMissions(get: CampaignGet, campaign: ICampaign): void {
-  const missionsStore = get().missionsStore;
-  if (!missionsStore) {
-    return;
-  }
-  const missionState = missionsStore.getState();
-  Array.from(campaign.missions.values()).forEach((mission) => {
-    missionState.addMission(mission);
-  });
-}
 
 export const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
@@ -63,6 +62,7 @@ export const errorMessage = (error: unknown): string =>
  * stores: `restoreFailure` is the message of the first restore that failed.
  */
 export function toastNotSaved(
+  get: CampaignGet,
   what: string,
   reason: string,
   restoreFailure: string | null,
@@ -70,17 +70,18 @@ export function toastNotSaved(
   toast({
     message: restoreFailure
       ? `The ${what} was not saved (${reason}), and restoring the campaign failed (${restoreFailure}). Reload the campaign before you go on.`
-      : `The ${what} was not saved (${reason}). The campaign was restored; try again.`,
+      : isStorageFull(reason)
+        ? `The ${what} did not happen, because this browser's storage is full. The campaign is as it was before it. ${whatIsKept(get())} ${MAKE_ROOM} Then try again.`
+        : `The ${what} was not saved (${reason}). The campaign was restored; try again.`,
     variant: 'error',
-    duration: 7000,
+    // Stays until it is closed: it tells the player what to do.
+    duration: isStorageFull(reason) ? 0 : 7000,
   });
 }
 
 /**
  * Reports a day that was not saved, after its rollback: `restoreFailure` is
- * the message of the first restore that failed. A local day tells the player
- * the campaign was restored; the co-op host, whose host may already hold the
- * day, says that instead.
+ * the message of the first restore that failed.
  */
 export type DayNotSavedReporter = (
   reason: string,
@@ -97,14 +98,16 @@ export interface IAppliedDay {
    * day stands (persistDayAwardGrants), never from inside the pipeline.
    */
   readonly events: readonly IDayEvent[];
+  /** Runs once the save committed. */
+  readonly saved?: () => void;
 }
 
 /**
  * Run the days of `advance` through the day pipeline, store the result
  * (campaign, battle queue, outcome errors, missions, activity entries) and
- * save it once. Returns the last day's report once the save committed, or
- * null when it did not; a promise when the save is asynchronous (a co-op
- * campaign).
+ * save it once; a run may save fewer days (IDayRun). Returns the last day's
+ * report once the save committed, or null when it did not; a promise when the
+ * save is asynchronous (a co-op campaign).
  *
  * A day that is not saved - a day processor threw, the save refused, or a
  * throw anywhere after the stores were first written - is rolled back
@@ -131,15 +134,25 @@ export function advanceDayLocally(
         advance,
       ),
     (reason, restoreFailure) =>
-      toastNotSaved(advance.name, reason, restoreFailure),
+      toastNotSaved(get, advance.name, reason, restoreFailure),
   );
+}
+
+/** Save and announce the vault awards of a day that stands. */
+export function sendDayAwards(events: readonly IDayEvent[]): void {
+  persistDayAwardGrants(events, campaignDayStores);
+  announceAwardGrants(events);
+  void syncCampaignPilotRecords();
 }
 
 /**
  * Write a day to the stores (`install`) and save it, then enrol the bought
  * units that are due. Returns the day report
  * once the save committed, or null; a day that is not saved is rolled back
- * to `snapshot` and reported with a toast.
+ * to `snapshot` and reported with a toast. `save` puts the campaign in the
+ * store as it is sent before it first waits, and sends what the day gave its
+ * pilots with it. What a co-op save without an answer gave them is kept
+ * (lostDayAwards).
  */
 export function commitDay(
   set: CampaignSet,
@@ -147,17 +160,23 @@ export function commitDay(
   snapshot: IDayAdvanceSnapshot,
   install: () => IAppliedDay,
   notSaved: DayNotSavedReporter,
+  save: (
+    pilotRecords: readonly IDayPilotRecords[],
+  ) => MaybePromise<CampaignCommitResult> = (pilotRecords) =>
+    get().saveCampaign({ pilotRecords }),
 ): MaybePromise<DayReport | null> {
   const fail = (reason: string): null => {
     notSaved(reason, rollbackDayAdvance(set, get, snapshot));
     return null;
   };
   let day: IAppliedDay;
+  let pilotRecords: readonly IDayPilotRecords[];
   let saveResult: MaybePromise<CampaignCommitResult>;
   try {
     day = install();
+    pilotRecords = dayPilotRecords(snapshot);
     try {
-      saveResult = get().saveCampaign();
+      saveResult = save(pilotRecords);
     } finally {
       recordStoredCampaign(snapshot, get().campaign);
     }
@@ -172,15 +191,21 @@ export function commitDay(
     // save once the player renews it, so the day stands. It is not committed,
     // so no report is returned.
     if (!result.committed && !result.recoverable) {
-      return fail(result.reason ?? 'the save was refused');
+      const failed = fail(result.reason ?? 'the save was refused');
+      if (!result.refusalCode && !result.isConflict)
+        keepLostDayAwards(snapshot, pilotRecords, () =>
+          sendDayAwards(day.events),
+        );
+      return failed;
     }
     day.outcomeErrorToasts.forEach((message) =>
       toast({ message, variant: 'error' }),
     );
-    persistDayAwardGrants(day.events, campaignDayStores);
-    announceAwardGrants(day.events);
-    void syncCampaignPilotRecords();
+    dropLostDayAwards(snapshot.campaign.id);
+    sendDayAwards(day.events);
+    exportFinancialYears(get().campaign, day.events);
     if (!result.committed) return null;
+    day.saved?.();
     // Bought units that are due join once the day is saved.
     const saved = get().campaign;
     return saved && dueUnitDeliveries(saved).length > 0
@@ -195,20 +220,29 @@ export function commitDay(
 /**
  * Move each unit whose refit finished on any of the advance's days to its new
  * design in the live roster, noted on `snapshot` so a rollback takes it back.
+ * Whoever sat in a seat the new design lacks is left without a unit.
  */
 function installFinishedRefits(
   snapshot: IDayAdvanceSnapshot,
   campaign: ICampaign,
 ): void {
-  const { units, replaceUnitsForCampaign } = useCampaignRosterStore.getState();
+  const { units, pilots, replaceUnitsForCampaign, replacePilotsForCampaign } =
+    useCampaignRosterStore.getState();
   const refitted = rosterAfterRefits(
     units,
     snapshot.campaign.refitOrders,
     campaign.refitOrders,
   );
   if (refitted === units) return;
-  replaceUnitsForCampaign(campaign.id, refitted);
-  snapshot.appliedRosterUnits = refitted;
+  const roster = withoutSurplusCrew(
+    { units: refitted, pilots },
+    campaign.unitMaxStates,
+  );
+  snapshot.appliedRosterUnits = [...roster.units];
+  replaceUnitsForCampaign(campaign.id, snapshot.appliedRosterUnits);
+  if (roster.pilots === pilots) return;
+  snapshot.appliedRosterPilots = [...roster.pilots];
+  replacePilotsForCampaign(campaign.id, snapshot.appliedRosterPilots);
 }
 
 /**
@@ -247,31 +281,46 @@ export function installDays(
           pendingBattleOutcomes: ledgers.pendingBattleOutcomes,
           processedBattleIds: ledgers.processedBattleIds,
         };
+  // Noted first: a write that does not fit in the browser storage throws with
+  // the campaign already in the store, and the rollback has to know it.
+  recordStoredCampaign(snapshot, campaign);
   set({
     campaign,
     pendingBattleOutcomes: ledgers.pendingBattleOutcomes,
     processedBattleIds: ledgers.processedBattleIds,
     outcomeApplyErrors: day.outcomeApplyErrors,
   });
-  recordStoredCampaign(snapshot, campaign);
+  // A save reads the forces from their own store: give it what the days left.
+  const forcesStore = get().forcesStore;
+  if (forcesStore && campaign.forces !== snapshot.campaign.forces) {
+    snapshot.appliedForces = new Map(campaign.forces);
+    forcesStore.setState({ forces: snapshot.appliedForces });
+  }
   installFinishedRefits(snapshot, campaign);
-  syncReportMissions(get, day.report.campaign);
+  addMissionsToStore(get().missionsStore, day.report.campaign.missions);
+  // Every store write puts the whole campaign into browser storage: one write.
+  const entries: IActivityLogEntry[] = [];
   days.forEach((each) =>
-    emitDailyActivityEntries(get, each.report, each, each.events),
+    emitDailyActivityEntries(
+      (...lines) => entries.push(...lines),
+      each.report,
+      each,
+      each.events,
+    ),
   );
+  get().appendActivityLogEntry(...entries);
   advance.arrive?.(days);
+  const committedReport = { ...day.report, campaign };
   return {
-    committedReport: { ...day.report, campaign },
+    committedReport,
+    saved: () =>
+      advance.run?.saved([
+        ...days
+          .slice(0, -1)
+          .map((each) => ({ ...each.report, campaign: each.campaign })),
+        committedReport,
+      ]),
     outcomeErrorToasts: days.flatMap((each) => each.outcomeErrorToasts),
     events: days.flatMap((each) => each.events),
   };
-}
-
-export function isPromiseLike<T>(value: MaybePromise<T>): value is Promise<T> {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'then' in value &&
-    typeof (value as { then?: unknown }).then === 'function'
-  );
 }

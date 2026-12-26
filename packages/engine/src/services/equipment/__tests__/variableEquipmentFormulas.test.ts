@@ -2,12 +2,7 @@
  * Tests for Variable Equipment Formulas
  */
 
-import {
-  VARIABLE_EQUIPMENT_FORMULAS,
-  getVariableEquipmentIds,
-  hasVariableEquipmentFormulas,
-  getVariableEquipmentFormulas,
-} from '@/services/equipment/variableEquipmentFormulas';
+import { VARIABLE_EQUIPMENT_FORMULAS } from '@/services/equipment/variableEquipmentFormulas';
 
 describe('Variable Equipment Formulas', () => {
   // ============================================================================
@@ -68,63 +63,22 @@ describe('Variable Equipment Formulas', () => {
   });
 
   // ============================================================================
-  // getVariableEquipmentIds
+  // VARIABLE_EQUIPMENT_FORMULAS
   // ============================================================================
-  describe('getVariableEquipmentIds', () => {
-    it('should return array of equipment IDs', () => {
-      const ids = getVariableEquipmentIds();
-      expect(Array.isArray(ids)).toBe(true);
-      expect(ids.length).toBeGreaterThan(0);
-    });
-
-    it('should include known equipment IDs', () => {
-      const ids = getVariableEquipmentIds();
-      expect(ids).toContain('targeting-computer-is');
-      expect(ids).toContain('masc-is');
-      expect(ids).toContain('tsm');
-    });
-
-    it('should match keys of VARIABLE_EQUIPMENT_FORMULAS', () => {
-      const ids = getVariableEquipmentIds();
-      const keys = Object.keys(VARIABLE_EQUIPMENT_FORMULAS);
-      expect(ids).toEqual(keys);
-    });
-  });
-
-  // ============================================================================
-  // hasVariableEquipmentFormulas
-  // ============================================================================
-  describe('hasVariableEquipmentFormulas', () => {
-    it('should return true for known equipment', () => {
-      expect(hasVariableEquipmentFormulas('targeting-computer-is')).toBe(true);
-      expect(hasVariableEquipmentFormulas('masc-clan')).toBe(true);
-      expect(hasVariableEquipmentFormulas('hatchet')).toBe(true);
-    });
-
-    it('should return false for unknown equipment', () => {
-      expect(hasVariableEquipmentFormulas('unknown-equipment')).toBe(false);
-      expect(hasVariableEquipmentFormulas('medium-laser')).toBe(false);
-      expect(hasVariableEquipmentFormulas('')).toBe(false);
-    });
-  });
-
-  // ============================================================================
-  // getVariableEquipmentFormulas
-  // ============================================================================
-  describe('getVariableEquipmentFormulas', () => {
+  describe('VARIABLE_EQUIPMENT_FORMULAS', () => {
     it('should return formula for known equipment', () => {
-      const formula = getVariableEquipmentFormulas('tsm');
+      const formula = VARIABLE_EQUIPMENT_FORMULAS['tsm'];
       expect(formula).toBeDefined();
       expect(formula?.weight).toBeDefined();
       expect(formula?.criticalSlots).toBeDefined();
     });
 
     it('should return undefined for unknown equipment', () => {
-      expect(getVariableEquipmentFormulas('unknown')).toBeUndefined();
+      expect(VARIABLE_EQUIPMENT_FORMULAS['unknown']).toBeUndefined();
     });
 
     it('should return formula matching VARIABLE_EQUIPMENT_FORMULAS', () => {
-      const formula = getVariableEquipmentFormulas('supercharger');
+      const formula = VARIABLE_EQUIPMENT_FORMULAS['supercharger'];
       expect(formula).toBe(VARIABLE_EQUIPMENT_FORMULAS['supercharger']);
     });
   });

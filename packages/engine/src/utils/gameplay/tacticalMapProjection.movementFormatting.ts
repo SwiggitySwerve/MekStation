@@ -119,15 +119,25 @@ function formatMovementOptionHeat(option: IMovementRangeModeOption): string {
     : ` heat ${formatSignedCost(option.heatGenerated)}`;
 }
 
+/** A conversion's or altitude control's steps and MP; a missing figure is 0. */
+export function formatManeuverCost(
+  cost: IMovementRangeHex | IMovementRangeModeOption,
+  maneuver: 'conversion' | 'altitude control',
+): string {
+  const [steps, mpCost] =
+    maneuver === 'conversion'
+      ? [cost.conversionStepCount, cost.conversionMpCost]
+      : [cost.altitudeControlStepCount, cost.altitudeControlMpCost];
+  return `${maneuver} ${steps ?? 0} steps ${mpCost ?? 0} MP`;
+}
+
 function formatMovementOptionConversion(
   option: IMovementRangeModeOption,
 ): string {
   return option.conversionStepCount === undefined &&
     option.conversionMpCost === undefined
     ? ''
-    : ` conversion ${option.conversionStepCount ?? 0} steps ${
-        option.conversionMpCost ?? 0
-      } MP`;
+    : ` ${formatManeuverCost(option, 'conversion')}`;
 }
 
 function formatMovementOptionAltitudeControl(
@@ -136,9 +146,7 @@ function formatMovementOptionAltitudeControl(
   return option.altitudeControlStepCount === undefined &&
     option.altitudeControlMpCost === undefined
     ? ''
-    : ` altitude control ${option.altitudeControlStepCount ?? 0} steps ${
-        option.altitudeControlMpCost ?? 0
-      } MP`;
+    : ` ${formatManeuverCost(option, 'altitude control')}`;
 }
 
 function formatMovementOptionAutomaticLanding(

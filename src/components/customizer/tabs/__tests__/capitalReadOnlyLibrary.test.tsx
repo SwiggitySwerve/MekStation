@@ -19,8 +19,8 @@ import { UnitTypeRouter } from '@/components/customizer/UnitTypeRouter';
 import listHandler from '@/pages/api/units/custom';
 import customHandler from '@/pages/api/units/custom/[id]';
 import eligibilityHandler from '@/pages/api/units/custom/[id]/eligibility';
-import exportHandler from '@/pages/api/units/custom/[id]/export';
 import revertHandler from '@/pages/api/units/custom/[id]/revert/[version]';
+import exportHandler from '@/pages/api/units/custom/export';
 import CustomUnitDetailPage from '@/pages/units/[id]';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import {
@@ -31,10 +31,8 @@ import { getRecordSheetService } from '@/services/printing/RecordSheetService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { mapCustomUnitIndexEntry } from '@/services/units/unitIndexMapper';
 import { unitLoaderService } from '@/services/units/unitLoaderService';
-import {
-  getCapitalShipView,
-  mapCapitalDefinitionToView,
-} from '@/services/units/unitLoaderService/capitalShipView';
+import { mapCapitalDefinitionToView } from '@/services/units/unitLoaderService/capitalShipView';
+import { getCapitalShipView } from '@/services/units/unitLoaderService/capitalShipViewRegistry';
 import { getUnitRepository } from '@/services/units/UnitRepository';
 import { getVersionRepository } from '@/services/units/VersionRepository';
 import { getAerospaceStore } from '@/stores/aerospaceStoreRegistry';
@@ -42,18 +40,16 @@ import { getBattleArmorStore } from '@/stores/battleArmorStoreRegistry';
 import { getInfantryStore } from '@/stores/infantryStoreRegistry';
 import { getProtoMechStore } from '@/stores/protoMechStoreRegistry';
 import { getUnitStore } from '@/stores/unitStoreRegistry';
-import {
-  UNIT_TEMPLATES,
-  useTabManagerStore,
-} from '@/stores/useTabManagerStore';
+import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { getVehicleStore } from '@/stores/vehicleStoreRegistry';
 import { UnitContract } from '@/types/contracts';
-import { Era } from '@/types/enums/Era';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
 import { PaperSize } from '@/types/printing';
+import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { UNIT_TEMPLATES } from '@/unit-editor/unitTemplates';
 
 describe('custom library index projection', () => {
   const row = {
@@ -119,7 +115,7 @@ async function api(
   method: RequestMethod,
   id: string,
   body?: unknown,
-  operation?: 'export' | 'revert' | 'eligibility',
+  operation?: 'revert' | 'eligibility',
 ) {
   const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
     method,
@@ -127,7 +123,7 @@ async function api(
   });
   req.body = body;
   await (
-    operation === 'export'
+    id === 'export'
       ? exportHandler
       : operation === 'revert'
         ? revertHandler
@@ -151,7 +147,7 @@ async function localFetch(
   )
     throw new Error(`Unexpected test request method: ${method}`);
   const custom =
-    /^\/api\/units\/custom\/([^/]+)(?:\/(export|eligibility|revert\/\d+))?$/.exec(
+    /^\/api\/units\/custom\/([^/]+)(?:\/(eligibility|revert\/\d+))?$/.exec(
       url.pathname,
     );
   let response;
@@ -160,7 +156,7 @@ async function localFetch(
       method,
       decodeURIComponent(custom[1]),
       init?.body ? JSON.parse(String(init.body)) : undefined,
-      custom[2] === 'export' || custom[2] === 'eligibility'
+      custom[2] === 'eligibility'
         ? custom[2]
         : custom[2]?.startsWith('revert')
           ? 'revert'
@@ -361,7 +357,7 @@ describe('capital custom-record read-only lifecycle', () => {
       );
       await userEvent.click(screen.getByRole('button', { name: 'Print' }));
       expect(print).toHaveBeenCalledWith(sheet, PaperSize.LETTER);
-      const envelope = await customUnitApiService.exportUnit(id);
+      const [envelope] = await customUnitApiService.exportUnits([id]);
       expect(envelope?.unit).toMatchObject(data);
       cleanup();
       useTabManagerStore.setState({ tabs: [], activeTabId: null });

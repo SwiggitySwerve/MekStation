@@ -2,7 +2,7 @@
  * Tests for the random SPA picker.
  */
 
-import { getEligibleSPAs, pickRandomSPA } from '../random';
+import { getEligibleSPAs, pickRandomSPA, rollVeteranAbility } from '../random';
 
 describe('getEligibleSPAs', () => {
   it('excludes flaws by default', () => {
@@ -18,19 +18,6 @@ describe('getEligibleSPAs', () => {
   it('excludes abilities with null xpCost by default', () => {
     const pool = getEligibleSPAs();
     expect(pool.every((spa) => spa.xpCost !== null)).toBe(true);
-  });
-
-  it('respects the excludeIds list', () => {
-    const baseline = getEligibleSPAs();
-    const firstId = baseline[0].id;
-    const pool = getEligibleSPAs({ excludeIds: [firstId] });
-    expect(pool.find((s) => s.id === firstId)).toBeUndefined();
-  });
-
-  it('respects the category filter', () => {
-    const pool = getEligibleSPAs({ category: 'gunnery' });
-    expect(pool.length).toBeGreaterThan(0);
-    expect(pool.every((s) => s.category === 'gunnery')).toBe(true);
   });
 
   it('includes flaws when includeFlaws is true', () => {
@@ -73,7 +60,9 @@ describe('pickRandomSPA', () => {
   });
 
   it('respects a custom catalog', () => {
-    const onlyOne = getEligibleSPAs({ category: 'gunnery' }).slice(0, 1);
+    const onlyOne = getEligibleSPAs()
+      .filter((s) => s.category === 'gunnery')
+      .slice(0, 1);
     const spa = pickRandomSPA(() => 0.5, { catalog: onlyOne });
     expect(spa?.id).toBe(onlyOne[0].id);
   });
@@ -85,6 +74,28 @@ describe('pickRandomSPA', () => {
 });
 
 describe('rolled abilities', () => {
+  /** Every ability a veteran with `owned` can gain; 0 rolls a flaw first. */
+  const gains = (owned: readonly string[]) =>
+    new Set(
+      [0, 0.5].flatMap((kind) =>
+        Array.from({ length: 200 }, (_, step) => {
+          const rolls = [kind, step / 200];
+          return rollVeteranAbility(() => rolls.shift()!, owned)?.id;
+        }),
+      ),
+    );
+
+  it('can give a veteran Fit, Unfit or Hypochondriac', () => {
+    const ids = gains([]);
+    for (const id of ['atow_fit', 'flaw_unfit', 'unofficial_hypochondriac'])
+      expect(ids).toContain(id);
+  });
+
+  it('never gives a veteran the opposite of what they have', () => {
+    expect(gains(['atow_fit'])).not.toContain('flaw_unfit');
+    expect(gains(['flaw_unfit'])).not.toContain('atow_fit');
+  });
+
   it('never rolls Edge, which a pilot only buys', () => {
     expect(
       getEligibleSPAs({ includeOriginOnly: true }).filter(

@@ -1,7 +1,7 @@
 import { LocalStorageService } from '../services/local/LocalStorageService';
 import { RecentFilesService } from '../services/local/RecentFilesService';
 import { SettingsService } from '../services/local/SettingsService';
-import { stopEmbeddedServer } from './main.server';
+import { finishEmbeddedServer } from './main.server';
 
 interface ICleanupServicesContext {
   readonly localStorage: LocalStorageService | null;
@@ -25,6 +25,6 @@ export async function cleanupServices({
   } catch (error) {
     console.error('Cleanup failed:', error);
   } finally {
-    stopEmbeddedServer();
+    await finishEmbeddedServer();
   }
 }

@@ -1,0 +1,206 @@
+/** Sculpted bodies on made-up shapes. No body file is needed. */
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import {
+  MechPartGroup as G,
+  MechPartMaterial as M,
+} from '@/components/gameplay/tabletop/mechKitParts';
+
+import type { Mesh, Vec3 } from '../bodies/mesh';
+
+import { partFinishes, sculptedBody, splitParts } from '../bodies/sculpted';
+import { SCULPTED } from '../bodies/sculptedBodies';
+import { place } from '../bodies/solids';
+import { encodeStl, readTriangles } from '../bodies/stlFile';
+import { prepareSculpture } from '../convert';
+import { modelTreatment, type IRecipe } from '../recipes';
+import { readStl } from '../stl';
+import { bodyFile } from './bodyFiles.test-support';
+import { cube } from './bodyShapes.test-support';
+
+const block = (at: Vec3, scale = 1): Mesh => place(cube(), { at, scale });
+const shapes: [string, Mesh][] = [
+  ['ll-foot', block([-3, 0, 1])],
+  ['rl-foot', block([3, 0, 1])],
+  ['ct-frame-waist', block([0, 0, 4])],
+  ['ct-hull', block([0, 0, 8], 3)],
+  ['hd-glass-1', block([0, 0, 13])],
+];
+const lower = /^ct-frame-waist$/;
+
+function body(parts = shapes) {
+  const { bytes, sha256 } = encodeStl(parts.flatMap(([, mesh]) => mesh));
+  const list = {
+    original: 'demo.stl',
+    sha256,
+    parts: parts.map(([name, mesh]) => [name, mesh.length]),
+  };
+  return { bytes, list, sculpted: sculptedBody(list, lower) };
+}
+
+/** A map that keeps every corner in its place. */
+const whole = ({ positions }: ReturnType<typeof readStl>) =>
+  Uint32Array.from({ length: positions.length / 3 }, (_, i) => i);
+
+describe('splitParts', () => {
+  it('cuts the STL into its parts, by name and in order', () => {
+    const { bytes, sculpted } = body();
+    const parts = splitParts(sculpted, readStl(bytes));
+    expect(parts).toEqual(
+      shapes.map(([name, mesh]) => ({
+        name,
+        mesh: readTriangles(encodeStl(mesh).bytes),
+      })),
+    );
+  });
+
+  it.each([-1, 1])('refuses a list that is off by %i triangle', (extra) => {
+    const { bytes, list } = body();
+    list.parts[3] = ['ct-hull', shapes[3][1].length + extra];
+    expect(() => splitParts(sculptedBody(list, lower), readStl(bytes))).toThrow(
+      `demo.stl has 60 triangles, its parts ${60 + extra}`,
+    );
+  });
+
+  it('refuses a part whose name does not start with its section', () => {
+    const { list } = body();
+    for (const name of [
+      'post',
+      'll',
+      'll-',
+      'xl-post',
+      'frame-post',
+      'LL-post',
+    ])
+      expect(() =>
+        sculptedBody({ ...list, parts: [[name, 12]] }, lower),
+      ).toThrow('Invalid string');
+  });
+
+  it('refuses a list with a repeated name, an empty part or no pinned hash', () => {
+    const { list } = body();
+    const [first, ...rest] = list.parts;
+    for (const bad of [
+      { ...list, parts: [first, ...list.parts] },
+      { ...list, parts: [[first[0], 0], ...rest] },
+      { ...list, parts: [] },
+      { ...list, sha256: 'none' },
+    ])
+      expect(() => sculptedBody(bad, lower)).toThrow();
+  });
+});
+
+describe('partFinishes', () => {
+  it('paints every corner by the name of its part', () => {
+    const { bytes, sculpted } = body();
+    const mesh = readStl(bytes);
+    const finishes = partFinishes(sculpted, mesh, whole(mesh));
+    // Each made-up block has 8 corners of its own.
+    expect(finishes).toHaveLength(40);
+    expect([0, 8, 16, 24, 32].map((corner) => finishes[corner])).toEqual([
+      { group: G.Lower, material: M.Armor },
+      { group: G.Lower, material: M.Armor },
+      { group: G.Lower, material: M.Frame },
+      { group: G.Upper, material: M.Armor },
+      { group: G.Upper, material: M.Eye },
+    ]);
+  });
+
+  it('leaves out the corners that simplification removed', () => {
+    const { bytes, sculpted } = body();
+    const mesh = readStl(bytes);
+    // The first foot, which is armor, and the glass.
+    const remap = whole(mesh).map((i) =>
+      i < 8 || i >= 32 ? 0xffffffff : i - 8,
+    );
+    const finishes = partFinishes(sculpted, mesh, remap);
+    expect(finishes).toHaveLength(24);
+    expect(finishes[8].material).toBe(M.Frame);
+  });
+
+  it('refuses a corner that parts of two finishes share', () => {
+    const touching = (name: string) =>
+      body([shapes[3], [name, block([4, 4, 12])]]);
+    const paintIt = ({ bytes, sculpted }: ReturnType<typeof body>) => {
+      const mesh = readStl(bytes);
+      return () => partFinishes(sculpted, mesh, whole(mesh));
+    };
+    expect(paintIt(touching('hd-glass'))).toThrow('hd-glass shares a corner');
+    expect(paintIt(touching('hd-mask'))).not.toThrow();
+  });
+});
+
+it('converts a body with the paint and the turning half of every part', async () => {
+  const { bytes, sculpted } = body();
+  const mesh = readStl(bytes);
+  const surfaces = await prepareSculpture(
+    mesh,
+    {
+      forward: '+y',
+      waist: 50,
+      height: 100,
+      paint: [],
+      vertexFinishes: (...args) => partFinishes(sculpted, ...args),
+    },
+    100,
+  );
+  const triangles = Object.fromEntries(
+    surfaces.map((s) => [`${s.group} ${s.material}`, s.indices.length / 3]),
+  );
+  expect(triangles).toEqual({
+    'lower armor': 24,
+    'lower frame': 12,
+    'upper armor': 12,
+    'upper eye': 12,
+  });
+});
+
+it('paints a model by part name only when it is a pinned body file', () => {
+  const treatment = (sha256: string) => {
+    const model = { id: 'demo', name: 'Demo', original: 'demo.stl', sha256 };
+    const row: IRecipe = {
+      sourceId: 'demo',
+      referenceId: 'demo',
+      source: { title: '', author: '', listing: '', license: '' },
+      treatment: { forward: '+y', waist: 50, cockpit: [0, 0, 90, 5, 5] },
+      models: [model],
+    };
+    return modelTreatment(row, 30, model);
+  };
+  expect(treatment('0'.repeat(64)).vertexFinishes).toBeUndefined();
+  for (const { sha256 } of Object.values(SCULPTED))
+    expect(treatment(sha256).vertexFinishes).toBeDefined();
+});
+
+describe('bodyFile', () => {
+  let folder = '';
+  beforeEach(() => {
+    folder = mkdtempSync(join(tmpdir(), 'bodies-'));
+  });
+  afterEach(() => rmSync(folder, { recursive: true, force: true }));
+  const { bytes, sculpted } = body();
+  const required = { MEKSTATION_REQUIRE_MODELS: '1' };
+
+  it('finds the pinned file in the folder of body files', () => {
+    const path = join(folder, 'demo.stl');
+    writeFileSync(path, bytes);
+    const env = { MEKSTATION_MINIATURE_BODIES: folder };
+    expect(bodyFile(sculpted, env)).toBe(path);
+  });
+
+  it('lets a test skip without a folder, unless the files are required', () => {
+    expect(bodyFile(sculpted, {})).toBeUndefined();
+    expect(() => bodyFile(sculpted, required)).toThrow(
+      'Set MEKSTATION_MINIATURE_BODIES',
+    );
+  });
+
+  it('refuses a folder without the pinned file or with a changed one', () => {
+    const env = { MEKSTATION_MINIATURE_BODIES: folder };
+    expect(() => bodyFile(sculpted, env)).toThrow('Missing or changed');
+    writeFileSync(join(folder, 'demo.stl'), Buffer.concat([bytes, bytes]));
+    expect(() => bodyFile(sculpted, env)).toThrow('Missing or changed');
+  });
+});

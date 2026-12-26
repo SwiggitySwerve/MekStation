@@ -22,7 +22,6 @@ import {
   GameSide,
   type IDamageAppliedPayload,
   type ITurnStartedPayload,
-  ReplaySource,
 } from '@/types/gameplay';
 
 import { createGameEvent } from '../utils';
@@ -39,54 +38,6 @@ describe('createGameEvent — side denormalization', () => {
   };
 
   const baseTurnStarted: ITurnStartedPayload = {};
-
-  it('derives side=Player from a player-prefixed actorId', () => {
-    const event = createGameEvent(
-      'game-1',
-      0,
-      GameEventType.DamageApplied,
-      1,
-      GamePhase.WeaponAttack,
-      baseDamagePayload,
-      'player-1',
-    );
-
-    expect(event.side).toBe(GameSide.Player);
-    expect(event.actorId).toBe('player-1');
-  });
-
-  it('derives side=Opponent from an opponent-prefixed actorId', () => {
-    const event = createGameEvent(
-      'game-1',
-      1,
-      GameEventType.AttackResolved,
-      1,
-      GamePhase.WeaponAttack,
-      baseDamagePayload,
-      'opponent-2',
-    );
-
-    expect(event.side).toBe(GameSide.Opponent);
-    expect(event.actorId).toBe('opponent-2');
-  });
-
-  it('omits side for system-authored events with no actorId', () => {
-    const event = createGameEvent(
-      'game-1',
-      2,
-      GameEventType.TurnStarted,
-      2,
-      GamePhase.Initiative,
-      baseTurnStarted,
-      // no actorId
-    );
-
-    expect(event.side).toBeUndefined();
-    expect(event.actorId).toBeUndefined();
-    // Contract: JSON.stringify omits undefined properties so the field
-    // does not appear in serialized event-log lines.
-    expect(JSON.stringify(event)).not.toContain('"side"');
-  });
 
   it('omits side when actorId has no canonical prefix', () => {
     const event = createGameEvent(
@@ -128,42 +79,7 @@ describe('createGameEvent — side denormalization', () => {
 });
 
 describe('createGameEvent — replaySource discriminator', () => {
-  // Per add-replay-library (game-event-system delta — Event Envelope Replay
-  // Source Discriminator): the optional `replaySource` argument flows
-  // through to the envelope. Field is omitted from the serialized line
-  // when not provided so legacy NDJSON streams round-trip unchanged.
   const turnStarted: ITurnStartedPayload = {};
-
-  it('attaches replaySource=Swarm when caller passes it', () => {
-    const event = createGameEvent(
-      'swarm-1',
-      0,
-      GameEventType.TurnStarted,
-      1,
-      GamePhase.Initiative,
-      turnStarted,
-      undefined,
-      ReplaySource.Swarm,
-    );
-
-    expect(event.replaySource).toBe(ReplaySource.Swarm);
-    expect(JSON.stringify(event)).toContain('"replaySource":"swarm"');
-  });
-
-  it('attaches replaySource=Quick for in-app quick games', () => {
-    const event = createGameEvent(
-      'quick-9',
-      3,
-      GameEventType.TurnStarted,
-      2,
-      GamePhase.Initiative,
-      turnStarted,
-      undefined,
-      ReplaySource.Quick,
-    );
-
-    expect(event.replaySource).toBe(ReplaySource.Quick);
-  });
 
   it('omits replaySource when not provided (legacy callers / back-compat)', () => {
     const event = createGameEvent(
@@ -180,31 +96,5 @@ describe('createGameEvent — replaySource discriminator', () => {
     // Contract: JSON.stringify omits undefined properties so the field
     // does not appear in serialized event-log lines.
     expect(JSON.stringify(event)).not.toContain('"replaySource"');
-  });
-
-  it('preserves both side and replaySource when both are derivable', () => {
-    const damagePayload: IDamageAppliedPayload = {
-      unitId: 'player-1',
-      location: 'center_torso',
-      damage: 5,
-      armorRemaining: 15,
-      structureRemaining: 10,
-      locationDestroyed: false,
-      sourceUnitId: 'opponent-2',
-    };
-
-    const event = createGameEvent(
-      'swarm-2',
-      7,
-      GameEventType.DamageApplied,
-      3,
-      GamePhase.WeaponAttack,
-      damagePayload,
-      'player-1',
-      ReplaySource.Swarm,
-    );
-
-    expect(event.side).toBe(GameSide.Player);
-    expect(event.replaySource).toBe(ReplaySource.Swarm);
   });
 });

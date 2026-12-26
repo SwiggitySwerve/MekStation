@@ -1,6 +1,5 @@
 /**
- * Campaign source-instance genesis (design-campaign-authority-and-sync
- * task 1.1, journal half; design D1/D2/D10).
+ * Campaign source-instance genesis.
  *
  * When journal authority is enabled, campaign creation appends one genesis
  * event — a `CampaignSnapshotPublished` of the created campaign's
@@ -25,17 +24,18 @@ import type {
 import type {
   ICampaignAuthoritativeState,
   ICampaignEvent,
-  ICampaignRosterUnit,
 } from '@/types/campaign/CampaignSync';
-import type { IForce } from '@/types/campaign/Force';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { campaignDaysBetween } from '@/lib/campaign/campaignCalendar';
-import { projectForceCommand } from '@/lib/campaign/coop/campaignAuthoritativeState';
+import {
+  projectForceCommand,
+  projectForceUnits,
+  projectRosterUnits,
+} from '@/lib/campaign/coop/campaignAuthoritativeState';
 import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
 import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
-import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
 import {
   appendCampaignCommandBatch,
@@ -43,37 +43,30 @@ import {
 } from '../sync/JournalCampaignEventStore';
 import { createJournalNativeMarker } from './campaignAuthorityMigration';
 
-const READINESS_STATUS = {
-  Ready: 'operational',
-  Damaged: 'damaged',
-  Destroyed: 'destroyed',
-} as const;
-
 /**
- * Server-safe mirror of `buildCampaignAuthoritativeState` over the stored
- * envelope. Every rule matches the wire builder: roster projections parse
- * their source and require a catalog ref; empty projections fall back to
- * force-derived placeholder units; force membership rejects absent or
- * doubly-claimed units; pilots/contracts stay empty exactly as the wire
- * builder leaves them. Divergence between this and the client builder is a
- * bug — the parity test pins them together.
+ * The authoritative state of a stored envelope. Roster and forces go through
+ * the wire builder's own projections (`buildCampaignAuthoritativeState`);
+ * day, balance and standings are read from the stored shapes here, and the
+ * parity test holds them to the wire builder's answer. Pilots and contracts
+ * stay empty, as that builder leaves them.
  */
 export function authoritativeStateFromSerializedCampaign(
   envelope: SerializedCampaign,
 ): ICampaignAuthoritativeState {
   const body = envelope.body;
   const base = createEmptyCampaignState(envelope.campaignId);
-  const rosterUnits = projectRosterUnits(envelope);
-  const forceCommand = projectForceCommand(new Map(body.forces));
+  const forces = new Map(body.forces);
+  const rosterUnits = projectRosterUnits(
+    forces,
+    body.rosterProjection?.units ?? [],
+  );
+  const forceCommand = projectForceCommand(forces);
   return {
     ...base,
     day: dayBetween(body.campaignStartDate, body.currentDate),
     balance: Number.isFinite(body.finances.balance) ? body.finances.balance : 0,
     rosterUnits,
-    forceUnits: projectForceUnits(
-      body.forces,
-      new Set(Object.keys(rosterUnits)),
-    ),
+    forceUnits: projectForceUnits(forces, new Set(Object.keys(rosterUnits))),
     ...(Object.keys(forceCommand).length > 0 && { forceCommand }),
     factionStanding: Object.fromEntries(
       Object.entries(body.factionStandings).map(([factionId, standing]) => [
@@ -82,73 +75,6 @@ export function authoritativeStateFromSerializedCampaign(
       ]),
     ),
   };
-}
-
-export function projectRosterUnits(
-  envelope: SerializedCampaign,
-): Readonly<Record<string, ICampaignRosterUnit>> {
-  const units: Record<string, ICampaignRosterUnit> = {};
-  const projections = envelope.body.rosterProjection?.units ?? [];
-  if (projections.length === 0) {
-    for (const [, force] of envelope.body.forces) {
-      for (const unitId of force.unitIds) {
-        units[unitId] = { unitId, designation: unitId, status: 'operational' };
-      }
-    }
-    return units;
-  }
-  const ordered = [...projections].sort((left, right) =>
-    left.unitId.localeCompare(right.unitId),
-  );
-  for (const unit of ordered) {
-    const parsed = parseRosterUnitSource(unit.unitSource);
-    if (parsed.kind === 'invalid') {
-      throw new Error(`${unit.unitName} has an invalid roster source`);
-    }
-    if (!unit.unitRef) {
-      throw new Error(`${unit.unitName} is missing a catalog reference`);
-    }
-    units[unit.unitId] = {
-      unitId: unit.unitId,
-      designation: unit.unitName,
-      status: READINESS_STATUS[unit.readiness],
-      unitRef: unit.unitRef,
-      unitSource: parsed.source,
-      ...(unit.sourceVersion !== undefined
-        ? { sourceVersion: unit.sourceVersion }
-        : {}),
-    };
-  }
-  return units;
-}
-
-function projectForceUnits(
-  forcePairs: ReadonlyArray<readonly [string, IForce]>,
-  rosterIds: ReadonlySet<string>,
-): Readonly<Record<string, readonly string[]>> {
-  const claimed = new Set<string>();
-  const forceUnits: Record<string, readonly string[]> = {};
-  const ordered = [...forcePairs].sort(([left], [right]) =>
-    left.localeCompare(right),
-  );
-  for (const [forceId, force] of ordered) {
-    const unitIds = [...force.unitIds].sort((left, right) =>
-      left.localeCompare(right),
-    );
-    for (const unitId of unitIds) {
-      if (!rosterIds.has(unitId)) {
-        throw new Error(
-          `Force ${forceId} references absent roster unit ${unitId}`,
-        );
-      }
-      if (claimed.has(unitId)) {
-        throw new Error(`Roster unit ${unitId} is in more than one force`);
-      }
-      claimed.add(unitId);
-    }
-    forceUnits[forceId] = unitIds;
-  }
-  return forceUnits;
 }
 
 /**

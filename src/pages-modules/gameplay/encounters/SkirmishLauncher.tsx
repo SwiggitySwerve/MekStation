@@ -2,6 +2,7 @@ import React from 'react';
 
 import type { IMapConfiguration } from '@/types/encounter';
 import type { IPilot } from '@/types/pilot';
+import type { EncounterMission } from '@/types/scenario/BattleMission';
 import type {
   ISkirmishLaunchConfig,
   ISkirmishUnitSelection,
@@ -15,18 +16,20 @@ import {
   getSkirmishConfigError,
 } from '@/utils/gameplay/preBattleSessionBuilder';
 
+import { useSkirmishStarts } from './useSkirmishStarts';
+
 const BV_IMBALANCE_WARNING_THRESHOLD = 0.2;
 
 /**
  * Per-side cap on units. Phase 1 spec § 2.1 fixes this at 2 per side
- * for the canonical 2v2 skirmish; the prop allows future scenarios to
- * widen it without rewriting the launcher.
+ * for the canonical 2v2 skirmish.
  */
-const DEFAULT_SLOTS_PER_SIDE = 2;
+const SLOTS_PER_SIDE = 2;
 
 interface SkirmishLauncherProps {
   encounterId: string;
   mapConfig: IMapConfiguration;
+  mission?: EncounterMission;
   pilots: readonly IPilot[];
   playerUnits: readonly ISkirmishUnitSelection[];
   opponentUnits: readonly ISkirmishUnitSelection[];
@@ -40,8 +43,8 @@ interface SkirmishLauncherProps {
   isLaunching?: boolean;
   /** A setting is still being saved: a battle would start with the old one. */
   isSaving?: boolean;
-  /** Optional override for slots per side. Defaults to 2 (Phase 1). */
-  slotsPerSide?: number;
+  /** Fights on another map of the same terrain. */
+  onNewMap: (mapNumber: number) => void;
 }
 
 /**
@@ -55,6 +58,7 @@ interface SkirmishLauncherProps {
 export function SkirmishLauncher({
   encounterId,
   mapConfig,
+  mission,
   pilots,
   playerUnits,
   opponentUnits,
@@ -67,7 +71,7 @@ export function SkirmishLauncher({
   onLaunch,
   isLaunching = false,
   isSaving = false,
-  slotsPerSide = DEFAULT_SLOTS_PER_SIDE,
+  onNewMap,
 }: SkirmishLauncherProps): React.ReactElement {
   const config: ISkirmishLaunchConfig = {
     encounterId,
@@ -77,6 +81,11 @@ export function SkirmishLauncher({
     opponent: { units: opponentUnits },
   };
 
+  const startsOn = useSkirmishStarts(
+    playerUnits,
+    opponentUnits,
+    SLOTS_PER_SIDE,
+  );
   const validationError = getSkirmishConfigError(config);
   const bv = computeBvTotals(config);
   const showBvWarning =
@@ -102,7 +111,7 @@ export function SkirmishLauncher({
         <UnitPicker
           side="player"
           title="Player Force Roster"
-          maxUnits={slotsPerSide}
+          maxUnits={SLOTS_PER_SIDE}
           selectedUnits={playerUnits}
           onAdd={onAddPlayerUnit}
           onRemove={onRemovePlayerUnit}
@@ -110,7 +119,7 @@ export function SkirmishLauncher({
         <UnitPicker
           side="opponent"
           title="Opponent Force Roster"
-          maxUnits={slotsPerSide}
+          maxUnits={SLOTS_PER_SIDE}
           selectedUnits={opponentUnits}
           onAdd={onAddOpponentUnit}
           onRemove={onRemoveOpponentUnit}
@@ -139,6 +148,12 @@ export function SkirmishLauncher({
       <DeploymentZonePreview
         radius={mapConfig.radius}
         preset={mapConfig.terrain}
+        mapNumber={mapConfig.mapNumber}
+        board={mapConfig.board}
+        onNewMap={onNewMap}
+        disabled={isLaunching}
+        startsOn={startsOn}
+        mission={mission}
       />
 
       {showBvWarning && (
@@ -165,12 +180,7 @@ export function SkirmishLauncher({
       <div className="flex justify-end">
         <button
           type="button"
-          onClick={() => {
-            if (validationError || isLaunching) {
-              return;
-            }
-            onLaunch(config);
-          }}
+          onClick={() => onLaunch(config)}
           disabled={validationError !== null || isLaunching || isSaving}
           title={
             validationError

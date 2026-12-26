@@ -1,17 +1,14 @@
 import type {
   GmInterventionKind,
   IInterventionLedgerMetadata,
-  IInterventionLedgerRecord,
   InterventionDomain,
 } from './InterventionLedgerTypes';
 
-export type ActionLedgerRecordKind = 'normal' | 'gm-intervention' | 'system';
+export type ActionLedgerRecordKind = 'gm-intervention';
 
-export type ActionLedgerActorRole = 'player' | 'gm' | 'system';
+export type ActionLedgerActorRole = 'gm';
 
-export type ActionLedgerRecordStatus = 'committed' | 'approved' | 'manual';
-
-export type ActionLedgerProjectionVisibility = 'public' | 'gm-private';
+export type ActionLedgerRecordStatus = 'approved';
 
 export interface IActionLedgerAppendInput<
   TPublic = unknown,
@@ -36,13 +33,6 @@ export interface IActionLedgerAppendInput<
   readonly approvedAt?: string;
 }
 
-export interface IActionLedgerNormalActionInput<TPublic = unknown> extends Omit<
-  IActionLedgerAppendInput<TPublic, never, never>,
-  'recordKind' | 'actorRole' | 'status' | 'privateMetadata' | 'domainPayload'
-> {
-  readonly actorRole?: Extract<ActionLedgerActorRole, 'player' | 'system'>;
-}
-
 export interface IActionLedgerRecord<
   TPublic = unknown,
   TPrivate = unknown,
@@ -51,7 +41,9 @@ export interface IActionLedgerRecord<
   readonly sequence: number;
 }
 
-export interface IPlayerVisibleActionLedgerRecord<TPublic = unknown> {
+export interface IPlayerVisibleActionLedgerRecord<
+  TPublic = unknown,
+> extends IInterventionLedgerMetadata {
   readonly id: string;
   readonly sequence: number;
   readonly recordKind: ActionLedgerRecordKind;
@@ -65,12 +57,6 @@ export interface IPlayerVisibleActionLedgerRecord<TPublic = unknown> {
   readonly causedBy?: readonly string[];
   readonly supersedes?: readonly string[];
   readonly interventionRecordId?: string;
-  readonly previewId?: string;
-  readonly subjectIds?: readonly string[];
-  readonly beforeSummary?: string;
-  readonly afterSummary?: string;
-  readonly resultingStateSummary?: string;
-  readonly redactionPolicy?: IInterventionLedgerMetadata['redactionPolicy'];
   readonly createdAt: string;
   readonly approvedAt?: string;
 }
@@ -94,19 +80,3 @@ export type GmActionLedgerRecordFromIntervention<
   readonly action: GmInterventionKind;
   readonly interventionRecordId: string;
 };
-
-export type NormalActionLedgerRecord<TPublic = unknown> = IActionLedgerRecord<
-  TPublic,
-  undefined,
-  undefined
-> & {
-  readonly recordKind: 'normal';
-  readonly actorRole: 'player' | 'system';
-  readonly status: 'committed';
-};
-
-export type ActionLedgerInterventionRecordInput<
-  TPrivate = unknown,
-  TPublic = unknown,
-  TDomainPayload = unknown,
-> = IInterventionLedgerRecord<TPrivate, TPublic, TDomainPayload>;

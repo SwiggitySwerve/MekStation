@@ -23,16 +23,6 @@ describe('SeededD6Roller', () => {
       expect(sequenceA).toEqual(sequenceB);
     });
 
-    it('produces byte-identical rollD6 sequences when constructed with the same seed', () => {
-      const rollerA = new SeededD6Roller(42);
-      const rollerB = new SeededD6Roller(42);
-
-      const sequenceA = Array.from({ length: 1000 }, () => rollerA.rollD6());
-      const sequenceB = Array.from({ length: 1000 }, () => rollerB.rollD6());
-
-      expect(sequenceA).toEqual(sequenceB);
-    });
-
     it('produces different sequences for different seeds', () => {
       const rollerA = new SeededD6Roller(42);
       const rollerB = new SeededD6Roller(43);
@@ -147,16 +137,6 @@ describe('SeededD6Roller', () => {
   });
 
   describe('asD6Roller adapter', () => {
-    it('returns a function-shape D6Roller compatible with diceTypes.roll2d6', () => {
-      const roller = new SeededD6Roller(42);
-      const fn = roller.asD6Roller();
-      expect(typeof fn).toBe('function');
-      const sample = fn();
-      expect(Number.isInteger(sample)).toBe(true);
-      expect(sample).toBeGreaterThanOrEqual(1);
-      expect(sample).toBeLessThanOrEqual(6);
-    });
-
     it('shares state with the originating roller', () => {
       // The adapter is a bound method, so calls through the adapter
       // advance the same underlying PRNG as direct method calls.

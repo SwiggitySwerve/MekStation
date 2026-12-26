@@ -45,9 +45,6 @@ import {
   resolveAerospaceChassisFamily,
 } from './sourceFamily';
 
-/** `TestXMLOption.java:76-77, 188-190`: default `showCorrectCritical = true`. */
-export const DEFAULT_SHOW_CORRECT_CRITICAL = true;
-
 export type AerospaceCriticalIssueCode =
   | 'unallocated'
   | 'arc-weapon-overflow'
@@ -106,6 +103,15 @@ function isInternalRepresentationWeapon(
   );
 }
 
+/** The result of a check that did not run; the caller adds why. */
+const NOT_RUN: AerospaceSourceCriticalResult = {
+  isValid: true,
+  issues: [],
+  errors: [],
+  gaps: [],
+  unresolved: [],
+};
+
 /**
  * Evaluate pinned `TestAero.showCorrectCritical` rules on a native
  * `AeroSpaceFighter` or `ConvFighter` BLK document.
@@ -122,22 +128,14 @@ export function evaluateAerospaceSourceCriticals(
     typeof document.equipmentByLocation !== 'object'
   ) {
     return {
-      isValid: true,
-      issues: [],
-      errors: [],
-      gaps: [],
-      unresolved: [],
+      ...NOT_RUN,
       unavailable: 'Not a native aerospace BLK document',
     };
   }
 
   if (isFixedWingSupportSource(document.unitType)) {
     return {
-      isValid: true,
-      issues: [],
-      errors: [],
-      gaps: [],
-      unresolved: [],
+      ...NOT_RUN,
       unavailable:
         'FixedWingSupport verifies under TestSupportVehicle, not TestAero',
     };
@@ -146,22 +144,14 @@ export function evaluateAerospaceSourceCriticals(
   const family = resolveAerospaceChassisFamily(document.unitType);
   if (!family || !isFighterAerospaceFamily(family)) {
     return {
-      isValid: true,
-      issues: [],
-      errors: [],
-      gaps: [],
-      unresolved: [],
+      ...NOT_RUN,
       unavailable: `TestAero.showCorrectCritical applies only to AeroSpaceFighter and ConvFighter, not ${document.unitType}`,
     };
   }
 
   if (options.showCorrectCritical === false) {
     return {
-      isValid: true,
-      issues: [],
-      errors: [],
-      gaps: [],
-      unresolved: [],
+      ...NOT_RUN,
       skipped: true,
     };
   }

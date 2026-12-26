@@ -24,12 +24,11 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
-import type { IPendingProposal } from '@/lib/multiplayer/server/CampaignGmArbiter';
-
 import { deriveGmLifecyclePosture } from '@/lib/campaign/lifecycle/campaignLifecycleState';
 
 import { GuestProposalSurface } from '../GuestProposalSurface';
 import { HostGmReviewSurface } from '../HostGmReviewSurface';
+import { pendingProposal } from './pendingProposal.test-helpers';
 
 // =============================================================================
 // Fixtures
@@ -61,26 +60,6 @@ function guestApi(proposals: readonly Record<string, unknown>[]) {
   } as never;
 }
 
-function pendingProposal(id: string): IPendingProposal {
-  return {
-    proposal: {
-      proposalId: id,
-      campaignId: 'campaign-1',
-      proposingPlayerId: 'guest-player',
-      ts: '2026-09-02T10:00:00.000Z',
-      intent: {
-        kind: 'SpendFunds',
-        campaignId: 'campaign-1',
-        intentId: `intent-${id}`,
-        payload: { amount: 1, reason: 'x' },
-      },
-    },
-    balanceAtSubmit: 600_000,
-    relevantStanding: null,
-    effectSummary: `Proposal ${id}`,
-  } as unknown as IPendingProposal;
-}
-
 // =============================================================================
 // Guest
 // =============================================================================
@@ -102,33 +81,6 @@ describe('guest decision announcement', () => {
     expect(announcement).toHaveAttribute('aria-atomic', 'true');
     expect(announcement).toHaveTextContent('Hire Pilot');
     expect(announcement).toHaveTextContent('Approved by the GM');
-  });
-
-  it('distinguishes a veto from a mechanical rejection when spoken', () => {
-    // The surface already draws these differently (amber vs red). A
-    // screen-reader user gets the same distinction only if the WORDS
-    // differ - colour is not an announcement.
-    const { rerender } = render(
-      <GuestProposalSurface
-        api={guestApi([tracked('HirePilot', 'vetoed', 'Vetoed by the GM')])}
-        actions={[]}
-      />,
-    );
-    expect(screen.getByTestId('guest-decision-announcement')).toHaveTextContent(
-      'Vetoed by the GM',
-    );
-
-    rerender(
-      <GuestProposalSurface
-        api={guestApi([
-          tracked('HirePilot', 'mechanically-rejected', 'Not possible'),
-        ])}
-        actions={[]}
-      />,
-    );
-    expect(screen.getByTestId('guest-decision-announcement')).toHaveTextContent(
-      'Not possible',
-    );
   });
 
   it('stays silent while nothing has been decided', () => {

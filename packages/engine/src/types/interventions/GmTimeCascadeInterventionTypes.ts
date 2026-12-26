@@ -15,13 +15,6 @@ export interface IGmTimeCascadeInterventionState extends ICampaignWithCommand {
   readonly timeCascadeEvents?: readonly IGmTimeCascadeProjectedEffect[];
 }
 
-export interface IGmTimeCascadeInterventionConflictInput {
-  readonly code: string;
-  readonly message: string;
-  readonly affectedRefs?: readonly string[];
-  readonly requiresManualTakeover?: boolean;
-}
-
 export interface IGmTimeCascadeExternalEffectProjection {
   readonly ref: string;
   readonly summary: string;
@@ -47,7 +40,6 @@ export interface IGmTimeCascadeInterventionCommandPayload {
   readonly privateMetadata: IGmPrivateMetadata;
   readonly publicSummary?: string;
   readonly visibleToPlayerIds?: readonly string[];
-  readonly conflicts?: readonly IGmTimeCascadeInterventionConflictInput[];
 }
 
 export interface IGmTimeCascadeDaySummary {

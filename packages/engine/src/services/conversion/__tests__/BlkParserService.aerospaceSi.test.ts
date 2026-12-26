@@ -16,8 +16,9 @@
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { createAerospaceHandler } from '../../units/handlers/AerospaceUnitHandler';
-import { createConventionalFighterHandler } from '../../units/handlers/ConventionalFighterUnitHandler';
-import { getBlkParserService } from '../BlkParserService';
+import { ConventionalFighterUnitHandler } from '../../units/handlers/ConventionalFighterUnitHandler';
+import { BlkParserService } from '../BlkParserService';
+import { resolveAerospaceStructuralIntegrity } from '../BlkParserService.helpers';
 
 interface IBlkFixture {
   readonly unitType: string;
@@ -68,17 +69,15 @@ ${si}${f.extraTags ?? ''}`;
 }
 
 describe('BLK aerospace structural integrity default', () => {
-  const parser = getBlkParserService();
+  const parser = new BlkParserService();
 
   function si(fixture: IBlkFixture): number {
-    const dispatched = parser.parseByUnitType(blk(fixture));
-    if (!dispatched.success || dispatched.result.kind !== 'aerospace') {
-      throw new Error(`not aerospace: ${JSON.stringify(dispatched)}`);
-    }
-    return dispatched.result.data.structuralIntegrity;
+    const parsed = parser.parse(blk(fixture));
+    if (!parsed.success) throw new Error(parsed.error.errors.join('; '));
+    return resolveAerospaceStructuralIntegrity(parsed.data.document);
   }
 
-  describe('extractAerospace', () => {
+  describe('resolveAerospaceStructuralIntegrity', () => {
     it.each([
       // Firebird FR-1: 45 t, thrust 5. floor(45 / 10) = 4 < 5.
       ['Aero', 'Firebird', 45, 5, 5],
@@ -172,13 +171,6 @@ describe('BLK aerospace structural integrity default', () => {
         UnitType.CONVENTIONAL_FIGHTER,
       );
     });
-
-    it('dispatches to the aerospace extractor', () => {
-      const dispatched = parser.parseByUnitType(fws);
-      expect(dispatched.success).toBe(true);
-      if (!dispatched.success) return;
-      expect(dispatched.result.kind).toBe('aerospace');
-    });
   });
 
   describe('handlers', () => {
@@ -208,7 +200,7 @@ describe('BLK aerospace structural integrity default', () => {
     });
 
     it('conventional fighter handler: an SI-less Boeing Jump Bomber is valid', () => {
-      const handler = createConventionalFighterHandler();
+      const handler = new ConventionalFighterUnitHandler();
       const result = handler.parse(
         parseDoc(
           blk({
@@ -227,7 +219,7 @@ describe('BLK aerospace structural integrity default', () => {
     });
 
     it('conventional fighter handler accepts FixedWingSupport with SI = walk MP', () => {
-      const handler = createConventionalFighterHandler();
+      const handler = new ConventionalFighterUnitHandler();
       const document = parseDoc(
         blk({
           unitType: 'FixedWingSupport',

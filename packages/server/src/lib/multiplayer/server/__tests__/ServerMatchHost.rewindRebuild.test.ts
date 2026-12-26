@@ -128,7 +128,7 @@ describe('ServerMatchHost rewind rebuild', () => {
       undefined,
       REPLAY_FIDELITY_READER_MAX_VERSION,
     );
-    expect(host.viewerDeliveryIssuedForTests('gm-1')).toBeGreaterThan(0);
+    expect(host.viewerIssued('gm-1')).toBeGreaterThan(0);
 
     // Snapshot before rebuild: getEvents after supersedeFrom is the
     // prefix only, so the superseded-id set has to come from the
@@ -154,9 +154,7 @@ describe('ServerMatchHost rewind rebuild', () => {
       );
     expect(pushedNumbers.length).toBeGreaterThan(0);
     expect(pushedNumbers).toEqual(pushedNumbers.map((_number, index) => index));
-    expect(host.viewerDeliveryIssuedForTests('gm-1')).toBe(
-      pushedNumbers.length,
-    );
+    expect(host.viewerIssued('gm-1')).toBe(pushedNumbers.length);
 
     const resync = makeSocket();
     host.attachSocket(resync, 'gm-1');
@@ -202,6 +200,9 @@ describe('ServerMatchHost rewind rebuild', () => {
     const { host, result, expectedPhase } = await standUpCommittedRewind();
     const original =
       SQLiteEventHistoryCorrectionLeaseStore.prototype.releaseCorrectionLease;
+    // releaseHeldLease swallows errors, so the phase is recorded here and
+    // asserted after the rebuild.
+    let phaseAtRelease: unknown;
     const releaseSpy = jest
       .spyOn(
         SQLiteEventHistoryCorrectionLeaseStore.prototype,
@@ -212,9 +213,7 @@ describe('ServerMatchHost rewind rebuild', () => {
         stream: IEventHistoryStreamRef,
         handle: ICorrectionLeaseHandle,
       ) {
-        expect(host.getSessionForTests().currentState.phase).toBe(
-          expectedPhase,
-        );
+        phaseAtRelease = host.getSessionForTests().currentState.phase;
         return original.call(this, stream, handle);
       });
 
@@ -224,36 +223,8 @@ describe('ServerMatchHost rewind rebuild', () => {
       effectiveGeneration: result.effectiveGeneration,
     });
     expect(releaseSpy).toHaveBeenCalled();
+    expect(phaseAtRelease).toBe(expectedPhase);
     releaseSpy.mockRestore();
-  });
-
-  it('a rebuild that fails before the session is replaced claims no served branch', async () => {
-    // The claim must follow replaceSession: a host whose rebuild threw
-    // still serves the identity it had, so the admission keeps refusing
-    // live intents on the branch it never adopted.
-    const { host, result } = await standUpCommittedRewind();
-    // replaceSession lives on the rebuild port the host hands out, so the
-    // injection wraps that port and leaves every other member real.
-    type PortHost = { rewindRebuildPort(): IRewindRebuildHost };
-    const portHost = host as unknown as PortHost;
-    const realPort = portHost.rewindRebuildPort();
-    const replaceSpy = jest
-      .spyOn(portHost, 'rewindRebuildPort')
-      .mockImplementation(() => ({
-        ...realPort,
-        replaceSession: () => {
-          throw new Error('injected: session replacement failed');
-        },
-      }));
-    await expect(
-      host.rebuildFromActivatedBranch({
-        branchId: result.activatedBranchId,
-        effectiveRevision: TARGET_REVISION,
-        effectiveGeneration: result.effectiveGeneration,
-      }),
-    ).rejects.toThrow('injected');
-    expect(host.servedBranchId()).toBeNull();
-    replaceSpy.mockRestore();
   });
 
   describe('M-H4 rebuild lease ownership', () => {
@@ -307,6 +278,9 @@ describe('ServerMatchHost rewind rebuild', () => {
     });
   });
 
+  // The served-branch claim must follow replaceSession: a host whose rebuild
+  // threw still serves the identity it had, so admission keeps refusing live
+  // intents on the branch it never adopted.
   describe('M-H4 a failed live rebuild is pending, then healed', () => {
     it('the next intent retries the rebuild and is admitted on the activated branch', async () => {
       const { host, result } = await standUpCommittedRewind();
@@ -717,7 +691,10 @@ function makeSocket(): IMatchSocket & { sent: ReplayFrame[] } {
   } as IMatchSocket & { sent: ReplayFrame[] };
 }
 
-/** Create the match and commit its play log as one command batch. */
+/**
+ * Create the match and commit its play log as two orders, the first ending
+ * at TARGET_REVISION.
+ */
 async function writePlayLog(store: DurableMatchStore): Promise<IMatchMeta> {
   const meta: IMatchMeta = {
     matchId: MATCH_ID,
@@ -748,14 +725,19 @@ async function writePlayLog(store: DurableMatchStore): Promise<IMatchMeta> {
     { id: MATCH_ID, createdAt: AT },
   );
   session = advancePhase(advancePhase(startGame(session, GameSide.Player)));
-  // One command batch, so the S1 mirror writes the journal as it does
+  // Command batches, so the S1 mirror writes the journal as it does
   // for a live command at mode enabled.
-  const committed = await store.appendCommandBatch(MATCH_ID, {
-    commandId: 'play-log',
-    actorId: meta.hostPlayerId,
-    expectedRevision: 0,
-    events: session.events,
-  });
-  expect(committed.kind).toBe('committed');
+  for (const [commandId, first, events] of [
+    ['play-log', 0, session.events.slice(0, TARGET_REVISION)],
+    ['play-log-rest', TARGET_REVISION, session.events.slice(TARGET_REVISION)],
+  ] as const) {
+    const committed = await store.appendCommandBatch(MATCH_ID, {
+      commandId,
+      actorId: meta.hostPlayerId,
+      expectedRevision: first,
+      events,
+    });
+    expect(committed.kind).toBe('committed');
+  }
   return meta;
 }

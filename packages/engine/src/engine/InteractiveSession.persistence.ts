@@ -28,10 +28,8 @@ import {
   type IInteractiveMatchLog,
 } from './InteractiveSession.host';
 
-export type OutcomePublicationStorage = IOutcomePublicationStorage;
-
 /** Whether `storage` is the app's own match log, outside a browser. */
-function isHostLogWithoutBrowser(storage: OutcomePublicationStorage): boolean {
+function isHostLogWithoutBrowser(storage: IOutcomePublicationStorage): boolean {
   return (
     storage === getInteractiveSessionHost()?.matchLog &&
     (getBrowserPage() === undefined || !hasIndexedDB())
@@ -40,7 +38,7 @@ function isHostLogWithoutBrowser(storage: OutcomePublicationStorage): boolean {
 
 export async function loadSessionOutcomePublication(
   session: IGameSession,
-  storage: OutcomePublicationStorage | undefined = getInteractiveSessionHost()
+  storage: IOutcomePublicationStorage | undefined = getInteractiveSessionHost()
     ?.matchLog,
 ): Promise<IOutcomePublicationRecord | undefined> {
   const terminal = getSessionTerminalEvent(session);
@@ -135,13 +133,20 @@ export async function persistInteractiveLaunchRecoveryLog(
   session: IGameSession,
   storage: InteractiveLaunchRecoveryStorage = requireHostMatchLog(),
   assignedCatalogUnits?: readonly IAssignedCatalogUnit[],
+  /** The computer plays every side. */
+  watched?: true,
 ): Promise<void> {
   const matchId = session.matchId ?? session.id;
   const writes: Promise<unknown>[] = [];
   try {
-    // Do not expose recoverable events without the construction they require.
-    if (assignedCatalogUnits?.length)
-      await storage.upsertMatchMetadata({ matchId, assignedCatalogUnits });
+    // Do not expose recoverable events without the construction they require,
+    // or a watched battle as one to play.
+    if (assignedCatalogUnits?.length || watched)
+      await storage.upsertMatchMetadata({
+        matchId,
+        ...(assignedCatalogUnits?.length && { assignedCatalogUnits }),
+        ...(watched && { watched }),
+      });
     for (const event of session.events) {
       writes.push(storage.appendEvent(matchId, event));
     }
@@ -182,12 +187,11 @@ export async function hydrateRecoverableSessionFromMatchLog(
 }
 
 /**
- * Cold recovery through the registered replay pipeline (replay-safety
- * PR 19A): the stored match-log events are gated as `match-log-idb`
- * object-backed history - legacy attribution, composed baseline
- * schemas, provenance, census projector - BEFORE any game-state
- * hydration. A blocked gate throws the typed corrupt error carrying
- * the gate evidence and hydrates NOTHING (no partial baseline); the
+ * Cold recovery through the registered replay pipeline: the stored match-log
+ * events are gated as `match-log-idb` object-backed history - legacy
+ * attribution, composed baseline schemas, provenance, census projector - BEFORE
+ * any game-state hydration. A blocked gate throws the typed corrupt error
+ * carrying the gate evidence and hydrates NOTHING (no partial baseline); the
  * snapshot derivation downstream (`createRecoveredGridFromSession`,
  * `fromSessionAsync`) therefore only ever consumes gated history. The
  * returned report carries the surface identity septet that must match

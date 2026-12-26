@@ -6,6 +6,7 @@ import { crc32, inflateRawSync } from 'zlib';
 
 import { DEFAULT_DESKTOP_SETTINGS } from '../../../types/BaseTypes';
 import { exportUserData, IExportSources } from '../dataExport';
+import { failureText } from '../pageDataFile';
 
 /** Reads a zip through its central directory, checking sizes and checksums. */
 async function readZip(file: string): Promise<Map<string, Buffer>> {
@@ -31,6 +32,8 @@ async function readZip(file: string): Promise<Map<string, Buffer>> {
   }
   return entries;
 }
+
+const PAGE_DATA = '{"format":"browser"}';
 
 describe('exportUserData', () => {
   let root: string;
@@ -64,7 +67,7 @@ describe('exportUserData', () => {
     destination = path.join(root, 'mine.zip');
     sources = {
       appVersion: '1.2.3',
-      browserData: '{"format":"browser"}',
+      browserDataFile: path.join(root, 'page', 'page.json'),
       databases: {
         main: path.join(userDataPath, 'data', 'mekstation.db'),
         matches: path.join(userDataPath, 'matches', 'multiplayer-matches.db'),
@@ -73,6 +76,8 @@ describe('exportUserData', () => {
       settings: { ...DEFAULT_DESKTOP_SETTINGS, maxRecentFiles: 33 },
       userDataPath,
     };
+    await fs.mkdir(path.join(root, 'page'));
+    await fs.writeFile(sources.browserDataFile, PAGE_DATA);
     await liveDatabase(
       sources.databases.main,
       "CREATE TABLE custom_units (id TEXT); INSERT INTO custom_units VALUES ('atlas');",
@@ -127,11 +132,23 @@ describe('exportUserData', () => {
       'settings.json',
     ]);
     expect(zip.get('files/units/Größe.mtf')?.toString()).toBe('mech');
-    expect(zip.get('browser-data.json')?.toString()).toBe(sources.browserData);
+    expect(zip.get('browser-data.json')?.toString()).toBe(PAGE_DATA);
     const settings = JSON.parse(String(zip.get('settings.json')));
     expect(settings.maxRecentFiles).toBe(33);
     for (const key of ['windowBounds', 'defaultSaveDirectory', 'dataDirectory'])
       expect(settings).not.toHaveProperty(key);
+  });
+
+  it('takes the backups of campaigns along', async () => {
+    const name = 'campaign-backups/c1--2026-12-25T10-00-00-000Z.json.gz';
+    const file = path.join(path.dirname(sources.databases.main), name);
+    await fs.mkdir(path.dirname(file));
+    await fs.writeFile(file, 'backup');
+
+    await exportUserData(sources, destination);
+
+    const zip = await readZip(destination);
+    expect(zip.get(`files/${name}`)?.toString()).toBe('backup');
   });
 
   it('leaves out keys, codes and sign-ins, even deleted ones', async () => {
@@ -184,6 +201,39 @@ describe('exportUserData', () => {
     });
   });
 
+  it('leaves out the keys of friends who joined, and keeps the rest', async () => {
+    const matches = path.join(userDataPath, 'matches', 'guests.db');
+    const db = await liveDatabase(
+      matches,
+      `CREATE TABLE mp_matches (id TEXT); INSERT INTO mp_matches VALUES ('m1');
+       CREATE TABLE mp_home_guests (match_id TEXT, private_key TEXT NOT NULL);
+       INSERT INTO mp_home_guests VALUES ('m1', 'SECRET-guest');
+       CREATE TABLE mp_away_games (match_id TEXT, session TEXT NOT NULL);
+       INSERT INTO mp_away_games VALUES ('m2', 'SECRET-session');`,
+    );
+
+    const { leftOut } = await exportUserData(
+      { ...sources, databases: { ...sources.databases, matches } },
+      destination,
+    );
+
+    const zip = await readZip(destination);
+    for (const [name, bytes] of zip)
+      expect([name, bytes.includes('SECRET')]).toEqual([name, false]);
+    const copy = await databaseIn(zip, 'databases/multiplayer-matches.db');
+    expect(copy.prepare('SELECT * FROM mp_home_guests').all()).toEqual([]);
+    expect(copy.prepare('SELECT * FROM mp_away_games').all()).toEqual([
+      { match_id: 'm2', session: '' },
+    ]);
+    expect(copy.prepare('SELECT id FROM mp_matches').all()).toEqual([
+      { id: 'm1' },
+    ]);
+    expect(db.prepare('SELECT * FROM mp_home_guests').all()).toHaveLength(1);
+    expect(leftOut).toContain(
+      'Keys of friends who joined your games over the home network',
+    );
+  });
+
   it('adds matches of earlier versions without changing them', async () => {
     const older = path.join(
       userDataPath,
@@ -232,7 +282,7 @@ describe('exportUserData', () => {
     const { leftOut } = await exportUserData(sources, destination);
     const zip = await readZip(destination);
     expect(zip.has('databases/multiplayer-matches.db')).toBe(false);
-    expect(leftOut).toContain('multiplayer-matches.db: nothing saved yet');
+    expect(leftOut).toContain('Multiplayer matches: none saved yet');
   });
 
   it('fails on a damaged database and leaves nothing behind', async () => {
@@ -257,18 +307,41 @@ describe('exportUserData', () => {
         { ...sources, databases: { ...sources.databases, main: damaged } },
         destination,
       ),
-    ).rejects.toThrow(/^mekstation\.db could not be copied: /);
+    ).rejects.toThrow(
+      'Campaigns, units and pilots could not be read. The stored data may be damaged.',
+    );
 
     expect(await fs.readFile(destination, 'utf8')).toBe('an earlier export');
     expect((await fs.readdir(root)).sort()).toEqual([
       'broken',
       'mine.zip',
+      'page',
       'userData',
     ]);
     expect(await fs.readdir(userDataPath)).not.toContain('export-staging');
   });
 
+  it.each([
+    ['a file that is no database', true],
+    ['a database it cannot open', false],
+  ])('calls %s damaged: %s', async (what, damaged) => {
+    const main = path.join(root, 'odd', 'odd.db');
+    await fs.mkdir(path.dirname(main));
+    if (damaged) await fs.writeFile(main, 'no database '.repeat(500));
+    else await fs.mkdir(main);
+    const error = await exportUserData(
+      { ...sources, databases: { ...sources.databases, main } },
+      destination,
+    ).catch((reason: unknown) => reason);
+    expect(failureText(error)).toBe(
+      damaged
+        ? 'Campaigns, units and pilots could not be read. The stored data may be damaged.'
+        : 'MekStation could not use one of its files. Restart MekStation and try again.',
+    );
+  });
+
   it('refuses a copy that SQLite can read but reports as damaged', async () => {
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
     const damaged = path.join(root, 'broken', 'damaged.db');
     await liveDatabase(
       damaged,
@@ -281,7 +354,15 @@ describe('exportUserData', () => {
         { ...sources, databases: { ...sources.databases, main: damaged } },
         destination,
       ),
-    ).rejects.toThrow('mekstation.db could not be copied: it is damaged');
+    ).rejects.toThrow(
+      'Campaigns, units and pilots could not be read. The stored data may be damaged.',
+    );
+    expect(log).toHaveBeenCalledWith(
+      'Could not export mekstation.db:',
+      expect.objectContaining({
+        message: expect.stringContaining('it is damaged') as string,
+      }),
+    );
     await expect(fs.access(destination)).rejects.toThrow();
   });
 

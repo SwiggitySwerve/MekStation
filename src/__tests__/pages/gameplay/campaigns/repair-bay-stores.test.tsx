@@ -6,6 +6,7 @@
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 
+import type { IAcquisitionRequest } from '@/types/campaign/acquisition/acquisitionTypes';
 import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 
@@ -15,7 +16,12 @@ import {
   resetCampaignStore,
   useCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
-import { createCampaign } from '@/types/campaign/Campaign';
+import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
+import {
+  createCampaign,
+  createDefaultCampaignOptions,
+  type ICampaign,
+} from '@/types/campaign/Campaign';
 
 jest.mock('@/pages-modules/gameplay/campaigns/campaignPageShell', () => ({
   useCampaignPageShell: () => {
@@ -62,9 +68,11 @@ const oneLaser: IPartsInventoryItem = {
 function openBay(
   repairQueue: readonly IRepairTicket[],
   partsInventory: readonly IPartsInventoryItem[],
+  rest: Partial<ICampaign> = {},
 ) {
   const campaign = {
     ...createCampaign('Bay Co.', 'mercenary'),
+    ...rest,
     repairQueue,
     partsInventory,
   };
@@ -122,4 +130,37 @@ describe('Repair Bay parts in stores', () => {
 
     expect(parts('armor')).toHaveTextContent('Parts Needed');
   });
+
+  it.each([
+    [true, '2/20/3025'],
+    [false, '2/10/3025'],
+  ])(
+    'names the day a part joins a travelling force (deliveries held: %s)',
+    (holdDeliveriesInTransit, day) => {
+      openBay([laserTicket('a')], [], {
+        currentDate: new Date('3025-02-01T00:00:00.000Z'),
+        arrivesOn: '3025-02-20T00:00:00.000Z',
+        options: { ...createDefaultCampaignOptions(), holdDeliveriesInTransit },
+        shoppingList: {
+          items: [
+            {
+              id: 'order-1',
+              partId: 'Medium Laser',
+              partName: 'Medium Laser',
+              quantity: 1,
+              availability: AvailabilityRating.C,
+              isConsumable: false,
+              status: 'in_transit',
+              deliveryDate: '3025-02-10',
+              attempts: 1,
+            } as IAcquisitionRequest,
+          ],
+        },
+      });
+
+      expect(screen.getByTestId('repair-ticket-a')).toHaveTextContent(
+        `Arrives ${day}`,
+      );
+    },
+  );
 });

@@ -1,26 +1,15 @@
 import * as H from './TacticalActionDock.test-helpers';
 
 const {
-  CoverLevel,
   GamePhase,
-  MovementType,
-  RangeBracket,
   TacticalActionDock,
   fireEvent,
-  makeCombatInfo,
   makeCtx,
-  makeMovementInfo,
   makePhysicalOption,
-  makeWeapon,
   render,
   screen,
 } = H;
 
-type ICombatRangeHex = H.ICombatRangeHex;
-type IMovementRangeHex = H.IMovementRangeHex;
-type IPhysicalAttackOption = H.IPhysicalAttackOption;
-type ITacticalCommandContext = H.ITacticalCommandContext;
-type IWeaponStatus = H.IWeaponStatus;
 describe('TacticalActionDock', () => {
   it('renders a blocked physical preview from shared restriction inputs', () => {
     const onAction = jest.fn();

@@ -12,6 +12,7 @@ import {
 } from '@/types/gameplay';
 import { isMekAimedLocation } from '@/types/gameplay/CombatLocationTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import type { DiceRoller } from './diceTypes';
 import type {
@@ -19,8 +20,17 @@ import type {
   INativeHitEventWriter,
 } from './nativeAttackHitEvents';
 
+import {
+  isPopUpMineLauncher,
+  POP_UP_MINE_VEHICLE_HIT,
+} from './battlearmor/popUpMines';
 import { humanTroCriticalModifier } from './criticalHitResolution/humanTro';
-import { weaponHitKind } from './damage/specialArmor';
+import {
+  popUpMineCriticalModifier,
+  specialArmorFor,
+  weaponHitKind,
+} from './damage/specialArmor';
+import { isInfernoShot } from './damage/targetHeat';
 import {
   createAttackResolvedEvent,
   createDamageAppliedEvent,
@@ -31,7 +41,9 @@ import {
 } from './gameEvents';
 import {
   destroyStruckRotor,
+  explodeDumpingVehicleAmmo,
   resolveVehicleCriticalIfTriggered,
+  resolveVehicleCriticalRoll,
 } from './gameSessionVehicleCriticalResolution';
 import { computeEffectiveMP } from './motiveDamage';
 import {
@@ -52,6 +64,7 @@ import {
 import { hasAvailableTurret, hasTwoTurrets } from './vehicleFiringArc';
 import { vehicleFlight } from './vehicleFlight';
 import {
+  determineVehicleHitLocation,
   determineVehicleHitLocationFromRoll,
   hullDownFixesVehicleHit,
   type IVehicleHitLocationOptions,
@@ -93,28 +106,36 @@ export function emitVehicleAttackHit(
   const struckSide = hitOptions.sixSides
     ? sixSideStruck(params)
     : attackDirection;
-  const locationDice = hullDownFixesVehicleHit(struckSide, hitOptions)
-    ? ([0, 0] as const)
-    : rollLocationDice(params.diceRoller);
-  const { aimedLocation } = params.weaponData;
-  const hitLocation = determineVehicleHitLocationFromRoll(
-    struckSide,
-    locationDice,
-    {
-      ...hitOptions,
-      ...params.swarm,
-      // Only this shot is aimed; what a fall does afterwards is not.
-      ...(aimedLocation &&
-        !isMekAimedLocation(aimedLocation) && {
-          aimed: {
-            location: aimedLocation,
-            roll: () => rollLocationDice(params.diceRoller),
-          },
-        }),
-    },
-    params.d6Roller,
-  );
+  const { aimedLocation, weaponName } = params.weaponData;
+  const rollLocation = () =>
+    determineVehicleHitLocationFromRoll(
+      struckSide,
+      hullDownFixesVehicleHit(struckSide, hitOptions)
+        ? ([0, 0] as const)
+        : rollLocationDice(params.diceRoller),
+      {
+        ...hitOptions,
+        ...params.swarm,
+        // Only this shot is aimed; what a fall does afterwards is not.
+        ...(aimedLocation &&
+          !isMekAimedLocation(aimedLocation) && {
+            aimed: {
+              location: aimedLocation,
+              roll: () => rollLocationDice(params.diceRoller),
+            },
+          }),
+      },
+      params.d6Roller,
+    );
+  const rolledLocation = isPopUpMineLauncher(params.weaponId, weaponName)
+    ? POP_UP_MINE_VEHICLE_HIT
+    : rollLocation();
 
+  const hitLocation = params.sparesMotive
+    ? { ...rolledLocation, motiveModifier: undefined }
+    : rolledLocation;
+
+  const inferno = isInfernoShot(params.weaponData);
   output.emit(
     createAttackResolvedEvent(
       output.gameId,
@@ -127,12 +148,28 @@ export function emitVehicleAttackHit(
       params.toHitNumber,
       true,
       vehicleHitLocationToArmorKey(hitLocation.location),
-      params.weaponData.damage,
+      inferno ? 0 : params.weaponData.damage,
       params.weaponData.heat,
       attackDirection,
       params.ammoBinId,
     ),
   );
+  const settle = (struck: IBlowResult) =>
+    settleStruckVehicle(
+      { params, definition, hitOptions, vehicleState, output },
+      struck,
+    );
+  // A hit group of an inferno rack is one missile, which burns and does no
+  // damage (TWGameManager.java:7638-7657).
+  if (inferno)
+    return settle(
+      burnVehicleLocation(
+        params,
+        hitLocation,
+        { vehicle: vehicleState, unit: targetState },
+        output,
+      ),
+    );
 
   const blow: IVehicleBlow = {
     params,
@@ -151,6 +188,26 @@ export function emitVehicleAttackHit(
     params.destroysRotor && vehicleState.motionType === GroundMotionType.VTOL
       ? withRotorDestroyed(pierced, params.targetId, output)
       : pierced;
+  return settle(struck);
+}
+
+/** What a flying or hovering vehicle suffers from what has just struck it. */
+function settleStruckVehicle(
+  {
+    params,
+    definition,
+    hitOptions,
+    vehicleState,
+    output,
+  }: {
+    readonly params: INativeAttackHit;
+    readonly definition: IGameUnit | undefined;
+    readonly hitOptions: IVehicleHitLocationOptions;
+    readonly vehicleState: IVehicleCombatState;
+    readonly output: INativeHitEventWriter;
+  },
+  struck: IBlowResult,
+): ReturnType<typeof mapVehicleDestructionCause> | undefined {
   const landed = resolveAirborneConsequences({
     before: vehicleState,
     after: struck,
@@ -276,10 +333,27 @@ function pierceWithLance(
 /** Damage, motive damage and criticals of one blow, with their events. */
 function strikeVehicle(
   blow: IVehicleBlow,
-  { vehicle, unit }: IStruckVehicle,
+  before: IStruckVehicle,
   output: INativeHitEventWriter,
 ): IBlowResult {
   const { params, definition, hitLocation, damage, physical, pierce } = blow;
+  const emitDamage = (damaged: IVehicleLocationDamage) =>
+    emitLocationDamage(params, [damaged], output);
+  // Damage that starts at the structure sets nothing off
+  // (TWDamageManager.java:1725).
+  const { vehicle, unit } =
+    pierce || blow.structureOnly || damage <= 0
+      ? before
+      : explodeDumpingVehicleAmmo(
+          {
+            output,
+            targetDefinition: definition,
+            targetId: params.targetId,
+            location: vehicleHitLocationToArmorKey(hitLocation.location),
+            emitDamage,
+          },
+          before,
+        );
   // A blow struck by hand or a lance fires no round.
   const roundBin =
     physical || pierce
@@ -292,9 +366,11 @@ function strikeVehicle(
     diceRoller: params.d6Roller,
     armorTypeByLocation: unit.armorTypeByLocation,
     armoredMotiveSystem: definition?.vehicleInit?.armoredMotiveSystem,
-    physical,
+    physical: physical && !params.areaEffect,
+    areaEffect: params.areaEffect !== undefined,
     energy: hitKind === 'energy',
     armorPiercing: hitKind === 'armor-piercing',
+    antiArmor: hitKind === 'anti-armor',
     internal: pierce || blow.structureOnly,
   });
   emitLocationDamage(params, damageResult.locationDamages, output);
@@ -316,13 +392,22 @@ function strikeVehicle(
     damageResult,
     targetState: unit,
     d6Roller: params.d6Roller,
-    emitDamage: (damaged) => emitLocationDamage(params, [damaged], output),
+    emitDamage,
     roundBin,
+    mineModifier: physical
+      ? undefined
+      : popUpMineCriticalModifier(
+          params.weaponId,
+          params.weaponData.weaponName,
+          vehicleHitLocationToArmorKey(hitLocation.location),
+          unit.armorTypeByLocation,
+        ),
     rollBonus: pierce
       ? LANCE_PIERCE_CRITICAL_MODIFIER
       : physical
         ? 0
-        : humanTroCriticalModifier(params.attackerState, unit),
+        : humanTroCriticalModifier(params.attackerState, unit) +
+          (params.glancingModifier ?? 0),
   });
 }
 
@@ -360,6 +445,77 @@ export function emitVehicleStructureDamage(
     : undefined;
 }
 
+/**
+ * What one inferno missile does where it struck: a critical roll there at -2,
+ * a further -2 while hardened armor is on it, and no damage or motive roll
+ * (TWGameManager.java:7641-7657). A support vehicle gets no -2: its armored
+ * chassis and armor rating, which would give one, are not held here.
+ */
+function burnVehicleLocation(
+  params: Pick<
+    INativeAttackHit,
+    'attackerId' | 'targetId' | 'roster' | 'd6Roller'
+  >,
+  hitLocation: IVehicleHitLocationResult,
+  { vehicle, unit }: IStruckVehicle,
+  output: INativeHitEventWriter,
+): IBlowResult {
+  const { targetId, d6Roller } = params;
+  const definition = params.roster?.find((entry) => entry.id === targetId);
+  const location = vehicleHitLocationToArmorKey(hitLocation.location);
+  const armor: Partial<Record<string, number>> = vehicle.armor;
+  const hardened =
+    (armor[location] ?? 0) > 0 &&
+    specialArmorFor(unit.armorTypeByLocation?.[location]) === 'hardened';
+  const support =
+    (definition?.unitType ?? unit.unitType) === UnitType.SUPPORT_VEHICLE;
+  return resolveVehicleCriticalRoll(
+    {
+      output,
+      targetDefinition: definition,
+      targetId,
+      location,
+      targetState: unit,
+      d6Roller,
+      emitDamage: (damaged) => emitLocationDamage(params, [damaged], output),
+    },
+    vehicle,
+    (support ? 0 : -2) + (hardened ? -2 : 0),
+  );
+}
+
+/**
+ * One inferno missile of a mine on a ground vehicle: the mine is in the
+ * vehicle's own hex, so it strikes the front (Entity.java:13427-13430).
+ */
+export function emitVehicleInfernoHit(
+  params: Pick<
+    INativeAttackHit,
+    'attackerId' | 'targetId' | 'targetState' | 'roster' | 'd6Roller'
+  >,
+  vehicle: IVehicleCombatState,
+  output: INativeHitEventWriter,
+): ReturnType<typeof mapVehicleDestructionCause> | undefined {
+  const { targetId, targetState, d6Roller } = params;
+  const definition = params.roster?.find((unit) => unit.id === targetId);
+  const hitLocation = determineVehicleHitLocation('front', d6Roller, {
+    ...buildVehicleHitLocationOptions(targetState, vehicle.motionType),
+    sixSides: vehicleSixSideClass(
+      vehicle.armor,
+      definition?.unitType ?? targetState.unitType,
+    ),
+  });
+  const struck = burnVehicleLocation(
+    params,
+    hitLocation,
+    { vehicle, unit: targetState },
+    output,
+  );
+  return struck.vehicle.destroyed
+    ? mapVehicleDestructionCause(struck.vehicle.destructionCause)
+    : undefined;
+}
+
 export function emitLocationDamage(
   { attackerId, targetId }: Pick<INativeAttackHit, 'attackerId' | 'targetId'>,
   damages: readonly IVehicleLocationDamage[],
@@ -384,13 +540,13 @@ export function emitLocationDamage(
 
     if (locationDamage.destroyed) {
       output.emit(
-        createLocationDestroyedEvent(
-          output.gameId,
-          output.nextSequence,
-          output.turn,
-          targetId,
-          locationDamage.location,
-        ),
+        createLocationDestroyedEvent({
+          gameId: output.gameId,
+          sequence: output.nextSequence,
+          turn: output.turn,
+          unitId: targetId,
+          location: locationDamage.location,
+        }),
       );
     }
   }

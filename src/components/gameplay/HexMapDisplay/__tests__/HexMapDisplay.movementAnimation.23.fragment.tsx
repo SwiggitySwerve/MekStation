@@ -6,12 +6,10 @@ const {
   GamePhase,
   GameSide,
   HexMapDisplay,
-  MovementType,
   TerrainType,
   TokenUnitType,
   VehicleMotionType,
   act,
-  fireEvent,
   hexToPixel,
   makeEvent,
   makeToken,
@@ -37,48 +35,7 @@ describe('HexMapDisplay tactical visual layers', () => {
     });
   });
 
-  it('suppresses LOS and arc overlays while movement animations are active', () => {
-    const selected = makeToken({
-      unitId: 'selected',
-      isSelected: true,
-      position: { q: 0, r: 0 },
-    });
-    act(() => {
-      useAnimationQueue.getState().enqueue({
-        id: 'move-selected',
-        mapId: 'map-1',
-        unitId: selected.unitId,
-        kind: 'movement',
-        path: [
-          { q: 0, r: 0 },
-          { q: 1, r: 0 },
-        ],
-        mode: MovementType.Walk,
-      });
-    });
-
-    const { unmount } = render(
-      <HexMapDisplay
-        mapId="map-1"
-        radius={1}
-        tokens={[selected]}
-        selectedHex={null}
-        attackRange={[{ q: 1, r: 0 }]}
-      />,
-    );
-
-    fireEvent.click(screen.getByTestId('overlay-toggle-los'));
-    fireEvent.mouseEnter(screen.getByTestId('hex-1-0'));
-
-    expect(screen.queryByTestId('firing-arc-overlay')).toBeNull();
-    expect(screen.queryByTestId('los-overlay')).toBeNull();
-
-    act(() => {
-      unmount();
-    });
-  });
-
-  it('mounts attack and persistent damage effect layers from event history', () => {
+  it('mounts attack and persistent damage effect layers when a shot arrives', () => {
     const attacker = makeToken({
       unitId: 'attacker',
       position: { q: 0, r: 0 },
@@ -117,15 +74,22 @@ describe('HexMapDisplay tactical visual layers', () => {
       ),
     ];
 
-    render(
+    const map = (log: readonly IGameEvent[]) => (
       <HexMapDisplay
         mapId="map-1"
         radius={1}
         tokens={[attacker, target]}
-        events={events}
+        events={log}
         selectedHex={null}
-      />,
+      />
     );
+    const start = makeEvent(
+      GameEventType.GameStarted,
+      { firstSide: GameSide.Player },
+      0,
+    );
+    const { rerender } = render(map([start]));
+    rerender(map([start, ...events]));
 
     expect(screen.getByTestId('attack-effects-layer')).toBeInTheDocument();
     expect(

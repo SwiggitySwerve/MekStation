@@ -73,15 +73,16 @@ export function filterHeatSinkTypes(techBase: TechBase): HeatSinkType[] {
   }).map((h) => h.type);
 }
 
+/**
+ * Armor types a side may select: Standard, and the types ARMOR_DEFINITIONS
+ * gives that side's tech base (Ferro-Lamellor is Clan, MegaMek 48fcb2f64
+ * ArmorType.java:1035).
+ */
 export function filterArmorTypes(techBase: TechBase): ArmorTypeEnum[] {
-  return ARMOR_DEFINITIONS.filter((armor) => {
-    // Native-only types can be named but are not selectable yet.
-    if (armor.nativeOnly) return false;
-    if (armor.type === ArmorTypeEnum.STANDARD) return true;
-    if (armor.type === ArmorTypeEnum.FERRO_FIBROUS_IS)
-      return techBase === TechBase.INNER_SPHERE;
-    if (armor.type === ArmorTypeEnum.FERRO_FIBROUS_CLAN)
-      return techBase === TechBase.CLAN;
-    return techBase === TechBase.INNER_SPHERE;
-  }).map((a) => a.type);
+  return ARMOR_DEFINITIONS.filter(
+    (armor) =>
+      // Native-only types can be named but are not selectable yet.
+      !armor.nativeOnly &&
+      (armor.type === ArmorTypeEnum.STANDARD || armor.techBase === techBase),
+  ).map((a) => a.type);
 }

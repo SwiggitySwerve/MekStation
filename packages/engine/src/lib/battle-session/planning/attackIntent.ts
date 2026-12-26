@@ -1,5 +1,5 @@
 /**
- * The composed volley before it is fired (design D2/D6/D7): pure reducers over
+ * The composed volley before it is fired: pure reducers over
  * the stored `IAttackIntentState` (`focusedTargetId` + `assignments` +
  * `composedTwist`), and the derived primary and secondary targets and
  * per-target groups. To-hit, heat and penalty values come from the rules
@@ -18,10 +18,6 @@ import type {
 } from '@/types/gameplay/CombatLocationTypes';
 import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 
-// ---------------------------------------------------------------------------
-// Initial state
-// ---------------------------------------------------------------------------
-
 /** Empty composition: nothing focused, nothing assigned, no twist. */
 export const INITIAL_ATTACK_INTENT_STATE: IAttackIntentState = {
   focusedTargetId: null,
@@ -29,12 +25,8 @@ export const INITIAL_ATTACK_INTENT_STATE: IAttackIntentState = {
   composedTwist: null,
 };
 
-// ---------------------------------------------------------------------------
-// Reducers (pure)
-// ---------------------------------------------------------------------------
-
 /**
- * Focus an enemy as the working target (D6 target-first). Focusing never
+ * Focus an enemy as the working target (target first). Focusing never
  * changes assignments — it only routes subsequent weapon toggles.
  */
 export function focusTargetReducer(
@@ -138,7 +130,7 @@ export function setAssignmentModeReducer(
 }
 
 /**
- * Set or clear the torso-twist intent (D7). The reducer stores the value
+ * Set or clear the torso-twist intent. The reducer stores the value
  * only — arc-feasibility recomputation is a derived concern (selectors and
  * the map read `composedTwist` live), so clearing the twist restores prior
  * gating exactly by construction.
@@ -206,10 +198,6 @@ export function clearAttackIntentReducer(): IAttackIntentState {
   return INITIAL_ATTACK_INTENT_STATE;
 }
 
-// ---------------------------------------------------------------------------
-// Selectors (pure derivations — never stored)
-// ---------------------------------------------------------------------------
-
 /**
  * The volley's primary target: the FIRST assignment's target (per
  * `secondary-target-tracking`, consumed as-is). Null for an empty volley.
@@ -220,16 +208,16 @@ export function selectPrimaryTargetId(
   return state.assignments[0]?.targetId ?? null;
 }
 
+/** Every assigned target once, the primary first. */
+export function selectTargetIds(state: IAttackIntentState): readonly string[] {
+  return [...new Set(state.assignments.map(({ targetId }) => targetId))];
+}
+
 /** Target ids carrying at least one assignment, beyond the primary. */
 export function selectSecondaryTargetIds(
   state: IAttackIntentState,
 ): readonly string[] {
-  const primary = selectPrimaryTargetId(state);
-  const seen = new Set<string>();
-  for (const assignment of state.assignments) {
-    if (assignment.targetId !== primary) seen.add(assignment.targetId);
-  }
-  return Array.from(seen);
+  return selectTargetIds(state).slice(1);
 }
 
 /** The called shots of a target's group, when it has any. */

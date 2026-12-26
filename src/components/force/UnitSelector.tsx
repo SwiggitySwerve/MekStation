@@ -5,7 +5,7 @@
  * Displays available units with filtering and search.
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 
@@ -15,10 +15,13 @@ import {
   Checkbox,
   Dialog,
   EmptyState,
+  LoadingState,
+  Notice,
   SearchField,
   Select,
   TechBaseBadge,
 } from '@/components/ui';
+import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
 import { TechBase } from '@/types/enums/TechBase';
 import {
   buildNormalizedUnitReferenceSet,
@@ -28,6 +31,7 @@ import {
 } from '@/types/unit/UnitReference';
 import { compareBattleValues } from '@/utils/battleValueList';
 import { infantryKind } from '@/utils/gameplay/infantry/identity';
+import { unitNameIncludes } from '@/utils/unit/composeUnitName';
 
 // =============================================================================
 // Types
@@ -39,6 +43,7 @@ export interface UnitInfo {
   unitType?: string;
   name: string;
   chassis: string;
+  clanName?: string;
   model: string;
   tonnage: number;
   bv?: number;
@@ -55,6 +60,10 @@ export interface UnitSelectorProps {
   onSelect: (unitId: string) => void;
   /** Available units to choose from */
   units: readonly UnitInfo[];
+  /** Whether `units` is still being loaded, or could not be */
+  listState?: 'loading' | 'ready' | 'failed';
+  /** Loads the units again after they could not be loaded */
+  onRetry?: () => void;
   /** Unit IDs that are already assigned (shown as unavailable) */
   assignedUnitIds?: readonly string[];
   /** Title for the dialog */
@@ -106,6 +115,8 @@ export function UnitSelector({
   onClose,
   onSelect,
   units,
+  listState = 'ready',
+  onRetry,
   assignedUnitIds = [],
   title = 'Select Unit',
 }: UnitSelectorProps): React.ReactElement | null {
@@ -127,9 +138,7 @@ export function UnitSelector({
         const query = searchQuery.toLowerCase();
         const matchesSearch =
           !searchQuery ||
-          unit.name.toLowerCase().includes(query) ||
-          unit.chassis.toLowerCase().includes(query) ||
-          unit.model.toLowerCase().includes(query) ||
+          unitNameIncludes({ ...unit, variant: unit.model }, query) ||
           (unit.unitType?.toLowerCase().includes(query) ?? false) ||
           (unit.family?.toLowerCase().includes(query) ?? false);
 
@@ -186,6 +195,18 @@ export function UnitSelector({
     assignedSet,
   ]);
 
+  // A failure disables the control in use and Try Again goes with its message, so
+  // both would leave the focus nowhere.
+  const searchRef = useRef<HTMLInputElement>(null);
+  const retryRef = useRef<HTMLButtonElement>(null);
+  const failed = isOpen && listState === 'failed';
+  const hadFailed = useRef(false);
+  useLayoutEffect(() => {
+    if (failed) retryRef.current?.focus();
+    else if (isOpen && hadFailed.current) searchRef.current?.focus();
+    hadFailed.current = failed;
+  }, [isOpen, failed]);
+
   const handleSelect = (unitId: string) => {
     onSelect(unitId);
     onClose();
@@ -209,49 +230,71 @@ export function UnitSelector({
         </Button>
       }
     >
-      {/* Bounded so that only the list scrolls and Cancel stays above the phone bar. */}
-      <div className="flex max-h-[calc(90vh-11rem)] flex-col gap-4 max-md:max-h-[calc(90vh-16rem)]">
-        {/* Search */}
-        <SearchField
-          label="Search units"
-          placeholder="Search by name, chassis, or model..."
-          value={searchQuery}
-          onChange={setSearchQuery}
-        />
+      {/* One height in every state, so nothing moves when the list arrives. Only
+          the list scrolls, and Cancel stays above the phone bar. */}
+      <div className="flex h-[calc(90vh-11rem)] flex-col gap-4 max-md:h-[calc(90vh-16rem)]">
+        <fieldset disabled={failed} className="min-w-0 space-y-4">
+          {/* Search */}
+          <SearchField
+            ref={searchRef}
+            label="Search units"
+            placeholder="Search by name, chassis, or model..."
+            value={searchQuery}
+            onChange={setSearchQuery}
+          />
 
-        {/* Filters */}
-        <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
-          <Select
-            label="Weight Class"
-            variant="compact"
-            value={weightClassFilter}
-            onChange={(e) => setWeightClassFilter(e.target.value)}
-            options={WEIGHT_CLASS_OPTIONS}
-          />
-          <Select
-            label="Tech Base"
-            variant="compact"
-            value={techBaseFilter}
-            onChange={(e) => setTechBaseFilter(e.target.value)}
-            options={TECH_BASE_OPTIONS}
-          />
-          <Checkbox
-            label="Show Assigned"
-            checked={showAssigned}
-            onChange={setShowAssigned}
-            className="col-span-2 sm:col-span-1"
-          />
-        </div>
+          {/* Filters */}
+          <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
+            <Select
+              label="Weight Class"
+              variant="compact"
+              value={weightClassFilter}
+              onChange={(e) => setWeightClassFilter(e.target.value)}
+              options={WEIGHT_CLASS_OPTIONS}
+            />
+            <Select
+              label="Tech Base"
+              variant="compact"
+              value={techBaseFilter}
+              onChange={(e) => setTechBaseFilter(e.target.value)}
+              options={TECH_BASE_OPTIONS}
+            />
+            <Checkbox
+              label="Show Assigned"
+              checked={showAssigned}
+              onChange={setShowAssigned}
+              className={`col-span-2 flex items-center sm:col-span-1 ${CONTROL_HEIGHT}`}
+            />
+          </div>
+        </fieldset>
 
         {/* Unit list */}
-        <div className="flex-1 overflow-y-auto pr-2">
-          {filteredUnits.length === 0 ? (
+        <div className="flex-1 overflow-y-auto">
+          {listState === 'loading' ? (
+            <LoadingState message="Loading units..." />
+          ) : listState === 'failed' ? (
+            <Notice
+              title="The units could not be loaded"
+              action={
+                <Button
+                  ref={retryRef}
+                  variant="primary"
+                  onClick={onRetry}
+                  className="max-sm:w-full"
+                >
+                  Try Again
+                </Button>
+              }
+            >
+              Check your connection.
+            </Notice>
+          ) : filteredUnits.length === 0 ? (
             <EmptyState
               title="No units found"
               message="Change the search or the filters."
             />
           ) : (
-            <ul className="space-y-2">
+            <ul className="space-y-2 pr-2">
               {filteredUnits.slice(0, DRAWN_UNITS).map((unit) => {
                 const isAssigned = isUnitReferenceAssigned(
                   assignedSet,
@@ -277,6 +320,7 @@ export function UnitSelector({
                         <span className="flex flex-wrap items-center gap-2">
                           <span className="text-text-theme-primary font-medium">
                             {unit.name}
+                            {unit.clanName && ` (${unit.clanName})`}
                           </span>
                           {unit.family && unit.family !== 'battlemechs' && (
                             <Badge variant="slate" size="sm">
@@ -350,11 +394,13 @@ export function UnitSelector({
         </div>
 
         {/* Results count */}
-        <div className="text-text-theme-secondary text-sm">
-          {filteredUnits.length > DRAWN_UNITS
-            ? `Showing ${DRAWN_UNITS} of ${filteredUnits.length.toLocaleString('en-US')}. Search to narrow the list.`
-            : `Showing ${filteredUnits.length} of ${units.length.toLocaleString('en-US')} units`}
-        </div>
+        {listState === 'ready' && (
+          <div className="text-text-theme-secondary text-sm">
+            {filteredUnits.length > DRAWN_UNITS
+              ? `Showing ${DRAWN_UNITS} of ${filteredUnits.length.toLocaleString('en-US')}. Search to narrow the list.`
+              : `Showing ${filteredUnits.length} of ${units.length.toLocaleString('en-US')} units`}
+          </div>
+        )}
       </div>
     </Dialog>
   );

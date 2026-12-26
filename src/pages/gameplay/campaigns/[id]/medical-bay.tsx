@@ -37,14 +37,17 @@ export default function MedicalBayPage(): React.ReactElement {
 
   const campaign = CampaignShell.getLoadedCampaign(shell);
   const advanced = campaign.options.medicalSystem === MedicalSystem.ADVANCED;
+  const alternate = campaign.options.medicalSystem === MedicalSystem.ALTERNATE;
   const rows = selectMedicalBay(campaign, pilots);
-  const medicalBay = advanced ? withInjuryDays(rows, pilots) : rows;
+  const medicalBay =
+    advanced || alternate ? withInjuryDays(rows, pilots) : rows;
   const frame = {
     title: 'Medical Bay',
     subtitle: medicalBay.length
       ? `${campaign.name} — ${medicalBay.length} ${medicalBay.length === 1 ? 'pilot' : 'pilots'} in care`
       : campaign.name,
     currentPage: 'medical-bay',
+    coopRouteId: 'medical-bay',
   } as const;
   const saveError = CampaignShell.renderCampaignBaySaveError(
     campaign.id,
@@ -59,6 +62,7 @@ export default function MedicalBayPage(): React.ReactElement {
             medicalBay={medicalBay}
             campaignId={campaign.id}
             advanced={advanced}
+            alternate={alternate}
             renderCare={(pilotId) => <PatientCare pilotId={pilotId} />}
           />
           <PermanentInjuries />

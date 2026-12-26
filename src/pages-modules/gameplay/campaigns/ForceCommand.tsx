@@ -1,5 +1,5 @@
 /** Who commands a force and, for a lance, which company it is part of. */
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
@@ -12,49 +12,50 @@ import {
   type ICommandRoster,
   isCompany,
 } from '@/lib/campaign/campaignForces';
+import { useVaultPilots } from '@/lib/campaign/hooks/useVaultPilots';
 import {
   getRankName,
   namedRankIndexes,
 } from '@/lib/campaign/ranks/rankService';
 import { campaignRankSystem } from '@/lib/campaign/ranks/rankSystems';
-import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import {
   moveLanceUnder,
   setForceCommander,
 } from '@/stores/campaign/campaignForceActions';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import { usePilotStore } from '@/stores/usePilotStore';
 import { FormationLevel } from '@/types/campaign/enums';
 
-/** The roster this page reads commanders from, loading the vault for skills. */
-export function useCommandRoster(): ICommandRoster {
+/**
+ * The roster this page reads commanders from. It loads the vault for their
+ * skills unless the page has no use for them.
+ */
+export function useCommandRoster(needsSkills = true): ICommandRoster {
   const units = useCampaignRosterStore((state) => state.units);
   const pilots = useCampaignRosterStore((state) => state.pilots);
-  const vaultPilots = usePilotStore((state) => state.pilots);
-  useEffect(() => {
-    const vault = usePilotStore.getState();
-    // Every force on the page asks; only the first request goes out.
-    if (pilots.length > 0 && !vault.vaultLoaded && !vault.isLoading)
-      void vault.loadPilots();
-  }, [pilots.length]);
-  return useMemo(() => {
-    const vault = buildPilotLookup(vaultPilots);
-    return { units, pilots, vaultPilot: (id) => vault.get(id) ?? null };
-  }, [units, pilots, vaultPilots]);
+  const vault = useVaultPilots(needsSkills);
+  return useMemo(
+    () => ({ units, pilots, vaultPilot: (id) => vault.get(id) ?? null }),
+    [units, pilots, vault],
+  );
 }
 
-export function ForceCommand({
-  campaign,
-  force,
-  indent,
-}: {
-  readonly campaign: ICampaign;
-  readonly force: IForce;
-  readonly indent: number;
-}): React.ReactElement | null {
+interface IForceCommandView {
+  readonly roster: ICommandRoster;
+  readonly eligible: readonly ICampaignRosterEntry[];
+  readonly companies: readonly IForce[];
+  readonly nameOf: (entry: ICampaignRosterEntry) => string;
+  /** By rank and name. */
+  readonly commander?: string;
+  readonly picks: boolean;
+  readonly moves: boolean;
+}
+
+/** Who commands a force, and what of it the player here can change. */
+export function useForceCommand(
+  campaign: ICampaign,
+  force: IForce,
+): IForceCommandView {
   const roster = useCommandRoster();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const guest = campaign.coopSession?.mode === 'guest';
   const { eligible, commander } = forceCommand(campaign.forces, force, roster);
   const companies =
@@ -62,16 +63,38 @@ export function ForceCommand({
     force.parentForceId !== undefined
       ? Array.from(campaign.forces.values()).filter(isCompany)
       : [];
-  const picks = !guest && eligible.length > 1;
-  const moves = !guest && companies.length > 0;
-  if (!commander && !moves) return null;
-
   const rankSystem = campaignRankSystem(campaign.options.rankSystemCode);
   const nameOf = (entry: ICampaignRosterEntry): string =>
     entry.rankIndex > 0 &&
     namedRankIndexes(entry.primaryRole, rankSystem).includes(entry.rankIndex)
       ? `${getRankName(entry, rankSystem)} ${entry.pilotName}`
       : entry.pilotName;
+  return {
+    roster,
+    eligible,
+    companies,
+    nameOf,
+    commander: commander && nameOf(commander),
+    picks: !guest && eligible.length > 1,
+    moves: !guest && companies.length > 0,
+  };
+}
+
+export function ForceCommand({
+  campaign,
+  force,
+}: {
+  readonly campaign: ICampaign;
+  readonly force: IForce;
+}): React.ReactElement | null {
+  const { roster, eligible, companies, nameOf, picks, moves } = useForceCommand(
+    campaign,
+    force,
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!picks && !moves) return null;
+
   const run = async (change: Promise<string | null>): Promise<void> => {
     setBusy(true);
     setError(await change);
@@ -89,15 +112,7 @@ export function ForceCommand({
   ).commander;
 
   return (
-    <div
-      className="flex flex-wrap items-end gap-3 px-3 pb-3"
-      style={{ paddingLeft: `${indent + 40}px` }}
-    >
-      {commander && !picks && (
-        <p className="text-text-theme-secondary w-full text-sm">
-          Commander: {nameOf(commander)}
-        </p>
-      )}
+    <>
       {picks && automatic && (
         <div className="w-60 max-w-full">
           <Select
@@ -138,6 +153,6 @@ export function ForceCommand({
         </div>
       )}
       <Notice className="w-full">{error}</Notice>
-    </div>
+    </>
   );
 }

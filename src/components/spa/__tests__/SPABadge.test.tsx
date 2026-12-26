@@ -9,6 +9,8 @@
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';
+import fs from 'fs';
+import path from 'path';
 import React from 'react';
 
 import { SPABadge } from '../SPABadge';
@@ -37,7 +39,7 @@ describe('SPABadge', () => {
   });
 
   it.each([
-    ['golden_goose', 'Golden Goose', 'No Effect Yet'],
+    ['hvy_lifter', 'Heavy Lifter', 'No Effect Yet'],
     ['marksman', 'Marksman', 'No Effect'],
   ])('marks %s as doing nothing in battle', (spaId, name, mark) => {
     render(<SPABadge spaId={spaId} />);
@@ -73,4 +75,28 @@ describe('SPABadge', () => {
     );
     expect(screen.getByText('50 XP')).toBeInTheDocument();
   });
+});
+
+describe('category dot colours', () => {
+  // Tailwind makes a class only when its whole name is written in a source file.
+  const sources = [
+    'SPABadge.tsx',
+    'SPAPicker/types.ts',
+    'SPAPicker/SPAItem.tsx',
+  ]
+    .map((file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8'))
+    .join();
+
+  it.each(['weapon_specialist', 'vdni'])(
+    'writes the dot class of %s out in full',
+    (spaId) => {
+      render(<SPABadge spaId={spaId} />);
+      const dot = screen.getByLabelText(/^Category: /);
+      const colour = dot.className
+        .split(' ')
+        .find((name) => name.startsWith('bg-'));
+
+      expect(sources).toContain(`'${colour}'`);
+    },
+  );
 });

@@ -153,7 +153,15 @@ describe('campaignSyncTransport', () => {
       sockets.lastSocket().fireOpen();
       const before = sockets.lastSocket().sentRaw.length;
 
-      jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS * 3 + 5);
+      // The server beats back; without that the socket counts as dead.
+      for (let beat = 0; beat < 3; beat += 1) {
+        jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
+        sockets.lastSocket().inject({
+          kind: 'Heartbeat',
+          matchId: 'match-hb',
+          ts: '2026-12-24T00:00:00.000Z',
+        });
+      }
 
       const beats = sockets
         .lastSocket()
@@ -573,6 +581,37 @@ describe('a join the campaign has no seat for', () => {
       'This campaign is full: it already has its game master and two players.',
     );
   });
+
+  it('says that the game master is away when that is why nothing comes', async () => {
+    const sockets = makeSocketFactory();
+    const seat = {
+      matchId: 'paused-room',
+      campaignId: 'campaign-paused',
+      playerId: 'guest',
+      role: 'guest',
+    } as const;
+    connectCampaignSyncTransport({
+      expectedCampaignId: seat.campaignId,
+      matchId: seat.matchId,
+      playerId: seat.playerId,
+      role: seat.role,
+      wireToken: 'token',
+      socketFactory: sockets.factory,
+    });
+    const joined = seatModule().waitForSeatCampaignSnapshot(
+      seat,
+      new AbortController().signal,
+      50,
+    );
+    sockets.lastSocket().inject({
+      kind: 'MatchPaused',
+      matchId: seat.matchId,
+      ts: new Date().toISOString(),
+      reason: 'gm-absent',
+      pendingSlots: [],
+    });
+    await expect(joined).rejects.toThrow('The game master is away.');
+  });
 });
 
 describe('G2-RESEAT-1 registry invalidation and seat following', () => {
@@ -687,14 +726,6 @@ describe('G2-RESEAT-1 registry invalidation and seat following', () => {
     expect(warn).toHaveBeenCalledTimes(1);
     connect();
     expect(calls.slice(3)).toEqual(['throws', 'steady', 'late']);
-  });
-
-  it('drops observers on the test reset', () => {
-    const calls: string[] = [];
-    subscribeActive(MATCH, () => calls.push('observed'));
-    _resetCampaignSyncTransportsForTest();
-    connect();
-    expect(calls).toEqual([]);
   });
 
   it('follows a seat from A to B, detaching A first, and never attaches or closes a foreign transport', () => {

@@ -9,6 +9,8 @@ import { atlasDishCuts } from './atlasDishCuts';
 import { clintHipCrownCuts } from './clintHipCrownCuts';
 import { cyclopsCuts } from './cyclopsCuts';
 import { dervishTorsoCuts } from './dervishTorsoCuts';
+import { enforcerCuts } from './enforcerCuts';
+import { griffinCuts } from './griffinCuts';
 import { jagermechTorsoCuts } from './jagermechTorsoCuts';
 import { jagermechWaistTrim } from './jagermechWaistTrim';
 import { jennerArmCuts } from './jennerArmCuts';
@@ -20,8 +22,11 @@ import { marauderJointCuts } from './marauderJointCuts';
 import { mediumArmCuts } from './mediumArmCuts';
 import { mediumLegCuts } from './mediumLegCuts';
 import { orionCuts } from './orionCuts';
+import { phoenixHawkCuts } from './phoenixHawkCuts';
 import { refinedHipCuts } from './refinedHipCuts';
 import { refinedShoulderCuts } from './refinedShoulderCuts';
+import { valkyrieCuts } from './valkyrieCuts';
+import { vindicatorCuts } from './vindicatorCuts';
 import { waistTrimCuts } from './waistTrimCuts';
 import { warhammerLegCuts } from './warhammerLegCuts';
 import { warhammerShoulderCuts } from './warhammerShoulderCuts';
@@ -67,6 +72,11 @@ export function finalizeLimbCuts(
     orionCuts,
     jagermechTorsoCuts,
     jagermechWaistTrim,
+    enforcerCuts,
+    griffinCuts,
+    phoenixHawkCuts,
+    valkyrieCuts,
+    vindicatorCuts,
     dervishTorsoCuts,
     cyclopsCuts,
   ])

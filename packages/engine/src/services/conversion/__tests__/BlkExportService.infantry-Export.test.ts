@@ -5,61 +5,14 @@
  * Covers vehicles, aerospace, battle armor, infantry, and protomechs.
  */
 
-import type { AerospaceState } from '@/unit-editor/aerospaceState';
-import type { BattleArmorState } from '@/unit-editor/battleArmorState';
-import type { InfantryState } from '@/unit-editor/infantryState';
-import type { ProtoMechState } from '@/unit-editor/protoMechState';
-import type { VehicleState } from '@/unit-editor/vehicleState';
-
 import {
   type BlkExportService,
   getBlkExportService,
-} from '@/services/conversion/BlkExportService';
-import { ArmorTypeEnum } from '@/types/construction/ArmorType';
-import { EngineType } from '@/types/construction/EngineType';
-import {
-  VehicleLocation,
-  VTOLLocation,
-  AerospaceLocation,
-  ProtoMechLocation,
-} from '@/types/construction/UnitLocation';
-import { RulesLevel } from '@/types/enums/RulesLevel';
-import { TechBase } from '@/types/enums/TechBase';
-import { WeightClass } from '@/types/enums/WeightClass';
-import {
-  AerospaceCockpitType,
-  AerospaceEngineType,
-  AerospaceSubType,
-} from '@/types/unit/AerospaceInterfaces';
-import {
-  GroundMotionType,
-  SquadMotionType,
-  AerospaceMotionType,
-} from '@/types/unit/BaseUnitInterfaces';
-import { BAArmorType } from '@/types/unit/BattleArmorInterfaces';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
-import {
-  BattleArmorChassisType,
-  BattleArmorWeightClass,
-  InfantryArmorKit,
-  ManipulatorType,
-  InfantrySpecialization,
-} from '@/types/unit/PersonnelInterfaces';
-import {
-  ProtoChassis,
-  ProtoWeightClass,
-} from '@/types/unit/ProtoMechInterfaces';
-import { VehicleStructureType } from '@/utils/construction/vehicle/structure';
+} from '@/services/conversion/BlkExportServiceCore';
+import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { InfantryArmorKit } from '@/types/unit/PersonnelInterfaces';
 
-import {
-  createMockVehicleState,
-  createMockVTOLState,
-  createMockAerospaceState,
-  createMockBattleArmorState,
-  createMockInfantryState,
-  createMockProtoMechState,
-} from './BlkExportService.test-helpers';
+import { createMockInfantryState } from './BlkExportService.test-helpers';
 
 describe('BlkExportService', () => {
   let service: BlkExportService;
@@ -68,33 +21,6 @@ describe('BlkExportService', () => {
     service = getBlkExportService();
   });
 
-  // ============================================================================
-  // Singleton Pattern
-  // ============================================================================
-  // ============================================================================
-  // ============================================================================
-  // Vehicle Export Tests
-  // ============================================================================
-  // ============================================================================
-  // Aerospace Export Tests
-  // ============================================================================
-  // ============================================================================
-  // Battle Armor Export Tests
-  // ============================================================================
-  // ============================================================================
-  // Infantry Export Tests
-  // ============================================================================
-  // ============================================================================
-  // ProtoMech Export Tests
-  // ============================================================================
-  // ============================================================================
-  // Tech Type Formatting Tests
-  // ============================================================================
-  // ============================================================================
-  // Tag Formatting Tests
-  // ============================================================================
-  // ============================================================================
-  // Round-Trip Testing
   // ============================================================================
 
   describe('Infantry Export', () => {
@@ -174,15 +100,16 @@ describe('BlkExportService', () => {
       const inf = createMockInfantryState({ armorKit: InfantryArmorKit.FLAK });
       const result = service.export(inf);
 
-      expect(result.content).toContain('<armorKit>');
-      expect(result.content).toContain('Flak');
+      expect(result.content).toContain(
+        '<Troopers Equipment>\nFlak, Standard\n</Troopers Equipment>',
+      );
     });
 
     it('should not include armor kit when NONE', () => {
       const inf = createMockInfantryState({ armorKit: InfantryArmorKit.NONE });
       const result = service.export(inf);
 
-      expect(result.content).not.toContain('<armorKit>');
+      expect(result.content).not.toContain('<Troopers Equipment>');
     });
   });
 });

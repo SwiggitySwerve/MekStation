@@ -5,8 +5,8 @@
  * shared pipeline for the same reason: its validation input - the recruit
  * and the price - is not known until a SOURCE read has happened. Both come
  * from the personnel offer the persisted `SerializedCampaign` body holds,
- * never from the caller. A co-op guest used to send a `HirePilot` naming an
- * invented recruit and an invented cost, and the server trusted both.
+ * never from the caller. Otherwise a co-op guest could name an invented
+ * recruit and an invented cost.
  *
  * The market read, the append and the source-row write share one immediate
  * transaction, so a whole-envelope PUT cannot change the offer between the
@@ -37,7 +37,7 @@ import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
 import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
 import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
 import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
-import { materializeCampaignSourceRow } from '@/services/campaignPersistence/campaignSourceMaterialization';
+import { applyCampaignSourceRow } from '@/services/campaignPersistence/campaignSourceMaterialization';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 
 import type {
@@ -50,11 +50,10 @@ import {
   type ICampaignJournalEnvelope,
 } from '../sync/JournalCampaignEventStore';
 import {
-  asRecord,
   lostRaceConflict,
   preparedJournalOf,
-  storedRecordIsNotSource,
 } from './campaignAcceptContractCommand';
+import { asRecord, readStoredSourceRecord } from './storedSourceRecord';
 
 /** A stored personnel offer, still in its JSON form. */
 type StoredOffer = Readonly<Record<string, unknown>>;
@@ -87,22 +86,9 @@ export function readCampaignSourcePersonnelMarket(
   db: Database.Database,
   campaignId: string,
 ): ICampaignSourcePersonnelRead | null {
-  const row = db
-    .prepare('SELECT version, payload FROM campaigns WHERE id = ?')
-    .get(campaignId) as
-    | { readonly version: number; readonly payload: string }
-    | undefined;
-  if (row === undefined) return null;
-  let parsedJson: unknown;
-  try {
-    parsedJson = JSON.parse(row.payload);
-  } catch {
-    return null;
-  }
-  const storedRecord = asRecord(parsedJson);
-  const storedBody = storedRecord === null ? null : asRecord(storedRecord.body);
-  if (storedRecord === null || storedBody === null) return null;
-  if (storedRecordIsNotSource(storedRecord)) return null;
+  const source = readStoredSourceRecord(db, campaignId);
+  if (source === null) return null;
+  const { version, storedRecord, storedBody } = source;
   const campaignDate = storedBody.currentDate;
   if (
     typeof campaignDate !== 'string' ||
@@ -119,7 +105,7 @@ export function readCampaignSourcePersonnelMarket(
   const storedOffers = market.map((one) => asRecord(one));
   if (storedOffers.some((one) => one === null)) return null;
   return {
-    sourceRowVersion: row.version,
+    sourceRowVersion: version,
     campaignDate,
     storedRecord,
     storedBody,
@@ -352,20 +338,7 @@ export async function appendDurableHireOffer(
       }
       // Same handle, same transaction: the ledger's hire and the row's
       // consumed offer are one write, so neither can exist without the other.
-      const materialized = materializeCampaignSourceRow(db, {
-        campaignId: request.campaignId,
-        expectedRowVersion: context.sourceRecord.expectedRowVersion,
-        fenceRevision: context.fenceRevision,
-        record: context.sourceRecord.record,
-        nextVersion: context.sourceRecord.version,
-      });
-      if (materialized.kind !== 'ok') {
-        // Unreachable inside the one immediate transaction; throwing rolls
-        // the append back with it, as the accept command does.
-        throw new Error(
-          `Source materialization did not apply: ${materialized.kind}`,
-        );
-      }
+      applyCampaignSourceRow(db, request.campaignId, context);
       // The summary column a campaign list reads; the payload's balance
       // moved, so the column moves with it in the same transaction.
       db.prepare('UPDATE campaigns SET balance = ? WHERE id = ?').run(

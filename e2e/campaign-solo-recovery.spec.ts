@@ -2,7 +2,8 @@
  * One paid simulator practice between missions on a narrow screen. The first
  * confirmation commits on the server but its reply is dropped; the same
  * choice is retried unchanged and the campaign moves exactly once. The pilot
- * completes a course, then spends the earned XP in a separate order.
+ * completes a course, then spends the earned XP in a separate order. A second
+ * company buys a unit on its desk.
  */
 import {
   test,
@@ -12,6 +13,7 @@ import {
   type Request,
 } from '@playwright/test';
 
+import { shownDate } from './helpers/shownDate';
 import {
   after,
   createCompany,
@@ -109,7 +111,7 @@ test.describe('Solo recovery between missions @campaign', () => {
       review.getByRole('heading', { name: quote.title, exact: true }),
     ).toBeVisible();
     await expect(review).toContainText(
-      `${before.currentDate.slice(0, 10)} → ${quote.endsOn.slice(0, 10)}`,
+      `${shownDate(before.currentDate)} → ${shownDate(quote.endsOn)}`,
     );
     await expect(confirm).toBeEnabled();
     await expect(confirm).toHaveText(/^Pay .+ and spend 1 day$/);
@@ -163,7 +165,7 @@ test.describe('Solo recovery between missions @campaign', () => {
     await expect(confirm).toBeEnabled();
     await expectFits(confirm);
     await expect(
-      page.getByText(`Solo operations · ${before.currentDate.slice(0, 10)}`),
+      page.getByText(`Solo operations · ${shownDate(before.currentDate)}`),
     ).toBeVisible();
 
     // Retry the same choice; the server answers with the saved desk.
@@ -178,7 +180,7 @@ test.describe('Solo recovery between missions @campaign', () => {
     });
     expect(sent[1]).toEqual(sent[0]);
 
-    const day = quote.endsOn.slice(0, 10);
+    const day = shownDate(quote.endsOn);
     await expect(outcome).toHaveText(
       new RegExp(
         `^${escapeRegExp(quote.title)} complete\\. Date ${day} · balance `,
@@ -298,5 +300,43 @@ test.describe('Solo recovery between missions @campaign', () => {
     expect(reviewed.recovery ?? []).toEqual([]);
     await expect(page.getByTestId('solo-recovery')).toHaveCount(0);
     await expect(page.getByTestId('recovery-choice')).toHaveCount(0);
+  });
+
+  test('a unit bought on the desk is paid for once and still there after a reload', async ({
+    page,
+  }) => {
+    const before = await createCompany(page);
+    const market = page.getByTestId('solo-unit-market');
+    await market.getByText(/^Units For Sale/).click();
+    // A black market seller may cheat, so buy from anyone else.
+    const buy = market
+      .locator('[data-testid^="unit-offer-"]')
+      .filter({ hasNotText: 'Black Market' })
+      .locator('[data-testid^="buy-unit-"]:enabled')
+      .first();
+    const offerId = (await buy.getAttribute('data-testid'))!.replace(
+      'buy-unit-',
+      '',
+    );
+    const offer = market.getByTestId('unit-offer-' + offerId);
+    const name = await offer.getByRole('heading').innerText();
+    const [, amount] = /([\d,]+) C-bills/.exec(await offer.innerText())!;
+    const price = Number(amount.replaceAll(',', ''));
+    const { desk: paid } = await after(page, 'Buy', () => buy.click());
+    expect(before.balance - paid.balance).toBe(price);
+    await expect(offer).toHaveCount(0);
+    await expect(market.getByRole('status')).toContainText('paid.');
+
+    const { desk: fresh } = await after(page, 'Desk', () =>
+      page.reload({ waitUntil: 'domcontentloaded' }),
+    );
+    expect(fresh).toEqual(paid);
+    expect(transactions(fresh)).toHaveLength(transactions(before).length + 1);
+    await expect(market.getByRole('status')).toContainText(name);
+    // Only its delivery counts: the company may own another unit of that name.
+    await expect(
+      market.getByTestId('unit-delivery-bought-' + offerId),
+    ).toBeVisible();
+    await expect(offer).toHaveCount(0);
   });
 });

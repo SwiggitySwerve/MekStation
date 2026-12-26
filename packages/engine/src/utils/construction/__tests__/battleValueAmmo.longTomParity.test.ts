@@ -1,10 +1,7 @@
 import { readFileSync } from 'fs';
 import * as path from 'path';
 
-import {
-  calculateAmmoBVWithExcessiveCap,
-  getNativeAmmoBVGroup,
-} from '../battleValueAmmo';
+import { calculateAmmoBVPools, getNativeAmmoBVGroup } from '../battleValueAmmo';
 import { calculateUnitBV } from '../mechBV/calculator';
 import { baseInput } from '../vehicle/__tests__/vehicleBV.test.helpers';
 import { calculateVehicleOffensiveBV } from '../vehicle/vehicleBV';
@@ -16,16 +13,16 @@ it.each(['long-tom', 'long-tom-cannon', 'ISLongTomCannon'])(
   (id) => {
     expect(getNativeAmmoBVGroup(id)).toBe('LONG_TOM_CANNON:20');
     expect(
-      calculateAmmoBVWithExcessiveCap(
+      calculateAmmoBVPools(
         [{ id, bv: 329 }],
         [{ id: 'ISLongTomCannonAmmo', bv: 41, weaponType: 'long-tom' }],
-      ),
+      ).total,
     ).toBe(41);
     expect(
-      calculateAmmoBVWithExcessiveCap(
+      calculateAmmoBVPools(
         [{ id, bv: 329 }],
         [{ id: 'ISLongTomAmmo', bv: 27, weaponType: 'long-tom' }],
-      ),
+      ).total,
     ).toBe(0);
   },
 );
@@ -33,16 +30,16 @@ it.each(['long-tom', 'long-tom-cannon', 'ISLongTomCannon'])(
 it('preserves native Long Tom artillery as a separate pool', () => {
   expect(getNativeAmmoBVGroup('ISLongTom')).toBe('LONG_TOM:25');
   expect(
-    calculateAmmoBVWithExcessiveCap(
+    calculateAmmoBVPools(
       [{ id: 'ISLongTom', bv: 368 }],
       [{ id: 'ISLongTomAmmo', bv: 27, weaponType: 'long-tom' }],
-    ),
+    ).total,
   ).toBe(27);
   expect(
-    calculateAmmoBVWithExcessiveCap(
+    calculateAmmoBVPools(
       [{ id: 'ISLongTom', bv: 368 }],
       [{ id: 'ISLongTomCannonAmmo', bv: 41, weaponType: 'long-tom' }],
-    ),
+    ).total,
   ).toBe(0);
 });
 

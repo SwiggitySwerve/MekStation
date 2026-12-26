@@ -5,7 +5,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import type { SoloSettlementReceipt } from '@/types/campaign/SoloSettlement';
-import type { IGameSession } from '@/types/gameplay';
+import type { IGameSession, IUnitGameState } from '@/types/gameplay';
 
 import {
   open,
@@ -17,7 +17,9 @@ import { GameStatus } from '@/types/gameplay';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 
+import { UnitInspector } from '../../soloBattle/SoloBattlePanels';
 import { SoloBattleReview } from '../SoloBattleReview';
+import { UnitReportTable } from '../SoloBattleReview.sections';
 import { reviewUnitRows } from '../soloReviewModel';
 
 const battle = playCampaignBattle(open());
@@ -70,14 +72,20 @@ function cells(row: HTMLElement): string[] {
 }
 
 describe('SoloBattleReview', () => {
-  it('allows keyboard users to scroll both wide tables with a named focus target', () => {
+  it('names both tables and labels every value for a phone', () => {
     renderReview({ session: seeded });
-    for (const name of ['Unit results table', 'Recorded unit state table']) {
-      const viewport = screen.getByRole('group', { name });
-      expect(viewport).toHaveAttribute('tabindex', '0');
-      expect(within(viewport).getByRole('table')).toBeVisible();
-      viewport.focus();
-      expect(viewport).toHaveFocus();
+    for (const name of ['Unit Results', 'Recorded Unit State']) {
+      const table = screen.getByRole('table', { name });
+      const headings = within(table)
+        .getAllByRole('columnheader')
+        .map((heading) => heading.textContent);
+      const [, first] = within(table).getAllByRole('row');
+      expect([
+        'Unit',
+        ...within(first)
+          .getAllByRole('cell')
+          .map((cell) => cell.getAttribute('data-label')),
+      ]).toEqual(headings);
     }
   });
   it('presents the recorded MVP designation and each top-level review panel under the page title', () => {
@@ -98,9 +106,9 @@ describe('SoloBattleReview', () => {
     );
     for (const name of [
       'Match MVP',
-      'Unit results',
-      'Rules used in this battle',
-      'Battle replay',
+      'Unit Results',
+      'Rules Used in This Battle',
+      'Battle Replay',
     ]) {
       expect(screen.getByRole('heading', { name, level: 2 })).toBeVisible();
     }
@@ -134,15 +142,10 @@ describe('SoloBattleReview', () => {
       ),
     ).toMatchObject([{ structure: 16 }]);
   });
-  it('uses a finished player copy without the seed', () => {
-    expect(finished.currentState.status).toBe(GameStatus.Completed);
-    expect(Object.hasOwn(finished.config, 'seed')).toBe(false);
-  });
-
   it('shows completion, the winner and the actual turn count', () => {
     renderReview();
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Battle complete' }),
+      screen.getByRole('heading', { level: 1, name: 'Battle Complete' }),
     ).toBeInTheDocument();
     const outcome = screen.getByTestId('solo-review-outcome');
     const expected =
@@ -162,7 +165,7 @@ describe('SoloBattleReview', () => {
     renderReview();
     const turn = screen.getByTestId('solo-review-turns');
     expect(turn).toHaveTextContent(new RegExp(`^${report.turnCount}$`));
-    expect(turn.previousElementSibling).toHaveTextContent(/^Ended on turn$/);
+    expect(turn.previousElementSibling).toHaveTextContent(/^Ended on Turn$/);
     expect(screen.queryByText(/turns played/i)).not.toBeInTheDocument();
   });
 
@@ -175,7 +178,7 @@ describe('SoloBattleReview', () => {
     });
     const turn = screen.getByTestId('solo-review-turns');
     expect(turn).toHaveTextContent(new RegExp(`^${report.turnCount}$`));
-    expect(turn.previousElementSibling).toHaveTextContent(/^Current turn$/);
+    expect(turn.previousElementSibling).toHaveTextContent(/^Current Turn$/);
     expect(screen.queryByText(/ended on turn/i)).not.toBeInTheDocument();
   });
 
@@ -235,7 +238,7 @@ describe('SoloBattleReview', () => {
     ).not.toBeInTheDocument();
     const panel = screen.getByTestId('solo-review-receipt');
     expect(
-      within(panel).getByRole('heading', { name: 'Battle result applied' }),
+      within(panel).getByRole('heading', { name: 'Battle Result Applied' }),
     ).toBeInTheDocument();
     const terms = within(panel)
       .getAllByRole('term')
@@ -287,11 +290,11 @@ describe('SoloBattleReview', () => {
     renderReview();
     const rules = screen.getByTestId('solo-review-rules');
     expect(
-      within(rules).getByRole('heading', { name: 'Rules used in this battle' }),
+      within(rules).getByRole('heading', { name: 'Rules Used in This Battle' }),
     ).toBeInTheDocument();
     expect(within(rules).queryByRole('alert')).not.toBeInTheDocument();
     expect(
-      within(rules).getByRole('list', { name: 'Changed rules' }),
+      within(rules).getByRole('list', { name: 'Changed Rules' }),
     ).toBeInTheDocument();
   });
 
@@ -302,7 +305,7 @@ describe('SoloBattleReview', () => {
       'cannot be rebuilt from the recorded events',
     );
     expect(
-      within(replay).queryByRole('button', { name: 'Next event' }),
+      within(replay).queryByRole('button', { name: 'Next Event' }),
     ).not.toBeInTheDocument();
   });
 
@@ -312,10 +315,10 @@ describe('SoloBattleReview', () => {
     const cursor = screen.getByTestId('solo-review-event-cursor');
     expect(cursor).toHaveTextContent(`Event 1 of ${total}`);
     expect(
-      screen.getByRole('button', { name: 'Previous event' }),
+      screen.getByRole('button', { name: 'Previous Event' }),
     ).toBeDisabled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Next event' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next Event' }));
     expect(cursor).toHaveTextContent(`Event 2 of ${total}`);
 
     const moved = seeded.events.findIndex((_, index) => {
@@ -331,7 +334,7 @@ describe('SoloBattleReview', () => {
       );
     });
     expect(moved).toBeGreaterThan(1);
-    fireEvent.change(screen.getByLabelText('Event position'), {
+    fireEvent.change(screen.getByLabelText('Event Position'), {
       target: { value: String(moved) },
     });
     expect(cursor).toHaveTextContent(`Event ${moved + 1} of ${total}`);
@@ -344,7 +347,7 @@ describe('SoloBattleReview', () => {
     expect(values[1]).toBe(`${expected.position.q}, ${expected.position.r}`);
     expect(values[3]).toBe(String(expected.heat));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Last event' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Last Event' }));
     expect(cursor).toHaveTextContent(`Event ${total} of ${total}`);
     const final = finished.currentState.units[playerId];
     const last = cells(stateRow(playerId));
@@ -354,14 +357,14 @@ describe('SoloBattleReview', () => {
       String(Object.values(final.armor).reduce((a, b) => a + b, 0)),
     );
     expect(last[6]).toBe(String(final.pilotWounds));
-    expect(screen.getByRole('button', { name: 'Next event' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Next Event' })).toBeDisabled();
   });
 
   it('jumps to the first event of a chosen turn', () => {
     renderReview({ session: seeded });
     const index = finished.events.findIndex((event) => event.turn === 2);
     expect(index).toBeGreaterThan(0);
-    fireEvent.change(screen.getByLabelText('Jump to turn'), {
+    fireEvent.change(screen.getByLabelText('Jump to Turn'), {
       target: { value: '2' },
     });
     expect(screen.getByTestId('solo-review-event-cursor')).toHaveTextContent(
@@ -371,12 +374,12 @@ describe('SoloBattleReview', () => {
 
   it('keeps every turn label clear of the select caret', () => {
     renderReview({ session: seeded });
-    const select = screen.getByLabelText('Jump to turn');
+    const select = screen.getByLabelText('Jump to Turn');
     const tokens = select.className.split(/\s+/);
     // The shared Select keeps its right side free for the caret.
     expect(tokens).toContain('pr-9');
     expect(tokens).not.toContain('px-2');
-    expect(select.closest('.w-36')).not.toBeNull();
+    expect(select.closest('.sm\\:w-36')).not.toBeNull();
   });
 
   it('reads the static catalog for a design name and asks the server nothing', () => {
@@ -385,7 +388,7 @@ describe('SoloBattleReview', () => {
     global.fetch = fetchSpy;
     try {
       renderReview({ session: seeded });
-      fireEvent.click(screen.getByRole('button', { name: 'Next event' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Next Event' }));
       fireEvent.click(
         screen.getByRole('button', { name: 'Apply Battle Result' }),
       );
@@ -396,5 +399,99 @@ describe('SoloBattleReview', () => {
     } finally {
       global.fetch = original;
     }
+  });
+});
+
+describe('pilots, crews and units with neither', () => {
+  const [mechId, tankId, squadId] = report.units.map((unit) => unit.unitId);
+  const base = finished.currentState.units[mechId];
+  const tank = {
+    ...finished.currentState.units[tankId],
+    heat: 0,
+    combatState: {
+      kind: 'vehicle',
+      state: {
+        motive: { driverHits: 1, commanderHits: 0, crewStunnedPhases: 0 },
+      },
+    },
+  } as unknown as IUnitGameState;
+  const squad = {
+    ...base,
+    id: squadId ?? 'squad',
+    heat: 0,
+    combatState: {
+      kind: 'squad',
+      state: { squadSize: 4, troopers: Array(4).fill({ alive: true }) },
+    },
+  } as unknown as IUnitGameState;
+  const mixed = {
+    ...finished.currentState,
+    units: {
+      [mechId]: { ...base, pilotWounds: 1 },
+      [tankId]: tank,
+      [squad.id]: squad,
+    },
+  };
+  const roster = [mechId, tankId, squad.id].map((id) => ({
+    ...finished.units[0],
+    id,
+  }));
+  const mixedReport = {
+    ...report,
+    units: [mechId, tankId, squad.id].map((unitId) => ({
+      ...report.units[0],
+      unitId,
+    })),
+  };
+  const pilotCell = (unitId: string) =>
+    within(screen.getByTestId(`solo-review-unit-${unitId}`)).getAllByRole(
+      'cell',
+    )[6];
+
+  it('says who was hurt for each kind of unit in the results table', () => {
+    render(<UnitReportTable report={mixedReport} finalState={mixed} />);
+    expect(
+      screen.getByRole('columnheader', { name: 'Pilot or Crew' }),
+    ).toBeVisible();
+    expect(pilotCell(mechId)).toHaveTextContent(/^1 Wound$/);
+    expect(pilotCell(tankId)).toHaveTextContent(/^Driver Hit$/);
+    expect(within(pilotCell(squad.id)).getByText('No Pilot')).toHaveClass(
+      'sr-only',
+    );
+    expect(pilotCell(squad.id)).not.toHaveTextContent('0');
+  });
+
+  it("keeps the Pilot Wounds heading and counts in a 'Mech battle", () => {
+    render(
+      <UnitReportTable report={report} finalState={finished.currentState} />,
+    );
+    expect(
+      screen.getByRole('columnheader', { name: 'Pilot Wounds' }),
+    ).toBeVisible();
+  });
+
+  it('gives replay rows no heat or wounds a unit does not have', () => {
+    const rows = reviewUnitRows(mixed, roster);
+    expect(rows.map((row) => row.pilotOrCrew)).toEqual([
+      { kind: 'pilot', wounds: 1 },
+      { kind: 'crew', text: 'Driver Hit' },
+      undefined,
+    ]);
+    expect(rows.map((row) => row.heat)).toEqual([base.heat, null, null]);
+  });
+
+  it('gives the live inspector no pilot row for a squad', () => {
+    render(
+      <UnitInspector
+        session={{ ...finished, currentState: mixed, units: roster }}
+        names={{}}
+        unitId={squad.id}
+        mine
+        movement={undefined}
+      />,
+    );
+    expect(screen.getByText('Armor')).toBeInTheDocument();
+    expect(screen.queryByText('Pilot Wounds')).not.toBeInTheDocument();
+    expect(screen.queryByText('Crew')).not.toBeInTheDocument();
   });
 });

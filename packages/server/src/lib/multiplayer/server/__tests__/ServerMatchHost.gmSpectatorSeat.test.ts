@@ -136,18 +136,6 @@ describe('a co-op GM in the spectator seat survives its last socket detaching', 
     await host.closeMatch();
   });
 
-  it('keeps the host a campaign GM: a drop does not migrate host privilege', async () => {
-    const { host, store } = await makeCoopMatch('active');
-    const socket = makeSocket();
-    await host.admitSocket(socket, 'pid_gm');
-
-    host.detachSocket(socket);
-    await drainDrops(host);
-
-    expect((await store.getMatchMeta(MATCH_ID)).hostPlayerId).toBe('pid_gm');
-    await host.closeMatch();
-  });
-
   it('keeps the seat and membership in a lobby match', async () => {
     const { host, store, members } = await makeCoopMatch('lobby');
     const socket = makeSocket();
@@ -213,4 +201,26 @@ describe('a co-op GM in the spectator seat survives its last socket detaching', 
     expect(await occupants(store)).toEqual(['pid_gm']);
     await host.closeMatch();
   });
+});
+
+describe('a host who left their seat to run the battle', () => {
+  it.each([
+    ['lobby', true],
+    ['active', false],
+  ] as const)(
+    'with every seat taken, in a match that is %s, is a member: %s',
+    async (status, member) => {
+      const { host, store, members } = await makeCoopMatch(status);
+      const { seats = [] } = await store.getMatchMeta(MATCH_ID);
+      await store.updateMatchMeta(MATCH_ID, {
+        playerIds: ['pid_p1', 'pid_p2'],
+        seats: seats.filter((seat) => seat.kind !== 'spectator'),
+      });
+
+      const found = await members.lookupMembership('pid_gm', MATCH_ID);
+      expect(found !== null).toBe(member);
+      expect(await members.lookupMembership('pid_other', MATCH_ID)).toBeNull();
+      await host.closeMatch();
+    },
+  );
 });

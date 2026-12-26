@@ -1,112 +1,80 @@
 /**
- * Combat journal-authority types and consume-apply seam (task 2.3).
+ * Combat journal-authority types and consume-apply seam.
  */
 
 import type { IAdaptedUnit } from '@/engine/types';
-import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
+import type {
+  IGameEvent,
+  IGameSession,
+} from '@/types/gameplay/GameSessionInterfaces';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
-
-import { resolveCombatJournalAuthorityMode } from './combatJournalAuthorityEnabled';
+import {
+  appendEvent,
+  hydrateGameSessionFromEvents,
+} from '@/utils/gameplay/gameSession';
 
 /**
- * Process-wide mode: off, shadow (compare-only), enabled. The match event
- * store is the only state authority; the journal stream
+ * Process-wide mode: off or enabled. Production runs
+ * 'enabled', so every new hosted battle is recorded in the journal; 'off'
+ * is reachable only through
+ * `_setCombatJournalAuthorityModeForTests`. A battle begun before the switch
+ * may have no journal and is then played on from the match log.
+ *
+ * The match event store is the only state authority; the journal stream
  * (`event_journal_events` and the branch index) is a derived index
  * rebuildable from it. The mode governs that mirror (including its
- * catch-up, `recoverJournalBatches`, and the revision it appends at), the
- * shadow comparator, and whether a new host may admit player intents to the
+ * catch-up, `recoverJournalBatches`, and the revision it appends at), and
+ * whether a new host may admit player intents to the
  * commit path (`journalAuthorityAdmission.ts`). Restart recovery consults a
- * persisted journal head whatever the mode (`MatchRecoveryJournalHead.ts`);
- * at 'off' none is written, so new matches recover from match events alone.
- * The mode does not gate the commit path
- * itself: `commitJournalAuthorityCommand` is gated per host in
+ * persisted journal head whatever the mode (`MatchRecoveryJournalHead.ts`).
+ * The mode does not gate the commit path itself:
+ * `commitJournalAuthorityCommand` is gated per host in
  * `ServerMatchHostJournalAuthority.ts`, and internal commands (the co-op
  * opponent) commit through it at any mode, writing only the match event
  * store while the mode is 'off'.
- * Stays 'off' until the record contract is sealed (A6, R10, R11a, envelope
- * 1.0.7, legacy read rule 1.0.4 merged, goldens sealed) AND GM combat rewind
- * is scheduled out of Preview.
  */
-export type CombatJournalAuthorityMode = 'off' | 'shadow' | 'enabled';
+export type CombatJournalAuthorityMode = 'off' | 'enabled';
 
 export const COMBAT_JOURNAL_AUTHORITY_MODE =
-  'off' as CombatJournalAuthorityMode;
-
-/** Derived so existing callers stay source-compatible. */
-export const COMBAT_JOURNAL_AUTHORITY_ENABLED =
-  COMBAT_JOURNAL_AUTHORITY_MODE === 'enabled';
+  'enabled' as CombatJournalAuthorityMode;
 
 let combatJournalAuthorityModeOverride: CombatJournalAuthorityMode | null =
   null;
 
-/**
- * Runtime mode. The jest override wins; otherwise the resolver reads the
- * production constant first and only then the two-key e2e arm (U15a).
- */
+/** Runtime mode: the test override when set, else the production constant. */
 export function getCombatJournalAuthorityMode(): CombatJournalAuthorityMode {
-  return (
-    combatJournalAuthorityModeOverride ?? resolveCombatJournalAuthorityMode()
-  );
+  return combatJournalAuthorityModeOverride ?? COMBAT_JOURNAL_AUTHORITY_MODE;
 }
 
-/** Test-only: drive shadow/enabled construction without flipping the const. */
+/** Test-only: drive construction without a journal without flipping the const. */
 export function _setCombatJournalAuthorityModeForTests(
   mode: CombatJournalAuthorityMode | null,
 ): void {
   combatJournalAuthorityModeOverride = mode;
 }
 
-/** Last shadow compare, plus counters on the host. */
-export interface ShadowComparisonRecord {
-  readonly intentId: string | undefined;
-  readonly equal: boolean;
-  readonly eventCountLive: number;
-  readonly eventCountShadow: number;
-  readonly liveDigest: string;
-  readonly shadowDigest: string;
-  readonly audienceDigests?: readonly IShadowAudienceDigestComparison[];
-  readonly reason?: string;
+let journalMirrorFailures = 0;
+
+/** Count a committed batch the journal did not take over. */
+export function recordJournalMirrorFailure(): void {
+  journalMirrorFailures += 1;
 }
 
-/** Equality evidence for one server-defined audience projection. */
-export interface IShadowAudienceDigestComparison {
-  readonly audience: string;
-  readonly liveDigest: string;
-  readonly shadowDigest: string;
-  readonly equal: boolean;
+export function getJournalMirrorFailureCount(): number {
+  return journalMirrorFailures;
+}
+
+/** Test-only: isolate the count across suites. */
+export function _resetJournalMirrorFailuresForTests(): void {
+  journalMirrorFailures = 0;
 }
 
 /**
- * Process-wide shadow evidence for 4.2 admission. Zero comparisons is
- * not a blocker: equality evidence is the deployment act of flipping
- * the process mode to 'enabled'. This counter is the tripwire that
- * un-flips admission automatically if any shadow comparison in this
- * process recorded a mismatch.
- */
-let processShadowMismatches = 0;
-
-export function recordProcessShadowComparison(
-  record: ShadowComparisonRecord,
-): void {
-  if (!record.equal) processShadowMismatches += 1;
-}
-
-export function getProcessShadowMismatchCount(): number {
-  return processShadowMismatches;
-}
-
-/** Test-only: isolate admission tripwire state across suites. */
-export function _resetProcessShadowStatsForTests(): void {
-  processShadowMismatches = 0;
-}
-
-/**
- * Host-side recovery contract for the journal-authority path (task 2.4).
+ * Host-side recovery contract for the journal-authority path.
  * Wire translation stays 2.3's STORE_FAILURE / INTERNAL_ERROR frames;
  * 3.x and 4.x consume this union, not a new protocol enum.
  */
@@ -135,7 +103,7 @@ export interface IJournalAuthorityPathResult {
   readonly recovery: JournalAuthorityRecovery | null;
 }
 
-/** Complete head tuple recorded with the one-time started fact (D4). */
+/** Complete head tuple recorded with the one-time started fact. */
 export interface IMatchJournalAuthorityHead {
   readonly streamType: 'match';
   readonly streamId: string;
@@ -180,14 +148,11 @@ export interface IDecideCommandBatchDeps {
   readonly d6Roller?: D6Roller;
 }
 
-/** Hydrate a journal-authority session with the host's RNG, dice roller, and adapted units. */
-export function hydrateJournalAuthoritySession(
-  matchId: string,
-  events: readonly IGameEvent[],
+function hostSession(
+  session: IGameSession,
   deps: IDecideCommandBatchDeps,
 ): InteractiveSession {
-  const hydrated = hydrateGameSessionFromEvents(matchId, [...events]);
-  return InteractiveSession.fromHydratedSession(hydrated, {
+  return InteractiveSession.fromHydratedSession(session, {
     random: new SeededRandom(deps.randomSeed),
     d6Roller: deps.d6Roller,
     playerUnits: deps.playerUnits,
@@ -195,18 +160,27 @@ export function hydrateJournalAuthoritySession(
   });
 }
 
-/** Fold the committed envelope. Does not re-dispatch the intent (L1). */
+/** Hydrate a journal-authority session with the host's RNG, dice roller, and adapted units. */
+export function hydrateJournalAuthoritySession(
+  matchId: string,
+  events: readonly IGameEvent[],
+  deps: IDecideCommandBatchDeps,
+): InteractiveSession {
+  return hostSession(hydrateGameSessionFromEvents(matchId, events), deps);
+}
+
+/**
+ * Fold the committed envelope onto the live battle, so an order costs the same
+ * late in a battle as early in it. Does not re-dispatch the intent (L1).
+ */
 export function foldCommittedEvents(
   live: InteractiveSession,
   committed: readonly IGameEvent[],
   deps: IDecideCommandBatchDeps,
 ): InteractiveSession {
-  const current = live.getSession();
-  return hydrateJournalAuthoritySession(
-    current.id,
-    [...current.events, ...committed],
-    deps,
-  );
+  const applied = committed.reduce(appendEvent, live.getSession());
+  const updatedAt = applied.events.at(-1)?.timestamp ?? applied.updatedAt;
+  return hostSession({ ...applied, updatedAt }, deps);
 }
 
 type ApplyCommitted = typeof foldCommittedEvents;
@@ -224,14 +198,6 @@ export function applyCommittedEvents(
 /** Test-only: corrupt or replace the APPLY pass without touching derive. */
 export function _setApplyCommittedForTests(fn: ApplyCommitted | null): void {
   applyCommittedHook = fn;
-}
-
-/** Compare applied vs committed expected digest. Isolated for falsification. */
-export function verifyAppliedDigest(
-  appliedDigest: string,
-  expectedDigest: string,
-): boolean {
-  return appliedDigest === expectedDigest;
 }
 
 let skipNextPublish = false;

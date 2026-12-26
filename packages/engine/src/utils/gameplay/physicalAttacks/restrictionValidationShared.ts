@@ -37,21 +37,6 @@ const THRASH_NON_ENTITY_TARGET_OBJECT_TYPES = new Set([
   'hexClear',
   'hexIgnite',
 ]);
-export const TACOPS_TRIP_ATTACK_OPTIONS = new Set([
-  'tacops_trip_attack',
-  'advanced_combat_tac_ops_trip_attack',
-  'tacops_trip',
-]);
-export const TACOPS_JUMP_JET_ATTACK_OPTIONS = new Set([
-  'tacops_jump_jet_attack',
-  'advanced_combat_tac_ops_jump_jet_attack',
-  'jump_jet_attack',
-]);
-export const TACOPS_GRAPPLING_OPTIONS = new Set([
-  'tacops_grappling',
-  'advanced_combat_tac_ops_grappling',
-  'grappling',
-]);
 const CHARGE_CAPABLE_UNIT_TYPES = new Set([
   'battlemech',
   'mek',
@@ -60,10 +45,6 @@ const CHARGE_CAPABLE_UNIT_TYPES = new Set([
   'industrialmech',
   'vehicle',
   'supportvehicle',
-]);
-export const NO_HOVER_CHARGE_OPTION_KEYS = new Set([
-  'nohovercharge',
-  'advancedgroundmovementnohovercharge',
 ]);
 
 export function physicalTargetObjectInvalidReason(
@@ -96,7 +77,7 @@ export function physicalTargetObjectInvalidReason(
 }
 
 /**
- * Per `implement-physical-attack-phase` task 3.5: same limb (arm or leg)
+ * Same limb (arm or leg)
  * SHALL NOT be used for both a kick and a punch in the same turn.
  * Returns the conflict when `input.limb` is already in the used-list.
  */
@@ -162,13 +143,6 @@ function targetLifecycleRestriction(
 function targetPhysicalStateRestriction(
   input: IPhysicalAttackInput,
 ): IPhysicalAttackRestriction | undefined {
-  if (input.targetIsPassenger) {
-    return blocked(
-      'Physical attacks cannot target transported passengers',
-      'TargetPassenger',
-    );
-  }
-
   if (input.targetIsSwarming && input.attackType !== 'brush-off') {
     return blocked(
       'Physical attacks cannot target units conducting a swarm attack',
@@ -249,16 +223,25 @@ export function stompsInfantry(input: IPhysicalAttackInput): boolean {
   );
 }
 
+/** Refused in the own hex by their own rules, never for range. */
+const OWN_HEX_ATTACKS: ReadonlySet<string> = new Set([
+  'kick',
+  'punch',
+  'push',
+  'trip',
+]);
+
 /**
- * Attacks that also reach another unit in the attacker's own hex. The others
- * need the next hex: arms pass over whatever shares a hex with a standing
- * 'Mech, and a push or charge needs a direction (PhysicalAttackAction.java:98,
- * KickAttackAction.java:255, PushAttackAction.java).
+ * Attacks the range rule lets into the attacker's own hex
+ * (PhysicalAttackAction.java:97-100, TripAttackAction.java:122-125). Whether one
+ * lands there is for elevation, arc and direction to say. Charge, Death From
+ * Above, grapple and jump jet attacks need the next hex.
  */
 function reachesOwnHex(input: IPhysicalAttackInput): boolean {
   return (
     input.targetDistance === 0 &&
-    (input.attackType === 'kick' || isPhysicalWeaponAttack(input.attackType))
+    (OWN_HEX_ATTACKS.has(input.attackType) ||
+      isPhysicalWeaponAttack(input.attackType))
   );
 }
 
@@ -267,9 +250,37 @@ const SAME_HEX_ATTACKS: Readonly<Partial<Record<string, string>>> = {
   thrash: 'Thrash',
   'leg-attack': "Anti-'Mech",
   swarm: "Anti-'Mech",
+  frenzy: 'Frenzy',
   'toxin-gas': 'Gas',
   'pheromone-gas': 'Gas',
 };
+
+/** The attacks a full grapple bars, besides hand weapons and clubs. */
+const GRAPPLE_BARS: ReadonlySet<string> = new Set([
+  'kick',
+  'punch',
+  'push',
+  'club',
+  'jump-jet-attack',
+]);
+
+/**
+ * A fully grappled 'Mech, held by both sides, can only break free
+ * (PhysicalAttackAction.java:142-145). A chain whip grip holds one side and has
+ * its own rule.
+ */
+function grappleLockRestriction(
+  input: IPhysicalAttackInput,
+): IPhysicalAttackRestriction | undefined {
+  const barred =
+    input.attackerGrappledTargetId !== undefined &&
+    input.attackerChainWhipGrappled !== true &&
+    (GRAPPLE_BARS.has(input.attackType) ||
+      isPhysicalWeaponAttack(input.attackType));
+  return barred
+    ? blocked('Locked in a grapple', 'AttackerAlreadyGrappled')
+    : undefined;
+}
 
 function targetDistanceRestriction(
   input: IPhysicalAttackInput,
@@ -311,6 +322,7 @@ export function sharedPhysicalTargetRestriction(
     attackerPhysicalStateRestriction(input) ??
     targetPhysicalStateRestriction(input) ??
     targetRelationshipRestriction(input) ??
+    grappleLockRestriction(input) ??
     thrashTargetRestriction(input) ??
     targetDistanceRestriction(input)
   );

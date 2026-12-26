@@ -8,14 +8,20 @@ import type {
 
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { isGyroDestroyedForType } from '@/utils/gameplay/gyroRules';
 
 import { withAmmoDumpLimits } from '../gameState/ammoDump';
 import { withShields } from '../shields';
+import {
+  isLamAirMekConversionMode,
+  normalizeNonNegativeInteger,
+} from './altitudeControlAccounting';
 import { withPowerReverse } from './backwardMove';
 import { withBattleMovement } from './conditionsMovement';
 import { withJamClearingLimits } from './jamClearingMove';
 import { withPoorPerformance } from './poorPerformance';
+import { hasQuadVeeWheels, spendsVehicleMP, withQuadVeeDrive } from './quadVee';
 import {
   applyRuntimeCapabilityAdjustments,
   runtimeCapabilityHasChanges,
@@ -33,9 +39,11 @@ import {
   withPartialWing,
   withWorkingJumpJets,
 } from './runtimeEquipment';
-import { withInfantryAbilityMP } from './runtimeInfantryMP';
+import { withInfantryAbilities } from './runtimeInfantryMP';
 import { withLegDamage, withLegDamageRunLimits } from './runtimeLegDamage';
-import { withMotiveDamage } from './runtimeMotiveDamage';
+import { withImpPulse, withMotiveDamage } from './runtimeMotiveDamage';
+import { withProtoMechDamage } from './runtimeProtoMech';
+import { withSquadLanding } from './squadFlight';
 
 function normalizedHeight(value: number | undefined): number | undefined {
   return value === undefined ? undefined : Math.max(0, Math.floor(value));
@@ -65,7 +73,9 @@ function quadVeeVehicleMovementMode(
 ): MovementMotiveMode {
   if (unit.conversionMode === 'wheeled') return 'wheeled';
   if (unit.conversionMode === 'tracked') return 'tracked';
-  return capability.movementMode === 'wheeled' ? 'wheeled' : 'tracked';
+  return capability.movementMode === 'wheeled' || hasQuadVeeWheels(unit)
+    ? 'wheeled'
+    : 'tracked';
 }
 
 function isAirborneAeroState(unit: IUnitGameState): boolean {
@@ -121,21 +131,6 @@ function altitudePositiveProtoControlMode(
   return (unit.combatState.state.altitude ?? 0) > 0 ? 'wige' : undefined;
 }
 
-function normalizedLamAirMekAltitude(unit: IUnitGameState): number {
-  const altitude = unit.lamAirMekAltitude;
-  return altitude === undefined || !Number.isFinite(altitude)
-    ? 0
-    : Math.max(0, Math.floor(altitude));
-}
-
-function isLamAirMekAltitudeState(unit: IUnitGameState): boolean {
-  return (
-    unit.conversionMode === 1 ||
-    unit.conversionMode === 'airmek' ||
-    unit.conversionMode === 'airmech'
-  );
-}
-
 function altitudeControlBlockedReason(mode: 'vtol' | 'wige'): string {
   return mode === 'vtol'
     ? AIRBORNE_VTOL_GROUND_MOVEMENT_BLOCKED_REASON
@@ -169,8 +164,8 @@ export function runtimeMovementAltitudeControlContext(
     };
   }
 
-  const lamAirMekAltitude = normalizedLamAirMekAltitude(unit);
-  if (lamAirMekAltitude <= 0 || !isLamAirMekAltitudeState(unit)) {
+  const lamAirMekAltitude = normalizeNonNegativeInteger(unit.lamAirMekAltitude);
+  if (lamAirMekAltitude <= 0 || !isLamAirMekConversionMode(unit)) {
     return undefined;
   }
   return {
@@ -255,7 +250,7 @@ export function runtimeMovementProjectionBlockedReason(
   if (
     profile &&
     isLamAirMekMode(unit, profile) &&
-    normalizedLamAirMekAltitude(unit) > 0 &&
+    normalizeNonNegativeInteger(unit.lamAirMekAltitude) > 0 &&
     movementMode !== 'wige'
   ) {
     return AIRBORNE_LAM_AIRMEK_GROUND_MOVEMENT_BLOCKED_REASON;
@@ -320,6 +315,8 @@ function conversionModeMovementPoints(
     Math.floor(capability.conversionThrustMP ?? capability.jumpMP),
   );
   if (mode === 'airmek') {
+    // Cruising and flanking above the ground. Walking and running on it, at a
+    // third of the 'Mech's MP (LandAirMek.java:388-406), is not in the app.
     const walkMP = thrust * 3;
     return { walkMP, runMP: Math.ceil(walkMP * 1.5) };
   }
@@ -343,6 +340,37 @@ function conversionModeMovementHeatProfile(
   const mode = normalizedConversionMode(unit.conversionMode, profile);
   if (profile.kind === 'lam' && mode === 'airmek') return 'airmek';
   return quadVeeRuntimeMovementHeatProfile(unit, capability, profile);
+}
+
+export const TAXIING_AIRCRAFT_CANNOT_RUN_REASON =
+  'An aircraft on the ground taxis: it cannot run';
+
+export const LANDED_AIRCRAFT_CANNOT_EVADE_REASON =
+  'An aircraft on the ground cannot evade';
+
+/**
+ * An aircraft on the ground, or a Land-Air 'Mech there in fighter mode, moves
+ * at one speed and does not run (MegaMek 48fcb2f64 Aero.java:1656-1665,
+ * LandAirMek.java:416-423). On the ground only a 'Mech or a vehicle may evade,
+ * and a Land-Air 'Mech stays a 'Mech (MovementDisplay.java:4138).
+ */
+function withTaxiLimit(
+  unit: IUnitGameState,
+  capability: IMovementCapability,
+): IMovementCapability {
+  const profile = capability.unitHeightProfile;
+  const taxis =
+    profile?.kind === 'lam'
+      ? isLamFighterMode(unit, profile) && !isAirborneAeroState(unit)
+      : unit.combatState?.kind === 'aero' && !isInFlight(unit);
+  if (!taxis) return capability;
+  return {
+    ...capability,
+    runBarred: capability.runBarred ?? TAXIING_AIRCRAFT_CANNOT_RUN_REASON,
+    ...(profile?.kind === 'lam'
+      ? {}
+      : { evadeBarred: LANDED_AIRCRAFT_CANNOT_EVADE_REASON }),
+  };
 }
 
 function infantryMountHeight(
@@ -396,19 +424,30 @@ export function resolveRuntimeMovementCapability(
   capability: IMovementCapability | undefined,
 ): IMovementCapability | undefined {
   if (!capability) return undefined;
-  const placed = withBattleMovement(unit, capability);
-  if (placed !== capability) {
+  const grounded = withSquadLanding(unit, capability);
+  const placed = withBattleMovement(unit, grounded);
+  if (placed !== grounded) {
     return resolveRuntimeMovementCapability(unit, placed);
   }
 
-  const profile = capability.unitHeightProfile;
-  const converted = movesInOtherMode(unit, profile);
-  const driven = withMotiveDamage(
+  const profile = grounded.unitHeightProfile;
+  const otherMode = movesInOtherMode(unit, profile);
+  const drives =
+    profile?.kind === 'quadvee' && spendsVehicleMP(unit, otherMode);
+  const converted = profile?.kind === 'quadvee' ? drives : otherMode;
+  const driven = withProtoMechDamage(
     unit,
-    withInfantryAbilityMP(unit, capability),
+    withMotiveDamage(unit, withInfantryAbilities(unit, grounded)),
   );
   const jetted = withWorkingJumpJets(unit, driven);
-  const damaged = withLegDamage(unit, jetted, converted);
+  const damaged = withImpPulse(
+    unit,
+    drives
+      ? withQuadVeeDrive(unit, jetted)
+      : converted
+        ? jetted
+        : withLegDamage(unit, jetted),
+  );
   const adjustments = runtimeMovementCapabilityAdjustments(
     unit,
     damaged,
@@ -426,7 +465,10 @@ export function resolveRuntimeMovementCapability(
       unit,
       withPowerReverse(
         unit,
-        withPoorPerformance(unit, withAmmoDumpLimits(unit, after)),
+        withPoorPerformance(
+          unit,
+          withAmmoDumpLimits(unit, withTaxiLimit(unit, after)),
+        ),
       ),
     );
   if (converted) return limited(adjusted);

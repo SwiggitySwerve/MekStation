@@ -18,51 +18,60 @@ import type { CombatLocation } from '@/types/gameplay/CombatLocationTypes';
 import type {
   IAttackDeclaredPayload,
   IAttackInvalidPayload,
+  IWeaponAttackData,
 } from '@/types/gameplay/GameSessionAttackEvents';
+import type { IHexAttackDeclaredPayload } from '@/types/gameplay/GameSessionHexAttackEvents';
 import type {
   IGameSession,
   IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
-import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
+import type {
+  IndirectFireBasis,
+  WeaponFireMode,
+} from '@/types/gameplay/IndirectFireInterfaces';
 
-import { getFrontCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 
+import { flightAttackBlockedReason } from './aerospace/flightAttack';
 import { groundToAirIndirectWeaponBlockedReason } from './aerospace/groundToAir';
+import { isStrafing } from './aerospace/strafing';
+import { fireTargetsThisTurn, isSecondaryTarget } from './attackTargets';
+import { microBombTargetBlockedReason } from './battlearmor/microBombs';
+import { popUpMineTargetBlockedReason } from './battlearmor/popUpMines';
 import { swarmHostId } from './battlearmor/swarm';
 import {
-  analyzeLegacyNameOnlyWeaponEntries,
+  chainWhipArm,
+  chainWhipPartnerId,
+  chainWhipTargetBlockedReason,
+} from './chainWhipHold';
+import { primaryTargetLimit } from './crewSeats';
+import {
   buildEffectiveRosterForWeapon,
   buildLegacyWeaponLegalityMatchSets,
   getManifestWeaponCriticalStatus,
   hasExactDestroyedEntry,
   resolveLiveWeaponLegalityRoster,
-  type ILegacyWeaponEntriesAnalysis,
   type ILegacyWeaponLegalityMatchSets,
-  type IManifestWeaponCriticalStatus,
   type IWeaponIdentityCandidate,
-  type LegacyNameOnlyMatchPolicy,
 } from './criticalWeaponIdentity';
+import { demolitionBlockedReason } from './demolitionState';
 import { tagTargetBlockedReason } from './designatorMarkers';
 import { stealthSecondaryTargetBlockedReason } from './electronicWarfare/fromUnits';
-import { normalizeWeaponMountLocation } from './hullDownRestrictions';
+import { coordToKey } from './hexMath';
+import { canonicalWeaponMountLocation } from './hullDownRestrictions';
 import {
   indirectWithDirectLosBlockedReason,
   isIndirectFireCapable,
+  isMortar,
   needsIndirectAskedFor,
 } from './indirectFire';
+import { mineLayingBlockedReason } from './minefields/mineDispensers';
+import { clearingTakesAttacks } from './movement/jamClearingMove';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
 import { sensorsDestroyedReason } from './sensorDamage';
 import { isRearMountedWeapon, raisedShieldsCovering } from './shields';
+import { taserTargetBlockedReason } from './tasers';
 import { getUnitLifecycle, getUnitOperability } from './unitOperability';
-
-export {
-  analyzeLegacyNameOnlyWeaponEntries,
-  getManifestWeaponCriticalStatus,
-  type ILegacyWeaponEntriesAnalysis,
-  type IManifestWeaponCriticalStatus,
-  type LegacyNameOnlyMatchPolicy,
-};
 
 type AttackerInoperableReason =
   | 'destroyed'
@@ -70,7 +79,9 @@ type AttackerInoperableReason =
   | 'ejected'
   | 'pilot_unconscious'
   | 'shutdown'
-  | 'clearing_jam';
+  | 'clearing_jam'
+  | 'came_off_host'
+  | 'laying_mines';
 
 interface IAttackerOperabilityCheck {
   readonly canAttack: boolean;
@@ -86,7 +97,9 @@ interface ITargetOnFieldCheck {
 export type LiveWeaponLegalityUnitState = Partial<
   Pick<
     IUnitGameState,
+    | 'combatState'
     | 'componentDamage'
+    | 'coreFlamers'
     | 'destroyedLocations'
     | 'destroyedEquipment'
     | 'jammedWeapons'
@@ -98,6 +111,9 @@ export type LiveWeaponLegalityUnitState = Partial<
     | 'shieldModes'
     | 'shutdown'
     | 'pilotConscious'
+    | 'grappledUnitId'
+    | 'grappleSide'
+    | 'isChainWhipGrappled'
   >
 >;
 
@@ -109,10 +125,6 @@ export interface ILiveWeaponLegalityOptions {
    * `unit.criticalSlotManifest`.
    */
   readonly roster?: readonly ILiveWeaponCandidate[];
-  /**
-   * Explicit policy for legacy name-only entries (`'counted-budget'` default).
-   */
-  readonly legacyNameOnlyPolicy?: LegacyNameOnlyMatchPolicy;
 }
 
 export interface ILiveWeaponCandidate extends IWeaponIdentityCandidate {
@@ -129,6 +141,7 @@ type LiveWeaponInoperableCause =
   | 'jammed'
   | 'capacitor_charging'
   | 'shield_raised'
+  | 'chain_whip_grapple'
   | 'no_working_guns'
   | 'linked_to_array';
 
@@ -152,27 +165,18 @@ interface IAttackLiveLegalityFailure {
   readonly weaponId?: string;
 }
 
-const REAR_TORSO_SHORTHAND: Readonly<Record<string, string>> = {
-  ctr: 'center_torso',
-  ltr: 'left_torso',
-  rtr: 'right_torso',
-};
-
-export function canonicalWeaponMountLocation(
-  location: string | null | undefined,
-): string | undefined {
-  const normalized = normalizeWeaponMountLocation(location);
-  if (!normalized) return undefined;
-  const expanded = REAR_TORSO_SHORTHAND[normalized] ?? normalized;
-  return getFrontCombatLocation(expanded as CombatLocation);
-}
-
 export function checkAttackerOperability(
   attackerId: string,
   attacker: IUnitGameState,
 ): IAttackerOperabilityCheck {
   if (getUnitOperability(attacker).canAct) {
-    if (!attacker.clearingJams) return { canAttack: true };
+    if (mineLayingBlockedReason(attacker))
+      return {
+        canAttack: false,
+        inoperableReason: 'laying_mines',
+        details: `Attacker '${attackerId}' laid mines this turn and cannot declare attacks`,
+      };
+    if (!clearingTakesAttacks(attacker)) return { canAttack: true };
     return {
       canAttack: false,
       inoperableReason: 'clearing_jam',
@@ -192,7 +196,9 @@ export function checkAttackerOperability(
         ? ['destroyed', 'is destroyed']
         : !lifecycle.crewConscious
           ? ['pilot_unconscious', 'has an unconscious pilot']
-          : ['shutdown', 'is shut down'];
+          : lifecycle.shutdown
+            ? ['shutdown', 'is shut down']
+            : ['came_off_host', 'came off its host this turn'];
   return {
     canAttack: false,
     inoperableReason,
@@ -263,6 +269,7 @@ const FAILURE_REASONS: Partial<
   linked_to_array: 'InvalidTarget',
   capacitor_charging: 'InvalidTarget',
   shield_raised: 'InvalidTarget',
+  chain_whip_grapple: 'InvalidTarget',
 };
 
 function weaponFailure(
@@ -284,8 +291,6 @@ function weaponFailure(
 function legacyMatchSetsForUnit(
   unit: LiveWeaponLegalityUnitState,
   roster: readonly ILiveWeaponCandidate[],
-  rosterKnownComplete: boolean,
-  policy: LegacyNameOnlyMatchPolicy,
 ): ILegacyWeaponLegalityMatchSets {
   return buildLegacyWeaponLegalityMatchSets({
     weaponsDestroyed: unit.componentDamage?.weaponsDestroyed,
@@ -294,8 +299,6 @@ function legacyMatchSetsForUnit(
     destroyedLocations: unit.destroyedLocations,
     weaponLocationById: unit.weaponLocationById,
     roster,
-    rosterKnownComplete,
-    policy,
     canonicalizeLocation: canonicalWeaponMountLocation,
   });
 }
@@ -312,6 +315,21 @@ function behindRaisedShield(
   if (!location) return false;
   const rear = isRearMountedWeapon(unit, id);
   return raisedShieldsCovering(unit, location, rear).length > 0;
+}
+
+/**
+ * In a chain whip grip no rear weapon fires, nor one in the gripped arm
+ * (ComputeToHitIsImpossible.java:285-301).
+ */
+function behindChainWhip(
+  weapon: ILiveWeaponCandidate,
+  unit: LiveWeaponLegalityUnitState,
+  id: string,
+): boolean {
+  if (chainWhipPartnerId(unit) === undefined) return false;
+  if (isRearMountedWeapon(unit, id)) return true;
+  const stored = weapon.location ?? unit.weaponLocationById?.[id];
+  return canonicalWeaponMountLocation(stored) === `${chainWhipArm(unit)}_arm`;
 }
 
 function evaluateSingleWeaponLegality(
@@ -377,6 +395,13 @@ function evaluateSingleWeaponLegality(
       `Weapon '${id}' is behind a raised shield and cannot fire`,
     );
   }
+  if (behindChainWhip(weapon, unit, id)) {
+    return weaponFailure(
+      'chain_whip_grapple',
+      id,
+      `Weapon '${id}' cannot fire in a chain whip grip`,
+    );
+  }
   return { legal: true };
 }
 
@@ -419,10 +444,6 @@ export function getLiveWeaponLegality(
   unit?: LiveWeaponLegalityUnitState,
   options?: ILiveWeaponLegalityOptions,
 ): LiveWeaponLegalityResult {
-  if (weapon.destroyed === true) {
-    const id = weapon.weaponId ?? weapon.id ?? '';
-    return weaponFailure('static_destroyed', id, `Weapon '${id}' is destroyed`);
-  }
   if (!unit)
     return evaluateWeaponInRoster(
       weapon,
@@ -431,8 +452,7 @@ export function getLiveWeaponLegality(
       options?.roster ?? [],
     );
 
-  const policy = options?.legacyNameOnlyPolicy ?? 'counted-budget';
-  const { roster, rosterKnownComplete } = buildEffectiveRosterForWeapon(
+  const roster = buildEffectiveRosterForWeapon(
     weapon,
     unit.criticalSlotManifest,
     options?.roster,
@@ -440,7 +460,7 @@ export function getLiveWeaponLegality(
   return evaluateWeaponInRoster(
     weapon,
     unit,
-    legacyMatchSetsForUnit(unit, roster, rosterKnownComplete, policy),
+    legacyMatchSetsForUnit(unit, roster),
     options?.roster ?? [],
   );
 }
@@ -455,8 +475,6 @@ function batchLegacyMatchSets(
     unit,
     resolveLiveWeaponLegalityRoster(roster, unit.criticalSlotManifest) ??
       candidates,
-    true,
-    options?.legacyNameOnlyPolicy ?? 'counted-budget',
   );
 }
 
@@ -508,22 +526,44 @@ export function findDuplicateWeaponIds(weaponIds: readonly string[]): string[] {
   return [...duplicates];
 }
 
+/**
+ * What the unit has declared to shoot at this turn, in order. A hex counts as
+ * a target like a unit; its coordinates stand for the target's id.
+ */
 export function* declaredAttacksForTurn(
   session: Pick<IGameSession, 'events' | 'currentState'>,
   attackerId: string,
-): Generator<IAttackDeclaredPayload> {
+): Generator<
+  Pick<IAttackDeclaredPayload, 'targetId' | 'weapons' | 'weaponAttacks'>
+> {
   const currentTurn = session.currentState.turn;
   for (const event of session.events) {
-    if (
-      event.turn !== currentTurn ||
-      event.type !== GameEventType.AttackDeclared
-    ) {
+    if (event.turn !== currentTurn) continue;
+    if (event.type === GameEventType.HexAttackDeclared) {
+      const shots = event.payload as IHexAttackDeclaredPayload;
+      if (shots.attackerId !== attackerId) continue;
+      const { weaponAttacks } = shots;
+      yield {
+        targetId: coordToKey(shots.hex),
+        weapons: weaponAttacks.map(({ weaponId }) => weaponId),
+        weaponAttacks,
+      };
       continue;
     }
+    if (event.type !== GameEventType.AttackDeclared) continue;
     const payload = event.payload as IAttackDeclaredPayload;
     if (payload.attackerId !== attackerId) continue;
     yield payload;
   }
+}
+
+/** Artillery that lands on a later turn is fired apart from the turn's other fire. */
+export function landsLater({
+  weaponAttacks,
+}: {
+  readonly weaponAttacks?: readonly IWeaponAttackData[];
+}): boolean {
+  return !!weaponAttacks?.some(({ landsTurn }) => landsTurn !== undefined);
 }
 
 /** Every weapon the unit has declared this turn, in order. */
@@ -557,6 +597,7 @@ function invalidTargetFailure(
 }
 
 export function evaluateAttackDeclaration(input: {
+  readonly volleyTargetIds?: readonly string[];
   readonly session: Pick<IGameSession, 'events' | 'currentState'>;
   readonly attackerId: string;
   readonly targetId: string;
@@ -577,19 +618,34 @@ export function evaluateAttackDeclaration(input: {
       input.weaponIds[0],
     );
   }
-  const blind = sensorsDestroyedReason(input.attackerUnit);
+  const blind =
+    demolitionBlockedReason(input.attackerUnit) ??
+    sensorsDestroyedReason(input.attackerUnit);
   if (blind) return invalidTargetFailure(blind, input.weaponIds[0]);
   const targetOnField = checkTargetOnField(input.targetId, input.targetUnit);
   if (!targetOnField.onField) {
     return invalidTargetFailure(targetOnField.details!, input.weaponIds[0]);
   }
-  const [first] = declaredAttacksForTurn(input.session, input.attackerId);
+  // Every shot of a strafing run uses the same weapons and none is secondary.
+  const strafes = isStrafing(input.attackerUnit);
   const unavailable =
+    chainWhipTargetBlockedReason(input.attackerUnit, input.targetId) ??
     nativeDamageTargetBlockedReason(input.targetUnit) ??
+    (input.targetUnit &&
+      flightAttackBlockedReason(input.attackerUnit, input.targetUnit)) ??
     stealthSecondaryTargetBlockedReason(
       input.targetUnit,
-      input.targetId,
-      first?.targetId,
+      isSecondaryTarget(
+        input.targetId,
+        strafes
+          ? []
+          : fireTargetsThisTurn(
+              input.session,
+              input.attackerId,
+              input.volleyTargetIds,
+            ),
+        primaryTargetLimit(input.attackerUnit),
+      ),
     );
   if (unavailable) return invalidTargetFailure(unavailable, input.weaponIds[0]);
   const [duplicateId] = findDuplicateWeaponIds(input.weaponIds);
@@ -599,11 +655,13 @@ export function evaluateAttackDeclaration(input: {
       duplicateId,
     );
   }
-  const [reusedId] = findAlreadyDeclaredWeaponIdsForTurn(
-    input.session,
-    input.attackerId,
-    input.weaponIds,
-  );
+  const [reusedId] = strafes
+    ? []
+    : findAlreadyDeclaredWeaponIdsForTurn(
+        input.session,
+        input.attackerId,
+        input.weaponIds,
+      );
   if (reusedId !== undefined) {
     return invalidTargetFailure(
       `Weapon '${reusedId}' has already been declared this turn`,
@@ -614,6 +672,7 @@ export function evaluateAttackDeclaration(input: {
 }
 
 export function evaluateInitialAttackLiveLegality(input: {
+  readonly volleyTargetIds?: readonly string[];
   readonly session: Pick<IGameSession, 'events' | 'currentState'>;
   readonly attackerId: string;
   readonly targetId: string;
@@ -650,12 +709,7 @@ export function evaluateInitialAttackLiveLegality(input: {
       input.unitWeapons,
       input.attackerUnit.criticalSlotManifest,
     ) ?? candidates;
-  const legacyContext = legacyMatchSetsForUnit(
-    input.attackerUnit,
-    roster,
-    true,
-    'counted-budget',
-  );
+  const legacyContext = legacyMatchSetsForUnit(input.attackerUnit, roster);
   let firstBlocked: IAttackLiveLegalityFailure | undefined;
   for (const candidate of candidates) {
     const legality = evaluateWeaponInRoster(
@@ -680,7 +734,20 @@ export function evaluateInitialAttackLiveLegality(input: {
     : undefined;
 }
 
-/** Apply the target restrictions of TAG, then of an indirect trajectory. */
+/** Why TAG, pop-up mines, a taser or a bomb rack cannot be used on this target, if so. */
+export function weaponTargetBlockedReason(
+  target: IUnitGameState | undefined,
+  weapon: Parameters<typeof tagTargetBlockedReason>[1],
+): string | undefined {
+  return (
+    tagTargetBlockedReason(target, weapon) ??
+    popUpMineTargetBlockedReason(target, weapon) ??
+    taserTargetBlockedReason(target, weapon) ??
+    microBombTargetBlockedReason(weapon)
+  );
+}
+
+/** Apply the target restrictions of a weapon, then of an indirect trajectory. */
 export function indirectTrajectoryBlockedReason(
   attacker: IUnitGameState | undefined,
   target: IUnitGameState | undefined,
@@ -694,8 +761,8 @@ export function indirectTrajectoryBlockedReason(
   },
   hasDirectLos: boolean | undefined,
 ): string | undefined {
-  const tagBlocked = tagTargetBlockedReason(target, weapon);
-  if (tagBlocked) return tagBlocked;
+  const targetBlocked = weaponTargetBlockedReason(target, weapon);
+  if (targetBlocked) return targetBlocked;
   if (weapon.mode !== 'Indirect') return undefined;
   const airborne =
     attacker &&
@@ -713,15 +780,18 @@ export function indirectTrajectoryBlockedReason(
 
 /**
  * Whether a shot in this mode may go without a direct line. An MML or an
- * improved ATM must be told to (`needsIndirectAskedFor`).
+ * improved ATM must be told to (`needsIndirectAskedFor`). Without a spotter or
+ * a mark, basis 'blind', only a mortar may.
  */
 export function canWeaponFireIndirectly(
   weaponId: string,
   requestedMode?: WeaponFireMode,
   weaponName?: string,
+  basis?: IndirectFireBasis,
 ): boolean {
   return (
     isIndirectFireCapable(weaponId, weaponName) &&
+    (basis !== 'blind' || isMortar(weaponId, weaponName)) &&
     requestedMode !== 'Direct' &&
     (requestedMode === 'Indirect' ||
       !needsIndirectAskedFor(weaponId, weaponName))
@@ -734,6 +804,7 @@ export function firstBlockedDirectOnlyWeaponForIndirectShot<
 >(
   weapons: readonly T[],
   weaponModesByWeaponId?: Readonly<Record<string, WeaponFireMode>>,
+  basis?: IndirectFireBasis,
 ): T | undefined {
   return weapons.find(
     (weapon) =>
@@ -741,12 +812,14 @@ export function firstBlockedDirectOnlyWeaponForIndirectShot<
         weapon.weaponId,
         weaponModesByWeaponId?.[weapon.weaponId],
         weapon.weaponName,
+        basis,
       ),
   );
 }
 
 export function evaluateIndirectLosWeaponGate(input: {
   readonly indirectAllowed: boolean;
+  readonly basis?: IndirectFireBasis;
   readonly usableWeaponAttacks: readonly Pick<
     IWeaponAttack,
     'weaponId' | 'weaponName'
@@ -764,6 +837,7 @@ export function evaluateIndirectLosWeaponGate(input: {
   const blocked = firstBlockedDirectOnlyWeaponForIndirectShot(
     input.usableWeaponAttacks,
     input.weaponModesByWeaponId,
+    input.basis,
   );
   return blocked
     ? {

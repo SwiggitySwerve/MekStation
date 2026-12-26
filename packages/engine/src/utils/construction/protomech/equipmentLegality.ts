@@ -10,6 +10,8 @@
  *     applies them only when the motive changes (PMStructureTab.java:496).
  *   - PMEquipmentTab.showInLoadOut: jump jets, MASC, partial wing, magnetic
  *     clamp and UMU are edited elsewhere and are not listed as loadout.
+ *     MekStation has no other field for the partial wing, so this tab adds it
+ *     and lists it.
  *
  * The catalog represents both Java flags the same way: F_PROTO_WEAPON on a weapon
  * and F_PROTOMEK_EQUIPMENT on a miscellaneous item (ProtoMekUtil.java:50-67) are
@@ -23,6 +25,7 @@
 import { EquipmentCategory } from '@/types/equipment';
 
 import { isProtoEDPArmorMount } from './armorType';
+import { compactId } from './compactId';
 
 export interface ProtoMechCatalogCandidate {
   readonly category: EquipmentCategory;
@@ -38,19 +41,18 @@ export function isProtoMechCatalogEquipment(
 }
 
 /** Matched on the id with case, spaces and punctuation removed (BLK name or catalog id). */
-const HIDDEN_FROM_LOADOUT =
-  /jumpjet|masc|myomerbooster|partialwing|magneticclamp|umu/;
+const HIDDEN_FROM_LOADOUT = /jumpjet|masc|myomerbooster|magneticclamp|umu/;
 
 /**
  * PMEquipmentTab.showInLoadOut: is the mount listed in the Equipment tab?
+ * Unlike MegaMekLab it lists the partial wing, which only this tab can remove.
  * MekStation additionally leaves out the Electric Discharge armor mount: the armor
  * owner creates and removes it with the armor type (setProtoArmorEquipment), so
  * moving or removing it here would separate the mount from the armor choice.
  */
 export function isProtoMechLoadoutMount(equipmentId: string): boolean {
   return (
-    !HIDDEN_FROM_LOADOUT.test(
-      equipmentId.toLowerCase().replace(/[^a-z0-9]/g, ''),
-    ) && !isProtoEDPArmorMount(equipmentId)
+    !HIDDEN_FROM_LOADOUT.test(compactId(equipmentId)) &&
+    !isProtoEDPArmorMount(equipmentId)
   );
 }

@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 
 import { StockCompareView } from '@/pages-modules/compare/StockCompareView';
 import { TechBase } from '@/types/enums/TechBase';
@@ -101,6 +107,56 @@ describe('StockCompareView', () => {
     ).toHaveTextContent('100t - Mixed');
   });
 
+  it('holds four units when a fifth is picked while the fourth loads', async () => {
+    const entries = [1, 2, 3, 4, 5].map((n) => ({
+      ...atlasEntry,
+      id: `atlas-${n}`,
+      name: `Atlas ${n}`,
+      variant: String(n),
+    }));
+    const held: Array<() => void> = [];
+    let hold = false;
+    global.fetch = jest.fn((url: string) => {
+      const respond = () => ({
+        ok: true,
+        status: 200,
+        json: async () =>
+          url.startsWith('/api/catalog')
+            ? { success: true, data: entries }
+            : {
+                success: true,
+                data: {
+                  id: decodeURIComponent(url.split('=')[1]),
+                  name: 'Atlas',
+                  tonnage: 100,
+                  techBase: 'INNER_SPHERE',
+                  movement: { walk: 3, jump: 0 },
+                },
+              },
+      });
+      if (!hold) return Promise.resolve(respond());
+      return new Promise((resolve) => held.push(() => resolve(respond())));
+    }) as unknown as typeof fetch;
+
+    render(<StockCompareView />);
+    const search = () => screen.getByRole('textbox');
+    const add = (n: number) =>
+      screen.findByRole('button', { name: `Add Atlas ${n} to comparison` });
+    for (const n of [1, 2, 3]) {
+      fireEvent.change(search(), { target: { value: 'atl' } });
+      fireEvent.click(await add(n));
+      await waitFor(() => expect(search()).toHaveValue(''));
+    }
+
+    hold = true;
+    fireEvent.change(search(), { target: { value: 'atl' } });
+    fireEvent.click(await add(4));
+    fireEvent.click(await add(5));
+    await act(async () => held.forEach((release) => release()));
+
+    expect(screen.getAllByRole('button', { name: /^Remove / })).toHaveLength(4);
+  });
+
   it('still searches the catalog and adds a stock unit', async () => {
     render(<StockCompareView />);
     expect(global.fetch).toHaveBeenCalledWith(
@@ -129,5 +185,36 @@ describe('StockCompareView', () => {
     expect(screen.getAllByRole('rowheader', { name: 'Tonnage' })).toHaveLength(
       1,
     );
+  });
+
+  it.each([
+    {
+      failure: 'a refused answer',
+      answer: () =>
+        Promise.resolve({
+          ok: false,
+          status: 404,
+          json: async () => ({ success: false }),
+        } as Response),
+    },
+    {
+      failure: 'a lost connection',
+      answer: () => Promise.reject(new Error('offline')),
+    },
+  ])('says so and keeps the search after $failure', async ({ answer }) => {
+    render(<StockCompareView />);
+    const search = screen.getByRole('textbox');
+    fireEvent.change(search, { target: { value: 'atl' } });
+    const add = await screen.findByRole('button', { name: /Add Atlas/ });
+    jest.mocked(global.fetch).mockImplementationOnce(answer);
+    fireEvent.click(add);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not load Atlas AS7-D',
+    );
+    expect(search).toHaveValue('atl');
+
+    fireEvent.click(await screen.findByRole('button', { name: /Add Atlas/ }));
+    await waitFor(() => expect(search).toHaveValue(''));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

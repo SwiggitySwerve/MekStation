@@ -3,6 +3,7 @@ import type { IAttackInvalidPayload } from '@/types/gameplay/GameSessionAttackEv
 
 import type { IWeaponIdentityCandidate } from './criticalWeaponManifestStatus';
 
+import { isStrafing } from './aerospace/strafing';
 import { createAttackInvalidEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
 import { canFireInSameHex } from './infantry/ranged';
@@ -33,6 +34,30 @@ export function appendAttackInvalid(
       weaponId,
       details,
     ),
+  );
+}
+
+/** One AttackInvalid for each weapon of a refused attack, or one naming none. */
+function appendInvalidForEach(
+  session: IGameSession,
+  attackerId: string,
+  targetId: string,
+  weaponIds: readonly string[],
+  reason: IAttackInvalidPayload['reason'],
+  details: string,
+): IGameSession {
+  const eventWeaponIds = weaponIds.length > 0 ? weaponIds : [undefined];
+  return eventWeaponIds.reduce(
+    (currentSession, weaponId) =>
+      appendAttackInvalid(
+        currentSession,
+        attackerId,
+        targetId,
+        reason,
+        details,
+        weaponId,
+      ),
+    session,
   );
 }
 
@@ -77,18 +102,12 @@ export function invalidateSameHexAttack(
     })
   )
     return null;
-  return appendEvent(
+  return appendAttackInvalid(
     session,
-    createAttackInvalidEvent(
-      session.id,
-      session.events.length,
-      session.currentState.turn,
-      attackerId,
-      targetId,
-      'SameHex',
-      undefined,
-      zeroRangeAttackDetails(attackerPos, targetPos),
-    ),
+    attackerId,
+    targetId,
+    'SameHex',
+    zeroRangeAttackDetails(attackerPos, targetPos),
   );
 }
 
@@ -101,7 +120,8 @@ function invalidTargetDetails(
   if (target.destroyed) return `Target '${targetId}' is destroyed`;
   if (target.hasRetreated) return `Target '${targetId}' has retreated`;
   if (target.hasEjected) return `Target '${targetId}' has ejected`;
-  if (target.side === attacker.side) {
+  // A strafing run hits friends in its hexes too (FiringDisplay.java:1494).
+  if (target.side === attacker.side && !isStrafing(attacker)) {
     return `Target '${targetId}' is on the same side as attacker`;
   }
   return null;
@@ -123,23 +143,13 @@ export function invalidateInvalidTargetAttack(
   );
   if (!details) return null;
 
-  const eventWeaponIds = weaponIds.length > 0 ? weaponIds : [undefined];
-  return eventWeaponIds.reduce(
-    (currentSession, weaponId) =>
-      appendEvent(
-        currentSession,
-        createAttackInvalidEvent(
-          currentSession.id,
-          currentSession.events.length,
-          currentSession.currentState.turn,
-          attackerId,
-          targetId,
-          'InvalidTarget',
-          weaponId,
-          details,
-        ),
-      ),
+  return appendInvalidForEach(
     session,
+    attackerId,
+    targetId,
+    weaponIds,
+    'InvalidTarget',
+    details,
   );
 }
 
@@ -167,23 +177,13 @@ export function invalidateEvadingAttackerAttack(
   if (!attacker?.isEvading) return null;
 
   const details = evadingAttackerAttackDetails(attackerId);
-  const eventWeaponIds = weaponIds.length > 0 ? weaponIds : [undefined];
-  return eventWeaponIds.reduce(
-    (currentSession, weaponId) =>
-      appendEvent(
-        currentSession,
-        createAttackInvalidEvent(
-          currentSession.id,
-          currentSession.events.length,
-          currentSession.currentState.turn,
-          attackerId,
-          targetId,
-          'AttackerEvading',
-          weaponId,
-          details,
-        ),
-      ),
+  return appendInvalidForEach(
     session,
+    attackerId,
+    targetId,
+    weaponIds,
+    'AttackerEvading',
+    details,
   );
 }
 
@@ -197,18 +197,13 @@ export function invalidateChargingAttackerAttack(
   if (!attacker?.madeMovementAttackThisTurn) return null;
 
   const details = chargingAttackerAttackDetails(attackerId);
-  const eventWeaponIds = weaponIds.length > 0 ? weaponIds : [undefined];
-  return eventWeaponIds.reduce(
-    (currentSession, weaponId) =>
-      appendAttackInvalid(
-        currentSession,
-        attackerId,
-        targetId,
-        'AttackerCharging',
-        details,
-        weaponId,
-      ),
+  return appendInvalidForEach(
     session,
+    attackerId,
+    targetId,
+    weaponIds,
+    'AttackerCharging',
+    details,
   );
 }
 
@@ -222,22 +217,12 @@ export function invalidateSprintingAttackerAttack(
   if (attacker?.sprintedThisTurn !== true) return null;
 
   const details = sprintingAttackerAttackDetails(attackerId);
-  const eventWeaponIds = weaponIds.length > 0 ? weaponIds : [undefined];
-  return eventWeaponIds.reduce(
-    (currentSession, weaponId) =>
-      appendEvent(
-        currentSession,
-        createAttackInvalidEvent(
-          currentSession.id,
-          currentSession.events.length,
-          currentSession.currentState.turn,
-          attackerId,
-          targetId,
-          'AttackerSprinted',
-          weaponId,
-          details,
-        ),
-      ),
+  return appendInvalidForEach(
     session,
+    attackerId,
+    targetId,
+    weaponIds,
+    'AttackerSprinted',
+    details,
   );
 }

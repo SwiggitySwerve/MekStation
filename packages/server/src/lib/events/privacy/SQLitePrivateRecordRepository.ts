@@ -1,5 +1,5 @@
 /**
- * SQLite private-record repository (authority-audit PR 5, design D4).
+ * SQLite private-record repository.
  *
  * Borrowed-handle adapter over the v12 private_record,
  * private_access_audit, and private_retention_state tables. Opaque refs
@@ -7,12 +7,12 @@
  * export, erase, and redact recheck authorizeHumanAction kind
  * 'private-audit' and then require server-derived role gm.
  *
- * Server-internal only. Not wired into live intent, export, or
- * retention-job paths; later PRs own that seam.
+ * Server-internal only.
  */
 
 import type Database from 'better-sqlite3';
 
+import { isNonempty } from '@/lib/events/audit/actionAuditGuards';
 import {
   isPrivateRetentionPolicy,
   PrivateRecordError,
@@ -38,7 +38,6 @@ import {
   assertPrivateRecordCreate,
   generateOpaqueRef,
   hydrateAccessAuditRow,
-  isNonempty,
   isUniqueViolation,
   parseStoredKind,
   parseStoredPayloadState,

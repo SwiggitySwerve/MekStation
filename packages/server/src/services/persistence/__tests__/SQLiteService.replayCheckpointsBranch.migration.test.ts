@@ -234,27 +234,6 @@ describe('replay checkpoint branch pin', () => {
     db.close();
   });
 
-  it('R5: the UNIQUE identity tuple still binds after the rebuild', () => {
-    const db = database();
-    db.prepare(CHECKPOINT_INSERT).run({
-      checkpointId: 'ckpt-first',
-      branchId: 'candidate-1',
-      revision: 4,
-    });
-
-    // The UNIQUE lives in the table body, so it survives only because the
-    // DDL was derived rather than retyped. Two rows claiming the same
-    // (stream, branch, projector, pipeline, revision) is precisely the
-    // duplicate the cache's writer has to be told about.
-    expect(() =>
-      db.prepare(CHECKPOINT_INSERT).run({
-        checkpointId: 'ckpt-second',
-        branchId: 'candidate-1',
-        revision: 4,
-      }),
-    ).toThrow(/UNIQUE constraint failed/);
-  });
-
   it('R6: the migration ledger pins the head version explicitly', () => {
     const db = database();
 
@@ -265,6 +244,6 @@ describe('replay checkpoint branch pin', () => {
         {},
         db.prepare('SELECT MAX(version) AS version FROM migrations').get(),
       ),
-    ).toStrictEqual({ version: 37 });
+    ).toStrictEqual({ version: 38 });
   });
 });

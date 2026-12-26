@@ -31,10 +31,9 @@ import {
   rehydrateContractMarket,
   rehydrateMissionMap,
 } from './missionSerialization';
+import { unpackWaitingLogs } from './waitingLogs';
 
-// =============================================================================
 // Finances (nested Money + Date)
-// =============================================================================
 
 /**
  * Flatten `IFinances` into a JSON-safe shape — `Money` instances become
@@ -112,9 +111,7 @@ function deserializeFinances(finances: SerializedFinances): IFinances {
   };
 }
 
-// =============================================================================
 // Campaign body
-// =============================================================================
 
 /**
  * Serialize a live `ICampaign` into a JSON-safe `SerializedCampaignBody`:
@@ -126,8 +123,7 @@ function deserializeFinances(finances: SerializedFinances): IFinances {
 export function serializeCampaign(campaign: ICampaign): SerializedCampaignBody {
   // Command-tier extension fields (loans / markets) live on the campaign
   // behind `ICampaignCommandExtensions` — widen once so the serializer
-  // sees them (same convention as the store-path serializer in
-  // stores/campaign/useCampaignStore.persistence.ts).
+  // sees them.
   const extended = campaign as ICampaignWithCommand;
   const dailyBattleAudit =
     (
@@ -173,9 +169,9 @@ export function serializeCampaign(campaign: ICampaign): SerializedCampaignBody {
     owedJourney: campaign.owedJourney,
     recentlyAppliedOutcomes: campaign.recentlyAppliedOutcomes,
     dailyBattleAudit,
-    // The loan ledger (CP2b — `add-campaign-command-ui`, design D4) is
-    // a campaign-extension field; every `ICampaignLoan` field is already
-    // a JSON-safe scalar so it serializes directly. Omitted when absent.
+    // The loan ledger is a campaign-extension field; every `ICampaignLoan`
+    // field is already a JSON-safe scalar so it serializes directly. Omitted
+    // when absent.
     loans: extended.loans,
     // Audit D-10 (W3.4): the replayability seed travels with the body.
     rngSeed: campaign.rngSeed,
@@ -188,7 +184,9 @@ export function serializeCampaign(campaign: ICampaign): SerializedCampaignBody {
     unitConfigurations: campaign.unitConfigurations,
     unitPrestige: campaign.unitPrestige,
     unitMaintenance: campaign.unitMaintenance,
+    rentedBays: campaign.rentedBays,
     battleLossOffers: campaign.battleLossOffers,
+    battleCorrections: campaign.battleCorrections,
     moraleState: campaign.moraleState,
     moraleTransitions: campaign.moraleTransitions,
     moraleCountedMatchIds: campaign.moraleCountedMatchIds,
@@ -251,7 +249,7 @@ export function deserializeCampaignBody(
     unitMaxStates: body.unitMaxStates,
     salvageAllocations: body.salvageAllocations,
     salvageReports: body.salvageReports,
-    pendingBattleOutcomes: body.pendingBattleOutcomes,
+    pendingBattleOutcomes: unpackWaitingLogs(body.pendingBattleOutcomes),
     processedBattleIds: body.processedBattleIds,
     battleUnitManifests: body.battleUnitManifests,
     legacyCombatStateFlags: body.legacyCombatStateFlags,
@@ -267,7 +265,7 @@ export function deserializeCampaignBody(
       new Date(body.currentDate),
     ),
     dailyBattleAudit: body.dailyBattleAudit,
-    // Restore the loan ledger (design D4). Absent on pre-CP2b snapshots,
+    // Restore the loan ledger. Absent on pre-CP2b snapshots,
     // in which case the campaign simply carries no `loans` field.
     ...(body.loans !== undefined ? { loans: body.loans } : {}),
     // Audit D-10 (W3.4): restore the replayability seed. Absent on
@@ -282,7 +280,9 @@ export function deserializeCampaignBody(
     unitConfigurations: body.unitConfigurations,
     unitPrestige: body.unitPrestige,
     unitMaintenance: body.unitMaintenance,
+    rentedBays: body.rentedBays,
     battleLossOffers: body.battleLossOffers,
+    battleCorrections: body.battleCorrections,
     moraleState: body.moraleState,
     moraleTransitions: body.moraleTransitions,
     moraleCountedMatchIds: body.moraleCountedMatchIds,

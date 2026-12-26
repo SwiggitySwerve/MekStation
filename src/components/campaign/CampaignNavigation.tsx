@@ -19,6 +19,9 @@
  * The GM Ledger tab exposes the campaign intervention control plane added by
  * `browser-campaign-gm-ledger`, where GM-only corrections can be previewed and
  * approved without exposing private reasoning to player-facing logs.
+ *
+ * On a phone the tabs fold into one button that names the current page, with
+ * the way back to the campaign beside it in place of the breadcrumbs.
  */
 import Link from 'next/link';
 
@@ -27,13 +30,17 @@ import type { ICoopSession } from '@/types/campaign/CoopSession';
 import { CoopCredentialRenewal } from '@/components/campaign/coop/LocalSeatCredentialPanel';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { buttonClasses } from '@/components/ui/Button';
+import { SectionPicker, type SectionList } from '@/components/ui/SectionPicker';
 import { canUseCampaignGmControls } from '@/lib/campaign/campaignAuthority';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 
 import { campaignAvailabilitySentenceId } from './CampaignAvailabilityFooter';
+import { CampaignBackupNotice } from './CampaignBackupNotice';
 import { CampaignSaveIndicator } from './CampaignSaveIndicator';
 import { CoopSessionEndedWatcher } from './coop/CoopSessionEndedWatcher';
+import { PrivateActWatcher } from './coop/PrivateActWatcher';
 
 /**
  * Identifier of the currently-active campaign page. The bay pages
@@ -63,6 +70,8 @@ export type CampaignPageId =
 interface CampaignNavigationProps {
   campaignId: string;
   currentPage: CampaignPageId;
+  /** The page has no tab of its own and stands below `currentPage`. */
+  belowCurrentPage?: boolean;
   /**
    * Co-op session metadata. When set, the navigation renders the
    * "Co-op session" badge with the local user's role (Host / Guest)
@@ -81,6 +90,7 @@ interface NavTab {
 export function CampaignNavigation({
   campaignId,
   currentPage,
+  belowCurrentPage = false,
   coopSession,
 }: CampaignNavigationProps): React.ReactElement {
   const hostsSession = useHostsCoopSession(coopSession);
@@ -206,17 +216,21 @@ export function CampaignNavigation({
       : []),
   ];
 
+  const pages = [...tabs, ...bayTabs, ...commandTabs];
+  const position = pages.findIndex((tab) => tab.id === currentPage);
+
   const renderTab = (
     tab: NavTab,
+    sections: SectionList,
     variant: 'primary' | 'menu' = 'primary',
   ): React.ReactElement => {
     const isActive = currentPage === tab.id;
-    const primaryClassName = `px-3 py-2 transition-colors sm:px-4 sm:py-3 ${
+    const primaryClassName = `flex items-center px-3 py-2 transition-colors max-sm:rounded max-sm:border-0 max-sm:text-sm sm:px-4 sm:py-3 pointer-coarse:min-h-11 ${
       isActive
-        ? 'text-accent border-accent border-b-2 font-semibold'
+        ? 'text-accent border-accent border-b-2 font-semibold max-sm:bg-accent/10'
         : 'text-text-theme-secondary hover:text-text-theme-primary font-medium'
     }`;
-    const menuClassName = `block rounded px-3 py-2 text-sm transition-colors ${
+    const menuClassName = `flex items-center rounded px-3 py-2 text-sm pointer-coarse:min-h-11 transition-colors ${
       isActive
         ? 'bg-accent/10 text-accent font-semibold'
         : 'text-text-theme-secondary hover:bg-surface-raised hover:text-text-theme-primary font-medium'
@@ -227,21 +241,8 @@ export function CampaignNavigation({
         prefetch={false}
         key={tab.id}
         href={tab.href}
-        onClick={(event) => {
-          if (
-            process.env.NODE_ENV !== 'production' ||
-            event.defaultPrevented ||
-            event.button !== 0 ||
-            event.metaKey ||
-            event.altKey ||
-            event.ctrlKey ||
-            event.shiftKey
-          ) {
-            return;
-          }
-
-          event.preventDefault();
-          window.location.assign(tab.href);
+        onClick={() => {
+          if (sections.open) sections.close();
         }}
         className={variant === 'primary' ? primaryClassName : menuClassName}
         aria-current={isActive ? 'page' : undefined}
@@ -255,19 +256,24 @@ export function CampaignNavigation({
     label: string,
     testId: string,
     groupTabs: readonly NavTab[],
+    sections: SectionList,
   ): React.ReactElement => {
     const isActive = groupTabs.some((tab) => tab.id === currentPage);
 
     return (
       <details
-        className="group relative"
+        className="group sm:relative"
+        // The menu of a phone shows the pages under their group's name.
+        open={sections.open || undefined}
         role="group"
         aria-label={label}
         key={label}
       >
         <summary
           aria-current={isActive ? 'true' : undefined}
-          className={`flex cursor-pointer list-none items-center gap-2 rounded px-3 py-2 text-sm transition-colors marker:content-none [&::-webkit-details-marker]:hidden ${
+          // A heading there, not a control.
+          tabIndex={sections.open ? -1 : undefined}
+          className={`flex cursor-pointer list-none items-center gap-2 rounded px-3 py-2 text-sm transition-colors marker:content-none max-sm:pointer-events-none max-sm:bg-transparent max-sm:pb-0 max-sm:text-xs pointer-coarse:min-h-11 max-sm:pointer-coarse:min-h-0 [&::-webkit-details-marker]:hidden ${
             isActive
               ? 'bg-accent/10 text-accent font-semibold'
               : 'text-text-theme-secondary hover:bg-surface-raised hover:text-text-theme-primary font-medium'
@@ -278,35 +284,88 @@ export function CampaignNavigation({
           <AppIcon
             name="chevron-down"
             size="inline"
-            className="text-text-theme-secondary transition-transform group-open:rotate-180"
+            className="text-text-theme-secondary transition-transform group-open:rotate-180 max-sm:hidden"
           />
         </summary>
-        <div className="border-border-theme bg-surface-base absolute top-full left-0 z-30 mt-2 hidden min-w-56 flex-col gap-1 rounded-md border p-2 shadow-lg group-open:flex">
-          {groupTabs.map((tab) => renderTab(tab, 'menu'))}
+        <div className="border-border-theme bg-surface-base absolute top-full left-0 z-30 mt-2 hidden min-w-56 flex-col gap-1 rounded-md border p-2 shadow-lg group-open:flex max-sm:static max-sm:mt-0 max-sm:grid-cols-2 max-sm:gap-0 max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none max-sm:group-open:grid">
+          {groupTabs.map((tab) => renderTab(tab, sections, 'menu'))}
         </div>
       </details>
     );
   };
 
+  // Only the host saves; the card the badge opens is the host's too.
+  const savesHere = coopSession?.mode !== 'guest';
+
   return (
-    <div className="border-border-theme mb-6 border-b">
-      <CampaignSaveIndicator campaignId={campaignId} />
+    <div
+      className={`border-border-theme relative mb-6 border-b max-sm:mb-4 max-sm:border-0 ${savesHere ? 'pt-5 md:pointer-fine:pt-0' : ''}`}
+    >
+      {savesHere && (
+        // In the gap above, which is 24px and with the padding 44px, so that
+        // it moves nothing when it comes and goes.
+        <div className="absolute -top-6 right-0">
+          <CampaignSaveIndicator
+            campaignId={campaignId}
+            className="min-h-[44px] md:pointer-fine:min-h-6"
+          />
+        </div>
+      )}
       <CoopSessionEndedWatcher coopSession={coopSession} />
+      <PrivateActWatcher campaignId={campaignId} coopSession={coopSession} />
       {coopSession && (
         <CoopCredentialRenewal matchId={getCoopMatchId(coopSession)} />
       )}
       <nav
-        className="flex flex-wrap items-center gap-1 pb-2"
+        className="relative flex flex-wrap items-center gap-1 pb-2 max-sm:gap-2 max-sm:pb-0"
         role="navigation"
         aria-label="Campaign sections"
       >
-        {tabs.map((tab) => renderTab(tab))}
+        {(currentPage !== 'dashboard' || belowCurrentPage) && (
+          <Link
+            prefetch={false}
+            href={`/gameplay/campaigns/${campaignId}`}
+            aria-label="Back to Campaign"
+            className={`${buttonClasses()} sm:hidden`}
+          >
+            <AppIcon name="arrow-left" size="inline" />
+            Campaign
+          </Link>
+        )}
+        <SectionPicker
+          label={pages[position]?.label ?? 'Choose section'}
+          position={position + 1}
+          total={pages.length}
+          showPosition={false}
+          className="max-sm:min-w-0 max-sm:flex-1 sm:contents"
+        >
+          {(sections) => (
+            <div
+              {...sections.props}
+              className={`${sections.className} [--section-list-height:70dvh] sm:contents`}
+            >
+              <div className="contents max-sm:grid max-sm:shrink-0 max-sm:grid-cols-2">
+                {tabs.map((tab) => renderTab(tab, sections))}
+              </div>
 
-        {/* "Bays" group — visually separated, semantically labelled. */}
-        {renderTabGroup('Bays', 'campaign-nav-bays-group', bayTabs)}
+              {/* "Bays" group — visually separated, semantically labelled. */}
+              {renderTabGroup(
+                'Bays',
+                'campaign-nav-bays-group',
+                bayTabs,
+                sections,
+              )}
 
-        {/* "Command" group — visually separated, semantically labelled. */}
-        {renderTabGroup('Command', 'campaign-nav-command-group', commandTabs)}
+              {/* "Command" group — visually separated, semantically labelled. */}
+              {renderTabGroup(
+                'Command',
+                'campaign-nav-command-group',
+                commandTabs,
+                sections,
+              )}
+            </div>
+          )}
+        </SectionPicker>
 
         {/*
          * "Co-op session" badge — only rendered when a coopSession is set
@@ -320,7 +379,7 @@ export function CampaignNavigation({
          */}
         {coopSession ? (
           <span
-            className="border-accent text-accent bg-surface-deep/60 ml-auto inline-flex items-center rounded border px-1 py-1 text-[11px] leading-4 font-semibold tracking-normal uppercase sm:px-3 sm:text-xs sm:tracking-wider"
+            className="border-accent text-accent bg-surface-deep/60 ml-auto inline-flex items-center rounded border px-1 py-1 text-[11px] leading-4 font-semibold tracking-normal uppercase max-sm:order-first max-sm:ml-0 max-sm:basis-full sm:px-3 sm:text-xs sm:tracking-wider"
             data-testid="coop-session-badge"
             aria-label={coopBadgeLabel}
           >
@@ -348,6 +407,9 @@ export function CampaignNavigation({
         <div className="hidden sm:block">
           <ModeAvailabilityNotice mode="coop" />
         </div>
+      )}
+      {currentPage !== 'options' && (
+        <CampaignBackupNotice campaignId={campaignId} />
       )}
     </div>
   );

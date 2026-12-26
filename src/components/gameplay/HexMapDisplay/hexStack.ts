@@ -14,7 +14,7 @@ import {
   isBattleArmorPassengerToken,
 } from '@/components/gameplay/UnitToken/BattleArmorPassengerBadges';
 import { HEX_SIZE } from '@/constants/hexMap';
-import { GameSide } from '@/types/gameplay';
+import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import { coordToKey, hexEquals, keyToCoord } from '@/utils/gameplay/hexMath';
 
 export interface IHexPlace {
@@ -59,7 +59,9 @@ export function placeInStack(index: number, count: number): IHexPlace {
 /** One side stays together; a contact shows no side, so contacts come last. */
 function standingOrder(a: IUnitToken, b: IUnitToken): number {
   const group = (token: IUnitToken) =>
-    !isTokenVisibleToViewer(token) ? 2 : token.side === GameSide.Player ? 0 : 1;
+    !isTokenVisibleToViewer(token)
+      ? ALL_GAME_SIDES.length
+      : ALL_GAME_SIDES.indexOf(token.side);
   const key = (token: IUnitToken) => `${group(token)} ${token.unitId}`;
   const [left, right] = [key(a), key(b)];
   return left < right ? -1 : left > right ? 1 : 0;

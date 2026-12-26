@@ -92,21 +92,19 @@ function buildBuckets(
   }
 
   // Derive per-bucket counts: bucket count = (CDF(end) - CDF(start)) * N.
-  // Round to integers but reconcile residuals so totals equal successfulRuns.
+  // The running total is rounded, not each bucket, so small shares add up and
+  // the counts total successfulRuns.
   const buckets: { start: number; end: number; count: number }[] = [];
-  let runningRoundedTotal = 0;
+  let countedRuns = 0;
   for (let b = 0; b < bucketCount; b++) {
     const start = stats.min + b * bucketSize;
     const end = start + bucketSize;
-    const fraction = cdfAt(end) - cdfAt(start);
-    // Last bucket absorbs the residual to guarantee totals match.
-    let count = Math.round(fraction * successfulRuns);
-    if (b === bucketCount - 1) {
-      count = successfulRuns - runningRoundedTotal;
-    } else {
-      runningRoundedTotal += count;
-    }
-    buckets.push({ start, end, count: Math.max(0, count) });
+    const throughEnd =
+      b === bucketCount - 1
+        ? successfulRuns
+        : Math.round(cdfAt(end) * successfulRuns);
+    buckets.push({ start, end, count: throughEnd - countedRuns });
+    countedRuns = throughEnd;
   }
 
   return buckets;

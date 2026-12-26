@@ -2,13 +2,12 @@ import type {
   IHexCoordinate,
   IHexGrid,
   IMovementRangeHex,
+  MovementTravelMode,
 } from '@/types/gameplay';
 import type { MovementType } from '@/types/gameplay';
 import type { IMovementInvalidPayload } from '@/types/gameplay/GameSessionMovementEvents';
 
 import { hexDistance, hexLine } from '@/utils/gameplay/hexMath';
-
-import type { UnitMovementType } from './types';
 
 import {
   calculatePathMovementCost,
@@ -17,12 +16,12 @@ import {
   type IMovementCostContext,
   movementCostContextForStep,
 } from './calculations';
-import { hexHasPavementRoadBonusSurface } from './pathfinding';
+import { keepsToPavementOrRoad } from './roadBonus';
 
 export function finalStepCost(
   grid: IHexGrid,
   path: readonly IHexCoordinate[],
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   context: IMovementCostContext = {},
 ): ReturnType<typeof getMovementStepCostBreakdown> | null {
   const from = path[path.length - 2];
@@ -64,7 +63,7 @@ export function blockedRangeHex({
   readonly origin: IHexCoordinate;
   readonly hex: IHexCoordinate;
   readonly mpType: MovementType;
-  readonly movementMode: UnitMovementType;
+  readonly movementMode: MovementTravelMode;
   readonly maxCost: number;
   readonly blockedReason: string;
   readonly costContext?: IMovementCostContext;
@@ -125,7 +124,7 @@ export function insufficientMpRangeHex({
   readonly origin: IHexCoordinate;
   readonly hex: IHexCoordinate;
   readonly mpType: MovementType;
-  readonly movementMode: UnitMovementType;
+  readonly movementMode: MovementTravelMode;
   readonly mpCost: number;
   readonly maxCost: number;
   readonly costContext?: IMovementCostContext;
@@ -161,19 +160,18 @@ export function insufficientMpRangeHex({
 
 /**
  * The MP `path` may cost: the road bonus in `maxPathCost` counts only when
- * every hex entered has a surface that gives it, as the commit check rules.
+ * every hex, the start included, has a surface that gives it, as the commit check rules.
  */
 export function allowedPathCostFor(
   grid: IHexGrid,
   path: readonly IHexCoordinate[],
-  movementMode: UnitMovementType,
+  movementMode: MovementTravelMode,
   pathBudget: number,
   maxPathCost: number,
 ): number {
-  const onRoad = path
-    .slice(1)
-    .every((step) => hexHasPavementRoadBonusSurface(grid, step, movementMode));
-  return maxPathCost > pathBudget && onRoad ? maxPathCost : pathBudget;
+  return maxPathCost > pathBudget && keepsToPavementOrRoad(grid, path)
+    ? maxPathCost
+    : pathBudget;
 }
 
 export function overBudgetRangeHex({
@@ -193,7 +191,7 @@ export function overBudgetRangeHex({
   readonly path: readonly IHexCoordinate[];
   readonly hex: IHexCoordinate;
   readonly mpType: MovementType;
-  readonly movementMode: UnitMovementType;
+  readonly movementMode: MovementTravelMode;
   readonly pathBudget: number;
   readonly maxPathCost: number;
   readonly standingCost: number;
@@ -246,7 +244,7 @@ function firstBlockedLineStep(
   grid: IHexGrid,
   origin: IHexCoordinate,
   hex: IHexCoordinate,
-  movementMode: UnitMovementType,
+  movementMode: MovementTravelMode,
   costContext: IMovementCostContext,
 ): ReturnType<typeof getMovementStepCostBreakdown> | null {
   const line = hexLine(origin, hex);
@@ -292,7 +290,7 @@ export function outOfBoundsRangeHex({
 }: {
   readonly hex: IHexCoordinate;
   readonly mpType: MovementType;
-  readonly movementMode: UnitMovementType;
+  readonly movementMode: MovementTravelMode;
   readonly mpCost: number;
   readonly path?: readonly IHexCoordinate[];
 }): IMovementRangeHex {
@@ -326,7 +324,7 @@ export function occupiedRangeHex({
   readonly origin: IHexCoordinate;
   readonly hex: IHexCoordinate;
   readonly mpType: MovementType;
-  readonly movementMode: UnitMovementType;
+  readonly movementMode: MovementTravelMode;
   readonly mpCost: number;
   readonly path: readonly IHexCoordinate[];
 }): IMovementRangeHex {

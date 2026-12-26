@@ -1,4 +1,5 @@
 interface IFakeItem {
+  readonly accelerator?: string;
   readonly click?: () => void;
   enabled?: boolean;
   readonly id?: string;
@@ -24,6 +25,7 @@ jest.mock('electron', () => ({
 }));
 
 import { PAGE_MENU_COMMANDS } from '../../types/BaseTypes';
+import { handleSettingsChange } from '../main.behavior';
 import { MenuManager } from '../MenuManager';
 
 function build() {
@@ -67,6 +69,28 @@ describe('desktop menu', () => {
     expect(item('Save...').enabled).toBe(false);
   });
 
+  it('offers the developer tools while the setting is on', () => {
+    const { items, manager, onMenuCommand } = build();
+    const tools = () =>
+      items().find((entry) => entry.label === 'Toggle Developer Tools');
+    const set = (newValue: boolean) =>
+      handleSettingsChange({
+        event: { key: 'enableDevTools', oldValue: !newValue, newValue },
+        menuManager: manager,
+        recentFilesService: null,
+        sendToRenderer: jest.fn(),
+        settingsService: null,
+      });
+    expect(tools()).toBeUndefined();
+
+    set(true);
+    tools()?.click?.();
+    expect(onMenuCommand).toHaveBeenCalledWith('view:dev-tools');
+
+    set(false);
+    expect(tools()).toBeUndefined();
+  });
+
   it('has one item for every page command', () => {
     const { items } = build();
     const ids = items().flatMap((entry) => (entry.id ? [entry.id] : []));
@@ -92,6 +116,25 @@ describe('desktop menu', () => {
     expect(onOpenRecent).toHaveBeenCalledWith(
       'canonical:battlemechs:atlas-as7-d',
     );
+  });
+
+  it.each([
+    ['win32', 'Ctrl+Shift+N'],
+    ['linux', 'Ctrl+Shift+N'],
+    ['darwin', 'Cmd+Shift+N'],
+  ])('offers New Window in File on %s', (platform, accelerator) => {
+    const real = process.platform;
+    Object.defineProperty(process, 'platform', { value: platform });
+    try {
+      const { item, onMenuCommand } = build();
+      const file = item('File').submenu ?? [];
+      const entry = file.find((found) => found.label === 'New Window');
+      expect(entry).toMatchObject({ accelerator });
+      entry?.click?.();
+      expect(onMenuCommand).toHaveBeenCalledWith('window:new');
+    } finally {
+      Object.defineProperty(process, 'platform', { value: real });
+    }
   });
 
   it('zooms through the built-in roles', () => {

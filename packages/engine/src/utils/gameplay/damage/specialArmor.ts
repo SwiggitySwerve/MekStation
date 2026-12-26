@@ -2,21 +2,30 @@ import type { ILocationDamage } from '@/types/gameplay';
 /**
  * Hardened, Ferro-Lamellor, Impact-Resistant and Reflective armor: the one
  * owner of what they do to a hit, for BattleMechs, vehicles and aircraft.
- * ProtoMechs get none of it (:3228-3249). MegaMek
- * 48fcb2f64 TWDamageManager.java:3482-3745 (applyEntityArmorDamage). The heat
+ * Impact resistance works on 'Mechs alone (:3237-3238). ProtoMechs get none of
+ * it (:3228-3249). MegaMek 48fcb2f64 TWDamageManager.java:3482-3745
+ * (applyEntityArmorDamage). The heat
  * that reflective armor keeps out is in targetHeat.ts.
  *
  * Hardened armor loses half a point per point of damage. MegaMek stores that
  * half as a flag beside a rounded-up total; here the armor value itself is
  * fractional (7.5 is MegaMek's 8 with the flag set).
  *
- * Armor-piercing autocannon rounds are not reduced by hardened or
- * Ferro-Lamellor armor (:3485-3490,3615-3619).
+ * Armor-piercing autocannon rounds and tandem charges are not reduced by hardened or
+ * Ferro-Lamellor armor (:3485-3490,3615-3619). Anti-armor missiles do 3 to
+ * the armor their acid eats, which then reduces nothing (:3313-3328,3486-3490).
  */
 import type { IAmmoSlotState } from '@/types/gameplay';
 
 import { isEnergyWeapon } from '../ammoTracking/weapons';
+import {
+  ANTI_ARMOR_MISSILE_DAMAGE,
+  antiArmorRaisesDamage,
+  isAntiArmorBin,
+} from '../antiArmorMissiles';
 import { isArmorPiercingBin } from '../armorPiercing';
+import { isPopUpMineLauncher } from '../battlearmor/popUpMines';
+import { isTandemChargeBin } from '../tandemCharge';
 import { weaponTypeText } from '../weaponTypeText';
 import { isPlasmaCannon, isPlasmaRifle } from './plasmaCannon';
 
@@ -24,10 +33,17 @@ type SpecialArmor = 'hardened' | 'ferrolamellor';
 
 /**
  * What a hit is, where armor cares: a hit of an energy or heat weapon, an
- * impact such as a punch, a kick, a charge or a fall (HitData.java:231-233), or
- * an armor-piercing round (ACAPHandler.java:66). Every other hit has no kind.
+ * impact such as a punch, a kick, a charge or a fall (HitData.java:231-233), an
+ * armor-piercing round (ACAPHandler.java:66) or tandem-charge missile
+ * (SRMTandemChargeHandler.java:71), an anti-armor missile
+ * (SRMAXHandler.java:60) or an artillery blast. Every other hit has no kind.
  */
-export type ArmorHitKind = 'energy' | 'physical' | 'armor-piercing';
+export type ArmorHitKind =
+  | 'energy'
+  | 'physical'
+  | 'armor-piercing'
+  | 'anti-armor'
+  | 'area-effect';
 
 /** Armor type names per location, in catalog or display spelling. */
 export type ArmorTypeByLocation = Readonly<Record<string, string>>;
@@ -52,6 +68,12 @@ export function specialArmorFor(
   return name === 'hardened' || name === 'ferrolamellor' ? name : undefined;
 }
 
+/** Armor that makes critical hits rarer; it changes no damage. */
+export function isAblationArmor(armorType: string | undefined): boolean {
+  const name = armorType?.toLowerCase().replace(/[^a-z]/g, '');
+  return name === 'antipenetrativeablation';
+}
+
 /** The armor whose effect depends on the kind of hit, if the type is one. */
 export function hitKindArmorFor(
   armorType: string | undefined,
@@ -62,7 +84,7 @@ export function hitKindArmorFor(
 }
 
 /**
- * The kind of a weapon's hit: armor-piercing by the bin its round came from,
+ * The kind of a weapon's hit: armor-piercing or anti-armor by the bin its round came from,
  * energy for weapons that fire without ammunition and for plasma weapons. A
  * re-engineered laser ignores armor reductions
  * (ReengineeredLaserWeaponHandler.java:54), so it has no kind.
@@ -72,7 +94,9 @@ export function weaponHitKind(
   weaponName: string | undefined,
   bin?: Pick<IAmmoSlotState, 'munition'> | null,
 ): ArmorHitKind | undefined {
-  if (isArmorPiercingBin(bin)) return 'armor-piercing';
+  if (isArmorPiercingBin(bin) || isTandemChargeBin(bin))
+    return 'armor-piercing';
+  if (isAntiArmorBin(bin)) return 'anti-armor';
   const text = weaponTypeText(weaponId, weaponName);
   if (/re-?engineered/i.test(text)) return undefined;
   return isEnergyWeapon(text) ||
@@ -88,8 +112,20 @@ export function absorbWithArmor(
   damage: number,
   armorType?: string,
   hitKind?: ArmorHitKind,
+  /** False for a unit that is no 'Mech. */
+  isMek = true,
 ): IArmorAbsorption {
   if (armor <= 0) return { armorDamage: 0, remainingDamage: damage };
+
+  if (hitKind === 'anti-armor' && antiArmorRaisesDamage(armorType, isMek)) {
+    // Never more than the armor left, so nothing goes on (:3322).
+    const armorDamage = Math.min(armor, ANTI_ARMOR_MISSILE_DAMAGE);
+    return {
+      armorDamage,
+      remainingDamage: 0,
+      ...(armorDamage === damage ? {} : { armorPhaseDamage: armorDamage }),
+    };
+  }
 
   const special = specialArmorFor(armorType);
   if (special !== undefined && hitKind === 'armor-piercing') {
@@ -114,7 +150,7 @@ export function absorbWithArmor(
   }
 
   const resistance = hitKindArmorFor(armorType);
-  if (hitKind === 'physical' && resistance === 'impactresistant') {
+  if (hitKind === 'physical' && resistance === 'impactresistant' && isMek) {
     // Two points for every three, at least one (TWRulesArmor.java:163).
     const reduced = Math.max(1, 2 * Math.floor(damage / 3) + (damage % 3));
     const armorDamage = Math.min(armor, reduced);
@@ -124,8 +160,12 @@ export function absorbWithArmor(
       armorPhaseDamage: armorDamage,
     };
   }
-  if (hitKind === 'physical' && resistance === 'reflective') {
-    // An impact hurts more, by up to half the armor left (:3520-3534).
+  if (
+    (hitKind === 'physical' || hitKind === 'area-effect') &&
+    resistance === 'reflective'
+  ) {
+    // An impact or a blast hurts more, by up to half the armor left
+    // (:3520-3547).
     const raised = damage + Math.min(damage, Math.floor(armor / 2));
     if (armor >= raised) {
       return {
@@ -210,6 +250,23 @@ export function hardenedCriticalModifier(
 }
 
 /**
+ * The modifier of the critical roll a pop-up mine adds where it strikes,
+ * whether or not the armor held: -2 on hardened armor. Undefined for another
+ * weapon (PopUpMineLauncherHandler.java:155-164).
+ */
+export function popUpMineCriticalModifier(
+  weaponId: string,
+  weaponName: string | undefined,
+  location: string | undefined,
+  armorTypeByLocation: ArmorTypeByLocation | undefined,
+): number | undefined {
+  if (!location || !isPopUpMineLauncher(weaponId, weaponName)) return undefined;
+  return specialArmorFor(armorTypeByLocation?.[location]) === 'hardened'
+    ? -2
+    : 0;
+}
+
+/**
  * Damage a resolved hit adds to the unit's total for the phase: the incoming
  * damage, unless special armor counted some of it differently.
  */
@@ -256,13 +313,23 @@ export function phaseDamageField(
 }
 
 /**
- * The same for exploding ammunition: a location adds the armor blown off and
- * the structure lost (TWRulesExplosions.java:118-119, TWDamageManager.java:1012
- * and 1086), not what CASE vents or what moves on.
+ * What exploding ammunition adds to the phase total in a location: the armor
+ * blown off and the structure lost (TWRulesExplosions.java:118-119,
+ * TWDamageManager.java:1012 and 1086), not what CASE vents or what moves on.
  */
+export function explosionPhaseDamage(
+  hit: Pick<ILocationDamage, 'armorDamage' | 'phaseDamage' | 'structureDamage'>,
+): number {
+  return hit.phaseDamage ?? hit.armorDamage + hit.structureDamage;
+}
+
+/** `explosionPhaseDamage` as its DamageApplied event records it. */
 export function explosionPhaseDamageField(
-  hit: Pick<ILocationDamage, 'armorDamage' | 'damage' | 'structureDamage'>,
+  hit: Pick<
+    ILocationDamage,
+    'armorDamage' | 'damage' | 'phaseDamage' | 'structureDamage'
+  >,
 ): { readonly phaseDamage?: number } {
-  const kept = hit.armorDamage + hit.structureDamage;
+  const kept = explosionPhaseDamage(hit);
   return kept === hit.damage ? {} : { phaseDamage: kept };
 }

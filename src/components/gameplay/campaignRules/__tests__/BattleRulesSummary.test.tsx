@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 
+import { CORE_RULES } from '@/constants/scenario/battleSetupRules';
+
 import { BattleRulesSummary } from '../BattleRulesSummary';
 
 const recorded = (
@@ -30,6 +32,28 @@ describe('BattleRulesSummary', () => {
     expect(region).toHaveTextContent('Using defaults');
   });
 
+  it('names the rules chosen for the battle instead of “Using defaults”', () => {
+    const [core] = CORE_RULES;
+    const { rerender } = render(
+      <BattleRulesSummary rules={recorded()} chosen={[core.id]} />,
+    );
+    const region = screen.getByRole('region', { name: 'Battle Rules' });
+    expect(region).not.toHaveTextContent('Using defaults');
+    expect(region).toHaveTextContent('1 rule changed');
+    expect(
+      within(region).getByRole('list', { name: 'Changed Rules' }),
+    ).toHaveTextContent(core.label);
+
+    rerender(
+      <BattleRulesSummary
+        rules={recorded({ rangedPenaltyPerWound: 0 })}
+        chosen={[core.id]}
+      />,
+    );
+    expect(region).toHaveTextContent('2 rules changed');
+    expect(within(region).getAllByRole('listitem')).toHaveLength(2);
+  });
+
   it('treats a recorded zero as a changed value, not an absent one', () => {
     render(
       <BattleRulesSummary rules={recorded({ rangedPenaltyPerWound: 0 })} />,
@@ -37,7 +61,7 @@ describe('BattleRulesSummary', () => {
     const region = screen.getByRole('region', { name: 'Battle Rules' });
     expect(region).toHaveTextContent('1 house rule');
     expect(region).not.toHaveTextContent('Using defaults');
-    const changes = within(region).getByRole('list', { name: 'Changed rules' });
+    const changes = within(region).getByRole('list', { name: 'Changed Rules' });
     expect(changes).toHaveTextContent(
       'Ranged penalty per pilot wound, +1 → to 0',
     );

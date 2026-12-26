@@ -48,6 +48,7 @@ import {
   type IRecordedSocket,
   type IWireEvent,
 } from './sequencedHost.test-helpers';
+import { heldGeneration } from './viewerHead.test-helpers';
 
 const MATCH_ID = 'v4-sequenced-rejoin';
 
@@ -565,6 +566,7 @@ async function dropAndResumeFromCursor(
     MATCH_ID,
     cursor,
     REPLAY_FIDELITY_READER_MAX_VERSION,
+    await heldGeneration(host, playerId),
   );
   await flushDrop();
   expect(host.isPausedForReconnect()).toBe(false);
@@ -694,9 +696,6 @@ describe('version-4 rejoin between the early and ordinary physical windows', () 
       expect(state.phase).toBe(GamePhase.PhysicalAttack);
       expect(isEarlyPhysical(state)).toBe(true);
       const view = await expectRecoveredView(host, dropper, held, rejoined);
-      expect(
-        view.filter((event) => event.id === charge.id).length,
-      ).toBeLessThanOrEqual(1);
       expect(
         host
           .getSessionForTests()
@@ -868,8 +867,6 @@ describe('version-4 rejoin between the early and ordinary physical windows', () 
             expect(stamp).toBeGreaterThan(frame.delivery);
         }
       }
-      expect(sockets.get(stayer)).toBe(resumed);
-      expect(sockets.get(dropper)).toBe(rejoined);
       const resumedStamp = stampedFrames(resumed).find(
         (frame) => frame.live && frame.id === punch.id,
       )!.delivery!;

@@ -3,10 +3,10 @@
  * the same name points reaches it.
  */
 import { Facing, type IHexCoordinate } from '@/types/gameplay';
+import { hasReachedEdge } from '@/utils/gameplay/mapEdge';
 import { translateHex } from '@/utils/gameplay/physicalAttacks';
 
-import { distanceToEdge } from '../ai/MoveAI.retreat';
-import { hasReachedEdge, resolveEdge } from '../ai/RetreatAI';
+import { distanceToEdge, resolveEdge } from '../ai/RetreatAI';
 
 const RADIUS = 6;
 

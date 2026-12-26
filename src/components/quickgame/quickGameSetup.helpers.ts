@@ -1,9 +1,7 @@
 import type { IQuickGameUnitRequest } from '@/types/quickgame';
 
-import {
-  quickGameTonnage,
-  resolveQuickGameDefinitionBV,
-} from '@/lib/battle-session/quickGameBV';
+import { resolveQuickGameDefinitionBV } from '@/lib/battle-session/quickGameBV';
+import { quickGameTonnage } from '@/lib/battle-session/quickGameTonnage';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { isMechUnit } from '@/types/unit/BaseUnitInterfaces';
 import { isSkirmishFamily } from '@/types/unit/CombatUnitFamily';
@@ -32,7 +30,8 @@ interface IStockArmorProfile {
   readonly maxStructure: Record<string, number>;
 }
 
-function buildQuickGameStockUnit(
+/** Existing quick-pick presets and browsed units share the same BV and pilot defaults. */
+export function buildQuickGameDemoUnit(
   definition: IStockDefinition,
   profile: IStockArmorProfile,
 ): IQuickGameUnitRequest {
@@ -53,9 +52,6 @@ function buildQuickGameStockUnit(
     maxStructure: { ...profile.maxStructure },
   };
 }
-
-/** Existing quick-pick presets and browsed units share the same BV and pilot defaults. */
-export const buildQuickGameDemoUnit = buildQuickGameStockUnit;
 
 /**
  * Loads a catalog design of any skirmish family by its unit reference and keeps
@@ -83,7 +79,7 @@ export async function loadQuickGameStockDesign(
     typeof definition.model === 'string'
       ? definition.model
       : definition.variant;
-  return buildQuickGameStockUnit(
+  return buildQuickGameDemoUnit(
     {
       ...definition,
       id: formatUnitReference(id, family),
@@ -97,11 +93,13 @@ export async function loadQuickGameStockDesign(
   );
 }
 
-/** One platoon or squad starter; its design loads only when it is picked. */
+/** One starter; its design loads only when it is picked. */
 interface ISmallStarter {
   readonly reference: string;
   readonly name: string;
   readonly family: UnitFamily;
+  /** Its tonnage, where that is not looked up as troopers. */
+  readonly line?: string;
 }
 
 /** Builds a starter entry from a catalog id without reading the design. */
@@ -113,7 +111,7 @@ function smallStarter(
   return { reference: formatUnitReference(id, family), name, family };
 }
 
-/** Platoon and squad starters, listed under the BattleMechs. */
+/** Platoon, squad and ProtoMech starters, listed under the BattleMechs. */
 export const SMALL_STARTER_SECTIONS: readonly {
   readonly title: string;
   readonly units: readonly ISmallStarter[];
@@ -138,6 +136,13 @@ export const SMALL_STARTER_SECTIONS: readonly {
         'is-standard-battle-armor-[laser]sqd4',
         'IS Standard Battle Armor [Laser](Sqd4)',
       ),
+    ],
+  },
+  {
+    title: 'ProtoMechs',
+    units: [
+      { ...smallStarter('protomechs', 'minotaur', 'Minotaur'), line: '9t' },
+      { ...smallStarter('protomechs', 'centaur', 'Centaur'), line: '5t' },
     ],
   },
 ];

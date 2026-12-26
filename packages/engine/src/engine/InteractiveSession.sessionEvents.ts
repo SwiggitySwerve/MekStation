@@ -29,7 +29,7 @@ export function appendAndPersistInteractiveSessionEvent(
 ): void {
   const sessionBeforeEvent = context.getSession();
   const updated = appendEvent(sessionBeforeEvent, event);
-  context.setSession(updated);
+  (context.adoptSession ?? context.setSession)(updated);
   // A reconnect may append committed events without resolving a phase.
   // Project the folded override, including any earlier explicit elevation.
   applyChangedSessionTerrain(context.grid, sessionBeforeEvent, updated);

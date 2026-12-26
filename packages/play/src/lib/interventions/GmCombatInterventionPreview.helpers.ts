@@ -1,5 +1,4 @@
 import type {
-  IGmCombatAttackResolutionCorrection,
   IGmCombatInterventionState,
   IGmCombatLifecycleCorrection,
   IGmCombatObjectiveStateCorrection,
@@ -10,6 +9,8 @@ import {
   isObjectiveMarker,
   type IObjectiveMarker,
 } from '@/types/scenario/ScenarioInterfaces';
+
+import { definedObjectPatch } from './gmInterventionHelpers';
 
 type LifecycleEffect = Extract<
   IGmCombatProjectedEffect,
@@ -94,10 +95,6 @@ export function gameFieldRef(gameId: string, field: string): string {
   return `game:${gameId}:${field}`;
 }
 
-export function attackResolutionRef(attackId: string): string {
-  return `attack-resolution:${attackId}`;
-}
-
 export function objectiveRef(objectiveId: string): string {
   return `objective:${objectiveId}`;
 }
@@ -148,41 +145,6 @@ export function buildObjectiveMarkerAfter(
     ...definedObjectPatch(correction.patch),
   };
   return isObjectiveMarker(marker) ? marker : undefined;
-}
-
-function definedObjectPatch<T extends Record<string, unknown>>(
-  value: T,
-): Partial<T> {
-  const entries = Object.entries(value).filter(
-    ([, entryValue]) => entryValue !== undefined,
-  );
-  return Object.fromEntries(entries) as Partial<T>;
-}
-
-export function validateAttackResolutionCorrection(
-  correction: IGmCombatAttackResolutionCorrection,
-): string | undefined {
-  if (
-    !isNonEmptyString(correction.attackId) ||
-    !isNonEmptyString(correction.attackerId) ||
-    !isNonEmptyString(correction.targetId) ||
-    !isNonEmptyString(correction.weaponId) ||
-    !isFiniteNumber(correction.roll) ||
-    !isFiniteNumber(correction.toHitNumber) ||
-    typeof correction.hit !== 'boolean'
-  ) {
-    return 'Attack-resolution correction requires attackId, attackerId, targetId, weaponId, numeric roll/toHitNumber, and hit.';
-  }
-
-  return undefined;
-}
-
-function isNonEmptyString(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0;
-}
-
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value);
 }
 
 export function hasObjectKeys(value: object | undefined): boolean {

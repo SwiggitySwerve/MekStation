@@ -4,6 +4,7 @@
 
 import React, { useCallback, useMemo, useState } from 'react';
 
+import type { ISPADesignation } from '@/types/pilot/SPADesignation';
 import type { ISPADefinition, SPASource } from '@/types/spa/SPADefinition';
 
 import { SearchField, TabPanel, Tabs } from '@/components/ui';
@@ -19,7 +20,7 @@ import { SPAItem } from './SPAItem';
 import {
   SPA_ALL_SOURCES,
   SPA_CATEGORY_LABELS,
-  type SPADesignation,
+  type SPAPickerMode,
   type SPAPickerProps,
 } from './types';
 
@@ -35,7 +36,6 @@ interface IBaseFilterInput {
   readonly activeSources: ReadonlySet<SPASource>;
   readonly search: string;
   readonly mode: SPAPickerProps['mode'];
-  readonly availableXP: number | undefined;
 }
 
 function deriveCategories(allSpas: readonly ISPADefinition[]): string[] {
@@ -83,12 +83,9 @@ function matchesSearch(spa: ISPADefinition, loweredSearch: string): boolean {
 function isVisibleForPurchaseMode(
   spa: ISPADefinition,
   mode: SPAPickerProps['mode'],
-  availableXP: number | undefined,
 ): boolean {
   if (mode !== 'purchase') return true;
-  if (spaCreationRefusal(spa, false)) return false;
-  if (availableXP === undefined) return true;
-  return spa.xpCost !== null && spa.xpCost <= availableXP;
+  return spa.xpCost !== null && !spaCreationRefusal(spa, false);
 }
 
 function filterBaseSpas({
@@ -97,7 +94,6 @@ function filterBaseSpas({
   activeSources,
   search,
   mode,
-  availableXP,
 }: IBaseFilterInput): readonly ISPADefinition[] {
   const loweredSearch = search.trim().toLowerCase();
 
@@ -106,7 +102,7 @@ function filterBaseSpas({
       matchesAllowedSources(spa, allowedSources) &&
       matchesActiveSources(spa, activeSources) &&
       matchesSearch(spa, loweredSearch) &&
-      isVisibleForPurchaseMode(spa, mode, availableXP),
+      isVisibleForPurchaseMode(spa, mode),
   );
 }
 
@@ -182,12 +178,12 @@ function SPAList({
   onSelect,
 }: {
   readonly visible: readonly ISPADefinition[];
-  readonly mode: SPAPickerProps['mode'];
+  readonly mode: SPAPickerMode;
   readonly excludedSet: ReadonlySet<string>;
   readonly availableXP: number | undefined;
   readonly onSelect: (
     spa: ISPADefinition,
-    designation?: SPADesignation,
+    designation?: ISPADesignation,
   ) => void;
 }): React.ReactElement {
   return (
@@ -196,7 +192,7 @@ function SPAList({
         <SPAItem
           key={spa.id}
           spa={spa}
-          mode={mode ?? 'browse'}
+          mode={mode}
           excluded={excludedSet.has(spa.id)}
           unaffordable={isUnaffordable(spa, availableXP)}
           onSelect={onSelect}
@@ -251,9 +247,8 @@ export function SPAPicker({
         activeSources,
         search,
         mode,
-        availableXP,
       }),
-    [allSpas, allowedSources, activeSources, search, mode, availableXP],
+    [allSpas, allowedSources, activeSources, search, mode],
   );
   const counts = useMemo(
     () => countSpasByCategory(baseFiltered, categories),
@@ -272,13 +267,6 @@ export function SPAPicker({
       onCancel,
     });
   };
-
-  const handleItemSelect = useCallback(
-    (spa: ISPADefinition, designation?: SPADesignation) => {
-      onSelect(spa, designation);
-    },
-    [onSelect],
-  );
 
   return (
     <div
@@ -321,7 +309,7 @@ export function SPAPicker({
             mode={mode}
             excludedSet={excludedSet}
             availableXP={availableXP}
-            onSelect={handleItemSelect}
+            onSelect={onSelect}
           />
         )}
       </TabPanel>

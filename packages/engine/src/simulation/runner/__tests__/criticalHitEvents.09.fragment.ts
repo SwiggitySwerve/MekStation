@@ -13,57 +13,24 @@
  *     specific slot is destroyed.
  */
 
-import type { ICriticalHitPayload } from '@/types/gameplay/GameSessionInterfaces';
-import type {
-  CriticalHitEvent,
-  CriticalSlotManifest,
-} from '@/utils/gameplay/criticalHitResolution/types';
-import type {
-  IResolveDamageResult,
-  IUnitDamageState,
-} from '@/utils/gameplay/damage';
-import type { D6Roller } from '@/utils/gameplay/diceTypes';
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
 import {
-  Facing,
+  FiringArc,
   GameEventType,
-  GamePhase,
-  GameSide,
-  GameStatus,
-  IAmmoExplosionPayload,
-  IAmmoSlotState,
-  IComponentDestroyedPayload,
   type ICriticalHitResolvedPayload,
-  IDamageAppliedPayload,
   type IGameEvent,
   type IGameState,
-  IPilotHitPayload,
   type IPSRTriggeredPayload,
-  IUnitDestroyedPayload,
-  IUnitGameState,
-  LockState,
-  MovementType,
   PSRTrigger,
 } from '@/types/gameplay';
 import {
   buildCriticalSlotManifest,
   buildDefaultCriticalSlotManifest,
 } from '@/utils/gameplay/criticalHitResolution';
-import { resolveDamage } from '@/utils/gameplay/damage';
 import { applyEvent } from '@/utils/gameplay/gameState/gameStateReducer';
 
-import type { IWeapon } from '../../ai/types';
-
-import { BotPlayer } from '../../ai/BotPlayer';
-import { SeededRandom } from '../../core/SeededRandom';
-import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { IViolation } from '../../invariants/types';
-import { runAttackPhase } from '../phases/weaponAttack';
-import { applyCritAmmoExplosions } from '../phases/weaponAttackAmmoExplosions';
-import { emitCritEvents } from '../phases/weaponAttackHelpers';
 import { resolveWeaponHit } from '../phases/weaponAttackHitResolution';
-import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
-import { buildDamageState } from '../SimulationRunnerState';
 // =============================================================================
 // Scripted-roller helpers
 // =============================================================================
@@ -83,7 +50,7 @@ import {
   scriptedRoller,
 } from './criticalHitEvents.test-helpers';
 
-it('runner queues a pending LegDamage PSR when leg structure takes damage', () => {
+it('runner queues no piloting roll when leg structure takes damage', () => {
   const scenario = buildPrimedRunnerScenario();
   const events: IGameEvent[] = [];
 
@@ -97,34 +64,23 @@ it('runner queues a pending LegDamage PSR when leg structure takes damage', () =
     weapon: createCritProbeWeapon('leg-probe'),
     attackRoll: 12,
     toHitNumber: 2,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     // hit location 4+5 = left leg, crit trigger 1+1 = no crit.
     d6Roller: scriptedRoller([4, 5, 1, 1]),
     getOrSeedManifest: () => buildDefaultCriticalSlotManifest(),
   });
 
-  const psrEvent = events.find(
-    (event) =>
-      event.type === GameEventType.PSRTriggered &&
-      (event.payload as IPSRTriggeredPayload).reasonCode ===
-        PSRTrigger.LegDamage,
+  expect(next.units['opponent-1'].structure.left_leg).toBeLessThan(
+    scenario.state.units['opponent-1'].structure.left_leg,
   );
-  expect(psrEvent?.payload).toMatchObject({
-    unitId: 'opponent-1',
-    reason: 'Leg damage (internal structure exposed)',
-    triggerSource: PSRTrigger.LegDamage,
-    reasonCode: PSRTrigger.LegDamage,
-  });
-  expect(next.units['opponent-1'].pendingPSRs).toEqual([
-    expect.objectContaining({
-      reasonCode: PSRTrigger.LegDamage,
-      triggerSource: PSRTrigger.LegDamage,
-    }),
-  ]);
+  expect(
+    events.filter((event) => event.type === GameEventType.PSRTriggered),
+  ).toEqual([]);
+  expect(next.units['opponent-1'].pendingPSRs ?? []).toEqual([]);
 });
 
-it('runner queues a pending EngineHit PSR when an engine crit resolves', () => {
+it('runner queues no piloting roll when an engine crit resolves', () => {
   const scenario = buildPrimedRunnerScenario();
   const events: IGameEvent[] = [];
   const getOrSeedManifest = (unitId: string): CriticalSlotManifest => {
@@ -145,7 +101,7 @@ it('runner queues a pending EngineHit PSR when an engine crit resolves', () => {
     weapon: createCritProbeWeapon(),
     attackRoll: 12,
     toHitNumber: 2,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     // hit location 3+4 = CT, crit trigger 4+4 = one crit,
     // slot-selection 1 = first CT slot (engine).
@@ -161,24 +117,10 @@ it('runner queues a pending EngineHit PSR when an engine crit resolves', () => {
   );
   expect(engineResolved).toBeDefined();
 
-  const psrEvent = events.find(
-    (event) =>
-      event.type === GameEventType.PSRTriggered &&
-      (event.payload as IPSRTriggeredPayload).reasonCode ===
-        PSRTrigger.EngineHit,
+  expect(events.map(({ type }) => type)).not.toContain(
+    GameEventType.PSRTriggered,
   );
-  expect(psrEvent?.payload).toMatchObject({
-    unitId: 'opponent-1',
-    reason: 'Engine hit',
-    triggerSource: PSRTrigger.EngineHit,
-    reasonCode: PSRTrigger.EngineHit,
-  });
-  expect(next.units['opponent-1'].pendingPSRs).toEqual([
-    expect.objectContaining({
-      reasonCode: PSRTrigger.EngineHit,
-      triggerSource: PSRTrigger.EngineHit,
-    }),
-  ]);
+  expect(next.units['opponent-1'].pendingPSRs ?? []).toEqual([]);
 });
 
 it('runner removes claw punch modifiers when a claw equipment critical resolves', () => {
@@ -217,7 +159,7 @@ it('runner removes claw punch modifiers when a claw equipment critical resolves'
     weapon: createCritProbeWeapon('claw-crit-probe'),
     attackRoll: 12,
     toHitNumber: 2,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     // hit location 1+2 = right arm, crit trigger 4+4 = one crit,
     // slot-selection 1 = the claw equipment slot.

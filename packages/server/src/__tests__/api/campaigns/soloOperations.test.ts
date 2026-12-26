@@ -4,6 +4,7 @@ import { createMocks } from 'node-mocks-http';
 
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 
+import { battleConditions } from '@/constants/scenario/battleConditions';
 import { soloDatabase } from '@/lib/campaign/authority/soloAuthority';
 import {
   withSoloDatabase,
@@ -12,10 +13,12 @@ import {
   setupSolo,
 } from '@/lib/campaign/battle/__tests__/soloFixture';
 import {
+  enrollSeededCompany,
   twoUnitCompany,
   operationSettings,
 } from '@/lib/campaign/battle/__tests__/soloOperationsFixture';
 import { loadSoloBattle } from '@/lib/campaign/battle/soloEncounter';
+import { SOLO_CAMPAIGN_CODE } from '@/lib/campaign/soloRoutes';
 import legacy from '@/pages/api/campaigns/[id]';
 import assignedDesign from '@/pages/api/campaigns/[id]/assigned-design';
 import handler from '@/pages/api/campaigns/[id]/solo';
@@ -24,6 +27,7 @@ import {
   listCampaignSummaries,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
+import { soloEnrollmentSchema } from '@/types/campaign/SoloEnrollment';
 import { GameStatus } from '@/types/gameplay';
 import { hashState } from '@/utils/events/hashUtils';
 import { deriveState } from '@/utils/gameplay/gameState';
@@ -44,6 +48,8 @@ async function call(
     method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
     headers?: Record<string, string>;
     route?: Route;
+    /** Only the reply to the owner's own question holds the credential. */
+    mayHoldCredential?: boolean;
   } = {},
 ) {
   const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
@@ -55,7 +61,8 @@ async function call(
   });
   await (options.route ?? handler)(req, res);
   const data = res._getData();
-  if (credential) expect(String(data)).not.toContain(credential);
+  if (credential && !options.mayHoldCredential)
+    expect(String(data)).not.toContain(credential);
   return {
     status: res.statusCode,
     body: data ? JSON.parse(data) : null,
@@ -88,6 +95,17 @@ async function create() {
     body: { campaignId: id },
     cache: 'private, no-store',
   });
+  return credential;
+}
+/** The same company with fixed dice, so the hiring list is always the same. */
+async function createSeeded() {
+  const credential = await begin();
+  enrollSeededCompany(
+    { campaignId: id, credential },
+    'journal',
+    soloEnrollmentSchema.parse(twoUnitCompany()),
+    { currentDate: '3025-01-01T00:00:00.000Z', rngSeed: 1 },
+  );
   return credential;
 }
 it('checks the entry guard, JSON, verb, query, production access and command shape before a write', async () => {
@@ -140,7 +158,10 @@ it('checks the entry guard, JSON, verb, query, production access and command sha
 it('binds one owner before a dropped creation response, protects ordinary saves and rejects cookie reuse on another campaign', async () => {
   const credential = await create();
   restart();
-  expect((await call({ kind: 'Begin' }, credential)).cookie).toBeUndefined();
+  // The same credential again, never a new one.
+  expect((await call({ kind: 'Begin' }, credential)).cookie).toMatch(
+    `mekstation-solo=${credential};`,
+  );
   expect((await call(enrollment(), credential)).status).toBe(200);
   expect(getPilotRepository().list()).toHaveLength(3);
   expect(listCampaignSummaries().summaries[0].solo).toEqual({
@@ -175,6 +196,7 @@ it('binds one owner before a dropped creation response, protects ordinary saves 
     );
     expect(response.status).toBe(403);
     expect(response.body).not.toHaveProperty('current');
+    expect(response.body.code).toBe(SOLO_CAMPAIGN_CODE);
   }
   const design = await call(
     undefined,
@@ -185,6 +207,91 @@ it('binds one owner before a dropped creation response, protects ordinary saves 
   expect(design.status).toBe(403);
   expect(design.body).not.toHaveProperty('design');
   expect((await call(undefined, credential)).body.desk).toEqual(desk);
+});
+it('sends the proven owner the cookie Begin issued again, and nobody else any', async () => {
+  const issued = (await call({ kind: 'Begin' })).cookie;
+  const credential = String(issued)
+    .slice('mekstation-solo='.length)
+    .split(';')[0]!;
+  // No workspace yet, so nothing has proven this credential.
+  expect((await call(undefined, credential)).cookie).toBeUndefined();
+  expect((await call(enrollment(), credential)).cookie).toBeUndefined();
+  restart();
+  for (const body of [undefined, enrollment(), { kind: 'Begin' }]) {
+    const result = await call(body, credential);
+    expect(result.status).toBe(200);
+    expect(result.cookie).toBe(issued);
+  }
+
+  const other = { ...twoUnitCompany(), name: 'Other' };
+  const refusals = [
+    [403, await call(undefined, 'a'.repeat(64))],
+    [403, await call(enrollment(), 'a'.repeat(64))],
+    [403, await call({ kind: 'Begin' }, 'a'.repeat(64))],
+    [403, await call()],
+    [403, await call(enrollment())],
+    [403, await call(undefined, 'not-a-credential')],
+    [400, await call({ kind: 'Begin', authority: 'source' }, credential)],
+    [404, await call(undefined, credential, { id, matchId: 'no-battle' })],
+    [409, await call({ ...enrollment(), enrollment: other }, credential)],
+  ] as const;
+  for (const [status, result] of refusals) {
+    expect(result.status).toBe(status);
+    expect(result.cookie).toBeUndefined();
+  }
+});
+it('gives the owner the sign-in for a recovery file, which signs in a browser that lost its cookie', async () => {
+  const credential = await create();
+  const before = readCampaign(id);
+  const asked = await call({ kind: 'ReadSignIn' }, credential, undefined, {
+    mayHoldCredential: true,
+  });
+  expect(asked).toMatchObject({
+    status: 200,
+    body: { campaignId: id, signIn: credential },
+    cache: 'private, no-store',
+  });
+  restart();
+  // No cookie at all, or one of somebody else.
+  for (const cookie of [undefined, 'b'.repeat(64)]) {
+    const signedIn = await call({ kind: 'SignIn', signIn: credential }, cookie);
+    expect(signedIn).toMatchObject({ status: 200, body: { campaignId: id } });
+    expect(signedIn.cookie).toBe(asked.cookie);
+    expect(JSON.stringify(signedIn.body)).not.toContain(credential);
+  }
+  // The owner's first browser stays signed in, and nothing was written.
+  expect((await call(undefined, credential)).status).toBe(200);
+  expect(readCampaign(id)).toEqual(before);
+});
+it('gives nobody else the sign-in, and refuses a wrong one, another campaign and another site', async () => {
+  const credential = await create();
+  const file = { kind: 'SignIn', signIn: credential };
+  const refusals = [
+    [403, await call({ kind: 'ReadSignIn' })],
+    [403, await call({ kind: 'ReadSignIn' }, 'a'.repeat(64))],
+    [403, await call({ kind: 'SignIn', signIn: 'a'.repeat(64) })],
+    // The right cookie does not make a wrong file right.
+    [403, await call({ kind: 'SignIn', signIn: 'a'.repeat(64) }, credential)],
+    [403, await call({ kind: 'SignIn', signIn: '' })],
+    [400, await call({ kind: 'SignIn', signIn: 'a'.repeat(65) })],
+    [400, await call({ kind: 'SignIn' }, credential)],
+    [403, await call(file, undefined, { id: 'other' })],
+    [
+      403,
+      await call(
+        file,
+        undefined,
+        { id },
+        { headers: { origin: 'https://other.invalid' } },
+      ),
+    ],
+  ] as const;
+  for (const [status, result] of refusals) {
+    expect(result.status).toBe(status);
+    expect(result.cookie).toBeUndefined();
+    expect(JSON.stringify(result.body)).not.toContain(credential);
+  }
+  expect(readCampaign('other').kind).toBe('not_found');
 });
 it('keeps owned workspaces and prior records available in production without granting anonymous access', async () => {
   const credential = await create();
@@ -336,6 +443,48 @@ it('explains the actual map limit before accepting a contract, without echoing r
       )
     ).status,
   ).toBe(200);
+});
+it('says why a tank cannot be sent into vacuum, and prepares nothing', async () => {
+  const credential = await begin();
+  const company = twoUnitCompany();
+  const tank = {
+    id: 'alpha',
+    unitRef: 'vehicles:scorpion-light-tank',
+    name: 'Scorpion Light Tank',
+    tonnage: 25,
+  };
+  const enrolled = {
+    ...company,
+    selectedUnits: [tank, ...company.selectedUnits.slice(1)],
+  };
+  expect(
+    (await call({ kind: 'Create', enrollment: enrolled }, credential)).status,
+  ).toBe(200);
+  const { desk } = (await call(undefined, credential)).body;
+  const staged = await call(
+    {
+      kind: 'Prepare',
+      input: {
+        ...operationSettings,
+        conditions: battleConditions({ atmosphere: 'vacuum' }),
+        expected: desk.head,
+        commandId: 'airless',
+        offerId: desk.offers[0].id,
+        forceId: desk.forces[0].id,
+      },
+    },
+    credential,
+  );
+  expect(staged).toMatchObject({
+    status: 422,
+    body: {
+      code: 'DEPLOYMENT_REFUSED',
+      error: expect.stringMatching(
+        /cannot fight in vacuum or trace air: it has no environmental sealing/,
+      ),
+    },
+  });
+  expect((await call(undefined, credential)).body.desk).toEqual(desk);
 });
 it('keeps internal deployment failures out of a saved review and lets the owner cancel', async () => {
   const credential = await create();
@@ -585,7 +734,7 @@ it('can withdraw an unlaunched order and continue with the same roster', async (
   });
 });
 it('hires by offer id alone, and tells the owner why an offer is refused', async () => {
-  const credential = await create();
+  const credential = await createSeeded();
   const desk: ISoloOperationDesk = (await call(undefined, credential)).body
     .desk;
   const [offer] = desk.hiring!;
@@ -607,7 +756,7 @@ it('hires by offer id alone, and tells the owner why an offer is refused', async
 });
 
 it('tells the owner why a recruit of another trade cannot take a Mech', async () => {
-  const credential = await create();
+  const credential = await createSeeded();
   const desk: ISoloOperationDesk = (await call(undefined, credential)).body
     .desk;
   const other = desk.hiring!.find((offer) => offer.role !== 'Pilot')!;

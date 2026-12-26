@@ -10,35 +10,16 @@ import { Facing, FiringArc } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 
+import { calculateFiringArc } from '../firingArc';
 import { createVehicleCombatState } from '../vehicleDamage';
 import {
   getTurretArcs,
   getVehicleWeaponArcs,
-  canVehicleWeaponReach,
   isPrimaryTurretLocked,
   isSecondaryTurretLocked,
-  VEHICLE_ARC_DEGREES,
 } from '../vehicleFiringArc';
 
 describe('vehicleFiringArc', () => {
-  describe('VEHICLE_ARC_DEGREES', () => {
-    it('Front + Left + Right + Rear = 360', () => {
-      const total =
-        VEHICLE_ARC_DEGREES[FiringArc.Front] +
-        VEHICLE_ARC_DEGREES[FiringArc.Left] +
-        VEHICLE_ARC_DEGREES[FiringArc.Right] +
-        VEHICLE_ARC_DEGREES[FiringArc.Rear];
-      expect(total).toBe(360);
-    });
-
-    it('Front and Rear are 120 degrees; Left and Right are 60 degrees', () => {
-      expect(VEHICLE_ARC_DEGREES[FiringArc.Front]).toBe(120);
-      expect(VEHICLE_ARC_DEGREES[FiringArc.Rear]).toBe(120);
-      expect(VEHICLE_ARC_DEGREES[FiringArc.Left]).toBe(60);
-      expect(VEHICLE_ARC_DEGREES[FiringArc.Right]).toBe(60);
-    });
-  });
-
   describe('getTurretArcs', () => {
     it('SINGLE turret → the forward arc of its facing', () => {
       const arcs = getTurretArcs(TurretType.SINGLE, false);
@@ -48,10 +29,6 @@ describe('vehicleFiringArc', () => {
     it('DUAL / CHIN same as SINGLE', () => {
       expect(getTurretArcs(TurretType.DUAL, false)).toEqual([FiringArc.Front]);
       expect(getTurretArcs(TurretType.CHIN, false)).toEqual([FiringArc.Front]);
-    });
-
-    it('locked turret → Front only', () => {
-      expect(getTurretArcs(TurretType.SINGLE, true)).toEqual([FiringArc.Front]);
     });
 
     it('SPONSON_LEFT → [Front, Left]', () => {
@@ -182,54 +159,31 @@ describe('vehicleFiringArc', () => {
     });
   });
 
-  describe('canVehicleWeaponReach - MegaMek chassis boundaries', () => {
-    const base = {
-      targetPos: { q: 0, r: 0 },
-      targetFacing: Facing.North,
-      isTurretMounted: false,
-      isSponsonMounted: false,
-      turretLocked: false,
-    };
+  describe('vehicle chassis mounts - MegaMek arc boundaries', () => {
+    // Whether the arc the attacker stands in is one the body mount covers,
+    // for a north-facing vehicle at the origin.
+    const reaches = (
+      attackerPos: { q: number; r: number },
+      mountLocation: VehicleLocation,
+    ) =>
+      getVehicleWeaponArcs({
+        mountLocation,
+        isTurretMounted: false,
+        isSponsonMounted: false,
+        turretLocked: false,
+      }).includes(
+        calculateFiringArc(attackerPos, { q: 0, r: 0 }, Facing.North),
+      );
 
     it('front-mounted weapons own the front/side boundary hexes', () => {
-      expect(
-        canVehicleWeaponReach({
-          ...base,
-          attackerPos: { q: 1, r: -1 },
-          mountLocation: VehicleLocation.FRONT,
-        }),
-      ).toBe(true);
-      expect(
-        canVehicleWeaponReach({
-          ...base,
-          attackerPos: { q: -1, r: 0 },
-          mountLocation: VehicleLocation.FRONT,
-        }),
-      ).toBe(true);
+      expect(reaches({ q: 1, r: -1 }, VehicleLocation.FRONT)).toBe(true);
+      expect(reaches({ q: -1, r: 0 }, VehicleLocation.FRONT)).toBe(true);
     });
 
     it('side-mounted weapons own the rear/side boundary hexes', () => {
-      expect(
-        canVehicleWeaponReach({
-          ...base,
-          attackerPos: { q: 1, r: 0 },
-          mountLocation: VehicleLocation.RIGHT,
-        }),
-      ).toBe(true);
-      expect(
-        canVehicleWeaponReach({
-          ...base,
-          attackerPos: { q: -1, r: 1 },
-          mountLocation: VehicleLocation.LEFT,
-        }),
-      ).toBe(true);
-      expect(
-        canVehicleWeaponReach({
-          ...base,
-          attackerPos: { q: 1, r: 0 },
-          mountLocation: VehicleLocation.REAR,
-        }),
-      ).toBe(false);
+      expect(reaches({ q: 1, r: 0 }, VehicleLocation.RIGHT)).toBe(true);
+      expect(reaches({ q: -1, r: 1 }, VehicleLocation.LEFT)).toBe(true);
+      expect(reaches({ q: 1, r: 0 }, VehicleLocation.REAR)).toBe(false);
     });
   });
 

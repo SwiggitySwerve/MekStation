@@ -114,9 +114,7 @@ export interface IStoredFormula {
   readonly modifiedAt: number;
 }
 
-// ============================================================================
 // HELPER FUNCTIONS FOR CREATING FORMULAS
-// ============================================================================
 
 /**
  * Create a FIXED value formula
@@ -130,13 +128,6 @@ export function fixed(value: number): IFormula {
  */
 export function ceilDivide(field: string, divisor: number): IFormula {
   return { type: 'CEIL_DIVIDE', field, divisor };
-}
-
-/**
- * Create a FLOOR_DIVIDE formula: floor(field / divisor)
- */
-export function floorDivide(field: string, divisor: number): IFormula {
-  return { type: 'FLOOR_DIVIDE', field, divisor };
 }
 
 /**
@@ -172,13 +163,6 @@ export function equalsWeight(): IFormula {
 }
 
 /**
- * Create an EQUALS_FIELD formula: = context field
- */
-export function equalsField(field: string): IFormula {
-  return { type: 'EQUALS_FIELD', field };
-}
-
-/**
  * Create a MIN formula: minimum of sub-formulas
  */
 export function min(...formulas: IFormula[]): IFormula {
@@ -200,9 +184,7 @@ export function plus(base: IFormula, bonus: number): IFormula {
   return { type: 'PLUS', base, bonus };
 }
 
-// ============================================================================
 // VALIDATION
-// ============================================================================
 
 type FormulaValidator = (formula: IFormula) => string[];
 

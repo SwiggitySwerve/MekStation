@@ -69,9 +69,13 @@ export function damageAtRange(
   weaponName: string,
   damage: number,
   distance: number | undefined,
+  /** An aircraft in flight has no minimum range (WeaponType.java:1156). */
+  inFlight = false,
 ): number {
   if (distance === undefined) return damage;
-  const halved = damageInsideMinimum(weaponName, damage, distance);
+  const halved = inFlight
+    ? undefined
+    : damageInsideMinimum(weaponName, damage, distance);
   if (halved !== undefined) return halved;
   const weapon =
     RANGE_DAMAGE[

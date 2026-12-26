@@ -7,11 +7,15 @@ const messages = {
   pending: 'Finish the pending deployment or apply its result first.',
   expired:
     'The contract offers have changed since this page was opened. Nothing was signed. Choose from the offers shown now.',
-  deployment:
-    'The deployment changed outside this campaign. Cancel and review it again.',
+  scenario:
+    'The battle has changed since this review. Check it as it is now, then launch.',
+  roster:
+    'The roster or a force has changed since this review. Check it as it is now, then launch.',
   launched: 'Only an unlaunched review can be cancelled',
   reserve:
     'Only a reserve pilot, or one whose own unit is destroyed, can take this unit',
+  medical:
+    'This campaign is from before doctors worked on the days of an order, so it cannot use Alternate Medical.',
   destroyed: 'This unit is destroyed. Choose another one.',
 } as const;
 

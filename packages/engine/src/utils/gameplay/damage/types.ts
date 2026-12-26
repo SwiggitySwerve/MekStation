@@ -6,6 +6,7 @@ import type {
   IPilotDamageResult,
 } from '@/types/gameplay';
 import type { IComponentDamageState } from '@/types/gameplay/GameSessionInterfaces';
+import type { IUnitGameState } from '@/types/gameplay/GameSessionStateTypes';
 import type { UnitDestroyedCause } from '@/types/gameplay/UnitDestroyedCause';
 
 import type {
@@ -13,6 +14,7 @@ import type {
   CriticalSlotManifest,
 } from '../criticalHitResolution/types';
 import type { ArmorTypeByLocation } from './specialArmor';
+import type { StructureTypeByLocation } from './structureTypes';
 
 export type RearArmorLocation = 'center_torso' | 'left_torso' | 'right_torso';
 
@@ -22,12 +24,10 @@ export type RearArmorLocation = 'center_torso' | 'left_torso' | 'right_torso';
  * A side torso takes its engine slots with it only when this is present
  * (`loseSideTorsoEngineSlots`), so every damage path supplies it.
  *
- * Per `add-combat-fidelity-suite` Phase 3: when present, `resolveDamage`
- * dispatches `resolveCriticalHits()` on every triggered crit roll and
- * populates `IDamageResult.criticalHits[]` with the resolved slots. When
- * absent (legacy callers, low-level damage tests), the trigger fires
- * but slot resolution is deferred to the runner — `criticalHits[]`
- * stays empty in that case.
+ * When present, `resolveDamage`
+ * dispatches `resolveCriticalHits()` for every location whose structure was
+ * damaged and populates `IDamageResult.criticalHits[]` with the resolved
+ * slots. Without it no critical is rolled.
  *
  * The fields mirror the `resolveCriticalHits` parameter list. Held here as a
  * single bundle so callers don't have to thread positional arguments through
@@ -39,7 +39,16 @@ export interface ICriticalContext {
   readonly componentDamage: IComponentDamageState;
   readonly criticalHitModifier?: number;
   readonly optionalRules?: readonly string[];
+  /** The unit's gyro; standard when left out. */
+  readonly gyroType?: string;
+  readonly lostThisPhase?: import('../criticalHitResolution/phaseLosses').LostThisPhase;
 }
+
+/**
+ * How the Core rule (`coreConsciousness.ts`) rolls for a wound: once for all of
+ * them, or not yet, because the roll waits for the end of the phase.
+ */
+export type CoreRoll = 'once' | 'owed';
 
 export interface IUnitDamageState {
   readonly armor: Readonly<CombatLocationValues>;
@@ -48,10 +57,16 @@ export interface IUnitDamageState {
   readonly destroyedLocations: readonly CombatLocation[];
   /** Armor type per location; absent locations have standard armor. */
   readonly armorTypeByLocation?: ArmorTypeByLocation;
+  readonly unitQuirks?: readonly string[];
+  readonly hasIndustrialStructure?: boolean;
+  readonly structureTypeByLocation?: StructureTypeByLocation;
   /** Points the Cowl quirk can still stop of a hit on the head. */
   readonly cowlArmor?: number;
   readonly pilotWounds: number;
   readonly pilotConscious: boolean;
+  readonly crewType?: IUnitGameState['crewType'];
+  readonly crewSeats?: IUnitGameState['crewSeats'];
+  readonly pilotExtraHits?: number;
   /** False when the pilot's neural interface is switched off. */
   readonly neuralInterfaceActive?: boolean;
   readonly pilotAbilities?: readonly string[];
@@ -67,10 +82,12 @@ export interface IUnitDamageState {
   readonly unitId?: string;
   /** Current turn used when trigger consumers record Edge usage history. */
   readonly turn?: number;
+  /** How the Core rule rolls for a wound; absent unless it is played. */
+  readonly coreRoll?: CoreRoll;
   readonly destroyed: boolean;
   readonly destructionCause?: UnitDestroyedCause;
   /**
-   * Per `add-combat-fidelity-suite` Phase 3: when supplied, `resolveDamage`
+   * When supplied, `resolveDamage`
    * dispatches `resolveCriticalHits` per location where the trigger
    * fires. Optional + last so existing callers compile unchanged.
    */
@@ -112,7 +129,7 @@ export interface IResolveDamageResult {
   /** Enhanced imaging's wound from the same hit, taken after VDNI's. */
   eiFeedbackPilotDamage?: IPilotDamageResult;
   /**
-   * Per `add-combat-fidelity-suite` Phase 3: when `state.criticalContext`
+   * When `state.criticalContext`
    * was populated and at least one crit triggered, this carries the
    * post-resolution `IComponentDamageState` for the runner to apply to
    * `IUnitGameState.componentDamage`. Undefined when no crits fired or
@@ -120,7 +137,7 @@ export interface IResolveDamageResult {
    */
   componentDamage?: IComponentDamageState;
   /**
-   * Per `add-combat-fidelity-suite` Phase 3: events produced by the
+   * Events produced by the
    * crit-resolver (`critical_hit_resolved` / `unit_destroyed` /
    * `pilot_hit` / `psr_triggered`) in causal order. The runner
    * translates these into game events and emits them after the
@@ -129,19 +146,7 @@ export interface IResolveDamageResult {
    */
   criticalEvents?: readonly CriticalHitEvent[];
   /**
-   * Per `add-combat-fidelity-suite` Phase 3: per-location crit-trigger
-   * count. Maps a `CombatLocation` (the location that took structure
-   * damage) to the number of crits that triggered there in this single
-   * `resolveDamage` call. The runner emits one `CriticalHit` event per
-   * unit (location, count) entry. Undefined when no context was
-   * supplied.
-   */
-  criticalTriggers?: ReadonlyArray<{
-    readonly location: CombatLocation;
-    readonly count: number;
-  }>;
-  /**
-   * Per `add-combat-fidelity-suite` Phase 3: post-resolution slot
+   * Post-resolution slot
    * manifest with destroyed flags applied. The runner threads this
    * into the unit's persistent `criticalSlotManifest` so subsequent
    * shots see the already-destroyed slots and don't re-roll them.
@@ -156,4 +161,5 @@ export type PilotDamageSource =
   | 'fall'
   | 'physical_attack'
   | 'heat'
-  | 'neural_feedback';
+  | 'neural_feedback'
+  | 'myomer_booster';

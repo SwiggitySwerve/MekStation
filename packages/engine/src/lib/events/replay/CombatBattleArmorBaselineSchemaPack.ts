@@ -1,5 +1,5 @@
 /**
- * Combat battle-armor baseline schema pack (replay-safety PR 10).
+ * Combat battle-armor baseline schema pack.
  *
  * Strict concrete v1 payload schemas for the ten battle-armor
  * discriminants the frozen schema-pack-inventory row assigns to this
@@ -23,6 +23,8 @@ import { z } from 'zod';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
+
+import { baselinePack, combatBaselineSchemaId } from './baselinePack';
 
 /** The ten battle-armor discriminants this pack owns. */
 export type CombatBattleArmorEventType =
@@ -76,6 +78,8 @@ const COMBAT_BATTLE_ARMOR_PAYLOAD_SCHEMAS = {
         'let_go',
         'host_jumped',
         'host_fell',
+        'host_in_fire',
+        'host_in_deep_water',
       ]),
       dismountDamage: finiteNumber,
     })
@@ -143,24 +147,4 @@ export const COMBAT_BATTLE_ARMOR_EVENT_TYPES: readonly GameEventType[] =
  * composition into a `ReplaySchemaRegistry`.
  */
 export const COMBAT_BATTLE_ARMOR_BASELINE_SCHEMA_PACK: readonly IReplayEventSchemaRegistration[] =
-  Object.freeze(
-    (
-      Object.entries(COMBAT_BATTLE_ARMOR_PAYLOAD_SCHEMAS) as readonly [
-        GameEventType,
-        z.ZodType,
-      ][]
-    ).map(([eventType, schema]) =>
-      Object.freeze({
-        eventType,
-        targetSchemaVersion: 1,
-        schemas: [
-          {
-            schemaVersion: 1,
-            schemaId: `combat.${eventType}.v1`,
-            parse: (payload: unknown) => schema.parse(payload),
-          },
-        ],
-        transitions: [],
-      }),
-    ),
-  );
+  baselinePack(COMBAT_BATTLE_ARMOR_PAYLOAD_SCHEMAS, combatBaselineSchemaId);

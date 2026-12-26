@@ -11,7 +11,7 @@ import type { IPilot } from '@/types/pilot';
 
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { Button, Input, Notice, Select } from '@/components/ui';
-import { isModeLaunchDisabled } from '@/lib/multiplayer/modeAvailability';
+import { isModeDisabled } from '@/lib/multiplayer/modeAvailability';
 import {
   canLaunchLobby,
   getLobbyHostSide,
@@ -33,12 +33,8 @@ export interface GameplayLobbyPanelProps {
   readonly onMapConfigChange: (config: IMapConfig) => void;
   readonly onReadyChange: (ready: boolean) => void;
   readonly onLaunch: () => void;
-  /**
-   * Per `add-p2p-game-session-sync` § 6.2: host-only callback that
-   * flips which game-side the host owns. Optional — when omitted, the
-   * picker is read-only.
-   */
-  readonly onHostSideChange?: (hostSide: LobbyHostSide) => void;
+  /** Host-only callback that flips which game-side the host owns. */
+  readonly onHostSideChange: (hostSide: LobbyHostSide) => void;
 }
 
 export function GameplayLobbyPanel({
@@ -55,7 +51,7 @@ export function GameplayLobbyPanel({
   onHostSideChange,
 }: GameplayLobbyPanelProps): React.ReactElement {
   const reasonId = useId();
-  const launchDisabled = isModeLaunchDisabled('p2p');
+  const launchDisabled = isModeDisabled('p2p');
   const [copied, setCopied] = useState(false);
   const localSide = getLobbySideForPeer(lobbyState, localPeerId);
   const isHost = localSide === 'host';
@@ -191,9 +187,9 @@ export function GameplayLobbyPanel({
                 label="Host plays as"
                 aria-label="Host side"
                 value={hostSide}
-                disabled={mapLocked || !onHostSideChange}
+                disabled={mapLocked}
                 onChange={(event) =>
-                  onHostSideChange?.(
+                  onHostSideChange(
                     event.target.value === 'opponent' ? 'opponent' : 'player',
                   )
                 }
@@ -245,9 +241,7 @@ export function GameplayLobbyPanel({
               className="mt-2"
               disabled={!launchReady || launchDisabled}
               aria-describedby={launchDisabled ? reasonId : undefined}
-              onClick={() => {
-                if (!isModeLaunchDisabled('p2p')) onLaunch();
-              }}
+              onClick={onLaunch}
             >
               Launch Match
             </Button>

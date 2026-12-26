@@ -8,6 +8,7 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { recordTransaction } from '@/lib/finances/FinanceService';
+import { ratedActuatorName } from '@/lib/unit-cost/ratedActuator';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 import { usedPriceShare } from '@/types/campaign/options/usedPrices';
@@ -16,14 +17,14 @@ import {
   PartQuality,
 } from '@/types/campaign/quality/PartQuality';
 
-import { partIdFor } from '../partIdentity';
+import { partIdFor, stockIdOf } from '../partIdentity';
 import {
   consumeRequiredParts,
   countParts,
   coverNeeds,
 } from '../partsInventory';
 import { displayPartNames } from '../repair/partDisplayName';
-import { partsNeeded } from '../repair/partsNeeded';
+import { needsBesideSpares } from '../repair/partsNeeded';
 import { orderedPartPrice } from '../repair/supplyPrice';
 import { localMarketRefusal } from './offerLifecycle';
 
@@ -41,13 +42,16 @@ export function storedParts(campaign: ICampaign): readonly IStoredPart[] {
   const left = new Map(countParts(campaign.partsInventory));
   coverNeeds(
     left,
-    partsNeeded(campaign.repairQueue, [], undefined),
+    needsBesideSpares(campaign.repairQueue, left).map(({ part }) => ({
+      partId: partIdFor(part.partId),
+      quantity: part.quantity,
+    })),
     campaign.options.compatibleAmmunition,
   );
   const names = new Map(
     (campaign.partsInventory ?? []).map((lot) => [
-      partIdFor(lot.partId),
-      lot.partName,
+      stockIdOf(lot),
+      ratedActuatorName(partIdFor(lot.partId), lot.unitTonnage) ?? lot.partName,
     ]),
   );
   return Array.from(countParts(campaign.partsInventory))
@@ -74,7 +78,7 @@ export function partSalePrice(
   let left = quantity;
   let price = 0;
   for (const lot of campaign.partsInventory ?? []) {
-    if (partIdFor(lot.partId) !== partId || left <= 0) continue;
+    if (stockIdOf(lot) !== partId || left <= 0) continue;
     const sold = Math.min(lot.quantity, left);
     left -= sold;
     const quality = isQuality(lot.quality) ? lot.quality : DEFAULT_UNIT_QUALITY;

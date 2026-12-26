@@ -223,25 +223,6 @@ describe('unit save state under pending library saves', () => {
     // ones: 36 x 4 + 72 x 5.
     expect(result.transitionsExplored).toBe(504);
   });
-
-  it('rejects a completion that reports the submitted draft as current', () => {
-    // Caller mutant: the owner is unchanged, but the completing caller passes
-    // the submitted draft where the live draft belongs. Same effect as the
-    // audit's save and save-transition mutants: an edit made during the save
-    // is shown as clean. The matching production mutants are killed by the
-    // adapter tests listed in the file header.
-    const result = verifyStateMachine(spec((s) => s.pending ?? s.draft));
-    if (result.proved || result.reason === 'truncated')
-      throw new Error('Expected an invariant violation');
-    expect(result.violationName).toBe(
-      'clean-only-against-a-known-equal-baseline',
-    );
-    expect(result.counterexample).toEqual([
-      'begin-library-save',
-      'edit',
-      'library-saved',
-    ]);
-  });
 });
 
 describe('unit save state with legacy receipts and baselines', () => {
@@ -253,37 +234,6 @@ describe('unit save state with legacy receipts and baselines', () => {
   };
   const hydrated = (receipt: ILibrarySaveReceipt, isModified?: boolean) =>
     getUnitSaveState({ isModified, librarySave: receipt }, lib('A'), 'A');
-
-  it.each([false, true])(
-    'keeps a receipt without a draft fingerprint unknown when the editor reports isModified %s',
-    (isModified) => {
-      const next = transitionUnitSaveState(hydrated(legacy), {
-        type: 'unitChanged',
-        isModified,
-        libraryFingerprint: lib('A'),
-        draftFingerprint: 'A',
-      });
-      expect(next).toEqual({
-        modification: isModified ? 'modified' : 'clean',
-        draft: 'pending',
-        library: { state: 'unknown', receipt: legacy },
-      });
-    },
-  );
-
-  it('does not invent a clean baseline when a confirmed save carries no draft fingerprint', () => {
-    expect(
-      transitionUnitSaveState(hydrated(legacy, false), {
-        type: 'librarySaved',
-        receipt: legacy,
-        current: { draft: 'A', library: lib('A') },
-      }),
-    ).toEqual({
-      modification: 'modified',
-      draft: 'pending',
-      library: { state: 'unknown', receipt: legacy },
-    });
-  });
 
   it.each([undefined, 0, LIBRARY_WRITER_VERSION - 1])(
     'reports an edit on a writer-%s receipt as changed, then older-writer once undone',

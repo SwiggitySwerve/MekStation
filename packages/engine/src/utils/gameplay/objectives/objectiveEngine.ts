@@ -15,10 +15,13 @@ import type {
 
 import { GameSide } from '@/types/gameplay';
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
+import { lastSideStanding } from '@/utils/gameplay/battleSides';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+import { unitsPresent } from '@/utils/gameplay/transport/passengers';
 import { hasReachedTurnLimit } from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
+import { advanceMajorityControl, evaluateBattleMission } from './battleMission';
 import { evaluateCrippleVictory } from './crippleVictory';
 import { evaluateRetreatVictory } from './retreatVictory';
 
@@ -28,16 +31,6 @@ import { evaluateRetreatVictory } from './retreatVictory';
  */
 export function gameSideToObjectiveSide(side: GameSide): ObjectiveSide {
   return side === GameSide.Player ? 'player' : 'opponent';
-}
-
-/**
- * Maps an `ObjectiveSide` back onto a `GameSide`. Returns `null` for
- * the `neutral` controller (no winning side).
- */
-function objectiveSideToGameSide(side: ObjectiveSide): GameSide | null {
-  if (side === 'player') return GameSide.Player;
-  if (side === 'opponent') return GameSide.Opponent;
-  return null;
 }
 
 /**
@@ -105,7 +98,7 @@ interface IObjectiveControlChange {
   readonly marker: IObjectiveMarker;
   /** `controlSide` changed to a non-neutral side this turn. */
   readonly captured: boolean;
-  /** A previously-controlled marker became contested/vacated/flipped. */
+  /** A side lost a marker it controlled: it flipped, or a contest ended a hold. */
   readonly lost: boolean;
   /** `holdProgress` value changed this turn. */
   readonly progressChanged: boolean;
@@ -124,6 +117,21 @@ export function advanceObjectiveControl(
   state: IGameState,
 ): IObjectiveControlChange {
   const previousControlSide = marker.controlSide;
+  if (marker.controlRule === 'majority') {
+    const next = advanceMajorityControl(marker, state);
+    const changed = next.controlSide !== previousControlSide;
+    const lost = changed && previousControlSide !== 'neutral';
+    return {
+      marker: next,
+      captured: changed && next.controlSide !== 'neutral',
+      lost,
+      // Losing a point records a count of 0, but not that nobody holds it now.
+      progressChanged:
+        next.holdProgress !== (lost ? 0 : marker.holdProgress) ||
+        (changed && next.controlSide === 'neutral'),
+      previousControlSide,
+    };
+  }
   const { player, opponent } = occupantsByHex(state, marker.hexKey);
   const contested = player > 0 && opponent > 0;
 
@@ -138,9 +146,8 @@ export function advanceObjectiveControl(
   if (contested) {
     nextProgress = 0;
   } else if (controlChanged) {
-    // Control just flipped — the new holder starts a fresh count, but
-    // only counts if it currently occupies the hex this turn.
-    nextProgress = player > 0 || opponent > 0 ? 1 : 0;
+    // Control just flipped — the new holder starts a fresh count.
+    nextProgress = 1;
   } else if (afterControl.controlSide === 'neutral') {
     nextProgress = 0;
   } else {
@@ -159,9 +166,10 @@ export function advanceObjectiveControl(
   };
 
   const captured = controlChanged && afterControl.controlSide !== 'neutral';
+  // A hex that stays contested has no hold left to lose.
   const lost =
     previousControlSide !== 'neutral' &&
-    (contested || afterControl.controlSide !== previousControlSide);
+    (controlChanged || (contested && marker.holdProgress > 0));
 
   return {
     marker: nextMarker,
@@ -183,29 +191,17 @@ export const ATTACKER_SIDE: ObjectiveSide = 'player';
 const DEFENDER_SIDE: ObjectiveSide = 'opponent';
 
 /**
- * Counts participating (alive, non-withdrawn) units on a side.
- */
-function countParticipating(state: IGameState, side: GameSide): number {
-  return Object.values(state.units).filter(
-    (u) => u.side === side && unitOccupiesHexes(u),
-  ).length;
-}
-
-/**
  * Resolves a markerless (Destroy) scenario: a side wins when every
- * enemy unit is destroyed or withdrawn. Mutual elimination is a draw
+ * enemy unit is destroyed or withdrawn and none is still to come. Mutual elimination is a draw
  * and returns `null` (the destruction fallback handles draw labelling).
  */
 function evaluateDestroy(state: IGameState): IObjectiveOutcome | null {
-  const playerAlive = countParticipating(state, GameSide.Player) > 0;
-  const opponentAlive = countParticipating(state, GameSide.Opponent) > 0;
-
-  if (playerAlive && opponentAlive) return null;
-  if (!playerAlive && !opponentAlive) return null;
+  const winningSide = lastSideStanding(state);
+  if (winningSide === null || winningSide === 'draw') return null;
 
   return {
     decided: true,
-    winningSide: playerAlive ? GameSide.Player : GameSide.Opponent,
+    winningSide,
     reason: 'objective',
     objectiveType: ScenarioObjectiveType.Destroy,
   };
@@ -228,12 +224,9 @@ function evaluateCapture(
   );
   if (!attackerHoldsAll) return null;
 
-  const winning = objectiveSideToGameSide(ATTACKER_SIDE);
-  if (winning === null) return null;
-
   return {
     decided: true,
-    winningSide: winning,
+    winningSide: GameSide.Player,
     reason: 'objective',
     objectiveType: ScenarioObjectiveType.Capture,
   };
@@ -255,11 +248,9 @@ function evaluateDefend(
     (m) => m.controlSide === ATTACKER_SIDE,
   );
   if (attackerHoldsAll) {
-    const winning = objectiveSideToGameSide(ATTACKER_SIDE);
-    if (winning === null) return null;
     return {
       decided: true,
-      winningSide: winning,
+      winningSide: GameSide.Player,
       reason: 'objective',
       objectiveType: ScenarioObjectiveType.Defend,
     };
@@ -271,11 +262,9 @@ function evaluateDefend(
       (m) => m.controlSide === DEFENDER_SIDE,
     );
     if (defenderHoldsAny) {
-      const winning = objectiveSideToGameSide(DEFENDER_SIDE);
-      if (winning === null) return null;
       return {
         decided: true,
-        winningSide: winning,
+        winningSide: GameSide.Opponent,
         reason: 'objective',
         objectiveType: ScenarioObjectiveType.Defend,
       };
@@ -302,12 +291,9 @@ function evaluateBreakthrough(
   // a single objective hex is the common case.
   const requiredUnits = Math.max(1, ...markers.map((m) => m.holdTurnsRequired));
 
-  const attackerGameSide = objectiveSideToGameSide(ATTACKER_SIDE);
-  if (attackerGameSide === null) return null;
-
   let reached = 0;
-  for (const unit of Object.values(state.units)) {
-    if (unit.side !== attackerGameSide) continue;
+  for (const unit of Object.values(unitsPresent(state))) {
+    if (unit.side !== GameSide.Player) continue;
     if (!unitOccupiesHexes(unit)) continue;
     if (exitHexKeys.has(coordToKey(unit.position))) reached += 1;
   }
@@ -316,7 +302,7 @@ function evaluateBreakthrough(
 
   return {
     decided: true,
-    winningSide: attackerGameSide,
+    winningSide: GameSide.Player,
     reason: 'objective',
     objectiveType: ScenarioObjectiveType.Breakthrough,
   };
@@ -336,6 +322,7 @@ export function evaluateObjectiveOutcome(
   state: IGameState,
   turnLimit = 0,
 ): IObjectiveOutcome | null {
+  if (state.mission) return evaluateBattleMission(state, turnLimit);
   const markers = Object.values(state.objectives ?? {});
 
   const [firstMarker] = markers;

@@ -10,7 +10,7 @@
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
 
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
 
@@ -146,13 +146,6 @@ describe('reviving an entry that needs nothing', () => {
   it('returns the same entry when there is no salary', () => {
     const live = entry();
     expect(reviveRosterEntry(live)).toBe(live);
-  });
-});
-
-describe('the salary scalar', () => {
-  it.each([5000, 0])('is %p from Money and from a stored number', (amount) => {
-    expect(rosterSalaryAmount(new Money(amount))).toBe(amount);
-    expect(rosterSalaryAmount(amount)).toBe(amount);
   });
 });
 

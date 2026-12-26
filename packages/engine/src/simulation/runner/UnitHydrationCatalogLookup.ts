@@ -5,6 +5,10 @@ import {
   preferRegistryEquipment,
   NAME_MAPPINGS_DATA,
 } from '@/utils/construction/equipmentBVCatalogData';
+import {
+  normalizeEquipmentSignalKey,
+  normalizedWithoutTechPrefix,
+} from '@/utils/equipment/equipmentNameKeys';
 
 import type {
   AmmoLookup,
@@ -13,11 +17,7 @@ import type {
   WeaponLookup,
 } from './UnitHydrationTypes';
 
-import {
-  normalizeCriticalSlotText,
-  normalizeEquipmentSignalKey,
-  normalizedWithoutTechPrefix,
-} from './UnitHydrationText';
+import { normalizeCriticalSlotText } from './UnitHydrationText';
 
 const SOURCE_BACKED_WEAPON_LOOKUP_ALIASES = {
   'plasma-cannon': 'clan-plasma-cannon',
@@ -28,21 +28,9 @@ const SOURCE_BACKED_WEAPON_LOOKUP_ALIASES = {
   isplasmarifle: 'plasma-rifle',
 } satisfies Readonly<Record<string, string>>;
 
-interface CatalogWeaponCandidate {
-  readonly id: string;
-  readonly name: string;
-  readonly subType?: string;
-  readonly damage: number | string;
-  readonly heat: number;
-  readonly ranges: ICatalogWeaponStats['ranges'];
-  readonly ammoPerTon: number;
-  readonly special: readonly string[];
+type CatalogWeaponCandidate = ICatalogWeaponStats & {
   readonly techBase?: unknown;
-}
-
-function normalizeAmmoLookupKey(idOrName: string): string {
-  return normalizeCriticalSlotText(idOrName);
-}
+};
 
 function readCatalogWeaponCandidate(
   raw: unknown,
@@ -167,7 +155,11 @@ export function buildWeaponLookupFromCatalogFiles(
 
   return (id: string) => {
     const identity = nativeIdentityId(id);
-    if (identity) return map.get(identity) ?? null;
+    if (identity) {
+      // The identity can be an imported record, which has no aliases in `map`.
+      const imported = allowRegistry ? generated.get(identity) : undefined;
+      return map.get(identity) ?? imported ?? null;
+    }
     const canonical = normalizeCatalogEquipmentId(id);
     const previous = normalizeCatalogEquipmentId(id, undefined, false);
     const normalized = normalizeEquipmentSignalKey(id);
@@ -190,7 +182,7 @@ function addAmmoAlias(
 ): void {
   if (alias.length === 0) return;
   byAlias.set(alias, ammo);
-  byAlias.set(normalizeAmmoLookupKey(alias), ammo);
+  byAlias.set(normalizeCriticalSlotText(alias), ammo);
 }
 
 function readCatalogAmmoStats(raw: unknown): ICatalogAmmoStats | null {
@@ -258,7 +250,7 @@ export function buildAmmoLookupFromCatalogFiles(
     const legacy =
       byAlias.get(nativeIdentityId(idOrName) ?? idOrName) ??
       byAlias.get(previous) ??
-      byAlias.get(normalizeAmmoLookupKey(idOrName)) ??
+      byAlias.get(normalizeCriticalSlotText(idOrName)) ??
       null;
     const imported = byId.get(canonical);
     return preferRegistryEquipment(legacy, imported, idOrName);

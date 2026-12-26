@@ -7,16 +7,36 @@ import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 
 import { itemAt } from '@/utils/indexed';
 
+import { FUEL_CONSUMPTION } from '../aerospace/fuelId';
 import { CAPPED_AMMO_EXPLOSIONS } from '../ammoTracking/cappedExplosions';
+import { AUTO_EJECT_OFF } from '../autoEjectOff';
 import { CALLED_SHOTS } from '../calledShotsId';
 import { ATM_GROUPS_OF_SIX } from '../clusterWeapons/atmGroups';
 import {
+  CORE_ANTI_MISSILE,
+  CORE_ARTILLERY,
+  CORE_AUTOCANNON_HITS,
+  CORE_C3_UNDER_ECM,
+  CORE_FLAMERS,
+  CORE_CONSCIOUSNESS,
   CORE_IMMOBILE_CHARGE,
+  CORE_JAM_CLEARING,
+  CORE_LARGE_IN_MELEE,
+  CORE_LEGLESS_IMMOBILE,
   CORE_LEG_DAMAGE,
+  CORE_LEG_ROLLS,
+  CORE_PROBE_ECM,
+  CORE_PROBE_SMOKE,
   CORE_SEATBELT,
+  CORE_SHIELD_BLOWS,
+  CORE_STANDING_UP,
+  CORE_STRIKE_PRONE,
   CORE_WATER,
 } from '../coreRules';
+import { GHOST_TARGETS } from '../electronicWarfare/ghostTargetsId';
 import { ECM_LINE_ENDS_ONLY } from '../electronicWarfare/lineRule';
+import { PROBES_SEE_THROUGH_WOODS } from '../electronicWarfare/probeWoodsRule';
+import { START_FIRES } from '../hexFireId';
 import {
   TACOPS_SPRINT,
   WALK_BACKWARDS_LEVELS,
@@ -26,7 +46,6 @@ import { PRONE_FIRE_ONE_ARM } from '../proneFireId';
 import { EDGE_OFF } from '../spaModifiers/edgeOff';
 import { QUIRKS_OFF } from './battleQuirks';
 import { findQuirk, hasQuirk } from './catalog';
-import { getRuggedMaintenanceMultiplier } from './defensiveQuirks';
 
 type QuirkOption = Pick<ICampaignOptions, 'playWithoutQuirks'>;
 
@@ -34,6 +53,8 @@ type QuirkOption = Pick<ICampaignOptions, 'playWithoutQuirks'>;
 const RULE_OF_OPTION = {
   playWithoutQuirks: QUIRKS_OFF,
   calledShots: CALLED_SHOTS,
+  startingFires: START_FIRES,
+  fuelConsumption: FUEL_CONSUMPTION,
   cappedAmmoExplosions: CAPPED_AMMO_EXPLOSIONS,
   narcImprovesToHit: NARC_TO_HIT,
   atmGroupsOfSix: ATM_GROUPS_OF_SIX,
@@ -41,10 +62,27 @@ const RULE_OF_OPTION = {
   coreImmobileCharge: CORE_IMMOBILE_CHARGE,
   coreSeatbelt: CORE_SEATBELT,
   coreWater: CORE_WATER,
+  coreArtillery: CORE_ARTILLERY,
+  coreStandingUp: CORE_STANDING_UP,
+  coreLegRolls: CORE_LEG_ROLLS,
+  coreLeglessImmobile: CORE_LEGLESS_IMMOBILE,
+  coreStrikeProne: CORE_STRIKE_PRONE,
+  coreLargeInMelee: CORE_LARGE_IN_MELEE,
+  coreShieldBlows: CORE_SHIELD_BLOWS,
+  coreJamClearing: CORE_JAM_CLEARING,
+  coreAutocannonHits: CORE_AUTOCANNON_HITS,
+  coreFlamers: CORE_FLAMERS,
+  coreAntiMissile: CORE_ANTI_MISSILE,
+  coreC3UnderEcm: CORE_C3_UNDER_ECM,
+  coreProbeSmoke: CORE_PROBE_SMOKE,
+  coreProbeEcm: CORE_PROBE_ECM,
+  coreConsciousness: CORE_CONSCIOUSNESS,
   walkBackwardsLevels: WALK_BACKWARDS_LEVELS,
   tacopsSprint: TACOPS_SPRINT,
   proneFireWithOneArm: PRONE_FIRE_ONE_ARM,
   ecmLineEndsOnly: ECM_LINE_ENDS_ONLY,
+  probesSeeThroughWoods: PROBES_SEE_THROUGH_WOODS,
+  ghostTargets: GHOST_TARGETS,
 } as const satisfies Partial<Record<keyof ICampaignOptions, string>>;
 
 type RuleOption = keyof typeof RULE_OF_OPTION;
@@ -53,18 +91,23 @@ type RuleOption = keyof typeof RULE_OF_OPTION;
 export const CAMPAIGN_BATTLE_RULES: readonly string[] = [
   ...Object.values(RULE_OF_OPTION),
   EDGE_OFF,
+  AUTO_EJECT_OFF,
 ];
 
 /** The optional rules every battle the campaign starts takes from it. */
 export function campaignOptionalRules(
-  options: Pick<ICampaignOptions, RuleOption | 'useEdge'> | undefined,
+  options:
+    | (Pick<ICampaignOptions, RuleOption | 'useEdge'> &
+        Partial<Pick<ICampaignOptions, 'autoEject'>>)
+    | undefined,
 ): readonly string[] {
   return [
     ...Object.entries(RULE_OF_OPTION)
       .filter(([option]) => options?.[option as RuleOption])
       .map(([, rule]) => rule),
-    // Edge is on unless the campaign says otherwise.
+    // These two are on unless the campaign says otherwise.
     ...(options?.useEdge === false ? [EDGE_OFF] : []),
+    ...(options?.autoEject === false ? [AUTO_EJECT_OFF] : []),
   ];
 }
 
@@ -138,9 +181,6 @@ export function maintenanceQuirkModifiers(
     modifier,
   }));
 }
-
-/** How many ordinary maintenance cycles the unit goes between checks. */
-export const maintenanceCycleMultiplier = getRuggedMaintenanceMultiplier;
 
 export function saleQuirkModifiers(
   quirks: readonly string[],

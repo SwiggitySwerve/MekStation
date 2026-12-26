@@ -11,12 +11,12 @@ import { ForceCard } from '@/pages-modules/gameplay/encounters/PreBattlePage.sec
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { unitSearchService } from '@/services/units/UnitSearchService';
-import { Era } from '@/types/enums/Era';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
 import { ForcePosition, ForceStatus, ForceType } from '@/types/force';
 import { ICustomUnitIndexEntry } from '@/types/persistence/UnitPersistence';
+import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 const battlemechIndex = JSON.parse(
@@ -208,6 +208,7 @@ describe('pre-battle ForceCard — family-qualified identity and missing referen
     render(
       <ForceCard
         title="Player Force"
+        name={forceRef.forceName}
         forceRef={forceRef}
         force={force}
         side="player"
@@ -226,6 +227,13 @@ describe('pre-battle ForceCard — family-qualified identity and missing referen
     expect(rows[2]).toHaveTextContent("Tomahawk 'C'");
     expect(rows[3]).toHaveTextContent('Tomahawk Tank-C');
     expect(rows[4]).toHaveTextContent('AA Jump Infantry 292nd League Regulars');
+    expect(rows.map((row) => row.lastElementChild?.textContent)).toEqual([
+      'Commander',
+      'Executive',
+      'Lead',
+      'Member',
+      'Scout',
+    ]);
     expect(screen.queryByText(/^Slot \d+$/)).not.toBeInTheDocument();
   });
 
@@ -285,6 +293,7 @@ describe('pre-battle ForceCard — family-qualified identity and missing referen
     render(
       <ForceCard
         title="Player Force"
+        name={forceRef.forceName}
         forceRef={forceRef}
         force={force}
         side="player"
@@ -349,6 +358,7 @@ describe('pre-battle ForceCard — family-qualified identity and missing referen
     render(
       <ForceCard
         title="Player Force"
+        name={forceRef.forceName}
         forceRef={forceRef}
         force={force}
         side="player"

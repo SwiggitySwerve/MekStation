@@ -6,11 +6,11 @@ import {
   mapEngineType,
   mapGyroType,
   mapHeatSinkType,
-  mapStructureType,
   mapTechBase,
   resolveArmorType,
 } from '@/services/units/unitLoaderService/componentMappers';
 import {
+  type ArmorDefinition,
   ArmorTypeEnum,
   getArmorDefinition,
   getUniformArmorMassType,
@@ -22,7 +22,10 @@ import {
 import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
-import { InternalStructureType } from '@/types/construction/InternalStructureType';
+import {
+  InternalStructureType,
+  mapSerializedStructureType,
+} from '@/types/construction/InternalStructureType';
 import { isSuperHeavy } from '@/utils/construction/constructionRules/tonnage';
 import { roundStandardConstructionMass } from '@/utils/construction/roundedMass';
 
@@ -80,7 +83,7 @@ export const GYRO_COST: Readonly<Record<GyroType, number>> = {
 };
 
 /** MCC:197-218: price per ton of the unit, [normal, superheavy]. */
-export const STRUCTURE_COST: Readonly<
+const STRUCTURE_COST: Readonly<
   Record<InternalStructureType, readonly [number, number]>
 > = {
   [InternalStructureType.STANDARD]: [400, 4_000],
@@ -92,12 +95,26 @@ export const STRUCTURE_COST: Readonly<
   [InternalStructureType.REINFORCED]: [6_400, 0],
 };
 
+/**
+ * One location's frame: a tenth of the unit's structure and muscle, whichever
+ * location it is (MekHQ e7adc2c6f parts/meks/MekLocation.java:242-247).
+ */
+export const frameCost = (
+  type: InternalStructureType,
+  tripleStrength: boolean,
+  tonnage: number,
+): number =>
+  0.1 * (STRUCTURE_COST[type][0] + (tripleStrength ? 16_000 : 2_000)) * tonnage;
+
 /** A mapper falls back to Standard; say so unless the file asked for it. */
 export function fellBack(mapped: boolean, source: string): boolean {
   return mapped && !/standard|fusion|single/i.test(source);
 }
 
-function cockpitCost(unit: IMechCostUnit, unpriced: Set<string>): number {
+export function cockpitCost(
+  unit: IMechCostUnit,
+  unpriced: Set<string>,
+): number {
   const type = getNativeCockpitType(unit.cockpit ?? '');
   if (type === undefined) {
     unpriced.add(`cockpit ${unit.cockpit ?? 'unknown'}`);
@@ -143,7 +160,7 @@ export function mechStructureCost(
     unpriced.add('internal structure');
     return 0;
   }
-  const type = mapStructureType(source, mapTechBase(unit.techBase));
+  const type = mapSerializedStructureType(source, mapTechBase(unit.techBase));
   if (fellBack(type === InternalStructureType.STANDARD, source)) {
     unpriced.add(`internal structure ${source}`);
     return 0;
@@ -201,7 +218,7 @@ export function engineCost(
 }
 
 /** MCC:95-103. */
-function gyroCost(unit: IMechCostUnit, unpriced: Set<string>): number {
+export function gyroCost(unit: IMechCostUnit, unpriced: Set<string>): number {
   const source = unit.gyro?.type;
   const walk = unit.movement?.walk;
   if (source === undefined || walk === undefined) {
@@ -320,6 +337,24 @@ function patchworkArmorCost(
   return cost;
 }
 
+/**
+ * The definition of an armor that is not patchwork; undefined when the name
+ * only fell back to Standard.
+ */
+export function armorDefinitionOf(
+  source: string,
+  techBase: string,
+): ArmorDefinition | undefined {
+  // Industrial, primitive and the other source-only armors resolve by tag.
+  const type = getUniformArmorMassType(
+    resolveArmorType(source, mapTechBase(techBase)) ?? ArmorTypeEnum.STANDARD,
+    source,
+  );
+  return fellBack(type === ArmorTypeEnum.STANDARD, source)
+    ? undefined
+    : getArmorDefinition(type);
+}
+
 /** MCC:139-145; weight from common/units/Entity.java:13145-13165. */
 export function armorCost(
   unit: Pick<IMechCostUnit, 'armor' | 'techBase'>,
@@ -331,15 +366,7 @@ export function armorCost(
     if (cost === undefined) unpriced.add(`armor ${source}`);
     return cost ?? 0;
   }
-  // Industrial, primitive and the other source-only armors resolve by tag.
-  const type = getUniformArmorMassType(
-    resolveArmorType(source, mapTechBase(unit.techBase)) ??
-      ArmorTypeEnum.STANDARD,
-    source,
-  );
-  const definition = fellBack(type === ArmorTypeEnum.STANDARD, source)
-    ? undefined
-    : getArmorDefinition(type);
+  const definition = armorDefinitionOf(source, unit.techBase);
   const allocation = unit.armor?.allocation;
   if (!definition || !allocation) {
     unpriced.add(`armor ${source}`);

@@ -1,7 +1,7 @@
 /**
  * IAIPlayer — pluggable AI interface for the simulation runner.
  *
- * Per `add-encounter-swarm-harness` design D3: the interface is method-shaped
+ * The interface is method-shaped
  * (four decision methods) rather than strategy-composition shaped. Future AI
  * implementations (e.g. LLM-driven) reason at the player level — full game
  * session in, single decision out. Sub-strategy composition would over-fit a
@@ -14,14 +14,14 @@
 
 import type {
   IEnvironmentalConditions,
-  IGameSession,
   IHexGrid,
   IMovementCapability,
 } from '@/types/gameplay';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import type { IMovementCostContext } from '@/utils/gameplay/movement/costContext';
 import type {
-  PhysicalAttackLimb,
+  PhysicalOrderLimb,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 
@@ -50,7 +50,7 @@ export type {
 /** One way to attack hand to hand; no limb for a charge and the like. */
 export interface IPhysicalAttackOrder {
   readonly attackType: PhysicalAttackType;
-  readonly limb?: PhysicalAttackLimb;
+  readonly limb?: PhysicalOrderLimb;
   /** Swing with both hands (Zweihander). */
   readonly twoHandedZweihander?: boolean;
 }
@@ -67,6 +67,10 @@ export interface IPhysicalAttackChoice {
    * attack gives them up, so the computer makes one only when it is worth more.
    */
   readonly shootingStillAhead?: readonly IWeapon[];
+  /** Target weights, which set what a charge does to the one who makes it. */
+  readonly targetTonnages?: ReadonlyMap<string, number>;
+  /** The attacker's quirks: reinforced legs halve a jump attack's own damage. */
+  readonly attackerQuirks?: readonly string[];
   /** The attacker's critical slots, which tell the size of a vibroblade. */
   readonly criticalSlots?: CriticalSlotManifest;
   /**
@@ -79,21 +83,27 @@ export interface IPhysicalAttackChoice {
   ) => number | null;
 }
 
+/** What the decision to withdraw reads of a unit besides the battle's state. */
+export type IRetreatCandidate = Pick<
+  IAIUnitState,
+  'destroyed' | 'isRetreating' | 'position' | 'unitId'
+>;
+
 /**
  * The four-method decision surface every AI player must implement.
  * `BotPlayer` is the production implementation; `StandStillAIPlayer` is the
- * test stub. Phase 7 will add an LLM-driven implementation.
+ * test stub.
  */
 export interface IAIPlayer {
   /**
-   * Evaluate whether `unit` should begin retreating. Called once per unit
-   * per turn before movement. Returns a `RetreatTriggered` event (which the
+   * Evaluate whether `unit` should begin retreating. Called for each unit
+   * before it moves and before it fires. Returns a `RetreatTriggered` event (which the
    * caller appends to the session so subsequent phases see `isRetreating`),
    * or `null` if no retreat is warranted.
    */
   evaluateRetreat(
-    unit: IAIUnitState,
-    session: IGameSession,
+    unit: IRetreatCandidate,
+    log: Pick<ICombatLog, 'config' | 'currentState'>,
   ): IRetreatEvent | null;
 
   /**
@@ -145,6 +155,22 @@ export interface IAIPlayer {
     targets: readonly IAIUnitState[],
     options?: IPhysicalAttackChoice,
   ): IPhysicalAttackEvent | null;
+
+  /**
+   * What `attack` is expected to do, and the weapons this player's heat allows,
+   * best first to keep. Both weigh a shot at a building against the volley
+   * (`engine/aiShelterFire.ts`); a player without them never takes one.
+   */
+  volleyWorth?(
+    attacker: IAIUnitState,
+    targets: readonly IAIUnitState[],
+    attack: IAttackEvent,
+    grid?: IHexGrid,
+  ): number;
+  withinHeat?(
+    attacker: IAIUnitState,
+    weapons: readonly IWeapon[],
+  ): readonly IWeapon[];
 }
 
 /**

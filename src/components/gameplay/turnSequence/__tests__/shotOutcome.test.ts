@@ -1,3 +1,4 @@
+import { mountKey } from '@/lib/battle-session/battleWeaponNames';
 /**
  * Shot outcome feedback reads only the events the viewer already has: the
  * shot's own declaration (for cover modifiers), its resolution, and a cover
@@ -6,6 +7,7 @@
  * Shapes follow the cover-shot study (.review/guided-battle-20261216/645-cover-shot):
  * medium laser, open 7+, partial cover or light woods 8+.
  */
+import { ShotCoverKind } from '@/lib/battle-session/planning/shotCover';
 import {
   GameEventType,
   GamePhase,
@@ -18,8 +20,8 @@ import {
   createTerrainChangedEvent,
 } from '@/utils/gameplay/gameEvents';
 
-import { ShotCoverKind, ShotOutcomeKind, shotOutcome } from '../shotOutcome';
-import { attackSentence, mountKey } from '../shotSummary';
+import { ShotOutcomeKind, shotOutcome } from '../shotOutcome';
+import { attackSentence } from '../shotSummary';
 
 const base: IToHitModifier[] = [
   { name: 'Gunnery Skill', value: 4, source: 'base' },

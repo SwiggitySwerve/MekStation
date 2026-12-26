@@ -13,6 +13,8 @@ import {
   LockState,
   MovementType,
 } from '@/types/gameplay';
+import { withStoresLoaded } from '@/utils/gameplay/aerospace/bombs';
+import { withStrike } from '@/utils/gameplay/aerospace/flightAttack';
 import {
   accumulatedAltitudeControlMovementPatch,
   clearPendingAltitudeControlMovementCost,
@@ -24,10 +26,15 @@ import {
 import { declaredMovementState } from '@/utils/gameplay/movement/declaredMovementState';
 import { applyJumpUnstick } from '@/utils/gameplay/movement/stuckState';
 
+import { armsAfterTwist } from '../armFlip';
+import { releaseChainWhipOnMove } from '../attackLinks';
 import { isTagDesignatorWeapon } from '../designatorMarkers';
+import { heatWithMove } from '../movement/declaredHeat';
 import { movingOnAfterOrder } from '../movement/movingOnAfterFall';
 import { withTurretJamCleared } from '../vehicleTurretLifecycle';
 import { withWeaponJamCleared } from '../vehicleWeaponJam';
+
+type CombatStateKind = NonNullable<IUnitGameState['combatState']>['kind'];
 
 /**
  * A declaration leaves a unit planning until its lock. The automatic runner has
@@ -56,7 +63,7 @@ export function applyMovementDeclared(
   const prone =
     payload.hullDownEntryAttempt === true
       ? false
-      : goProneMovement
+      : goProneMovement || payload.stayProne === true
         ? true
         : payload.standUpAttempt === true
           ? payload.standUpSucceeded !== true
@@ -89,13 +96,7 @@ export function applyMovementDeclared(
       ...applyJumpUnstick(unit, payload.movementType),
       ...declaredMovementState(payload, unit),
       ...movingOnAfterOrder(unit, payload),
-      // MegaMek builds movement heat up and adds it in the Heat phase
-      // (Entity.java:6125, HeatResolver.java:503). The runner does the same and
-      // its HeatGenerated event carries the total; a player's battle shows it
-      // at once.
-      heat: state.directResolution
-        ? unit.heat
-        : unit.heat + payload.heatGenerated,
+      heat: heatWithMove(state, unit, payload.heatGenerated),
       prone,
       hullDown,
       hullDownEnteredBackwards,
@@ -104,13 +105,18 @@ export function applyMovementDeclared(
     }),
   );
 
-  return {
-    ...state,
-    units: {
-      ...state.units,
-      [payload.unitId]: updatedUnit,
+  return releaseChainWhipOnMove(
+    {
+      ...state,
+      units: withStoresLoaded(
+        { ...state.units, [payload.unitId]: updatedUnit },
+        payload.unitId,
+        payload.flight,
+      ),
     },
-  };
+    payload.unitId,
+    payload.mpUsed,
+  );
 }
 
 function pathContainsBackwardStep(
@@ -139,6 +145,7 @@ export function applyFacingChanged(
 
   const updatedUnit: IUnitGameState = {
     ...unit,
+    ...armsAfterTwist(unit, payload.secondaryFacing),
     facing,
     ...(secondaryFacing !== undefined ? { secondaryFacing } : {}),
     ...(payload.frontTurretFacing !== undefined
@@ -206,37 +213,38 @@ function applyRuntimeMovementPatch(
   unit: IUnitGameState,
   payload: IRuntimeMovementStateChangedPayload,
 ): IUnitGameState {
-  let next: Record<string, unknown> = { ...unit };
-  next = applyNullableField(next, payload, 'conversionMode');
+  let next = applyNullableField(unit, payload, 'conversionMode');
   next = applyNullableField(next, payload, 'unitHeight');
-  next = applyVehicleAltitudeField(next, payload);
-  next = applyProtoAltitudeField(next, payload);
+  // A squad or platoon that may land records its altitude in the same field.
+  next = applyCombatAltitudeField(next, payload, 'vehicleAltitude', [
+    'vehicle',
+    'squad',
+    'platoon',
+  ]);
+  next = applyCombatAltitudeField(next, payload, 'protoAltitude', ['proto']);
   next = applyLamAirMekAltitudeField(next, payload);
   next = applyNullableField(next, payload, 'infantryMounted');
   next = applyNullableField(next, payload, 'infantryMountHeight');
-  next = {
+  return {
     ...next,
-    ...accumulatedAltitudeControlMovementPatch(
-      next as unknown as IUnitGameState,
-      payload,
-    ),
-    ...accumulatedConversionMovementPatch(
-      next as unknown as IUnitGameState,
-      payload,
-    ),
+    ...accumulatedAltitudeControlMovementPatch(next, payload),
+    ...accumulatedConversionMovementPatch(next, payload),
+    // A fall that cancels the change (`cancelConversion`): it did not convert.
+    ...(payload.source === 'rules_correction' && next.convertedThisTurn
+      ? { convertedThisTurn: undefined }
+      : {}),
   };
-  return next as unknown as IUnitGameState;
 }
 
 function applyNullableField(
-  target: Record<string, unknown>,
+  target: IUnitGameState,
   payload: IRuntimeMovementStateChangedPayload,
   key:
     | 'conversionMode'
     | 'unitHeight'
     | 'infantryMounted'
     | 'infantryMountHeight',
-): Record<string, unknown> {
+): IUnitGameState {
   if (!Object.prototype.hasOwnProperty.call(payload, key)) return target;
   const value = payload[key];
   if (value === null) {
@@ -246,72 +254,32 @@ function applyNullableField(
   return { ...target, [key]: value };
 }
 
-function applyVehicleAltitudeField(
-  target: Record<string, unknown>,
+/** Sets the altitude of a unit whose combat state is one of `kinds`. */
+function applyCombatAltitudeField(
+  target: IUnitGameState,
   payload: IRuntimeMovementStateChangedPayload,
-): Record<string, unknown> {
-  if (!Object.prototype.hasOwnProperty.call(payload, 'vehicleAltitude')) {
-    return target;
-  }
-  const combatState = target.combatState;
-  if (
-    !combatState ||
-    typeof combatState !== 'object' ||
-    (combatState as { readonly kind?: unknown }).kind !== 'vehicle'
-  ) {
-    return target;
-  }
-  const vehicleState = combatState as {
-    readonly kind: 'vehicle';
-    readonly state: Record<string, unknown>;
-  };
+  key: 'vehicleAltitude' | 'protoAltitude',
+  kinds: readonly CombatStateKind[],
+): IUnitGameState {
+  if (!Object.prototype.hasOwnProperty.call(payload, key)) return target;
+  const { combatState } = target;
+  if (!combatState || !kinds.includes(combatState.kind)) return target;
   return {
     ...target,
     combatState: {
-      ...vehicleState,
+      ...combatState,
       state: {
-        ...vehicleState.state,
-        altitude: normalizedVehicleAltitude(payload.vehicleAltitude),
+        ...combatState.state,
+        altitude: normalizedVehicleAltitude(payload[key]),
       },
-    },
-  };
-}
-
-function applyProtoAltitudeField(
-  target: Record<string, unknown>,
-  payload: IRuntimeMovementStateChangedPayload,
-): Record<string, unknown> {
-  if (!Object.prototype.hasOwnProperty.call(payload, 'protoAltitude')) {
-    return target;
-  }
-  const combatState = target.combatState;
-  if (
-    !combatState ||
-    typeof combatState !== 'object' ||
-    (combatState as { readonly kind?: unknown }).kind !== 'proto'
-  ) {
-    return target;
-  }
-  const protoState = combatState as {
-    readonly kind: 'proto';
-    readonly state: Record<string, unknown>;
-  };
-  return {
-    ...target,
-    combatState: {
-      ...protoState,
-      state: {
-        ...protoState.state,
-        altitude: normalizedVehicleAltitude(payload.protoAltitude),
-      },
-    },
+    } as typeof combatState,
   };
 }
 
 function applyLamAirMekAltitudeField(
-  target: Record<string, unknown>,
+  target: IUnitGameState,
   payload: IRuntimeMovementStateChangedPayload,
-): Record<string, unknown> {
+): IUnitGameState {
   if (!Object.prototype.hasOwnProperty.call(payload, 'lamAirMekAltitude')) {
     return target;
   }
@@ -358,18 +326,24 @@ export function applyAttackDeclared(
     return state;
   }
 
+  const units = {
+    ...state.units,
+    [payload.attackerId]: {
+      ...unit,
+      lockState: lockStateAfter(state, unit, LockState.Planning),
+      ...(payload.weaponAttacks?.some((shot) =>
+        isTagDesignatorWeapon({ id: shot.weaponId, name: shot.weaponName }),
+      ) && { firedTag: true }),
+    },
+  };
   return {
     ...state,
-    units: {
-      ...state.units,
-      [payload.attackerId]: {
-        ...unit,
-        lockState: lockStateAfter(state, unit, LockState.Planning),
-        ...(payload.weaponAttacks?.some((shot) =>
-          isTagDesignatorWeapon({ id: shot.weaponId, name: shot.weaponName }),
-        ) && { firedTag: true }),
-      },
-    },
+    units: withStrike(
+      units,
+      payload.attackerId,
+      payload.targetId,
+      payload.strafing,
+    ),
   };
 }
 
@@ -407,13 +381,6 @@ export function applyAttackLocked(
     },
     activationIndex: state.activationIndex + 1,
   };
-}
-
-export function applyPhysicalAttackLocked(
-  state: IGameState,
-  event: IGameEvent,
-): IGameState {
-  return applyAttackLocked(state, event);
 }
 
 export function applyAttacksRevealed(

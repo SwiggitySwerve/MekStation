@@ -1,30 +1,14 @@
 import * as H from './UnitTokenForType.test-helpers';
 
 const {
-  Facing,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  MovementType,
   React,
   TokenUnitType,
   UnitTokenForType,
-  VehicleMotionType,
-  act,
-  fireEvent,
-  flushRafFrame,
-  installRafMock,
-  makeEvent,
   makeToken,
-  rafCallbacks,
-  render,
   renderInSvg,
   screen,
-  useAnimationQueue,
 } = H;
 
-type IGameEvent = H.IGameEvent;
-type IUnitToken = H.IUnitToken;
 describe('BattleArmor mounted-on-mech badge', () => {
   const noop = jest.fn();
 

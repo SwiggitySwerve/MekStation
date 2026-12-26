@@ -1,5 +1,5 @@
 /**
- * LIVE campaign-stream rebuild admission (umbrella 16.3 clause A).
+ * LIVE campaign-stream rebuild admission.
  *
  * Mirrors `refuseDuringHistoryRebuild` on the combat host: a synchronous
  * read of the durable rebuild state, a typed Error, and no queue. The
@@ -20,30 +20,6 @@ import { readDurableStreamRebuild } from '@/lib/events/journal/EventHistoryDurab
 import { nowIso } from '@/types/multiplayer/Protocol';
 
 /**
- * WHAT: the {branchId, revision} pair a rebuild refusal may name.
- * WHY: HTTP emits this as activeHead; the socket Error carries the same
- * pair as both conflictHead (Protocol) and activeHead (lifecycle / 17.3).
- */
-export interface ICampaignRebuildHead {
-  readonly branchId: string;
-  readonly revision: number;
-}
-
-/**
- * WHAT: pick branchId + revision off the durable rebuild verdict.
- * WHY: the lease refusal already resolved the head; repeating that
- * resolution here would let the two doors drift.
- */
-function campaignRebuildHead(
-  rebuilding: StreamRebuildRefusal,
-): ICampaignRebuildHead {
-  return {
-    branchId: rebuilding.activeHead.branchId,
-    revision: rebuilding.activeHead.revision,
-  };
-}
-
-/**
  * WHAT: typed PROJECTION_REBUILDING Error naming the active head.
  * WHY: CHANGE spec campaign-persistence lines 80-85 require the refusal
  * to return the active branch and revision and to append nothing.
@@ -53,7 +29,11 @@ function campaignRebuildErrorFrame(
   rebuilding: StreamRebuildRefusal,
   correlationId?: string,
 ): Extract<IServerMessage, { kind: 'Error' }> {
-  const head = campaignRebuildHead(rebuilding);
+  // HTTP emits this pair as activeHead; the socket Error carries it as both
+  // conflictHead (Protocol) and activeHead. Only these two fields of the
+  // head go on the wire.
+  const { branchId, revision } = rebuilding.activeHead;
+  const head = { branchId, revision };
   return {
     kind: 'Error',
     matchId,
@@ -70,8 +50,8 @@ function campaignRebuildErrorFrame(
 /**
  * WHAT: consult the campaign stream's durable rebuild and send the
  * typed refusal when a lease is live.
- * WHY: the LIVE door used to dispatch the three mutating arms before
- * any rebuild consult, so a CampaignHostIntent could commit into the
+ * WHY: without this consult before the three mutating arms, a
+ * CampaignHostIntent could commit into the
  * history the correction is replacing. Same reader the HTTP pipeline
  * uses; a store with no lease table answers null.
  */

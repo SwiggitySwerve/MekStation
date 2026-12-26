@@ -1,6 +1,7 @@
 import type { CriticalSlotComponentType } from '@/utils/gameplay/criticalHitResolution';
 
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
+import { isRiscPulseModuleName } from '@/utils/gameplay/riscPulseModule';
 import { weaponExplosionDamage } from '@/utils/gameplay/weaponExplosion';
 
 import type { IWeapon } from '../ai/types';
@@ -22,7 +23,6 @@ import {
   isEmergencyCoolantSystemCriticalSlot,
   isExtendedFuelTankCriticalSlot,
   isPrototypeImprovedJumpJetCriticalSlot,
-  isRiscLaserPulseModuleCriticalSlot,
 } from './UnitHydrationCriticalSlotSupport';
 import {
   normalizeCriticalSlotText,
@@ -162,7 +162,7 @@ export function isNonWeaponCriticalSlot(slotText: string): boolean {
       entry.matches(normalized),
     ) ||
     isBlueShieldParticleFieldDamperCriticalSlot(normalized) ||
-    isRiscLaserPulseModuleCriticalSlot(normalized) ||
+    isRiscPulseModuleName(normalized) ||
     artemisFcsKindFromNormalizedId(normalized) !== undefined ||
     normalized.includes('jumpjet') ||
     isAmmunitionCriticalSlot(slotText)
@@ -276,7 +276,7 @@ function classifyWeaponAid({
 }: ICriticalSlotClassificationContext):
   | ICriticalSlotComponentClassification
   | undefined {
-  return isRiscLaserPulseModuleCriticalSlot(normalized) ||
+  return isRiscPulseModuleName(normalized) ||
     artemisFcsKindFromNormalizedId(normalized) !== undefined
     ? { componentType: 'equipment' }
     : undefined;

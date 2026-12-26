@@ -1,9 +1,4 @@
-import {
-  INDIRECT_FIRE_AIRBORNE_TARGET_REJECTION,
-  calculateGroundToAirAltitudeModifier,
-  getAerospaceAltitudeTier,
-  groundToAirIndirectWeaponBlockedReason,
-} from '../groundToAir';
+import { groundToAirIndirectWeaponBlockedReason } from '../groundToAir';
 import { createAerospaceCombatState } from '../state';
 
 function groundUnit() {
@@ -27,49 +22,7 @@ function aeroUnit(altitude: number) {
   };
 }
 
-describe('ground-to-air aerospace altitude modifier', () => {
-  it.each([
-    [0, null],
-    [1, 'low'],
-    [3, 'low'],
-    [4, 'medium'],
-    [6, 'medium'],
-    [7, 'high'],
-    [10, 'high'],
-    [11, 'high'],
-  ] as const)('classifies altitude %i as %s', (altitude, tier) => {
-    expect(getAerospaceAltitudeTier(altitude)).toBe(tier);
-  });
-
-  it('adds the ground-to-air penalty for a high-altitude aero target', () => {
-    expect(
-      calculateGroundToAirAltitudeModifier(groundUnit(), aeroUnit(7)),
-    ).toEqual({
-      name: 'Ground-to-air altitude',
-      value: 3,
-      source: 'other',
-      description: 'Airborne aerospace target at altitude 7 (high tier): +3',
-    });
-  });
-
-  it('does not apply when the target is grounded or the attacker is airborne', () => {
-    expect(
-      calculateGroundToAirAltitudeModifier(groundUnit(), aeroUnit(0)),
-    ).toBeNull();
-    expect(
-      calculateGroundToAirAltitudeModifier(aeroUnit(4), aeroUnit(7)),
-    ).toBeNull();
-  });
-
-  it('blocks indirect-fire-capable weapons in indirect mode against airborne aerospace targets', () => {
-    expect(
-      groundToAirIndirectWeaponBlockedReason(groundUnit(), aeroUnit(3), {
-        id: 'minimum-lrm',
-        mode: 'Indirect',
-      }),
-    ).toBe(INDIRECT_FIRE_AIRBORNE_TARGET_REJECTION);
-  });
-
+describe('ground-to-air indirect fire restriction', () => {
   it('does not block direct shots, airborne attackers, or grounded targets', () => {
     expect(
       groundToAirIndirectWeaponBlockedReason(groundUnit(), aeroUnit(3), {

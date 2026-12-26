@@ -132,6 +132,9 @@ export interface IRecordSheetEquipment {
   readonly short: number | string;
   readonly medium: number | string;
   readonly long: number | string;
+  /** Aircraft sheets only: attack values from short to extreme range, which
+   * they print instead of damage and ground ranges. */
+  readonly attackValues?: readonly string[];
   readonly quantity: number;
   readonly isWeapon: boolean;
   readonly isAmmo: boolean;
@@ -194,7 +197,7 @@ export interface IRecordSheetMechCrew {
 }
 
 /**
- * Printable Special Abilities entry — Phase 5 Wave 3.
+ * Printable Special Abilities entry.
  * Mirrors `ISPASectionEntry` from the recordsheet helper but is duplicated
  * here so the print-types layer doesn't depend on `@/lib/spa`.
  */
@@ -207,9 +210,7 @@ export interface IRecordSheetSPAEntry {
   readonly xpSpent?: number;
 }
 
-// =============================================================================
 // Discriminated union — per-type record sheet data
-// =============================================================================
 
 /**
  * Mech sub-type string used for template selection.
@@ -232,7 +233,7 @@ export interface IMechRecordSheetData {
   readonly criticals: readonly ILocationCriticals[];
   readonly pilot?: IRecordSheetPilot;
   readonly crew?: IRecordSheetMechCrew;
-  /** Phase 5 Wave 3 — printable Special Abilities block. */
+  /** Printable Special Abilities block. */
   readonly specialAbilities?: readonly IRecordSheetSPAEntry[];
   readonly mechType: MechSubType;
 }

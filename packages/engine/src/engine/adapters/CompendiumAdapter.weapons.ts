@@ -1,6 +1,7 @@
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IAmmoSlotState } from '@/types/gameplay';
-import type { IAmmoConstructionData } from '@/utils/gameplay/ammoTracking';
+import type { VehicleArmorLocation } from '@/types/gameplay';
+import type { IAmmoConstructionData } from '@/types/gameplay/AmmoTypes';
 
 import {
   artemisLinksInEquipment,
@@ -19,14 +20,13 @@ import { normalizeArcLocation } from '@/utils/construction/aerospace/aerospaceBV
 import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { resolveAerospaceContractArc } from '@/utils/construction/contractBVUnitAdapter';
 import { isOneShotMissileBVWeapon } from '@/utils/construction/equipmentBV/weaponHeat';
-export { ammoFromWeapons } from '@/utils/gameplay/ammoTracking/weapons';
-import type { VehicleArmorLocation } from '@/types/gameplay';
-
+import { PHYSICAL_WEAPON_IDS } from '@/utils/construction/equipmentBVCatalogData';
 import { explosionDamagePerRound } from '@/utils/gameplay/ammoTracking/roundDamage';
 import { mountAmmoWeaponType } from '@/utils/gameplay/ammoTracking/state';
 import { isEnergyWeapon } from '@/utils/gameplay/ammoTracking/weapons';
 import { linkMachineGunArrays } from '@/utils/gameplay/machineGunArrays';
 import {
+  torpedoLauncherId,
   torpedoMount,
   torpedoWeaponName,
 } from '@/utils/gameplay/underwaterAttacks';
@@ -44,6 +44,10 @@ import {
   canonicalizeWeaponId,
   getWeaponData,
 } from './CompendiumAdapter.weaponData';
+
+/** `issrm4os` or `lrm-5-i-os-registry`: how a vehicle lists a launcher with
+ * a single salvo. */
+const COMPACT_ONE_SHOT = /\d-?i?-?os(?:-registry)?$/i;
 
 export type AdaptableEquipmentItem = Readonly<Record<string, unknown>> & {
   readonly id?: string;
@@ -102,16 +106,9 @@ export function extractWeapons(
       podName(sourceWeaponId)
     )
       continue;
-    // The Long Tom artillery piece resolves to the Long Tom Cannon, another
-    // gun (LongTom.java, not LongTomCannon.java). MegaMek fires the piece
-    // directly only at 7 to 17 hexes, with its own to-hit and area damage
-    // (ComputeToHitIsImpossible.java:1190-1201), which no battle here
-    // resolves. Its ammunition stays aboard.
-    if (/^is(?:primitive)?longtom(?:-registry)?(?::|$)/i.test(sourceWeaponId))
-      continue;
-
     const canonicalId = canonicalizeWeaponId(sourceWeaponId);
-    const catalogData = getWeaponData(sourceWeaponId);
+    const launcherId = torpedoLauncherId(sourceWeaponId);
+    const catalogData = getWeaponData(launcherId);
     if (!catalogData) {
       logger.warn(
         `[CompendiumAdapter] Weapon id "${sourceWeaponId}" on unit "${unitId}" ` +
@@ -131,7 +128,7 @@ export function extractWeapons(
       'locationKey',
     );
     const data = technologyOf(catalogData, location);
-    const torpedo = torpedoMount(sourceWeaponId);
+    const torpedo = torpedoMount(launcherId);
     weapons.push({
       ...data,
       id: `${unitId}-${canonicalId}-${count}`,
@@ -140,7 +137,8 @@ export function extractWeapons(
       ...torpedo,
       ...(torpedo && { name: torpedoWeaponName(data.name) }),
       ...mountAmmoWeaponType(sourceWeaponId),
-      ...(isOneShotMissileBVWeapon(sourceWeaponId) &&
+      ...((isOneShotMissileBVWeapon(sourceWeaponId) ||
+        COMPACT_ONE_SHOT.test(sourceWeaponId)) &&
         !isEnergyWeapon(data.name) && { isOneShot: true }),
       location,
       ...weaponMountArcsFromEquipment(item, unitData),
@@ -198,8 +196,12 @@ export function battleWeapons(weapons: readonly IWeapon[]): readonly IWeapon[] {
 
 const NON_WEAPON_MOUNT_PATTERN = /(^|[-_\s])ammo($|[-_\s:])|heat[-_\s]?sink/i;
 
+/** Nothing to shoot with: ammunition, heat sinks and melee weapons. */
 function isNonWeaponMount(equipmentId: string): boolean {
-  return NON_WEAPON_MOUNT_PATTERN.test(equipmentId);
+  return (
+    NON_WEAPON_MOUNT_PATTERN.test(equipmentId) ||
+    PHYSICAL_WEAPON_IDS.has(equipmentId.toLowerCase())
+  );
 }
 
 function equipmentWeaponId(item: AdaptableEquipmentItem): string | undefined {
@@ -215,6 +217,16 @@ function equipmentWeaponId(item: AdaptableEquipmentItem): string | undefined {
   );
 }
 
+/** The arc of an aircraft's mount, from where its unit file puts it. */
+export function aerospaceMountArc(location: string | undefined): AerospaceArc {
+  if (!location) throw new TypeError('Missing aerospace weapon location');
+  const arc =
+    normalizeArcLocation(location) ??
+    normalizeArcLocation(resolveAerospaceContractArc(location));
+  if (!arc) throw new TypeError(`Unknown aerospace weapon arc: ${location}`);
+  return arc;
+}
+
 function weaponMountArcsFromEquipment(
   item: AdaptableEquipmentItem,
   unitData: Record<string, unknown>,
@@ -226,25 +238,28 @@ function weaponMountArcsFromEquipment(
   | 'vehicleIsTurretMounted'
 > {
   if (isAerospaceUnitType({ unitType: stringField(unitData, 'unitType') })) {
-    const location = stringField(
-      item,
-      'location',
-      'mountLocation',
-      'locationKey',
+    const arc = aerospaceMountArc(
+      stringField(item, 'location', 'mountLocation', 'locationKey'),
     );
-    if (!location) throw new TypeError('Missing aerospace weapon location');
-    const arc =
-      normalizeArcLocation(location) ??
-      normalizeArcLocation(resolveAerospaceContractArc(location));
-    if (!arc) throw new TypeError(`Unknown aerospace weapon arc: ${location}`);
+    // Wing guns fire ahead, or behind when mounted so (Aero.java:1244-1257);
+    // which half of that arc a wing covers is in weaponMountFiringArc.ts. A
+    // spheroid's guns turn all the way round, its side guns on their own side;
+    // what height allows is in spheroidGuns.ts (SmallCraft.java:741-748).
+    const wing = equipmentBooleanField(item, 'isRearMounted')
+      ? [FiringArc.Rear]
+      : [FiringArc.Front];
+    const spheroid = /spheroid/i.test(
+      stringField(unitData, 'motionType') ?? '',
+    );
+    const allRound = Object.values(FiringArc);
     const mapping: Record<AerospaceArc, readonly FiringArc[]> = {
-      [AerospaceArc.NOSE]: [FiringArc.Front],
-      [AerospaceArc.AFT]: [FiringArc.Rear],
-      [AerospaceArc.LEFT_WING]: [FiringArc.Left],
-      [AerospaceArc.LEFT_SIDE]: [FiringArc.Left],
-      [AerospaceArc.RIGHT_WING]: [FiringArc.Right],
-      [AerospaceArc.RIGHT_SIDE]: [FiringArc.Right],
-      [AerospaceArc.FUSELAGE]: Object.values(FiringArc),
+      [AerospaceArc.NOSE]: spheroid ? allRound : [FiringArc.Front],
+      [AerospaceArc.AFT]: spheroid ? allRound : [FiringArc.Rear],
+      [AerospaceArc.LEFT_WING]: wing,
+      [AerospaceArc.LEFT_SIDE]: spheroid ? allRound : wing,
+      [AerospaceArc.RIGHT_WING]: wing,
+      [AerospaceArc.RIGHT_SIDE]: spheroid ? allRound : wing,
+      [AerospaceArc.FUSELAGE]: allRound,
     };
     const mountingArcs = mapping[arc];
     return {

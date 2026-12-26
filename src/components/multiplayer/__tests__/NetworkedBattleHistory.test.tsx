@@ -37,6 +37,7 @@ import {
 import { createGameSession, startGame } from '@/utils/gameplay/gameSessionCore';
 
 const OWN = 'unit-player-1';
+const ordersOwn = (unitId: string) => unitId === OWN;
 const PATH_DETAIL =
   'Committed movement path passes through occupied hex (0, 2)';
 const MP_DETAIL = 'Insufficient MP: needs 7, has 5';
@@ -116,7 +117,13 @@ const matchCount = () =>
 describe('NetworkedBattleHistory', () => {
   it('renders an icon-only, collapsed trigger that opens its own drawer', () => {
     const { session, delivered } = fixture(true);
-    render(<NetworkedBattleHistory session={session} events={delivered} />);
+    render(
+      <NetworkedBattleHistory
+        session={session}
+        events={delivered}
+        commands={ordersOwn}
+      />,
+    );
     expect(trigger()).toHaveAttribute('aria-expanded', 'false');
     expect(trigger().textContent).toBe('');
     expect(trigger()).toHaveAttribute(
@@ -222,6 +229,43 @@ describe('NetworkedBattleHistory', () => {
     searchFor('Hip actuator');
     expect(matchCount()).toMatch(/no matches/i);
     expect(rowsText()).not.toContain('Hip actuator');
+  });
+
+  it('shows where the game master went back to, before what was played since', () => {
+    const session = startSession(false);
+    const { rerender } = render(
+      <NetworkedBattleHistory session={session} events={session.events} />,
+    );
+    fireEvent.click(trigger());
+    expect(rowsText()).not.toContain('Back to');
+    const order = (sequence: number, second: string): IGameEvent => ({
+      ...invalid(sequence, 'InsufficientMP', `Needs ${sequence}`),
+      timestamp: `2099-01-01T00:00:${second}.000Z`,
+    });
+    rerender(
+      <NetworkedBattleHistory
+        session={session}
+        events={[...session.events, order(20, '10'), order(21, '30')]}
+        commands={ordersOwn}
+        wentBackTo={{
+          turn: 1,
+          phase: GamePhase.Movement,
+          at: '2099-01-01T00:00:20.000Z',
+        }}
+      />,
+    );
+    // The newest line comes first.
+    const [newest, line, before] = screen.getAllByTestId('event-row');
+    expect(newest).toHaveTextContent('Needs 21');
+    expect(line).toHaveTextContent('Back to Turn 1, Movement (GM)');
+    expect(line).toHaveAttribute(
+      'title',
+      'The game master went back to Turn 1, Movement.',
+    );
+    expect(line.querySelector('[data-icon-name="undo"]')).not.toBeNull();
+    expect(before).toHaveTextContent('Needs 20');
+    searchFor('back to turn 1');
+    expect(matchCount()).toBe('1 of 1');
   });
 
   it('names the side that goes first', () => {
@@ -403,7 +447,13 @@ describe('NetworkedBattleHistory', () => {
 
   it('masks occupancy-disclosing rejections under fog and keeps harmless reasons', () => {
     const { session, delivered } = fixture(true);
-    render(<NetworkedBattleHistory session={session} events={delivered} />);
+    render(
+      <NetworkedBattleHistory
+        session={session}
+        events={delivered}
+        commands={ordersOwn}
+      />,
+    );
     fireEvent.click(trigger());
     const text = rowsText();
     expect(text).not.toMatch(/occupied/i);
@@ -414,7 +464,13 @@ describe('NetworkedBattleHistory', () => {
 
   it('gives search no hidden-occupant hint under fog', () => {
     const { session, delivered } = fixture(true);
-    render(<NetworkedBattleHistory session={session} events={delivered} />);
+    render(
+      <NetworkedBattleHistory
+        session={session}
+        events={delivered}
+        commands={ordersOwn}
+      />,
+    );
     fireEvent.click(trigger());
     searchFor('occupied');
     expect(matchCount()).toBe('No Matches');
@@ -426,7 +482,13 @@ describe('NetworkedBattleHistory', () => {
 
   it('shows only the delivered events, never extra session events', () => {
     const { session, delivered } = fixture(true);
-    render(<NetworkedBattleHistory session={session} events={delivered} />);
+    render(
+      <NetworkedBattleHistory
+        session={session}
+        events={delivered}
+        commands={ordersOwn}
+      />,
+    );
     fireEvent.click(trigger());
     expect(rowsText()).not.toContain(OMITTED_DETAIL);
     searchFor('server-only');
@@ -435,7 +497,13 @@ describe('NetworkedBattleHistory', () => {
 
   it('names actors from the session units', () => {
     const { session, delivered } = fixture(true);
-    render(<NetworkedBattleHistory session={session} events={delivered} />);
+    render(
+      <NetworkedBattleHistory
+        session={session}
+        events={delivered}
+        commands={ordersOwn}
+      />,
+    );
     fireEvent.click(trigger());
     const own = session.units.find((unit) => unit.id === OWN);
     expect(own).toBeDefined();
@@ -444,21 +512,52 @@ describe('NetworkedBattleHistory', () => {
 
   it('shows raw rejection text with fog off', () => {
     const { session, delivered } = fixture(false);
-    render(<NetworkedBattleHistory session={session} events={delivered} />);
+    render(
+      <NetworkedBattleHistory
+        session={session}
+        events={delivered}
+        commands={ordersOwn}
+      />,
+    );
     fireEvent.click(trigger());
     expect(rowsText()).toContain(PATH_DETAIL);
     expect(rowsText()).not.toContain(OMITTED_DETAIL);
+  });
+
+  it("keeps another player's refused moves out, and a spectator's log free of all", () => {
+    const { session, delivered } = fixture(false);
+    const { rerender } = render(
+      <NetworkedBattleHistory
+        session={session}
+        events={delivered}
+        commands={(unitId) => unitId !== OWN}
+      />,
+    );
+    fireEvent.click(trigger());
+    expect(rowsText()).not.toContain('Movement blocked');
+    rerender(<NetworkedBattleHistory session={session} events={delivered} />);
+    expect(rowsText()).not.toContain('Movement blocked');
   });
 
   it('never mutates the session or the delivered events', () => {
     const { session, delivered } = fixture(true);
     const before = JSON.stringify({ session, delivered });
     const { rerender } = render(
-      <NetworkedBattleHistory session={session} events={delivered} />,
+      <NetworkedBattleHistory
+        session={session}
+        events={delivered}
+        commands={ordersOwn}
+      />,
     );
     fireEvent.click(trigger());
     searchFor('MP');
-    rerender(<NetworkedBattleHistory session={session} events={delivered} />);
+    rerender(
+      <NetworkedBattleHistory
+        session={session}
+        events={delivered}
+        commands={ordersOwn}
+      />,
+    );
     expect(JSON.stringify({ session, delivered })).toBe(before);
   });
 });

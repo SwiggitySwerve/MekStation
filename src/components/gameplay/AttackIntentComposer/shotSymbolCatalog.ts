@@ -5,6 +5,7 @@
 type Drawing =
   | `M${string}`
   | '@pilot'
+  | '@ammo'
   | '@heat'
   | '@cover'
   | '@terrain'
@@ -229,9 +230,13 @@ export const shotSymbols = {
     'M2 4h8v8H2zM14 8h8v8h-8zM6 8h.1M18 12h.1M6 12v5l6 4 6-5',
   ),
 
-  ground_to_air_altitude: platformsAndTargets(
-    'Ground-to-air altitude',
+  aircraft: platformsAndTargets(
+    'Aircraft',
     'M2 20h20M6 16V5m-4 4 4-4 4 4M12 11l5-8 5 8-5-2z',
+  ),
+  attack_from_the_air: platformsAndTargets(
+    'Attack from the air',
+    'M2 20h20M6 5v11m-4-4 4 4 4-4M12 5l5 8 5-8-5 2z',
   ),
   grounded_small_craft: platformsAndTargets(
     'Grounded small craft',
@@ -363,10 +368,7 @@ export const shotSymbols = {
     'M7 3h10l5 9-5 9H7l-5-9zM7 12h10m-8-2-2 2 2 2m6-4 2 2-2 2',
   ),
   damage: weaponReadouts('Damage on hit', '@impact'),
-  ammo: weaponReadouts(
-    'Ammunition',
-    'M4 19V8l3-5 3 5v11zM4 10h6M14 19V8l3-5 3 5v11zM14 10h6M3 22h18',
-  ),
+  ammo: weaponReadouts('Ammunition', '@ammo'),
   shutdown: weaponReadouts('Shutdown', 'M12 2v10M6 5a9 9 0 1 0 12 0'),
   other: weaponReadouts(
     'Other modifier',

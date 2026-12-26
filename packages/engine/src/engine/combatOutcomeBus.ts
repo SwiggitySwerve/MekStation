@@ -1,7 +1,7 @@
 /**
  * Combat Outcome Bus
  *
- * Per `wire-encounter-to-campaign-round-trip` Wave 5: a tiny in-process
+ * A tiny in-process
  * pub/sub channel that bridges `InteractiveSession` (engine, framework
  * agnostic) and `useCampaignStore` (UI / Zustand store, lifecycle bound
  * to the React tree). Keeping the bus here — separate from both layers —
@@ -14,7 +14,7 @@
  *   - idempotent at the publish site (callers track per-match dedupe).
  *
  * This isn't a general event bus — it carries one event type. If we
- * grow more session-scoped events we'll generalize, but for the Phase 3
+ * grow more session-scoped events we'll generalize, but for the campaign
  * round-trip a single channel is the right surface area.
  */
 
@@ -22,9 +22,7 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { logger } from '@/utils/logger';
 
-// =============================================================================
 // Event Payload
-// =============================================================================
 
 /**
  * Payload published whenever a session resolves to `Completed` and an
@@ -36,9 +34,7 @@ export interface ICombatOutcomeReadyEvent {
   readonly outcome: ICombatOutcome;
 }
 
-// =============================================================================
 // Subscriber Bookkeeping
-// =============================================================================
 
 type CombatOutcomeListener = (event: ICombatOutcomeReadyEvent) => void;
 

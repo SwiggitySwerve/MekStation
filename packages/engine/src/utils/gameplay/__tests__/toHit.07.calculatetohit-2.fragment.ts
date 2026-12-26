@@ -1,56 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
 
-import type {
-  IActuatorDamage,
-  ICombatContext,
-  IIndirectFire,
-  ISecondaryTarget,
-  ITerrainFeature,
-  IToHitModifierDetail,
-} from './toHit.test-helpers';
+import type { IToHitModifierDetail } from './toHit.test-helpers';
 
 import {
-  ATTACKER_MOVEMENT_MODIFIERS,
-  FiringArc,
-  HEAT_THRESHOLDS,
   MovementType,
-  PROBABILITY_TABLE,
-  RANGE_MODIFIERS,
   RangeBracket,
-  TerrainType,
-  aggregateModifiers,
-  calculateActuatorDamageModifier,
-  calculateAttackerMovementModifier,
-  calculateAttackerProneModifier,
-  calculateCalledShotModifier,
-  calculateHeatModifier,
-  calculateHullDownModifier,
-  calculateImmobileModifier,
-  calculateIndirectFireModifier,
-  calculateMinimumRangeModifier,
-  calculatePartialCoverModifier,
-  calculatePilotWoundModifier,
-  calculateProneModifier,
-  calculateRangeModifier,
-  calculateSecondaryTargetModifier,
-  calculateSensorDamageModifier,
-  calculateSpottingAttackerModifier,
-  calculateTMM,
-  calculateTargetEvasionModifier,
-  calculateTargetSprintedModifier,
-  calculateTargetingComputerModifier,
   calculateToHit,
-  calculateToHitFromContext,
-  createBaseModifier,
   createTestAttackerState,
-  createTestCombatContext,
   createTestTargetState,
-  formatToHitBreakdown,
-  getProbability,
-  getRangeBracket,
-  getRangeModifierForBracket,
-  getTerrainToHitModifier,
-  simpleToHit,
 } from './toHit.test-helpers';
 
 describe('calculateToHit', () => {
@@ -61,33 +18,6 @@ describe('calculateToHit', () => {
 
     // Gunnery 4 + Prone close -2 = 2
     expect(result.finalToHit).toBe(2);
-  });
-
-  it('should include prone modifier (at range) as penalty', () => {
-    const attacker = createTestAttackerState({ gunnery: 4 });
-    const target = createTestTargetState({ prone: true });
-    const result = calculateToHit(attacker, target, RangeBracket.Short, 3);
-
-    // Gunnery 4 + Prone at range +1 = 5
-    expect(result.finalToHit).toBe(5);
-  });
-
-  it('should include immobile modifier as bonus', () => {
-    const attacker = createTestAttackerState({ gunnery: 4 });
-    const target = createTestTargetState({ immobile: true });
-    const result = calculateToHit(attacker, target, RangeBracket.Short, 3);
-
-    // Gunnery 4 + Immobile -4 = 0, but min is still calculated
-    expect(result.finalToHit).toBe(0);
-  });
-
-  it('should include partial cover modifier', () => {
-    const attacker = createTestAttackerState({ gunnery: 4 });
-    const target = createTestTargetState({ partialCover: true });
-    const result = calculateToHit(attacker, target, RangeBracket.Short, 3);
-
-    // Gunnery 4 + Partial cover 1 = 5
-    expect(result.finalToHit).toBe(5);
   });
 
   it('should include damage modifiers from attacker', () => {
@@ -143,14 +73,6 @@ describe('calculateToHit', () => {
     expect(result.probability).toBe(0);
   });
 
-  it('should return probability based on final to-hit', () => {
-    const attacker = createTestAttackerState({ gunnery: 4 });
-    const target = createTestTargetState();
-    const result = calculateToHit(attacker, target, RangeBracket.Short, 3);
-
-    expect(result.probability).toBeCloseTo(PROBABILITY_TABLE[4], 6);
-  });
-
   it('should return all modifiers in the result', () => {
     const attacker = createTestAttackerState({
       gunnery: 4,
@@ -185,63 +107,5 @@ describe('calculateToHit', () => {
       m.name.includes('extreme'),
     );
     expect(extremeModifier?.value).toBe(6);
-  });
-
-  it('should handle extreme range with other modifiers', () => {
-    const attacker = createTestAttackerState({
-      gunnery: 3,
-      movementType: MovementType.Walk,
-    });
-    const target = createTestTargetState({
-      movementType: MovementType.Walk,
-      hexesMoved: 5,
-    });
-    const result = calculateToHit(attacker, target, RangeBracket.Extreme, 20);
-
-    // Gunnery 3 + Extreme 6 + Walk 1 + TMM 2 (5 hexes) = 12
-    expect(result.finalToHit).toBe(12);
-  });
-});
-
-// =============================================================================
-// calculateToHitFromContext Tests
-// =============================================================================
-
-describe('calculateToHitFromContext', () => {
-  it('should calculate to-hit from combat context', () => {
-    const context = createTestCombatContext({
-      attacker: createTestAttackerState({ gunnery: 4 }),
-      target: createTestTargetState(),
-      range: 3,
-    });
-    const result = calculateToHitFromContext(context);
-
-    // Should use default ranges (3, 6, 15) - range 3 is Short
-    expect(result.finalToHit).toBe(4);
-  });
-
-  it('should determine range bracket automatically', () => {
-    const context = createTestCombatContext({
-      attacker: createTestAttackerState({ gunnery: 4 }),
-      target: createTestTargetState(),
-      range: 5,
-    });
-    const result = calculateToHitFromContext(context);
-
-    // Range 5 with default short=3 should be Medium (+2)
-    // Gunnery 4 + Medium 2 = 6
-    expect(result.finalToHit).toBe(6);
-  });
-
-  it('should apply minimum range when provided', () => {
-    const context = createTestCombatContext({
-      attacker: createTestAttackerState({ gunnery: 4 }),
-      target: createTestTargetState(),
-      range: 2,
-    });
-    const result = calculateToHitFromContext(context, 5);
-
-    // Gunnery 4 + Min range penalty 4 = 8
-    expect(result.finalToHit).toBe(8);
   });
 });

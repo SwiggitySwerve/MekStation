@@ -13,57 +13,20 @@
  *     specific slot is destroyed.
  */
 
-import type { ICriticalHitPayload } from '@/types/gameplay/GameSessionInterfaces';
-import type {
-  CriticalHitEvent,
-  CriticalSlotManifest,
-} from '@/utils/gameplay/criticalHitResolution/types';
-import type {
-  IResolveDamageResult,
-  IUnitDamageState,
-} from '@/utils/gameplay/damage';
-import type { D6Roller } from '@/utils/gameplay/diceTypes';
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
 import {
-  Facing,
+  FiringArc,
   GameEventType,
-  GamePhase,
-  GameSide,
-  GameStatus,
-  IAmmoExplosionPayload,
-  IAmmoSlotState,
-  IComponentDestroyedPayload,
   type ICriticalHitResolvedPayload,
-  IDamageAppliedPayload,
   type IGameEvent,
   type IGameState,
-  IPilotHitPayload,
-  IPSRTriggeredPayload,
-  IUnitDestroyedPayload,
-  IUnitGameState,
-  LockState,
-  MovementType,
-  PSRTrigger,
 } from '@/types/gameplay';
-import {
-  buildCriticalSlotManifest,
-  buildDefaultCriticalSlotManifest,
-} from '@/utils/gameplay/criticalHitResolution';
-import { resolveDamage } from '@/utils/gameplay/damage';
-import { applyEvent } from '@/utils/gameplay/gameState/gameStateReducer';
+import { buildCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import type { IWeapon } from '../../ai/types';
 
-import { BotPlayer } from '../../ai/BotPlayer';
-import { SeededRandom } from '../../core/SeededRandom';
-import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { IViolation } from '../../invariants/types';
-import { runAttackPhase } from '../phases/weaponAttack';
-import { applyCritAmmoExplosions } from '../phases/weaponAttackAmmoExplosions';
-import { emitCritEvents } from '../phases/weaponAttackHelpers';
 import { resolveWeaponHit } from '../phases/weaponAttackHitResolution';
-import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
-import { buildDamageState } from '../SimulationRunnerState';
 // =============================================================================
 // Scripted-roller helpers
 // =============================================================================
@@ -140,7 +103,7 @@ it('keeps ambiguous RISC Laser Pulse Module criticals generic instead of guessin
     weapon: createCritProbeWeapon('ambiguous-risc-lpm-crit-probe'),
     attackRoll: 12,
     toHitNumber: 2,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     d6Roller: scriptedRoller([3, 3, 4, 4, 1]),
     getOrSeedManifest: () => manifest,
@@ -224,7 +187,7 @@ it('spends edge_when_explosion to avoid a crit-induced ammo explosion', () => {
     weapon: createCritProbeWeapon('ammo-crit-probe'),
     attackRoll: 12,
     toHitNumber: 2,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     // Hit location 3+3 = right_torso, crit trigger 4+4 = one crit,
     // first slot pair hits ammo, Edge reroll redirects to the safe slot.

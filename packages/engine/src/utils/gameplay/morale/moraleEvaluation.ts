@@ -5,8 +5,7 @@
  * events it implies, then exposes the suffix the engine still needs to
  * append. Because the derivation is a pure function of the log, the
  * pass is fully idempotent — running it twice appends nothing the
- * second time, and replaying the log reconstructs morale exactly
- * (per `add-combat-morale-and-withdrawal` design D2).
+ * second time, and replaying the log reconstructs morale exactly.
  */
 
 import {
@@ -15,23 +14,21 @@ import {
   GameSide,
   type IGameEvent,
   type IGameState,
-  type IMoraleShiftedPayload,
   type MoraleLevel,
+  type SideRecord,
 } from '@/types/gameplay';
 import { createMoraleShiftedEvent } from '@/utils/gameplay/gameEvents/morale';
 import { applyEvent, createInitialGameState } from '@/utils/gameplay/gameState';
+import {
+  DEFAULT_BATTLE_MORALE,
+  STARTING_MORALE,
+} from '@/utils/gameplay/gameState/unitExitState';
 
 import {
   computeMoraleShifts,
   shiftMoraleLevel,
   vitalCritUnitId,
 } from './moraleShift';
-
-/** Every side starts a battle at `STEADY`. */
-export const DEFAULT_BATTLE_MORALE: Readonly<Record<GameSide, MoraleLevel>> = {
-  [GameSide.Player]: 'STEADY',
-  [GameSide.Opponent]: 'STEADY',
-};
 
 /**
  * A morale shift the log implies but that has not yet been emitted as a
@@ -46,6 +43,27 @@ interface IPendingMoraleEvent {
   /** Sequence of the combat event that triggered the shift. */
   readonly triggerSequence: number;
 }
+
+/**
+ * Frequent events that change nothing `computeMoraleShifts` reads (which units
+ * there are, their side and starting structure), nor what `applyDamageApplied`
+ * fills a missing starting structure in from (`structure`,
+ * `destroyedLocations`). The pass skips them. Any type not listed here is
+ * applied, so a new one costs time and never a wrong shift.
+ */
+const EVENTS_MORALE_SKIPS: ReadonlySet<GameEventType> = new Set([
+  GameEventType.PhaseChanged,
+  GameEventType.MovementDeclared,
+  GameEventType.MovementLocked,
+  GameEventType.AttackDeclared,
+  GameEventType.AttackLocked,
+  GameEventType.AttackResolved,
+  GameEventType.PhysicalAttackLocked,
+  GameEventType.PSRTriggered,
+  GameEventType.PSRResolved,
+  GameEventType.HeatGenerated,
+  GameEventType.HeatDissipated,
+]);
 
 /**
  * Whether `computeMoraleShifts` can return a shift for this event: a unit
@@ -70,16 +88,13 @@ function canShiftMorale(
  * per side and the set of units whose vital-crit downshift has already
  * been counted (the spec caps that shift to once per unit). One running
  * state supplies the state before each trigger; it is folded only as far as
- * the last event that can shift morale.
+ * the last event that can shift morale, without `EVENTS_MORALE_SKIPS`.
  */
 export function deriveAllMoraleShifts(
   events: readonly IGameEvent[],
 ): readonly IPendingMoraleEvent[] {
   const ordered = [...events].sort((a, b) => a.sequence - b.sequence);
-  const morale: Record<GameSide, MoraleLevel> = {
-    [GameSide.Player]: DEFAULT_BATTLE_MORALE[GameSide.Player],
-    [GameSide.Opponent]: DEFAULT_BATTLE_MORALE[GameSide.Opponent],
-  };
+  const morale: SideRecord<MoraleLevel> = { ...DEFAULT_BATTLE_MORALE };
   const vitalCritCounted = new Set<string>();
   const result: IPendingMoraleEvent[] = [];
 
@@ -94,13 +109,14 @@ export function deriveAllMoraleShifts(
     // be able to read that unit's side and heaviness.
     priorState ??= createInitialGameState(event.gameId);
     for (const earlier of ordered.slice(folded, i)) {
+      if (EVENTS_MORALE_SKIPS.has(earlier.type)) continue;
       priorState = applyEvent(priorState, earlier);
     }
     folded = i;
     const shifts = computeMoraleShifts(priorState, event, vitalCritCounted);
     for (const shift of shifts) {
       if (shift.delta === 0) continue;
-      const from = morale[shift.side];
+      const from = morale[shift.side] ?? STARTING_MORALE;
       const to = shiftMoraleLevel(from, shift.delta);
       if (from === to) continue;
       morale[shift.side] = to;
@@ -123,26 +139,6 @@ export function deriveAllMoraleShifts(
   }
 
   return result;
-}
-
-/**
- * Fold the `MoraleShifted` events in a log into the running per-side
- * `battleMorale`. Used by the reducer to reconstruct morale from the
- * event stream.
- */
-export function deriveBattleMorale(
-  events: readonly IGameEvent[],
-): Record<GameSide, MoraleLevel> {
-  const morale: Record<GameSide, MoraleLevel> = {
-    [GameSide.Player]: DEFAULT_BATTLE_MORALE[GameSide.Player],
-    [GameSide.Opponent]: DEFAULT_BATTLE_MORALE[GameSide.Opponent],
-  };
-  for (const event of events) {
-    if (event.type !== GameEventType.MoraleShifted) continue;
-    const payload = event.payload as IMoraleShiftedPayload;
-    morale[payload.side] = payload.to;
-  }
-  return morale;
 }
 
 /**
@@ -169,16 +165,16 @@ export function buildMissingMoraleEvents(
   const result: IGameEvent[] = [];
   for (const shift of missing) {
     result.push(
-      createMoraleShiftedEvent(
+      createMoraleShiftedEvent({
         gameId,
         sequence,
         turn,
         phase,
-        shift.side,
-        shift.from,
-        shift.to,
-        shift.cause,
-      ),
+        side: shift.side,
+        from: shift.from,
+        to: shift.to,
+        cause: shift.cause,
+      }),
     );
     sequence += 1;
   }

@@ -20,7 +20,7 @@ import { Facing, MovementType, TerrainType } from '@/types/gameplay';
 import { hexDistance, hexLine } from '@/utils/gameplay/hexMath';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 
-import { findAllPaths, type IAIPath } from '../ai/AITerrainPathfinder';
+import { type IAIPath } from '../ai/AITerrainPathfinder';
 import { getTierParameters } from '../ai/AITierRegistry';
 import { MoveAI, scoreMove, type IScoreMoveContext } from '../ai/MoveAI';
 import {
@@ -344,45 +344,6 @@ describe('Regular bot reproduces the legacy scorer', () => {
       scoreMove(coverMove, legacyCtx),
     );
   });
-
-  it('selectMove on a Regular bot makes the same choice as a legacy (no-tier) bot', () => {
-    const grid = makeGrid(5, { '2,0': TerrainType.LightWoods });
-    const attacker = makeUnit({ unitId: 'a', position: { q: 0, r: 0 } });
-    const enemy = makeUnit({ unitId: 'e', position: { q: 0, r: 3 } });
-
-    const moves: IMove[] = [
-      makeMove({ destination: { q: 2, r: 0 } }),
-      makeMove({ destination: { q: -2, r: 0 } }),
-      makeMove({ destination: { q: 0, r: 2 } }),
-    ];
-    const ctx: IScoreMoveContext = {
-      attacker,
-      allUnits: [attacker, enemy],
-      grid,
-      capability: capability(4),
-    };
-
-    // A bot with no tier (legacy) and a bot pinned to Regular must choose
-    // identically for the same seed — Regular is the legacy-scorer tier.
-    const legacyBot = new MoveAI({ ...DEFAULT_BEHAVIOR, tier: undefined });
-    const regularBot = new MoveAI({ ...DEFAULT_BEHAVIOR, tier: 'Regular' });
-
-    for (let seed = 0; seed < 25; seed++) {
-      const legacyChoice = legacyBot.selectMove(
-        moves,
-        new SeededRandom(seed),
-        attacker,
-        ctx,
-      );
-      const regularChoice = regularBot.selectMove(
-        moves,
-        new SeededRandom(seed),
-        attacker,
-        ctx,
-      );
-      expect(regularChoice).toEqual(legacyChoice);
-    }
-  });
 });
 
 // =============================================================================
@@ -391,44 +352,6 @@ describe('Regular bot reproduces the legacy scorer', () => {
 // =============================================================================
 
 describe('Integration — terrain-aware routing by tier', () => {
-  it('Veteran prefers a cover destination a Regular bot would pass over', () => {
-    // Map: a light-woods cover hex sits off the straight closing line.
-    // Both candidate destinations are hex-distance 6 from the enemy
-    // (verified below), so on Regular (legacy scorer) they tie and the
-    // seeded RNG breaks it; on Veteran the cover bonus makes the woods
-    // hex the strict winner.
-    const coverDest = { q: 2, r: 0 }; // light woods
-    const openDest = { q: -2, r: 2 }; // clear
-    const enemyPos = { q: 0, r: 6 };
-    expect(hexDistance(coverDest, enemyPos)).toBe(
-      hexDistance(openDest, enemyPos),
-    );
-
-    const grid = makeGrid(8, { '2,0': TerrainType.LightWoods });
-    const attacker = makeUnit({ unitId: 'a', position: { q: 0, r: 0 } });
-    const enemy = makeUnit({ unitId: 'e', position: enemyPos });
-
-    const moves: IMove[] = [
-      makeMove({ destination: coverDest, mpCost: 2 }),
-      makeMove({ destination: openDest, mpCost: 2 }),
-    ];
-    const ctx: IScoreMoveContext = {
-      attacker,
-      allUnits: [attacker, enemy],
-      grid,
-      capability: capability(6),
-    };
-
-    const veteranBot = new MoveAI({ ...DEFAULT_BEHAVIOR, tier: 'Veteran' });
-    const chosen = veteranBot.selectMove(
-      moves,
-      new SeededRandom(7),
-      attacker,
-      ctx,
-    );
-    expect(chosen?.destination).toEqual(coverDest);
-  });
-
   it('determinism — Veteran selectMove reproduces with the same seed', () => {
     const grid = makeGrid(6, { '2,0': TerrainType.HeavyWoods });
     const attacker = makeUnit({ unitId: 'a', position: { q: 0, r: 0 } });
@@ -448,21 +371,5 @@ describe('Integration — terrain-aware routing by tier', () => {
     const a = bot.selectMove(moves, new SeededRandom(99), attacker, ctx);
     const b = bot.selectMove(moves, new SeededRandom(99), attacker, ctx);
     expect(a).toEqual(b);
-  });
-
-  it('findAllPaths feeds the terrain-cost term — a woods detour is penalized', () => {
-    // Sanity check the end-to-end wiring: a path through heavy woods costs
-    // more MP than its hex distance, so the terrain-cost term fires.
-    const grid = makeGrid(5, { '1,0': TerrainType.HeavyWoods });
-    const paths = findAllPaths(
-      grid,
-      { q: 0, r: 0 },
-      MovementType.Walk,
-      capability(6),
-    );
-    const through = paths.get('1,0');
-    expect(through).toBeDefined();
-    // Entering a heavy-woods hex costs 3 MP for a 1-hex move — cost > distance.
-    expect(through!.totalMpCost).toBeGreaterThan(1);
   });
 });

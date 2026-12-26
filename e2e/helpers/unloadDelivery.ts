@@ -6,6 +6,7 @@ import { isJsonRecord, putBaseVersion } from './browserWriteComparison';
 import {
   envelopeOf,
   compareCampaignPutRecord,
+  sentByReloadedPage,
   type CampaignRecord,
   type CapturedCampaignPut,
 } from './unloadFlushEvidence';
@@ -53,6 +54,69 @@ function matches(record: CampaignRecord, put: CapturedCampaignPut): boolean {
   return comparison.bodyMatches && comparison.savedAtMatches;
 }
 
+/** The write seen outside the page is this request of the page itself. */
+function isWriteOf(
+  write: ContextCampaignWrite,
+  put: CapturedCampaignPut,
+): boolean {
+  return (
+    !write.serviceWorker &&
+    write.method === 'PUT' &&
+    write.url === put.url &&
+    write.postData === put.postData
+  );
+}
+
+/**
+ * The ordinary saves that left just before the flush, at the same base, when
+ * the poll saw the flush stored at base + 1 with its exact body and savedAt.
+ * The server takes one write per base, so it took none of these. They are no
+ * part of the chain. One the stored row could also be stays in it.
+ */
+function savesTheFlushBeat(
+  {
+    puts,
+    before,
+  }: { puts: readonly CapturedCampaignPut[]; before: CampaignRecord },
+  flush: CapturedCampaignPut | undefined,
+  stored: CampaignRecord | undefined,
+): readonly CapturedCampaignPut[] {
+  if (!flush || !stored || putBaseVersion(flush.postData) !== before.version)
+    return [];
+  return puts
+    .slice(0, puts.indexOf(flush))
+    .filter(
+      (put) =>
+        putBaseVersion(put.postData) === before.version &&
+        !matches(stored, put),
+    );
+}
+
+/**
+ * The first new row is a save of the page after the reload. The server takes
+ * one write per base, so it has none of the closing page's: the value is there
+ * only because the browser still had a copy to send again.
+ */
+function onlyTheReloadedPageSaved(
+  input: Parameters<typeof classifyUnloadDelivery>[0],
+): boolean {
+  const { puts, before, after, poll, timing } = input;
+  const next = before.version + 1;
+  const stored = [
+    ...(poll?.versions ?? []).map(({ record }) => record),
+    after,
+  ].find((record) => record.version === next);
+  const possible = puts.filter(
+    (put) =>
+      putBaseVersion(put.postData) === before.version &&
+      (!stored || matches(stored, put)),
+  );
+  return (
+    possible.length > 0 &&
+    possible.every((put) => sentByReloadedPage(put, timing))
+  );
+}
+
 /** Payload dispatches are not receipts. CAS chain inference requires an exact
  * successor for every captured PUT, no duplicate base, no unexplained observed
  * revision, and context/page agreement. Worker writes are kept as potential
@@ -68,11 +132,11 @@ export function classifyUnloadDelivery(input: {
   captureAvailable?: boolean;
   timing?: Pick<
     ReloadTiming,
-    'expectedDate' | 'expectedMatchId' | 'pagehideMs'
+    'expectedDate' | 'expectedMatchId' | 'pagehideMs' | 'editEpochMs'
   >;
 }): DeliveryResult {
-  const { puts, before, after, poll, contextWrites } = input;
-  const flushes = puts.filter((put) => put.keepalive);
+  const { before, after, poll } = input;
+  const flushes = input.puts.filter((put) => put.keepalive);
   const flush = flushes.length === 1 ? flushes[0] : undefined;
   const observed = flush
     ? poll?.versions.find(
@@ -80,6 +144,14 @@ export function classifyUnloadDelivery(input: {
           record.version === before.version + 1 && matches(record, flush),
       )
     : undefined;
+  const lost = savesTheFlushBeat(input, flush, observed?.record);
+  const puts = input.puts.filter((put) => !lost.includes(put));
+  const contextWrites = input.contextWrites && [...input.contextWrites];
+  for (const put of lost) {
+    // It may be missing there: a closing page can cut it off on its way.
+    const index = contextWrites?.findIndex((write) => isWriteOf(write, put));
+    if (index !== undefined && index >= 0) contextWrites?.splice(index, 1);
+  }
   const chainVersions = puts.map((_, index) => before.version + index + 1);
   const pollMissedVersions = chainVersions.filter(
     (version) =>
@@ -104,13 +176,18 @@ export function classifyUnloadDelivery(input: {
     chainVersions,
     pollMissedVersions,
   });
-  if (flushes.length > 1)
-    return result('unattributable', 'Several keepalive PUTs');
   if (!input.valuesPresent || (after.version === before.version && !observed))
     return result(
       'undelivered',
       'Expected values absent at end, or row never advanced',
     );
+  if (onlyTheReloadedPageSaved(input))
+    return result(
+      'undelivered',
+      'The server took no save of the closing page; the reloaded page sent the value again',
+    );
+  if (flushes.length > 1)
+    return result('unattributable', 'Several keepalive PUTs');
   // An ordinary save may beat pagehide and race the flush at the same CAS
   // base. Only a direct receipt proves it; neither final values nor a chain
   // can substitute for the captured edit, dispatch timing and exact poll row.
@@ -144,13 +221,7 @@ export function classifyUnloadDelivery(input: {
             carriesEdit &&
             record.version === before.version + 1 &&
             matches(record, put) &&
-            contextWrites?.some(
-              (write) =>
-                !write.serviceWorker &&
-                write.method === 'PUT' &&
-                write.url === put.url &&
-                write.postData === put.postData,
-            ) &&
+            contextWrites?.some((write) => isWriteOf(write, put)) &&
             puts.filter((candidate) => matches(record, candidate)).length === 1
           );
         }),
@@ -173,13 +244,7 @@ export function classifyUnloadDelivery(input: {
   if (contextWrites) {
     const remaining = [...contextWrites];
     for (const put of puts) {
-      const index = remaining.findIndex(
-        (write) =>
-          !write.serviceWorker &&
-          write.method === 'PUT' &&
-          write.url === put.url &&
-          write.postData === put.postData,
-      );
+      const index = remaining.findIndex((write) => isWriteOf(write, put));
       if (index < 0)
         return result(
           'unattributable',

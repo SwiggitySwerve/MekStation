@@ -51,7 +51,7 @@ function forward(
 
 function codes(effects: readonly MovementTerrainEffect[]): readonly string[] {
   return effects.map((effect) =>
-    effect.kind === 'psr' ? (effect.psr.reasonCode ?? '') : `stuck`,
+    effect.kind === 'psr' ? (effect.psr.reasonCode ?? '') : effect.kind,
   );
 }
 
@@ -224,7 +224,7 @@ describe('planMovementTerrainEffects (shared movement terrain PSR producer)', ()
     ).toEqual([]);
   });
 
-  it('T-X4b ice-covered water is walked on: ice roll only, no water roll', () => {
+  it('T-X4b ice-covered water is walked on: it may break, with an ice roll and no water roll', () => {
     // The unit stands on the ice surface, so checkWaterMove's elevation < 0
     // condition (Entity.java:9622) fails.
     const iceWater = features(
@@ -238,7 +238,7 @@ describe('planMovementTerrainEffects (shared movement terrain PSR producer)', ()
           steps: [forward(0, A, B)],
         }),
       ),
-    ).toEqual([PSRTrigger.MovingOnIce]);
+    ).toEqual([PSRTrigger.MovingOnIce, 'ice']);
   });
 
   it('T-X5 skid: a running turn on pavement scales with hexes moved before it', () => {
@@ -246,6 +246,7 @@ describe('planMovementTerrainEffects (shared movement terrain PSR producer)', ()
     const turnAfter = (moved: number): TerrainBearingMovementStep[] => [
       ...Array.from({ length: moved }, (_, index) => forward(index, C, C)),
       { kind: 'turn', index: moved, at: A },
+      forward(moved + 1, A, B),
     ];
     const cases = [
       [1, -1],
@@ -345,7 +346,7 @@ describe('planMovementTerrainEffects (shared movement terrain PSR producer)', ()
     ).toHaveLength(1);
   });
 
-  it('T-X8 building collapse needs explicit tonnage above the construction factor', () => {
+  it('T-X8 a roof gives way under a jump, without a roll, when the tonnage is above the construction factor', () => {
     const terrain = {
       [coordToKey(B)]: features({
         type: TerrainType.Building,
@@ -353,13 +354,23 @@ describe('planMovementTerrainEffects (shared movement terrain PSR producer)', ()
         constructionFactor: 40,
       }),
     };
-    const steps = [forward(2, A, B)];
-    expect(codes(plan({ terrain, steps, tonnage: 50 }))).toEqual([
-      PSRTrigger.BuildingCollapse,
+    const jump = {
+      terrain,
+      movementType: MovementType.Jump,
+      steps: [{ kind: 'jump', index: 0, from: A, to: B }],
+    } as const;
+    expect(plan({ ...jump, tonnage: 50 })).toMatchObject([{ kind: 'roof' }]);
+    expect(plan({ ...jump, tonnage: 40 })).toEqual([]);
+    expect(plan(jump)).toEqual([]);
+    // A vehicle's weight brings it down as well.
+    expect(plan({ ...jump, tonnage: 50, unitType: 'Tank' })).toMatchObject([
+      { kind: 'roof' },
     ]);
-    expect(plan({ terrain, steps, tonnage: 40 })).toEqual([]);
-    expect(plan({ terrain, steps })).toEqual([]);
-    expect(plan({ terrain, steps, tonnage: 50, unitType: 'Tank' })).toEqual([]);
+    // The ground floor carries anything (BuildingCollapseHandler.java:205-215);
+    // walking in only breaks the wall.
+    expect(
+      codes(plan({ terrain, steps: [forward(2, A, B)], tonnage: 50 })),
+    ).toEqual([PSRTrigger.EnteringBuilding]);
   });
 
   it('T-X9 effects keep step order, and per step water then entered terrain', () => {
@@ -406,6 +417,7 @@ describe('terrain PSR fall eligibility (MegaMek Mek.canFall and checkWaterMove)'
       forward(1, C, C),
       forward(2, C, C),
       { kind: 'turn', index: 3, at: A } as TerrainBearingMovementStep,
+      forward(4, A, B),
     ],
     movementType: MovementType.Run,
   };
@@ -527,7 +539,7 @@ describe('planDisplacementTerrainPSRs (forced displacement into a hex)', () => {
     );
   });
 
-  it('T-D4 an overloaded building collapses under a displaced BattleMech', () => {
+  it('T-D4 a BattleMech pushed into a building stands on its ground floor', () => {
     const terrain = {
       [coordToKey(B)]: features({
         type: TerrainType.Building,
@@ -535,12 +547,7 @@ describe('planDisplacementTerrainPSRs (forced displacement into a hex)', () => {
         constructionFactor: 40,
       }),
     };
-    expect(
-      displace({ terrain, unit: { ...mek, tonnage: 50 } }).map(
-        (psr) => psr.reasonCode,
-      ),
-    ).toEqual([PSRTrigger.BuildingCollapse]);
-    expect(displace({ terrain, unit: { ...mek, tonnage: 40 } })).toEqual([]);
+    expect(displace({ terrain, unit: { ...mek, tonnage: 50 } })).toEqual([]);
   });
 
   it('T-D5 a prone BattleMech and non-Meks make no water roll', () => {
@@ -591,10 +598,10 @@ describe('stuck recovery helpers (shared movement-start recovery roll)', () => {
     ).toEqual(['a', 'b']);
   });
 
-  it('T-X11 recovery modifier: +1 swamp, +4 quicksand, nothing outside a swamp', () => {
+  it('T-X11 recovery modifier: +3 for quicksand; the roll adds the ground', () => {
     const cases = [
-      ['swamp', 1, 1],
-      [features({ type: TerrainType.Swamp, level: 2 }), 4, 2],
+      ['swamp', 0, 1],
+      [features({ type: TerrainType.Swamp, level: 2 }), 3, 2],
       ['clear', 0, undefined],
     ] as const;
     for (const [tag, modifier, level] of cases) {

@@ -1,26 +1,18 @@
 import * as H from './TacticalActionDock.test-helpers';
 
 const {
-  CoverLevel,
   GamePhase,
   MovementType,
-  RangeBracket,
   TacticalActionDock,
   fireEvent,
   makeCombatInfo,
   makeCtx,
   makeMovementInfo,
   makePhysicalOption,
-  makeWeapon,
   render,
   screen,
 } = H;
 
-type ICombatRangeHex = H.ICombatRangeHex;
-type IMovementRangeHex = H.IMovementRangeHex;
-type IPhysicalAttackOption = H.IPhysicalAttackOption;
-type ITacticalCommandContext = H.ITacticalCommandContext;
-type IWeaponStatus = H.IWeaponStatus;
 describe('TacticalActionDock', () => {
   it('renders the projected multi-weapon volley before commit', () => {
     const onAction = jest.fn();
@@ -56,16 +48,6 @@ describe('TacticalActionDock', () => {
             availableWeaponDamage: 10,
             expectedDamage: 4.2,
           }),
-          weaponStatuses: [
-            makeWeapon({ heat: 12 }),
-            makeWeapon({
-              id: 'ac-5',
-              name: 'AC/5',
-              heat: 8,
-              damage: 5,
-              ammoRemaining: 8,
-            }),
-          ],
         }}
       />,
     );
@@ -104,7 +86,6 @@ describe('TacticalActionDock', () => {
         onAction={onAction}
         previewInputs={{
           combatInfo: makeCombatInfo(),
-          weaponStatuses: [makeWeapon()],
         }}
       />,
     );
@@ -136,7 +117,6 @@ describe('TacticalActionDock', () => {
             blockedReason: 'Blocked by building at (1, 0)',
             toHitNumber: undefined,
           }),
-          weaponStatuses: [makeWeapon()],
         }}
       />,
     );
@@ -186,7 +166,6 @@ describe('TacticalActionDock', () => {
         onAction={onAction}
         previewInputs={{
           combatInfo,
-          weaponStatuses: [makeWeapon()],
         }}
       />,
     );
@@ -229,7 +208,6 @@ describe('TacticalActionDock', () => {
             blockedReason,
             toHitNumber: undefined,
           }),
-          weaponStatuses: [makeWeapon()],
         }}
       />,
     );

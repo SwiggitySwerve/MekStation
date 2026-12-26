@@ -8,7 +8,6 @@ import {
   GameEventType,
   LockState,
   GameSide,
-  GameStatus,
   type IGameEvent,
   type IGameSession,
   type IGameUnit,
@@ -37,6 +36,7 @@ import {
   buildDeclarePhysicalIntent,
   buildEndPhaseIntent,
   buildGoProneIntent,
+  buildChangeAltitudeIntent,
   buildStandIntent,
   type IIntentTranslationAuthorityContext,
 } from '../intentTranslation';
@@ -99,6 +99,7 @@ function makeAdapter(initial: IGameSession): {
   concededSides: GameSide[];
   standAttempts: string[];
   proneAttempts: string[];
+  altitudeOrders: string[];
   enhancementActivations: Array<{
     unitId: string;
     enhancement: 'MASC' | 'Supercharger';
@@ -114,6 +115,7 @@ function makeAdapter(initial: IGameSession): {
   const concededSides: GameSide[] = [];
   const standAttempts: string[] = [];
   const proneAttempts: string[] = [];
+  const altitudeOrders: string[] = [];
   const enhancementActivations: Array<{
     unitId: string;
     enhancement: 'MASC' | 'Supercharger';
@@ -121,7 +123,7 @@ function makeAdapter(initial: IGameSession): {
   const advancedPhases: GamePhase[] = [];
   const rejections: { reason: string; detail?: string }[] = [];
   const authority: IIntentTranslationAuthorityContext = {
-    movementGrid: createHexGrid({ radius: 8 }),
+    grid: createHexGrid({ radius: 8 }),
     movementByUnit: new Map([['guest-0', { walkMP: 4, runMP: 6, jumpMP: 0 }]]),
   };
 
@@ -140,6 +142,9 @@ function makeAdapter(initial: IGameSession): {
     },
     goProne: (unitId) => {
       proneAttempts.push(unitId);
+    },
+    changeAltitude: (unitId, direction) => {
+      altitudeOrders.push(`${unitId} ${direction}`);
     },
     activateMovementEnhancement: (unitId, enhancement) => {
       enhancementActivations.push({ unitId, enhancement });
@@ -162,6 +167,7 @@ function makeAdapter(initial: IGameSession): {
     concededSides,
     standAttempts,
     proneAttempts,
+    altitudeOrders,
     enhancementActivations,
     advancedPhases,
     rejections,
@@ -235,6 +241,22 @@ describe('hostIntentRouter', () => {
     });
     expect(harness.proneAttempts).toEqual(['guest-0']);
     expect(harness.appended).toEqual([]);
+    expect(harness.rejections).toEqual([]);
+  });
+
+  it('routes a guest-owned altitude order through the host command path', () => {
+    const harness = makeAdapter(fixtureSession());
+    const router = createHostIntentRouter(harness.adapter);
+
+    const result = router.handleIntent(
+      buildChangeAltitudeIntent(GUEST_PEER, {
+        unitId: 'guest-0',
+        direction: 'down',
+      }),
+    );
+
+    expect(result.outcome).toBe('applied');
+    expect(harness.altitudeOrders).toEqual(['guest-0 down']);
     expect(harness.rejections).toEqual([]);
   });
 

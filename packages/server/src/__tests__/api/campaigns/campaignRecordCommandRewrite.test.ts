@@ -36,6 +36,7 @@ import {
   readCampaign,
   saveCampaign,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
+import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 
 import {
   createJournalNative,
@@ -151,10 +152,9 @@ describe('U35e record rewrite and checkpoint guards', () => {
     expect(storedRow(id)).toEqual(before);
   });
 
-  // K14b PR3: the co-op door used to leave a hired offer and an accepted
-  // contract on the saved market, so the host's page kept offering them.
-  // The record rewrite that follows a co-op command now drops every offer
-  // the journal has consumed, and keeps a decline only beside its offer.
+  // The record rewrite after a co-op command drops every offer the journal has
+  // consumed, or the host's page would keep offering it. It keeps a decline
+  // only beside its offer.
   it('(m) a co-op hire and acceptance leave the saved markets without the consumed offers', async () => {
     const id = 'u35e-market';
     const recruits = [
@@ -204,6 +204,27 @@ describe('U35e record rewrite and checkpoint guards', () => {
       'contract-keep',
     ]);
     expect(body.contractMarket?.declinedOfferIds).toEqual(['contract-keep']);
+    // The accepted offer is now a running mission, as a solo page signs it.
+    expect(body.missions).toEqual([
+      ...record.body.missions,
+      [
+        'contract-m',
+        expect.objectContaining({
+          id: 'contract-m',
+          status: MissionStatus.ACTIVE,
+          paymentTerms: JSON.parse(JSON.stringify(contracts[0].paymentTerms)),
+        }),
+      ],
+    ]);
+
+    // A later command leaves the signed contract as it is.
+    const spend = await host.applyHostIntent(
+      intentOf(id, 'intent-m-spend', 'SpendFunds', { amount: 1, reason: 'x' }),
+    );
+    const later = readCampaign(id);
+    if (later.kind !== 'ok') throw new Error(later.kind);
+    expect(spend.ok).toBe(true);
+    expect(later.record.body.missions).toEqual(body.missions);
   });
 
   it('(t) a record rewrite that fails rolls the co-op command append back', async () => {

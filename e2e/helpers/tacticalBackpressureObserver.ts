@@ -32,6 +32,8 @@ import {
   type IClockAnchor,
 } from '@/lib/multiplayer/performance/controlledLoopbackFixture';
 
+import { installPendingFrameCounter } from './pendingFrames';
+
 /** One delivered tactical frame, with both ends of its latency. */
 export interface ITacticalFrameSample {
   readonly deliverySequence: number;
@@ -106,22 +108,9 @@ function tacticalObserverScript(): void {
     if (typeof frame.deliverySequence !== 'number') return;
     const deliverySequence = frame.deliverySequence;
     const serverTs = frame.ts;
-    const bytes = String(raw).length;
-    state.pendingEnvelopes += 1;
-    state.pendingBytes += bytes;
-    state.peakPendingEnvelopes = Math.max(
-      state.peakPendingEnvelopes,
-      state.pendingEnvelopes,
-    );
-    state.peakPendingBytes = Math.max(
-      state.peakPendingBytes,
-      state.pendingBytes,
-    );
-    const drainedEnvelopes = state.pendingEnvelopes;
-    const drainedBytes = state.pendingBytes;
-    requestAnimationFrame(() => {
-      state.pendingEnvelopes -= drainedEnvelopes;
-      state.pendingBytes -= drainedBytes;
+    const count = window.__E2E_COUNT_PENDING_FRAME__;
+    if (!count) throw new Error('pending frame counter not installed');
+    count(state, String(raw).length, () => {
       state.frames.push({
         deliverySequence,
         serverTs,
@@ -156,6 +145,7 @@ function tacticalObserverScript(): void {
 export async function armTacticalObserver(
   context: BrowserContext,
 ): Promise<void> {
+  await context.addInitScript(installPendingFrameCounter);
   await context.addInitScript(tacticalObserverScript);
 }
 

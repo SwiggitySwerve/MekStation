@@ -1,12 +1,11 @@
 /**
- * Fast-Forward Pack Dump Helper (task 5.1)
+ * Fast-Forward Pack Dump Helper
  *
- * The mint-from-fast-forward minter mode (design D7 layer 1) needs to dump
- * a headless `fastForwardCampaign()` run's end-state campaign into a
- * `CampaignPackPayload` — the SAME shape `loadCampaignPack` expects (design
- * D3/D4). Two things a live-UI mint (task 3.2's flow-checkpoint minter,
- * which captures via a live `GET /api/campaigns/:id`) gets for free that a
- * headless jest run does not:
+ * The mint-from-fast-forward minter mode needs to dump a headless
+ * `fastForwardCampaign()` run's end-state campaign into a `CampaignPackPayload`
+ * — the SAME shape `loadCampaignPack` expects. Two things a live-UI mint (which
+ * captures via a live `GET /api/campaigns/:id`) gets for free that a headless
+ * jest run does not:
  *
  *  1. **A roster-projection snapshot.** The live GET returns whatever the
  *     server persisted. Headless runs read the same roster projection
@@ -14,12 +13,9 @@
  *     requested campaign ID before it can include the roster.
  *  2. **The envelope wrap + canonicalization pass**, composed here as one
  *     call so every fast-forward mint mode (economy, maintenance) shares
- *     the exact same dump path — `buildSerializedCampaign` (pre-existing
- *     `campaign-persistence` production code, `campaignEnvelope.ts:32-47`,
- *     consumed as-is per the zero-production-touch non-goal) followed by
- *     `canonicalizePackPayload` (design D11, task 2.2) so every fast-forward
- *     pack payload becomes a true id-template exactly like the
- *     flow-checkpoint packs (groups 3/4).
+ *     the exact same dump path — `buildSerializedCampaign` followed by
+ *     `canonicalizePackPayload`, so every fast-forward pack payload becomes
+ *     a true id-template exactly like the live-UI packs.
  */
 
 import type { CampaignPackPayload } from '@/lib/scenarioPacks/packSchemas';
@@ -41,7 +37,7 @@ import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore
  * companion `buildSerializedCampaign`'s `rosterProjection` parameter
  * expects. Throws if the roster store's own `campaignId` doesn't match
  * (a mint driving the wrong roster into a pack is exactly the kind of
- * silent-drift bug this capability's whole fail-loud posture defends
+ * silent-drift bug the packs' fail-loud posture defends
  * against — never soft-skip to an empty/mismatched projection).
  */
 export function buildFastForwardRosterProjectionSnapshot(
@@ -63,8 +59,6 @@ export function buildFastForwardRosterProjectionSnapshot(
 
 export interface DumpFastForwardCampaignPackOptions {
   readonly packId: string;
-  /** Defaults to `getDeviceId()` (the same call `putLiveCampaign` makes). */
-  readonly originDeviceId?: string;
 }
 
 export interface DumpFastForwardCampaignPackResult {
@@ -75,14 +69,14 @@ export interface DumpFastForwardCampaignPackResult {
  * Wraps a fast-forward run's end-state `ICampaign` in a `SerializedCampaign`
  * envelope (production `buildSerializedCampaign`, unmodified) with a live
  * roster-projection snapshot attached, then runs it through
- * `canonicalizePackPayload` (design D11) so the result is a true id-template
+ * `canonicalizePackPayload` so the result is a true id-template
  * ready for `campaignPackSchema.parse` + committing to
  * `e2e/scenario-packs/campaign/`.
  *
  * `version` is stamped `1` (the envelope's own first-write version, mirroring
  * a freshly-`createCampaign`'d campaign's first save) — the pack loader
- * always PUTs with `baseVersion: 0` regardless (design: "a fresh stamped id
- * is always an unseen row"), so this value is never read by the load path.
+ * always PUTs with `baseVersion: 0` regardless (a fresh stamped id is
+ * always an unseen row), so this value is never read by the load path.
  */
 export function dumpAndCanonicalizeFastForwardCampaign(
   campaign: ICampaign,
@@ -93,7 +87,7 @@ export function dumpAndCanonicalizeFastForwardCampaign(
   );
   const envelope = buildSerializedCampaign(
     campaign,
-    options.originDeviceId ?? getDeviceId(),
+    getDeviceId(),
     1,
     rosterProjection,
   );
@@ -125,9 +119,8 @@ export function dumpAndCanonicalizeFastForwardCampaign(
     packId: options.packId,
   });
 
-  // Round-trip validation (mirrors the flow-checkpoint minter's own
-  // acceptance: "the canonicalized... payload must still satisfy the
-  // campaign pack schema").
+  // Round-trip validation: the canonicalized payload must still satisfy
+  // the campaign pack schema.
   campaignPackSchema.parse(canonicalized);
 
   return { payload: canonicalized };

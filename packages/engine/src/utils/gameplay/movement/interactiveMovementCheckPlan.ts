@@ -1,5 +1,6 @@
 import type {
   Facing,
+  ICombatLog,
   IGameSession,
   IHexGrid,
   IMovementCapability,
@@ -35,6 +36,7 @@ import {
   resolveMovementCapabilityWithUnitLegProfile,
   type IDeclaredConversionEvidence,
 } from './lateralShift';
+import { hexesMovedSinceGearChange } from './mixedMove';
 import { planRunningWithDamagePSR } from './runningDamagePsr';
 import { planSprintBoosterPSRs } from './sprint';
 import {
@@ -67,13 +69,13 @@ export interface IInteractiveMovementTerrainInput {
  * the move is made (`extremeGravityEvents`), not with the queued checks.
  */
 export function planDeclaredExtremeGravity(
-  session: IGameSession,
+  session: ICombatLog,
   input: IInteractiveMovementTerrainInput,
 ): IExtremeGravityCheck | null {
   const { capability, declared, grid, mover } = input;
   const unit = resolveTerrainMover(
     mover,
-    session.units.find((entry) => entry.id === declared.unitId),
+    session.units?.find((entry) => entry.id === declared.unitId),
   );
   return planExtremeGravityCheck({
     unitId: declared.unitId,
@@ -81,7 +83,13 @@ export function planDeclaredExtremeGravity(
     movementType: declared.movementType,
     mpUsed: declared.mpUsed,
     path: declared.path,
-    capability: resolveEffectiveMovementCapability(unit, capability, declared),
+    steps: declared.steps,
+    afterFall: declared.afterFall,
+    capability: resolveMovementCapabilityWithUnitLegProfile(
+      unit,
+      capability,
+      declared,
+    ),
     grid,
   });
 }
@@ -97,7 +105,7 @@ export function planDeclaredExtremeGravity(
  * use the producer-4 skid rules (`planSkiddingPSRs`).
  */
 export function planInteractiveMovementChecks(
-  session: IGameSession,
+  session: ICombatLog,
   input: IInteractiveMovementTerrainInput,
   startSequence: number,
 ): readonly IPlannedMovementCheck[] {
@@ -115,18 +123,20 @@ export interface IInteractiveMovementPlan {
 }
 
 export function planInteractiveMovement(
-  session: IGameSession,
+  session: ICombatLog,
   input: IInteractiveMovementTerrainInput,
   startSequence: number,
 ): IInteractiveMovementPlan {
   const { capability, declared, fromFacing, grid, mover } = input;
-  const sessionUnit = session.units.find((unit) => unit.id === declared.unitId);
+  const sessionUnit = session.units?.find(
+    (unit) => unit.id === declared.unitId,
+  );
   const effectiveMover = resolveTerrainMover(mover, sessionUnit);
   const declaredConversion: IDeclaredConversionEvidence = {
     conversionStepCount: declared.conversionStepCount,
     conversionMpCost: declared.conversionMpCost,
   };
-  const effectiveCapability = resolveEffectiveMovementCapability(
+  const effectiveCapability = resolveMovementCapabilityWithUnitLegProfile(
     effectiveMover,
     capability,
     declaredConversion,
@@ -210,8 +220,6 @@ export function planInteractiveMovement(
           capability: effectiveCapability,
           heatPenalty: getHeatMovementPenalty(effectiveMover.heat),
           stepIndex: lastStep.index,
-          grid,
-          destination: declared.to,
         }).map((psr) => ({
           effect: { kind: 'psr' as const, psr },
           step: lastStep,
@@ -235,14 +243,23 @@ export function planInteractiveMovement(
       movementMode: effectiveCapability?.movementMode,
       unitHeightProfile: effectiveCapability?.unitHeightProfile,
       optionalRules: session.config.optionalRules,
+      events: session.events,
+      ...(declared.afterFall
+        ? {
+            hexesBefore:
+              (declared.hexesMoved ?? 0) -
+              hexesMovedSinceGearChange(
+                declared.path ?? [],
+                declared.backwardHexes,
+              ),
+          }
+        : {}),
       ...(declaredConvertingNow ? { convertingNow: true } : {}),
       ...(session.currentState.sequencedTurns === true
-        ? {
-            sequencedTurnSkids: true,
-            ...(standingAccounting.startsAfterStanding
-              ? { startsAfterStanding: true }
-              : {}),
-          }
+        ? { sequencedTurnSkids: true }
+        : {}),
+      ...(standingAccounting.startsAfterStanding
+        ? { startsAfterStanding: true }
         : {}),
       steps,
     }),
@@ -283,20 +300,8 @@ function resolveTerrainMover(
   };
 }
 
-function resolveEffectiveMovementCapability(
-  mover: IUnitGameState,
-  capability: IMovementCapability | undefined,
-  declaredConversion?: IDeclaredConversionEvidence,
-): IMovementCapability | undefined {
-  return resolveMovementCapabilityWithUnitLegProfile(
-    mover,
-    capability,
-    declaredConversion,
-  );
-}
-
 function hadPendingStandaloneStandUpBeforeDeclared(
-  session: IGameSession,
+  session: ICombatLog,
   declared: IMovementDeclaredPayload,
   startSequence: number,
 ): boolean {
@@ -315,7 +320,7 @@ function hadPendingStandaloneStandUpBeforeDeclared(
 }
 
 function resolveDeclaredStandingAccounting(
-  session: IGameSession,
+  session: ICombatLog,
   declared: IMovementDeclaredPayload,
   effectiveCapability: IMovementCapability | undefined,
   startSequence: number,
@@ -356,7 +361,7 @@ function resolveDeclaredStandingAccounting(
 }
 
 function buildDecompositionMovementContext(
-  session: IGameSession,
+  session: ICombatLog,
   declared: IMovementDeclaredPayload,
   mover: IUnitGameState,
   effectiveCapability: IMovementCapability | undefined,
@@ -397,6 +402,9 @@ function buildDecompositionMovementContext(
           : {}),
         ...(stepDefaults.environmentalSpecialty !== undefined
           ? { environmentalSpecialty: stepDefaults.environmentalSpecialty }
+          : {}),
+        ...(stepDefaults.vehicleTerrain !== undefined
+          ? { vehicleTerrain: stepDefaults.vehicleTerrain }
           : {}),
         ...(lateralShiftUnit !== undefined ? { lateralShiftUnit } : {}),
       };

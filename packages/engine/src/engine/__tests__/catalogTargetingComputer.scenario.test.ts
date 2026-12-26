@@ -9,11 +9,6 @@ import type {
 } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
-import { buildToHitForecast } from '@/utils/gameplay/toHit/forecast';
-import {
-  buildWeaponAttackAttackerToHitState,
-  buildWeaponAttackTargetToHitState,
-} from '@/utils/gameplay/toHit/stateHydration';
 
 import {
   catalogBattle,
@@ -21,6 +16,7 @@ import {
   readCatalogUnit,
   type ICatalogBattle,
 } from './catalogBattle';
+import { composerPreview } from './composerPreview';
 
 function unit(name: string) {
   const file = catalogUnitFiles('battlemechs').find((path) =>
@@ -46,31 +42,7 @@ function computerAid(
   // The last mount: the Warhammer's first lasers ride with the computer.
   const weapon = from.weapons.filter((w) => w.name === weaponName).at(-1);
   if (!weapon) throw new Error(`No ${weaponName}`);
-  const session = battle.session.getSession();
-  // The preview inputs the planning panel builds for a gunnery 4 attacker.
-  const state = buildWeaponAttackAttackerToHitState(
-    session.currentState.units[from.id],
-    4,
-  );
-  const seen = buildWeaponAttackTargetToHitState(
-    session.currentState.units[at.id],
-    false,
-  );
-  const [preview] = buildToHitForecast(
-    state,
-    seen,
-    [
-      {
-        weaponId: weapon.id,
-        weaponName: weapon.name,
-        shortRange: weapon.shortRange,
-        mediumRange: weapon.mediumRange,
-        longRange: weapon.longRange,
-        minRange: weapon.minRange,
-      },
-    ],
-    3,
-  );
+  const preview = composerPreview(battle, weapon, shooter);
   battle.session.applyAttack(from.id, at.id, [weapon.id]);
   const declared = battle.session
     .getSession()

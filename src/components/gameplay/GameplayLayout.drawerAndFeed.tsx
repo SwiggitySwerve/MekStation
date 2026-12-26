@@ -1,10 +1,10 @@
 import React from 'react';
 
 import type { IGameEvent } from '@/types/gameplay';
+import type { IWentBackTo } from '@/types/multiplayer/Protocol';
 
 import { EventLogDisplay } from './EventLogDisplay';
 import { RecordSheetDrawer } from './GameplayLayout.sections';
-import { ShellSlot } from './TacticalCommandShell';
 
 export function GameplayMobileRecordSheetDrawer({
   isNarrow,
@@ -19,11 +19,9 @@ export function GameplayMobileRecordSheetDrawer({
 }): React.ReactElement | null {
   if (!isNarrow) return null;
   return (
-    <ShellSlot id="mobile-drawer" ownerId="RecordSheetDrawer">
-      <RecordSheetDrawer open={drawerOpen} onToggle={onToggleDrawer}>
-        {children}
-      </RecordSheetDrawer>
-    </ShellSlot>
+    <RecordSheetDrawer open={drawerOpen} onToggle={onToggleDrawer}>
+      {children}
+    </RecordSheetDrawer>
   );
 }
 
@@ -35,6 +33,7 @@ export function GameplayEventLogSlot({
   floating,
   locatedUnitIds,
   onCenterUnit,
+  wentBackTo,
 }: {
   readonly floating: boolean;
   readonly visibleEvents: readonly IGameEvent[];
@@ -43,6 +42,7 @@ export function GameplayEventLogSlot({
   readonly actorLookup: Record<string, string>;
   readonly locatedUnitIds: ReadonlySet<string>;
   readonly onCenterUnit: (unitId: string) => void;
+  readonly wentBackTo?: IWentBackTo | null;
 }): React.ReactElement {
   const centerRow = React.useCallback(
     (_eventId: string, unitId?: string) => {
@@ -51,17 +51,16 @@ export function GameplayEventLogSlot({
     [onCenterUnit],
   );
   return (
-    <ShellSlot id="feed" ownerId="EventLogDisplay">
-      <EventLogDisplay
-        events={visibleEvents}
-        collapsed={collapsed}
-        onCollapsedChange={onCollapsedChange}
-        floating={floating}
-        maxHeight={floating ? 240 : 150}
-        actorLookup={actorLookup}
-        locatedUnitIds={locatedUnitIds}
-        onRowFocus={centerRow}
-      />
-    </ShellSlot>
+    <EventLogDisplay
+      events={visibleEvents}
+      collapsed={collapsed}
+      onCollapsedChange={onCollapsedChange}
+      floating={floating}
+      maxHeight={floating ? 240 : 150}
+      actorLookup={actorLookup}
+      locatedUnitIds={locatedUnitIds}
+      onRowFocus={centerRow}
+      wentBackTo={wentBackTo}
+    />
   );
 }

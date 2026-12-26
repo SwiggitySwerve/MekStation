@@ -2,6 +2,7 @@
  * VAL-UNIV-012: Rules Level Compliance
  */
 
+import { compareRulesLevels } from '@/types/enums/RulesLevel';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import {
   UnitValidationSeverity,
@@ -11,24 +12,13 @@ import {
   type IUnitValidationError,
 } from '@/types/validation/UnitValidationInterfaces';
 
-import {
-  createEmptyRuleResult,
-  addRuleDiagnostic,
-  createRuleResult,
-} from '../ruleResults';
-import { rulesLevelExceedsFilter } from './helpers';
+import { addRuleDiagnostic, createRuleResult } from '../ruleResults';
 
-const RULES_LEVEL_COMPLIANCE_CONSTRUCTION_CATEGORY =
-  ValidationCategory.CONSTRUCTION;
-
-/**
- * VAL-UNIV-012: Rules Level Compliance
- */
 export const RulesLevelCompliance: IUnitValidationRuleDefinition = {
   id: 'VAL-UNIV-012',
   name: 'Rules Level Compliance',
   description: 'Unit rules level must not exceed filter',
-  category: RULES_LEVEL_COMPLIANCE_CONSTRUCTION_CATEGORY,
+  category: ValidationCategory.CONSTRUCTION,
   applicableUnitTypes: 'ALL',
   priority: 12,
 
@@ -42,10 +32,10 @@ export const RulesLevelCompliance: IUnitValidationRuleDefinition = {
     const errors: IUnitValidationError[] = [];
 
     if (rulesLevelFilter === undefined) {
-      return createEmptyRuleResult(this);
+      return createRuleResult(this);
     }
 
-    if (rulesLevelExceedsFilter(unit.rulesLevel, rulesLevelFilter)) {
+    if (compareRulesLevels(unit.rulesLevel, rulesLevelFilter) > 0) {
       addRuleDiagnostic(
         errors,
         this,

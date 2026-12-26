@@ -1,6 +1,9 @@
 const mockShowMessageBox = jest.fn();
+const mockAsk = jest.fn();
 const mockStopEmbeddedServer = jest.fn();
+const mockFinishEmbeddedServer = jest.fn();
 const mockHandlers: Record<string, (...args: unknown[]) => unknown> = {};
+let mockWindows: { close: jest.Mock; destroy: jest.Mock }[] = [];
 const mockApp = {
   isPackaged: true,
   on: jest.fn((event: string, handler: (...args: unknown[]) => unknown) => {
@@ -12,13 +15,19 @@ const mockApp = {
 
 jest.mock('electron', () => ({
   app: mockApp,
-  BrowserWindow: { getAllWindows: jest.fn(() => []) },
-  dialog: { showMessageBox: mockShowMessageBox },
+  BrowserWindow: {
+    getAllWindows: jest.fn(() => mockWindows),
+    fromWebContents: jest.fn(() => 'the window'),
+  },
+  dialog: { showMessageBox: mockShowMessageBox, showMessageBoxSync: mockAsk },
 }));
 jest.mock('../main.server', () => ({
   ...jest.requireActual('../main.server'),
   stopEmbeddedServer: () => mockStopEmbeddedServer(),
+  finishEmbeddedServer: () => mockFinishEmbeddedServer(),
 }));
+
+import { EventEmitter } from 'events';
 
 import { cleanupServices } from '../main.cleanup';
 import { registerAppEvents } from '../main.lifecycle';
@@ -137,13 +146,126 @@ describe('desktop quit lifecycle', () => {
     expect(mockStopEmbeddedServer).toHaveBeenCalled();
   });
 
-  it('stops the embedded server as part of service cleanup', async () => {
+  // A page saves its last change as it closes, which needs the server.
+  it.each(['win32', 'darwin'])(
+    'closes the windows before it stops the server on %s',
+    async (value) => {
+      Object.defineProperty(process, 'platform', { value });
+      jest.useFakeTimers();
+      const cleanup = jest.fn(async () => undefined);
+      registerAppEvents({
+        cleanup,
+        createMainWindow: jest.fn(),
+        getMainWindow: () => null,
+      });
+      const page = { close: jest.fn(), destroy: jest.fn() };
+      mockWindows = [page];
+      const quit = () => {
+        const event = { preventDefault: jest.fn() };
+        mockHandlers['before-quit'](event);
+        return event.preventDefault.mock.calls.length > 0;
+      };
+
+      expect(quit()).toBe(true);
+      // Asked again meanwhile, it goes on as before.
+      expect(quit()).toBe(true);
+      expect(page.close).toHaveBeenCalledTimes(1);
+      expect(cleanup).not.toHaveBeenCalled();
+
+      // The player decides about a page that does not answer.
+      mockShowMessageBox.mockResolvedValueOnce({ response: 0 });
+      await jest.advanceTimersByTimeAsync(5_000);
+      expect(page.destroy).not.toHaveBeenCalled();
+      mockShowMessageBox.mockResolvedValueOnce({ response: 1 });
+      await jest.advanceTimersByTimeAsync(5_000);
+      expect(mockShowMessageBox).toHaveBeenLastCalledWith(
+        expect.objectContaining({ buttons: ['Keep Waiting', 'Quit Anyway'] }),
+      );
+      expect(page.destroy).toHaveBeenCalledTimes(1);
+
+      mockWindows = [];
+      mockHandlers['window-all-closed']();
+      expect(mockApp.quit).toHaveBeenCalledTimes(1);
+      expect(quit()).toBe(true);
+      expect(cleanup).toHaveBeenCalledTimes(1);
+      jest.useRealTimers();
+      await flush();
+      expect(mockApp.quit).toHaveBeenCalledTimes(2);
+      expect(quit()).toBe(false);
+    },
+  );
+
+  it.each(['Keep Waiting', 'Quit Anyway'])(
+    'waits for a slow save, says so, and on %s does as told',
+    async (choice) => {
+      jest.useFakeTimers();
+      let save!: () => void;
+      registerAppEvents({
+        cleanup: () => new Promise((resolve) => (save = resolve)),
+        createMainWindow: jest.fn(),
+        getMainWindow: () => null,
+      });
+      const quit = () => mockHandlers['before-quit']({ preventDefault() {} });
+      quit();
+      await jest.advanceTimersByTimeAsync(4_900);
+      expect(mockShowMessageBox).not.toHaveBeenCalled();
+      const stays = choice === 'Keep Waiting';
+      mockShowMessageBox.mockResolvedValueOnce({ response: stays ? 0 : 1 });
+      // Asked again later, and closed by itself once all is saved.
+      mockShowMessageBox.mockReturnValueOnce(new Promise(() => {}));
+      await jest.advanceTimersByTimeAsync(10_000);
+      expect(mockApp.quit).toHaveBeenCalledTimes(stays ? 0 : 1);
+      expect(mockShowMessageBox).toHaveBeenCalledTimes(stays ? 2 : 1);
+      if (stays) {
+        const [{ signal }] = mockShowMessageBox.mock.lastCall!;
+        expect(signal.aborted).toBe(false);
+        save();
+        await jest.advanceTimersByTimeAsync(0);
+        expect(signal.aborted).toBe(true);
+        expect(mockApp.quit).toHaveBeenCalledTimes(1);
+      }
+      jest.useRealTimers();
+      mockShowMessageBox.mockReset();
+    },
+  );
+
+  // Such a page, as one with a running battle, held the window of an app whose
+  // server was gone already.
+  it('asks before it closes a running battle, but not once the app quits', () => {
+    registerAppEvents({
+      cleanup: () => new Promise(() => {}),
+      createMainWindow: jest.fn(),
+      getMainWindow: () => null,
+    });
+    const page = new EventEmitter();
+    mockHandlers['web-contents-created']({}, page);
+    const refuse = () => {
+      const letGo = jest.fn();
+      page.emit('will-prevent-unload', { preventDefault: letGo });
+      return letGo;
+    };
+
+    mockAsk.mockReturnValueOnce(0);
+    expect(refuse()).not.toHaveBeenCalled();
+    expect(mockAsk).toHaveBeenCalledWith(
+      'the window',
+      expect.objectContaining({ buttons: ['Stay', 'Close'], cancelId: 0 }),
+    );
+    mockAsk.mockReturnValueOnce(1);
+    expect(refuse()).toHaveBeenCalled();
+
+    mockHandlers['before-quit']({ preventDefault: jest.fn() });
+    expect(refuse()).toHaveBeenCalled();
+    expect(mockAsk).toHaveBeenCalledTimes(2);
+  });
+
+  it('lets the embedded server finish as part of service cleanup', async () => {
     jest.spyOn(console, 'log').mockImplementation(() => undefined);
     await cleanupServices({
       localStorage: null,
       recentFilesService: null,
       settingsService: null,
     });
-    expect(mockStopEmbeddedServer).toHaveBeenCalledTimes(1);
+    expect(mockFinishEmbeddedServer).toHaveBeenCalledTimes(1);
   });
 });

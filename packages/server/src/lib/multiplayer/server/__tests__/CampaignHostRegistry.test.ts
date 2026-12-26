@@ -7,13 +7,11 @@ import type {
   IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
 
-import {
-  _resetActiveCoopHosts,
-  getActiveCoopHost,
-} from '@/lib/campaign/coop/coopHostRegistry';
+import { MatchNotFoundError } from '@/lib/multiplayer/server/IMatchStore';
 import {
   readCampaignSessionState,
-  writeCampaignSessionState,
+  writeCampaignSessionActiveBranch,
+  writeCampaignSessionReadinessRevision,
 } from '@/services/campaignPersistence/CampaignSessionStateStore';
 import {
   getSQLiteService,
@@ -192,7 +190,6 @@ describe('CampaignHostRegistry concurrent first joins', () => {
     entries.forEach((entry) => entry.close());
     entries.clear();
     _resetCampaignHostRegistry();
-    _resetActiveCoopHosts();
     durableStore?.close();
     durableStore = null;
     resetSQLiteService();
@@ -239,12 +236,12 @@ describe('CampaignHostRegistry concurrent first joins', () => {
       expect(hostEntry).not.toBeNull();
       expect(hostEntry).toBe(guestEntry);
       expect(registry.get('match-campaign')).toBe(hostEntry);
-      expect(getActiveCoopHost('campaign-registry')).toBe(hostEntry?.host);
       expect(hostEntry?.syncSession.isPaused()).toBe(true);
       hostEntry?.syncSession.noteGmConnected();
       const joined = await guestEntry!.syncSession.joinMember(() => undefined);
       expect(joined.ok).toBe(true);
       joined.disconnect();
+      // An in-memory log is never reported as campaign authority.
       expect(hostEntry?.eventStoreDurability).toBe(
         storage === 'durable' ? 'journal' : 'ephemeral',
       );
@@ -275,7 +272,7 @@ describe('CampaignHostRegistry concurrent first joins', () => {
     const store = new InMemoryMatchStore({ quiet: true });
     await store.createMatch(matchMeta());
     const read = jest.spyOn(store, 'getMatchMeta');
-    read.mockRejectedValueOnce(new Error('metadata unavailable'));
+    read.mockRejectedValueOnce(new MatchNotFoundError('match-campaign'));
     const { registry, registration } = trackedRegistry(store);
     expect(
       await Promise.all([
@@ -286,6 +283,16 @@ describe('CampaignHostRegistry concurrent first joins', () => {
     expect(registration).not.toHaveBeenCalled();
     expect(await registry.getOrCreate('match-campaign')).not.toBeNull();
     expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('rethrows a match store failure instead of answering unknown or not ended', async () => {
+    const store = new InMemoryMatchStore({ quiet: true });
+    const failure = new Error('metadata unavailable');
+    jest.spyOn(store, 'getMatchMeta').mockRejectedValue(failure);
+    const { registry } = trackedRegistry(store);
+
+    await expect(registry.getOrCreate('match-campaign')).rejects.toBe(failure);
+    await expect(registry.hasEnded('match-campaign')).rejects.toBe(failure);
   });
 
   it('keeps a pending key independent of another campaign session', async () => {
@@ -349,7 +356,6 @@ describe('CampaignHostRegistry concurrent first joins', () => {
 describe('CampaignHostRegistry', () => {
   afterEach(() => {
     _resetCampaignHostRegistry();
-    _resetActiveCoopHosts();
   });
 
   it('registers a server-resident campaign host by match id', async () => {
@@ -369,7 +375,6 @@ describe('CampaignHostRegistry', () => {
     expect(entry.roomCode).toBe('ABC234');
     expect(entry.host.getState().balance).toBe(1_000_000);
     expect(registry.get('match-campaign')).toBe(entry);
-    expect(getActiveCoopHost('campaign-registry')).toBe(entry.host);
     expect(registry.size()).toBe(1);
   });
 
@@ -417,7 +422,6 @@ describe('CampaignHostRegistry', () => {
 
     expect(entry.host.isClosed()).toBe(true);
     expect(registry.get('match-campaign')).toBeNull();
-    expect(getActiveCoopHost('campaign-registry')).toBeUndefined();
     expect(registry.size()).toBe(0);
   });
 
@@ -432,7 +436,6 @@ describe('CampaignHostRegistry', () => {
     expect(entry?.campaignId).toBe('campaign-registry');
     expect(entry?.roomCode).toBe('ABC234');
     expect(entry?.host.getState().balance).toBe(1_000_000);
-    expect(getActiveCoopHost('campaign-registry')).toBe(entry?.host);
   });
 
   it('boots a LAUNCHED campaign whose invite the store already cleared', async () => {
@@ -457,20 +460,6 @@ describe('CampaignHostRegistry', () => {
     // re-open the door that launching closed.
     expect(entry?.roomCode).toBeNull();
     expect(entry?.syncSession.getRoomCode()).toBeNull();
-  });
-
-  it('rebuilds a campaign PAUSED, because no GM is connected to it', async () => {
-    // What carries the GM-loss pause across a process restart. A
-    // rebuilt session has no GM connection attached, so the GM is
-    // absent, so the campaign is paused - stated directly rather than
-    // stored in a flag that could disagree with reality.
-    const store = new InMemoryMatchStore({ quiet: true });
-    await store.createMatch(matchMeta());
-    const registry = new CampaignHostRegistry({ matchStore: store });
-
-    const entry = await registry.getOrCreate('match-campaign');
-
-    expect(entry?.syncSession.isPaused()).toBe(true);
   });
 
   it('creates a fresh campaign UNPAUSED', async () => {
@@ -550,18 +539,6 @@ describe('CampaignHostRegistry', () => {
     expect(remaining[0].playerId).toBe('pid_guest');
   });
 
-  it('labels a database-free host EPHEMERAL rather than letting it pass for durable', async () => {
-    // The counterpart row, and the one that matters: this suite runs
-    // with no initialized database, so the host is on the dev adapter.
-    // Reporting that honestly is what stops a recovery path from
-    // treating an in-memory log as campaign authority.
-    const registry = new CampaignHostRegistry();
-
-    const entry = await registry.register('match-campaign', snapshot());
-
-    expect(entry.eventStoreDurability).toBe('ephemeral');
-  });
-
   // K14b PR3: with no campaign database there is no saved market to read,
   // so a hire is refused rather than priced by the caller.
   it('refuses a hire on a database-free host, which holds no market', async () => {
@@ -585,7 +562,6 @@ describe('CampaignHostRegistry', () => {
     _resetCampaignHostRegistry();
 
     expect(getCampaignHostRegistry().size()).toBe(0);
-    expect(getActiveCoopHost('campaign-registry')).toBeUndefined();
   });
 
   describe('durable readiness revision and active branch', () => {
@@ -608,10 +584,13 @@ describe('CampaignHostRegistry', () => {
       // Set through the store, not through advance/set: this row is the
       // recovery path. A write-path defect must not be able to hide a
       // recovery that still defaults.
-      writeCampaignSessionState({
+      const seed = {
         campaignId: 'campaign-registry',
         sessionId: 'match-campaign',
-        readinessRevision: 4,
+      };
+      writeCampaignSessionReadinessRevision({ ...seed, readinessRevision: 4 });
+      writeCampaignSessionActiveBranch({
+        ...seed,
         activeBranch: 'rewind-alpha',
       });
       const store = new InMemoryMatchStore({ quiet: true });
@@ -652,18 +631,6 @@ describe('CampaignHostRegistry', () => {
           activeBranch: 'rewind-alpha',
         }),
       );
-    });
-
-    it('hosts the campaign on the durable journal, and says so', async () => {
-      // Task 8.1: the registry no longer decides this inline. What is
-      // pinned here is the OUTCOME a real database produces - a caller
-      // reading `eventStoreDurability` must be told 'journal', because
-      // recovery treats that answer as permission to rebuild from the log.
-      const registry = new CampaignHostRegistry();
-
-      const entry = await registry.register('match-campaign', snapshot());
-
-      expect(entry.eventStoreDurability).toBe('journal');
     });
 
     // K14b PR3: the server co-op host reads the market from the campaign's

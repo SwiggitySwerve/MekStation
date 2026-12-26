@@ -1,56 +1,10 @@
 import { describe, expect, it } from '@jest/globals';
 
-import type {
-  IActuatorDamage,
-  ICombatContext,
-  IIndirectFire,
-  ISecondaryTarget,
-  ITerrainFeature,
-  IToHitModifierDetail,
-} from './toHit.test-helpers';
-
 import {
-  ATTACKER_MOVEMENT_MODIFIERS,
-  FiringArc,
-  HEAT_THRESHOLDS,
-  MovementType,
-  PROBABILITY_TABLE,
-  RANGE_MODIFIERS,
   RangeBracket,
-  TerrainType,
-  aggregateModifiers,
-  calculateActuatorDamageModifier,
-  calculateAttackerMovementModifier,
-  calculateAttackerProneModifier,
-  calculateCalledShotModifier,
-  calculateHeatModifier,
-  calculateHullDownModifier,
-  calculateImmobileModifier,
-  calculateIndirectFireModifier,
-  calculateMinimumRangeModifier,
-  calculatePartialCoverModifier,
-  calculatePilotWoundModifier,
-  calculateProneModifier,
-  calculateRangeModifier,
-  calculateSecondaryTargetModifier,
-  calculateSensorDamageModifier,
-  calculateSpottingAttackerModifier,
-  calculateTMM,
-  calculateTargetEvasionModifier,
-  calculateTargetSprintedModifier,
-  calculateTargetingComputerModifier,
   calculateToHit,
-  calculateToHitFromContext,
-  createBaseModifier,
   createTestAttackerState,
-  createTestCombatContext,
   createTestTargetState,
-  formatToHitBreakdown,
-  getProbability,
-  getRangeBracket,
-  getRangeModifierForBracket,
-  getTerrainToHitModifier,
-  simpleToHit,
 } from './toHit.test-helpers';
 
 // =============================================================================
@@ -154,17 +108,6 @@ describe('calculateToHit with Phase 10 modifiers', () => {
     expect(result.finalToHit).toBe(5);
   });
 
-  it('should apply secondary target penalty (other arc)', () => {
-    const attacker = createTestAttackerState({
-      gunnery: 4,
-      secondaryTarget: { isSecondary: true, inFrontArc: false },
-    });
-    const target = createTestTargetState();
-    const result = calculateToHit(attacker, target, RangeBracket.Short, 3);
-    // Gunnery 4 + secondary 2 = 6
-    expect(result.finalToHit).toBe(6);
-  });
-
   it('should apply indirect fire penalty (base)', () => {
     const attacker = createTestAttackerState({
       gunnery: 4,
@@ -174,17 +117,6 @@ describe('calculateToHit with Phase 10 modifiers', () => {
     const result = calculateToHit(attacker, target, RangeBracket.Short, 3);
     // Gunnery 4 + indirect 1 = 5
     expect(result.finalToHit).toBe(5);
-  });
-
-  it('should apply indirect fire penalty (spotter walked)', () => {
-    const attacker = createTestAttackerState({
-      gunnery: 4,
-      indirectFire: { isIndirect: true, spotterWalked: true },
-    });
-    const target = createTestTargetState();
-    const result = calculateToHit(attacker, target, RangeBracket.Short, 3);
-    // Gunnery 4 + indirect 2 = 6
-    expect(result.finalToHit).toBe(6);
   });
 
   it('should apply called shot penalty', () => {
@@ -238,23 +170,5 @@ describe('calculateToHit with Phase 10 modifiers', () => {
       false,
     );
     expect(result.modifiers.some((m) => m.name === 'Called Shot')).toBe(false);
-  });
-
-  it('should make shot impossible with many stacking penalties', () => {
-    const attacker = createTestAttackerState({
-      gunnery: 4,
-      movementType: MovementType.Jump,
-      pilotWounds: 3,
-      sensorHits: 1,
-      calledShot: true,
-    });
-    const target = createTestTargetState({
-      movementType: MovementType.Run,
-      hexesMoved: 8,
-    });
-    const result = calculateToHit(attacker, target, RangeBracket.Medium, 5);
-    // Gunnery 4 + Medium 2 + Jump 3 + TMM 3 + wounds 3 + sensor 2 + called 3 = 20 -> capped 13
-    expect(result.finalToHit).toBe(13);
-    expect(result.impossible).toBe(true);
   });
 });

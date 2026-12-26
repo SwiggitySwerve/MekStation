@@ -1,7 +1,7 @@
 # Weapon quirk source parsing
 
-This owner parses weapon-quirk source text. MTF/BLK import helpers and the
-gameplay parser exports delegate here; game effects stay in quirkModifiers.
+This owner parses weapon-quirk source text. MTF/BLK import helpers delegate
+here; game effects stay in quirkModifiers.
 Keep the public record-of-arrays shape, source order and repeated entries.
 Legacy imports retain their name-keyed entries and empty/malformed-line guards.
 
@@ -37,12 +37,10 @@ keeps it, as a file load would. Java reads only the cell's primary mount
 any mount in the cell counts, which is broader than Java but differs on no
 committed mech.
 
-This deliberately diverges from MegaMekLab, which holds quirks on the mount and
-re-keys them on save from its current location and slot (Mek.java:5241-5247,
-Entity.java:19096-19110), so in MML a quirk follows its weapon. The editor has
-no per-mount quirk identity, so a moved weapon drops its entry and nothing is
-re-keyed. That includes moves made by Sort/Compact or by displacement, which
-drop canon quirks. Carrying weapon quirks by mount instance is a follow-up.
+The editor holds a weapon's quirks on its mount (`designQuirks.ts` for
+BattleMechs, `carriedWeaponQuirks.ts` for vehicles and aircraft), so a moved
+weapon keeps them and a save re-keys them from the mount's current location and
+slot, as MegaMekLab does (Mek.java:5241-5247, Entity.java:19096-19110).
 
 Retain native quirk IDs, source order and duplicates. Slot references are
 nonnegative safe integers; malformed native entries do not become legacy keys.

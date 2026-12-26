@@ -41,6 +41,34 @@ const QUAD_STATE: ArmorPipState = {
   },
 };
 
+const ALL_FULL: ArmorPipState = {
+  archetype: 'humanoid',
+  locations: {
+    head: 'full',
+    centerTorso: 'full',
+    leftTorso: 'full',
+    rightTorso: 'full',
+    leftArm: 'full',
+    rightArm: 'full',
+    leftLeg: 'full',
+    rightLeg: 'full',
+  },
+};
+
+const ALL_DESTROYED: ArmorPipState = {
+  archetype: 'humanoid',
+  locations: {
+    head: 'destroyed',
+    centerTorso: 'destroyed',
+    leftTorso: 'destroyed',
+    rightTorso: 'destroyed',
+    leftArm: 'destroyed',
+    rightArm: 'destroyed',
+    leftLeg: 'destroyed',
+    rightLeg: 'destroyed',
+  },
+};
+
 /** Uniform `scale(k)` factor of an element's own transform; 1 when absent. */
 function scaleOf(el: Element): number {
   const transform = el.getAttribute('transform') ?? '';
@@ -62,15 +90,11 @@ function pipDistances(container: Element): number[] {
   );
 }
 
-function renderMech(
-  overrides: Partial<IMechToken> = {},
-  zoom = 1,
-): HTMLElement {
+function renderMech(overrides: Partial<IMechToken> = {}): HTMLElement {
   const { container } = renderInSvg(
     <MechToken
       token={makeToken(overrides) as IMechToken}
       eventState={EVENT_STATE}
-      zoom={zoom}
     />,
   );
   return container;
@@ -78,7 +102,7 @@ function renderMech(
 
 describe('MechToken — armor pip ring shares the sprite scale', () => {
   it('scales the pip ring by the same viewBox factor as the silhouette', () => {
-    const container = renderMech();
+    const container = renderMech({ armorPipState: ALL_FULL });
     const body = container.querySelector("[data-testid='mech-sprite-body']");
     const ring = container.querySelector("[data-testid='armor-pip-ring']");
     expect(body).not.toBeNull();
@@ -88,15 +112,21 @@ describe('MechToken — armor pip ring shares the sprite scale', () => {
   });
 
   it.each([
-    ['biped at full zoom', {}, 1],
-    ['biped at simplified zoom', {}, 0.5],
-    ['quad with mixed states', { isQuad: true, armorPipState: QUAD_STATE }, 1],
-    ['selected, facing south', { isSelected: true, facing: Facing.South }, 1],
+    ['biped', { armorPipState: ALL_FULL }],
+    ['quad with mixed states', { isQuad: true, armorPipState: QUAD_STATE }],
+    [
+      'selected, facing south',
+      {
+        isSelected: true,
+        facing: Facing.South,
+        armorPipState: ALL_FULL,
+      },
+    ],
   ] as const)(
     'keeps every pip of a %s around its own unit',
-    (_label, overrides, zoom) => {
+    (_label, overrides) => {
       const distances = pipDistances(
-        renderMech(overrides as Partial<IMechToken>, zoom),
+        renderMech(overrides as Partial<IMechToken>),
       );
       expect(distances.length).toBeGreaterThanOrEqual(6);
       for (const d of distances) {
@@ -108,7 +138,10 @@ describe('MechToken — armor pip ring shares the sprite scale', () => {
   );
 
   it('keeps the ring out of hit testing and outside the facing rotator', () => {
-    const container = renderMech({ facing: Facing.Southeast });
+    const container = renderMech({
+      facing: Facing.Southeast,
+      armorPipState: ALL_FULL,
+    });
     const ring = container.querySelector("[data-testid='armor-pip-ring']");
     expect(ring!.getAttribute('pointer-events')).toBe('none');
     expect(ring!.closest("[data-testid='mech-sprite-rotator']")).toBeNull();
@@ -145,20 +178,6 @@ interface IBox {
   readonly top: number;
   readonly bottom: number;
 }
-
-const ALL_DESTROYED: ArmorPipState = {
-  archetype: 'humanoid',
-  locations: {
-    head: 'destroyed',
-    centerTorso: 'destroyed',
-    leftTorso: 'destroyed',
-    rightTorso: 'destroyed',
-    leftArm: 'destroyed',
-    rightArm: 'destroyed',
-    leftLeg: 'destroyed',
-    rightLeg: 'destroyed',
-  },
-};
 
 /** Every painted pip in token-local map units. */
 function pipDiscs(container: Element): IDisc[] {
@@ -246,29 +265,26 @@ function discGap(a: IDisc, b: IDisc): number {
 }
 
 const FIT_CASES = [
-  ['biped, all full', {}, 1],
-  ['biped, all destroyed (widest stroke)', { armorPipState: ALL_DESTROYED }, 1],
-  ['biped at simplified zoom', {}, 0.5],
+  ['biped, all full', { armorPipState: ALL_FULL }],
+  ['biped, all destroyed (widest stroke)', { armorPipState: ALL_DESTROYED }],
   [
     'opponent quad with mixed states',
     { isQuad: true, armorPipState: QUAD_STATE, side: GameSide.Opponent },
-    1,
   ],
-  ['selected, facing south', { isSelected: true, facing: Facing.South }, 1],
+  [
+    'selected, facing south',
+    { isSelected: true, facing: Facing.South, armorPipState: ALL_FULL },
+  ],
 ] as const;
 
 describe('MechToken — armor pips fit the flat-top hex', () => {
-  it.each([
-    ['MM3', 1.4],
-    ['GDD1', 0.5],
-    ['GDD1', 1.4],
-  ] as const)(
-    'keeps the %s label clear of a destroyed pip at zoom %s',
-    (text, zoom) => {
-      const container = renderMech(
-        { designation: text, armorPipState: ALL_DESTROYED },
-        zoom,
-      );
+  it.each(['MM3', 'GDD1'])(
+    'keeps the %s label clear of a destroyed pip',
+    (text) => {
+      const container = renderMech({
+        designation: text,
+        armorPipState: ALL_DESTROYED,
+      });
       const label = designationBox(container, text);
       for (const disc of pipDiscs(container)) {
         expect(discBoxGap(disc, label)).toBeGreaterThanOrEqual(MIN_GAP);
@@ -278,12 +294,9 @@ describe('MechToken — armor pips fit the flat-top hex', () => {
 
   it.each(FIT_CASES)(
     'keeps every painted pip of a %s inside its own hex edges',
-    (_label, overrides, zoom) => {
+    (_label, overrides) => {
       const discs = pipDiscs(
-        renderMech(
-          { designation: 'AS7', ...overrides } as Partial<IMechToken>,
-          zoom,
-        ),
+        renderMech({ designation: 'AS7', ...overrides } as Partial<IMechToken>),
       );
       expect(discs.length).toBeGreaterThanOrEqual(6);
       for (const d of discs) {
@@ -298,12 +311,9 @@ describe('MechToken — armor pips fit the flat-top hex', () => {
 
   it.each(FIT_CASES)(
     'never touches the pips of an adjacent %s',
-    (_label, overrides, zoom) => {
+    (_label, overrides) => {
       const discs = pipDiscs(
-        renderMech(
-          { designation: 'AS7', ...overrides } as Partial<IMechToken>,
-          zoom,
-        ),
+        renderMech({ designation: 'AS7', ...overrides } as Partial<IMechToken>),
       );
       for (const n of EDGE_NORMALS) {
         // The neighbour across this edge sits one hex-height away.
@@ -323,11 +333,11 @@ describe('MechToken — armor pips fit the flat-top hex', () => {
 
   it.each(FIT_CASES)(
     'leaves the side marker, the designation and every other pip of a %s clear',
-    (_label, overrides, zoom) => {
-      const container = renderMech(
-        { designation: 'AS7', ...overrides } as Partial<IMechToken>,
-        zoom,
-      );
+    (_label, overrides) => {
+      const container = renderMech({
+        designation: 'AS7',
+        ...overrides,
+      } as Partial<IMechToken>);
       const discs = pipDiscs(container);
       const marker = sideMarkerBox(container);
       const label = designationBox(container);
@@ -342,9 +352,10 @@ describe('MechToken — armor pips fit the flat-top hex', () => {
   );
 
   it('keeps the biped anatomy readable: head highest, centre torso lowest, limbs mirrored', () => {
-    const ring = renderMech({ designation: 'AS7' }).querySelector(
-      "[data-testid='armor-pip-ring']",
-    )!;
+    const ring = renderMech({
+      designation: 'AS7',
+      armorPipState: ALL_FULL,
+    }).querySelector("[data-testid='armor-pip-ring']")!;
     const at = (name: string): { x: number; y: number } => {
       const pip = ring.querySelector(`[data-pip-location='${name}']`)!;
       return {
@@ -377,22 +388,19 @@ describe('MechToken — armor pips fit the flat-top hex', () => {
 });
 
 describe('MechToken — designation contrast', () => {
-  it.each([0.5, 1, 1.4])(
-    'outlines the light designation with a dark halo at zoom %s',
-    (zoom) => {
-      const container = renderMech({ designation: 'AS7' }, zoom);
-      const label = Array.from(container.querySelectorAll('text')).find(
-        (t) => t.textContent === 'AS7',
-      )!;
-      const fontSize = Number(label.getAttribute('font-size'));
-      // A hairline outline vanishes on light terrain; the halo must be a
-      // visible band (at least a fifth of the glyph size) painted under the
-      // fill so the glyph strokes stay crisp.
-      expect(Number(label.getAttribute('stroke-width'))).toBeGreaterThanOrEqual(
-        0.2 * fontSize,
-      );
-      expect(label.getAttribute('paint-order')).toBe('stroke fill');
-      expect(label.getAttribute('stroke-linejoin')).toBe('round');
-    },
-  );
+  it('outlines the light designation with a dark halo', () => {
+    const container = renderMech({ designation: 'AS7' });
+    const label = Array.from(container.querySelectorAll('text')).find(
+      (t) => t.textContent === 'AS7',
+    )!;
+    const fontSize = Number(label.getAttribute('font-size'));
+    // A hairline outline vanishes on light terrain; the halo must be a
+    // visible band (at least a fifth of the glyph size) painted under the
+    // fill so the glyph strokes stay crisp.
+    expect(Number(label.getAttribute('stroke-width'))).toBeGreaterThanOrEqual(
+      0.2 * fontSize,
+    );
+    expect(label.getAttribute('paint-order')).toBe('stroke fill');
+    expect(label.getAttribute('stroke-linejoin')).toBe('round');
+  });
 });

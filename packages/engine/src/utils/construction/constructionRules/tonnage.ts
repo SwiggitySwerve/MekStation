@@ -11,7 +11,7 @@ import {
 } from '@/types/construction/ArmorType';
 import { getCockpitDefinition } from '@/types/construction/CockpitType';
 import { getMechConversionWeight } from '@/types/construction/lamConfig';
-import { formatTonnage, tonnageDifference } from '@/utils/physical/tonnage';
+import { formatTonnage } from '@/utils/physical/tonnage';
 
 import type {
   ConstructionStepResult,
@@ -24,6 +24,7 @@ import {
   calculateEngineWeight,
   calculateRatedWalkMP,
 } from '../engineCalculations';
+import { placedJetWeight } from '../frankenMek';
 import { calculateGyroWeight } from '../gyroCalculations';
 import { getHeatSinkSummary } from '../heatSinkCalculations';
 import {
@@ -105,7 +106,6 @@ export function validateTonnage(tonnage: number): ConstructionStepResult {
 export function calculateArmor(
   armorType: ArmorTypeEnum,
   totalArmorPoints: number,
-  _tonnage: number,
 ): ConstructionStepResult {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -141,6 +141,23 @@ export function calculateArmor(
   };
 }
 
+/** A FrankenMek's placed jump jets weigh by their location; unplaced jets and
+ * boosters weigh by the whole 'Mech. */
+function installedJumpJetWeight(
+  config: StructuralComponents,
+  installed: number,
+  type: JumpJetType,
+): number {
+  const { tonnage, frankenStructure, jumpJetLocations = [] } = config;
+  if (!frankenStructure?.locationTonnage || type === JumpJetType.MECHANICAL)
+    return calculateJumpJetWeight(tonnage, installed, type);
+  const placed = jumpJetLocations.slice(0, installed);
+  return (
+    placedJetWeight(tonnage, frankenStructure, placed, type) +
+    calculateJumpJetWeight(tonnage, installed - placed.length, type)
+  );
+}
+
 function movementTerms(config: StructuralComponents) {
   const {
     tonnage,
@@ -152,7 +169,7 @@ function movementTerms(config: StructuralComponents) {
   const installed = Number.isInteger(jumpMP) && jumpMP > 0 ? jumpMP : 0;
   return {
     conversionWeight: getMechConversionWeight(tonnage, configuration, lamType),
-    jumpJetWeight: calculateJumpJetWeight(tonnage, installed, jumpJetType),
+    jumpJetWeight: installedJumpJetWeight(config, installed, jumpJetType),
     jumpJetSlots: calculateJumpJetSlots(installed, jumpJetType),
   };
 }
@@ -248,21 +265,4 @@ export function getMechWeightBreakdown(
     heatSinkSummary,
     jumpJetSlots,
   };
-}
-
-/** Calculate total weight of structural components. */
-export function calculateStructuralWeight(config: MechBuildConfig): number {
-  return getMechWeightBreakdown(
-    config,
-    calculateArmorWeight(config.totalArmorPoints, config.armorType),
-  ).weights.totalStructuralWeight;
-}
-
-/**
- * Calculate remaining tonnage for weapons/equipment
- */
-export function calculateRemainingTonnage(config: MechBuildConfig): number {
-  const structuralWeight = calculateStructuralWeight(config);
-  const remaining = tonnageDifference(config.tonnage, structuralWeight);
-  return Number.isFinite(remaining) ? Math.max(0, remaining) : Number.NaN;
 }

@@ -35,11 +35,6 @@ import { INFANTRY_PRIMARY_WEAPON_DAMAGE_CAP } from '@/utils/construction/infantr
 
 import { INFANTRY_MAX_TROOPERS } from '../templateElementIds';
 
-export {
-  INFANTRY_PRIMARY_WEAPON_DAMAGE_CAP,
-  isPrimaryWeaponDamageCapped,
-} from '@/utils/construction/infantry/primaryWeaponDamage';
-
 /**
  * Inputs to the damage-per-trooper formula. Mirrors the MegaMek
  * `Infantry` fields the Java method reads: `primaryWeapon`,

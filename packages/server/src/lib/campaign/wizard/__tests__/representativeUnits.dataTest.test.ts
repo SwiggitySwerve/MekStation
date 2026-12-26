@@ -18,8 +18,6 @@ describe('wizard representative units', () => {
     const prewarmed = await prewarmCatalogBV(
       catalog.filter((entry) => representativeRefs.has(entry.id)),
       service,
-      service.getCatalogVersion(),
-      { skipCache: true },
     );
     const catalogById = new Map(
       prewarmed.catalog.map((entry) => [entry.id, entry]),
@@ -45,6 +43,7 @@ describe('wizard representative units', () => {
       expect(fullUnit).not.toBeNull();
       expect(catalogEntry).toBeDefined();
       expect(catalogEntry?.name).toBe(representativeUnit.unitName);
+      expect(fullUnit?.year).toBe(representativeUnit.year);
       expect(catalogEntry?.weightClass).toBe(representativeUnit.weightClass);
       expect(catalogEntry?.tonnage).toBeGreaterThan(0);
       expect(fullUnit?.tonnage).toBe(catalogEntry?.tonnage);

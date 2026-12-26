@@ -1,6 +1,35 @@
+import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+
+/**
+ * What a command prints, or undefined when it fails or prints nothing.
+ * @param {string} command
+ * @returns {string | undefined}
+ */
+export function runCommand(command) {
+  try {
+    const output = execSync(command, { stdio: ['ignore', 'pipe', 'ignore'] });
+    return output.toString().trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The number after the `+` in a build's version: the one the environment
+ * names, else the commits up to this one, else 0.
+ * @returns {string}
+ */
+export function buildNumberOf() {
+  return (
+    process.env.BUILD_NUMBER?.trim() ||
+    process.env.GITHUB_RUN_NUMBER?.trim() ||
+    runCommand('git rev-list --count HEAD') ||
+    '0'
+  );
+}
 
 /**
  * One digest over the names and contents of the files under `dir`, the same
@@ -42,6 +71,22 @@ function fromEnvironment(name, read) {
 }
 
 /**
+ * Digest of the rules engine's sources, or the one the environment names. A
+ * script that joins a match by hand names it, as the browser does.
+ * @param {string} root the repository
+ * @returns {string | undefined}
+ */
+export function rulesFingerprintOf(root) {
+  return fromEnvironment('NEXT_PUBLIC_RULES_FINGERPRINT', () =>
+    fingerprintFiles(
+      path.join(root, 'packages/engine/src'),
+      /\.(ts|tsx|json)$/,
+      /(^|\/)__[a-z]+__\/|\.test[.-]/,
+    ),
+  );
+}
+
+/**
  * What this build plays by, as environment variables: the rules engine's
  * sources and the unit and equipment catalog. The browser gets only the
  * first, to say it when it joins a match. Values already set are kept, so the
@@ -51,15 +96,7 @@ function fromEnvironment(name, read) {
  */
 export function buildIdentity(root) {
   return {
-    NEXT_PUBLIC_RULES_FINGERPRINT: fromEnvironment(
-      'NEXT_PUBLIC_RULES_FINGERPRINT',
-      () =>
-        fingerprintFiles(
-          path.join(root, 'packages/engine/src'),
-          /\.(ts|tsx|json)$/,
-          /(^|\/)__[a-z]+__\/|\.test[.-]/,
-        ),
-    ),
+    NEXT_PUBLIC_RULES_FINGERPRINT: rulesFingerprintOf(root),
     CATALOG_FINGERPRINT: fromEnvironment('CATALOG_FINGERPRINT', () =>
       fingerprintFiles(path.join(root, 'public/data'), /\.json$/),
     ),

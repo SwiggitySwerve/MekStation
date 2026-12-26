@@ -1,29 +1,24 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IUnitGameState } from '@/types/gameplay';
-import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 
-import {
-  isTripodUnitData,
-  mekChassisIdentityFromUnitData,
-} from '@/engine/adapters/CompendiumAdapter.unitIdentity';
+import { mekChassisIdentityFromUnitData } from '@/engine/adapters/CompendiumAdapter.unitIdentity';
 import { decodeNativeArmorType } from '@/services/conversion/BlkArmorCodes';
-import { normalizeLocation } from '@/services/conversion/MTFParser.mapping';
+import { normalizeLocation } from '@/services/conversion/MTFLocations';
 import {
   getStructurePoints,
   STRUCTURE_POINTS_TABLE,
 } from '@/types/construction/InternalStructureType';
 import { getLocationsForConfig } from '@/types/construction/mechConfigHelpers';
+import { CATALOG_TO_RUNNER_LOC } from '@/types/gameplay/CatalogCombatLocations';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import {
   getBattleMechLocationStructurePoints,
   type IBattleMechArmorLimitOptions,
 } from '@/utils/construction/armorCalculations/limits';
 import { specialArmorFor } from '@/utils/gameplay/damage/specialArmor';
+import { legLocations } from '@/utils/gameplay/legLocations';
 
-import {
-  CATALOG_TO_RUNNER_LOC,
-  runnerCriticalLocationFromCatalogLocation,
-} from './UnitHydrationLocations';
+import { runnerCriticalLocationFromCatalogLocation } from './UnitHydrationLocations';
 
 type ArmorAllocationEntry = number | { front?: number; rear?: number };
 
@@ -139,10 +134,10 @@ export function hasHardenedLegArmor(fullUnit: IFullUnit): boolean {
   const identity = mekChassisIdentityFromUnitData(
     fullUnit as Record<string, unknown>,
   );
-  const legs = ['left_leg', 'right_leg', 'center_leg'];
-  if (identity === 'quad' || identity === 'quadvee') {
-    legs.push('left_arm', 'right_arm');
-  }
+  const legs = legLocations({
+    isQuad: identity === 'quad' || identity === 'quadvee',
+    isTripod: true,
+  });
   return legs.some((leg) => specialArmorFor(types?.[leg]) === 'hardened');
 }
 
@@ -175,23 +170,4 @@ export function mechStructureByLocation(
       : getStructurePoints(row, location);
   }
   return structure;
-}
-
-export function hydrateStructureFromFullUnit(fullUnit: IFullUnit): {
-  readonly structure: Record<string, number>;
-  readonly totalStructure: number;
-} {
-  const tonnage = typeof fullUnit.tonnage === 'number' ? fullUnit.tonnage : 50;
-  const isTripod = isTripodUnitData(fullUnit as Record<string, unknown>);
-  const structure = mechStructureByLocation(
-    tonnage,
-    isTripod ? MechConfiguration.TRIPOD : fullUnit.configuration,
-    fullUnit.structure as ISerializedStructure | undefined,
-  );
-  const totalStructure = Object.values(structure).reduce(
-    (sum, points) => sum + points,
-    0,
-  );
-
-  return { structure, totalStructure };
 }

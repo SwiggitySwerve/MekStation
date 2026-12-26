@@ -35,7 +35,10 @@ async function readTurn(page: Page) {
       initiativeWinner,
       sequencedTurns,
       players: session.units.filter((u) => u.side === 'player').length,
-      enemies: session.units.filter((u) => u.side === 'opponent').length,
+      // Reinforcements join the roster on the turn they arrive.
+      enemies: session.units.filter(
+        (u) => u.side === 'opponent' && !u.arrivesOnTurn,
+      ).length,
       moves: events
         .filter((e) => e.type === 'movement_locked')
         .map((e) => units[e.actorId!].side),
@@ -52,7 +55,7 @@ async function readTurn(page: Page) {
 /**
  * Desktop live board: the map fills the viewport, the shared phase pill sits
  * top left, and both teams with morale live in the turn order it opens.
- * Pass activation sits with the shared edge controls, outside the roster.
+ * Pass Activation sits with the shared edge controls, outside the roster.
  */
 async function expectDesktopBoard(page: Page, unitCount: number) {
   const view = page.viewportSize()!;
@@ -63,7 +66,7 @@ async function expectDesktopBoard(page: Page, unitCount: number) {
   await expect(
     page
       .getByTestId('compact-pass')
-      .getByRole('button', { name: 'Pass activation' }),
+      .getByRole('button', { name: 'Pass Activation' }),
   ).toBeVisible();
 
   const mapBox = (await map.boundingBox())!;
@@ -84,7 +87,7 @@ async function expectDesktopBoard(page: Page, unitCount: number) {
   const { panel, rail } = await expectBattleRoster(page);
   await expect(rail.getByTestId('phase-name')).toHaveCount(0);
   await expect(
-    rail.getByRole('button', { name: 'Pass activation' }),
+    rail.getByRole('button', { name: 'Pass Activation' }),
   ).toHaveCount(0);
   const panelBox = (await panel.boundingBox())!;
   expect(panelBox.y).toBeGreaterThanOrEqual(statusBox.y + statusBox.height);
@@ -309,7 +312,7 @@ test('a run into contact declares an early charge that resolves before shooting 
   expect(opened.declared).toEqual([]);
   expect(opened.resolved).toEqual([]);
   await expect(advance(page)).toHaveCount(0);
-  await expect(page.getByTestId('phase-name')).toHaveText('Early melee');
+  await expect(page.getByTestId('phase-name')).toHaveText('Early Melee');
   await expect(pass(page)).toBeEnabled();
   await page.getByTestId('compact-orders').click();
   const panel = battlePanel(page);

@@ -10,23 +10,8 @@ import { movementOptionBlockedDetail } from '@/utils/gameplay/tacticalMapProject
 
 import {
   formatMovementOptionTitle,
-  movementOptionAltitudeControlMpCostsAttribute,
-  movementOptionAltitudeControlStepCountsAttribute,
-  movementOptionAutomaticLandingsAttribute,
-  movementOptionBlockedReasonsAttribute,
-  movementOptionConversionMpCostsAttribute,
-  movementOptionConversionStepCountsAttribute,
-  movementOptionCostsAttribute,
-  movementOptionElevationCostsAttribute,
-  movementOptionElevationDeltasAttribute,
-  movementOptionHeatGeneratedAttribute,
-  movementOptionInvalidDetailsAttribute,
-  movementOptionInvalidReasonsAttribute,
+  movementOptionSetAttributes,
   movementOptionsForBadge,
-  movementOptionStatesAttribute,
-  movementOptionTerrainCostsAttribute,
-  movementOptionTurningCostsAttribute,
-  movementOptionTypesAttribute,
 } from './HexCell.movementOptionSummaries';
 import {
   movementProjectionSourceMetadata,
@@ -62,46 +47,7 @@ export function MovementModeOptionRows({
       data-testid={testId}
       {...projectionAttributes}
       data-movement-option-count={options.length}
-      data-movement-option-types={movementOptionTypesAttribute(movementInfo)}
-      data-movement-option-costs={movementOptionCostsAttribute(movementInfo)}
-      data-movement-option-states={movementOptionStatesAttribute(movementInfo)}
-      data-movement-option-terrain-costs={movementOptionTerrainCostsAttribute(
-        options,
-      )}
-      data-movement-option-turning-costs={movementOptionTurningCostsAttribute(
-        options,
-      )}
-      data-movement-option-elevation-deltas={movementOptionElevationDeltasAttribute(
-        options,
-      )}
-      data-movement-option-elevation-costs={movementOptionElevationCostsAttribute(
-        options,
-      )}
-      data-movement-option-heats={movementOptionHeatGeneratedAttribute(options)}
-      data-movement-option-conversion-step-counts={movementOptionConversionStepCountsAttribute(
-        options,
-      )}
-      data-movement-option-conversion-mp-costs={movementOptionConversionMpCostsAttribute(
-        options,
-      )}
-      data-movement-option-altitude-control-step-counts={movementOptionAltitudeControlStepCountsAttribute(
-        options,
-      )}
-      data-movement-option-altitude-control-mp-costs={movementOptionAltitudeControlMpCostsAttribute(
-        options,
-      )}
-      data-movement-option-automatic-landings={movementOptionAutomaticLandingsAttribute(
-        options,
-      )}
-      data-movement-option-blocked-reasons={movementOptionBlockedReasonsAttribute(
-        options,
-      )}
-      data-movement-option-invalid-reasons={movementOptionInvalidReasonsAttribute(
-        options,
-      )}
-      data-movement-option-invalid-details={movementOptionInvalidDetailsAttribute(
-        options,
-      )}
+      {...movementOptionSetAttributes(movementInfo, options)}
       data-movement-option-source-refs={source.sourceRefs}
       data-movement-option-rule-refs={source.ruleRefs}
     >

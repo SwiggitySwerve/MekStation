@@ -10,7 +10,6 @@ import {
   type IEnvironmentalConditions,
   type IGameEvent,
   type IGameState,
-  type IGameUnit,
   type IHexGrid,
   type IMovementCapability,
   type IMovementDeclaredPayload,
@@ -18,7 +17,9 @@ import {
   type IMovementStep,
   type Facing,
 } from '@/types/gameplay';
+import { gravityRoll } from '@/utils/gameplay/extremeGravityEvents';
 import { walkMovementChecks } from '@/utils/gameplay/gameSessionMidMoveChecks';
+import { planExtremeGravityCheck } from '@/utils/gameplay/movement/extremeGravity';
 import {
   planMovementTerrainEffectSteps,
   type MovementTerrainEffect,
@@ -29,11 +30,7 @@ import {
 } from '@/utils/gameplay/movement/vehicleControlChecks';
 import { entryAt } from '@/utils/indexed';
 
-import {
-  DEFAULT_GUNNERY,
-  DEFAULT_PILOTING,
-} from '../SimulationRunnerConstants';
-import { applyRunnerCombatLog } from './runnerUnitFall';
+import { applyRunnerCombatLog, runnerSession } from './runnerUnitFall';
 
 interface IRunnerMidMoveOptions {
   readonly currentState: IGameState;
@@ -46,6 +43,8 @@ interface IRunnerMidMoveOptions {
   readonly steps: readonly IMovementStep[];
   readonly capability: IMovementCapability;
   readonly convertingNow?: boolean;
+  /** The move began by standing up, so its first turns never skid. */
+  readonly startsAfterStanding?: boolean;
   readonly environmentalConditions?: IEnvironmentalConditions;
   readonly optionalRules?: readonly string[];
   readonly d6Roller: D6Roller;
@@ -57,21 +56,6 @@ export interface IRunnerMidMoveResult {
   /** The terrain effects still to be queued. */
   readonly queued: readonly MovementTerrainEffect[];
   readonly ended?: IMovementInterruptedPayload;
-}
-
-/** The runner has no roster; its units carry their own skills. */
-function rosterFrom(state: IGameState): readonly IGameUnit[] {
-  return Object.values(state.units).map((unit) => ({
-    id: unit.id,
-    name: unit.id,
-    side: unit.side,
-    unitRef: unit.id,
-    pilotRef: unit.id,
-    gunnery: unit.gunnery ?? DEFAULT_GUNNERY,
-    piloting: unit.piloting ?? DEFAULT_PILOTING,
-    unitType: unit.unitType as IGameUnit['unitType'],
-    tonnage: unit.tonnage,
-  }));
 }
 
 /** Plan the move's terrain checks and roll the ones met on the way. */
@@ -90,6 +74,8 @@ export function walkRunnerMovementChecks(
     unitHeightProfile: options.capability.unitHeightProfile,
     convertingNow: options.convertingNow,
     optionalRules: options.optionalRules,
+    startsAfterStanding: options.startsAfterStanding,
+    events: options.events,
     steps,
   });
   const planned = withVehicleControlChecks(
@@ -112,12 +98,7 @@ export function walkRunnerMovementChecks(
     Object.keys(options.currentState.units),
     (log) => {
       const walked = walkMovementChecks(
-        {
-          ...log,
-          createdAt: '',
-          updatedAt: '',
-          units: rosterFrom(log.currentState),
-        },
+        runnerSession(log),
         {
           declared,
           fromFacing,
@@ -130,6 +111,17 @@ export function walkRunnerMovementChecks(
             environmentalConditions: options.environmentalConditions,
             optionalRules: options.optionalRules,
           },
+          gravity: gravityRoll(
+            unitId,
+            planExtremeGravityCheck({
+              ...declared,
+              unit,
+              grid,
+              capability: options.capability,
+            }),
+            d6Roller,
+            grid,
+          ),
         },
         planned,
       );

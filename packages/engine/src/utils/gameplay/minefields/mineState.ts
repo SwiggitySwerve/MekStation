@@ -1,18 +1,20 @@
 import type {
   IGameState,
+  IMovementDeclaredPayload,
   IHexCoordinate,
   IHexGrid,
   IMinefieldChangedPayload,
   IRepresentedMinefieldState,
 } from '@/types/gameplay';
 
+import { MovementType } from '@/types/gameplay';
 import {
   TerrainType,
   type ITerrainFeature,
 } from '@/types/gameplay/TerrainTypes';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { roll2d6, type D6Roller } from '@/utils/gameplay/hitLocation';
-import { parseTerrainFeatures } from '@/utils/gameplay/lineOfSight';
+import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 
 export type RepresentedMinefieldEntry = {
   readonly effect:
@@ -34,6 +36,19 @@ const MINIMUM_REPRESENTED_MINEFIELD_DENSITY = 5;
 const MINEFIELD_DENSITY_DEPLETED = 0;
 
 /**
+ * Whether this move meets its mines on the way. A jump meets only the one it
+ * lands on, after which its rolls wait for the end of the phase (MegaMek
+ * 48fcb2f64 MovePathHandler.java:4087). In a battle recorded before this, every
+ * mine goes off after the move.
+ */
+export function minesMetOnTheWay(
+  state: Pick<IGameState, 'minesMetOnTheWay'>,
+  { movementType }: Pick<IMovementDeclaredPayload, 'movementType'>,
+): boolean {
+  return state.minesMetOnTheWay === true && movementType !== MovementType.Jump;
+}
+
+/**
  * What a detonation does to the field in `coord`: thin it, remove it or mark it
  * spent. Returns undefined when the field stays as it was.
  */
@@ -49,10 +64,18 @@ export function minefieldAfterDetonation(options: {
     reason: 'movement_detonation',
     sourceUnitId: unitId,
   } as const;
+  // Everybody is told of a field that is gone, so the event names it.
+  const removal = {
+    operation: 'remove',
+    minefield: revealRepresentedMinefield(minefield),
+    ...detonation,
+  } as const;
+  // An EMP field goes off once (TWGameManager.java:8569-8580).
+  if (minefield.type === 'emp') return removal;
   const reduced = reduceRepresentedMinefieldDensity(minefield, d6Roller);
   if (reduced) {
     return isRepresentedDepletedMinefield(reduced)
-      ? { operation: 'remove', ...detonation }
+      ? removal
       : {
           operation: 'set',
           minefield: revealRepresentedMinefield(reduced),
@@ -94,7 +117,12 @@ export function minefieldAt(
     coord,
     options.isGroundEntry,
   );
-  if (stateMinefield) return stateMinefield;
+  if (stateMinefield) {
+    // An EMP mine does not work under water (TWGameManager.java:8544-8550).
+    return stateMinefield.effect === 'emp-effect' && isUnderWater(grid, coord)
+      ? undefined
+      : stateMinefield;
+  }
 
   const mineFeature = mineFeatureAt(grid, coord, options.terrainEntered);
   if (!mineFeature) return undefined;
@@ -268,7 +296,6 @@ function isRepresentedDensityReducingMinefieldType(
 ): boolean {
   return (
     isRepresentedConventionalMinefieldType(type) ||
-    type === 'emp' ||
     type === 'inferno' ||
     type === 'active'
   );
@@ -308,6 +335,18 @@ function mineFeatureAt(
   );
 }
 
+/** Water with neither pavement nor ice over it. */
+function isUnderWater(grid: IHexGrid, coord: IHexCoordinate): boolean {
+  const types = terrainFeaturesFromTag(terrainAt(grid, coord)).map(
+    ({ type }) => type,
+  );
+  return (
+    types.includes(TerrainType.Water) &&
+    !types.includes(TerrainType.Pavement) &&
+    !types.includes(TerrainType.Ice)
+  );
+}
+
 function terrainAt(
   grid: IHexGrid,
   coord: IHexCoordinate | undefined,
@@ -320,7 +359,7 @@ function terrainFeaturesFromTag(
   tag: string | undefined,
 ): readonly ITerrainFeature[] {
   if (!tag) return [];
-  return parseTerrainFeatures(tag);
+  return terrainFeaturesFromString(tag);
 }
 
 function mineDamagePerLeg(feature: ITerrainFeature): number {

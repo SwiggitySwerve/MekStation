@@ -4,7 +4,11 @@ import type {
 } from '@/types/combat/CombatOutcome';
 import type { UnitExitReason } from '@/utils/gameplay/unitOperability';
 
-import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
+import {
+  GameEventType,
+  type GameSide,
+} from '@/types/gameplay/GameSessionInterfaces';
+import { isSmallUnitRecord } from '@/utils/gameplay/infantry/smallUnitLocations';
 
 /**
  * How a unit left the battle, for any stored outcome.
@@ -39,27 +43,24 @@ export function readDeltaExitReason(
 }
 
 /**
- * Salvage eligibility of an enemy unit once its exit is known. MekHQ salvages
- * enemy graveyard wrecks, which include units abandoned by ejection
- * (ResolveScenarioTracker.java:658-680; MegaMek Game.java:1334-1344), and
- * never salvages an enemy that retreated (ResolveScenarioTracker.java:568-608
- * handles only the player's side). A unit that stayed keeps the caller's own
- * rule, `stayedEligible`.
+ * Whether `side` may salvage this unit, by MekHQ e7adc2c6f
+ * `ResolveScenarioTracker.java`. Only the side that holds the field takes
+ * salvage: the winner, as a scenario's battlefield control is VICTOR unless it
+ * says otherwise (ScenarioTemplate.java:86). It takes every enemy unit
+ * still on the field, in any condition (468-499), and every wreck, which
+ * includes a unit its pilot ejected from (658-680). It never takes one that
+ * retreated (568-608).
+ *
+ * Our own rules: a platoon or squad that still stands is people, not a wreck,
+ * and a unit that never reached the battle is not there to be taken.
  */
-export function isSalvageEligibleAfterExit(
-  exitReason: UnitExitReason | null,
-  stayedEligible: boolean,
+export function isSalvageFor(
+  side: GameSide,
+  outcome: Pick<ICombatOutcome, 'report'>,
+  delta: IUnitCombatDelta,
 ): boolean {
-  switch (exitReason) {
-    case 'ejected':
-      return true;
-    case 'retreated':
-      return false;
-    case null:
-      return stayedEligible;
-    default: {
-      const _exhaustive: never = exitReason;
-      return _exhaustive;
-    }
-  }
+  if (delta.side === side || outcome.report.winner !== side) return false;
+  if (delta.neverArrived) return false;
+  if (readDeltaExitReason(outcome, delta) === 'retreated') return false;
+  return !isSmallUnitRecord(delta.internalsRemaining) || delta.destroyed;
 }

@@ -17,6 +17,8 @@ export interface StructureTabCalculations {
   readonly cockpitSlots: number;
   readonly heatSinkWeight: number;
   readonly heatSinkSlots: number;
+  /** What the jets lift (`mechJumpMP`); the field beside it counts jets. */
+  readonly jumpMP: number;
   readonly jumpJetWeight: number;
   readonly jumpJetSlots: number;
   readonly armorWeight: number;

@@ -9,16 +9,14 @@ import {
 } from '@/services/units/unitLoaderService/componentMappers';
 import {
   EngineType,
+  NON_FUSION_ENGINE_TYPES,
   VehicleOnlyEngineType,
   type VehicleEngineType,
 } from '@/types/construction/EngineType';
-import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { computeVehicleControlsLiftWeights } from '@/utils/construction/vehicle/controlsLift';
-import { NON_FUSION_ENGINE_TYPES } from '@/utils/construction/vehicle/engine';
 import {
   computePowerAmplifierWeight,
-  isPowerAmplifierEnergyWeapon,
   requiresPowerAmplifiers,
 } from '@/utils/construction/vehicle/powerAmplifier';
 import { computeVehicleStructureWeight } from '@/utils/construction/vehicle/structure';
@@ -32,6 +30,7 @@ import type { EquipmentPriceLookup } from './priceLookup';
 import { armorCost, engineCost } from './mechSystemCost';
 import {
   inWeaponList,
+  isAmplifiedEnergyMount,
   mountsCost,
   mountsOf,
   tonsOf,
@@ -127,16 +126,7 @@ export function weaponSupportCost(
       sum + ((entry && getCatalogHeatNeutralWeaponHeat(entry)) ?? 0),
     (/stealth/i.test(armorType) ? 10 : 0) + vehicleItemHeat(mounts),
   );
-  const amplified = amplifiers
-    ? weapons.filter(
-        ({ entry }) =>
-          entry?.category === 'Energy' &&
-          isPowerAmplifierEnergyWeapon({
-            ...entry,
-            category: EquipmentCategory.ENERGY_WEAPON,
-          }),
-      )
-    : [];
+  const amplified = amplifiers ? weapons.filter(isAmplifiedEnergyMount) : [];
   return (
     20_000 *
       computePowerAmplifierWeight(

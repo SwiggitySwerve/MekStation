@@ -10,6 +10,7 @@ import {
   runPhase,
   damageEventsFor,
   resolvedPayload,
+  expectUnmoved,
 } from './physicalAttackRunner.behavior.test-helpers';
 
 it('rejects injected push declarations for explicit non-Mek attackers or targets', () => {
@@ -29,14 +30,7 @@ it('rejects injected push declarations for explicit non-Mek attackers or targets
     location: 'AttackerNotMek',
   });
   expect(nonMekAttacker.result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expect(nonMekAttacker.result.units['opponent-1'].position).toEqual({
-    q: 1,
-    r: 0,
-  });
-  expect(nonMekAttacker.result.units['player-1'].position).toEqual({
-    q: 0,
-    r: 0,
-  });
+  expectUnmoved(nonMekAttacker.result);
 
   const nonMekTarget = runPhase('push', {
     attacker: { facing: Facing.Southeast },
@@ -52,14 +46,7 @@ it('rejects injected push declarations for explicit non-Mek attackers or targets
     location: 'TargetNotMek',
   });
   expect(nonMekTarget.result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expect(nonMekTarget.result.units['opponent-1'].position).toEqual({
-    q: 1,
-    r: 0,
-  });
-  expect(nonMekTarget.result.units['player-1'].position).toEqual({
-    q: 0,
-    r: 0,
-  });
+  expectUnmoved(nonMekTarget.result);
 });
 
 it('rejects injected push declarations from quad BattleMechs before side effects', () => {
@@ -79,14 +66,7 @@ it('rejects injected push declarations from quad BattleMechs before side effects
     location: 'AttackerQuad',
   });
   expect(quadAttacker.result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expect(quadAttacker.result.units['opponent-1'].position).toEqual({
-    q: 1,
-    r: 0,
-  });
-  expect(quadAttacker.result.units['player-1'].position).toEqual({
-    q: 0,
-    r: 0,
-  });
+  expectUnmoved(quadAttacker.result);
 });
 
 it('rejects injected push declarations from airborne attackers before side effects', () => {
@@ -108,14 +88,7 @@ it('rejects injected push declarations from airborne attackers before side effec
   expect(airborneAttacker.result.units['opponent-1'].pendingPSRs).toHaveLength(
     0,
   );
-  expect(airborneAttacker.result.units['opponent-1'].position).toEqual({
-    q: 1,
-    r: 0,
-  });
-  expect(airborneAttacker.result.units['player-1'].position).toEqual({
-    q: 0,
-    r: 0,
-  });
+  expectUnmoved(airborneAttacker.result);
 });
 
 it('rejects injected push declarations with rear-flipped arms before side effects', () => {
@@ -135,14 +108,7 @@ it('rejects injected push declarations with rear-flipped arms before side effect
     location: 'ArmsFlipped',
   });
   expect(flippedArms.result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expect(flippedArms.result.units['opponent-1'].position).toEqual({
-    q: 1,
-    r: 0,
-  });
-  expect(flippedArms.result.units['player-1'].position).toEqual({
-    q: 0,
-    r: 0,
-  });
+  expectUnmoved(flippedArms.result);
 });
 
 it('rejects injected charge declarations against non-Mek or prone targets before side effects', () => {
@@ -166,14 +132,7 @@ it('rejects injected charge declarations against non-Mek or prone targets before
   expect(damageEventsFor(nonMekTarget.events, 'player-1')).toHaveLength(0);
   expect(nonMekTarget.result.units['opponent-1'].pendingPSRs).toHaveLength(0);
   expect(nonMekTarget.result.units['player-1'].pendingPSRs).toHaveLength(0);
-  expect(nonMekTarget.result.units['opponent-1'].position).toEqual({
-    q: 1,
-    r: 0,
-  });
-  expect(nonMekTarget.result.units['player-1'].position).toEqual({
-    q: 0,
-    r: 0,
-  });
+  expectUnmoved(nonMekTarget.result);
 
   const gunEmplacementTarget = runPhase('charge', {
     attacker: {
@@ -205,14 +164,7 @@ it('rejects injected charge declarations against non-Mek or prone targets before
   expect(
     gunEmplacementTarget.result.units['player-1'].pendingPSRs,
   ).toHaveLength(0);
-  expect(gunEmplacementTarget.result.units['opponent-1'].position).toEqual({
-    q: 1,
-    r: 0,
-  });
-  expect(gunEmplacementTarget.result.units['player-1'].position).toEqual({
-    q: 0,
-    r: 0,
-  });
+  expectUnmoved(gunEmplacementTarget.result);
 
   const proneTarget = runPhase('charge', {
     attacker: {
@@ -234,12 +186,5 @@ it('rejects injected charge declarations against non-Mek or prone targets before
   expect(damageEventsFor(proneTarget.events, 'player-1')).toHaveLength(0);
   expect(proneTarget.result.units['opponent-1'].pendingPSRs).toHaveLength(0);
   expect(proneTarget.result.units['player-1'].pendingPSRs).toHaveLength(0);
-  expect(proneTarget.result.units['opponent-1'].position).toEqual({
-    q: 1,
-    r: 0,
-  });
-  expect(proneTarget.result.units['player-1'].position).toEqual({
-    q: 0,
-    r: 0,
-  });
+  expectUnmoved(proneTarget.result);
 });

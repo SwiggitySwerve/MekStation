@@ -115,9 +115,7 @@ export class FormulaEvaluator implements IFormulaEvaluator {
     return Array.from(new Set(fields));
   }
 
-  // ============================================================================
   // INDIVIDUAL FORMULA EVALUATORS
-  // ============================================================================
 
   private evaluateFixed(formula: IFormula, _context: FormulaContext): number {
     if (formula.value === undefined) {
@@ -277,10 +275,6 @@ export class FormulaEvaluator implements IFormulaEvaluator {
     const baseValue = this.evaluate(formula.base, context);
     return baseValue + formula.bonus;
   }
-
-  // ============================================================================
-  // HELPERS
-  // ============================================================================
 
   private getFieldValue(field: string, context: FormulaContext): number {
     if (context[field] === undefined) {

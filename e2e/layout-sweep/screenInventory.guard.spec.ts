@@ -15,8 +15,6 @@ import {
   PACK_SEEDED_SWEPT_ENTRIES,
   SCREEN_INVENTORY,
   SWEPT_NOW_ENTRIES,
-  TEST_HARNESS_ROUTE_PATTERNS,
-  type ScreenInventoryEntry,
 } from './screenInventory';
 
 /**
@@ -61,50 +59,6 @@ test.describe('Viewport layout sweep -- screen inventory guard', () => {
     }
   });
 
-  test('harness routes are auto-excluded and require no inventory entry', () => {
-    // Harness routes are dev/e2e-only surfaces owned by their own focused
-    // specs (see the manifest's testHarnessRoutes reason) -- they are never
-    // part of the app-shell screen inventory and never need a classification.
-    const inventoryPaths = new Set(
-      SCREEN_INVENTORY.flatMap((entry) => entry.manifestPaths),
-    );
-    for (const harnessPattern of TEST_HARNESS_ROUTE_PATTERNS) {
-      expect(
-        inventoryPaths.has(harnessPattern),
-        `Harness route "${harnessPattern}" should not appear in the screen inventory (auto-excluded)`,
-      ).toBe(false);
-    }
-  });
-
-  test('every excluded entry has a non-empty reason', () => {
-    const excludedEntries = SCREEN_INVENTORY.filter(
-      (entry): entry is Extract<ScreenInventoryEntry, { class: 'excluded' }> =>
-        entry.class === 'excluded',
-    );
-    expect(excludedEntries.length).toBeGreaterThan(0);
-    for (const entry of excludedEntries) {
-      expect(
-        entry.reason.trim().length,
-        `Excluded entry "${entry.id}" has an empty reason`,
-      ).toBeGreaterThan(0);
-    }
-  });
-
-  test('every quarantine entry has a non-empty reason and follow-up', () => {
-    for (const entry of ALL_SWEPT_ENTRIES) {
-      for (const quarantineEntry of entry.quarantine ?? []) {
-        expect(
-          quarantineEntry.reason.trim().length,
-          `Quarantine entry on "${entry.id}" (${quarantineEntry.viewport}/${quarantineEntry.check}) has an empty reason`,
-        ).toBeGreaterThan(0);
-        expect(
-          quarantineEntry.followUp.trim().length,
-          `Quarantine entry on "${entry.id}" (${quarantineEntry.viewport}/${quarantineEntry.check}) has an empty follow-up`,
-        ).toBeGreaterThan(0);
-      }
-    }
-  });
-
   test('every swept screen declares an applicable primary affordance at every sweep viewport', () => {
     expect(ALL_SWEEP_VIEWPORT_LABELS.length).toBe(4);
 
@@ -134,15 +88,15 @@ test.describe('Viewport layout sweep -- screen inventory guard', () => {
 
     // 32 standalone (28 unique primary route files, Guided Battle, the
     // miniature workshop, and the P2P lobby and solo operations refusal states)
-    // + 2 recovery + 3 static-catalog + 21 pack-seeded + 14 excluded = 72
+    // + 2 recovery + 3 static-catalog + 21 pack-seeded + 15 excluded = 73
     // entries; 3 harness patterns are auto-excluded and never enter the
     // inventory (design D5 context).
     expect(counts.get('standalone')).toBe(32);
     expect(counts.get('recovery')).toBe(2);
     expect(counts.get('static-catalog')).toBe(3);
     expect(counts.get('pack-seeded')).toBe(21);
-    expect(counts.get('excluded')).toBe(14);
-    expect(SCREEN_INVENTORY.length).toBe(72);
+    expect(counts.get('excluded')).toBe(15);
+    expect(SCREEN_INVENTORY.length).toBe(73);
     expect(SWEPT_NOW_ENTRIES.length).toBe(37);
   });
 });

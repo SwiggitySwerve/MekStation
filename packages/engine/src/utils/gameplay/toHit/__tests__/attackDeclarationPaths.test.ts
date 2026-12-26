@@ -31,7 +31,6 @@ import type {
 import { toAIUnitState } from '@/engine/GameEngine.helpers';
 import { runAttackPhase } from '@/engine/GameEngine.phases';
 import { applyInteractiveSessionAttack } from '@/engine/InteractiveSession.actions';
-import { deriveCommittedAttackProjection } from '@/engine/InteractiveSession.actions.attackProjection';
 import {
   runInteractiveSessionAITurn,
   type IInteractiveSessionAIContext,
@@ -55,6 +54,7 @@ import {
   HISTORICAL_BATTLE_SOURCE,
   reviewBattleRules,
 } from '@/utils/gameplay/battleOpening';
+import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { createPilotHitEvent } from '@/utils/gameplay/gameEvents';
 import {
   advancePhase,
@@ -316,15 +316,12 @@ function deriveProjectionForSession(
     weaponsByUnit.get('opponent-1') ?? [],
     'opponent-1',
   );
-  const projection = deriveCommittedAttackProjection({
+  const projection = projectCommittedAttack({
     input: {
       session,
-      weaponsByUnit,
       attackerId: 'opponent-1',
       targetId: 'player-1',
-      weaponIds,
       grid,
-      targetHex,
     },
     weaponAttacks,
     targetHex,

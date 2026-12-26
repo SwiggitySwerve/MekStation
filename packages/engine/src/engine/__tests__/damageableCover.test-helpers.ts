@@ -13,7 +13,7 @@ import { createMinimalUnitState } from '@/simulation/runner/SimulationRunnerSupp
 import { GameEventType, GameSide, TerrainType } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { deployPlacementsFor } from '@/utils/gameplay/deployPlacement';
-import { coordToKey } from '@/utils/gameplay/hexMath';
+import { coordToKey, hexesInRange } from '@/utils/gameplay/hexMath';
 import { createDiceRoll } from '@/utils/gameplay/hitLocation';
 import { createGridFromHexTerrain } from '@/utils/gameplay/sessionTerrain';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
@@ -76,8 +76,21 @@ export function units(shotCount: number): IAdaptedUnit[] {
   }));
 }
 
+/** Deep water on the rest of the target's half: it starts inside its building. */
+const lakeAroundTarget = hexesInRange({ q: 0, r: 0 }, 7)
+  .filter((hex) => hex.r < 0 && coordToKey(hex) !== coordToKey(target))
+  .map((coordinate) => ({
+    coordinate,
+    elevation: 0,
+    features: [{ type: TerrainType.Water, level: 2 }],
+  }));
+
 export function declareVolley(tile: IHexTerrain, shotCount = 1) {
-  const grid = createGridFromHexTerrain(7, [tile]);
+  const inside = coordToKey(tile.coordinate) === coordToKey(target);
+  const grid = createGridFromHexTerrain(7, [
+    tile,
+    ...(inside ? lakeAroundTarget : []),
+  ]);
   const [attacker, defender] = units(shotCount);
   // Initiative, then a hit (9) and a leg location (5) for each shot.
   const dice = [

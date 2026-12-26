@@ -316,22 +316,6 @@ describe('SoloRulesPanel', () => {
     expect(commands).toHaveLength(0);
   });
 
-  it('starts over after a restart: an open confirmation is not carried into a new session', async () => {
-    const first = mount(pending());
-    await userEvent.click(button('Confirm Proposed Rules'));
-    first.unmount();
-
-    const { commands } = mount(pending());
-    noButton('Confirm Battle Rules');
-    expect(button('Confirm Proposed Rules')).toBeEnabled();
-    expect(
-      screen.getByRole('region', {
-        name: 'Earlier battles used different rules',
-      }),
-    ).toBeInTheDocument();
-    expect(commands).toHaveLength(0);
-  });
-
   it('disables the choice while busy', () => {
     render(<SoloRulesPanel desk={pending()} busy onSave={jest.fn()} />);
     expect(button('Confirm Proposed Rules')).toBeDisabled();

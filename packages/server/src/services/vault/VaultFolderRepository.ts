@@ -4,7 +4,6 @@
  * Handles persistence of vault folders and folder-item assignments to SQLite.
  */
 
-import type { ICrudRepository } from '@/services/core/ICrudRepository';
 import type {
   IVaultFolder,
   IStoredVaultFolder,
@@ -24,14 +23,10 @@ import {
   rowToFolderItem,
 } from '@/services/vault/VaultFolderRepository.helpers';
 
-// =============================================================================
-// Repository
-// =============================================================================
-
 /**
  * Repository for vault folder persistence
  */
-export class VaultFolderRepository implements ICrudRepository<IVaultFolder> {
+export class VaultFolderRepository {
   private initialized = false;
 
   /**
@@ -48,13 +43,6 @@ export class VaultFolderRepository implements ICrudRepository<IVaultFolder> {
     this.initialized = true;
   };
 
-  // ===========================================================================
-  // Folder CRUD
-  // ===========================================================================
-
-  /**
-   * Create a new folder
-   */
   readonly createFolder = async (
     name: string,
     options?: {
@@ -98,9 +86,6 @@ export class VaultFolderRepository implements ICrudRepository<IVaultFolder> {
     };
   };
 
-  /**
-   * Get folder by ID
-   */
   readonly getFolderById = async (id: string): Promise<IVaultFolder | null> => {
     await this.initialize();
     const db = getSQLiteService().getDatabase();
@@ -163,9 +148,6 @@ export class VaultFolderRepository implements ICrudRepository<IVaultFolder> {
     return rows.map((row) => rowToFolder(row));
   };
 
-  /**
-   * Update folder name
-   */
   readonly updateFolderName = async (
     id: string,
     name: string,
@@ -181,9 +163,6 @@ export class VaultFolderRepository implements ICrudRepository<IVaultFolder> {
     return result.changes > 0;
   };
 
-  /**
-   * Update folder description
-   */
   readonly updateFolderDescription = async (
     id: string,
     description: string | null,
@@ -201,9 +180,6 @@ export class VaultFolderRepository implements ICrudRepository<IVaultFolder> {
     return result.changes > 0;
   };
 
-  /**
-   * Move folder to new parent
-   */
   readonly moveFolder = async (
     id: string,
     newParentId: string | null,
@@ -274,110 +250,6 @@ export class VaultFolderRepository implements ICrudRepository<IVaultFolder> {
     return result.changes > 0;
   };
 
-  // ===========================================================================
-  // ICrudRepository Interface Methods
-  // ===========================================================================
-
-  /**
-   * Create a new folder (ICrudRepository interface method)
-   * Wraps createFolder with standard CRUD signature
-   */
-  readonly create = async (
-    data: Partial<IVaultFolder>,
-  ): Promise<IVaultFolder> => {
-    if (!data.name) {
-      throw new Error('Folder name is required');
-    }
-    return this.createFolder(data.name, {
-      description: data.description ?? undefined,
-      parentId: data.parentId ?? undefined,
-      isShared: data.isShared ?? undefined,
-    });
-  };
-
-  /**
-   * Get folder by ID (ICrudRepository interface method)
-   * Wraps getFolderById with standard CRUD signature
-   */
-  readonly getById = async (id: string): Promise<IVaultFolder | null> => {
-    return this.getFolderById(id);
-  };
-
-  /**
-   * Get all folders (ICrudRepository interface method)
-   * Wraps getAllFolders with standard CRUD signature
-   */
-  readonly getAll = async (): Promise<IVaultFolder[]> => {
-    return this.getAllFolders();
-  };
-
-  /**
-   * Update a folder (ICrudRepository interface method)
-   * Updates multiple fields of a folder at once
-   */
-  readonly update = async (
-    id: string,
-    data: Partial<IVaultFolder>,
-  ): Promise<IVaultFolder> => {
-    const current = await this.getFolderById(id);
-    if (!current) {
-      throw new Error(`Folder with id ${id} not found`);
-    }
-
-    // Apply updates
-    if (data.name !== undefined && data.name !== current.name) {
-      await this.updateFolderName(id, data.name);
-    }
-    if (
-      data.description !== undefined &&
-      data.description !== current.description
-    ) {
-      await this.updateFolderDescription(id, data.description);
-    }
-    if (data.parentId !== undefined && data.parentId !== current.parentId) {
-      await this.moveFolder(id, data.parentId);
-    }
-    if (data.isShared !== undefined && data.isShared !== current.isShared) {
-      await this.setFolderShared(id, data.isShared);
-    }
-
-    // Return updated folder
-    const updated = await this.getFolderById(id);
-    if (!updated) {
-      throw new Error(`Failed to retrieve updated folder with id ${id}`);
-    }
-    return updated;
-  };
-
-  /**
-   * Delete a folder (ICrudRepository interface method)
-   * Wraps deleteFolder with standard CRUD signature
-   */
-  readonly delete = async (id: string): Promise<boolean> => {
-    return this.deleteFolder(id);
-  };
-
-  /**
-   * Count total folders (ICrudRepository optional method)
-   */
-  readonly count = async (): Promise<number> => {
-    await this.initialize();
-    const db = getSQLiteService().getDatabase();
-
-    const row = db
-      .prepare('SELECT COUNT(*) as count FROM vault_folders')
-      .get() as { count: number };
-
-    return row.count;
-  };
-
-  // ===========================================================================
-  // Folder Items
-  // ===========================================================================
-
-  /**
-   * Add item to folder
-   */
   readonly addItemToFolder = async (
     folderId: string,
     itemId: string,
@@ -393,7 +265,6 @@ export class VaultFolderRepository implements ICrudRepository<IVaultFolder> {
         VALUES (?, ?, ?, ?)
       `).run(folderId, itemId, itemType, now);
 
-      // Update item count
       this.updateFolderItemCount(folderId);
 
       return true;
@@ -402,9 +273,6 @@ export class VaultFolderRepository implements ICrudRepository<IVaultFolder> {
     }
   };
 
-  /**
-   * Remove item from folder
-   */
   readonly removeItemFromFolder = async (
     folderId: string,
     itemId: string,
@@ -426,9 +294,6 @@ export class VaultFolderRepository implements ICrudRepository<IVaultFolder> {
     return result.changes > 0;
   };
 
-  /**
-   * Get all items in a folder
-   */
   readonly getFolderItems = async (
     folderId: string,
   ): Promise<IFolderItem[]> => {
@@ -467,55 +332,6 @@ export class VaultFolderRepository implements ICrudRepository<IVaultFolder> {
   };
 
   /**
-   * Check if item is in folder
-   */
-  readonly isItemInFolder = async (
-    folderId: string,
-    itemId: string,
-    itemType: ShareableContentType,
-  ): Promise<boolean> => {
-    await this.initialize();
-    const db = getSQLiteService().getDatabase();
-
-    const row = db
-      .prepare(
-        'SELECT 1 FROM vault_folder_items WHERE folder_id = ? AND item_id = ? AND item_type = ?',
-      )
-      .get(folderId, itemId, itemType);
-
-    return !!row;
-  };
-
-  /**
-   * Move item from one folder to another
-   */
-  readonly moveItem = async (
-    itemId: string,
-    itemType: ShareableContentType,
-    fromFolderId: string,
-    toFolderId: string,
-  ): Promise<boolean> => {
-    await this.initialize();
-    const db = getSQLiteService().getDatabase();
-    const now = new Date().toISOString();
-
-    const result = db
-      .prepare(`
-        UPDATE vault_folder_items 
-        SET folder_id = ?, assigned_at = ?
-        WHERE folder_id = ? AND item_id = ? AND item_type = ?
-      `)
-      .run(toFolderId, now, fromFolderId, itemId, itemType);
-
-    if (result.changes > 0) {
-      this.updateFolderItemCount(fromFolderId);
-      this.updateFolderItemCount(toFolderId);
-    }
-
-    return result.changes > 0;
-  };
-
-  /**
    * Remove all item assignments (when item is deleted)
    */
   readonly removeItemFromAllFolders = async (
@@ -534,7 +350,6 @@ export class VaultFolderRepository implements ICrudRepository<IVaultFolder> {
       )
       .run(itemId, itemType);
 
-    // Update item counts
     for (const folder of folders) {
       this.updateFolderItemCount(folder.id);
     }
@@ -542,13 +357,6 @@ export class VaultFolderRepository implements ICrudRepository<IVaultFolder> {
     return result.changes;
   };
 
-  // ===========================================================================
-  // Helper Methods
-  // ===========================================================================
-
-  /**
-   * Update the item count for a folder
-   */
   private updateFolderItemCount(folderId: string): void {
     const db = getSQLiteService().getDatabase();
     const now = new Date().toISOString();
@@ -562,10 +370,6 @@ export class VaultFolderRepository implements ICrudRepository<IVaultFolder> {
     `).run(folderId, now, folderId);
   }
 }
-
-// =============================================================================
-// Singleton
-// =============================================================================
 
 const vaultFolderRepositoryFactory: SingletonFactory<VaultFolderRepository> =
   createSingleton((): VaultFolderRepository => new VaultFolderRepository());

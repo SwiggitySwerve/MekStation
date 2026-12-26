@@ -233,11 +233,14 @@ describe('a prototype Ultra in a simulated battle (PrototypeCLUltraWeaponHandler
   };
 
   it.each([
-    ['Burst2', 3, [id]],
-    ['Burst2', 4, []],
-    ['Direct', 3, []],
-  ])('%s on a roll of %i destroys %j', (mode, roll, destroyed) => {
-    const bin = createAmmoBin({ weaponType: 'uac-10', remainingRounds: 20 });
+    ['Burst2', 3, 20, [id]],
+    ['Burst2', 4, 20, []],
+    ['Direct', 3, 20, []],
+    // One round is one shot (UltraWeaponHandler.java:85-90).
+    ['Burst2', 3, 1, []],
+  ])('%s on a roll of %i with %i rounds destroys %j', (...row) => {
+    const [mode, roll, remainingRounds, destroyed] = row;
+    const bin = createAmmoBin({ weaponType: 'uac-10', remainingRounds });
     const { state, weaponsByUnit } = buildScenario({
       attackerWeapons: [gun],
       attackerStateOverride: {

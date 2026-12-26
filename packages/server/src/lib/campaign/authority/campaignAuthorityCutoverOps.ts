@@ -1,5 +1,5 @@
 /**
- * Operator-driven cutover and rollback for one campaign (task 5.7, D10).
+ * Operator-driven cutover and rollback for one campaign.
  *
  * The state machine, the parity gate and the rollback law all shipped in
  * 5.2/5.7 and all three are correct. What never existed is anything that
@@ -23,10 +23,6 @@
  * `shadowing` state exists to prevent.
  */
 
-import type {
-  CampaignAuthorityMigrationState,
-  ICampaignCutoverMarker,
-} from '@/lib/campaign/authority/campaignCutoverMarker';
 import type { IEventJournal } from '@/lib/events/journal/EventJournalContract';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 
@@ -41,7 +37,10 @@ import type { ICampaignMarkerIo } from './campaignLegacyAdoption';
 import { JournalCampaignEventStore } from '../sync/JournalCampaignEventStore';
 import { rollbackToSnapshotAuthority } from './campaignAuthorityMigration';
 import { durableCampaignMarkerIo } from './campaignCutoverMarkerIo';
-import { runCampaignShadowParity } from './campaignShadowParityRunner';
+import {
+  type CampaignShadowParityOutcome,
+  runCampaignShadowParity,
+} from './campaignShadowParityRunner';
 import { authoritativeStateFromSerializedCampaign } from './campaignSourceGenesis';
 
 export interface ICampaignAuthorityCutoverDeps {
@@ -65,21 +64,7 @@ export interface ICampaignAuthorityCutoverDeps {
 }
 
 export type CampaignParityCutoverOutcome =
-  | {
-      readonly kind: 'cutover';
-      readonly marker: ICampaignCutoverMarker;
-      readonly journalDigest: string;
-    }
-  | {
-      readonly kind: 'blocked';
-      readonly marker: ICampaignCutoverMarker;
-      readonly journalDigest: string;
-      readonly snapshotDigest: string;
-    }
-  | {
-      readonly kind: 'not-shadowing';
-      readonly state: CampaignAuthorityMigrationState;
-    }
+  | CampaignShadowParityOutcome
   | { readonly kind: 'marker-absent' }
   | { readonly kind: 'snapshot-absent' };
 

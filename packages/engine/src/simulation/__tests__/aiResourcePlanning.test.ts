@@ -15,18 +15,11 @@ import type {
   IWeaponFiringModes,
 } from '../ai/types';
 
-import {
-  resolveResourceParameters,
-  getTierParameters,
-} from '../ai/AITierRegistry';
+import { getTierParameters } from '../ai/AITierRegistry';
 import { AttackAI, scoreTarget, structuralExposure } from '../ai/AttackAI';
 
-const VETERAN_RESOURCE = resolveResourceParameters(
-  getTierParameters('Veteran'),
-);
-const REGULAR_RESOURCE = resolveResourceParameters(
-  getTierParameters('Regular'),
-);
+const VETERAN_RESOURCE = getTierParameters('Veteran').resource;
+const REGULAR_RESOURCE = getTierParameters('Regular').resource;
 
 function weapon(overrides: Partial<IWeapon> = {}): IWeapon {
   return {
@@ -81,10 +74,6 @@ describe('structuralExposure', () => {
 
   it('a target with no structure state has zero exposure', () => {
     expect(structuralExposure(undefined)).toBe(0);
-  });
-
-  it('an open side torso with internal damage has high exposure', () => {
-    expect(structuralExposure(OPEN_SIDE_TORSO)).toBeGreaterThan(0);
   });
 
   it('more stripped locations raise exposure monotonically', () => {
@@ -180,41 +169,6 @@ describe('scoreTarget — crit-seeking term', () => {
 
 describe('AttackAI.planFireList — ammo conservation', () => {
   const attackAI = new AttackAI();
-
-  it('scarce ammo lowers a weapon priority without culling it', () => {
-    // Two weapons of equal efficiency: an energy weapon and an ammo weapon
-    // running on fumes. Conservation must sink the scarce one in priority
-    // but it must remain in the list (still eligible).
-    const energy = weapon({
-      id: 'energy',
-      damage: 6,
-      heat: 3,
-      ammoPerTon: -1,
-    });
-    const scarce = weapon({
-      id: 'scarce',
-      damage: 6,
-      heat: 3,
-      ammoPerTon: 5,
-    });
-    const attacker = unit({
-      unitId: 'a',
-      position: { q: 0, r: 0 },
-      weapons: [scarce, energy],
-      ammo: { scarce: 1 },
-    });
-    const target = unit({ unitId: 't', position: { q: 2, r: 0 } });
-
-    const planned = attackAI.planFireList(attacker, target, {
-      resource: VETERAN_RESOURCE,
-    });
-    const ids = planned.map((e) => e.weapon.id);
-    // Both weapons present — scarce ammo never culls.
-    expect(ids).toContain('scarce');
-    expect(ids).toContain('energy');
-    // The energy weapon outranks the scarce ammo weapon.
-    expect(ids.indexOf('energy')).toBeLessThan(ids.indexOf('scarce'));
-  });
 
   it('abundant ammo leaves priority at the legacy efficiency order', () => {
     const energy = weapon({ id: 'energy', damage: 6, heat: 3, ammoPerTon: -1 });

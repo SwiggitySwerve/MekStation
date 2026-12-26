@@ -1,13 +1,13 @@
 import type {
   GamePhase,
   GameSide,
-  IAttackResolvedPayload,
   IAmmoSlotState,
   IComponentDamageState,
   IGameState,
   IUnitGameState,
   IUnitDestroyedPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
+import type { IGmCorrectionAppliedPayload } from '@/types/gameplay/GameSessionStatusEvents';
 import type {
   Facing,
   IHexCoordinate,
@@ -26,6 +26,7 @@ export type GmCombatCorrectionFamily =
   | 'turn-order'
   | 'lifecycle'
   | 'attack-resolution'
+  | 'equipment-restore'
   | 'objective-state';
 
 export type GmCombatLifecycleState =
@@ -41,33 +42,10 @@ export interface IGmCombatInterventionUnitState extends IUnitGameState {
   readonly rescued?: boolean;
 }
 
-export interface IGmCombatAttackResolutionCorrectionState extends Pick<
-  IAttackResolvedPayload,
-  | 'attackerId'
-  | 'targetId'
-  | 'weaponId'
-  | 'roll'
-  | 'toHitNumber'
-  | 'hit'
-  | 'location'
-  | 'damage'
-  | 'heat'
-  | 'attackerArc'
-  | 'ammoBinId'
-  | 'rolls'
-> {
-  readonly attackId: string;
-  readonly relatedEventIds?: readonly string[];
-  readonly supersededEventIds?: readonly string[];
-}
-
 export interface IGmCombatInterventionState extends Omit<IGameState, 'units'> {
   readonly units: Record<string, IGmCombatInterventionUnitState>;
   readonly initiativeOrder?: readonly string[];
   readonly activeUnitId?: string | null;
-  readonly attackResolutionCorrections?: Readonly<
-    Record<string, IGmCombatAttackResolutionCorrectionState>
-  >;
   readonly gmInterventionEvents?: readonly IGmCombatProjectedEffect[];
 }
 
@@ -115,9 +93,17 @@ export interface IGmCombatLifecycleCorrection {
   readonly destructionCause?: IUnitDestroyedPayload['cause'];
 }
 
-export interface IGmCombatAttackResolutionCorrection extends IGmCombatAttackResolutionCorrectionState {
-  readonly family: 'attack-resolution';
-}
+/** One attack of this turn ruled to have done something else. */
+export type IGmCombatAttackResolutionCorrection = Omit<
+  Extract<IGmCorrectionAppliedPayload, { readonly family: 'attack' }>,
+  'family'
+> & { readonly family: 'attack-resolution' };
+
+/** One critical hit taken back. */
+export type IGmCombatEquipmentRestoreCorrection = Omit<
+  Extract<IGmCorrectionAppliedPayload, { readonly family: 'equipment' }>,
+  'family'
+> & { readonly family: 'equipment-restore' };
 
 export interface IGmCombatObjectiveStateCorrection {
   readonly family: 'objective-state';
@@ -144,6 +130,7 @@ export type GmCombatInterventionCorrection =
   | IGmCombatTurnOrderCorrection
   | IGmCombatLifecycleCorrection
   | IGmCombatAttackResolutionCorrection
+  | IGmCombatEquipmentRestoreCorrection
   | IGmCombatObjectiveStateCorrection;
 
 export interface IGmCombatInterventionCommandPayload {
@@ -266,9 +253,18 @@ export interface IGmCombatLifecycleEffect extends IGmCombatProjectedEffectBase<'
 
 export interface IGmCombatAttackResolutionEffect extends IGmCombatProjectedEffectBase<'gm.combat.attack_resolution_corrected'> {
   readonly family: 'attack-resolution';
-  readonly attackId: string;
-  readonly before?: IGmCombatAttackResolutionCorrectionState;
-  readonly after: IGmCombatAttackResolutionCorrectionState;
+  /** The target of the attack. */
+  readonly unitId: string;
+  readonly attackSequence: number;
+  readonly before: Pick<IGmCombatInterventionUnitState, 'armor' | 'structure'>;
+  readonly after: Pick<IGmCombatInterventionUnitState, 'armor' | 'structure'>;
+}
+
+export interface IGmCombatEquipmentRestoreEffect extends IGmCombatProjectedEffectBase<'gm.combat.equipment_restored'> {
+  readonly family: 'equipment-restore';
+  readonly unitId: string;
+  readonly hitSequence: number;
+  readonly after: IGmCombatInterventionUnitState;
 }
 
 export interface IGmCombatObjectiveStateEffect extends IGmCombatProjectedEffectBase<'gm.combat.objective_state_corrected'> {
@@ -285,6 +281,7 @@ export type IGmCombatProjectedEffect =
   | IGmCombatTurnOrderEffect
   | IGmCombatLifecycleEffect
   | IGmCombatAttackResolutionEffect
+  | IGmCombatEquipmentRestoreEffect
   | IGmCombatObjectiveStateEffect;
 
 export interface IGmCombatInterventionDomainPayload {

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef, type RefObject } from 'react';
 
 import { Badge, Button, Input, Notice } from '@/components/ui';
 
@@ -37,12 +37,16 @@ function summarize(lines: readonly BatchLine[], started: boolean): string {
   return [total, ...counts].join(', ') + '.';
 }
 
-function BatchLineItem({
+/** Drawn again only when its line changes or a run starts or ends. */
+const BatchLineItem = memo(function BatchLineItem({
   line,
-  batch,
+  running,
+  latest,
 }: {
   readonly line: BatchLine;
-  readonly batch: UnitBatchImport;
+  readonly running: boolean;
+  /** The batch of the last draw, for the row's buttons to act on. */
+  readonly latest: RefObject<UnitBatchImport>;
 }): React.ReactElement {
   const badge = STATUS_BADGES[line.status];
   const issues = line.constructionWarnings?.length ?? 0;
@@ -80,7 +84,7 @@ function BatchLineItem({
           ))}
         </ul>
       )}
-      {issues > 0 && line.id && !batch.running && (
+      {issues > 0 && line.id && !running && (
         <Link
           prefetch={false}
           href={`/units/${encodeURIComponent(line.id)}`}
@@ -95,20 +99,22 @@ function BatchLineItem({
             label="New Variant"
             aria-label={`New Variant for ${line.name}`}
             value={line.variant ?? ''}
-            disabled={batch.running}
-            onChange={(event) => batch.setVariant(line.key, event.target.value)}
+            disabled={running}
+            onChange={(event) =>
+              latest.current.setVariant(line.key, event.target.value)
+            }
             onKeyDown={(event) => {
               if (event.key !== 'Enter') return;
               event.preventDefault();
-              void batch.renameLine(line.key);
+              void latest.current.renameLine(line.key);
             }}
           />
           <Button
             type="button"
             className="shrink-0"
-            disabled={batch.running || !canRename(line)}
+            disabled={running || !canRename(line)}
             aria-describedby={canRename(line) ? undefined : `${nameId}-blocked`}
-            onClick={() => void batch.renameLine(line.key)}
+            onClick={() => void latest.current.renameLine(line.key)}
           >
             Import With New Name
           </Button>
@@ -122,15 +128,15 @@ function BatchLineItem({
       {line.status === 'failed' && (
         <Button
           type="button"
-          disabled={batch.running}
-          onClick={() => void batch.retry(line.key)}
+          disabled={running}
+          onClick={() => void latest.current.retry(line.key)}
         >
-          Retry
+          Try Again
         </Button>
       )}
     </li>
   );
-}
+});
 
 /** Every unit of a many-unit import with its outcome so far. */
 export function UnitBatchImportList({
@@ -139,6 +145,10 @@ export function UnitBatchImportList({
   readonly batch: UnitBatchImport;
 }): React.ReactElement {
   const { lines, running, started } = batch;
+  const latest = useRef(batch);
+  useEffect(() => {
+    latest.current = batch;
+  });
   const summary = useRef<HTMLParagraphElement>(null);
   // The button that was pressed disables or disappears; keep focus inside the
   // dialog so Escape still closes it.
@@ -155,7 +165,12 @@ export function UnitBatchImportList({
       </p>
       <ul aria-label="Units to import" className="space-y-2">
         {lines.map((line) => (
-          <BatchLineItem key={line.key} line={line} batch={batch} />
+          <BatchLineItem
+            key={line.key}
+            line={line}
+            running={running}
+            latest={latest}
+          />
         ))}
       </ul>
     </>

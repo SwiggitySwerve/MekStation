@@ -3,14 +3,13 @@
  * detail page's "Quick Resolve" button.
  *
  * Owns the run-size picker, the dispatch / cancel / reset interactions,
- * and renders progress + a tiny inline result summary. Sub-Branch B
- * supplies a richer result-display surface; this component forwards
- * the aggregated `IBatchResult` up via `onComplete` so the parent can
- * route the user to that surface.
+ * and renders progress, then the result with a link to the full Quick Sim
+ * page. It also forwards the aggregated `IBatchResult` up via
+ * `onComplete`.
  */
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { IQuickResolveBattleConfig } from '@/simulation/QuickResolveService';
 import type { IBatchResult } from '@/types/simulation/QuickResolveResultTypes';
@@ -32,7 +31,7 @@ export interface IQuickResolveLauncherProps {
   readonly onComplete: (result: IBatchResult) => void;
 }
 
-/** Spec § 6.2: 25 / 100 (default) / 500 batch-size choices. */
+/** The batch-size choices. */
 export const QUICK_RESOLVE_RUN_COUNT_OPTIONS = [25, 100, 500] as const;
 
 /**
@@ -69,13 +68,14 @@ export function QuickResolveLauncher({
     await mutate({ runs: runCount });
   }, [mutate, runCount]);
 
-  // Forward the aggregated result up exactly once when the batch
-  // settles successfully. Sub-Branch B will replace `onComplete` with
-  // a navigation/render hook to the result-display surface.
+  // Forward each batch's result up once when it settles successfully, however
+  // often the parent passes a new `onComplete`.
+  const forwarded = useRef<IBatchResult | null>(null);
   useEffect(() => {
-    if (!isRunning && hasDispatched && result) {
-      onComplete(result);
-    }
+    if (isRunning || !hasDispatched || !result) return;
+    if (forwarded.current === result) return;
+    forwarded.current = result;
+    onComplete(result);
   }, [isRunning, hasDispatched, result, onComplete]);
 
   const progressPct =
@@ -86,7 +86,7 @@ export function QuickResolveLauncher({
       isOpen
       onClose={onClose}
       title="Quick Resolve"
-      subtitle={`Estimate outcome probabilities for encounter ${encounterId.slice(0, 8)}`}
+      subtitle="Estimate how this battle may end. Nothing is decided yet."
       preventClose={isRunning}
       footer={
         <div className="flex items-center justify-end gap-3">
@@ -111,7 +111,6 @@ export function QuickResolveLauncher({
               </Button>
               <Button
                 variant="primary"
-                disabled={isRunning}
                 onClick={() => void handleRun()}
                 data-testid="quick-resolve-run-btn"
               >

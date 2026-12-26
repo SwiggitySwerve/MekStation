@@ -12,6 +12,7 @@ import { blkEngineName } from '@/services/conversion/blkEngineIdentity';
 import { VTOLLocation } from '@/types/construction/UnitLocation';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { c3NetworkErrors } from '@/utils/equipment/c3Equipment';
 import {
   nonPositiveTonnageErrors,
   pushTonnageRangeErrors,
@@ -19,12 +20,15 @@ import {
 
 import type { VehicleSlotUnit } from './itemSlots';
 
+import { mixedTechnologyErrors } from '../mixedTechnology';
+import { VTOL_MAX_ROTOR_ARMOR } from './armorLimits';
 import { validateVehicleEngine } from './engine';
 import {
   validateCombatVehicleEquipment,
   validateSupportVehicleEquipment,
 } from './equipmentValidation';
 import {
+  resolveVehicleTechSide,
   vehicleIntroYearErrors,
   type VehicleSourceTechnologySlice,
 } from './introYear';
@@ -73,6 +77,7 @@ interface CommonVehicleRuleInput extends VehicleSlotUnit {
     readonly cruiseMP: number;
   };
   readonly techBase: string;
+  readonly rulesLevel?: string;
   readonly sourceTechnology?: VehicleSourceTechnologySlice;
   readonly metadata: { readonly year: number };
   readonly originalBuildYear?: number;
@@ -116,6 +121,22 @@ export function getVehicleSourceIssues(
     nonPositiveTonnageErrors(unit.tonnage),
   );
   if (errors.length > 0) return { errors, warnings: [] };
+  const result = familyRules(unit, validationYear);
+  const equipment = unit.equipment.map((mount) => mount.equipmentId);
+  result.errors.push(
+    ...issues(VehicleSourceField.EQUIPMENT, [
+      ...mixedTechnologyErrors({
+        rulesLevel: unit.rulesLevel,
+        ...resolveVehicleTechSide(unit),
+        equipment,
+      }),
+      ...c3NetworkErrors(equipment),
+    ]),
+  );
+  return result;
+}
+
+function familyRules(unit: VehicleSourceRuleInput, validationYear?: number) {
   switch (unit.unitType) {
     case UnitType.VEHICLE:
       return combatRules(unit, validationYear);
@@ -234,10 +255,11 @@ function vtolRules(
     ),
   );
 
-  // Rotor cannot be armored beyond 2 points
   const rotorArmor = unit.armorByLocation?.[VTOLLocation.ROTOR] || 0;
-  if (rotorArmor > 2) {
-    warnings.push('VTOL rotor armor exceeds typical maximum of 2 points');
+  if (rotorArmor > VTOL_MAX_ROTOR_ARMOR) {
+    warnings.push(
+      `VTOL rotor armor exceeds typical maximum of ${VTOL_MAX_ROTOR_ARMOR} points`,
+    );
   }
 
   return { errors, warnings };

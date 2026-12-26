@@ -10,8 +10,12 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
+
+// The enemy is drawn from the faction tables, loaded with the star map.
+beforeAll(loadStarMap);
 
 const CUSTOM_REF = 'custom-deleted-atlas';
 // The library no longer lists the design.
@@ -28,7 +32,10 @@ const deleted: IRosterUnitProjection = {
   readiness: 'Ready',
 };
 
-function campaign(): Pick<ICampaign, 'id' | 'name' | 'missions'> {
+function campaign(): Pick<
+  ICampaign,
+  'id' | 'name' | 'currentDate' | 'missions'
+> {
   const mission = createContract({
     id: 'contract-1',
     name: 'Border Raid',
@@ -41,6 +48,7 @@ function campaign(): Pick<ICampaign, 'id' | 'name' | 'missions'> {
   return {
     id: 'campaign-1',
     name: 'Gray Dawn',
+    currentDate: new Date('3025-06-15T00:00:00.000Z'),
     missions: new Map([[mission.id, mission]]),
   };
 }
@@ -89,6 +97,8 @@ function recordingFetch(urls: string[]): typeof fetch {
         201,
       );
     }
+    if (url === '/api/forces/force-1')
+      return json({ force: { stats: { totalBV: 1000 } } });
     if (url === '/api/encounters')
       return json(
         { success: true, id: 'enc-1', encounter: { id: 'enc-1' } },

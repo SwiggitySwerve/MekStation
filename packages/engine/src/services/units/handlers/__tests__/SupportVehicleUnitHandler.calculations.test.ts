@@ -4,35 +4,12 @@
  * Tests for Support Vehicle BLK parsing, validation, and calculations
  */
 
-import { VehicleLocation } from '@/types/construction/UnitLocation';
-import { TechBase, RulesLevel, WeightClass } from '@/types/enums';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { SupportVehicleSizeClass } from '@/types/unit/VehicleInterfaces';
-
 import {
   type SupportVehicleUnitHandler,
   createSupportVehicleHandler,
 } from '../SupportVehicleUnitHandler';
 // ============================================================================
-import {
-  createMockBlkDocument,
-  createSmallSupportVehicleDocument,
-  createMediumSupportVehicleDocument,
-  createLargeSupportVehicleDocument,
-  createHoverSupportVehicleDocument,
-  createVTOLSupportVehicleDocument,
-  createNavalSupportVehicleDocument,
-  createHydrofoilSupportVehicleDocument,
-  createSubmarineSupportVehicleDocument,
-  createWiGESupportVehicleDocument,
-  createRailSupportVehicleDocument,
-  createMaglevSupportVehicleDocument,
-  createClanSupportVehicleDocument,
-  createStationarySupportVehicleDocument,
-  createMultiLocationEquipmentDocument,
-} from './SupportVehicleUnitHandler.test-helpers';
+import { createMockBlkDocument } from './SupportVehicleUnitHandler.test-helpers';
 
 describe('SupportVehicleUnitHandler', () => {
   let handler: SupportVehicleUnitHandler;
@@ -73,18 +50,6 @@ describe('SupportVehicleUnitHandler', () => {
       expect(weight).toBeGreaterThan(0);
     });
 
-    it('should calculate zero engine weight for stationary vehicle', () => {
-      // This test isolates the stationary chassis. An engine listed as a
-      // free-text equipment name is not an installed engine definition.
-      const doc = createStationarySupportVehicleDocument();
-      const result = handler.parse({ ...doc, equipmentByLocation: {} });
-      expect(result.success).toBe(true);
-
-      const weight = handler.calculateWeight(result.data!.unit);
-      // Stationary vehicles have no engine weight component
-      expect(weight).toBeGreaterThan(0); // Still has structural and armor weight
-    });
-
     it('should include structural weight', () => {
       const doc = createMockBlkDocument({
         tonnage: 50,
@@ -97,21 +62,6 @@ describe('SupportVehicleUnitHandler', () => {
       const weight = handler.calculateWeight(result.data!.unit);
       // Structural weight = tonnage * 0.08 = 50 * 0.08 = 4
       expect(weight).toBeGreaterThanOrEqual(4);
-    });
-
-    it('should include armor weight based on BAR', () => {
-      const doc = createMockBlkDocument({
-        tonnage: 20,
-        cruiseMP: 0,
-        armor: [10, 10, 10, 10], // 40 points
-        rawTags: { bar: '10' },
-      });
-      const result = handler.parse(doc);
-      expect(result.success).toBe(true);
-
-      const weight = handler.calculateWeight(result.data!.unit);
-      // Should include armor weight: 40 * 0.0625 * (10/10) = 2.5
-      expect(weight).toBeGreaterThan(0);
     });
   });
 

@@ -37,6 +37,7 @@ export class MenuManager {
   private readonly config: IMenuManagerConfig;
   private recentFiles: readonly IRecentFile[] = [];
   private pageCommands: ReadonlySet<PageMenuCommand> = new Set();
+  private developerTools = false;
   private menu: Menu | null = null;
 
   constructor(config: IMenuManagerConfig) {
@@ -57,6 +58,15 @@ export class MenuManager {
    */
   updateRecentFiles(files: readonly IRecentFile[]): void {
     this.recentFiles = files;
+    this.buildMenu();
+  }
+
+  /**
+   * Show or hide Toggle Developer Tools outside development mode, as the
+   * setting says, and rebuild the menu
+   */
+  setDeveloperTools(enabled: boolean): void {
+    this.developerTools = enabled;
     this.buildMenu();
   }
 
@@ -167,6 +177,11 @@ export class MenuManager {
 
     const submenu: Electron.MenuItemConstructorOptions[] = [
       this.pageItem('New Unit...', 'file:new', `${modifier}+N`),
+      {
+        label: 'New Window',
+        accelerator: `${modifier}+Shift+N`,
+        click: () => this.sendCommand('window:new'),
+      },
       this.pageItem('Open...', 'file:open', `${modifier}+O`),
       {
         label: 'Open Recent',
@@ -326,7 +341,7 @@ export class MenuManager {
     ];
 
     // Developer tools in development mode or if enabled
-    if (this.config.developmentMode) {
+    if (this.config.developmentMode || this.developerTools) {
       submenu.push(
         { type: 'separator' },
         {
@@ -335,9 +350,10 @@ export class MenuManager {
             process.platform === 'darwin' ? 'Alt+Cmd+I' : 'Ctrl+Shift+I',
           click: () => this.sendCommand('view:dev-tools'),
         },
-        { role: 'reload' },
-        { role: 'forceReload' },
       );
+    }
+    if (this.config.developmentMode) {
+      submenu.push({ role: 'reload' }, { role: 'forceReload' });
     }
 
     return {

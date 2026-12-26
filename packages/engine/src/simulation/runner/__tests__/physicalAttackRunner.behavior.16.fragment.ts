@@ -4,10 +4,7 @@
  */
 
 import {
-  Facing,
   GameEventType,
-  GameSide,
-  type IGameState,
   type IRepresentedMinefieldState,
   type IUnitDestroyedPayload,
   MovementType,
@@ -16,8 +13,6 @@ import {
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
 import {
-  createUnit,
-  createState,
   scriptedD6Random,
   createPhysicalGrid,
   createDominoChargeGrid,
@@ -27,44 +22,22 @@ import {
   damageEventsFor,
   resolvedPayload,
   expectPendingPSR,
+  expectUnmoved,
+  createDominoChargeState,
 } from './physicalAttackRunner.behavior.test-helpers';
 
 it('applies represented emp coordinate minefield effects during domino fallout without conventional damage', () => {
-  const baseState = createState();
   const mineCoord = { q: 1, r: 3 };
   const empMinefield: IRepresentedMinefieldState = {
     type: 'emp',
     damagePerLeg: 5,
     source: 'scenario',
   };
-  const state: IGameState = {
-    ...baseState,
+  const state = createDominoChargeState({
     minefields: {
       '1,3': empMinefield,
     },
-    units: {
-      ...baseState.units,
-      'player-1': {
-        ...baseState.units['player-1'],
-        facing: Facing.South,
-        movementThisTurn: MovementType.Run,
-        hexesMovedThisTurn: 5,
-        piloting: 0,
-      },
-      'domino-blocker': createUnit(
-        'domino-blocker',
-        GameSide.Opponent,
-        { q: 1, r: 1 },
-        { pilotConscious: false },
-      ),
-      'domino-tail': createUnit(
-        'domino-tail',
-        GameSide.Opponent,
-        { q: 1, r: 2 },
-        { pilotConscious: false },
-      ),
-    },
-  };
+  });
   const { events, result } = runPhaseWithState(
     'charge',
     state,
@@ -102,19 +75,16 @@ it('applies represented emp coordinate minefield effects during domino fallout w
   expect(
     events.find((event) => event.type === GameEventType.MinefieldChanged)
       ?.payload,
-  ).toMatchObject({
+  ).toEqual({
     hex: mineCoord,
-    minefield: {
-      ...empMinefield,
-      detonated: true,
-    },
-    operation: 'detonate',
+    operation: 'remove',
     reason: 'movement_detonation',
+    // Everybody sees a field go off, so the event names it.
+    minefield: expect.objectContaining({ type: 'emp' }),
+    sourceUnitId: 'domino-tail',
   });
-  expect(result.minefields?.['1,3']).toEqual({
-    ...empMinefield,
-    detonated: true,
-  });
+  // One EMP pulse uses the field up (TWGameManager.checkEMPMines :8532-8581).
+  expect(result.minefields?.['1,3']).toBeUndefined();
   expectPendingPSR(result, 'domino-tail', PSRTrigger.DominoEffect, {
     reason: 'Domino effect',
     additionalModifier: 0,
@@ -122,32 +92,7 @@ it('applies represented emp coordinate minefield effects during domino fallout w
 });
 
 it('does not emit partial charge domino displacement when the downstream chain is blocked', () => {
-  const baseState = createState();
-  const state: IGameState = {
-    ...baseState,
-    units: {
-      ...baseState.units,
-      'player-1': {
-        ...baseState.units['player-1'],
-        facing: Facing.South,
-        movementThisTurn: MovementType.Run,
-        hexesMovedThisTurn: 5,
-        piloting: 0,
-      },
-      'domino-blocker': createUnit(
-        'domino-blocker',
-        GameSide.Opponent,
-        { q: 1, r: 1 },
-        { pilotConscious: false },
-      ),
-      'domino-tail': createUnit(
-        'domino-tail',
-        GameSide.Opponent,
-        { q: 1, r: 2 },
-        { pilotConscious: false },
-      ),
-    },
-  };
+  const state = createDominoChargeState();
   const { events, result } = runPhaseWithState(
     'charge',
     state,
@@ -202,33 +147,7 @@ it('keeps a successful charge in place when target displacement is blocked', () 
   expect(damageEventsFor(events, 'opponent-1')).toHaveLength(6);
   expect(damageEventsFor(events, 'player-1').length).toBeGreaterThan(0);
   expect(destroyed).toBeUndefined();
-  expect(result.units['opponent-1'].position).toEqual({ q: 1, r: 0 });
-  expect(result.units['player-1'].position).toEqual({ q: 0, r: 0 });
-  expect(result.units['opponent-1'].pendingPSRs).not.toContainEqual(
-    expect.objectContaining({ reasonCode: PSRTrigger.Charged }),
-  );
-  expect(result.units['player-1'].pendingPSRs).not.toContainEqual(
-    expect.objectContaining({ reasonCode: PSRTrigger.Charged }),
-  );
-});
-
-it('keeps a successful charge in place when displacement would climb too high', () => {
-  const { events, result } = runPhase('charge', {
-    attacker: {
-      movementThisTurn: MovementType.Run,
-      hexesMovedThisTurn: 5,
-    },
-    grid: createPhysicalGrid({ displacementElevation: 3 }),
-  });
-
-  expect(resolvedPayload(events)).toMatchObject({
-    attackType: 'charge',
-    hit: true,
-    damage: 26,
-  });
-  expect(resolvedPayload(events).displacements).toBeUndefined();
-  expect(result.units['opponent-1'].position).toEqual({ q: 1, r: 0 });
-  expect(result.units['player-1'].position).toEqual({ q: 0, r: 0 });
+  expectUnmoved(result);
   expect(result.units['opponent-1'].pendingPSRs).not.toContainEqual(
     expect.objectContaining({ reasonCode: PSRTrigger.Charged }),
   );
@@ -238,20 +157,25 @@ it('keeps a successful charge in place when displacement would climb too high', 
 });
 
 it.each([
-  ['impassable terrain', 'impassable'],
+  ['too high to climb', { displacementElevation: 3 }],
+  ['impassable terrain', { chargeDisplacementTerrain: 'impassable' }],
   [
     'overgrown woods terrain',
-    JSON.stringify([{ type: TerrainType.HeavyWoods, level: 3 }]),
+    {
+      chargeDisplacementTerrain: JSON.stringify([
+        { type: TerrainType.HeavyWoods, level: 3 },
+      ]),
+    },
   ],
 ])(
   'keeps a successful charge in place when displacement destination is %s',
-  (_label, chargeDisplacementTerrain) => {
+  (_label, destination) => {
     const { events, result } = runPhase('charge', {
       attacker: {
         movementThisTurn: MovementType.Run,
         hexesMovedThisTurn: 5,
       },
-      grid: createPhysicalGrid({ chargeDisplacementTerrain }),
+      grid: createPhysicalGrid(destination),
     });
 
     expect(resolvedPayload(events)).toMatchObject({
@@ -260,8 +184,7 @@ it.each([
       damage: 26,
     });
     expect(resolvedPayload(events).displacements).toBeUndefined();
-    expect(result.units['opponent-1'].position).toEqual({ q: 1, r: 0 });
-    expect(result.units['player-1'].position).toEqual({ q: 0, r: 0 });
+    expectUnmoved(result);
     expect(result.units['opponent-1'].pendingPSRs).not.toContainEqual(
       expect.objectContaining({ reasonCode: PSRTrigger.Charged }),
     );

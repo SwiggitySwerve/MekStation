@@ -1,14 +1,21 @@
 import type { NextRouter } from 'next/router';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IMission } from '@/types/campaign/Mission';
-import type { IEncounter } from '@/types/encounter';
+import type {
+  IEncounter,
+  IImportedBoard,
+  IMapConfiguration,
+} from '@/types/encounter';
 
 import { battleToFight } from '@/lib/campaign/contracts/contractBattles';
-import { battleSetup } from '@/lib/campaign/encounter/buildEncounterFromScenario';
-import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
+import {
+  battleSetup,
+  missionMapRadius,
+} from '@/lib/campaign/encounter/buildEncounterFromScenario';
+import { missionOptionalRules } from '@/lib/campaign/encounter/enemyAirSupport';
 import { EncounterStatus, TerrainPreset } from '@/types/encounter';
-import { campaignOptionalRules } from '@/utils/gameplay/quirkModifiers';
 
 export function routeParam(
   value: string | string[] | undefined,
@@ -79,39 +86,54 @@ function browserSearchParam(name: string): string | null {
   return searchParam(window.location.search, name);
 }
 
-export function campaignEncounterHref({
-  encounterId,
-  campaignId,
-  missionId,
-}: {
-  readonly encounterId: string;
-  readonly campaignId: string;
-  readonly missionId: string;
-}): string {
-  return buildEncounterDetailHref(encounterId, { campaignId, missionId });
+/** What the host fights on instead of the ground the weather gives. */
+export type MissionGround =
+  | { readonly terrain: TerrainPreset; readonly mapNumber?: number }
+  | { readonly board: IImportedBoard };
+
+/** The map of a mission: the battle's own, with the host's ground if chosen. */
+export function missionMap(
+  battle: IContractBattle | undefined,
+  ground?: MissionGround | null,
+  /** Units the players send; a large force gets a larger map. */
+  playerUnits = 0,
+): IMapConfiguration {
+  return {
+    ...(battle
+      ? battleSetup(battle, playerUnits).mapConfig
+      : {
+          radius: missionMapRadius(playerUnits),
+          terrain: TerrainPreset.Clear,
+          playerDeploymentZone: 'south',
+          opponentDeploymentZone: 'north',
+        }),
+    ...ground,
+    ...(ground && 'board' in ground && { radius: ground.board.radius }),
+  };
 }
 
 export function buildLaunchEncounter(
   campaign: ICampaign,
   missionId: string,
   battleId?: string | null,
+  ground?: MissionGround | null,
+  playerUnits = 0,
 ): IEncounter {
   const mission = campaign.missions.get(missionId);
   const battle = battleToFight(mission, battleId);
+  const mapConfig = missionMap(
+    battle,
+    ground,
+    playerUnits + (battle?.allies?.length ?? 0),
+  );
   return {
     id: `enc-${missionId}`,
     name: mission?.name ?? `Mission ${missionId}`,
     description: mission?.description ?? 'Co-op campaign mission.',
     status: EncounterStatus.Ready,
-    mapConfig: {
-      radius: 8,
-      terrain: TerrainPreset.Clear,
-      playerDeploymentZone: 'south',
-      opponentDeploymentZone: 'north',
-    },
-    victoryConditions: [],
-    ...(battle ? battleSetup(battle) : {}),
-    optionalRules: campaignOptionalRules(campaign.options),
+    mapConfig,
+    victoryConditions: battle ? battleSetup(battle).victoryConditions : [],
+    optionalRules: missionOptionalRules(battle, campaign.options),
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     campaignMeta: {

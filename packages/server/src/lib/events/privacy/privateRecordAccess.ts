@@ -1,10 +1,9 @@
 /**
- * Private-record gate and payload-free access-audit writes (PR 5).
+ * Private-record gate and payload-free access-audit writes.
  *
  * Every human lookup/export/erase/redact rechecks authorizeHumanAction
  * kind 'private-audit', then requires server-derived role gm. Access
- * rows never receive a payload column. Not a live-path chokepoint;
- * later PRs own wiring.
+ * rows never receive a payload column.
  */
 
 import type Database from 'better-sqlite3';
@@ -17,16 +16,17 @@ import type {
   PrivateRecordActorRole,
 } from '@/lib/events/privacy/IPrivateRecordRepository';
 
+import { isNonempty } from '@/lib/events/audit/actionAuditGuards';
 import {
   isAuthorizedViewer,
   type IAuthorizedViewer,
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import {
   authorizeHumanAction,
-  isHumanActionAuthorizationError,
+  HumanActionAuthorizationError,
 } from '@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate';
 
-import { isNonempty, throwAccessDenied } from './privateRecordGuards';
+import { throwAccessDenied } from './privateRecordGuards';
 
 const INSERT_ACCESS_SQL = `INSERT INTO private_access_audit (
   opaque_ref, actor_principal_id, actor_role, purpose, result,
@@ -59,7 +59,7 @@ export class PrivateRecordAccessLog {
         },
       );
     } catch (error) {
-      if (isHumanActionAuthorizationError(error)) {
+      if (error instanceof HumanActionAuthorizationError) {
         this.insertDenied(input, null, opaqueRef, purpose, error.code);
         throwAccessDenied();
       }

@@ -7,15 +7,16 @@ name: Actions Cache Prune
 # snapshots, per-run Jest result seeds and old lockfile hashes are dead
 # weight. scripts/ci/actions-cache-prune.mjs keeps the newest entry of every
 # family (and the one before it while it was used in the last day) and
-# deletes the rest, plus any closed pull request's caches. No PR job changes.
+# deletes the rest, plus the caches of closed pull requests and deleted
+# branches. No PR job changes.
 #
-# Live: PRUNE_LIVE below is "true", so a scheduled or PR Checks-triggered run
+# Live: PRUNE_LIVE below is "true", so a scheduled or daily-run-triggered run
 # deletes, and a dispatch deletes only with dry_run unticked (it defaults to
 # ticked). With dry_run ticked, or PRUNE_LIVE set to anything but "true", a
 # run lists and logs the plan, deletes nothing and exits 0.
 #
-# GitHub delivers this repository's scheduled runs late and rarely, so main's
-# finished PR Checks runs trigger a prune too; the cron stays as a backstop.
+# GitHub delivers this repository's scheduled runs late and rarely, so the
+# daily PR Checks run triggers a prune when it finishes, too.
 
 on:
   schedule:
@@ -49,14 +50,14 @@ jobs:
     name: Delete unreachable Actions caches
     # Trusted code only: a dispatch from another branch would run that
     # branch's script with the write token. workflow_run runs main's file
-    # with the write token whatever started PR Checks, so only a finished
-    # push or schedule run of main in this repository starts a prune: never a
+    # with the write token whatever started PR Checks, so only the finished
+    # daily run of main in this repository starts a prune: never a push's or a
     # pull request's (a fork's head branch can be named main), and never a
     # cancelled or skipped one.
     if: >-
       github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' ||
       (github.event.workflow_run.head_branch == 'main' &&
-      (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'schedule') &&
+      github.event.workflow_run.event == 'schedule' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
       (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure')))
     runs-on: ubuntu-latest
@@ -77,7 +78,7 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
-      - name: Delete (or list) superseded and closed-PR caches
+      - name: Delete (or list) superseded, closed-PR and deleted-branch caches
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}

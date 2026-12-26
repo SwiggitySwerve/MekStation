@@ -1,13 +1,13 @@
 /**
- * Server-internal action-audit contract (authority-audit PR 4, design D3).
+ * Server-internal action-audit contract.
  *
- * Stays inside the trusted boundary (design D2): no IAuthorizedViewer,
+ * Stays inside the trusted boundary: no IAuthorizedViewer,
  * no viewer projection, no transport shape. Actor/authority fields on a
  * record are SERVER-derived values the caller already resolved. Live
- * intent/command wiring is owned by later PRs.
+ * intent/command wiring is not part of this module.
  *
- * Private free-text reasons are PR 5 (design D4). This module only
- * admits the closed id-free safe_reason_code set.
+ * Private free-text reasons belong in the private-record store. This
+ * module only admits the closed id-free safe_reason_code set.
  */
 
 const ACTION_AUDIT_ACTOR_ROLES = ['gm', 'player'] as const;
@@ -20,7 +20,7 @@ const ACTION_AUDIT_INSERT_STATES = [
   'timed-out',
 ] as const;
 
-const ACTION_AUDIT_LIFECYCLE_STATES = [
+export const ACTION_AUDIT_LIFECYCLE_STATES = [
   ...ACTION_AUDIT_INSERT_STATES,
   'published',
 ] as const;
@@ -29,7 +29,8 @@ export type ActionAuditLifecycleState =
 
 /**
  * Closed id-free reason codes. Keep in lockstep with the v11 SQL CHECK.
- * Rejected codes match PR 3 gate refusals plus a generic command reject.
+ * Rejected codes match the human-action gate's refusals plus a generic
+ * command reject.
  */
 const ACTION_AUDIT_SAFE_REASON_CODES = [
   'invalid-request',
@@ -48,12 +49,7 @@ const SAFE_REASON_SET: ReadonlySet<string> = new Set(
 );
 const ACTOR_ROLE_SET: ReadonlySet<string> = new Set(ACTION_AUDIT_ACTOR_ROLES);
 
-export type ActionAuditErrorCode =
-  | 'identity-conflict'
-  | 'invalid-record'
-  | 'not-accepted'
-  | 'not-found'
-  | 'receipt-conflict';
+export type ActionAuditErrorCode = 'identity-conflict' | 'invalid-record';
 
 export class ActionAuditError extends Error {
   public override readonly name = 'ActionAuditError';
@@ -63,13 +59,6 @@ export class ActionAuditError extends Error {
   ) {
     super(message);
   }
-}
-
-/** True only for ActionAuditError instances, not structural copies. */
-export function isActionAuditError(
-  candidate: unknown,
-): candidate is ActionAuditError {
-  return candidate instanceof ActionAuditError;
 }
 
 /** True when value is one of the closed safe reason codes. */
@@ -153,11 +142,6 @@ export type ActionAuditWriteResult =
  */
 export interface IActionAuditRepository {
   recordLifecycle(input: IActionAuditInsert): ActionAuditWriteResult;
-  linkPublishedReceipt(
-    commandId: string,
-    publishedReceiptId: string,
-    stampedAt: string,
-  ): ActionAuditWriteResult;
   readByCommandId(commandId: string): IActionAuditRecord | null;
   readBySession(campaignSessionId: string): readonly IActionAuditRecord[];
 }

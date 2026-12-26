@@ -1,5 +1,5 @@
 /**
- * Redeeming a share on the consuming device (task 2.2, design D2).
+ * Redeeming a share on the consuming device.
  *
  * This is the flow that finally PRODUCES a `role: 'replica'` campaign
  * record. Until now every stored campaign was a source, because a
@@ -25,7 +25,7 @@
 import type { ICampaignGrantToken } from '@/lib/campaign/grants/ICampaignGrantStore';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
-import { verifySignature } from '@/services/vault/IdentityService';
+import { fromBase64, verifySignature } from '@/services/vault/IdentityService';
 
 import { canonicalGrantTokenPayload } from './campaignGrantToken';
 
@@ -81,11 +81,6 @@ function asToken(value: unknown): ICampaignGrantToken | null {
     if (typeof scope !== 'string' || scope.length === 0) return null;
   }
   return value as ICampaignGrantToken;
-}
-
-/** Base64 to bytes without assuming a browser or Node-only global. */
-function fromBase64(value: string): Uint8Array<ArrayBuffer> {
-  return Uint8Array.from(Buffer.from(value, 'base64'));
 }
 
 /**

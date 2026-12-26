@@ -403,20 +403,6 @@ describe('Vehicle BV fail-closed structural & hull input guards', () => {
         ),
       ).toThrow(/unitType/i);
     });
-
-    it.each([
-      ['ac-2-carrier', undefined],
-      ['hte-micro-copter', undefined],
-      ['ac-2-carrier-primitive', 'SupportVehicle'],
-    ] as const)(
-      'rejects %s missing serialized armor before domain dispatch',
-      (id, unitType) => {
-        const { armor: _dropped, ...partial } = loadVehicleContract(id);
-        expect(() =>
-          calculateUnitBV(unitType ? { ...partial, unitType } : partial),
-        ).toThrow('Missing required BV fact: armor');
-      },
-    );
   });
 
   describe('preserves legitimate zero armor, sparse shapes, family dispatch, and canonical BV', () => {

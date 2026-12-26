@@ -40,6 +40,16 @@ For example, a bad mount leaves the calculated drive mass visible.
   callers. Aerospace engines that would need the fission minimum in
   Engine.java:428-430 currently report an unavailable result.
 
+## Minimum crew and officers
+
+`sourceCrew.ts` owns the gunner count, the minimum crew and the officer count of
+small craft above 25 tons, DropShips, JumpShips, WarShips and stations
+(`Compute.java:7517-7519,7547-7566`; `TestEntity.java:456-482`;
+`TestSmallCraft.java:311-332,775-794`;
+`TestAdvancedAerospace.java:322-348,868-882`). Crew means the stated crew less
+bay personnel. Published small craft JSON keeps no officer or gunner counts, so
+only BLK sources and capital definitions are checked.
+
 ## Native armor codes, targeting computers and live BV armor
 
 Source BV resolves numeric armor codes through `getNativeArmorName`, the
@@ -258,9 +268,7 @@ By family:
 `Math.ceil(walk * 1.5)`, and `AeroBVCalculator.java:184-186` reads
 `getRunMP(BV_CALCULATION)` for the offensive speed factor.
 
-Not covered: `BlkParserService.extractAerospace` (a parse result with no
-production consumer) reports `2 x safeThrust`. Gameplay `runtimeCapability`
-already rounds LAM fighter-mode run upward. Other aerospace BV terms that differ
+Gameplay `runtimeCapability` already rounds LAM fighter-mode run upward. Other aerospace BV terms that differ
 from `AeroBVCalculator` are not changed by this rule.
 
 ## Battle value
@@ -377,8 +385,8 @@ offensive equipment split. Reusing it would change this rule's exact identity
 matching and its defensive ammo cap; this change does not alter that policy.
 
 All supported aerospace subtypes use the sum of defense and offense before
-pilot adjustment and rounding. `getAerospaceSubTypeMultiplier` and the public
-breakdown field remain as neutral 1 for compatibility. Java's full path uses
+pilot adjustment and rounding; the breakdown's `subTypeMultiplier` stays 1.
+Java's full path uses
 `AeroBVCalculator` for all four families (factory at `BVCalculator.java:103-118`),
 inherits `HeatTrackingBVCalculator` without a summary override, and sums at
 `BVCalculator.java:1159-1182`. `AeroBVCalculator.java:159-179` then handles
@@ -472,8 +480,7 @@ contract inputs both carry BAR to this owner.
 Source ammo classification survives catalog aliases. Ammo is excluded from the
 forward/rear weapon pool, accumulated by native ammo type/rack and capped by
 matching weapon BV before speed (`BVCalculator.java:1045-1091,1190-1247`). The
-existing exact-key ammo API remains the non-FWS compatibility path. The shared
-support fire-control owner in `vehicleBVOffensive.ts` supplies basic/advanced/no
+shared support fire-control owner in `vehicleBVOffensive.ts` supplies basic/advanced/no
 FCS factors to both weapons and capped ammo (`BVCalculator.java:966-976`).
 
 Unresolved prototype weapons remain unresolved. Catalog values and

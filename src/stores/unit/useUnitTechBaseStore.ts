@@ -27,7 +27,12 @@ import {
 
 import type { UnitSliceGetFn, UnitSliceSetFn } from './unitSliceTypes';
 
-import { fitHeatSinks } from './useUnitStructureStore.helpers';
+import {
+  applyEngineTypeChange,
+  enhancementTechBase,
+  fitFrameSlots,
+  fitHeatSinks,
+} from './useUnitStructureStore.helpers';
 
 // =============================================================================
 // Types
@@ -39,7 +44,6 @@ export interface UnitTechBaseActions {
     component: keyof IComponentTechBases,
     techBase: TechBase,
   ) => void;
-  setAllComponentTechBases: (techBases: IComponentTechBases) => void;
 }
 
 const techBaseByMode: Partial<Record<TechBaseMode, TechBase>> = {
@@ -227,20 +231,20 @@ export function createTechBaseSlice(
           mode,
         );
 
-        // Re-sync enhancement equipment since MASC calculation differs by tech base
-        const engineWeight = calculateEngineWeight(
-          state.engineRating,
-          validatedSelections.engineType ?? state.engineType,
-        );
-        const nonEnhancementEquipment = filterOutEnhancementEquipment(
-          state.equipment,
-        );
-        const enhancementEquipment = createEnhancementEquipmentList(
-          state.enhancement,
-          state.tonnage,
-          newTechBase,
-          engineWeight,
-        );
+        // Displace for the new engine, then refit heat sinks and enhancement gear
+        // (MASC differs by tech base), as an engine change does.
+        const equipment = applyEngineTypeChange({
+          equipment: state.equipment,
+          oldEngineType: state.engineType,
+          newEngineType: validatedSelections.engineType ?? state.engineType,
+          gyroType: state.gyroType,
+          engineRating: state.engineRating,
+          heatSinkType: validatedSelections.heatSinkType ?? state.heatSinkType,
+          heatSinkCount: state.heatSinkCount,
+          enhancement: state.enhancement,
+          tonnage: state.tonnage,
+          techBase: newTechBase,
+        });
 
         return {
           techBaseMode: mode,
@@ -248,7 +252,7 @@ export function createTechBaseSlice(
           componentTechBases: newComponentTechBases,
           selectionMemory: updatedMemory,
           ...validatedSelections,
-          equipment: [...nonEnhancementEquipment, ...enhancementEquipment],
+          equipment: fitFrameSlots(equipment, state, validatedSelections),
           isModified: true,
           lastModifiedAt: Date.now(),
         };
@@ -277,9 +281,19 @@ export function createTechBaseSlice(
           state.equipment,
           selectionUpdates,
         );
+        const { engineType } = selectionUpdates;
+        const engineFittedEquipment = engineType
+          ? applyEngineTypeChange({
+              ...state,
+              equipment: heatSyncedEquipment,
+              oldEngineType: state.engineType,
+              newEngineType: engineType,
+              techBase: enhancementTechBase(state),
+            })
+          : heatSyncedEquipment;
         const updatedEquipment = syncEnhancementEquipment(
           state,
-          heatSyncedEquipment,
+          engineFittedEquipment,
           component as TechBaseComponent,
           oldTechBase,
           techBase,
@@ -292,17 +306,10 @@ export function createTechBaseSlice(
           },
           selectionMemory: updatedMemory,
           ...selectionUpdates,
-          equipment: updatedEquipment,
+          equipment: fitFrameSlots(updatedEquipment, state, selectionUpdates),
           isModified: true,
           lastModifiedAt: Date.now(),
         };
-      }),
-
-    setAllComponentTechBases: (techBases) =>
-      set({
-        componentTechBases: techBases,
-        isModified: true,
-        lastModifiedAt: Date.now(),
       }),
   };
 }

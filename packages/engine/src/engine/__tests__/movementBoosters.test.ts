@@ -22,6 +22,7 @@ import {
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { hexNeighbor } from '@/utils/gameplay/hexMath';
 import { forecastAcceptedMove } from '@/utils/gameplay/movement/acceptedMoveForecast';
+import { forecastPsrTargetNumber } from '@/utils/gameplay/movement/movementCheckForecast';
 import { TACOPS_SPRINT } from '@/utils/gameplay/movement/movementRuleIds';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { projectAssignedPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
@@ -33,6 +34,8 @@ import { InteractiveSession } from '../InteractiveSession';
 const MECHS = 'battlemechs/';
 /** Walk 8, MASC. */
 const MERCURY = `${MECHS}2-star-league/advanced/Mercury MCY-99.json`;
+/** MASC, and Endo Steel in the last two slots of each leg. */
+const HERMES = `${MECHS}2-star-league/advanced/Hermes HER-1Sb.json`;
 /** Walk 5, Supercharger. */
 const HACHIWARA = `${MECHS}4-clan-invasion/standard/Hachiwara HCA-3T.json`;
 /** Walk 5, both. */
@@ -228,11 +231,23 @@ it('adds the ground to the fast sprint roll, not to the booster roll', () => {
       .filter((event) => event.type === GameEventType.PSRTriggered)
       .map((event) => event.payload as IPSRTriggeredPayload)
       .filter((psr) => psr.reasonCode === PSRTrigger.SprintingWithBooster)
-      .map((psr) => [psr.reason, psr.additionalModifier]),
+      .map((psr) => [psr.reason, psr.noGround]),
   ).toEqual([
-    ['Sprinting with MASC or Supercharger', 1],
-    ['Booster used in a sprint', 0],
+    ['Sprinting with MASC or Supercharger', undefined],
+    ['Booster used in a sprint', true],
   ]);
+  const pilot = session.getState().units.p;
+  expect(
+    (pilot.pendingPSRs ?? []).map((psr) =>
+      forecastPsrTargetNumber(psr, {
+        state: pilot,
+        unit: { piloting: 5 },
+        optionalRules: undefined,
+        ground: { grid },
+      }),
+    ),
+    // Both take the sprint's +2; the sand under the last hex counts once.
+  ).toEqual([8, 7]);
 });
 
 it('raises the target number when MASC is used turn after turn', () => {
@@ -276,6 +291,16 @@ it('hurts both legs when MASC fails, and lets the unit plot again', () => {
   const second = move(session, 12);
   expect(checks(second)).toEqual([]);
   expect(moved(second)).toBe(true);
+});
+
+it('hurts a working part of each leg, never its Endo Steel', () => {
+  // In each leg the first pair finds Endo Steel and the next one an actuator.
+  const session = battle(HERMES, [1, 1, 1, 5, 1, 1, 1, 6, 1, 2]);
+  session.activateMovementEnhancement('p', 'MASC');
+  const { walkMP } = session.getMovementCapability('p')!;
+  expect(
+    criticals(move(session, walkMP * 2)).map((hit) => hit.componentName),
+  ).toEqual(['Hip', 'Upper Leg Actuator']);
 });
 
 it('destroys a Supercharger that fails, with the engine hits it rolled', () => {

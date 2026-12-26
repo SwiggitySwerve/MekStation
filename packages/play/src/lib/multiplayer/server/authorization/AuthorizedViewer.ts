@@ -1,6 +1,5 @@
 /**
- * Authorized viewer contract and membership resolver (authority-audit
- * wave PR 1, per design D1).
+ * Authorized viewer contract and membership resolver.
  *
  * Verified identity PLUS durable active membership is the ONLY way a
  * viewer context exists:
@@ -20,16 +19,16 @@
  * - Non-human principals NEVER become viewers: a membership row whose
  *   `principalKind` is not `'human'` resolves to a typed
  *   `non-human-principal` failure. Non-human subsystems must mint
- *   their own capabilities (owned by the cross-stream effect wave);
- *   nothing here converts one into human viewer authority.
+ *   their own capabilities; nothing here converts one into human viewer
+ *   authority.
  * - The cache is REVISION-BOUND: entries carry the membership revision
  *   they were minted at, every resolve re-reads the source's current
  *   revision, and a mismatch discards the cached context.
  *
- * The membership SOURCE is a server-internal port; PR 2 binds the
- * durable store when socket admission routes through this resolver.
+ * The membership SOURCE is a server-internal port;
+ * `MatchSeatMembershipSource` implements it over durable state.
  *
- * CONSUMER CONTRACT (binding on PR 2/3 and every later surface): every
+ * CONSUMER CONTRACT (binding on every surface): every
  * trust boundary - socket attachment, command, history read, branch
  * operation, timeline, export, projection, private-audit - MUST call
  * `isAuthorizedViewer` on the object it received and fail closed when
@@ -69,15 +68,15 @@ export interface IMembershipRecord {
 }
 
 /**
- * Server-internal membership port (durable binding lands in PR 2).
+ * Server-internal membership port.
  *
  * REVISION INVARIANT the durable adapter MUST uphold:
  * `currentMembershipRevision` is a SESSION-SCOPED membership epoch -
  * ANY membership change in the session (join, leave, role change,
  * ownership change, revocation) bumps it, and every row returned by
  * `lookupMembership` carries the epoch current at its last write. The
- * resolver's cache and `isCurrent` compare a viewer's minted epoch to
- * the session epoch, so an un-bumped change would go unnoticed and a
+ * resolver's cache compares a viewer's minted epoch to the session
+ * epoch, so an un-bumped change would go unnoticed and a
  * per-principal-only revision would fail-closed unaffected members
  * (safe but wasteful) - the epoch contract is the intended semantics.
  */
@@ -106,9 +105,7 @@ export class AuthorizedViewerError extends Error {
   }
 }
 
-// ---------------------------------------------------------------------------
 // Verified principals - server-minted identity proof.
-// ---------------------------------------------------------------------------
 
 export interface IVerifiedPrincipal {
   readonly principalId: string;
@@ -143,9 +140,7 @@ export function isVerifiedPrincipal(
   );
 }
 
-// ---------------------------------------------------------------------------
 // Viewer minting - module-private, registry-branded, non-serializable.
-// ---------------------------------------------------------------------------
 
 const MINTED_VIEWERS = new WeakSet<IAuthorizedViewer>();
 
@@ -187,9 +182,7 @@ export function isAuthorizedViewer(
   );
 }
 
-// ---------------------------------------------------------------------------
 // Resolver with revision-bound cache.
-// ---------------------------------------------------------------------------
 
 interface ICacheEntry {
   readonly viewer: IAuthorizedViewer;
@@ -282,17 +275,5 @@ export class AuthorizedViewerResolver {
       revision: record.membershipRevision,
     });
     return viewer;
-  }
-
-  /**
-   * True while the viewer's membership revision is still the session's
-   * current revision - the recheck gates in later PRs use this.
-   */
-  public async isCurrent(viewer: IAuthorizedViewer): Promise<boolean> {
-    if (!isAuthorizedViewer(viewer)) return false;
-    const currentRevision = await this.source.currentMembershipRevision(
-      viewer.campaignSessionId,
-    );
-    return viewer.membershipRevision === currentRevision;
   }
 }

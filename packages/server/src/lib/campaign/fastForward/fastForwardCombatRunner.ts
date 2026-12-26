@@ -14,7 +14,7 @@
  * This runner mirrors that chain step for step, synthesizing a
  * `CampaignMissionSource` one-mission view per bridged scenario and
  * driving `materializeCampaignMissionEncounter` UNCHANGED through the
- * in-process router (design D3). Trade-off recorded (D2): the
+ * in-process router. Trade-off recorded: the
  * materializer stamps its own deterministic OpFor/map/victory config —
  * NOT the bridge's BV-matched `opForConfig` or scenario-derived
  * conditions — so fast-forwarded battles are campaign-linkage-faithful
@@ -66,6 +66,7 @@ import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBu
 import { readCampaignJournalState } from '@/lib/campaign/authority/campaignRecordJournalState';
 import { resolveCampaignAuthorityFromStores } from '@/lib/campaign/authority/resolveCampaignAuthorityFromStores';
 import { withCampaignConditions } from '@/lib/campaign/battle/battleCondition';
+import { learnSeats } from '@/lib/campaign/battle/learnSeats';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import {
   ownedForcesFromAuthority,
@@ -74,6 +75,7 @@ import {
 import { assertSessionInflictedDamage } from '@/lib/campaign/fastForward/assertSessionInflictedDamage';
 import { deriveBattleSeed } from '@/lib/campaign/fastForward/deriveBattleSeed';
 import { NobodyCanDeployError } from '@/lib/campaign/fastForward/fastForwardBattleRunner';
+import { withCrewSkills } from '@/lib/campaign/personnel/vehicleCrew';
 import {
   type CanonicalCombatCatalogSnapshot,
   admitCampaignLaunch,
@@ -104,7 +106,7 @@ import { createInProcessApiFetch } from './inProcessApiRouter';
 
 type FetchImpl = typeof fetch;
 
-/** The campaign roster the runner reads and re-links to stored pilots. */
+/** The campaign roster the runner reads. */
 export interface IFastForwardRoster {
   readonly units: IRosterUnitProjection[];
   readonly pilots: ICampaignRosterEntry[];
@@ -117,7 +119,6 @@ export interface IFastForwardRoster {
 export interface IFastForwardCampaignStores {
   readonly getCampaign: () => ICampaign | null;
   readonly getRoster: () => IFastForwardRoster;
-  readonly setRoster: (roster: IFastForwardRoster) => void;
   readonly vault: Pick<IPilotVaultPort, 'getState'>;
   /** False when the campaign is no longer the live one. */
   readonly recordBattleUnitManifest: (
@@ -127,11 +128,11 @@ export interface IFastForwardCampaignStores {
 
 export interface FastForwardCombatRunnerOptions {
   readonly stores: IFastForwardCampaignStores;
-  /** Defaults to a fresh `createInProcessApiFetch()` (design D3). */
+  /** Defaults to a fresh `createInProcessApiFetch()`. */
   readonly fetchImpl?: FetchImpl;
   readonly catalog?: CanonicalCombatCatalogSnapshot;
   /**
-   * The head this run is entitled to launch from (umbrella 10.3).
+   * The head this run is entitled to launch from.
    *
    * Supplied by the caller rather than read here, and deliberately so:
    * a runner that read the head immediately before each battle would
@@ -170,12 +171,6 @@ interface EncounterApiGetResponse {
   readonly encounter: IEncounter;
 }
 
-// =============================================================================
-// Router read-back helpers (design D2 task 3.3(c): read created forces
-// back through the router rather than trusting the materializer's own
-// narrow result shape, which carries only the encounter id).
-// =============================================================================
-
 async function readJson<T>(response: Response, context: string): Promise<T> {
   if (!response.ok) {
     throw new Error(
@@ -197,6 +192,7 @@ async function readEncounter(
   return payload.encounter;
 }
 
+/** Reads a created force back through the router: the materializer returns only the encounter id. */
 async function readForce(
   fetchImpl: FetchImpl,
   forceId: string,
@@ -211,10 +207,6 @@ async function readForce(
   return payload.force;
 }
 
-// =============================================================================
-// Roster resolution (task 3.3(a))
-// =============================================================================
-
 /**
  * Resolve "the roster units assigned to a bridged scenario's team": the
  * scenario's bridged encounter carries `playerForce.forceId` (the
@@ -227,11 +219,8 @@ function resolveTeamRoster(
   stores: IFastForwardCampaignStores,
   campaign: ICampaignWithBridgeState,
   bridged: IEncounter,
+  teamForceId: string,
 ): readonly IRosterUnitProjection[] {
-  const teamForceId = bridged.playerForce?.forceId;
-  if (!teamForceId) {
-    return [];
-  }
   const teamForce = campaign.forces.get(teamForceId);
   if (!teamForce) {
     throw new Error(
@@ -251,75 +240,32 @@ function resolveTeamRoster(
 }
 
 /**
- * Ensure every roster unit's `pilotId` resolves to a real SQLite
- * `PilotRepository` row.
- *
- * Verified during authoring: `PUT /api/forces/assignments/:id` →
- * `ForceService.assignPilotAndUnit` validates the assignment body's
- * `pilotId` against `getPilotRepository().getById(pilotId)` and rejects
- * with "Pilot not found" otherwise — the fixture's roster-store pilot
- * ids (`vault-pilot-NNN`) are a Zustand-only concept with no SQLite row
- * behind them, so materialization would fail without this step.
- *
- * Creates a real pilot row through the SAME repository the assignment
- * handler reads (`getPilotRepository().create`) — the exact precedent
- * `forceMultiAssignment.real.test.ts`'s `createPersistentPilot` helper
- * uses, cited by design D3 — then renames the roster store's pilotId
- * (both the roster entry AND the roster-unit projection) from the
- * fixture's placeholder id to the real SQLite-assigned one, so every
- * downstream lookup — the materializer's assignment body, task 3.2's D9
- * pilot-attribution resolution — references the SAME id consistently.
- * Idempotent: a roster unit whose `pilotId` already resolves in SQLite
- * (a prior call already remapped it) is left untouched.
+ * Stores every roster unit's pilot that has no row yet, because
+ * `ForceService.assignPilotAndUnit` refuses an unknown pilot. The row takes the
+ * id the roster already uses: injuries are rolled on the pilot's id, so a
+ * random one would hurt people differently in every run.
  */
 function ensureRealPilotIds(
-  stores: IFastForwardCampaignStores,
   rosterUnits: readonly IRosterUnitProjection[],
-): readonly IRosterUnitProjection[] {
+): void {
   const repo = getPilotRepository();
-  const remap = new Map<string, string>();
-
-  for (const unit of rosterUnits) {
-    const pilotId = unit.pilotId;
+  for (const { pilotId, unitId, unitName } of rosterUnits) {
     if (!pilotId || repo.exists(pilotId)) continue;
-    const created = repo.create({
-      identity: { name: unit.unitName },
-      type: PilotType.Persistent,
-      skills: { gunnery: 4, piloting: 5 },
-    });
-    if (!created.success || !created.id) {
+    const created = repo.create(
+      {
+        identity: { name: unitName },
+        type: PilotType.Persistent,
+        skills: { gunnery: 4, piloting: 5 },
+      },
+      pilotId,
+    );
+    if (!created.success) {
       throw new Error(
-        `fastForwardCombatRunner: failed to bootstrap a real SQLite pilot for roster unit ${unit.unitId} (fixture pilotId ${pilotId}): ${created.error ?? 'unknown error'}`,
+        `fastForwardCombatRunner: failed to bootstrap a real SQLite pilot for roster unit ${unitId} (pilotId ${pilotId}): ${created.error ?? 'unknown error'}`,
       );
     }
-    remap.set(pilotId, created.id);
   }
-
-  if (remap.size === 0) {
-    return rosterUnits;
-  }
-
-  const rosterState = stores.getRoster();
-  stores.setRoster({
-    pilots: rosterState.pilots.map((entry) => {
-      const nextId = remap.get(entry.pilotId);
-      return nextId ? { ...entry, pilotId: nextId } : entry;
-    }),
-    units: rosterState.units.map((unit) => {
-      const nextId = unit.pilotId ? remap.get(unit.pilotId) : undefined;
-      return nextId ? { ...unit, pilotId: nextId } : unit;
-    }),
-  });
-
-  return rosterUnits.map((unit) => {
-    const nextId = unit.pilotId ? remap.get(unit.pilotId) : undefined;
-    return nextId ? { ...unit, pilotId: nextId } : unit;
-  });
 }
-
-// =============================================================================
-// Who deploys
-// =============================================================================
 
 /** Blockers that mean the campaign's records are unusable, not that a unit is unfit. */
 const BROKEN_RECORD_BLOCKERS: ReadonlySet<string> = new Set([
@@ -353,10 +299,6 @@ function withoutUnits(
       .filter((slot) => slot.units.length > 0),
   };
 }
-
-// =============================================================================
-// Runner
-// =============================================================================
 
 /**
  * Fight one bridged scenario end-to-end and publish the outcome.
@@ -397,7 +339,8 @@ export async function runFastForwardBattle(
       `fastForwardCombatRunner: scenario ${handoff.scenarioId} has no bridged encounter on the current campaign snapshot`,
     );
   }
-  if (!bridged.playerForce?.forceId) {
+  const teamForceId = bridged.playerForce?.forceId;
+  if (!teamForceId) {
     // Draft-status bridged encounter — no resolvable force to fight
     // with. Skip rather than fabricate a force the bridge itself
     // couldn't resolve (design Open Questions).
@@ -421,7 +364,12 @@ export async function runFastForwardBattle(
           .rosterUnits
       : undefined,
   );
-  const readiness = resolveTeamRoster(stores, campaign, bridged).map((unit) =>
+  const readiness = resolveTeamRoster(
+    stores,
+    campaign,
+    bridged,
+    teamForceId,
+  ).map((unit) =>
     selectUnitReadiness({
       unit,
       campaign,
@@ -459,9 +407,10 @@ export async function runFastForwardBattle(
   if (!launchGate.admitted) {
     throw new Error(launchGate.blocker.message);
   }
+  learnSeats(campaign.id, rosterUnits, campaign.unitMaxStates);
   // Committed rules, read before any pilot, force or encounter write.
   const houseRules = readFastForwardBattleRules(campaign.id);
-  const launchRoster = ensureRealPilotIds(stores, rosterUnits);
+  ensureRealPilotIds(rosterUnits);
 
   // Design D2: synthesize a one-mission `CampaignMissionSource` view
   // (`Pick<ICampaign, 'id' | 'name' | 'missions'>`) keyed by the
@@ -480,6 +429,7 @@ export async function runFastForwardBattle(
   const campaignView = {
     id: campaign.id,
     name: campaign.name,
+    currentDate: campaign.currentDate,
     options: campaign.options,
     missions: new Map([[missionId, missionView]]),
   };
@@ -505,7 +455,7 @@ export async function runFastForwardBattle(
   const materialized = await materializeCampaignMissionEncounter({
     campaign: campaignView,
     missionId,
-    rosterUnits: launchRoster,
+    rosterUnits,
     readinessContext: {
       campaign,
       authority,
@@ -540,12 +490,31 @@ export async function runFastForwardBattle(
   // Task 3.3(d): real catalog-adapted construction — the same path the
   // live SP auto-resolve launch uses. Roster-linked slots resolve against
   // the admitted launch roster, so each fights as its assigned revision.
-  const pilots: readonly IPilot[] = stores.vault.getState().pilots;
+  // The vault has not read the pilots stored for this battle: the opponents
+  // and those `ensureRealPilotIds` created.
+  const vaultPilots: readonly IPilot[] = stores.vault.getState().pilots;
+  const inVault = new Set(vaultPilots.map(({ id }) => id));
+  const pilots = [
+    ...vaultPilots,
+    ...[...playerForce.assignments, ...opponentForce.assignments].flatMap(
+      ({ pilotId }) =>
+        pilotId && !inVault.has(pilotId)
+          ? (getPilotRepository().getById(pilotId) ?? [])
+          : [],
+    ),
+  ];
+  const roster = stores.getRoster();
   const prepared = await buildPreparedBattleData({
     playerForce,
     opponentForce,
-    pilots,
-    campaignRoster: launchRoster,
+    pilots: withCrewSkills(
+      pilots,
+      roster.units,
+      campaign.unitMaxStates,
+      roster.pilots,
+      campaign.options,
+    ),
+    campaignRoster: rosterUnits,
     campaignDefinitionReader,
     readCampaignDesign,
     optionalRules: materializedEncounter.optionalRules,
@@ -558,7 +527,7 @@ export async function runFastForwardBattle(
     handoff.scenarioId,
   );
   // Flags and conditions from the read-back encounter; map and victory stay
-  // default (D2).
+  // default.
   const { mapConfig, optionalRules } = materializedEncounter;
   const engine = createLiveBattleEngine({
     seed,
@@ -582,20 +551,23 @@ export async function runFastForwardBattle(
     withCampaignConditions(
       prepared,
       campaign.unitCombatStates,
-      stores.getRoster().pilots,
+      roster.pilots,
       { campaign, crew: pilots },
+      roster.units,
     ),
     linkage,
+    // Captures, injuries and salvage roll on the battle's id.
+    `match-${handoff.scenarioId}`,
   );
 
-  // Task 3.3(f): derive + publish through the lib/engine layer (design
-  // D5) — never through `usePreBattleLaunch` (the component layer).
+  // Derive + publish through the lib/engine layer — never through
+  // `usePreBattleLaunch` (the component layer).
   const outcome = deriveCombatOutcome(session, {
     contractId: handoff.contractId,
     scenarioId: handoff.scenarioId,
   });
 
-  // Task 4.1: the standing damage-invariant tripwire (design D6),
+  // The standing damage-invariant tripwire,
   // applied unconditionally to every completed fast-forward battle
   // BEFORE it goes anywhere near the production bus.
   assertSessionInflictedDamage(session, outcome);
@@ -653,17 +625,13 @@ export async function runFastForwardBattle(
 }
 
 function loadBundledCanonicalIndex(): readonly { readonly id?: unknown }[] {
-  try {
-    const parsed = JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/units/battlemechs/index.json'),
-        'utf8',
-      ),
-    ) as { units?: readonly { readonly id?: unknown }[] };
-    return parsed.units ?? [];
-  } catch {
-    return [];
-  }
+  const parsed = JSON.parse(
+    fs.readFileSync(
+      path.join(process.cwd(), 'public/data/units/battlemechs/index.json'),
+      'utf8',
+    ),
+  ) as { units?: readonly { readonly id?: unknown }[] };
+  return parsed.units ?? [];
 }
 
 /**

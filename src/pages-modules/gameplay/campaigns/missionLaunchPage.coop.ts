@@ -5,19 +5,19 @@ import type {
 
 import { readRecordedCoopEncounter } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
+import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { contractBattleIds } from '@/types/campaign/Mission';
+import { hiddenInformationOf } from '@/utils/gameplay/hiddenInformation';
 
 import type {
   ILaunchMissionInput,
   ICoopLaunchMissionInput,
 } from './missionLaunchPage.launch';
 
-import {
-  buildLaunchEncounter,
-  campaignEncounterHref,
-} from './missionLaunchPage.helpers';
+import { buildLaunchEncounter } from './missionLaunchPage.helpers';
 
 export function coopDestination(
   campaignId: string,
@@ -28,8 +28,7 @@ export function coopDestination(
   if (!showsBattle) return `/gameplay/campaigns/${campaignId}`;
   if (!receipt.encounterId)
     throw new Error('The host has not recorded this mission yet.');
-  return campaignEncounterHref({
-    encounterId: receipt.encounterId,
+  return buildEncounterDetailHref(receipt.encounterId, {
     campaignId,
     missionId,
   });
@@ -73,7 +72,10 @@ export async function joinRecordedCoopMission(
         ? await readRecordedCoopEncounter(
             current.missions.get(missionKey)?.scenarioIds ?? [],
             undefined,
-            contractBattleIds(current.missions.get(missionKey)),
+            [
+              ...contractBattleIds(current.missions.get(missionKey)),
+              ...lostBattleIds(current),
+            ],
           )
         : null;
     const navigated = await router.push(
@@ -101,11 +103,21 @@ export async function prepareCoopMission(
     campaign,
     missionKey,
     matchId,
-    encounter: buildLaunchEncounter(campaign, missionKey, input.battleKey),
+    encounter: buildLaunchEncounter(
+      campaign,
+      missionKey,
+      input.battleKey,
+      input.ground,
+      contributions
+        .filter(({ participation }) => participation === 'deploy')
+        .reduce((sum, { force }) => sum + force.unitIds.length, 0),
+    ),
     contributions,
     selectedUnits: roster.units,
     roster,
     launch: launchCoopMission,
+    forcesArriveLater: input.forcesArriveLater,
+    ...(input.hidden && { hidden: hiddenInformationOf(input.hidden) }),
     beforeLaunch: () => {
       if (store.getState().dayAdvanceInFlight)
         throw new Error(

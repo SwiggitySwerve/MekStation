@@ -107,7 +107,7 @@ function applyWeaponCritical(
   }
 
   if (payload.destroyed === false && isAutocannonCriticalComponent(payload)) {
-    return applyPlaytestAutocannonFirstCritical(componentDamage, payload);
+    return applyAutocannonHeld(componentDamage, payload);
   }
 
   return addDestroyedWeapon(
@@ -155,7 +155,7 @@ function applyEquipmentCritical(
     return { ...componentDamage, emergencyCoolantSystemDamaged: true };
   }
   if (payload.destroyed === false && isAutocannonCriticalComponent(payload)) {
-    return applyPlaytestAutocannonFirstCritical(componentDamage, payload);
+    return applyAutocannonHeld(componentDamage, payload);
   }
   if (isHarJelCriticalComponent(payload)) {
     return applyHarJelBreachCritical(componentDamage, payload);
@@ -192,7 +192,7 @@ function applyHarJelBreachCritical(
   };
 }
 
-function applyPlaytestAutocannonFirstCritical(
+function applyAutocannonHeld(
   componentDamage: IComponentDamageState,
   payload: ICriticalHitResolvedPayload,
 ): IComponentDamageState {

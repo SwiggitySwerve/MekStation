@@ -9,21 +9,19 @@ import type {
 import { MovementType } from '@/types/gameplay';
 import { hexDistance, hexEquals, hexLine } from '@/utils/gameplay/hexMath';
 
+import type { IMovementCostContext } from './calculations';
 import type { IGroundTurnRules } from './groundTurnRules';
 
 import { oppositeFacing } from './backwardMove';
-import {
-  getSprintMPForCapability,
-  getUnboostedRunMP,
-  type IMovementCostContext,
-} from './calculations';
 import {
   facingForHexTransition,
   groundTurnMpCost,
   shortestRotation,
   turnRunMpCost,
+  turnsFreeIntoOnlyHex,
 } from './groundTurnPricing';
 import { movementModeForPath } from './mode';
+import { getRawMaxMP } from './movementCapability';
 import { findPath } from './pathfinding';
 
 export { groundTurnMpCost };
@@ -100,24 +98,7 @@ export function maxMovementCostForCapability(
   capability: IMovementCapability | null | undefined,
   movementType: MovementType,
 ): number {
-  if (!capability) {
-    return Infinity;
-  }
-
-  switch (movementType) {
-    case MovementType.Walk:
-      return capability.walkMP;
-    case MovementType.Run:
-      return capability.runMP;
-    case MovementType.Evade:
-      return getUnboostedRunMP(capability);
-    case MovementType.Sprint:
-      return getSprintMPForCapability(capability);
-    case MovementType.Jump:
-      return capability.jumpMP;
-    default:
-      return 0;
-  }
+  return capability ? getRawMaxMP(capability, movementType) : Infinity;
 }
 
 function copyHex(coord: IHexCoordinate): IHexCoordinate {
@@ -186,7 +167,10 @@ export function prepareGroundPathTurningMpCost(params: {
         ? oppositeFacing(travel)
         : travel;
     if (requiredFacing !== null) {
-      if (!turnsAreFree) {
+      const intoOnlyHex =
+        path.length === 2 &&
+        turnsFreeIntoOnlyHex(currentFacing, requiredFacing, turnRules);
+      if (!turnsAreFree && !intoOnlyHex) {
         turningMpCost += turnRunMpCost(
           shortestRotation(currentFacing, requiredFacing),
           turnRules,
@@ -203,37 +187,6 @@ export function prepareGroundPathTurningMpCost(params: {
   return (toFacing) =>
     turningMpCost +
     turnRunMpCost(shortestRotation(currentFacing, toFacing), turnRules);
-}
-
-/**
- * The MP a final facing adds to a ground path: what the owner charges to end
- * at `toFacing` minus what it charges to end at the path's own end facing, so
- * a composer pricing a picked facing adds exactly what Lock In will charge.
- */
-export function calculateFinalFacingTurningMpCost(params: {
-  readonly path: readonly IHexCoordinate[];
-  readonly fromFacing: Facing;
-  readonly toFacing: Facing;
-  readonly startsAfterStanding?: boolean;
-  readonly turnRules?: IGroundTurnRules;
-}): number {
-  const { path, fromFacing, toFacing, startsAfterStanding, turnRules } = params;
-  return (
-    calculateGroundPathTurningMpCost({
-      path,
-      fromFacing,
-      toFacing,
-      startsAfterStanding,
-      turnRules,
-    }) -
-    calculateGroundPathTurningMpCost({
-      path,
-      fromFacing,
-      toFacing: facingForPathEnd(path, fromFacing),
-      startsAfterStanding,
-      turnRules,
-    })
-  );
 }
 
 /**

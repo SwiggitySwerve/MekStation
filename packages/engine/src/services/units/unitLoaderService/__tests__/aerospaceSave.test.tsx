@@ -1,5 +1,3 @@
-import fs from 'fs';
-
 import { exportAerospace } from '@/services/conversion/BlkExportServiceCore.exporters';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
@@ -60,11 +58,6 @@ it.each([...groups])(
         return { id: row.id, result: 'fail', error: String(error) };
       }
     });
-    if (process.env.UL25B_REPORT)
-      fs.writeFileSync(
-        `${process.env.UL25B_REPORT}/${subtype}.json`,
-        JSON.stringify(results, null, 2),
-      );
     expect(results.filter((row) => row.result === 'fail')).toEqual([]);
   },
 );

@@ -2,18 +2,13 @@
  * Defensive Systems Module
  *
  * Implements BattleTech defensive weapon systems:
- * - AMS: Reduce incoming missile cluster hits
+ * - AMS: Name the systems that intercept missiles
  * - TAG: Designate target for semi-guided LRM
  */
 
-import type { DiceRoller } from '../diceTypes';
-import type { IAMSResult, ITargetStatusFlags } from './types';
+import type { ITargetStatusFlags } from './types';
 
-import { countClusterHits, rollClusterParts } from '../clusterWeapons';
-
-// =============================================================================
 // Weapon Type Detection
-// =============================================================================
 
 export function isAMS(weaponId: string): boolean {
   const id = weaponId.toLowerCase();
@@ -37,67 +32,7 @@ export function isTAG(weaponId: string): boolean {
   );
 }
 
-// =============================================================================
-// 13.4: AMS (Anti-Missile System)
-// =============================================================================
-
-/**
- * Resolve AMS intercept against incoming missile attack.
- *
- * AMS reduces missile clusters by applying a -4 cluster-table modifier:
- * - Consumes AMS ammo per activation
- * - Cannot reduce below the cluster table's minimum roll
- *
- * @param incomingHits Number of missile hits before AMS
- * @param diceRoller Dice roller for cluster roll evidence
- * @param rackSize Missile rack size for cluster-table lookup
- * @returns AMS result with hits reduced and remaining
- */
-export function resolveAMS(
-  incomingHits: number,
-  diceRoller: DiceRoller,
-  rackSize: number = incomingHits,
-): IAMSResult {
-  const roll = diceRoller();
-  const clusterRoll = roll.total;
-  const clusterModifier = -4;
-  const modifiedClusterRoll = Math.max(2, clusterRoll + clusterModifier);
-  const hitsRemaining = countClusterHits(
-    rollClusterParts(rackSize, (index) =>
-      index === 0 ? clusterRoll : diceRoller().total,
-    ),
-    clusterModifier,
-  );
-  const hitsReduced = Math.max(0, incomingHits - hitsRemaining);
-
-  return {
-    hitsReduced,
-    hitsRemaining,
-    ammoConsumed: 1,
-    roll,
-    clusterRoll,
-    clusterModifier,
-    modifiedClusterRoll,
-  };
-}
-
-/**
- * Apply AMS reduction to missile cluster hits.
- *
- * @param originalHits Hits from cluster table
- * @param amsResult AMS intercept result
- * @returns Remaining hits after AMS reduction (minimum 0)
- */
-export function applyAMSReduction(
-  originalHits: number,
-  amsResult: IAMSResult,
-): number {
-  return Math.max(0, originalHits - amsResult.hitsReduced);
-}
-
-// =============================================================================
 // 13.7: TAG Designation
-// =============================================================================
 
 /**
  * Check if a target is TAG-designated.

@@ -44,7 +44,6 @@ import {
   parseLegacyMegaMekId,
   addMiscEquipmentAliases,
 } from './aliases';
-import { createEquipmentLoadAbort } from './equipmentLoadAbort';
 import {
   type EquipmentLoaderService,
   getEquipmentLoader,
@@ -72,16 +71,13 @@ export type EquipmentCategoryType =
 /**
  * How an initialize() attempt ended.
  *
- * `interrupted` means the document was unloading and the load was cancelled
- * part-way through: nothing failed, nothing is ready, and the attempt is worth
- * repeating.
  * `failed` means one or more catalog files (or index.json) failed to load or
  * parse: the catalog is incomplete, the registry stays not-ready with an error
  * exposed via `getError()`, and the next `initialize()` will retry.
  * Callers MUST NOT treat a resolved initialize() as proof of readiness - only
  * the `ready` outcome (or isReady()) says that.
  */
-export type EquipmentRegistryInitOutcome = 'ready' | 'interrupted' | 'failed';
+export type EquipmentRegistryInitOutcome = 'ready' | 'failed';
 
 function buildEquipmentLoadFailureError(
   errors: readonly string[],
@@ -98,19 +94,6 @@ function buildEquipmentLoadFailureError(
       ? `Can't load equipment data: catalog load was partial (${itemsLoaded} items loaded before failing)`
       : "Can't load equipment data: catalog load did not complete",
   );
-}
-
-/**
- * Equipment registry statistics
- */
-export interface IRegistryStats {
-  readonly totalItems: number;
-  readonly weapons: number;
-  readonly ammunition: number;
-  readonly electronics: number;
-  readonly miscellaneous: number;
-  readonly byTechBase: Record<string, number>;
-  readonly byRulesLevel: Record<string, number>;
 }
 
 /**
@@ -196,17 +179,8 @@ export class EquipmentRegistry {
     this.notifyListeners();
 
     if (!this.loader.getIsLoaded()) {
-      const abort = createEquipmentLoadAbort();
       try {
-        const result = await this.loader.loadOfficialEquipment(
-          undefined,
-          abort.signal,
-        );
-        if (result.interrupted) {
-          this.isInitialized = false;
-          this.notifyListeners();
-          return 'interrupted';
-        }
+        const result = await this.loader.loadOfficialEquipment();
         if (!result.success || !this.loader.getIsLoaded()) {
           const loadErrors =
             result.errors?.length > 0
@@ -222,8 +196,6 @@ export class EquipmentRegistry {
             ? error
             : new Error(`Can't load equipment data: ${String(error)}`),
         );
-      } finally {
-        abort.dispose();
       }
     }
 
@@ -238,10 +210,7 @@ export class EquipmentRegistry {
    * Build name-to-ID mappings for fast lookups
    */
   private buildNameMappings(): void {
-    this.nameToIdMap.clear();
-    this.idToTypeMap.clear();
-    this.similarIndex = null;
-    this.similarCache.clear();
+    this.clearNameMappings();
 
     // Map weapons
     this.loader.getAllWeapons().forEach((weapon) => {
@@ -452,79 +421,6 @@ export class EquipmentRegistry {
   }
 
   /**
-   * Get equipment by ID (type-safe version)
-   */
-  getWeapon = (id: string): IWeapon | null => {
-    return this.loader.getWeaponById(id);
-  };
-
-  /**
-   * Get ammunition by ID
-   */
-  getAmmunition = (id: string): IAmmunition | null => {
-    return this.loader.getAmmunitionById(id);
-  };
-
-  /**
-   * Get electronics by ID
-   */
-  getElectronics = (id: string): IElectronics | null => {
-    return this.loader.getElectronicsById(id);
-  };
-
-  /**
-   * Get misc equipment by ID
-   */
-  getMiscEquipment = (id: string): IMiscEquipment | null => {
-    return this.loader.getMiscEquipmentById(id);
-  };
-
-  /**
-   * Resolve an MTF equipment name to a canonical ID
-   */
-  resolveEquipmentName = (mtfName: string): string | null => {
-    const result = this.lookup(mtfName);
-    return result.found && result.equipment ? result.equipment.id : null;
-  };
-
-  /**
-   * Get registry statistics
-   */
-  getStats = (): IRegistryStats => {
-    const weapons = this.loader.getAllWeapons();
-    const ammunition = this.loader.getAllAmmunition();
-    const electronics = this.loader.getAllElectronics();
-    const miscellaneous = this.loader.getAllMiscEquipment();
-
-    const byTechBase: Record<string, number> = {};
-    const byRulesLevel: Record<string, number> = {};
-
-    const allEquipment = [
-      ...weapons,
-      ...ammunition,
-      ...electronics,
-      ...miscellaneous,
-    ];
-
-    allEquipment.forEach((eq) => {
-      const tb = eq.techBase.toString();
-      const rl = eq.rulesLevel.toString();
-      byTechBase[tb] = (byTechBase[tb] || 0) + 1;
-      byRulesLevel[rl] = (byRulesLevel[rl] || 0) + 1;
-    });
-
-    return {
-      totalItems: allEquipment.length,
-      weapons: weapons.length,
-      ammunition: ammunition.length,
-      electronics: electronics.length,
-      miscellaneous: miscellaneous.length,
-      byTechBase,
-      byRulesLevel,
-    };
-  };
-
-  /**
    * Check if registry is initialized and backed by a complete load
    */
   isReady = (): boolean => {
@@ -532,7 +428,7 @@ export class EquipmentRegistry {
   };
 
   /**
-   * Last load failure error, or null when idle, loading, interrupted, or ready.
+   * Last load failure error, or null when idle, loading, or ready.
    */
   getError = (): Error | null => {
     return this.lastError;

@@ -52,17 +52,6 @@ describe('InfantryPreviewTab — non-mech crash regression gate', () => {
     jest.restoreAllMocks();
   });
 
-  it('mounts inside the infantry store context without throwing', () => {
-    const store = makeInfantryStore();
-    expect(() =>
-      render(
-        <InfantryStoreContext.Provider value={store}>
-          <InfantryPreviewTab />
-        </InfantryStoreContext.Provider>,
-      ),
-    ).not.toThrow();
-  });
-
   it('PreviewTabForType routes INFANTRY to the infantry preview without throwing', () => {
     const store = makeInfantryStore();
     expect(() =>
@@ -156,27 +145,7 @@ describe('InfantryRecordSheetPreview — latest render wins', () => {
 describe('buildInfantryUnitObject — record-sheet dispatch wiring', () => {
   it('builds an object that dispatches to the infantry kind', () => {
     const store = makeInfantryStore();
-    const s = store.getState();
-    const unitObject = buildInfantryUnitObject({
-      id: s.id,
-      name: s.name,
-      chassis: s.chassis,
-      model: s.model,
-      techBase: s.techBase,
-      rulesLevel: s.rulesLevel,
-      year: s.year,
-      platoonComposition: s.platoonComposition,
-      infantryMotive: s.infantryMotive,
-      armorKit: s.armorKit,
-      primaryWeapon: s.primaryWeapon,
-      primaryWeaponId: s.primaryWeaponId,
-      secondaryWeapon: s.secondaryWeapon,
-      secondaryWeaponId: s.secondaryWeaponId,
-      secondaryWeaponCount: s.secondaryWeaponCount,
-      fieldGuns: s.fieldGuns,
-      specialization: s.specialization,
-      hasAntiMechTraining: s.hasAntiMechTraining,
-    });
+    const unitObject = buildInfantryUnitObject(store.getState());
 
     expect(getRecordSheetDispatchKind(unitObject)).toBe('infantry');
     expect(dispatchTargetFromUnit(unitObject).kind).toBe('infantry');
@@ -210,9 +179,6 @@ describe('InfantryPreviewTab print reservation', () => {
     const renderPreview = jest
       .spyOn(service, 'renderPreview')
       .mockResolvedValue(undefined);
-    const print = jest.spyOn(service, 'print').mockImplementation(() => {
-      order.push('print');
-    });
 
     const store = makeInfantryStore();
     render(
@@ -224,7 +190,6 @@ describe('InfantryPreviewTab print reservation', () => {
     order.length = 0;
     extractedForPrint.length = 0;
     renderPreview.mockClear();
-    print.mockClear();
     printRecordSheet.mockClear();
 
     const createElement = jest.spyOn(document, 'createElement');
@@ -243,7 +208,6 @@ describe('InfantryPreviewTab print reservation', () => {
       }),
     );
     expect(renderPreview).not.toHaveBeenCalled();
-    expect(print).not.toHaveBeenCalled();
     expect(
       createElement.mock.calls.some((call) => String(call[0]) === 'canvas'),
     ).toBe(false);

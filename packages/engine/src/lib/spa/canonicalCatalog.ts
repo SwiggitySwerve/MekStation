@@ -10,13 +10,13 @@
  * Roster:
  *  - 19 Piloting abilities     (catalog/pilotingSPAs.ts)
  *  - 13 Gunnery abilities      (catalog/gunnerySPAs.ts)
- *  - 7  Miscellaneous + 2 Infantry + 2 aToW
+ *  - 7  Miscellaneous + 2 Infantry + 3 aToW
  *                              (catalog/miscAndInfantrySPAs.ts)
  *  - 26 Manei Domini / proto DNI / suicide bioware
  *                              (catalog/biowareSPAs.ts)
- *  - 11 Unofficial / legacy     (catalog/unofficialSPAs.ts)
- *  - 11 Edge triggers           (catalog/edgeSPAs.ts)
- *  = 91 canonical entries.
+ *  - 13 Unofficial / legacy     (catalog/unofficialSPAs.ts)
+ *  - 15 Edge triggers           (catalog/edgeSPAs.ts)
+ *  = 95 canonical entries.
  */
 
 import type { ISPADefinition } from '@/types/spa/SPADefinition';

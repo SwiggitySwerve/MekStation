@@ -1,12 +1,14 @@
 import type { IGameOutcome } from '@/lib/battle-session/GameOutcomeCalculator';
 
 import type {
+  DuelSide,
   GameSide,
   IEncounterMeta,
   IGameCreatedPayload,
   IGameSession,
   IGameState,
 } from './GameSessionInterfaces';
+import type { MapEdge } from './GameSessionStatusEvents';
 import type { IHexGrid, IMovementCapability } from './HexGridInterfaces';
 
 /**
@@ -22,18 +24,22 @@ export interface IGameplaySessionPort {
   isGameOver(): boolean;
   getResult(): IGameOutcome | null;
   getMovementCapability(unitId: string): IMovementCapability | null;
+  /** The weight melee is resolved with; undefined for an unknown unit. */
+  getUnitTonnage?(unitId: string): number | undefined;
 }
 
 /**
  * Transitional: the three writes views still call on the session directly.
- * Deleted once they become store actions (view-model PR5).
+ * Deleted once they become store actions.
  */
 export interface IGameplaySessionIntents {
   concede(side: GameSide): void;
-  declareWithdrawal(
-    unitId: string,
-    edge: 'north' | 'south' | 'east' | 'west',
+  /** A custom objective's result; see `objectives/customVictory.ts`. */
+  declareResult(
+    by: GameSide | undefined,
+    winner: DuelSide | 'draw' | null,
   ): void;
+  declareWithdrawal(unitId: string, edge: MapEdge): void;
   completePhysicalAttack(unitId: string): void;
 }
 

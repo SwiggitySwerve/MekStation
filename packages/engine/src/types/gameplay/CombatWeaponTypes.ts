@@ -7,6 +7,12 @@ import type { FiringArc } from './HexGridInterfaces';
 import type { ISmallUnitWeaponFacts } from './SmallUnitWeaponTypes';
 import type { VehicleArmorLocation } from './VehicleCombatInterfaces';
 
+/** The last bracket a weapon fires in from an aircraft in flight. */
+export type AirReach = 'short' | 'medium' | 'long' | 'extreme';
+
+/** What a gun deals in each of those brackets (`airDamage.ts`). */
+export type AttackValues = readonly [number, number, number, number];
+
 /**
  * Simplified weapon interface for AI decision-making.
  * Contains only the fields needed to determine if a weapon can fire.
@@ -31,6 +37,24 @@ export interface IWeapon {
 
   /** Extreme range (hexes), when advanced range rules are enabled */
   readonly extremeRange?: number;
+
+  /** How far a gun of an aircraft reaches in the air. */
+  readonly airReach?: AirReach;
+
+  /** What it deals there, which counts only in flight. */
+  readonly attackValues?: AttackValues;
+
+  /** The same without the Artemis system linked to it. */
+  readonly unguidedAttackValues?: AttackValues;
+
+  /** Set while the ranges are those of the air (`flightRanges.ts`). */
+  readonly inFlight?: boolean;
+
+  /**
+   * Set while the gun is under water (`underwaterGuns.ts`): it fires there,
+   * over the ranges it has below, or not at all.
+   */
+  readonly underWater?: 'fires' | 'silent';
 
   /** Damage dealt on hit */
   readonly damage: number;
@@ -79,9 +103,8 @@ export interface IWeapon {
   readonly destroyed: boolean;
 
   /**
-   * Per `improve-bot-basic-combat-competence` task 3.1: the arc the
-   * weapon is mounted in. Front is the default (and matches the
-   * pre-change behavior — most 'Mech weapons are front-mounted).
+   * The arc the weapon is mounted in. Front is the default (most 'Mech
+   * weapons are front-mounted).
    * When present, `AttackAI.selectWeapons` filters weapons by whether
    * the target hex lies in the weapon's mounted arc given the
    * attacker's facing (and optional torso twist).
@@ -111,8 +134,8 @@ export interface IWeapon {
   readonly vehicleIsTurretMounted?: boolean;
 
   /**
-   * Per `add-ai-resource-planning` (A2) design D4: optional firing-mode
-   * metadata for multi-mode weapons — LB-X autocannons (cluster vs. slug),
+   * Optional firing-mode metadata for multi-mode weapons — LB-X
+   * autocannons (cluster vs. slug),
    * Ultra / Rotary autocannons (rate of fire). When present,
    * `AIWeaponModeSelector` picks the expected-damage-maximizing mode given
    * range, the target's armor state, and the remaining heat budget.

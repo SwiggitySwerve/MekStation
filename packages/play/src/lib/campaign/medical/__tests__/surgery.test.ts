@@ -2,10 +2,10 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { IInjury } from '@/types/campaign/Person';
 
 import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
-/* oxlint-disable @typescript-eslint/no-unsafe-assignment */
 import { performSurgery } from '../surgery';
 
 function createMockRosterEntry(id: string, name: string): ICampaignRosterEntry {
@@ -39,94 +39,6 @@ const createMockInjury = (id: string, permanent: boolean = true): IInjury => ({
   attributeModifier: 0,
 });
 
-// oxlint-disable-next-line @typescript-eslint/no-explicit-any
-function createMockOptions(): any {
-  return {
-    healingRateMultiplier: 1.0,
-    salaryMultiplier: 1.0,
-    healingWaitingPeriod: 7,
-    medicalSystem: MedicalSystem.STANDARD,
-    maxPatientsPerDoctor: 5,
-    doctorsUseAdministration: false,
-    xpPerMission: 100,
-    xpPerKill: 10,
-    xpCostMultiplier: 1.0,
-    trackTimeInService: true,
-    useEdge: true,
-    startingFunds: 100000,
-    maintenanceCostMultiplier: 1.0,
-    repairCostMultiplier: 1.0,
-    acquisitionCostMultiplier: 1.0,
-    ammoExpenditure: 'half',
-    salaryMultiplierByRank: {},
-    useRoleBasedSalaries: false,
-    useRandomSalaries: false,
-    minimumSalary: 1000,
-    salaryRandomRange: 0.1,
-    useContractNegotiation: false,
-    useStrategyResources: false,
-    useAtBPilotQualities: false,
-    useAtBMechanicalWarriors: false,
-    useAtBLandAirMechs: false,
-    useAtBVehicles: false,
-    useAtBProtoMechs: false,
-    useAtBBattleArmor: false,
-    useAtBClanPilotQualities: false,
-    useAtBClanMechanicalWarriors: false,
-    useAtBClanLandAirMechs: false,
-    useAtBClanVehicles: false,
-    useAtBClanProtoMechs: false,
-    useAtBClanBattleArmor: false,
-    useAtBInfantry: false,
-    useAtBSuperHeavyMechs: false,
-    useAtBAerospaceUnits: false,
-    useAtBDropships: false,
-    useAtBJumpships: false,
-    useAtBWarships: false,
-    useAtBSpaceStations: false,
-    useAtBSmallCraft: false,
-    useAtBFightingVehicles: false,
-    useAtBMilitaryAerospace: false,
-    useAtBCivilianAerospace: false,
-    useAtBMilitaryVTOL: false,
-    useAtBCivilianVTOL: false,
-    useAtBMilitaryGround: false,
-    useAtBCivilianGround: false,
-    useAtBMilitaryNaval: false,
-    useAtBCivilianNaval: false,
-    useAtBMilitaryInfantry: false,
-    useAtBCivilianInfantry: false,
-    useAtBMilitaryBattleArmor: false,
-    useAtBCivilianBattleArmor: false,
-    useAtBMilitaryProtoMechs: false,
-    useAtBCivilianProtoMechs: false,
-    useAtBMilitaryLargeAerospace: false,
-    useAtBCivilianLargeAerospace: false,
-    useAtBMilitarySmallCraft: false,
-    useAtBCivilianSmallCraft: false,
-    useAtBMilitaryFightingVehicles: false,
-    useAtBCivilianFightingVehicles: false,
-    useAtBMilitaryMilitaryAerospace: false,
-    useAtBCivilianMilitaryAerospace: false,
-    useAtBMilitaryVTOLAerospace: false,
-    useAtBCivilianVTOLAerospace: false,
-    useAtBMilitaryNavalAerospace: false,
-    useAtBCivilianNavalAerospace: false,
-    useAtBMilitaryInfantryAerospace: false,
-    useAtBCivilianInfantryAerospace: false,
-    useAtBMilitaryBattleArmorAerospace: false,
-    useAtBCivilianBattleArmorAerospace: false,
-    useAtBMilitaryProtoMechsAerospace: false,
-    useAtBCivilianProtoMechsAerospace: false,
-    useAtBMilitaryLargeAerospaceAerospace: false,
-    useAtBCivilianLargeAerospaceAerospace: false,
-    useAtBMilitarySmallCraftAerospace: false,
-    useAtBCivilianSmallCraftAerospace: false,
-    useAtBMilitaryFightingVehiclesAerospace: false,
-    useAtBCivilianFightingVehiclesAerospace: false,
-  };
-}
-
 describe('performSurgery', () => {
   it('rolls the same two dice under Advanced Medical', () => {
     const result = performSurgery(
@@ -134,7 +46,10 @@ describe('performSurgery', () => {
       createMockInjury('inj-1', true),
       createMockRosterEntry('surgeon-1', 'Dr. Smith'),
       null,
-      { ...createMockOptions(), medicalSystem: MedicalSystem.ADVANCED },
+      {
+        ...createDefaultCampaignOptions(),
+        medicalSystem: MedicalSystem.ADVANCED,
+      },
       () => 0.99,
     );
 
@@ -146,7 +61,7 @@ describe('performSurgery', () => {
     const patient = createMockRosterEntry('patient-1', 'John Doe');
     const injury = createMockInjury('inj-1', false);
     const surgeon = createMockRosterEntry('surgeon-1', 'Dr. Smith');
-    const options = createMockOptions();
+    const options = createDefaultCampaignOptions();
     const random = () => 0.5;
 
     expect(() => {
@@ -158,7 +73,7 @@ describe('performSurgery', () => {
     const patient = createMockRosterEntry('patient-1', 'John Doe');
     const injury = createMockInjury('inj-1', true);
     const surgeon = createMockRosterEntry('surgeon-1', 'Dr. Smith');
-    const options = createMockOptions();
+    const options = createDefaultCampaignOptions();
 
     const random = () => 0.99;
 
@@ -180,14 +95,9 @@ describe('performSurgery', () => {
     const patient = createMockRosterEntry('patient-1', 'John Doe');
     const injury = createMockInjury('inj-1', true);
     const surgeon = createMockRosterEntry('surgeon-1', 'Dr. Smith');
-    const options = createMockOptions();
+    const options = createDefaultCampaignOptions();
 
-    let callCount = 0;
-    const random = () => {
-      callCount++;
-      if (callCount === 1) return 0.83;
-      return 0.83;
-    };
+    const random = () => 0.83;
 
     const result = performSurgery(
       patient,
@@ -209,7 +119,7 @@ describe('performSurgery', () => {
     const patient = createMockRosterEntry('patient-1', 'John Doe');
     const injury = createMockInjury('inj-1', true);
     const surgeon = createMockRosterEntry('surgeon-1', 'Dr. Smith');
-    const options = createMockOptions();
+    const options = createDefaultCampaignOptions();
 
     let callCount = 0;
     const random = () => {
@@ -233,41 +143,11 @@ describe('performSurgery', () => {
     expect(result.margin).toBeLessThan(0);
   });
 
-  it('should return ISurgeryResult with all required fields', () => {
-    const patient = createMockRosterEntry('patient-1', 'John Doe');
-    const injury = createMockInjury('inj-1', true);
-    const surgeon = createMockRosterEntry('surgeon-1', 'Dr. Smith');
-    const options = createMockOptions();
-    const random = () => 0.5;
-
-    const result = performSurgery(
-      patient,
-      injury,
-      surgeon,
-      null,
-      options,
-      random,
-    );
-
-    expect(result).toHaveProperty('patientId');
-    expect(result).toHaveProperty('doctorId');
-    expect(result).toHaveProperty('system');
-    expect(result).toHaveProperty('roll');
-    expect(result).toHaveProperty('targetNumber');
-    expect(result).toHaveProperty('margin');
-    expect(result).toHaveProperty('outcome');
-    expect(result).toHaveProperty('injuryId');
-    expect(result).toHaveProperty('healingDaysReduced');
-    expect(result).toHaveProperty('modifiers');
-    expect(result).toHaveProperty('permanentRemoved');
-    expect(result).toHaveProperty('prostheticInstalled');
-  });
-
   it('should use pilotId for patientId and doctorId in result', () => {
     const patient = createMockRosterEntry('patient-1', 'John Doe');
     const injury = createMockInjury('inj-1', true);
     const surgeon = createMockRosterEntry('surgeon-1', 'Dr. Smith');
-    const options = createMockOptions();
+    const options = createDefaultCampaignOptions();
     const random = () => 0.5;
 
     const result = performSurgery(
@@ -287,7 +167,7 @@ describe('performSurgery', () => {
     const patient = createMockRosterEntry('patient-1', 'John Doe');
     const injury = createMockInjury('inj-1', true);
     const surgeon = createMockRosterEntry('surgeon-1', 'Dr. Smith');
-    const options = createMockOptions();
+    const options = createDefaultCampaignOptions();
     const random = () => 0.5;
 
     const result = performSurgery(

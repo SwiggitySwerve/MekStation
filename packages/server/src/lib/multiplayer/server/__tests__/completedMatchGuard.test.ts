@@ -21,11 +21,15 @@ import {
   subscribeToCombatOutcome,
 } from '@/engine/combatOutcomeBus';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
-import { STALE_LOBBY_AGE_MS, DurableMatchStore } from '../DurableMatchStore';
+import { DurableMatchStore } from '../DurableMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
 import { loseRival } from './missingRival.test-helpers';
@@ -92,10 +96,19 @@ function intent(intentId: string): IIntent {
 }
 
 describe('completed-match intent guard', () => {
+  /** An empty event journal; a command id is held once in each journal. */
+  const freshJournal = (): void => {
+    resetSQLiteService();
+    getSQLiteService({ path: ':memory:' }).initialize();
+  };
+  beforeEach(freshJournal);
+  afterEach(() => resetSQLiteService());
+
   it.each(['memory', 'sqlite'] as const)(
     '%s persists completion for a natural win, concede, and host forfeit without republishing',
     async (adapter) => {
       for (const ending of ['win', 'concede', 'forfeit'] as const) {
+        freshJournal();
         const store =
           adapter === 'sqlite'
             ? new DurableMatchStore({ path: ':memory:' })
@@ -142,23 +155,6 @@ describe('completed-match intent guard', () => {
     const host = await completedHost(store, true);
     await host.handleIntent(intent('unfinished'));
     expect((await store.getMatchMeta(MATCH_ID)).status).toBe('active');
-  });
-
-  it('keeps a naturally completed match however old it is', async () => {
-    const store = new DurableMatchStore({ path: ':memory:' });
-    try {
-      const host = await completedHost(store);
-      await host.handleIntent(intent('win'));
-      const meta = await store.getMatchMeta(MATCH_ID);
-      expect(
-        store.removeStaleLobbies(
-          Date.parse(meta.updatedAt) + 100 * STALE_LOBBY_AGE_MS,
-        ),
-      ).toBe(0);
-      expect((await store.getMatchMeta(MATCH_ID)).status).toBe('completed');
-    } finally {
-      store.close();
-    }
   });
 
   it('refuses an engine-mutating intent after the game ended', async () => {

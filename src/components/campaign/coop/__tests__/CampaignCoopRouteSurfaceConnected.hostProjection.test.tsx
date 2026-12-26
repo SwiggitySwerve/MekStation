@@ -54,6 +54,7 @@ import {
   createHostCoopSession,
 } from '@/types/campaign/CoopSession';
 import { FactionStandingLevel } from '@/types/campaign/factionStanding/IFactionStanding';
+import { HEARTBEAT_INTERVAL_MS } from '@/types/multiplayer/Protocol';
 
 import { CampaignCoopRouteSurfaceConnected } from '../CampaignCoopRouteSurfaceConnected';
 
@@ -383,6 +384,10 @@ describe('CampaignCoopRouteSurfaceConnected — host view folds its own stream',
       />,
     );
     await flush();
+    const persistence = useCampaignPersistenceStore.getState();
+    const loadCampaign = jest
+      .spyOn(persistence, 'loadCampaign')
+      .mockResolvedValue(true);
     const paid = {
       ...createEmptyCampaignState(CAMPAIGN_ID),
       balance: START_BALANCE + 60_000,
@@ -411,6 +416,12 @@ describe('CampaignCoopRouteSurfaceConnected — host view folds its own stream',
     expect(useCampaignRosterStore.getState().pilots).toEqual([
       { ...pilot, xp: 6, campaignXpEarned: 9 },
     ]);
+    // Wounds, damage and a correction are only in the saved record.
+    expect(loadCampaign).toHaveBeenCalledWith(
+      CAMPAIGN_ID,
+      expect.any(AbortSignal),
+    );
+    loadCampaign.mockRestore();
   });
 
   it('keeps standing metadata the ledger cannot carry when it folds', async () => {
@@ -590,6 +601,7 @@ function mockSocket(): IMockSocket {
       socket.sentRaw.push(data);
     },
     close() {
+      clearInterval(beat);
       socket.readyState = 3;
       socket.onclose?.({});
     },
@@ -597,6 +609,16 @@ function mockSocket(): IMockSocket {
       socket.onmessage?.({ data: JSON.stringify(message) });
     },
   };
+  // The server beats every socket, so a quiet channel is never a silent one.
+  const beat = setInterval(
+    () =>
+      socket.inject({
+        kind: 'Heartbeat',
+        matchId: MATCH_ID,
+        ts: '3025-01-01T00:00:00.000Z',
+      }),
+    HEARTBEAT_INTERVAL_MS,
+  );
   return socket;
 }
 

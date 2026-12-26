@@ -1,5 +1,5 @@
 /**
- * Combat lifecycle and initiative baseline schema pack (replay-safety PR 4).
+ * Combat lifecycle and initiative baseline schema pack.
  *
  * Strict concrete v1 payload schemas for the eight lifecycle/initiative
  * discriminants the frozen schema-pack-inventory row assigns to this pack:
@@ -7,17 +7,13 @@
  * `PhaseChanged`, `InitiativeRolled`, `InitiativeOrderSet` — registered at
  * baseline v1 with no transitions, keyed by the RUNTIME `GameEventType`
  * values (`game_created`, ...). The `satisfies` clause makes the pack
- * exhaustive against the local eight-member union at compile time; the
- * whole-union composition proof is task 11's job.
+ * exhaustive against the local eight-member union at compile time.
  *
  * Resolved setup/initiative inputs are RETAINED data: `InitiativeRolled`
  * keeps the raw 2d6 values, modifiers, totals, Tactical Genius audit
  * fields, and the consumed `rolls` array as stored payload — validation
- * needs no catalog, clock, or RNG lookup (task 4.3; the contract test
- * pins the import surface).
- *
- * Not wired to production replay: per the change law, packs stay unwired
- * until the task-11 exhaustive-composition proof.
+ * needs no catalog, clock, or RNG lookup (the contract test pins the
+ * import surface).
  */
 
 import { z } from 'zod';
@@ -34,15 +30,18 @@ import {
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
+import { baselinePack } from './baselinePack';
 import {
   c3NetworkStateSchema,
   encounterMetaSchema,
   gameConfigSchema,
+  hexCoordinateSchema,
   recordedGameConfigSchema,
   gamePhaseSchema,
   gameSideSchema,
   gameUnitSchema,
   hexTerrainSchema,
+  battleMissionSchema,
   objectiveMarkerSchema,
   representedGroundObjectStateSchema,
   representedMinefieldStateSchema,
@@ -80,6 +79,12 @@ const COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS = {
         .optional(),
       units: z.array(gameUnitSchema),
       directResolution: z.literal(true).optional(),
+      searchlights: z.literal(true).optional(),
+      wholeTorsoLoss: z.literal(true).optional(),
+      meleeDamageOnce: z.literal(true).optional(),
+      minesMetOnTheWay: z.literal(true).optional(),
+      badAirGetsIn: z.literal(true).optional(),
+      movementHeatWaits: z.literal(true).optional(),
       hexTerrain: z.array(hexTerrainSchema).optional(),
       c3Network: c3NetworkStateSchema.optional(),
       encounterMeta: encounterMetaSchema.optional(),
@@ -90,6 +95,7 @@ const COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS = {
         .strict()
         .optional(),
       objectives: z.record(z.string(), objectiveMarkerSchema).optional(),
+      mission: battleMissionSchema.optional(),
       groundObjects: z
         .record(z.string(), representedGroundObjectStateSchema)
         .optional(),
@@ -126,6 +132,7 @@ const COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS = {
       fromPhase: gamePhaseSchema,
       toPhase: gamePhaseSchema,
       sweptINarcPods: z.array(z.string()).optional(),
+      sittingOut: z.array(z.string()).optional(),
     })
     .strict(),
   [GameEventType.InitiativeRolled]: z
@@ -142,6 +149,17 @@ const COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS = {
       opponentOriginalRoll: finiteNumber.optional(),
       winner: gameSideSchema,
       movesFirst: gameSideSchema,
+      sideRolls: z
+        .array(
+          z
+            .object({
+              side: gameSideSchema,
+              rolls: z.array(finiteNumber),
+              modifier: finiteNumber,
+            })
+            .strict(),
+        )
+        .optional(),
       rolls: z.array(finiteNumber).optional(),
     })
     .strict(),
@@ -150,6 +168,7 @@ const COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS = {
       winner: gameSideSchema,
       firstMover: gameSideSchema,
       secondMover: gameSideSchema,
+      order: z.array(gameSideSchema).optional(),
     })
     .strict(),
 } satisfies Record<CombatLifecycleEventType, z.ZodType>;
@@ -159,6 +178,17 @@ const recordedGameUnitSchema = gameUnitSchema
   .safeExtend({
     campaignCondition: campaignConditionSchema.optional(),
     crewFatigue: crewFatigueSchema.optional(),
+    arrivesOnTurn: z.number().int().min(2).optional(),
+    playedBy: z.literal('computer').optional(),
+    startHex: hexCoordinateSchema.optional(),
+    aboard: z
+      .object({
+        carrierId: z.string(),
+        room: z.number().int().min(0),
+        space: finiteNumber,
+      })
+      .strict()
+      .optional(),
   })
   .superRefine((unit, ctx) => {
     const ammo = ammoCapacityByBin(unit.ammoConstruction);
@@ -258,27 +288,8 @@ export const COMBAT_LIFECYCLE_EVENT_TYPES: readonly GameEventType[] =
  * composition into a `ReplaySchemaRegistry`.
  */
 export const COMBAT_LIFECYCLE_BASELINE_SCHEMA_PACK: readonly IReplayEventSchemaRegistration[] =
-  Object.freeze(
-    (
-      Object.entries(COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS) as readonly [
-        GameEventType,
-        z.ZodType,
-      ][]
-    ).map(([eventType, schema]) =>
-      Object.freeze({
-        eventType,
-        targetSchemaVersion: 1,
-        schemas: [
-          {
-            schemaVersion: 1,
-            schemaId:
-              eventType === GameEventType.GameCreated
-                ? 'combat.game_created.v1.custom-construction-1.quick-meta-1.native-snapshots-1.native-dni-transport-1.replay-fidelity-1.direct-resolution-1'
-                : `combat.${eventType}.v1`,
-            parse: (payload: unknown) => schema.parse(payload),
-          },
-        ],
-        transitions: [],
-      }),
-    ),
+  baselinePack(COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS, (eventType) =>
+    eventType === GameEventType.GameCreated
+      ? 'combat.game_created.v1.custom-construction-1.quick-meta-1.native-snapshots-1.native-dni-transport-1.replay-fidelity-1.direct-resolution-1.searchlights-1.whole-torso-loss-1.melee-damage-once-1.start-hex-1'
+      : `combat.${eventType}.v1`,
   );

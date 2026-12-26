@@ -27,7 +27,12 @@ import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 import { withStateOutsideEventLog } from '@/utils/gameplay/__tests__/eventLogFault.test-helpers';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 
-import { DurableMatchStore } from '../DurableMatchStore';
+import {
+  _armE2EFaultOnce,
+  _resetE2EFaultsForTests,
+  _setE2EFaultProcessExitForTests,
+  DurableMatchStore,
+} from '../DurableMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { deriveMatchJournalAuthorityStartedHead } from '../matchJournalAuthorityStartedDerived';
 import {
@@ -466,6 +471,28 @@ describe('combat journal-authority recovery', () => {
     expect(new Set(sequences).size).toBe(sequences.length);
   }
 
+  it('CRASH: the armed exit after commit fires with the batch stored and nothing sent', async () => {
+    const { host, store } = await makeHost({ matchId: 'match-armed-exit' });
+    const socket = makeMockSocket();
+    host.attachSocket(socket, 'host-player');
+    const exitCodes: number[] = [];
+    _setE2EFaultProcessExitForTests((code) => exitCodes.push(code));
+    _armE2EFaultOnce('process-exit-after-commit', { matchId: host.matchId });
+    try {
+      await host
+        .handleIntent(intent('lock-1', host.matchId))
+        .catch(() => undefined);
+    } finally {
+      _resetE2EFaultsForTests();
+    }
+
+    expect(exitCodes).toEqual([1]);
+    expect(
+      await store.getCommandReceipt!(host.matchId, 'lock-1'),
+    ).not.toBeNull();
+    expect(socket.sent.some((frame) => frame.kind === 'Event')).toBe(false);
+  });
+
   it('OUTCOME: a verified terminal command publishes its durable row once', async () => {
     const { host, store } = await makeHost({
       matchId: 'match-terminal-outcome-live',
@@ -655,81 +682,9 @@ describe('combat journal-authority recovery', () => {
     },
   );
 
-  it('OUTCOME RETRY: SQLite reopen preserves an unconsumed row for recovery', async () => {
-    const fixture = await makeJournalledHost({
-      matchId: 'match-outcome-sqlite-reopen',
-    });
-    try {
-      const { host, store } = fixture;
-      await host.handleIntent(concedeIntent('terminal-command', host.matchId));
-      const pending = await store.getCombatOutcomeOutbox(host.matchId);
-      expect(pending).toEqual(expect.objectContaining({ publishedAt: null }));
-
-      const reopened = fixture.reopenStore();
-      expect(await reopened.getCombatOutcomeOutbox(host.matchId)).toEqual(
-        pending,
-      );
-      const published: ICombatOutcomeReadyEvent[] = [];
-      const unsubscribe = subscribeToCombatOutcome((event) => {
-        published.push(event);
-      });
-      try {
-        await rebuildJournalledHost(reopened, host.matchId);
-        expect(published).toEqual([
-          { matchId: host.matchId, outcome: pending?.outcome },
-        ]);
-        const delivered = await reopened.getCombatOutcomeOutbox(host.matchId);
-        expect(delivered).toEqual({
-          ...pending,
-          publishedAt: expect.any(String),
-        });
-
-        const reopenedAgain = fixture.reopenStore();
-        expect(
-          await reopenedAgain.getCombatOutcomeOutbox(host.matchId),
-        ).toEqual(delivered);
-        await rebuildJournalledHost(reopenedAgain, host.matchId);
-        expect(published).toHaveLength(1);
-      } finally {
-        unsubscribe();
-      }
-    } finally {
-      await fixture.cleanup();
-    }
-  });
-
-  it('OUTCOME CRASH: recovery publishes a committed-but-unpublished row exactly once', async () => {
-    const { host, store } = await makeHost({
-      matchId: 'match-terminal-outcome-recovery',
-    });
-    const published: ICombatOutcomeReadyEvent[] = [];
-    const unsubscribe = subscribeToCombatOutcome((event) => {
-      published.push(event);
-    });
-    try {
-      matchJournalAuthority._setSkipPublishForTests(true);
-      await host.handleIntent(concedeIntent('terminal-command', host.matchId));
-      matchJournalAuthority._setSkipPublishForTests(false);
-
-      expect(published).toHaveLength(0);
-      expect(
-        (await store.getCombatOutcomeOutbox(host.matchId))?.publishedAt,
-      ).toBeNull();
-
-      await rebuildHost(store, host.matchId);
-
-      expect(published).toHaveLength(1);
-      expect(published[0]?.matchId).toBe(host.matchId);
-      expect(
-        (await store.getCombatOutcomeOutbox(host.matchId))?.publishedAt,
-      ).toEqual(expect.any(String));
-    } finally {
-      matchJournalAuthority._setSkipPublishForTests(false);
-      unsubscribe();
-    }
-  });
-
   it('POST-RECOVERY: a new command after crash-rebuild still decide/commit/publishes', async () => {
+    // The memory store keeps no journal, so the battle is not admitted to one.
+    matchJournalAuthority._setCombatJournalAuthorityModeForTests('off');
     const { host, store } = await makeHost({
       matchId: 'match-post-recovery-cmd',
     });
@@ -753,11 +708,11 @@ describe('combat journal-authority recovery', () => {
     expect(socket.sent.some((frame) => frame.kind === 'Event')).toBe(true);
   });
 
-  it.each(['off', 'shadow', 'enabled'] as const)(
+  it.each(['off', 'enabled'] as const)(
     'ROLLBACK: %s mode cannot override a started fact or mutate durable facts',
     async (mode) => {
       // The stream is mirrored while the mode is on and then recovered
-      // at each of the three modes. This is the stronger form of what
+      // at each mode. This is the stronger form of what
       // the marker used to prove: started is a property of the STREAM's
       // persisted rows, so a process that reads them at a different
       // mode gets the same answer. Marker-backed, it only proved that a

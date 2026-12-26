@@ -28,6 +28,7 @@ import {
 } from '@/components/customizer/tabs/CustomizerTabs';
 import { CustomizerTabId, VALID_TAB_IDS } from '@/hooks/useCustomizerRouter';
 import { useDeviceType } from '@/hooks/useDeviceType';
+import { useKeptSourceCells } from '@/hooks/useKeptSourceCells';
 import { STORAGE_KEYS, usePersistedState } from '@/hooks/usePersistedState';
 import { useValidationNavigation } from '@/hooks/useValidationNavigation';
 import { useValidationToast } from '@/hooks/useValidationToast';
@@ -118,6 +119,7 @@ export function UnitEditorWithRouting({
     handleQuickAssign,
     getAvailableLocationsForEquipment,
   } = useUnitEditorLoadout({
+    keptCells: useKeptSourceCells(),
     isOmni,
     armActuators,
     tonnage,
@@ -394,7 +396,6 @@ export function UnitEditorWithRouting({
                     selectedEquipmentId={selectedEquipmentId}
                     onSelectEquipment={handleSelectEquipment}
                     onNavigate={handleTabChange}
-                    workbench
                   />
                 </MechBuildContext.Provider>
               </div>

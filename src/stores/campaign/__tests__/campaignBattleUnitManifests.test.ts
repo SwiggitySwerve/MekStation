@@ -13,7 +13,9 @@ import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBu
 import { createPostBattleProcessor } from '@/lib/campaign/processors/postBattleProcessor';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
 import {
   CombatEndReason,
@@ -83,7 +85,11 @@ function liveManifests() {
 describe('recordCampaignBattleUnitManifest', () => {
   afterEach(() => {
     resetCampaignStore();
-    useCampaignRosterStore.setState({ campaignId: null, units: [] });
+    useCampaignRosterStore.setState({
+      campaignId: null,
+      units: [],
+      pilots: [],
+    });
   });
 
   it('stamps the campaign date and keeps an earlier launch of the same scenario that may still be in progress', () => {
@@ -116,18 +122,56 @@ describe('recordCampaignBattleUnitManifest', () => {
     });
   });
 
-  it('R4: resolves an unlinked player unit at launch through the force record', () => {
-    seed({});
+  it('records who besides the driver goes into battle in a vehicle', () => {
+    seed({
+      unitMaxStates: {
+        tank: { crewRole: CampaignPersonnelRole.VEHICLE_DRIVER },
+        jeep: { crewRole: CampaignPersonnelRole.VEHICLE_DRIVER },
+      },
+    });
+    const person = (pilotId: string, wounds = 0) => ({
+      pilotId,
+      pilotName: pilotId,
+      status: CampaignPilotStatus.Active,
+      wounds,
+      recoveryTime: wounds,
+    });
+    useCampaignRosterStore.setState({
+      units: [
+        {
+          unitId: 'tank',
+          pilotId: 'driver',
+          crewIds: ['gunner', 'hurt', 'loader'],
+        },
+        { unitId: 'jeep', pilotId: 'lone' },
+        { unitId: 'roster-1', pilotId: 'warrior' },
+      ] as never,
+      pilots: [
+        person('driver'),
+        person('gunner'),
+        person('hurt', 2),
+        person('loader'),
+        person('lone'),
+        person('warrior'),
+      ] as never,
+    });
+
     recordCampaignBattleUnitManifest({
       campaignId: 'camp-m',
-      matchId: 'm-unlinked',
-      units: {},
-      playerUnits: [{ unitId: 'player-1-atlas-as7-d', unitRef: 'atlas-as7-d' }],
-      scenarioId: SCENARIO,
+      matchId: 'crewed',
+      units: {
+        ...units,
+        'player-2-tank': { rosterUnitId: 'tank' },
+        'player-3-jeep': { rosterUnitId: 'jeep' },
+      },
+      playerUnits: [],
+      scenarioId: null,
     });
-    expect(liveManifests()?.['m-unlinked']).toMatchObject({
-      units: { 'player-1-atlas-as7-d': { rosterUnitId: 'roster-a' } },
-      complete: true,
+
+    expect(liveManifests()?.crewed?.units).toEqual({
+      ...units,
+      'player-2-tank': { rosterUnitId: 'tank', crewIds: ['gunner', 'loader'] },
+      'player-3-jeep': { rosterUnitId: 'jeep', crewIds: [] },
     });
   });
 

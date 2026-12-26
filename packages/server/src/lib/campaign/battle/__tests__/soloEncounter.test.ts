@@ -16,6 +16,7 @@ import { getForceRepository } from '@/services/forces/ForceRepository';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { EncounterStatus, VictoryConditionType } from '@/types/encounter';
 import { GameEventType, GameSide, GameStatus } from '@/types/gameplay';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import {
@@ -142,7 +143,7 @@ describe.each(['snapshot', 'journal'] as const)(
       } = await findSoloBattle({
         needs:
           'a player shot that hits despite the wound penalty, then one that hits only without it',
-        firstSeed: 25,
+        firstSeed: 107,
         seeds: 200,
         play: async (seed) => {
           const setup = arrange(seed);
@@ -397,7 +398,7 @@ describe.each(['snapshot', 'journal'] as const)(
           ...refreshed.request,
           launchId: 'flags',
         }),
-      ).rejects.toThrow(/scenario/i);
+      ).rejects.toThrow(/battle has changed/i);
       const force = getForceRepository().getForceById(playerForceId)!;
       getForceRepository().updateAssignment(force.assignments[0].id, {
         pilotId: opponentId,
@@ -501,3 +502,37 @@ describe('a campaign battle with minefields', () => {
     ).toEqual(fields);
   });
 });
+
+it('records the mission encounter’s loaded board as the battle terrain', async () => {
+  const { access, selection } = setupSolo('snapshot');
+  const hexes = [
+    {
+      coordinate: { q: 0, r: 0 },
+      elevation: 2,
+      features: [{ type: TerrainType.Water, level: 0 }],
+    },
+  ];
+  const updated = getEncounterService().updateEncounter(selection.encounterId, {
+    mapConfig: {
+      board: {
+        name: 'Ridge',
+        radius: 8,
+        width: 17,
+        height: 17,
+        hexesOutside: 72,
+        hexes,
+        leftOut: [],
+        simplified: [],
+      },
+    },
+  });
+  expect(updated.success).toBe(true);
+
+  const { session } = await launchSoloEncounter(access, {
+    ...previewSoloEncounter(access, selection).request,
+    launchId: 'board-attempt',
+  });
+
+  expect(session.config.mapRadius).toBe(8);
+  expect(session.events[0].payload).toMatchObject({ hexTerrain: hexes });
+}, 60000);

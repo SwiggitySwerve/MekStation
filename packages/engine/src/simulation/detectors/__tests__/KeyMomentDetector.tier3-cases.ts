@@ -5,6 +5,7 @@ import {
   damageAppliedEvent,
   attackResolvedEvent,
   criticalHitEvent,
+  weaponDestroyedEvent,
   heatEffectEvent,
   type BattleState,
   type KeyMomentDetectorTestContext,
@@ -114,8 +115,8 @@ export function runKeyMomentTier3Tests({
           ],
         };
         const events = [
-          criticalHitEvent('target', 'ra', 'ac20', 'attacker'),
-          criticalHitEvent('target', 'la', 'ml1', 'attacker'),
+          weaponDestroyedEvent('target', 'ra', 'ac20', 'attacker'),
+          weaponDestroyedEvent('target', 'la', 'ml1', 'attacker'),
         ];
 
         const moments = getDetector().detect(events, state);
@@ -138,8 +139,8 @@ export function runKeyMomentTier3Tests({
           ],
         };
         const events = [
-          criticalHitEvent('target', 'ra', 'ac20', 'attacker'),
-          criticalHitEvent('target', 'la', 'ml1', 'attacker'),
+          weaponDestroyedEvent('target', 'ra', 'ac20', 'attacker'),
+          weaponDestroyedEvent('target', 'la', 'ml1', 'attacker'),
         ];
 
         const moments = getDetector().detect(events, state);
@@ -160,8 +161,8 @@ export function runKeyMomentTier3Tests({
           ],
         };
         const events = [
-          criticalHitEvent('target', 'ra', 'ac20', 'attacker'),
-          criticalHitEvent('target', 'ra', 'ac20', 'attacker'),
+          weaponDestroyedEvent('target', 'ra', 'ac20', 'attacker'),
+          weaponDestroyedEvent('target', 'ra', 'ac20', 'attacker'),
         ];
 
         const moments = getDetector().detect(events, state);
@@ -315,6 +316,46 @@ export function runKeyMomentTier3Tests({
         const overkill = moments.find((m) => m.type === 'overkill');
         expect(overkill).toBeUndefined();
       });
+
+      it.each([
+        ['front', 'center_torso', 'center_torso_rear'],
+        ['rear', 'center_torso_rear', 'center_torso'],
+      ])(
+        'counts structure lost through the %s armor against the other side',
+        (_, first, second) => {
+          const state: BattleState = {
+            units: [
+              createBattleUnit({
+                id: 'target',
+                side: GameSide.Opponent,
+                initialArmor: { center_torso: 0, center_torso_rear: 0 },
+                initialStructure: { center_torso: 16 },
+              }),
+              createBattleUnit({ id: 'attacker', side: GameSide.Player }),
+            ],
+          };
+          const hit = (location: string, damage: number, left: number) =>
+            damageAppliedEvent({
+              unitId: 'target',
+              location,
+              damage,
+              armorRemaining: 0,
+              structureRemaining: left,
+              options: { sourceUnitId: 'attacker' },
+            });
+          // 14 of 16 points are gone, so 5 more are over twice the last 2.
+          const events = [hit(first, 14, 2), hit(second, 5, 0)];
+
+          const overkill = getDetector()
+            .detect(events, state)
+            .filter((m) => m.type === 'overkill');
+          expect(overkill).toHaveLength(1);
+          expect(overkill[0].metadata).toMatchObject({
+            location: second,
+            preDamageStructure: 2,
+          });
+        },
+      );
     });
   });
 

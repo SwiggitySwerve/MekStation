@@ -63,7 +63,7 @@ import type { ICombatTeam } from '@/types/campaign/scenario/scenarioTypes';
 import { isMonday } from '@/lib/campaign/dayPipeline';
 import { BASE_BATTLE_CHANCE } from '@/lib/campaign/scenario/battleChance';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
@@ -124,7 +124,6 @@ export interface FastForwardRollBudget {
 }
 
 export interface FastForwardFixtureOptions {
-  readonly campaignId?: string;
   /** Determinism only (D4) — never selected to make battles occur. */
   readonly rngSeed?: number;
   /** MUST be a Monday (UTC) — the fixture's single covered generation day. */
@@ -136,7 +135,6 @@ export interface FastForwardFixtureOptions {
   readonly useRoleBasedSalaries: boolean;
   /** Sized so `probabilityOfZeroBattles` stays negligible; see module doc. */
   readonly combatTeamCount?: number;
-  readonly contractId?: string;
 }
 
 export interface FastForwardFixture {
@@ -244,11 +242,6 @@ function buildCombatTeamsAndForces(
   readonly forces: Map<string, ICampaignForceEntity>;
   readonly teams: readonly ICombatTeam[];
 } {
-  if (rosterUnits.length === 0) {
-    throw new Error(
-      'buildCombatTeamsAndForces: rosterUnits must be non-empty — combat teams need a real roster unit to reference.',
-    );
-  }
   const forces = new Map<string, ICampaignForceEntity>();
   const teams: ICombatTeam[] = [];
   const timestamp = DEFAULT_MONDAY_START_DATE.toISOString();
@@ -293,7 +286,6 @@ function buildCombatTeamsAndForces(
 export function buildFastForwardFixture(
   options: FastForwardFixtureOptions,
 ): FastForwardFixture {
-  const campaignId = options.campaignId ?? DEFAULT_CAMPAIGN_ID;
   const rngSeed = options.rngSeed ?? DEFAULT_RNG_SEED;
   const mondayStartDate = options.mondayStartDate ?? DEFAULT_MONDAY_START_DATE;
   if (!isMonday(mondayStartDate)) {
@@ -302,7 +294,6 @@ export function buildFastForwardFixture(
     );
   }
   const combatTeamCount = options.combatTeamCount ?? DEFAULT_COMBAT_TEAM_COUNT;
-  const contractId = options.contractId ?? DEFAULT_CONTRACT_ID;
   const timestamp = mondayStartDate.toISOString();
 
   // Roster built FIRST so combat-team forces can reference real roster
@@ -320,7 +311,7 @@ export function buildFastForwardFixture(
   ).toISOString();
 
   const contract = createContract({
-    id: contractId,
+    id: DEFAULT_CONTRACT_ID,
     name: 'Fast-Forward Fixture Patrol Contract',
     employerId: 'fixture-employer',
     targetId: 'fixture-target',
@@ -329,7 +320,7 @@ export function buildFastForwardFixture(
   });
 
   const campaign: ICampaign = {
-    id: campaignId,
+    id: DEFAULT_CAMPAIGN_ID,
     name: 'Fast-Forward Fixture Campaign',
     currentDate: mondayStartDate,
     factionId: 'mercenary',
@@ -351,7 +342,7 @@ export function buildFastForwardFixture(
     rngSeed,
   };
 
-  seedFastForwardRoster(campaignId, roster);
+  seedFastForwardRoster(DEFAULT_CAMPAIGN_ID, roster);
 
   const perTeamMissChance = 1 - BASE_BATTLE_CHANCE[CombatRole.PATROL] / 100;
   const rollBudget: FastForwardRollBudget = {

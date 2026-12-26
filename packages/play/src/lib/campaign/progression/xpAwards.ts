@@ -2,8 +2,9 @@
  * Experience for a battle, for kills and for vocational training. Experience
  * for work and for contracts is in `serviceExperience.ts`.
  *
- * Scenario and kill experience go to every roster entry; vocational training
- * needs a vault pilot.
+ * Scenario and kill experience go to any roster entry, with or without a
+ * vault pilot (`battleXP` says who gets which); vocational training needs a
+ * vault pilot.
  *
  * @module campaign/progression/xpAwards
  */
@@ -13,27 +14,23 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { IXPAwardEvent } from '@/types/campaign/progression/progressionTypes';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
-// =============================================================================
 // Scenario XP
-// =============================================================================
 
 /**
- * Awards XP for scenario participation, to every roster entry.
+ * Awards XP for scenario participation.
  *
  * @param entry - The roster entry receiving XP
- * @param pilot - The vault pilot (unused: XP goes to every roster entry)
  * @param options - Campaign options (uses scenarioXP)
- * @returns XP award event (never null)
+ * @returns XP award event
  *
  * @example
- * const event = awardScenarioXP(entry, pilot, options);
+ * const event = awardScenarioXP(entry, options);
  * // { personId: 'p1', source: 'scenario', amount: 1, description: 'Scenario participation' }
  */
 export function awardScenarioXP(
-  entry: ICampaignRosterEntry,
-  _pilot: IPilot | null,
+  entry: Pick<ICampaignRosterEntry, 'pilotId'>,
   options: ICampaignOptions,
-): IXPAwardEvent | null {
+): IXPAwardEvent {
   // Scenario XP applies to all roster entries (PCs and NPCs) — campaign XP
   // tracking lives on the roster entry itself; nothing writes vault-side XP.
   const amount = options.scenarioXP ?? 1;
@@ -45,58 +42,60 @@ export function awardScenarioXP(
   };
 }
 
-// =============================================================================
 // Kill XP
-// =============================================================================
 
 /**
- * Awards XP for kills with threshold logic, to every roster entry.
- *
- * Returns null if killCount < threshold.
- * Otherwise: amount = Math.floor(killCount / threshold) * award
- *
- * @param entry - The roster entry receiving XP
- * @param pilot - The vault pilot (unused: XP goes to every roster entry)
- * @param killCount - Number of kills in this action
- * @param options - Campaign options (uses killsForXP, killXPAward)
- * @returns XP award event or null if below threshold
- *
- * @example
- * // With threshold=2, award=1, killCount=5:
- * // amount = Math.floor(5/2) * 1 = 2
- * const event = awardKillXP(entry, pilot, 5, options);
- * // { personId: 'p1', source: 'kill', amount: 2, description: '5 kills' }
- *
- * // With threshold=2, killCount=1:
- * const event = awardKillXP(entry, pilot, 1, options);
- * // null (below threshold)
+ * XP for a pilot's kills: `killXPAward` for every `killsForXP`-th kill of the
+ * career, counted from the kills on the roster before this battle. Null when
+ * these kills reach no such mark. As MekHQ, either option at 0 turns it off
+ * (`Campaign.addKill`, Campaign.java:5252-5264).
  */
 export function awardKillXP(
-  entry: ICampaignRosterEntry,
-  _pilot: IPilot | null,
+  entry: Pick<ICampaignRosterEntry, 'pilotId' | 'campaignKills'>,
   killCount: number,
   options: ICampaignOptions,
 ): IXPAwardEvent | null {
-  // Kill XP applies to all roster entries (PCs and NPCs).
-  const threshold = options.killsForXP ?? 1;
+  const needed = options.killsForXP ?? 1;
   const award = options.killXPAward ?? 1;
+  if (needed <= 0 || award <= 0) return null;
 
-  if (killCount < threshold) {
-    return null;
-  }
-
-  const amount = Math.floor(killCount / threshold) * award;
+  const before = entry.campaignKills;
+  const marks =
+    Math.floor((before + killCount) / needed) - Math.floor(before / needed);
+  if (marks <= 0) return null;
   return {
     personId: entry.pilotId,
     source: 'kill',
-    amount,
+    amount: marks * award,
     description: `${killCount} kills`,
   };
 }
 
-// =============================================================================
+// Battle XP
+
+/**
+ * What one applied battle adds to a player's crew member; the post-battle
+ * apply step and its review panel both read this. As MekHQ: the dead get no
+ * scenario XP (`PersonStatus.getXP`, ResolveScenarioTracker.java:2667-2672)
+ * and still get XP for their kills, whichever side won (`awardKillXP`).
+ * Whoever was still on the way when it ended gets nothing (2243).
+ */
+export function battleXP(
+  entry: Pick<ICampaignRosterEntry, 'pilotId' | 'campaignKills'>,
+  options: ICampaignOptions,
+  battle: {
+    readonly killed: boolean;
+    readonly kills: number;
+    readonly neverArrived?: boolean;
+  },
+): number {
+  if (battle.neverArrived) return 0;
+  const scenario = battle.killed ? null : awardScenarioXP(entry, options);
+  const kill = awardKillXP(entry, Math.max(0, battle.kills), options);
+  return (scenario?.amount ?? 0) + (kill?.amount ?? 0);
+}
+
 // Vocational XP
-// =============================================================================
 
 /**
  * Awards XP for vocational training.

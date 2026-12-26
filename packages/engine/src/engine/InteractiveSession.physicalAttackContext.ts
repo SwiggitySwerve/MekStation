@@ -2,13 +2,12 @@ import type { IUnitGameState, IHexGrid } from '@/types/gameplay';
 import type { IPhysicalAttackContext } from '@/utils/gameplay/gameSession';
 import type { IWeaponLocationSource } from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 import type {
-  PhysicalAttackLimb,
+  PhysicalOrderLimb,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 
 import { elevationDifferenceBetween } from '@/utils/gameplay/physicalAttacks/elevation';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
-import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
 import { weaponLocationByIdFromWeapons } from '@/utils/gameplay/weaponLocationById';
 
 export function buildEnginePhysicalContext({
@@ -33,11 +32,6 @@ export function buildEnginePhysicalContext({
       hasTSM: unit.hasTSM ?? false,
       hasIndustrialTSM: unit.hasIndustrialTSM,
       hexesMoved: unit.hexesMovedThisTurn,
-      isUnderwater:
-        grid !== undefined &&
-        (waterDepthAtPosition(grid, unit.position) > 0 ||
-          (target !== undefined &&
-            waterDepthAtPosition(grid, target.position) > 0)),
       pilotAbilities: unit.abilities,
       unitQuirks: unit.unitQuirks,
       ...(target && {
@@ -72,7 +66,7 @@ export function withRuntimePhysicalWeaponLocationById(
 
 export function buildJumpJetAttackSessionContext(input: {
   readonly attackType: PhysicalAttackType;
-  readonly limb: PhysicalAttackLimb | undefined;
+  readonly limb: PhysicalOrderLimb | undefined;
   readonly baseContext: IPhysicalAttackContext;
   readonly elevationDifference: number;
   readonly jumpMP: number;

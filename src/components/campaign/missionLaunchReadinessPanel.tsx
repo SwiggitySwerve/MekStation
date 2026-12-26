@@ -6,14 +6,16 @@ import type {
   IMissionReadinessProjection,
   IMissionReadinessUnitProjection,
 } from '@/lib/campaign/readiness/missionReadinessProjection';
-import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
+import type { ArrivalOf } from '@/lib/campaign/readiness/useMissionArrivals';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact } from '@/components/campaign/CampaignRow';
-import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
+import { ReadinessReasonText } from '@/components/campaign/ReadinessReasonText';
 import { Badge, buttonClasses, Checkbox, LoadingState } from '@/components/ui';
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
+import { MISSION_UNIT_LIMIT } from '@/lib/campaign/readiness/missionReadinessProjection';
 import { isBattleMechReference } from '@/types/unit/UnitIndex';
+import { plural } from '@/utils/formatting/plural';
 
 export function readinessStatusVariant(
   status: IMissionReadinessUnitProjection['status'],
@@ -53,6 +55,51 @@ function launchReadinessLabel(projection: IMissionReadinessProjection): string {
   return `Ready with warnings (${projection.warnings.length})`;
 }
 
+/** When a unit is at the battle, in words. */
+export function arrivalWords(arrival: ReturnType<ArrivalOf>): string {
+  if (arrival === 'start') return 'on the Map';
+  if (arrival === 'later') return 'Later';
+  if (arrival === 'turnedBack') return 'Turned Back';
+  if (arrival === 'caught') return 'Caught';
+  const when = arrival.turn > 1 ? `on Turn ${arrival.turn}` : 'on the Map';
+  if (arrival.open) return `${when} if on Time`;
+  return arrival.delayed ? `${when} (Late)` : when;
+}
+
+/** The same after a verb, for one unit. */
+function arrivalFact(arrival: ReturnType<ArrivalOf>): string {
+  const words = arrivalWords(arrival);
+  if (arrival === 'turnedBack' || arrival === 'caught') return words;
+  const starts =
+    arrival === 'start' || (typeof arrival === 'object' && arrival.turn === 1);
+  return `${starts ? 'Starts' : 'Arrives'} ${words}`;
+}
+
+/** Whether a unit comes after the battle's last turn. */
+export const missesBattle = (
+  arrival: ReturnType<ArrivalOf> | undefined,
+): boolean => typeof arrival === 'object' && arrival.battleEnds !== undefined;
+
+/** The warning such a unit carries. */
+function MissedBattle({
+  arrival,
+  unitId,
+}: {
+  readonly arrival: ReturnType<ArrivalOf> | undefined;
+  readonly unitId: string;
+}): React.ReactElement | null {
+  if (typeof arrival !== 'object' || arrival.battleEnds === undefined)
+    return null;
+  return (
+    <p className="mt-2" role="status" data-testid={`mission-missed-${unitId}`}>
+      <ReadinessReasonText
+        severity="warning"
+        message={`Too late: the battle ends on turn ${arrival.battleEnds}.`}
+      />
+    </p>
+  );
+}
+
 /** Shared reason and remediation display for campaign readiness surfaces. */
 export function UnitReadinessReasons({
   unitId,
@@ -72,20 +119,9 @@ export function UnitReadinessReasons({
           // and both carry the severity glyph so the message
           // never reads through color alone.
           role={reason.severity === 'blocker' ? 'alert' : 'status'}
-          className={
-            reason.severity === 'blocker'
-              ? 'flex flex-wrap items-center gap-2 text-xs text-rose-300'
-              : 'flex flex-wrap items-center gap-2 text-xs text-amber-300'
-          }
+          className="flex flex-wrap items-center gap-2 text-xs"
         >
-          <span className="inline-flex items-center gap-1">
-            <AppIcon
-              name={reason.severity === 'blocker' ? 'close' : 'warning'}
-              size="inline"
-              aria-hidden="true"
-            />
-            {reason.message}
-          </span>
+          <ReadinessReasonText {...reason} />
           {reason.actionHref ? (
             <Link
               prefetch={false}
@@ -106,14 +142,13 @@ export function UnitReadinessReasons({
 }
 
 export function MissionReadinessPanel({
-  battleRules,
+  arrivalOf,
   buildCustomizeHref,
   projection,
   onToggleUnit,
 }: {
-  /** Resolved from the campaign's committed selection, never a draft. Public
-   * campaigns have none today, so their launch records no rules. */
-  readonly battleRules?: RecordedHouseRules;
+  /** Absent when everybody starts on the map. */
+  readonly arrivalOf?: ArrivalOf;
   readonly buildCustomizeHref?: (unitId: string) => string;
   readonly projection: IMissionReadinessProjection;
   readonly onToggleUnit: (unitId: string) => void;
@@ -121,11 +156,14 @@ export function MissionReadinessPanel({
   if (projection.loading) {
     return <LoadingState message="Loading readiness..." />;
   }
+  const tooLate = projection.selectedRosterUnitIds.filter((unitId) =>
+    missesBattle(arrivalOf?.(unitId)),
+  ).length;
   return (
     <CampaignPanel
       title="Mission Readiness"
       data-testid="mission-readiness-panel"
-      note={`${projection.missionName}: ${projection.selectedUnits.length} selected / ${projection.units.length} available`}
+      note={`${projection.missionName}: ${projection.selectedUnits.length} selected, ${MISSION_UNIT_LIMIT} at most / ${projection.units.length} available`}
       actions={
         <Badge
           variant={launchReadinessVariant(projection)}
@@ -151,7 +189,10 @@ export function MissionReadinessPanel({
             >
               <Checkbox
                 checked={unitProjection.selected}
-                disabled={unitProjection.status === 'blocked'}
+                disabled={
+                  unitProjection.status === 'blocked' ||
+                  unitProjection.committed
+                }
                 onChange={() => onToggleUnit(unit.unitId)}
                 aria-label={`Deploy ${unit.unitName}`}
                 label={
@@ -179,30 +220,45 @@ export function MissionReadinessPanel({
                       )}
                       <CampaignFact icon="pilot" word="Pilot">
                         {unitProjection.pilotName ??
-                          unit.pilotId ??
-                          'Unassigned'}
+                          (unit.pilotId ? 'Unknown Pilot' : 'Unassigned')}
                       </CampaignFact>
                       <CampaignFact icon="equipment" word="Repairs">
                         {unitProjection.repairTicketCount}
                       </CampaignFact>
+                      {arrivalOf && (
+                        <CampaignFact
+                          icon="clock"
+                          word="Arrival"
+                          data-testid={`mission-arrival-${unit.unitId}`}
+                        >
+                          {arrivalFact(arrivalOf(unit.unitId))}
+                          {unitProjection.committed && ', Already Sent'}
+                        </CampaignFact>
+                      )}
                     </span>
-                    <UnitReadinessReasons
-                      unitId={unit.unitId}
-                      reasons={unitProjection.reasons}
-                    />
-                    {buildCustomizeHref &&
-                    isBattleMechReference(unit.unitRef) ? (
-                      <a
-                        href={buildCustomizeHref(unit.unitId)}
-                        className={`${buttonClasses('secondary')} mt-2`}
-                        data-testid={`mission-readiness-customize-${unit.unitId}`}
-                      >
-                        Open Refit Editor
-                      </a>
-                    ) : null}
                   </span>
                 }
               />
+              {/* Outside the label, which is dimmed for a blocked unit. */}
+              <div className="pl-6">
+                <UnitReadinessReasons
+                  unitId={unit.unitId}
+                  reasons={unitProjection.reasons}
+                />
+                <MissedBattle
+                  arrival={arrivalOf?.(unit.unitId)}
+                  unitId={unit.unitId}
+                />
+                {buildCustomizeHref && isBattleMechReference(unit.unitRef) ? (
+                  <a
+                    href={buildCustomizeHref(unit.unitId)}
+                    className={`${buttonClasses('secondary')} mt-2`}
+                    data-testid={`mission-readiness-customize-${unit.unitId}`}
+                  >
+                    Open Refit Editor
+                  </a>
+                ) : null}
+              </div>
             </div>
           );
         })}
@@ -233,17 +289,16 @@ export function MissionReadinessPanel({
         className="text-text-theme-secondary mt-3 grid gap-1 text-xs md:grid-cols-3"
         data-testid="mission-readiness-consequences"
       >
-        {projection.launchConsequences.map((consequence) => (
-          <li key={consequence}>{consequence}</li>
-        ))}
+        <li>
+          Deploy {plural(projection.selectedUnits.length, 'selected unit')}
+        </li>
+        <li>{plural(projection.warnings.length + tooLate, 'warning')}</li>
+        <li>
+          {projection.canLaunch
+            ? 'Ready to launch'
+            : 'Launch blocked until blockers clear'}
+        </li>
       </ul>
-
-      <div className="mt-4">
-        <BattleRulesSummary
-          title="Battle rules for this mission"
-          rules={battleRules}
-        />
-      </div>
     </CampaignPanel>
   );
 }

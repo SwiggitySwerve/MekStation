@@ -16,7 +16,11 @@ import type {
 import type { ITableDiff } from './tableDiff';
 
 import { inventorySqliteDatabase } from '../sqlite';
-import { canonicalJson, sha256Hex } from '../sqlite/sqliteCanonical';
+import {
+  canonicalJson,
+  compareText,
+  sha256Hex,
+} from '../sqlite/sqliteCanonical';
 import { verifyCampaigns } from './campaignChecks';
 import { CampaignConversionIssueCode as Code } from './campaignConversionTypes';
 import { compareConversionSchema, conversionSchema } from './conversionSchema';
@@ -195,7 +199,7 @@ export function compareCampaignConversion(
     rowsChanged,
   };
   const sorted = [...issues.entries()]
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .sort(([a], [b]) => compareText(a, b))
     .map(([, issue]) => issue);
   const campaignsHash = sha256Hex(
     canonicalJson(

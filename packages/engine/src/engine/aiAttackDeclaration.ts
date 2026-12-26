@@ -4,9 +4,14 @@ import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
+import {
+  type IShotPlan,
+  plannedShotOrders,
+} from '@/simulation/ai/AISwitchedGear';
 import { selectPrimaryWeaponAttackTargetId } from '@/utils/gameplay/attackTargets';
-import { torsoTwist } from '@/utils/gameplay/gameSessionTorsoTwist';
-import { pivotVehicleTurret } from '@/utils/gameplay/gameSessionVehiclePivot';
+import { equipmentSwitchedEvent } from '@/utils/gameplay/equipmentSwitch';
+import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
+import { turnToFire } from '@/utils/gameplay/gameSessionTorsoTwist';
 import { requestedWeaponFireMode } from '@/utils/gameplay/weaponAttackBuilder';
 
 import { stageAttackGroups } from './InteractiveSession.actions.attack';
@@ -70,6 +75,23 @@ function sessionWithOptionalRules(
   };
 }
 
+/** The session with the plan's arm flip, mount turns and rounds ordered. */
+export function withPlannedShotOrders(
+  session: IGameSession,
+  attackerId: string,
+  plan: IShotPlan,
+): IGameSession {
+  return plannedShotOrders(plan).reduce((log, order) => {
+    const event = equipmentSwitchedEvent(
+      log,
+      attackerId,
+      order.on,
+      order.weaponId,
+    );
+    return event ? appendEvent(log, event) : log;
+  }, session);
+}
+
 /**
  * Route an AI-selected weapon attack through the authoritative player
  * declaration/context builder (`stageAttackGroups`) so live
@@ -111,15 +133,12 @@ export function declareAuthoritativeAIAttack(input: {
       (a, b) => Number(b.targetId === primary) - Number(a.targetId === primary),
     );
   const session = sessionWithOptionalRules(input.session, optionalRules);
-  const { secondaryFacing, frontTurretFacing } = attackEvent.payload;
-  const turned =
-    secondaryFacing === undefined
-      ? session
-      : torsoTwist(session, attackerId, secondaryFacing);
-  const aimed =
-    frontTurretFacing === undefined
-      ? turned
-      : pivotVehicleTurret(turned, attackerId, frontTurretFacing, 'front');
+  // A battle that gives no gear orders of its own has turned and loaded nothing yet.
+  const aimed = turnToFire(
+    withPlannedShotOrders(session, attackerId, attackEvent.payload),
+    attackerId,
+    attackEvent.payload,
+  );
   const result = stageAttackGroups(
     {
       session: aimed,

@@ -3,7 +3,7 @@
  * and PLAYTEST_3 C3 spotter LOS through grounded DropShip occupied hexes across
  * cached projections (`deriveSharedCombatRangeHexes`, `deriveValidWeaponTargetIds`),
  * target previews (`deriveCombatRangeHexes`, `classifyLOS`), committed projections
- * (`deriveCommittedAttackProjection`), and authoritative attack validation /
+ * (`projectCommittedAttack`), and authoritative attack validation /
  * declaration (`declareInteractiveSessionAttackGroup`, `noLineOfSightInvalidSession`,
  * `indirectInterveningTerrainEffects`, `attackPreResolutionForInteractiveAttack`).
  *
@@ -49,6 +49,7 @@ import {
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { createAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
+import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import {
   resolveCombatLineOfSightContext,
   resolveSessionCombatLineOfSightContext,
@@ -87,7 +88,6 @@ import type { IApplyAttackInput } from '../InteractiveSession.actions.attackType
 import { declareInteractiveSessionAttackGroup } from '../InteractiveSession.actions.attack';
 import {
   attackPreResolutionForInteractiveAttack,
-  deriveCommittedAttackProjection,
   indirectInterveningTerrainEffects,
 } from '../InteractiveSession.actions.attackProjection';
 
@@ -437,7 +437,7 @@ describe('F3 item 6: direct & spotter LOS through grounded DropShip occupied hex
       grid,
       targetHex: victim,
     };
-    const committedHex = deriveCommittedAttackProjection({
+    const committedHex = projectCommittedAttack({
       input: attackInput,
       weaponAttacks: buildWeaponAttacks(
         [MEDIUM_LASER.id],
@@ -570,7 +570,7 @@ describe('F3 item 6: direct & spotter LOS through grounded DropShip occupied hex
       grid,
       targetHex: { q: 2, r: 0 },
     };
-    const committedHex = deriveCommittedAttackProjection({
+    const committedHex = projectCommittedAttack({
       input: attackInput,
       weaponAttacks: buildWeaponAttacks([LRM_10.id], [LRM_10], 'a1'),
       targetHex: { q: 2, r: 0 },
@@ -656,7 +656,7 @@ describe('F3 item 6: direct & spotter LOS through grounded DropShip occupied hex
       grid,
       targetHex: { q: 4, r: 0 },
     };
-    const blockedProjection = deriveCommittedAttackProjection({
+    const blockedProjection = projectCommittedAttack({
       input: blockedInput,
       weaponAttacks: buildWeaponAttacks([LRM_10.id], [LRM_10], 'a1'),
       targetHex: { q: 4, r: 0 },
@@ -666,13 +666,13 @@ describe('F3 item 6: direct & spotter LOS through grounded DropShip occupied hex
     expect(blockedProjection?.attackable).toBe(false);
     expect(blockedProjection?.attackInvalidReason).toBe('NoLineOfSight');
 
-    // Fallback prepareAttackContext path (committedAttackProjection === undefined) also rejects blocked spotter.
+    // Without a projection the attack also rejects blocked spotter.
     const fallbackPreRes = attackPreResolutionForInteractiveAttack({
       input: blockedInput,
       committedAttackProjection: undefined,
       usableWeaponAttacks: buildWeaponAttacks([LRM_10.id], [LRM_10], 'a1'),
     });
-    expect(fallbackPreRes).toEqual({ kind: 'direct' });
+    expect(fallbackPreRes).toBeUndefined();
 
     const rejected = declareInteractiveSessionAttackGroup(blockedInput);
     const invalidPayload = newEvents(blockedOnlySession, rejected).find(
@@ -727,7 +727,7 @@ describe('F3 item 6: direct & spotter LOS through grounded DropShip occupied hex
       grid,
       targetHex: { q: 4, r: 0 },
     };
-    const fallbackProjection = deriveCommittedAttackProjection({
+    const fallbackProjection = projectCommittedAttack({
       input: fallbackInput,
       weaponAttacks: buildWeaponAttacks([LRM_10.id], [LRM_10], 'a1'),
       targetHex: { q: 4, r: 0 },
@@ -736,6 +736,17 @@ describe('F3 item 6: direct & spotter LOS through grounded DropShip occupied hex
     expect(fallbackProjection?.indirectFireSpotterId).toBe('s-clear');
     expect(fallbackProjection?.indirectFireToHitPenalty).toBe(2);
     expect(fallbackProjection?.toHitNumber).toBe(6);
+    const withoutProjection = (targetId: string) =>
+      attackPreResolutionForInteractiveAttack({
+        input: { ...fallbackInput, targetId },
+        committedAttackProjection: undefined,
+        usableWeaponAttacks: buildWeaponAttacks([LRM_10.id], [LRM_10], 'a1'),
+      });
+    expect(withoutProjection('t1')).toMatchObject({
+      spotterId: 's-clear',
+      toHitPenalty: 2,
+    });
+    expect(withoutProjection('missing')).toBeUndefined();
 
     const declaredSession = declareInteractiveSessionAttackGroup(fallbackInput);
     const appended = newEvents(fallbackSpotterSession, declaredSession);
@@ -860,7 +871,7 @@ describe('F3 item 6: direct & spotter LOS through grounded DropShip occupied hex
       grid,
       targetHex: { q: 6, r: 0 },
     };
-    const twProjection = deriveCommittedAttackProjection({
+    const twProjection = projectCommittedAttack({
       input: twInput,
       weaponAttacks: buildWeaponAttacks(
         [MEDIUM_LASER.id],
@@ -891,7 +902,7 @@ describe('F3 item 6: direct & spotter LOS through grounded DropShip occupied hex
       grid,
       targetHex: { q: 6, r: 0 },
     };
-    const pt3Projection = deriveCommittedAttackProjection({
+    const pt3Projection = projectCommittedAttack({
       input: pt3Input,
       weaponAttacks: buildWeaponAttacks(
         [MEDIUM_LASER.id],
@@ -948,7 +959,7 @@ describe('F3 item 6: direct & spotter LOS through grounded DropShip occupied hex
         grid,
         targetHex: resolvedTargetHex,
       };
-      const projected = deriveCommittedAttackProjection({
+      const projected = projectCommittedAttack({
         input,
         weaponAttacks: buildWeaponAttacks(
           [MEDIUM_LASER.id],
@@ -978,7 +989,7 @@ describe('F3 item 6: direct & spotter LOS through grounded DropShip occupied hex
         grid,
         targetHex,
       };
-      const projected = deriveCommittedAttackProjection({
+      const projected = projectCommittedAttack({
         input,
         weaponAttacks: buildWeaponAttacks(
           [MEDIUM_LASER.id],

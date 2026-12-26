@@ -47,6 +47,50 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
     step: 0.1,
     defaultValue: defaults.acquisitionCostMultiplier,
   },
+  rentedHospitalPrice: {
+    key: 'rentedHospitalPrice',
+    group: OptionGroupId.Financial,
+    label: 'Rented MASH Theater A Month',
+    description:
+      'What a contract pays for 25 more hospital beds. Rent them on the Missions page. 0 offers none.',
+    type: 'number',
+    min: 0,
+    step: 1000,
+    defaultValue: defaults.rentedHospitalPrice ?? 0,
+  },
+  rentedKitchenPrice: {
+    key: 'rentedKitchenPrice',
+    group: OptionGroupId.Financial,
+    label: 'Rented Field Kitchen A Month',
+    description:
+      'What a contract pays to feed 150 more people. Rent them on the Missions page. 0 offers none.',
+    type: 'number',
+    min: 0,
+    step: 1000,
+    defaultValue: defaults.rentedKitchenPrice ?? 0,
+  },
+  rentedGuardPrice: {
+    key: 'rentedGuardPrice',
+    group: OptionGroupId.Financial,
+    label: 'Rented Guard Detail A Month',
+    description:
+      'What a contract pays for guards for 35 more prisoners. Rent them on the Missions page. 0 offers none.',
+    type: 'number',
+    min: 0,
+    step: 1000,
+    defaultValue: defaults.rentedGuardPrice ?? 0,
+  },
+  rentedRepairBayPrice: {
+    key: 'rentedRepairBayPrice',
+    group: OptionGroupId.Financial,
+    label: 'Rented Repair Bay A Week',
+    description:
+      'What a better bay costs for each unit, for easier maintenance and refits. Factory conditions cost 20 times as much. At 0 there are no bays for rent; 1,000 is a good start. Then rent them in the Mech Bay.',
+    type: 'number',
+    min: 0,
+    step: 100,
+    defaultValue: defaults.rentedRepairBayPrice ?? 0,
+  },
   payForMaintenance: {
     key: 'payForMaintenance',
     group: OptionGroupId.Financial,
@@ -144,7 +188,7 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
     group: OptionGroupId.Financial,
     label: 'Salaries By Role',
     description:
-      'Pay a monthly salary by role and skill instead of the same daily amount for everyone. Overhead, housing and taxes come with it.',
+      'Pay a monthly salary by role and skill instead of the same daily amount for everyone. Overhead, food, housing and taxes come with it.',
     type: 'boolean',
     defaultValue: defaults.useRoleBasedSalaries,
   },
@@ -167,6 +211,15 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
     step: 1,
     defaultValue: defaults.maxLoanPercent,
   },
+  loanLimits: {
+    key: 'loanLimits',
+    group: OptionGroupId.Financial,
+    label: 'Loan Limits',
+    description:
+      'Lenders look at the average experience of the people and at what the company owns. That sets the lowest interest, the longest term and the largest loan. Loans already taken keep their terms.',
+    type: 'boolean',
+    defaultValue: defaults.loanLimits ?? false,
+  },
   defaultLoanRate: {
     key: 'defaultLoanRate',
     group: OptionGroupId.Financial,
@@ -186,14 +239,6 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
     type: 'enum',
     enumValues: ['monthly', 'quarterly', 'annually'],
     defaultValue: defaults.taxFrequency,
-  },
-  useFoodAndHousing: {
-    key: 'useFoodAndHousing',
-    group: OptionGroupId.Financial,
-    label: 'Food And Housing',
-    description: 'Pay for food and housing each month.',
-    type: 'boolean',
-    defaultValue: defaults.useFoodAndHousing,
   },
   damagedEquipmentMultiplier: {
     key: 'damagedEquipmentMultiplier',

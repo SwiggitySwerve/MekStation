@@ -4,32 +4,27 @@
  * TWGameManager.java:14277-14665, MegaMek 48fcb2f64a1b).
  */
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
-import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks';
 
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameEventType,
-  MovementType,
   type IDamageAppliedPayload,
   type IGameEvent,
-  type IPhysicalAttackDeclaredPayload,
-  type IPhysicalAttackResolvedPayload,
-  type IPSRTriggeredPayload,
 } from '@/types/gameplay';
-import { createCriticalHitResolvedEvent } from '@/utils/gameplay/gameEvents';
 import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks/eligibility';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
 import {
-  closeQuarters,
   computerAttacks,
   type MeleeBattle,
   declared,
+  destroySlot,
+  duel,
+  strike,
 } from './meleeBattle';
-import { recordEvent } from './recordEvent';
 import { runPhysicalAttackForUnit } from './runPhysicalAttackForUnit';
-import { hasFallen, hasMoved } from './unitCircumstances';
+import { hasFallen } from './unitCircumstances';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 /** 50 tons, hatchet in the left arm. */
@@ -58,16 +53,6 @@ const WEAPONS: readonly string[] = [
   'wrecking-ball',
 ];
 
-/** Adjacent, neither having moved, the target's activation passed. */
-function duel(attacker: string, target = ATLAS): MeleeBattle {
-  const battle = closeQuarters(attacker, target);
-  for (const id of ['target', 'attacker']) {
-    hasMoved(battle.session, id, MovementType.Stationary, 0);
-  }
-  battle.session.completePhysicalAttack('target');
-  return battle;
-}
-
 /** The weapon rows the player's panel is built from. */
 function offered({ session, attacker }: MeleeBattle) {
   const { units } = session.getSession().currentState;
@@ -83,60 +68,6 @@ function offered({ session, attacker }: MeleeBattle) {
       damage: option.damage.targetDamage,
       refused: option.restrictionsFailed,
     }));
-}
-
-/** Declare, then resolve on `dice` (every die after them is a 3). */
-function strike(
-  { session, load }: MeleeBattle,
-  attackType: PhysicalAttackType,
-  dice: readonly number[] = [],
-  limb?: 'leftArm' | 'rightArm',
-) {
-  const from = session.getSession().events.length;
-  session.applyPhysicalAttack('attacker', 'target', attackType, limb);
-  // The battle takes the first face of each pair of dice.
-  load(dice.flatMap((die) => [die, 3]));
-  session.advancePhase();
-  const events = session.getSession().events.slice(from);
-  const payloads = <T>(type: GameEventType) =>
-    events
-      .filter((event: IGameEvent) => event.type === type)
-      .map((event) => event.payload as T);
-  return {
-    declared: payloads<IPhysicalAttackDeclaredPayload>(
-      GameEventType.PhysicalAttackDeclared,
-    )[0],
-    resolved: payloads<IPhysicalAttackResolvedPayload>(
-      GameEventType.PhysicalAttackResolved,
-    )[0],
-    damage: payloads<IDamageAppliedPayload>(GameEventType.DamageApplied),
-    psrs: payloads<IPSRTriggeredPayload>(GameEventType.PSRTriggered),
-  };
-}
-
-/** Destroy the first slot of the attacker's named equipment. */
-function destroySlot(battle: MeleeBattle, name: string): void {
-  const { units } = battle.session.getSession().currentState;
-  const [location, slot] = Object.entries(
-    units.attacker.criticalSlotManifest ?? {},
-  )
-    .flatMap(([place, slots]) => slots.map((entry) => [place, entry] as const))
-    .find(([, entry]) => entry.componentName === name)!;
-  recordEvent(battle.session, (game, sequence) =>
-    createCriticalHitResolvedEvent({
-      gameId: game.id,
-      sequence,
-      turn: game.currentState.turn,
-      phase: game.currentState.phase,
-      unitId: 'attacker',
-      location,
-      slotIndex: slot.slotIndex,
-      componentType: slot.componentType,
-      componentName: slot.componentName,
-      effect: `${name} destroyed`,
-      destroyed: true,
-    }),
-  );
 }
 
 describe('the player is offered the weapon the Mek carries', () => {
@@ -233,6 +164,34 @@ describe('a hand weapon that misses', () => {
     const { resolved, psrs } = strike(duel(CUDGEL), 'mace', [1, 2]);
     expect(resolved).toMatchObject({ hit: false });
     expect(psrs).toMatchObject([{ unitId: 'attacker', additionalModifier: 2 }]);
+  });
+
+  it('makes a two-handed mace wielder roll twice: at +2, then for the grip', () => {
+    const battle = duel(CUDGEL, ATLAS, {
+      abilities: { attacker: ['zweihander'] },
+    });
+    const { resolved, psrs } = strike(battle, 'mace', [1, 2, 1, 1], 'leftArm', {
+      attackerTonnage: 80,
+      pilotingSkill: 5,
+      twoHandedZweihander: true,
+    });
+    expect(resolved).toMatchObject({ hit: false });
+    expect(psrs.map(({ additionalModifier }) => additionalModifier)).toEqual([
+      2, 0,
+    ]);
+    // Heat, then the End phase, which makes the rolls that are owed.
+    battle.session.advancePhase();
+    battle.load(Array.from({ length: 8 }, () => 6));
+    battle.session.advancePhase();
+    expect(
+      battle.session
+        .getSession()
+        .events.filter(({ type }) => type === GameEventType.PSRResolved)
+        .map(({ payload }) => payload),
+    ).toMatchObject([
+      { unitId: 'attacker', passed: true },
+      { unitId: 'attacker', passed: true },
+    ]);
   });
 
   it('leaves a sword wielder standing', () => {

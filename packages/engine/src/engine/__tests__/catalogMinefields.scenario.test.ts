@@ -1,5 +1,9 @@
 /** Minefields in a player's battle: catalog units moved as a player moves them. */
-import type { IGameEvent, IRepresentedMinefieldState } from '@/types/gameplay';
+import type {
+  IDamageAppliedPayload,
+  IGameEvent,
+  IRepresentedMinefieldState,
+} from '@/types/gameplay';
 
 import { applyMovementMinefieldEffects } from '@/simulation/runner/phases/movementMines';
 import {
@@ -14,6 +18,7 @@ import { catalogBattle, type ICatalogBattle } from './catalogBattle';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const LOCUST = 'battlemechs/1-age-of-war/standard/Locust LCT-1V';
+const SCORPION = 'battlemechs/1-age-of-war/standard/Scorpion SCP-1N';
 
 const CONVENTIONAL: IRepresentedMinefieldState = {
   type: 'conventional',
@@ -103,6 +108,32 @@ describe('a minefield in a player battle', () => {
     expectReplayMatches(battle);
   });
 
+  // The kick table from the front (Minefield.java:73-74, QuadMek.java:570-578).
+  it("strikes a quad's front legs", () => {
+    const struck = (minefield: Partial<IRepresentedMinefieldState>) => {
+      const { battle, walkIn } = minedBattle(SCORPION, {
+        ...CONVENTIONAL,
+        ...minefield,
+      });
+      const events = walkIn([6, 6, 1, 6]);
+      expectReplayMatches(battle);
+      return events
+        .filter((event) => event.type === GameEventType.DamageApplied)
+        .map((event) => (event.payload as { location: string }).location);
+    };
+    expect(struck({ damagePerLeg: 0, density: 10 })).toEqual([
+      'left_arm',
+      'right_arm',
+    ]);
+    // A field that strikes every leg strikes all four.
+    expect(struck({})).toEqual([
+      'left_leg',
+      'right_leg',
+      'left_arm',
+      'right_arm',
+    ]);
+  });
+
   it('does nothing when the detonation roll misses', () => {
     const { battle, walkIn } = minedBattle(LOCUST);
     const events = walkIn([3, 3]);
@@ -112,13 +143,19 @@ describe('a minefield in a player battle', () => {
     expectReplayMatches(battle);
   });
 
-  it('breaches a leg: structure damage rolls criticals and a piloting check', () => {
+  it('damages the structure of a leg without a piloting check', () => {
     const { battle, walkIn } = minedBattle(LOCUST, {
       ...CONVENTIONAL,
-      damagePerLeg: 10,
+      damagePerLeg: 9,
     });
-    const types = walkIn([6, 6]).map((event) => event.type);
-    expect(types).toContain(GameEventType.PSRTriggered);
+    const events = walkIn([6, 6, 1, 1, 1, 1]);
+    const [hit] = events
+      .filter((event) => event.type === GameEventType.DamageApplied)
+      .map((event) => event.payload as IDamageAppliedPayload);
+    expect(hit).toMatchObject({ location: 'left_leg', structureRemaining: 3 });
+    expect(events.map((event) => event.type)).not.toContain(
+      GameEventType.PSRTriggered,
+    );
     expectReplayMatches(battle);
   });
 });

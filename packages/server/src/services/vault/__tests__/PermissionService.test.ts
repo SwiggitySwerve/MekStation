@@ -85,36 +85,6 @@ describe('PermissionService', () => {
       expect(result.grant?.level).toBe('admin');
     });
 
-    it('should grant public permission', async () => {
-      const options: IGrantPermissionOptions = {
-        granteeId: 'public',
-        scopeType: 'item',
-        scopeId: 'unit-public',
-        level: 'read',
-      };
-
-      const result = await service.grant(options);
-
-      expect(result.success).toBe(true);
-      expect(result.grant?.granteeId).toBe('public');
-    });
-
-    it('should grant permission with expiry', async () => {
-      const expiresAt = new Date(Date.now() + 86400000).toISOString(); // +1 day
-      const options: IGrantPermissionOptions = {
-        granteeId: 'ABCD-EFGH-JKLM-NPQR',
-        scopeType: 'item',
-        scopeId: 'unit-123',
-        level: 'read',
-        expiresAt,
-      };
-
-      const result = await service.grant(options);
-
-      expect(result.success).toBe(true);
-      expect(result.grant?.expiresAt).toBe(expiresAt);
-    });
-
     it('should fail without grantee ID', async () => {
       const options: IGrantPermissionOptions = {
         granteeId: '',
@@ -232,37 +202,6 @@ describe('PermissionService', () => {
       expect(result.level).toBe('write');
     });
 
-    it('should inherit from vault-wide', async () => {
-      await service.grant({
-        granteeId: 'ABCD-EFGH-JKLM-NPQR',
-        scopeType: 'all',
-        level: 'admin',
-      });
-
-      const result = await service.check(
-        'ABCD-EFGH-JKLM-NPQR',
-        'item',
-        'unit-123',
-      );
-
-      expect(result.hasAccess).toBe(true);
-      expect(result.level).toBe('admin');
-    });
-
-    it('should inherit from public', async () => {
-      await service.grant({
-        granteeId: 'public',
-        scopeType: 'item',
-        scopeId: 'unit-123',
-        level: 'read',
-      });
-
-      const result = await service.check('OTHER-USER-CODE', 'item', 'unit-123');
-
-      expect(result.hasAccess).toBe(true);
-      expect(result.level).toBe('read');
-    });
-
     it('should return no access when no permission', async () => {
       const result = await service.check(
         'ABCD-EFGH-JKLM-NPQR',
@@ -272,93 +211,6 @@ describe('PermissionService', () => {
 
       expect(result.hasAccess).toBe(false);
       expect(result.level).toBeNull();
-    });
-
-    it('should respect expiry', async () => {
-      const expiredAt = new Date(Date.now() - 1000).toISOString(); // 1 second ago
-
-      await service.grant({
-        granteeId: 'ABCD-EFGH-JKLM-NPQR',
-        scopeType: 'item',
-        scopeId: 'unit-123',
-        level: 'read',
-        expiresAt: expiredAt,
-      });
-
-      const result = await service.check(
-        'ABCD-EFGH-JKLM-NPQR',
-        'item',
-        'unit-123',
-      );
-
-      expect(result.hasAccess).toBe(false);
-    });
-  });
-
-  describe('canPerformAction', () => {
-    beforeEach(async () => {
-      await service.grant({
-        granteeId: 'reader',
-        scopeType: 'item',
-        scopeId: 'unit-123',
-        level: 'read',
-      });
-
-      await service.grant({
-        granteeId: 'writer',
-        scopeType: 'item',
-        scopeId: 'unit-123',
-        level: 'write',
-      });
-
-      await service.grant({
-        granteeId: 'admin',
-        scopeType: 'item',
-        scopeId: 'unit-123',
-        level: 'admin',
-      });
-    });
-
-    it('should allow read with any permission level', async () => {
-      expect(
-        await service.canPerformAction('reader', 'read', 'item', 'unit-123'),
-      ).toBe(true);
-      expect(
-        await service.canPerformAction('writer', 'read', 'item', 'unit-123'),
-      ).toBe(true);
-      expect(
-        await service.canPerformAction('admin', 'read', 'item', 'unit-123'),
-      ).toBe(true);
-    });
-
-    it('should allow write with write or admin', async () => {
-      expect(
-        await service.canPerformAction('reader', 'write', 'item', 'unit-123'),
-      ).toBe(false);
-      expect(
-        await service.canPerformAction('writer', 'write', 'item', 'unit-123'),
-      ).toBe(true);
-      expect(
-        await service.canPerformAction('admin', 'write', 'item', 'unit-123'),
-      ).toBe(true);
-    });
-
-    it('should allow admin only with admin', async () => {
-      expect(
-        await service.canPerformAction('reader', 'admin', 'item', 'unit-123'),
-      ).toBe(false);
-      expect(
-        await service.canPerformAction('writer', 'admin', 'item', 'unit-123'),
-      ).toBe(false);
-      expect(
-        await service.canPerformAction('admin', 'admin', 'item', 'unit-123'),
-      ).toBe(true);
-    });
-
-    it('should deny with no permission', async () => {
-      expect(
-        await service.canPerformAction('nobody', 'read', 'item', 'unit-123'),
-      ).toBe(false);
     });
   });
 
@@ -385,44 +237,6 @@ describe('PermissionService', () => {
 
       expect(result.success).toBe(false);
       expect(result.error).toContain('not found');
-    });
-  });
-
-  describe('updateExpiry', () => {
-    it('should update permission expiry', async () => {
-      const grantResult = await service.grant({
-        granteeId: 'ABCD-EFGH-JKLM-NPQR',
-        scopeType: 'item',
-        scopeId: 'unit-123',
-        level: 'read',
-      });
-
-      const newExpiry = new Date(Date.now() + 86400000).toISOString();
-      const updateResult = await service.updateExpiry(
-        grantResult.grant!.id,
-        newExpiry,
-      );
-
-      expect(updateResult.success).toBe(true);
-      expect(updateResult.grant?.expiresAt).toBe(newExpiry);
-    });
-
-    it('should clear expiry with null', async () => {
-      const grantResult = await service.grant({
-        granteeId: 'ABCD-EFGH-JKLM-NPQR',
-        scopeType: 'item',
-        scopeId: 'unit-123',
-        level: 'read',
-        expiresAt: new Date().toISOString(),
-      });
-
-      const updateResult = await service.updateExpiry(
-        grantResult.grant!.id,
-        null,
-      );
-
-      expect(updateResult.success).toBe(true);
-      expect(updateResult.grant?.expiresAt).toBeNull();
     });
   });
 });

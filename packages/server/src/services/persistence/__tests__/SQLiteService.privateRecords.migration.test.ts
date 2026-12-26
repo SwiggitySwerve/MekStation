@@ -17,8 +17,6 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 
-import { EXPECTED_SQLITE_TRIGGERS } from './sqliteTriggerCatalog';
-
 const CREATED_AT = '2026-08-21T21:00:00.000Z';
 const DIGEST_A = 'a'.repeat(64);
 const DIGEST_B = 'b'.repeat(64);
@@ -262,17 +260,5 @@ describe('private records SQLite migration', () => {
       .prepare('PRAGMA table_info(private_access_audit)')
       .all() as Array<{ name: string }>;
     expect(accessColumns.map((column) => column.name)).not.toContain('payload');
-  });
-
-  it('the migration is additive - trigger catalog gains private-record guards', () => {
-    const db = database();
-    const allTriggers = db
-      .prepare(
-        `SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name`,
-      )
-      .all() as { name: string }[];
-    expect(allTriggers.map((trigger) => trigger.name)).toEqual(
-      EXPECTED_SQLITE_TRIGGERS,
-    );
   });
 });

@@ -37,6 +37,15 @@ describe('readReplayBattleRules', () => {
     });
   });
 
+  it('names the optional rules the battle was played under', () => {
+    const events = opening({ houseRules, optionalRules: ['core_seatbelt'] });
+    expect(readReplayBattleRules(events)).toEqual({
+      kind: 'recorded',
+      rules: houseRules,
+      chosen: ['core_seatbelt'],
+    });
+  });
+
   it('marks a historical campaign battle as not recorded without inventing values', () => {
     expect(
       readReplayBattleRules(opening({ campaignId: 'campaign-1' })),

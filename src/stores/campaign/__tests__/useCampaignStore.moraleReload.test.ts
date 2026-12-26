@@ -13,6 +13,7 @@ import { resetEventStore } from '@/lib/events/EventStoreService';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { usePilotStore } from '@/stores/usePilotStore';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums';
 import { Money } from '@/types/campaign/Money';
@@ -28,25 +29,6 @@ import { resetSequence } from '@/utils/events/eventFactory';
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
 beforeAll(loadStarMap);
-
-const localStorageMock = (() => {
-  let store: Record<string, string> = {};
-  return {
-    getItem: (key: string) => store[key] ?? null,
-    setItem: (key: string, value: string) => {
-      store[key] = value;
-    },
-    removeItem: (key: string) => {
-      delete store[key];
-    },
-    clear: () => {
-      store = {};
-    },
-  };
-})();
-
-Object.defineProperty(window, 'localStorage', { value: localStorageMock });
-Object.defineProperty(global, 'localStorage', { value: localStorageMock });
 
 // A fixed in-game date. `createCampaign` stamps the real clock, and the morale
 // window keeps an outcome only if `capturedAt` is on or before the campaign
@@ -106,12 +88,13 @@ function seedPilots(): void {
 
 beforeEach(() => {
   jest.mocked(toast).mockClear();
-  localStorageMock.clear();
+  localStorage.clear();
   resetEventStore();
   resetSequence(0);
   _resetDayPipeline();
   _resetBuiltinRegistration();
   seedPilots();
+  usePilotStore.setState({ vaultLoaded: true });
 });
 
 afterEach(() => {

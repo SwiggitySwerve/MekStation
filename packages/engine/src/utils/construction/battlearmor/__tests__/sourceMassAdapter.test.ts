@@ -4,12 +4,11 @@ import {
   ceilComponentTons,
 } from '@/utils/physical/weightUtils';
 
-import { deriveBattleArmorSourceMass as deriveFromBarrel } from '../sourceMassAdapter';
+import { deriveBattleArmorSourceMass } from '../sourceMassAdapter';
 import {
   computeBattleArmorStructureWeightTons,
   computeBattleArmorTurretWeightTons,
-  deriveBattleArmorSourceMass,
-} from '../sourceMassAdapter';
+} from '../sourceStructure';
 
 // Pinned MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 & mm-data 50f7efef0c9f775b0258f8283525ed4f906e1985.
 const parser = new BlkParserService();
@@ -926,7 +925,6 @@ describe('deriveBattleArmorSourceMass (pinned MegaMek 48fcb2f64)', () => {
   });
 
   it('exposes exact rounding and structure helpers matching pinned Java', () => {
-    expect(deriveFromBarrel).toBe(deriveBattleArmorSourceMass);
     // 0.075 * 0.75 = 0.05625: NEXT_KG ceils to 0.057 (NEAREST_KG would wrongly give 0.056).
     expect(ceilComponentTons(0.075 * 0.75, 'kilogram')).toBe(0.057);
     expect(ceilComponentTons(0.325 * 0.75, 'kilogram')).toBe(0.244);

@@ -25,7 +25,6 @@ import { chooseFirstMover } from '@/utils/gameplay/turnSequence';
 import {
   buildGmTacticalCommandIntent,
   createGmTacticalCommandPreview,
-  GM_TACTICAL_PREVIEW_ACTION_ID,
   registerGmCombatInterventionImplementer,
 } from '../index';
 import { InterventionLedger } from '../InterventionLedger';
@@ -123,14 +122,13 @@ function makeLedger(): InterventionLedger<IGmCombatInterventionState> {
 
 describe('GmTacticalCommandPreviewAdapter', () => {
   it('builds structured preview intents for command descriptors', () => {
-    expect(buildGmTacticalCommandIntent('gm.reload-unit', makeCtx())).toEqual({
-      commandId: 'gm.reload-unit',
+    expect(buildGmTacticalCommandIntent('gm.set-damage', makeCtx())).toEqual({
+      commandId: 'gm.set-damage',
       activeUnitId: 'atlas-1',
       selectedUnitId: 'atlas-1',
       targetUnitId: null,
       phase: GamePhase.Movement,
     });
-    expect(GM_TACTICAL_PREVIEW_ACTION_ID).toBe('gm-intervention.preview');
   });
 
   it('previews the early window for an adjacent Street Fighter in a new game', () => {
@@ -201,7 +199,7 @@ describe('GmTacticalCommandPreviewAdapter', () => {
             victoryConditions: ['elimination'],
             seed: 12,
           },
-          [turnUnit('player-1'), turnUnit('opfor-1')],
+          [turnUnit('player-1'), { ...turnUnit('opfor-1'), name: 'Marauder' }],
           { id: 'game-1', sequencedTurns: true },
         ),
         GameSide.Player,
@@ -225,7 +223,7 @@ describe('GmTacticalCommandPreviewAdapter', () => {
         correction: { family: 'turn-order', phase: GamePhase.Initiative },
       });
       expect(preview.publicEffect?.summary).toBe(
-        'GM preview requested to roll initiative. The phase stays at Initiative until the winning side chooses who acts first.',
+        'Initiative is rolled. The winning side then chooses who acts first.',
       );
     });
 
@@ -237,7 +235,7 @@ describe('GmTacticalCommandPreviewAdapter', () => {
 
       expect(preview.status).toBe('blocked');
       expect(preview.reason).toBe(
-        'Initiative is waiting for the player side to choose who acts first. Advance Phase cannot make that choice.',
+        'The player side must first choose who acts first.',
       );
       expect(preview.publicEffect).toBeUndefined();
       expect(preview.projectedEvents).toEqual([]);
@@ -272,7 +270,7 @@ describe('GmTacticalCommandPreviewAdapter', () => {
 
       expect(preview.status).toBe('blocked');
       expect(preview.reason).toBe(
-        'Unit activations are pending: opfor-1 must move or pass before the phase can advance.',
+        'Marauder must move or pass before the phase can advance.',
       );
       expect(preview.projectedEvents).toEqual([]);
     });
@@ -295,7 +293,9 @@ describe('GmTacticalCommandPreviewAdapter', () => {
     expect(preview.privateMetadata?.reason).toBe(
       'Fix phase after table adjudication.',
     );
-    expect(preview.publicEffect?.summary).toContain('phase correction');
+    expect(preview.publicEffect?.summary).toBe(
+      'The battle moves on to the next phase.',
+    );
   });
 
   it.each([
@@ -336,13 +336,11 @@ describe('GmTacticalCommandPreviewAdapter', () => {
       'gm.correct-attack',
       {
         family: 'attack-resolution',
-        attackId: 'attack-1',
+        unitId: 'locust-1',
         attackerId: 'atlas-1',
-        targetId: 'locust-1',
-        weaponId: 'medium-laser-1',
-        roll: 8,
-        toHitNumber: 7,
-        hit: true,
+        attackSequence: 12,
+        hit: false,
+        changes: [{ location: 'centerTorso', armor: 9, structure: 5 }],
       },
       'attack-resolution',
     ],
@@ -400,20 +398,6 @@ describe('GmTacticalCommandPreviewAdapter', () => {
     },
   );
 
-  it('routes tactical unit reload to the unit-reload intervention boundary', () => {
-    const preview = createGmTacticalCommandPreview({
-      ledger: makeLedger(),
-      state: makeState(),
-      authority: gmAuthority,
-      commandId: 'gm.reload-unit',
-      ctx: makeCtx(),
-    });
-
-    expect(preview.status).toBe('unsupported');
-    expect(preview.domain).toBe('unit-reload');
-    expect(preview.reason).toContain('unit-reload');
-  });
-
   it('rejects shell-visible commands when service authority is not GM', () => {
     const preview = createGmTacticalCommandPreview({
       ledger: makeLedger(),
@@ -424,24 +408,6 @@ describe('GmTacticalCommandPreviewAdapter', () => {
     });
 
     expect(preview.status).toBe('rejected');
-    expect(preview.reason).toBe(
-      'Only the owning GM can request GM intervention previews.',
-    );
-  });
-
-  it('defers economy/resource corrections until the campaign implementer exists', () => {
-    const state = makeState();
-    const preview = createGmTacticalCommandPreview({
-      ledger: makeLedger(),
-      state,
-      authority: gmAuthority,
-      commandId: 'gm.grant-resource',
-      ctx: makeCtx(),
-    });
-
-    expect(preview.status).toBe('deferred');
-    expect(preview.domain).toBe('economy');
-    expect(preview.projectedEvents).toEqual([]);
-    expect(state.turn).toBe(1);
+    expect(preview.reason).toBe('Only the game master can do this.');
   });
 });

@@ -51,6 +51,44 @@ describe('matchDraft', () => {
     },
   );
 
+  it('sets up one person against three computers', () => {
+    const draft = reload();
+    draft.updateMatchDraft({
+      hiddenInformation: 'identified',
+      turnLimit: 9,
+      seats: { 'bravo-1': { unitRef: 'locust-lct-1v', playedBy: 'here' } },
+    });
+    draft.draftFreeForAll();
+    const kept = JSON.parse(sessionStorage.getItem(KEY) ?? 'null');
+    expect(kept).toMatchObject({ layout: 'ffa-4', turnLimit: 9 });
+    expect(kept).not.toHaveProperty('hiddenInformation');
+    expect(kept.seats['bravo-1'].unitRef).toBe('locust-lct-1v');
+    expect(
+      ['alpha-1', 'bravo-1', 'charlie-1', 'delta-1'].map((slotId) =>
+        draft.seatPlayer(kept, slotId),
+      ),
+    ).toEqual(['here', 'computer', 'computer', 'computer']);
+  });
+
+  it('keeps the loaded board over a reload', () => {
+    const board = {
+      name: 'Lakes',
+      radius: 5,
+      width: 11,
+      height: 11,
+      hexesOutside: 0,
+      hexes: [],
+      leftOut: [],
+      simplified: [],
+    } as const;
+    reload().updateMatchDraft({ board });
+    reload().updateMatchDraft({ turnLimit: 9 });
+    expect(JSON.parse(sessionStorage.getItem(KEY) ?? 'null')).toMatchObject({
+      board,
+      turnLimit: 9,
+    });
+  });
+
   it('gives back the saved pilot of a seat the smaller size lacks', () => {
     const draft = reload();
     draft.updateMatchDraft({

@@ -2,9 +2,8 @@
  * Campaign Salvage Page
  *
  * The Salvage Acceptance panel - per-item accept / decline actions and a
- * running mercenary-share value total (CP2a, design D5). Accept/decline
- * flips the item `status` on the campaign's `salvageAllocations` via the
- * persistence store.
+ * running mercenary-share value total. Accept/decline flips the item `status`
+ * on the campaign's `salvageAllocations` via the persistence store.
  */
 
 import React, { useState } from 'react';
@@ -27,7 +26,6 @@ const SALVAGE_LOADING = {
 export default function SalvagePage(): React.ReactElement {
   const shell = CampaignShell.useCampaignPageShell('Salvage');
   const loadStatus = CampaignShell.useCampaignLoadStatus();
-  const [, setDecisionTick] = useState(0);
   const [decisionError, setDecisionError] = useState<string | null>(null);
   const [deciding, setDeciding] = useState(false);
 
@@ -45,6 +43,7 @@ export default function SalvagePage(): React.ReactElement {
       ? `${campaign.name} — ${salvageBay.length} salvage ${salvageBay.length === 1 ? 'candidate' : 'candidates'}`
       : campaign.name,
     currentPage: 'salvage',
+    coopRouteId: 'salvage',
   } as const;
   const saveError = CampaignShell.renderCampaignBaySaveError(
     campaign.id,
@@ -60,7 +59,6 @@ export default function SalvagePage(): React.ReactElement {
           setDecisionError(
             result.reason ?? 'The salvage decision could not be saved.',
           );
-        setDecisionTick((tick) => tick + 1);
       })
       .catch((error: unknown) => {
         setDecisionError(

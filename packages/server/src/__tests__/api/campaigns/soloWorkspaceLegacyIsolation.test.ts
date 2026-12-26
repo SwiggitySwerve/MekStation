@@ -36,7 +36,6 @@ import {
 } from '@/lib/campaign/battle/soloOperations';
 import { applySoloBattle } from '@/lib/campaign/battle/soloSettlement';
 import { SQLiteCampaignGrantStore } from '@/lib/campaign/grants/SQLiteCampaignGrantStore';
-import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import adoptHandler from '@/pages/api/campaigns/[id]/adopt';
 import grantsHandler from '@/pages/api/campaigns/[id]/grants';
@@ -57,6 +56,8 @@ import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { ForcePosition, ForceStatus, ForceType } from '@/types/force';
 import { GameSide } from '@/types/gameplay';
+
+import { disjointCampaign } from './campaignRouteFixture';
 
 /** Runs inside the adopt route's await, to model a racing enrollment. */
 const mockDuringAdoption: { hook?: () => void } = {};
@@ -105,19 +106,8 @@ function enroll(campaignId = SOLO): void {
 
 /** A browser copy with disjoint forces, so the projection accepts it. */
 function legacyEnvelope(campaignId: string): SerializedCampaign {
-  const campaign = buildPopulatedCampaign();
-  const forces = Array.from(campaign.forces.values());
   return buildSerializedCampaign(
-    {
-      ...campaign,
-      id: campaignId,
-      forces: new Map(
-        forces.map((force, index) => [
-          force.id,
-          { ...force, unitIds: [`unit-${index}`] },
-        ]),
-      ),
-    },
+    disjointCampaign(campaignId),
     'device-legacy',
     0,
   );

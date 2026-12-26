@@ -5,10 +5,40 @@ import {
   NEW_MATCH_DRAFT,
   type IMatchDraft,
 } from '@/lib/multiplayer/client/matchDraft';
+import { TerrainPreset } from '@/types/encounter';
+import { mapNumberSchema } from '@/types/gameplay/BattleLimits';
 
 import { CreateMatchForm } from '../CreateMatchForm';
 
 expect.extend(toHaveNoViolations);
+
+let offline = false;
+jest.mock('@/components/gameplay/DeploymentZonePreview', () => ({
+  get DeploymentZonePreview() {
+    if (offline) throw new Error('offline');
+    return jest.requireActual<object>(
+      '@/components/gameplay/DeploymentZonePreview',
+    )['DeploymentZonePreview' as never];
+  },
+}));
+
+/** Open the fold of the map board, as a click on its line does. */
+function openMapBoard(): void {
+  const fold = screen.getByText(/^Map Board/).closest('details')!;
+  fold.open = true;
+  fireEvent(fold, new Event('toggle'));
+}
+
+const BOARD = {
+  name: 'Lakes',
+  radius: 5,
+  width: 11,
+  height: 11,
+  hexesOutside: 0,
+  hexes: [],
+  leftOut: [],
+  simplified: [],
+} as const;
 
 function renderForm(draft: Partial<IMatchDraft> = {}) {
   const onChange = jest.fn();
@@ -25,7 +55,7 @@ function renderForm(draft: Partial<IMatchDraft> = {}) {
 }
 
 describe('CreateMatchForm', () => {
-  it('offers team sizes only and says what the limits are', () => {
+  it('offers team sizes and free-for-alls, and says what the limits are', () => {
     renderForm();
 
     const size = screen.getByLabelText('Team Size');
@@ -34,9 +64,11 @@ describe('CreateMatchForm', () => {
       '2 vs 2 (4 Seats)',
       '3 vs 3 (6 Seats)',
       '4 vs 4 (8 Seats)',
+      'Free-for-All (3 Seats)',
+      'Free-for-All (4 Seats)',
     ]);
     expect(size).toHaveAccessibleDescription(
-      "2 to 8 seats, up to 4 per side, one 'Mech each. At least one person must play; the computer can fill other seats. Up to 16 people can watch once the battle starts.",
+      '2 to 8 seats, up to 4 per side, one unit each. At least one person must play; the computer can fill other seats. Up to 16 people can watch once the battle starts.',
     );
     expect(screen.getByLabelText('Map Radius')).toHaveAccessibleDescription(
       '4 to 20 hexes',
@@ -44,6 +76,81 @@ describe('CreateMatchForm', () => {
     expect(screen.getByLabelText('Turn Limit')).toHaveAccessibleDescription(
       '5 to 50 turns',
     );
+  });
+
+  it('offers open ground first, and the other terrain', () => {
+    const { onChange } = renderForm();
+    const select = screen.getByLabelText('Terrain');
+    expect(Array.from(select.children, (option) => option.textContent)).toEqual(
+      ['Clear', 'Light Woods', 'Heavy Woods', 'Urban', 'Rough'],
+    );
+    expect(select).toHaveValue('clear');
+    fireEvent.change(select, { target: { value: 'rough' } });
+    expect(onChange).toHaveBeenLastCalledWith({ terrain: 'rough' });
+  });
+
+  it('offers a board file in one closed line, and the board replaces radius and terrain', () => {
+    const { unmount } = renderForm();
+    expect(screen.getByText('Map Board')).toBeInTheDocument();
+    expect(screen.getByLabelText('Terrain')).toBeEnabled();
+
+    unmount();
+    renderForm({ board: BOARD });
+    expect(screen.getByText('Map Board · Lakes')).toBeInTheDocument();
+    expect(screen.getByLabelText('Terrain')).toBeDisabled();
+    expect(screen.getByLabelText('Map Radius')).toBeDisabled();
+  });
+
+  // First, because a drawing that has arrived is kept.
+  it('says when the map drawing did not arrive, and gets it on Try Again', async () => {
+    offline = true;
+    renderForm({ mapRadius: 6 });
+    openMapBoard();
+    expect(
+      await screen.findByText('The map preview could not be loaded.'),
+    ).toBeInTheDocument();
+    offline = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    expect(await screen.findByText(/^Radius 6 /)).toBeInTheDocument();
+  });
+
+  it('draws another map of the terrain, but of open ground or a board none', async () => {
+    const newMap = () => screen.queryByText('New Map');
+    const { onChange, onSubmit, unmount } = renderForm({
+      terrain: TerrainPreset.HeavyWoods,
+    });
+    openMapBoard();
+    fireEvent.click(await screen.findByText('New Map'));
+    expect(onSubmit).not.toHaveBeenCalled();
+    const [{ mapNumber }] = onChange.mock.lastCall;
+    expect(mapNumberSchema.parse(mapNumber)).toBe(mapNumber);
+    unmount();
+    for (const draft of [{}, { terrain: TerrainPreset.Rough, board: BOARD }]) {
+      const view = renderForm(draft);
+      openMapBoard();
+      await screen.findByText(/^Radius \d+ /);
+      expect(newMap()).toBeNull();
+      view.unmount();
+    }
+  });
+
+  it('draws the map it would play on once it is opened, and none for a radius out of range', async () => {
+    const { unmount } = renderForm({ mapRadius: 6 });
+    expect(screen.queryByRole('img', { name: 'Map preview' })).toBeNull();
+    openMapBoard();
+    expect(await screen.findByText(/^Radius 6 /)).toBeInTheDocument();
+    unmount();
+    const withBoard = renderForm({ mapRadius: 6, board: BOARD });
+    openMapBoard();
+    expect(await screen.findByText(/^Radius 5 /)).toBeInTheDocument();
+    withBoard.rerender(
+      <CreateMatchForm
+        draft={{ ...NEW_MATCH_DRAFT, mapRadius: 600 }}
+        onChange={jest.fn()}
+        onSubmit={jest.fn()}
+      />,
+    );
+    expect(screen.queryByRole('img', { name: 'Map preview' })).toBeNull();
   });
 
   it('offers no, few or many minefields', () => {
@@ -55,6 +162,68 @@ describe('CreateMatchForm', () => {
     expect(select).toHaveValue('');
     fireEvent.change(select, { target: { value: 'few' } });
     expect(onChange).toHaveBeenLastCalledWith({ minefields: 'few' });
+  });
+
+  it('says on the folded conditions what is set in them', () => {
+    const { unmount } = renderForm();
+    expect(screen.getByText('Battle Conditions')).toBeInTheDocument();
+    unmount();
+    renderForm({ minefields: 'few', conditions: { gravity: 0.5 } });
+    expect(
+      screen.getByText(/^Battle Conditions · Few Minefields · .*0\.5 G$/),
+    ).toBeInTheDocument();
+  });
+
+  it('lets the host choose battle conditions', () => {
+    const { onChange } = renderForm();
+    fireEvent.change(screen.getByLabelText('Temperature'), {
+      target: { value: 'extreme_cold' },
+    });
+    expect(onChange).toHaveBeenLastCalledWith({
+      conditions: { temperature: 'extreme_cold' },
+    });
+  });
+
+  it('offers how much a side may learn of the enemy', () => {
+    const { onChange } = renderForm();
+    const select = screen.getByLabelText('Hidden Information');
+    expect(Array.from(select.children, (option) => option.textContent)).toEqual(
+      [
+        'Off: Everyone Sees Everything',
+        'On: Everything',
+        'On: Rough Condition',
+        'On: Position Only',
+      ],
+    );
+    expect(select).toHaveValue('');
+    expect(select).not.toHaveAccessibleDescription();
+    fireEvent.change(select, { target: { value: 'identified' } });
+    expect(onChange).toHaveBeenLastCalledWith({
+      hiddenInformation: 'identified',
+    });
+  });
+
+  it('creates the match at once when the players choose in the lobby', () => {
+    renderForm({ hiddenInformation: 'exact' });
+    expect(screen.getByRole('button', { name: 'Create Match' })).toBeEnabled();
+    expect(
+      screen.getByText(/Each player chooses their own unit in the lobby/),
+    ).toBeVisible();
+  });
+
+  it('hides information in a free-for-all as well', () => {
+    renderForm({ layout: 'ffa-3', hiddenInformation: 'exact' });
+    expect(screen.getByLabelText('Hidden Information')).toHaveValue('exact');
+    expect(screen.getByRole('button', { name: 'Create Match' })).toBeEnabled();
+  });
+
+  it('has no objective in a free-for-all, and says so', () => {
+    renderForm({ layout: 'ffa-3', objective: 'custom' });
+    const select = screen.getByLabelText('Objective');
+    expect(select).toBeDisabled();
+    expect(select).toHaveValue('');
+    expect(screen.queryByLabelText('Objective Description')).toBeNull();
+    expect(screen.getByText(/the last one with a unit/)).toBeVisible();
   });
 
   it('has the same fields for every team size', () => {
@@ -86,18 +255,27 @@ describe('CreateMatchForm', () => {
       optionalRules: ['quirks_off'],
     });
 
-    fireEvent.click(screen.getByRole('button', { name: "Choose 'Mechs" }));
+    fireEvent.click(screen.getByRole('button', { name: 'Choose Units' }));
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
-  it('offers the Core rules, all off at first', () => {
+  it('keeps the Core rules in one closed row, all off at first', () => {
     const { onChange } = renderForm();
+    const row = screen.getByText('Core Rules').closest('details');
+    expect(row).not.toHaveAttribute('open');
+    expect(row).toContainElement(screen.getByLabelText('Search Core rules'));
+    expect(row).toContainElement(screen.getByText('Movement and Falls'));
     const rule = screen.getByRole('checkbox', { name: 'Lighter Leg Damage' });
     expect(rule).not.toBeChecked();
     fireEvent.click(rule);
     expect(onChange).toHaveBeenLastCalledWith({
       optionalRules: ['core_leg_damage'],
     });
+  });
+
+  it('counts the Core rules that are on', () => {
+    renderForm({ optionalRules: ['core_leg_damage', 'core_flamers'] });
+    expect(screen.getByText('Core Rules · 2 On')).toBeVisible();
   });
 
   it('has no axe violations', async () => {

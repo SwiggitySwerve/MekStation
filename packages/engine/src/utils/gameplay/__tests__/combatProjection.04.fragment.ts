@@ -1,26 +1,9 @@
-import type { IGameState, IUnitToken, IWeaponStatus } from '@/types/gameplay';
+import type { IUnitToken, IWeaponStatus } from '@/types/gameplay';
 
-import { VehicleLocation } from '@/types/construction/UnitLocation';
-import {
-  Facing,
-  FiringArc,
-  GamePhase,
-  GameSide,
-  GameStatus,
-  MovementType,
-  TerrainType,
-  TokenUnitType,
-} from '@/types/gameplay';
+import { Facing, FiringArc, GameSide, TokenUnitType } from '@/types/gameplay';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
-import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
-import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 
 import { deriveCombatRangeHexes } from '../combatProjection';
-import { deriveValidWeaponTargetIds } from '../combatTargetIds';
-import {
-  HULL_DOWN_FRONT_WEAPON_BLOCKED_REASON,
-  HULL_DOWN_LEG_WEAPON_BLOCKED_REASON,
-} from '../hullDownRestrictions';
 
 function makeToken(overrides: Partial<IUnitToken>): IUnitToken {
   return {
@@ -49,53 +32,6 @@ function makeWeapon(overrides: Partial<IWeaponStatus> = {}): IWeaponStatus {
     damage: 5,
     ranges: { short: 2, medium: 4, long: 6 },
     ...overrides,
-  };
-}
-
-function makeCombatState(
-  units: Record<
-    string,
-    {
-      readonly side: GameSide;
-      readonly position: { readonly q: number; readonly r: number };
-      readonly gunnery?: number;
-      readonly heat?: number;
-      readonly movementThisTurn?: MovementType;
-      readonly hexesMovedThisTurn?: number;
-      readonly prone?: boolean;
-      readonly hullDown?: boolean;
-      readonly shutdown?: boolean;
-      readonly destroyed?: boolean;
-    }
-  >,
-): IGameState {
-  return {
-    gameId: 'combat-projection-test',
-    status: GameStatus.Active,
-    turn: 1,
-    phase: GamePhase.WeaponAttack,
-    activationIndex: 0,
-    turnEvents: [],
-    units: Object.fromEntries(
-      Object.entries(units).map(([unitId, unit]) => [
-        unitId,
-        {
-          id: unitId,
-          side: unit.side,
-          position: unit.position,
-          facing: Facing.North,
-          heat: unit.heat ?? 0,
-          movementThisTurn: unit.movementThisTurn ?? MovementType.Stationary,
-          hexesMovedThisTurn: unit.hexesMovedThisTurn ?? 0,
-          prone: unit.prone,
-          hullDown: unit.hullDown,
-          destroyed: unit.destroyed ?? false,
-          shutdown: unit.shutdown ?? false,
-          hasRetreated: false,
-          gunnery: unit.gunnery ?? 4,
-        },
-      ]),
-    ) as IGameState['units'],
   };
 }
 
@@ -300,7 +236,12 @@ describe('deriveCombatRangeHexes', () => {
       tokens: [attacker, target],
       weapons: [
         makeWeapon({ id: 'medium-laser' }),
-        makeWeapon({ id: 'torpedo', name: 'Torpedo', isTorpedo: true }),
+        makeWeapon({
+          id: 'torpedo',
+          name: 'Torpedo',
+          isTorpedo: true,
+          underWater: 'fires',
+        }),
       ],
     }).find((hex) => hex.hex.q === 2 && hex.hex.r === 0);
 

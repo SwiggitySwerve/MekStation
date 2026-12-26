@@ -15,9 +15,6 @@
  */
 import { describe, expect, it } from '@jest/globals';
 
-import { calculateTMM as calculateToHitTMM } from '@/utils/gameplay/toHit/movementModifiers';
-
-import { calculateTMM as calculateMovementModuleTMM } from '../modifiers';
 import {
   Facing,
   MovementType,
@@ -45,28 +42,6 @@ const MEK_5_8 = { walkMP: 5, runMP: 8, jumpMP: 0 };
 function hillGrid(): IHexGrid {
   return setHex(setHex(createHexGrid({ radius: 8 }), N(2), '', 1), N(3), '', 1);
 }
-
-describe('GAP movement/modifiers.ts calculateTMM is a second TMM owner with other brackets', () => {
-  // Owner: packages/engine/src/utils/gameplay/movement/modifiers.ts:129-143 uses
-  // max(1, ceil(hexes / 5)); the to-hit owner
-  // (packages/engine/src/utils/gameplay/toHit/movementModifiers.ts:18-46) uses the table.
-  const CASES: readonly (readonly [MovementType, number, number])[] = [
-    [MovementType.Walk, 1, 0],
-    [MovementType.Walk, 2, 0],
-    [MovementType.Run, 5, 2],
-    [MovementType.Run, 7, 3],
-    [MovementType.Run, 10, 4],
-    [MovementType.Jump, 2, 1],
-  ];
-
-  it.each(CASES)(
-    '%s %i hexes: +%i, equal to the to-hit owner',
-    (type, hexes, tmm) => {
-      expect(calculateToHitTMM(type, hexes).value).toBe(tmm);
-      expect(calculateMovementModuleTMM(type, hexes)).toBe(tmm);
-    },
-  );
-});
 
 describe('GAP a move submitted without a path omits the final turn', () => {
   // Owner: packages/engine/src/utils/gameplay/movement/commitValidation.ts:207-208 takes the
@@ -144,21 +119,21 @@ describe('GAP up one level and down again is priced above 6 MP', () => {
 
   it('validateMovement, used by both AI paths, accepts it at 6 MP (validation.ts:77-102)', () => {
     expect(
-      validateMovement(
-        hillGrid(),
-        {
+      validateMovement({
+        grid: hillGrid(),
+        position: {
           unitId: 'u1',
           coord: N(0),
           facing: Facing.North,
           prone: false,
           isStuck: false,
         },
-        N(4),
-        Facing.North,
-        MovementType.Run,
-        MEK_5_8,
-        0,
-      ),
+        destination: N(4),
+        newFacing: Facing.North,
+        movementType: MovementType.Run,
+        capability: MEK_5_8,
+        currentHeat: 0,
+      }),
     ).toMatchObject({ valid: true, mpCost: 6 });
   });
 });

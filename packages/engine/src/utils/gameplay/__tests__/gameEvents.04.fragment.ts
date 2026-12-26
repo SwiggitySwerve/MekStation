@@ -7,66 +7,15 @@
 import {
   GameEventType,
   GamePhase,
-  GameSide,
-  type IGameConfig,
-  type IGameUnit,
-  Facing,
-  MovementType,
   type IToHitModifier,
 } from '@/types/gameplay';
 
 import {
-  generateEventId,
-  createGameCreatedEvent,
-  createGameStartedEvent,
-  createGameEndedEvent,
-  createPhaseChangedEvent,
-  createInitiativeOrderSetEvent,
-  createInitiativeRolledEvent,
-  createMovementEnhancementActivatedEvent,
-  createGoProneMovementDeclaredEvent,
-  createMovementDeclaredEvent,
-  createMovementLockedEvent,
   createAttackDeclaredEvent,
   createAttacksRevealedEvent,
   createAttackResolvedEvent,
   createDamageAppliedEvent,
-  createHeatGeneratedEvent,
-  createHeatDissipatedEvent,
-  createPilotHitEvent,
-  createUnitDestroyedEvent,
-  serializeEvent,
-  deserializeEvent,
-  serializeEvents,
-  deserializeEvents,
 } from '../gameEvents';
-
-// =============================================================================
-// Test Fixtures
-// =============================================================================
-
-function createTestConfig(overrides: Partial<IGameConfig> = {}): IGameConfig {
-  return {
-    mapRadius: 10,
-    turnLimit: 0,
-    victoryConditions: ['elimination'],
-    optionalRules: [],
-    ...overrides,
-  };
-}
-
-function createTestUnit(overrides: Partial<IGameUnit> = {}): IGameUnit {
-  return {
-    id: 'unit-1',
-    name: 'Test Mech',
-    side: GameSide.Player,
-    unitRef: 'atlas-as7-d',
-    pilotRef: 'pilot-1',
-    gunnery: 4,
-    piloting: 5,
-    ...overrides,
-  };
-}
 
 function createTestModifiers(): readonly IToHitModifier[] {
   return [
@@ -273,18 +222,17 @@ describe('Combat Event Factories', () => {
 
   describe('createDamageAppliedEvent', () => {
     it('should create a valid damage applied event', () => {
-      const event = createDamageAppliedEvent(
-        'game-1',
-        30,
-        4,
-        'unit-2',
-        'center_torso',
-        10,
-        15,
-        20,
-        false,
-        undefined,
-      );
+      const event = createDamageAppliedEvent({
+        gameId: 'game-1',
+        sequence: 30,
+        turn: 4,
+        unitId: 'unit-2',
+        location: 'center_torso',
+        damage: 10,
+        armorRemaining: 15,
+        structureRemaining: 20,
+        locationDestroyed: false,
+      });
 
       expect(event.type).toBe(GameEventType.DamageApplied);
       expect(event.gameId).toBe('game-1');
@@ -295,18 +243,18 @@ describe('Combat Event Factories', () => {
     });
 
     it('should include all damage data in payload', () => {
-      const event = createDamageAppliedEvent(
-        'game-1',
-        30,
-        4,
-        'target',
-        'right_torso',
-        15,
-        5,
-        12,
-        false,
-        ['ammo_srm6'],
-      );
+      const event = createDamageAppliedEvent({
+        gameId: 'game-1',
+        sequence: 30,
+        turn: 4,
+        unitId: 'target',
+        location: 'right_torso',
+        damage: 15,
+        armorRemaining: 5,
+        structureRemaining: 12,
+        locationDestroyed: false,
+        criticals: ['ammo_srm6'],
+      });
       const payload = event.payload as {
         unitId: string;
         location: string;
@@ -327,18 +275,18 @@ describe('Combat Event Factories', () => {
     });
 
     it('should handle location destruction', () => {
-      const event = createDamageAppliedEvent(
-        'game-1',
-        35,
-        5,
-        'unit-1',
-        'left_arm',
-        25,
-        0,
-        0,
-        true,
-        ['hand_actuator', 'medium_laser'],
-      );
+      const event = createDamageAppliedEvent({
+        gameId: 'game-1',
+        sequence: 35,
+        turn: 5,
+        unitId: 'unit-1',
+        location: 'left_arm',
+        damage: 25,
+        armorRemaining: 0,
+        structureRemaining: 0,
+        locationDestroyed: true,
+        criticals: ['hand_actuator', 'medium_laser'],
+      });
       const payload = event.payload as {
         locationDestroyed: boolean;
         armorRemaining: number;
@@ -353,18 +301,17 @@ describe('Combat Event Factories', () => {
     });
 
     it('should handle damage without criticals', () => {
-      const event = createDamageAppliedEvent(
-        'game-1',
-        31,
-        4,
-        'unit-2',
-        'head',
-        5,
-        4,
-        3,
-        false,
-        undefined,
-      );
+      const event = createDamageAppliedEvent({
+        gameId: 'game-1',
+        sequence: 31,
+        turn: 4,
+        unitId: 'unit-2',
+        location: 'head',
+        damage: 5,
+        armorRemaining: 4,
+        structureRemaining: 3,
+        locationDestroyed: false,
+      });
       const payload = event.payload as {
         criticals: readonly string[] | undefined;
       };
@@ -373,7 +320,3 @@ describe('Combat Event Factories', () => {
     });
   });
 });
-
-// =============================================================================
-// Status Event Factory Tests
-// =============================================================================

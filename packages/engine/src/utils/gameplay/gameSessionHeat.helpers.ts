@@ -1,15 +1,15 @@
 import type { D6Roller, DiceRoller } from './diceTypes';
 
+import { hasOptionalRule } from './optionalRuleKeys';
+
 export function hasMaxTechHeatScaleRule(
   optionalRules: readonly string[],
 ): boolean {
-  return optionalRules.some((rule) =>
-    [
-      'maxtech-heat-scale',
-      'maxtech_heat_scale',
-      'maxtech-heat',
-      'tacops-heat-scale',
-    ].includes(rule.toLowerCase()),
+  return hasOptionalRule(
+    optionalRules,
+    'maxtechheatscale',
+    'maxtechheat',
+    'tacopsheatscale',
   );
 }
 
@@ -24,7 +24,7 @@ export function createD6RollerFromDiceRoller(diceRoller: DiceRoller): D6Roller {
 }
 
 /**
- * Per `add-sp-combat-determinism` design D7: derive a critical-location
+ * Derive a critical-location
  * index (0–7) for the MaxTech heat-scale crit table from three draws of
  * an injected `D6Roller` stream, so the roll consumes ONLY that stream
  * — no `Math.random()` — and is reproducible under a seeded session.

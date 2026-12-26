@@ -28,6 +28,7 @@ import {
   type NetworkedMovePreview,
 } from '@/lib/multiplayer/hostedMovementPlan';
 import { MovementType } from '@/types/gameplay';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 /**
  * Hosted v4 movement planning for the viewer's own active mover: contours,
  * the controlled mode and facing, and the pre-submit preview. Pure previews
@@ -86,12 +87,16 @@ export function useNetworkedMovePlanner({
 }: INetworkedMovePlannerInput): INetworkedMovePlanner {
   const moverId =
     session && !spectator ? activeLocalMoverId(session, viewer) : null;
+  // An aircraft in flight takes flight orders: no range, contour or forecast.
+  const flying = Boolean(
+    moverId && isInFlight(session?.currentState.units[moverId]),
+  );
   const context = useMemo(
     () =>
-      session && moverId
+      session && moverId && !flying
         ? networkedMoverContext(session, tokens, viewer, capabilities)
         : null,
-    [session, moverId, tokens, viewer, capabilities],
+    [session, moverId, flying, tokens, viewer, capabilities],
   );
   // Mode and facing belong to one sequenced activation and are forgotten
   // when it ends, so re-entering it starts a fresh plan.
@@ -160,7 +165,7 @@ export function useNetworkedMovePlanner({
   }, [session, context, destination, facing, movementType, backward]);
 
   const draft =
-    moverId && facing !== null
+    moverId && !flying && facing !== null
       ? {
           movementType,
           backward,
@@ -175,6 +180,8 @@ export function useNetworkedMovePlanner({
           onFacingChange: (next: Facing) =>
             setState({ unitId: moverId, movementType, backward, facing: next }),
           capability: context?.capability,
+          capabilities,
+          mpCost: preview?.kind === 'accepted' ? preview.mpCost : undefined,
           optionalRules,
           blocked:
             preview?.kind === 'refused' && preview.blockedBy !== undefined,

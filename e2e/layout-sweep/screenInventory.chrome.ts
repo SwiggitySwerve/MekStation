@@ -45,45 +45,82 @@ const CHROME_BROWSE = chromeDropdown('Browse');
 const CHROME_TOOLS = chromeDropdown('Tools');
 const CHROME_GAMEPLAY = chromeDropdown('Gameplay');
 
-const CAMPAIGN_NAV_DASHBOARD_TAB = affordance({
-  label: 'campaign nav dashboard tab',
-  role: 'link',
-  name: /^Dashboard$/i,
-});
-const CAMPAIGN_NAV_PERSONNEL_TAB = affordance({
-  label: 'campaign nav personnel tab',
-  role: 'link',
-  name: /^Personnel$/i,
-});
-const CAMPAIGN_NAV_FORCES_TAB = affordance({
-  label: 'campaign nav forces tab',
-  role: 'link',
-  name: /^Forces$/i,
-});
-const CAMPAIGN_NAV_MISSIONS_TAB = affordance({
-  label: 'campaign nav missions tab',
-  role: 'link',
-  name: /^Missions$/i,
-});
-const CAMPAIGN_NAV_STARMAP_TAB = affordance({
-  label: 'campaign nav starmap tab',
-  role: 'link',
-  name: /^Starmap$/i,
-});
-const CAMPAIGN_NAV_BAYS_GROUP = affordance({
-  label: 'campaign nav bays group',
-  testId: 'campaign-nav-bays-group',
-});
-const CAMPAIGN_NAV_COMMAND_GROUP = affordance({
-  label: 'campaign nav command group',
-  testId: 'campaign-nav-command-group',
-});
+/** Phones show one button in place of the campaign tabs. */
+const CAMPAIGN_NAV_TAB_VIEWPORTS = [
+  'tablet-portrait-768',
+  'tablet-landscape-1024',
+  'desktop-1280',
+] as const;
+const CAMPAIGN_NAV_SECTION_BUTTON = affordance(
+  {
+    label: 'campaign nav section button',
+    role: 'button',
+    name: /^Section: /,
+  },
+  ['mobile-375'],
+);
+const CAMPAIGN_NAV_DASHBOARD_TAB = affordance(
+  {
+    label: 'campaign nav dashboard tab',
+    role: 'link',
+    name: /^Dashboard$/i,
+  },
+  CAMPAIGN_NAV_TAB_VIEWPORTS,
+);
+const CAMPAIGN_NAV_PERSONNEL_TAB = affordance(
+  {
+    label: 'campaign nav personnel tab',
+    role: 'link',
+    name: /^Personnel$/i,
+  },
+  CAMPAIGN_NAV_TAB_VIEWPORTS,
+);
+const CAMPAIGN_NAV_FORCES_TAB = affordance(
+  {
+    label: 'campaign nav forces tab',
+    role: 'link',
+    name: /^Forces$/i,
+  },
+  CAMPAIGN_NAV_TAB_VIEWPORTS,
+);
+const CAMPAIGN_NAV_MISSIONS_TAB = affordance(
+  {
+    label: 'campaign nav missions tab',
+    role: 'link',
+    name: /^Missions$/i,
+  },
+  CAMPAIGN_NAV_TAB_VIEWPORTS,
+);
+const CAMPAIGN_NAV_STARMAP_TAB = affordance(
+  {
+    label: 'campaign nav starmap tab',
+    role: 'link',
+    name: /^Starmap$/i,
+  },
+  CAMPAIGN_NAV_TAB_VIEWPORTS,
+);
+const CAMPAIGN_NAV_BAYS_GROUP = affordance(
+  {
+    label: 'campaign nav bays group',
+    testId: 'campaign-nav-bays-group',
+  },
+  CAMPAIGN_NAV_TAB_VIEWPORTS,
+);
+const CAMPAIGN_NAV_COMMAND_GROUP = affordance(
+  {
+    label: 'campaign nav command group',
+    testId: 'campaign-nav-command-group',
+  },
+  CAMPAIGN_NAV_TAB_VIEWPORTS,
+);
 
 export const CAMPAIGN_NAV_PRIMARY_AFFORDANCE: readonly CheckTarget[] = [
+  CAMPAIGN_NAV_SECTION_BUTTON,
   CAMPAIGN_NAV_DASHBOARD_TAB,
 ];
 
 export const CAMPAIGN_NAV_OVERLAP_TARGETS: readonly CheckTarget[] = [
+  CAMPAIGN_NAV_SECTION_BUTTON,
   CAMPAIGN_NAV_DASHBOARD_TAB,
   CAMPAIGN_NAV_PERSONNEL_TAB,
   CAMPAIGN_NAV_FORCES_TAB,
@@ -93,11 +130,11 @@ export const CAMPAIGN_NAV_OVERLAP_TARGETS: readonly CheckTarget[] = [
   CAMPAIGN_NAV_COMMAND_GROUP,
 ];
 
-const COMBAT_TACTICAL_TURN_RAIL = affordance({
+export const COMBAT_TACTICAL_TURN_RAIL_TARGET = affordance({
   label: 'tactical turn rail',
   testId: 'tactical-turn-rail',
 });
-const COMBAT_HEX_MAP_CANVAS = affordance({
+export const COMBAT_HEX_MAP_CANVAS_TARGET = affordance({
   label: 'hex map canvas',
   testId: 'hex-map-container',
 });
@@ -117,6 +154,3 @@ export const APP_SHELL_CHROME_OVERLAP_TARGETS: readonly CheckTarget[] = [
   CHROME_GAMEPLAY.icon,
   CHROME_GAMEPLAY.labeled,
 ];
-
-export const COMBAT_TACTICAL_TURN_RAIL_TARGET = COMBAT_TACTICAL_TURN_RAIL;
-export const COMBAT_HEX_MAP_CANVAS_TARGET = COMBAT_HEX_MAP_CANVAS;

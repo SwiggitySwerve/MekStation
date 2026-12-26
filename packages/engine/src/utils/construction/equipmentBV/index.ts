@@ -11,16 +11,13 @@ export type {
 } from './types';
 
 export {
-  getArtemisBVMultiplier,
   getWeaponLinkBVMultiplier,
   getLargeAerospaceAmmoEntry,
   resolveEquipmentBV,
   getEquipmentEntry,
   getAmmunitionEntry,
   getAmmunitionWeightEntry,
-  isResolvable,
   resolveAmmoBV,
-  getCatalogSize,
 } from './resolution';
 
 export { normalizeEquipmentId } from './normalization';

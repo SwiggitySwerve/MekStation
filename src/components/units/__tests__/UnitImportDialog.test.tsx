@@ -301,15 +301,15 @@ it('shows recoverable diagnostics and never reposts on double-click or Enter aft
   expect(
     screen.getByRole('button', { name: 'Choose Another File' }),
   ).toBeEnabled();
-  await user.click(screen.getByRole('button', { name: 'Retry' }));
+  await user.click(screen.getByRole('button', { name: 'Try Again' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Malformed source',
   );
-  await user.click(screen.getByRole('button', { name: 'Retry' }));
+  await user.click(screen.getByRole('button', { name: 'Try Again' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Server unavailable',
   );
-  await user.click(screen.getByRole('button', { name: 'Retry' }));
+  await user.click(screen.getByRole('button', { name: 'Try Again' }));
   await waitFor(() =>
     expect(screen.getByRole('status')).toHaveTextContent('Imported'),
   );
@@ -369,19 +369,6 @@ it('keeps the plain success message when no construction issues were saved', asy
     screen.queryByRole('region', { name: 'Construction Issues' }),
   ).toBeNull();
   expect(screen.queryByRole('link', { name: 'Review Saved Unit' })).toBeNull();
-});
-
-it('states which imports report construction issues before a file is chosen', async () => {
-  const user = userEvent.setup();
-  render(<Harness />);
-  await user.click(screen.getByRole('button', { name: 'Import Unit' }));
-  const dialog = screen.getByRole('dialog');
-  expect(dialog).toHaveTextContent(
-    'MTF and JSON imports do not check construction rules',
-  );
-  expect(dialog).toHaveTextContent(
-    'BLK imports list the construction issues the BLK reader finds',
-  );
 });
 
 it('keeps a JSON name conflict renameable when the clone-name lookup fails', async () => {

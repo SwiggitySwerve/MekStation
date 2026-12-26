@@ -18,7 +18,6 @@ const pairs = [
   {
     carrier: 'beowulf-beo-12',
     id: 'beowulf-beo-14',
-    slots: '5,6,7',
     count: 7,
     scale: 1.294,
     paired: 3,
@@ -27,7 +26,6 @@ const pairs = [
   {
     carrier: 'hatamoto-chi-htm-26t',
     id: 'hatamoto-chi-htm-28t-shin',
-    slots: '4,5,6,7,8,9',
     count: 30,
     scale: 1.177,
     paired: 4,
@@ -35,8 +33,8 @@ const pairs = [
   },
 ];
 
-for (const { carrier, id, slots, count, scale, paired, requested } of pairs) {
-  const instance = 'mount:recovered:sword:Right Arm@' + slots;
+for (const { carrier, id, count, scale, paired, requested } of pairs) {
+  const instance = 'mount:Right Arm:sword:0';
   itWithModels(
     'registers the original gripping hand and sword for ' +
       id +
@@ -193,14 +191,12 @@ for (const { carrier, id, slots, count, scale, paired, requested } of pairs) {
 itWithModels(
   'leaves the sword unresolved when the carrier has no matching artist hand',
   async () => {
-    const { carrier, id, slots } = pairs[0];
+    const { carrier, id } = pairs[0];
     const { job, recipes, directory } = exactGalleryPrint(carrier, carrier);
     const result = await prepareBody(job, recipes, directory, false);
     const v = result.record.variants.find((x) => x.stockId === id)!;
     expect(v.clear).toBe(false);
-    expect(v.warnings).toContain(
-      'missing-style:mount:recovered:sword:Right Arm@' + slots,
-    );
+    expect(v.warnings).toContain('missing-style:mount:Right Arm:sword:0');
     expect(v.heldTool).toBeUndefined();
     expect(v.sword).toBeUndefined();
     verifyGalleryResult(job, result, false);

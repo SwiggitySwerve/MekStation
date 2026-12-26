@@ -1,4 +1,4 @@
-import type { IHexGrid } from '@/types/gameplay';
+import type { GamePhase, IHexGrid } from '@/types/gameplay';
 
 import type { D6Roller } from './diceTypes';
 
@@ -7,4 +7,6 @@ export interface ISlideBattle {
   readonly unitId: string;
   readonly grid: IHexGrid;
   readonly d6Roller: D6Roller;
+  /** Left out: the movement phase. */
+  readonly phase?: GamePhase;
 }

@@ -7,7 +7,6 @@ import type {
   VehicleWeaponMount,
   VehicleAmmoMount,
   VehicleOffensiveEquipmentMount,
-  VehicleBVTurret,
   VehicleBVInput,
   VehicleOffensiveBVBreakdown,
 } from './vehicleBVTypes';
@@ -45,33 +44,6 @@ import { hasSixSideVehicleHull } from './structure';
 import { projectVehicleAmmoPools } from './vehicleAmmoPools';
 import { calculateVehicleSpeedFactor } from './vehicleBVMovement';
 
-// =============================================================================
-// Turret Multipliers
-// =============================================================================
-
-/**
- * Multiplier for a turret-mounted weapon.
- *
- *   - Single / Dual / Chin: 1.0 (no rotating turret bonus)
- *   - Sponson: 1.0 (no sponson bonus)
- *   - None: 1.0
- */
-function turretMultiplier(turret?: VehicleBVTurret): number {
-  if (!turret) return 1.0;
-  switch (turret.kind) {
-    case 'single':
-    case 'dual':
-    case 'chin':
-      // CombatVehicleBVCalculator.isNominalRear excludes turret weapons from
-      // the rear penalty; BVCalculator.processWeapon adds no turret bonus.
-      return 1.0;
-    case 'sponson':
-      return 1.0;
-    default:
-      return 1.0;
-  }
-}
-
 /** BVCalculator.java:966-976: basic takes precedence if both are mounted. */
 export function supportFireControlFactor(
   input: Pick<VehicleBVInput, 'isSupportVehicle' | 'chassisEquipment'>,
@@ -102,8 +74,6 @@ function calculateWeaponBVEntry(
   },
   targetingComputerMounted: boolean,
   fireControlFactor: number,
-  primaryTurretMult: number,
-  secondaryTurretMult: number,
   nominalRear = weapon.isRearMounted === true,
   drone = false,
   capacitorBV = 0,
@@ -140,17 +110,10 @@ function calculateWeaponBVEntry(
     adjustedBV *= fireControlFactor;
   }
 
-  let locationMult = 1.0;
-  if (weapon.isTurretMounted) {
-    locationMult = primaryTurretMult;
-  } else if (weapon.isSponsonMounted) {
-    locationMult = secondaryTurretMult;
-  }
-
   return {
     id: weapon.id,
     listedBV,
-    finalBV: adjustedBV * locationMult,
+    finalBV: adjustedBV,
   };
 }
 
@@ -187,10 +150,6 @@ function calculateVehicleOffensiveEquipmentBV(
   let total = 0;
 
   for (const entry of equipment) {
-    if (entry.isTargetingComputer) {
-      // TC itself is modeled via the +25% weapon multiplier, not a flat BV add.
-      continue;
-    }
     total += resolveMountBattleValue(entry);
   }
 
@@ -202,13 +161,9 @@ function calculateVehicleWeaponBVEntries(
   input: VehicleBVInput,
   fireControlFactor: number,
 ) {
-  const targetingComputerMounted =
-    hasBVTargetingComputer(input.chassisEquipment ?? []) ||
-    (input.offensiveEquipment ?? []).some(
-      (entry) => entry.isTargetingComputer === true,
-    );
-  const primaryTurretMult = turretMultiplier(input.turret);
-  const secondaryTurretMult = turretMultiplier(input.secondaryTurret);
+  const targetingComputerMounted = hasBVTargetingComputer(
+    input.chassisEquipment ?? [],
+  );
   const drone = hasBVDroneOS(input.chassisEquipment);
   const mounts = input.weapons
     .map((w, equipmentIndex) => ({ ...w, equipmentIndex }))
@@ -264,8 +219,6 @@ function calculateVehicleWeaponBVEntries(
       w,
       targetingComputerMounted,
       fireControlFactor,
-      primaryTurretMult,
-      secondaryTurretMult,
       rear &&
         !(sixSideHull
           ? tankTurretIndexLocations.has(w.location.toLowerCase())
@@ -290,24 +243,26 @@ function calculateVehicleWeaponBVEntries(
     location: w.location,
   }));
 
-  return { weaponEntries, primaryTurretMult, secondaryTurretMult };
+  return weaponEntries;
 }
 
 /**
  * Compute offensive BV per vehicle rules.
  *
- *   weaponBV  = sum of (per-weapon BV × turretMult × rearMult × artemisMult × tcMult)
+ *   weaponBV  = sum of (per-weapon BV × rearMult × artemisMult × tcMult)
  *   ammoBV    = capped-per-weapon-family sum (delegates to mech ammo cap)
  *   offEquipBV = targeting-computer and misc equipment BV
- *   turretModifier = configured turret multiplier (for the breakdown only)
+ *   turretModifier = always 1 (for the breakdown only)
  *   offensiveBV = (weaponBV + ammoBV + offEquipBV + tonnage / 2) × speedFactor
  */
 export function calculateVehicleOffensiveBV(
   input: VehicleBVInput,
 ): VehicleOffensiveBVBreakdown {
   const fireControlFactor = supportFireControlFactor(input);
-  const { weaponEntries, primaryTurretMult, secondaryTurretMult } =
-    calculateVehicleWeaponBVEntries(input, fireControlFactor);
+  const weaponEntries = calculateVehicleWeaponBVEntries(
+    input,
+    fireControlFactor,
+  );
 
   const weaponBV = weaponEntries.reduce((sum, entry) => sum + entry.finalBV, 0);
   const perWeaponBVs = weaponEntries
@@ -332,11 +287,9 @@ export function calculateVehicleOffensiveBV(
   const weightBV = input.tonnage / 2;
   const total =
     (weaponBV + ammoBV + offensiveEquipmentBV + weightBV) * speedFactor;
-  const turretModifier = input.turret
-    ? primaryTurretMult
-    : input.secondaryTurret
-      ? secondaryTurretMult
-      : 1.0;
+  // CombatVehicleBVCalculator.isNominalRear exempts turret weapons from the rear
+  // penalty; BVCalculator.processWeapon adds no turret or sponson bonus.
+  const turretModifier = 1.0;
   // BVCalculator.countAsOffensiveWeapon excludes zero-BV TAG/unresolved mounts,
   // but admits machine-gun arrays even when their linked pool is empty.
   const weaponMountBV = weaponEntries

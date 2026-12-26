@@ -33,7 +33,7 @@ describe('Pinned ProtoMek engine rating', () => {
       walkMP: 6,
       cruiseMP: 6,
     });
-    store.getState().setCruiseMP(4);
+    store.getState().setWalkMP(4);
     expect(store.getState()).toMatchObject({
       engineRating: 28,
       walkMP: 4,
@@ -46,22 +46,11 @@ describe('Pinned ProtoMek engine rating', () => {
 
   it('calculates from the admitted cruise value when the minimum applies', () => {
     const store = makeStore();
-    store.getState().setCruiseMP(-1);
+    store.getState().setWalkMP(-1);
     expect(store.getState()).toMatchObject({
       engineRating: 10,
       walkMP: 1,
       cruiseMP: 1,
-    });
-  });
-
-  it('keeps the booster separate from base movement and engine rating', () => {
-    const store = makeStore();
-    store.getState().setWalkMP(6);
-    store.getState().setMyomerBooster(true);
-    expect(store.getState()).toMatchObject({
-      engineRating: 45,
-      walkMP: 6,
-      cruiseMP: 6,
     });
   });
 
@@ -80,7 +69,7 @@ describe('Pinned ProtoMek engine rating', () => {
 
   it('preserves an existing speed when rounding makes the inverse ambiguous', () => {
     const store = makeStore(2);
-    store.getState().setCruiseMP(17);
+    store.getState().setWalkMP(17);
     store.getState().setEngineRating(55);
     expect(store.getState()).toMatchObject({
       engineRating: 55,

@@ -1,4 +1,11 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { useNativeDialogStub } from '@/components/multiplayer/__tests__/nativeDialog.test-support';
@@ -9,7 +16,17 @@ import LibraryPage from '@/pages/units';
 useNativeDialogStub();
 
 const push = jest.fn();
-jest.mock('next/router', () => ({ useRouter: () => ({ push }) }));
+const mockRouter = {
+  pathname: '/units',
+  query: {} as Record<string, string>,
+  isReady: true,
+  push,
+  /** The address the browser keeps for this page. */
+  replace: (to: { query: Record<string, string> }) => {
+    mockRouter.query = to.query;
+  },
+};
+jest.mock('next/router', () => ({ useRouter: () => mockRouter }));
 
 /** 40 Atlases and 2 Locusts: more than one page of 36. */
 const designs = Array.from({ length: 42 }, (_, index) => ({
@@ -37,7 +54,11 @@ let listed = designs;
 let unreadable = new Set<string>();
 let downloads: Blob[] = [];
 let posted: unknown[] = [];
-let mostAtOnce = 0;
+/** The ids of each export request, in the order they were sent. */
+let exportRequests: string[][] = [];
+/** How many designs one answer holds, and the request that breaks. */
+let answerSize = Infinity;
+let brokenRequest = -1;
 /** One empty folder and one holding the first two designs. */
 const folderItems: Readonly<Record<string, readonly string[]>> = {
   'folder-lance': ['custom-0', 'custom-1'],
@@ -45,12 +66,14 @@ const folderItems: Readonly<Record<string, readonly string[]>> = {
 };
 
 beforeEach(() => {
+  mockRouter.query = {};
   listed = designs;
   unreadable = new Set();
   downloads = [];
   posted = [];
-  mostAtOnce = 0;
-  let reading = 0;
+  exportRequests = [];
+  answerSize = Infinity;
+  brokenRequest = -1;
   URL.createObjectURL = jest.fn((blob: Blob) => {
     downloads.push(blob);
     return 'blob:export';
@@ -86,15 +109,17 @@ beforeEach(() => {
       posted.push(JSON.parse(String(init?.body)));
       return reply(201, { data: { unitId: `custom-new-${posted.length}` } });
     }
-    const exported = url.match(/^\/api\/units\/custom\/([^/]+)\/export$/);
-    if (!exported) return reply(404, {});
-    reading += 1;
-    mostAtOnce = Math.max(mostAtOnce, reading);
+    if (url !== '/api/units/custom/export') return reply(404, {});
+    const { ids } = JSON.parse(String(init?.body)) as { ids: string[] };
+    exportRequests.push(ids);
     await new Promise((resolve) => setTimeout(resolve, 1));
-    reading -= 1;
-    return unreadable.has(exported[1])
-      ? reply(500, { error: 'broken' })
-      : reply(200, envelopeOf(exported[1]));
+    if (exportRequests.length - 1 === brokenRequest)
+      throw new TypeError('Failed to fetch');
+    return reply(200, {
+      designs: ids
+        .slice(0, answerSize)
+        .map((id) => (unreadable.has(id) ? null : envelopeOf(id))),
+    });
   });
 });
 
@@ -154,7 +179,7 @@ it('keeps a selection across pages and filters and exports one file the import r
   const written = JSON.parse(await readText(downloads[0])) as unknown[];
   const expected = designs.slice(1).map((design) => envelopeOf(design.id));
   expect(written).toEqual(expected);
-  expect(mostAtOnce).toBe(4);
+  expect(exportRequests).toEqual([designs.slice(1).map((design) => design.id)]);
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(downloads).toHaveLength(1);
 
@@ -169,6 +194,24 @@ it('keeps a selection across pages and filters and exports one file the import r
   await waitFor(() => expect(posted).toHaveLength(41));
   expect(posted).toEqual(expected);
 }, 30000);
+
+it('keeps the search when you open a design and go back', async () => {
+  const user = await openLibrary();
+  await user.type(screen.getByLabelText('Search units'), 'Locust');
+  cleanup();
+  render(
+    <ToastProvider>
+      <LibraryPage />
+    </ToastProvider>,
+  );
+  expect(
+    await screen.findByRole('checkbox', { name: 'Select Locust V40' }),
+  ).toBeInTheDocument();
+  expect(screen.getByLabelText('Search units')).toHaveValue('Locust');
+  expect(
+    screen.queryByRole('checkbox', { name: 'Select Atlas V0' }),
+  ).toBeNull();
+});
 
 it('exports nothing when a design cannot be read, names it and can try again', async () => {
   const user = await openLibrary();
@@ -191,6 +234,50 @@ it('exports nothing when a design cannot be read, names it and can try again', a
     envelopeOf('custom-1'),
   ]);
   expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('asks again for the designs a short answer left out, in the same order', async () => {
+  answerSize = 15;
+  const user = await openLibrary();
+  await user.click(press('Select All'));
+  await user.click(press('Export Selected'));
+  await waitFor(() => expect(downloads).toHaveLength(1));
+  expect(exportRequests.map((ids) => ids.length)).toEqual([42, 27, 12]);
+  expect(JSON.parse(await readText(downloads[0]))).toEqual(
+    designs.map((design) => envelopeOf(design.id)),
+  );
+});
+
+it('downloads nothing when the connection drops in the middle, and names what was not read', async () => {
+  answerSize = 15;
+  brokenRequest = 1;
+  unreadable.add('custom-3');
+  const user = await openLibrary();
+  await user.click(press('Select All'));
+  await user.click(press('Export Selected'));
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent(
+    'Nothing was exported. These designs could not be read:',
+  );
+  expect(
+    within(alert)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent),
+  ).toEqual(
+    designs
+      .filter((_, index) => index === 3 || index >= 15)
+      .map(({ chassis, variant }) => `${chassis} ${variant}`),
+  );
+  expect(downloads).toHaveLength(0);
+});
+
+it('ends with a failure when the server answers no design at all', async () => {
+  answerSize = 0;
+  const user = await openLibrary();
+  await user.click(box('Atlas V0'));
+  await user.click(press('Export Selected'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Atlas V0');
+  expect(exportRequests).toHaveLength(1);
 });
 
 it('drops a selected design that a refresh no longer lists', async () => {

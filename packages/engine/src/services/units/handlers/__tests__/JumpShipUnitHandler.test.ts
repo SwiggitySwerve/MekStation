@@ -49,13 +49,15 @@ function createMockBlkDocument(
     equipmentByLocation: {
       'Nose Equipment': ['Large Laser'],
     },
-    transporters: ['cargobay:100.0:1'],
+    transporters: [
+      'cargobay:100.0:1',
+      ...Array<string>(3).fill('dockingcollar'),
+    ],
     rawTags: {
-      dockingcollars: '3',
-      gravdecks: '2',
+      grav_deck: '1',
+      grav_decks: ['110'],
       kfrating: '15',
       kfintegrity: '4',
-      lithiumfusion: 'false',
     },
     ...overrides,
   };
@@ -136,7 +138,7 @@ describe('JumpShipUnitHandler', () => {
 
     it('should parse lithium-fusion battery', () => {
       const doc = createMockBlkDocument({
-        rawTags: { lithiumfusion: 'true', dockingcollars: '3' },
+        rawTags: { 'lithium-fusion': '1' },
       });
       const result = handler.parse(doc);
 
@@ -258,18 +260,13 @@ describe('JumpShipUnitHandler', () => {
     });
 
     it('should warn for no docking collars', () => {
-      // Note: JumpShip defaults dockingCollars to 1 if not specified or 0
-      // So we need to manually set it to 0 after parsing to test validation
-      const doc = createMockBlkDocument();
-      const parseResult = handler.parse(doc);
+      const parseResult = handler.parse(
+        createMockBlkDocument({ transporters: [] }),
+      );
       expect(parseResult.success).toBe(true);
+      expect(parseResult.data!.unit.dockingCollars).toBe(0);
 
-      // Manually set docking collars to 0 to test validation
-      const unitWithNoCollars = {
-        ...parseResult.data!.unit,
-        dockingCollars: 0,
-      };
-      const validateResult = handler.validate(unitWithNoCollars);
+      const validateResult = handler.validate(parseResult.data!.unit);
       expect(
         validateResult.warnings.some((w) => w.includes('no docking collars')),
       ).toBe(true);
@@ -288,7 +285,7 @@ describe('JumpShipUnitHandler', () => {
 
     it('should info for lithium-fusion batteries', () => {
       const doc = createMockBlkDocument({
-        rawTags: { lithiumfusion: 'true', dockingcollars: '3' },
+        rawTags: { 'lithium-fusion': '1' },
       });
       const parseResult = handler.parse(doc);
       expect(parseResult.success).toBe(true);
@@ -330,37 +327,6 @@ describe('JumpShipUnitHandler', () => {
       expect(serializeResult.success).toBe(true);
       expect(serializeResult.data?.serialized?.chassis).toBe('Invader');
       expect(serializeResult.data?.serialized?.configuration).toBe('JumpShip');
-    });
-  });
-
-  describe('deserialization', () => {
-    it('should return not implemented error', () => {
-      const result = handler.deserialize({
-        id: 'jumpship-test',
-        chassis: 'Invader',
-        model: 'Standard',
-        tonnage: 152000,
-        unitType: 'JUMPSHIP',
-        configuration: 'JumpShip',
-        techBase: 'Inner Sphere',
-        rulesLevel: 'Standard',
-        era: 'Star League',
-        year: 2631,
-        engine: { type: 'Standard', rating: 100 },
-        gyro: { type: 'Standard' },
-        cockpit: 'Standard',
-        structure: { type: 'Standard' },
-        armor: { type: 'Standard', allocation: {} },
-        heatSinks: { type: 'Single', count: 100 },
-        movement: { walk: 0, jump: 0 },
-        equipment: [],
-        criticalSlots: {},
-      });
-
-      expect(result.success).toBe(false);
-      expect(
-        result.error!.errors.some((e) => e.includes('not yet implemented')),
-      ).toBe(true);
     });
   });
 });

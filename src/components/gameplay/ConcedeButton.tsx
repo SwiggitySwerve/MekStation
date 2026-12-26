@@ -40,9 +40,10 @@ export interface ConcedeButtonProps {
    * Exposed for tests so the smoke test does not need to mock router.
    */
   readonly onNavigate?: (path: string) => void;
-  /** Optional className for layout overrides. */
-  readonly className?: string;
 }
+
+/** How often the event log is read for the end of the match. */
+const GAME_END_POLL_MS = 50;
 
 // =============================================================================
 // Component
@@ -51,15 +52,14 @@ export interface ConcedeButtonProps {
 /**
  * The match keeps running during confirmation. Watch the event log so we
  * can detect the `GameEnded` event regardless of how it was emitted
- * (concede vs. AI destruction). Polling is cheap (one read per
- * animation frame at most) and avoids coupling to a global pub/sub.
+ * (concede vs. AI destruction). Polling is cheap and avoids coupling to a
+ * global pub/sub.
  */
 export function ConcedeButton({
   interactiveSession,
   sessionId,
   playerSide,
   onNavigate,
-  className = '',
 }: ConcedeButtonProps): React.ReactElement {
   const router = useRouter();
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
@@ -130,46 +130,21 @@ export function ConcedeButton({
   }, [interactiveSession, playerSide, navigateToVictory, ownsCurrentSession]);
 
   // Watch for `GameEnded` events that originate from sources OTHER
-  // than this button (AI turn, destruction). The browser's
-  // requestAnimationFrame loop is cheap and avoids a second event
-  // bus dependency.
+  // than this button (AI turn, destruction). A timer, not an animation
+  // frame: an idle battle must not make the browser produce frames
+  // (effects/boardMotion.module.css).
   useEffect(() => {
     if (hasNavigated) return;
-    let frameId: number | null = null;
-    let cancelled = false;
-
-    const tick = () => {
-      if (cancelled) return;
-      const session = interactiveSession.getSession();
-      const ended = session.events.some(
-        (e) => e.type === GameEventType.GameEnded,
-      );
-      if (ended) {
-        setHasNavigated(true);
-        navigateToVictory();
-        return;
-      }
-      frameId = requestAnimationFrame(tick);
-    };
-
-    // requestAnimationFrame is unavailable in some test environments;
-    // gracefully fall back to setTimeout so this component still works
-    // under jest/jsdom without explicit polyfills.
-    if (typeof requestAnimationFrame === 'function') {
-      frameId = requestAnimationFrame(tick);
-    } else {
-      const id = setTimeout(tick, 50);
-      return () => {
-        cancelled = true;
-        clearTimeout(id);
-      };
-    }
-    return () => {
-      cancelled = true;
-      if (frameId !== null && typeof cancelAnimationFrame === 'function') {
-        cancelAnimationFrame(frameId);
-      }
-    };
+    const id = setInterval(() => {
+      const ended = interactiveSession
+        .getSession()
+        .events.some((e) => e.type === GameEventType.GameEnded);
+      if (!ended) return;
+      clearInterval(id);
+      setHasNavigated(true);
+      navigateToVictory();
+    }, GAME_END_POLL_MS);
+    return () => clearInterval(id);
   }, [hasNavigated, interactiveSession, navigateToVictory]);
 
   return (
@@ -181,7 +156,7 @@ export function ConcedeButton({
         aria-controls={isConfirmOpen ? confirmId : undefined}
         onClick={handleOpenConfirm}
         disabled={isGameOver}
-        className={`border-tactical-danger/70 bg-tactical-danger/15 text-tactical-danger hover:border-tactical-danger hover:bg-tactical-danger/25 focus-visible:ring-tactical-primary/70 inline-flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 lg:pointer-fine:min-h-9 ${className}`}
+        className="border-tactical-danger/70 bg-tactical-danger/15 text-tactical-danger hover:border-tactical-danger hover:bg-tactical-danger/25 focus-visible:ring-tactical-primary/70 inline-flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 lg:pointer-fine:min-h-9"
         data-testid="concede-button"
         aria-label="Concede Match"
         title={isGameOver ? 'Match already ended' : 'Concede the match'}

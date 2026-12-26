@@ -85,16 +85,7 @@ function flushPendingDrag(
   onDragPan(delta);
 }
 
-function scheduleDeferredDragFlush(
-  refs: MinimapDragRefs,
-  onDragPan: (worldDelta: WorldPoint) => void,
-): void {
-  refs.dragRafRef.current = requestAnimationFrame(() => {
-    refs.dragRafRef.current = null;
-    flushPendingDrag(refs, onDragPan, Date.now());
-  });
-}
-
+/** Emits the gathered drag on the first frame at least one interval after the last. */
 function scheduleDragFlush(
   refs: MinimapDragRefs,
   onDragPan: (worldDelta: WorldPoint) => void,
@@ -104,7 +95,7 @@ function scheduleDragFlush(
     refs.dragRafRef.current = null;
     const now = Date.now();
     if (now - refs.lastDragEmitRef.current < DRAG_EMIT_INTERVAL_MS) {
-      scheduleDeferredDragFlush(refs, onDragPan);
+      scheduleDragFlush(refs, onDragPan);
       return;
     }
     flushPendingDrag(refs, onDragPan, now);
@@ -257,14 +248,6 @@ export function useMinimapInteractions({
         y: (dy * viewportRect.height * bounds.height) / frame.height / 4,
       });
     },
-    ...(typeof PointerEvent === 'undefined'
-      ? {
-          onMouseDown: handleMouseDown,
-          onMouseMove: handleMouseMove,
-          onMouseUp: handleMouseUp,
-          onMouseLeave: handleMouseUp,
-        }
-      : {}),
   };
   return { svgRef, events };
 }

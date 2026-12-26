@@ -25,7 +25,7 @@ import {
 } from '@/utils/gameplay/movement/calculations';
 import { pendingConversionMovementCost } from '@/utils/gameplay/movement/conversionAccounting';
 import { getHullDownExitCost } from '@/utils/gameplay/movement/hullDownExit';
-import { movementModeForRange } from '@/utils/gameplay/movement/mode';
+import { movementModeForPath } from '@/utils/gameplay/movement/mode';
 import { compareRangeHexes } from '@/utils/gameplay/movement/rangeHexProjection';
 import { deriveMovementRangeHexForDestination } from '@/utils/gameplay/movement/reachableDestination';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
@@ -91,7 +91,7 @@ function reachableCandidateRange(input: {
   readonly ruleOptions: IMovementProjectionRuleOptions;
   readonly mp: number;
 }): number {
-  const projectionMovementMode = movementModeForRange(
+  const projectionMovementMode = movementModeForPath(
     input.mpType,
     input.capability,
   );

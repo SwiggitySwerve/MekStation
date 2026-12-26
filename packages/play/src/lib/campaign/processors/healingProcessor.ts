@@ -17,6 +17,7 @@ import {
   type IDayProcessor,
   type IDayProcessorResult,
 } from '../dayPipeline';
+import { theatreBeds } from '../facilities/theatres';
 import { processHealing } from '../healingProcessing';
 import { asEventDataRecord } from '../utils/processorHelpers';
 
@@ -35,6 +36,7 @@ export function createHealingProcessor(
         entries: stores.roster.getState().pilots,
         pilots: buildPilotLookup(stores.vault.getState().pilots),
         random: createDailyRandom(campaign, date, 'healing'),
+        beds: theatreBeds(campaign, stores.roster.getState()),
       });
       if (patches.size > 0) stores.roster.getState().applyPilotPatches(patches);
       return {

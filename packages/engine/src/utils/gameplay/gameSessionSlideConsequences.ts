@@ -1,7 +1,9 @@
 /**
- * The events for each thing a slide ran into (`planSlide`). The board edge, a
- * building and a unit in a flyer's way only stop the unit in front of them.
+ * The events for each thing a slide ran into (`planSlide`). A fuel tank, a
+ * building without a construction factor and a unit in a flyer's way only stop
+ * the unit in front of them.
  */
+import { resolveEdge } from '@/simulation/ai/RetreatAI';
 import {
   type Facing,
   FiringArc,
@@ -9,12 +11,13 @@ import {
   type IGameSession,
   type IHexCoordinate,
   type IPhysicalDisplacement,
-  type VehicleAttackDirection,
 } from '@/types/gameplay';
 import { itemAt } from '@/utils/indexed';
 
 import type { ISlideBattle } from './gameSessionSlideBattle';
 
+import { strikeInfantry } from './buildingCollapse';
+import { skillsInBattle } from './crewSeats';
 import {
   createPSRResolvedEvent,
   createPSRTriggeredEvent,
@@ -22,6 +25,7 @@ import {
 } from './gameEvents';
 import { buildUnitDestroyedEventOnce } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionEvents';
+import { breakRoof, fallWithRoof } from './gameSessionRoofLanding';
 import {
   appendCharge,
   appendShove,
@@ -29,6 +33,7 @@ import {
 } from './gameSessionSlideCharge';
 import { appendVehicleEvents } from './gameSessionSlideDamage';
 import { arcToward, slideKindOf } from './gameSessionSlideUnits';
+import { strikeWall, vehicleSideToward } from './gameSessionSlideWall';
 import {
   emitMotiveDamage,
   emitVehicleForcedLanding,
@@ -38,16 +43,8 @@ import { applyMotiveDamageToState } from './motiveDamage';
 import { fallDropBetween } from './movement/fallDrop';
 import { groupsOfFive, type SlideConsequence } from './movement/skidSlide';
 import { appendUnitFall, unitMass } from './unitFall';
+import { appendUnitRetreat } from './unitRetreat';
 import { sideslipCrash } from './vehicleAirborneCrash';
-
-const CRASH_SIDES: readonly VehicleAttackDirection[] = [
-  'front',
-  'left',
-  'left',
-  'rear',
-  'right',
-  'right',
-];
 
 export interface ISlideContext {
   readonly shoves: ReadonlyMap<string, readonly IPhysicalDisplacement[]>;
@@ -71,6 +68,8 @@ export function applyConsequence(
   const self = () => session.currentState.units[unitId]!;
 
   switch (consequence.type) {
+    case 'board_edge':
+      return appendPushedOff(session, unitId);
     case 'higher_ground':
       return strike(
         session,
@@ -97,7 +96,7 @@ export function applyConsequence(
     case 'fall': {
       // A 'Mech takes a second fall, down the drop (TWGameManager.java:5040).
       if (slideKindOf(self()) === 'mek') {
-        return appendSlideFall(session, battle, consequence.hex, context);
+        return appendSlideFall(session, battle, consequence, context);
       }
       // Tonnage/10 for each level fallen and one more, on a random side.
       const damage =
@@ -116,17 +115,42 @@ export function applyConsequence(
       );
       return strike(session, unitId, groupsOfFive(damage), side);
     }
+    case 'roof': {
+      const { hex } = consequence;
+      const under = { unitId, hex, grid: battle.grid, d6Roller };
+      const broken = breakRoof(session, under);
+      if (!broken) return session;
+      const unit = broken.session.currentState.units[unitId]!;
+      if (unit.destroyed) return broken.session;
+      if (slideKindOf(unit) === 'mek') {
+        return appendUnitFall(broken.session, fallWithRoof(broken, under));
+      }
+      // A vehicle takes no harm from one level (TWGameManager.java:24980-24985).
+      if (broken.floors < 2) return broken.session;
+      const fall = { type: 'fall', hex, levels: broken.floors } as const;
+      return applyConsequence(broken.session, battle, fall, context);
+    }
     case 'air_crash': {
-      const side = itemAt(
-        CRASH_SIDES,
-        (self().facing - context.direction + 6) % 6,
-      );
+      const side = vehicleSideToward(self(), context.direction);
       return appendVehicleEvents(session, battle, (params, vehicle, output) =>
         emitVehicleForcedLanding(params, vehicle, output, (flight, struck) =>
           sideslipCrash(flight, struck, context.crashHexes, side),
         ),
       );
     }
+    case 'run_over':
+      return strikeInfantry(
+        session,
+        {
+          targetId: consequence.unitId,
+          sourceId: unitId,
+          groups: [consequence.damage],
+        },
+        d6Roller,
+        battle.grid,
+      );
+    case 'wall':
+      return strikeWall(session, battle, consequence, context.direction);
     case 'bogged_down':
       return appendEvent(
         session,
@@ -157,15 +181,34 @@ export function applyConsequence(
       });
     }
     default:
-      // The board edge, a building and a unit in a flyer's way only stop it.
+      // The other buildings and a unit in a flyer's way only stop it.
       return session;
   }
+}
+
+/**
+ * A unit that slid off the board. MegaMek counts it with the units that
+ * retreated, not with the destroyed (Game.java:2288-2294), so it leaves as one.
+ */
+function appendPushedOff(session: IGameSession, unitId: string): IGameSession {
+  const unit = session.currentState.units[unitId]!;
+  const edge = resolveEdge(
+    { retreatEdge: 'nearest' },
+    unit.position,
+    session.config.mapRadius,
+  );
+  return unit.destroyed || !edge
+    ? session
+    : appendUnitRetreat(session, unitId, edge, GamePhase.Movement);
 }
 
 function appendSlideFall(
   session: IGameSession,
   { unitId, grid, d6Roller }: ISlideBattle,
-  into: IHexCoordinate,
+  {
+    hex: into,
+    levels,
+  }: { readonly hex: IHexCoordinate; readonly levels: number },
   { direction }: ISlideContext,
 ): IGameSession {
   const unit = session.currentState.units[unitId]!;
@@ -174,9 +217,12 @@ function appendSlideFall(
   const from = hexNeighbor(into, ((direction + 3) % 6) as Facing);
   return appendUnitFall(session, {
     unitId,
-    pilotingTarget:
-      session.units?.find((entry) => entry.id === unitId)?.piloting ?? 5,
-    drop: fallDropBetween(grid, from, into),
+    pilotingTarget: skillsInBattle(session, unitId).piloting ?? 5,
+    // Off or onto a roof, the hexes alone do not tell how far.
+    drop: {
+      waterDepth: fallDropBetween(grid, from, into)?.waterDepth ?? 0,
+      height: levels,
+    },
     d6Roller,
     grid,
     reason: 'skid',
@@ -231,8 +277,7 @@ function appendAvoidRoll(
 ): IGameSession {
   const { turn } = session.currentState;
   const phase = GamePhase.Movement;
-  const skill =
-    session.units?.find((entry) => entry.id === unitId)?.piloting ?? 5;
+  const skill = skillsInBattle(session, unitId).piloting ?? 5;
   const reason = 'Avoiding collision';
   const triggered = appendEvent(
     session,

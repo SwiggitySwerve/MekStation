@@ -10,6 +10,7 @@ import type { IGameCreatedPayload, IGameEvent } from '@/types/gameplay';
 
 import {
   readReplayBattleRules,
+  recordedRules,
   type IReplayBattleRules,
 } from '@/components/audit/replay/replayBattleRules';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
@@ -33,5 +34,5 @@ export function readSoloReviewRules(
   // reader refuses them without needing the seed.
   if (!recordsRules) return readReplayBattleRules(events);
   const rules = payload.config?.houseRules;
-  return rules ? { kind: 'recorded', rules } : { kind: 'unreadable' };
+  return rules ? recordedRules(rules, payload.config) : { kind: 'unreadable' };
 }

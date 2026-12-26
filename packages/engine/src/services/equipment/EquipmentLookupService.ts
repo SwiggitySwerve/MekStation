@@ -5,13 +5,13 @@
  * Uses JSON-based equipment loading as primary source with hardcoded
  * TypeScript constants as fallback during transition.
  */
-import type { TechBase } from '@/types/enums/TechBase';
 import type { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import {
   createSingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
+import { isAvailableInYear } from '@/types/core/ITemporalEntity';
 import {
   EquipmentCategory,
   type IEquipmentItem,
@@ -20,6 +20,7 @@ import {
 } from '@/types/equipment';
 import { MiscEquipmentCategory } from '@/types/equipment/MiscEquipmentTypes';
 import { retiredEquipment } from '@/utils/construction/equipmentBV/sourceLookupAliases';
+import { isBattleArmorRound } from '@/utils/equipment/ammunitionCompatibility';
 import { weaponCategoryToEquipmentCategory } from '@/utils/equipment/categoryRegistry';
 import {
   getAllAmmunition as getAllAmmunitionFallback,
@@ -29,45 +30,14 @@ import {
 import { AMS_WEAPON_IDS } from '@/utils/equipment/equipmentConstants';
 import { isOfTechBase } from '@/utils/equipment/equipmentTechSide';
 import { logger } from '@/utils/logger';
-import { isAvailableInYear } from '@/utils/temporal/availabilityUtils';
 
 import type { IEquipmentQueryCriteria } from '../core/types';
 
+import { fitsFamily } from './equipmentFamilyFit';
 import {
   getEquipmentLoader,
   type IEquipmentLoadResult,
 } from './EquipmentLoaderService';
-
-/**
- * Equipment lookup service interface
- */
-export interface IEquipmentLookupService {
-  // Initialization
-  initialize(): Promise<void>;
-  isInitialized(): boolean;
-
-  // Single-criterion lookups
-  getById(id: string): IEquipmentItem | undefined;
-  getByCategory(category: EquipmentCategory): IEquipmentItem[];
-  getByTechBase(techBase: TechBase): IEquipmentItem[];
-  getByEra(year: number): IEquipmentItem[];
-  search(query: string): IEquipmentItem[];
-
-  // Combined filter query
-  query(criteria: IEquipmentQueryCriteria): IEquipmentItem[];
-
-  // Bulk accessors
-  getAllWeapons(): IWeapon[];
-  getAllAmmunition(): IAmmunition[];
-  /** Existing BattleMech browser inventory; lookup/search retain additional misc items. */
-  getAllEquipment(): IEquipmentItem[];
-  /** Family picker inventory; unknown applicability retains legacy browser membership. */
-  getBrowserEquipment(unitType: UnitType): IEquipmentItem[];
-
-  // Source info
-  getDataSource(): 'json' | 'fallback';
-  getLoadResult(): IEquipmentLoadResult | null;
-}
 
 /**
  * Categories of misc equipment to exclude from browser
@@ -78,15 +48,37 @@ const EXCLUDED_MISC_CATEGORIES: readonly MiscEquipmentCategory[] = [
   MiscEquipmentCategory.HEAT_SINK,
 ];
 
+function groupById(
+  items: readonly IEquipmentItem[],
+): ReadonlyMap<string, readonly IEquipmentItem[]> {
+  const byId = new Map<string, IEquipmentItem[]>();
+  for (const item of items) {
+    const same = byId.get(item.id);
+    if (same) same.push(item);
+    else byId.set(item.id, [item]);
+  }
+  return byId;
+}
+
+/** A battle armor bin holds single shots; every other bin is sold by the ton. */
+function ammunitionBinTons(ammo: IAmmunition): number {
+  return isBattleArmorRound(ammo) && ammo.kgPerShot !== undefined
+    ? (ammo.kgPerShot * ammo.shotsPerTon) / 1000
+    : ammo.weight;
+}
+
 /**
  * Equipment Lookup Service implementation
  *
  * Uses JSON-based EquipmentLoaderService as primary data source.
  * Falls back to hardcoded TypeScript constants if JSON loading fails.
  */
-export class EquipmentLookupService implements IEquipmentLookupService {
+export class EquipmentLookupService {
   private equipmentCache: IEquipmentItem[] | null = null;
+  /** The items of the cached list by id, in the order of the list. */
+  private itemsById: ReadonlyMap<string, readonly IEquipmentItem[]> = new Map();
   private browserEquipmentCache: IEquipmentItem[] | null = null;
+  private designEquipmentCache: IEquipmentItem[] | null = null;
   private readonly lookupOnlyEquipment = new Set<IEquipmentItem>();
   private equipmentCacheSource: 'json' | 'fallback' | null = null;
   private initPromise: Promise<void> | null = null;
@@ -152,13 +144,14 @@ export class EquipmentLookupService implements IEquipmentLookupService {
     const loaded = getEquipmentLoader().getIsLoaded();
     this.initialized = loaded;
     if (!loaded) {
-      // Allow subsequent initialize() calls to retry after a failed or
-      // interrupted load rather than latching the failed promise forever.
+      // Allow subsequent initialize() calls to retry after a failed
+      // load rather than latching the failed promise forever.
       this.initPromise = null;
     }
     // Clear caches so next access rebuilds with the live source.
     this.equipmentCache = null;
     this.browserEquipmentCache = null;
+    this.designEquipmentCache = null;
     this.lookupOnlyEquipment.clear();
   }
 
@@ -234,7 +227,7 @@ export class EquipmentLookupService implements IEquipmentLookupService {
         techBase: ammo.techBase,
         sharedTechBase: ammo.sharedTechBase,
         rulesLevel: ammo.rulesLevel,
-        weight: ammo.weight,
+        weight: ammunitionBinTons(ammo),
         criticalSlots: ammo.criticalSlots,
         costCBills: ammo.costPerTon,
         compatibleWeaponIds: ammo.compatibleWeaponIds,
@@ -315,14 +308,23 @@ export class EquipmentLookupService implements IEquipmentLookupService {
     if (!this.equipmentCache || this.equipmentCacheSource !== source) {
       this.lookupOnlyEquipment.clear();
       this.browserEquipmentCache = null;
+      this.designEquipmentCache = null;
       if (source === 'json') {
         this.equipmentCache = this.buildEquipmentItemsFromLoader();
       } else {
         this.equipmentCache = getAllEquipmentItemsFallback();
       }
+      this.itemsById = groupById(this.equipmentCache);
       this.equipmentCacheSource = source;
     }
     return this.equipmentCache;
+  }
+
+  /** Every item with this id. Loading one unit asks for many ids, so the
+   * whole catalog is not walked for each. */
+  private withId(id: string): readonly IEquipmentItem[] {
+    this.getEquipment();
+    return this.itemsById.get(id) ?? [];
   }
 
   /**
@@ -332,7 +334,7 @@ export class EquipmentLookupService implements IEquipmentLookupService {
     const retired = retiredEquipment(id);
     return retired
       ? this.getMountedById(retired.id, retired.isAmmo)
-      : this.getEquipment().find((e) => e.id === id);
+      : this.withId(id)[0];
   };
 
   /**
@@ -341,41 +343,9 @@ export class EquipmentLookupService implements IEquipmentLookupService {
    * first item with its id.
    */
   getMountedById = (id: string, isAmmo: boolean): IEquipmentItem | undefined =>
-    this.getEquipment().find(
-      (e) =>
-        e.id === id && (e.category === EquipmentCategory.AMMUNITION) === isAmmo,
+    this.withId(id).find(
+      (e) => (e.category === EquipmentCategory.AMMUNITION) === isAmmo,
     ) ?? this.getById(id);
-
-  /**
-   * Get all equipment in a given category
-   */
-  getByCategory = (category: EquipmentCategory): IEquipmentItem[] => {
-    return this.getEquipment().filter((e) => e.category === category);
-  };
-
-  /**
-   * Get equipment compatible with a tech base
-   */
-  getByTechBase = (techBase: TechBase): IEquipmentItem[] => {
-    return this.getEquipment().filter((e) => isOfTechBase(e, techBase));
-  };
-
-  /**
-   * Get equipment available in a given year
-   */
-  getByEra = (year: number): IEquipmentItem[] => {
-    return this.getEquipment().filter((e) => isAvailableInYear(e, year));
-  };
-
-  /**
-   * Search equipment by name substring (case-insensitive)
-   */
-  search = (queryStr: string): IEquipmentItem[] => {
-    const lowerQuery = queryStr.toLowerCase();
-    return this.getEquipment().filter((e) =>
-      e.name.toLowerCase().includes(lowerQuery),
-    );
-  };
 
   /**
    * Query equipment with multiple filter criteria
@@ -456,11 +426,30 @@ export class EquipmentLookupService implements IEquipmentLookupService {
     ));
   };
 
+  /**
+   * Everything a design can mount, one record per id, for the design checks. A
+   * Miscellaneous record whose id is also a weapon's stays out, so a mount is
+   * checked as the weapon.
+   */
+  getDesignEquipment = (): IEquipmentItem[] => {
+    const listed = this.getAllEquipment();
+    if (!this.designEquipmentCache) {
+      const ids = new Set(listed.map(({ id }) => id));
+      this.designEquipmentCache = [
+        ...listed,
+        ...[...this.lookupOnlyEquipment].filter(({ id }) => !ids.has(id)),
+      ];
+    }
+    return this.designEquipmentCache;
+  };
+
+  /** What this family's equipment picker offers. `fitsFamily` owns the rule. */
   getBrowserEquipment = (unitType: UnitType): IEquipmentItem[] =>
-    this.getEquipment().filter((item) =>
-      item.allowedUnitTypes === undefined
-        ? !this.lookupOnlyEquipment.has(item)
-        : item.allowedUnitTypes.includes(unitType),
+    this.getEquipment().filter(
+      (item) =>
+        (item.allowedUnitTypes !== undefined ||
+          !this.lookupOnlyEquipment.has(item)) &&
+        fitsFamily(item, unitType),
     );
 }
 

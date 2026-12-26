@@ -1,13 +1,16 @@
-import type { IHexCoordinate, IHexGrid } from '@/types/gameplay';
+import type {
+  IHexCoordinate,
+  IHexGrid,
+  MovementTravelMode,
+} from '@/types/gameplay';
 
 import {
   TerrainType,
   TERRAIN_PROPERTIES,
   type ITerrainFeature,
 } from '@/types/gameplay/TerrainTypes';
+import { foliageHeight } from '@/utils/gameplay/foliage';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
-
-import type { UnitMovementType } from './types';
 
 import { getHex } from '../hexGrid';
 import { hexDistance } from '../hexMath';
@@ -19,7 +22,10 @@ function representedFeatureCeiling(feature: ITerrainFeature): number {
     return feature.level;
   }
 
-  return TERRAIN_PROPERTIES[feature.type]?.losBlockHeight ?? 0;
+  return (
+    foliageHeight([feature]) ||
+    (TERRAIN_PROPERTIES[feature.type]?.losBlockHeight ?? 0)
+  );
 }
 
 function representedHexCeiling(
@@ -41,7 +47,7 @@ export function wigeBuildingClimbModeCost(input: {
   readonly toCoord: IHexCoordinate;
   readonly toElevation: number;
   readonly toTerrainFeatures: readonly ITerrainFeature[];
-  readonly movementType: UnitMovementType;
+  readonly movementType: MovementTravelMode;
 }): number {
   if (input.movementType !== 'wige') return 0;
   if (hexDistance(input.fromCoord, input.toCoord) <= 0) return 0;

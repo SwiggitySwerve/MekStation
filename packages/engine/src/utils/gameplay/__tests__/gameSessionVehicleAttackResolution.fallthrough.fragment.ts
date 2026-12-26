@@ -1,17 +1,11 @@
 import type { IUnitDestroyedPayload } from '@/types/gameplay';
 
-import type {
-  IDamageAppliedPayload,
-  IAttackResolvedPayload,
-  ICriticalHitResolvedPayload,
-} from './gameSessionVehicleAttackResolution.test-helpers';
+import type { ICriticalHitResolvedPayload } from './gameSessionVehicleAttackResolution.test-helpers';
 
 import {
   EngineType,
   VehicleLocation,
-  VTOLLocation,
   GameEventType,
-  TurretType,
   createGameSession,
   resolveAttack,
   config,
@@ -21,7 +15,6 @@ import {
   attackEvent,
   diceRollerFor,
   d6RollerFor,
-  markTargetHullDown,
 } from './gameSessionVehicleAttackResolution.test-helpers';
 describe('resolveAttack vehicle target dispatch', () => {
   it('front roll 12 kills vehicle crew instead of selecting ammo', () => {

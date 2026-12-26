@@ -9,11 +9,13 @@ import {
   type IGameSession,
 } from '@/types/gameplay';
 import { GameSide } from '@/types/gameplay';
+import { weaponsAboard } from '@/utils/gameplay/aerospace/podWeapons';
 import { torsoResetEvents } from '@/utils/gameplay/gameSessionTorsoTwist';
 import { applyEvent } from '@/utils/gameplay/gameState';
 import { vehiclesSweepingINarcPods } from '@/utils/gameplay/iNarcPodSweep';
 import { runObjectiveControlPass } from '@/utils/gameplay/objectives';
 import { afterMovementRadicalHeatSinks } from '@/utils/gameplay/radicalHeatSinks';
+import { withoutSearchlightGlareIn } from '@/utils/gameplay/searchlights';
 
 import type { IAIPlayer, AIPlayerFactory } from '../ai/IAIPlayer';
 import type { IWeapon } from '../ai/types';
@@ -25,6 +27,7 @@ import { BotPlayer } from '../ai/BotPlayer';
 import { SideKeyedAIPlayer } from '../ai/SideKeyedAIPlayer';
 import { DEFAULT_BEHAVIOR } from '../ai/types';
 import { SeededRandom } from '../core/SeededRandom';
+import { KeyMomentDetector } from '../detectors/KeyMomentDetector';
 import { InvariantRunner } from '../invariants/InvariantRunner';
 import { determineMatchTerminalState } from './matchTerminalState';
 import {
@@ -36,14 +39,21 @@ import {
   runPhysicalAttackPhase,
   runPSRPhase,
 } from './phases';
-import { checkRunnerCooling } from './phases/runnerUnitFall';
+import { runCollapses, runFires } from './phases/runnerFires';
+import {
+  checkRunnerCooling,
+  checkRunnerSearchlights,
+  rollRunnerConsciousness,
+  searchRunnerMines,
+} from './phases/runnerUnitFall';
 import { runInitiativePhase } from './phases/turnOrder';
 import {
   createD6Roller,
   createGameEvent,
   createRunnerTurnStartedEvent,
 } from './phases/utils';
-import { runWithdrawalPhase } from './phases/withdrawal';
+import { landRunnerArtillery } from './phases/weaponAttackArtillery';
+import { runRetreatTriggers, runWithdrawalPhase } from './phases/withdrawal';
 import {
   appendNativeRunnerDeploymentEvents,
   runnerConstruction,
@@ -56,7 +66,6 @@ import {
   buildKeyMomentBattleState,
   convertAnomaliesToViolations,
   createAnomalyDetectors,
-  createKeyMomentDetector,
   type IAnomalyDetectors,
   runAllAnomalyDetectors,
 } from './SimulationRunnerDetection';
@@ -101,7 +110,7 @@ export class SimulationRunner {
   private readonly detectorConfig: IDetectorConfig;
   private readonly aiPlayerFactory: AIPlayerFactory;
   private readonly hydration: UnitHydrationMap | undefined;
-  private readonly weaponsByUnit: ReadonlyMap<string, readonly IWeapon[]>;
+  private readonly weaponsByUnit: Map<string, readonly IWeapon[]>;
   private readonly criticalSlotManifestSeedsByUnit: ReadonlyMap<
     string,
     CriticalSlotManifest
@@ -110,7 +119,7 @@ export class SimulationRunner {
     string,
     IMovementCapability
   >;
-  private readonly keyMomentDetector = createKeyMomentDetector();
+  private readonly keyMomentDetector = new KeyMomentDetector();
   private readonly anomalyDetectors: IAnomalyDetectors =
     createAnomalyDetectors();
 
@@ -120,7 +129,7 @@ export class SimulationRunner {
    * @param detectorConfig       Optional anomaly-detector config.
    * @param aiPlayerFactory      Optional factory for the AI player. When omitted the
    *                             runner uses `BotPlayer` with `DEFAULT_BEHAVIOR` —
-   *                             preserving exact pre-Phase-3 battle traces. When
+   *                             preserving existing battle traces. When
    *                             provided, the factory is called once per `run()` with
    *                             the per-run `SeededRandom` and the `DEFAULT_BEHAVIOR`
    *                             so callers can inject alternative implementations
@@ -133,8 +142,8 @@ export class SimulationRunner {
    *                             `aiPlayerFactory` and `aiPlayerFactoryBySide` are
    *                             supplied, `aiPlayerFactoryBySide` takes precedence.
    * @param hydration             Optional per-unit hydration map keyed by runner unit
-   *                             id (`player-1`, `opponent-2`, …). When present
-   *                             (Phase 1 of `add-combat-fidelity-suite`), the runner
+   *                             id (`player-1`, `opponent-2`, …). When present,
+   *                             the runner
    *                             builds initial state from real catalog `IFullUnit`
    *                             data — per-location armor, internal structure, and
    *                             a per-mount `IWeapon[]` snapshot for the AI. When
@@ -152,7 +161,7 @@ export class SimulationRunner {
     this.seed = seed;
     this.invariantRunner = invariantRunner ?? new InvariantRunner();
     this.detectorConfig = detectorConfig ?? {};
-    // Per design D3: factory defaults to BotPlayer so every existing callsite
+    // Factory defaults to BotPlayer so every existing callsite
     // continues to produce identical behavior. When aiPlayerFactoryBySide is
     // provided it takes precedence: wrap side A + B factories via SideKeyedAIPlayer
     // so each unit receives the correct variant without changing runner internals.
@@ -248,7 +257,7 @@ export class SimulationRunner {
 
     appendNativeRunnerDeploymentEvents(state, events, gameId);
 
-    // Per Phase 3: construct the AI player through the injected factory so
+    // Construct the AI player through the injected factory so
     // tests and the swarm harness can swap implementations without changing
     // BotPlayer's runtime behavior. DEFAULT_BEHAVIOR is passed so the
     // factory can thread the correct preset into BotPlayer (or any other
@@ -275,7 +284,29 @@ export class SimulationRunner {
 
     let currentState = state;
     const coolingDice = createD6Roller(random);
+    let lightsRolled = events.length;
+    const checkLights = () => {
+      // A phase ends here: hits roll against lights, and others' light ends.
+      currentState = withoutSearchlightGlareIn(
+        checkRunnerSearchlights(
+          currentState,
+          fallContext,
+          coolingDice,
+          lightsRolled,
+        ),
+      );
+      lightsRolled = events.length;
+    };
+    const rollConsciousness = () => {
+      currentState = rollRunnerConsciousness(
+        currentState,
+        fallContext,
+        coolingDice,
+      );
+    };
     const checkCooling = () => {
+      checkLights();
+      rollConsciousness();
       currentState = checkRunnerCooling(currentState, fallContext, coolingDice);
     };
     let turn = 1;
@@ -287,6 +318,7 @@ export class SimulationRunner {
 
     while (turn <= turnLimit) {
       currentState = { ...currentState, turn };
+      let weaponsByUnit = weaponsAboard(this.weaponsByUnit, currentState.units);
       const swept = vehiclesSweepingINarcPods(currentState, events, turn - 1);
       currentState = resetTurnState(currentState, swept);
       events.push(
@@ -308,7 +340,18 @@ export class SimulationRunner {
       );
 
       currentState = runMovementPhase({
-        state: currentState,
+        state: runRetreatTriggers(
+          currentState,
+          GamePhase.Movement,
+          fallContext,
+          settings,
+          botPlayer,
+          {
+            grid,
+            movementByUnit: this.movementCapabilitiesByUnit,
+            d6Roller: createD6Roller(random),
+          },
+        ),
         botPlayer,
         grid,
         environmentalConditions: settings.environmentalConditions,
@@ -317,7 +360,7 @@ export class SimulationRunner {
         violations,
         events,
         gameId,
-        weaponsByUnit: this.weaponsByUnit,
+        weaponsByUnit,
         movementCapabilitiesByUnit: this.movementCapabilitiesByUnit,
         random,
         manifestsByUnit,
@@ -332,17 +375,49 @@ export class SimulationRunner {
         ),
       };
 
+      currentState = searchRunnerMines(currentState, fallContext, coolingDice);
+      currentState = runFires(
+        currentState,
+        fallContext,
+        'movementEnd',
+        coolingDice,
+      );
+      const shelled = landRunnerArtillery(currentState, fallContext, random);
+      if (shelled !== currentState)
+        currentState = runPSRPhase({ state: shelled, ...fallContext, random });
+
       currentState = runWithdrawalPhase(currentState, fallContext, settings);
       checkCooling();
+      // From here on the guns fire from where the units now are.
+      weaponsByUnit = weaponsAboard(
+        this.weaponsByUnit,
+        currentState.units,
+        grid,
+      );
 
+      // Buildings a phase's damage brought down fall when it is over.
+      let phaseStart = events.length;
       currentState = runEarlyPhysicalAttackPhase({
         ...meleeContext,
         state: currentState,
-        weaponsByUnit: this.weaponsByUnit,
+        weaponsByUnit,
       });
+      currentState = runCollapses(
+        currentState,
+        fallContext,
+        phaseStart,
+        coolingDice,
+      );
 
+      phaseStart = events.length;
       currentState = runAttackPhase({
-        state: currentState,
+        state: runRetreatTriggers(
+          currentState,
+          GamePhase.WeaponAttack,
+          fallContext,
+          settings,
+          botPlayer,
+        ),
         botPlayer,
         grid,
         environmentalConditions: settings.environmentalConditions,
@@ -351,10 +426,23 @@ export class SimulationRunner {
         events,
         gameId,
         random,
-        weaponsByUnit: this.weaponsByUnit,
+        weaponsByUnit,
+        movementCapabilitiesByUnit: this.movementCapabilitiesByUnit,
         manifestsByUnit,
         optionalRules: settings.optionalRules,
       });
+      currentState = runFires(
+        currentState,
+        fallContext,
+        'weaponFire',
+        coolingDice,
+      );
+      currentState = runCollapses(
+        currentState,
+        fallContext,
+        phaseStart,
+        coolingDice,
+      );
 
       currentState = runPSRPhase({
         state: currentState,
@@ -367,10 +455,23 @@ export class SimulationRunner {
         break;
       }
 
+      phaseStart = events.length;
       currentState = runPhysicalAttackPhase({
         ...meleeContext,
-        state: currentState,
+        state: runRetreatTriggers(
+          currentState,
+          GamePhase.PhysicalAttack,
+          fallContext,
+          settings,
+          botPlayer,
+        ),
       });
+      currentState = runCollapses(
+        currentState,
+        fallContext,
+        phaseStart,
+        coolingDice,
+      );
 
       currentState = runPSRPhase({
         state: currentState,
@@ -390,7 +491,7 @@ export class SimulationRunner {
         events,
         gameId,
         random,
-        weaponsByUnit: this.weaponsByUnit,
+        weaponsByUnit,
         manifestsByUnit,
         optionalRules: settings.optionalRules,
       });
@@ -403,18 +504,33 @@ export class SimulationRunner {
         random,
       });
 
+      checkLights();
+
       currentState = { ...currentState, phase: GamePhase.End };
       currentState = synchronizeNativeRunnerHeat(currentState);
       currentState = runControlRollPhase({
+        ...fallContext,
         state: currentState,
-        events,
-        gameId,
         random,
       });
+      rollConsciousness();
       currentState = runWithdrawalPhase(currentState, fallContext, settings);
+      phaseStart = events.length;
+      currentState = runFires(
+        currentState,
+        fallContext,
+        'turnEnd',
+        coolingDice,
+      );
+      currentState = runCollapses(
+        currentState,
+        fallContext,
+        phaseStart,
+        coolingDice,
+      );
       violations.push(...this.invariantRunner.runAll(currentState));
 
-      // Per `add-scenario-objective-engine` (D7 / task 7.2): run the
+      // Run the
       // objective control-detection pass once per turn at the End
       // phase. It resolves control + hold progress from unit positions
       // and emits `ObjectiveCaptured` / `ObjectiveLost` /
@@ -445,7 +561,7 @@ export class SimulationRunner {
         ),
       );
 
-      // Per `add-scenario-objective-engine` (task 5): an objective win
+      // An objective win
       // detected by the End-phase control pass ends the match
       // immediately — even with units alive on both sides.
       if (isGameOver(currentState, settings.turnLimit)) {
@@ -478,12 +594,12 @@ export class SimulationRunner {
       haltedByCriticalAnomaly,
     );
 
-    // Phase 0.5 — engine-layer match terminal state. Survivor counts are
+    // Engine-layer match terminal state. Survivor counts are
     // derived from the same `isUnitOperable` predicate used by
     // `determineWinner` to keep the two classifications consistent.
     // The existing winner includes objectives; the effective limit and halt
-    // flag distinguish timeouts from unresolved stops. Explicit forfeit and
-    // withdrawal flags are not yet tracked by the runner.
+    // flag distinguish timeouts from unresolved stops. Nobody can
+    // concede a simulated battle, so there is no forfeit to pass on.
     const allUnits = Object.values(currentState.units);
     const playerUnits = allUnits.filter(
       (unit) => unit.side === GameSide.Player,
@@ -500,8 +616,11 @@ export class SimulationRunner {
       maxTurns: turnLimit,
       winner,
       haltedByCriticalAnomaly,
-      hadWithdrawal: false,
-      hadForfeit: false,
+      hadWithdrawal: [playerUnits, opforUnits].some(
+        (units) =>
+          !units.some(isUnitOperable) &&
+          units.some(({ hasRetreated }) => hasRetreated),
+      ),
     });
 
     appendRunnerGameEndedEvent({
@@ -513,7 +632,10 @@ export class SimulationRunner {
       haltedByCriticalAnomaly,
     });
 
-    const keyMomentBattleState = buildKeyMomentBattleState(currentState);
+    const keyMomentBattleState = buildKeyMomentBattleState(
+      state,
+      this.weaponsByUnit,
+    );
     const anomalyBattleState = buildAnomalyBattleState(currentState);
 
     const keyMoments = this.keyMomentDetector.detect(
@@ -529,15 +651,13 @@ export class SimulationRunner {
 
     violations.push(...convertAnomaliesToViolations(anomalies));
 
-    // Per `add-replay-library` PR 4 design (game-event-system delta —
-    // "Event Envelope Replay Source Discriminator"): every IGameEvent
-    // emitted by the swarm runner SHALL carry `replaySource: Swarm` on
-    // the envelope. Threading the discriminator through every one of the
-    // 30+ `createGameEvent` callsites in `SimulationRunner.run()` and
-    // `phases/{movement,physicalAttack,postCombat}.ts` would be a
-    // mechanical churn of comparable size to the rest of this PR; the
-    // post-stamp pattern below applies the discriminator at the runner
-    // boundary right before the events leave `run()` so consumers
+    // "Event Envelope Replay Source Discriminator": every IGameEvent emitted by
+    // the swarm runner SHALL carry `replaySource: Swarm` on the envelope.
+    // Threading the discriminator through every one of the 30+
+    // `createGameEvent` callsites in `SimulationRunner.run()` and
+    // `phases/{movement,physicalAttack,postCombat}.ts` would be a large
+    // mechanical churn; the post-stamp pattern below applies the discriminator
+    // at the runner boundary right before the events leave `run()` so consumers
     // (NDJSON writers, manifest builders, scenario tests) see the field
     // populated everywhere it matters.
     //
@@ -552,7 +672,7 @@ export class SimulationRunner {
         : { ...event, replaySource: ReplaySource.Swarm },
     );
 
-    // Per design D7: stamp schemaVersion: 1 on the default (non-swarm) path so
+    // Stamp schemaVersion: 1 on the default (non-swarm) path so
     // downstream consumers can branch on the schema explicitly. BatchRunner.runBatch
     // overrides this to schemaVersion: 2 when a participants[] payload is supplied.
     return {

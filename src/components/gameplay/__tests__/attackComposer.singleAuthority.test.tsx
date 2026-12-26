@@ -18,10 +18,8 @@ import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GamePhase, type ITacticalCommandContext } from '@/types/gameplay';
 
 import { CombatPlanningPanel } from '../CombatPlanningPanel';
-import {
-  buildCommandRegistry,
-  buildWeaponAttackCommands,
-} from '../TacticalActionDock';
+import { buildWeaponAttackCommands } from '../TacticalActionDock/commands/weaponAttackCommands';
+import { buildCommandRegistry } from '../TacticalActionDock/useCommandRegistry';
 
 function ctx(
   overrides: Partial<ITacticalCommandContext> = {},
@@ -80,15 +78,20 @@ describe('Single Attack Authority (D9)', () => {
 
   it('composer-focus-target action focuses the working target and never touches attackPlan', () => {
     const before = useGameplayStore.getState().attackPlan;
+    // handleAction ignores every action until a session is loaded.
+    act(() => {
+      useGameplayStore.setState({
+        session: {
+          currentState: { phase: GamePhase.WeaponAttack, units: {} },
+          units: [],
+        } as never,
+      });
+    });
     act(() =>
       useGameplayStore
         .getState()
         .handleAction('composer-focus-target', { targetUnitId: 't1' }),
     );
-
-    // No session loaded → handleAction requires a session; simulate the
-    // store-level route directly through the same reducer instead.
-    act(() => useGameplayStore.getState().focusAttackTarget('t1'));
     const after = useGameplayStore.getState();
     expect(after.attackIntent.focusedTargetId).toBe('t1');
     expect(after.attackIntent.assignments).toEqual([]);

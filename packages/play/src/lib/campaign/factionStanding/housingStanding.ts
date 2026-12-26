@@ -8,6 +8,10 @@ import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
 import { isStarMapLoaded, starMap } from '@/lib/starmap/starMap';
 import { holderRegards } from '@/lib/starmap/systemAccess';
 import { getStandingLevel } from '@/types/campaign/factionStanding/IFactionStanding';
+import {
+  paysForFood,
+  paysForHousing,
+} from '@/types/campaign/options/foodAndHousing';
 
 import { getBarracksCostMultiplier } from './standingEffects';
 
@@ -22,7 +26,7 @@ export function standingChangesHousingCost({
     !!options.standingChangesHousing &&
     !!options.trackFactionStanding &&
     options.useRoleBasedSalaries &&
-    options.useFoodAndHousing
+    (paysForFood(options) || paysForHousing(options))
   );
 }
 

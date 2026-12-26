@@ -14,7 +14,6 @@
 import { COMBAT_DAMAGE_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatDamageBaselineSchemaPack';
 import {
   filterEventForPlayer,
-  filterEventForSpectator,
   FogOfWarVisibilityCache,
 } from '@/lib/multiplayer/server/fogOfWar';
 import {
@@ -328,17 +327,12 @@ describe('DamageApplied: legacy and audience controls', () => {
         }),
       ).toBe(event);
     }
-    expect(filterEventForSpectator(event, state, { fogOfWar: false })).toBe(
-      event,
-    );
   });
+});
 
-  it('a fog-on spectator receives nothing', () => {
-    const event = damageEvent(aeroDamage({ sourceUnitId: 'shooter' }));
-    expect(
-      filterEventForSpectator(event, makeState(), { fogOfWar: true }),
-    ).toBeNull();
-  });
+it('a viewer without a side who sees nothing receives no DamageApplied', () => {
+  const event = damageEvent(aeroDamage({ sourceUnitId: 'shooter' }));
+  expect(filter(event, OBSERVER, sees())).toBeNull();
 });
 
 describe('UnitDestroyed: hidden killer never reaches a viewer', () => {
@@ -385,21 +379,19 @@ describe('UnitDestroyed: hidden killer never reaches a viewer', () => {
     });
     expect(owner?.actorId).toBeUndefined();
 
-    const hidden = filter(runnerShape, OBSERVER, sees());
-    expect(hidden?.payload).toEqual({ unitId: 'target' });
-    expect(JSON.stringify(hidden)).not.toContain('shooter');
+    expect(filter(runnerShape, OBSERVER, sees())).toBeNull();
+    // Seeing the killer does not tell of a wreck that was never seen.
+    expect(filter(runnerShape, OBSERVER, sees('shooter'))).toBeNull();
   });
 
-  it('legacy destruction without a killer is unchanged; hidden wreck stays id-only', () => {
+  it('keeps a seen legacy wreck whole and withholds a hidden one', () => {
     const legacy = destroyedEvent(
       { unitId: 'target', cause: 'damage' },
       'target',
     );
     expect(filter(legacy, PLAYER_B, sees('target'))).toBe(legacy);
     expect(filter(legacy, OBSERVER, sees('target'))).toBe(legacy);
-    expect(filter(legacy, OBSERVER, sees())?.payload).toEqual({
-      unitId: 'target',
-    });
+    expect(filter(legacy, OBSERVER, sees())).toBeNull();
   });
 });
 
@@ -443,14 +435,6 @@ describe('redaction contracts', () => {
         ),
         PLAYER_B,
         sees('target'),
-      ],
-      [
-        destroyedEvent(
-          { unitId: 'target', cause: 'damage', killerUnitId: 'shooter' },
-          'shooter',
-        ),
-        OBSERVER,
-        sees(),
       ],
     ];
     for (const [event, playerId, see] of cases) {

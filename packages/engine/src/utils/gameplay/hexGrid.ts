@@ -10,11 +10,9 @@ import type {
   IHexGridConfig,
 } from '@/types/gameplay';
 
-import { coordToKey, hexDistance, hexesInRange } from './hexMath';
+import { coordToKey, hexesInRange } from './hexMath';
 
-// =============================================================================
 // Grid Creation
-// =============================================================================
 
 /**
  * Create a default hex for a coordinate.
@@ -51,35 +49,7 @@ export function createHexGrid(config: IHexGridConfig): IHexGrid {
   };
 }
 
-/**
- * Create a rectangular hex grid.
- * @param width Number of columns
- * @param height Number of rows
- */
-export function createRectangularGrid(width: number, height: number): IHexGrid {
-  const hexes = new Map<string, IHex>();
-
-  for (let r = 0; r < height; r++) {
-    const rOffset = Math.floor(r / 2);
-    for (let q = -rOffset; q < width - rOffset; q++) {
-      const coord: IHexCoordinate = { q, r };
-      const key = coordToKey(coord);
-      hexes.set(key, createHex(coord));
-    }
-  }
-
-  // Calculate equivalent radius for config
-  const radius = Math.max(width, height);
-
-  return {
-    config: { radius },
-    hexes,
-  };
-}
-
-// =============================================================================
 // Grid Queries
-// =============================================================================
 
 /**
  * Get a hex by coordinate.
@@ -118,62 +88,7 @@ export function getOccupant(
   return hex?.occupantId ?? null;
 }
 
-/**
- * Get all hexes within range of a coordinate that are in bounds.
- */
-export function getHexesInRange(
-  grid: IHexGrid,
-  center: IHexCoordinate,
-  range: number,
-): readonly IHex[] {
-  const coords = hexesInRange(center, range);
-  return coords
-    .map((coord) => getHex(grid, coord))
-    .filter((hex): hex is IHex => hex !== undefined);
-}
-
-/**
- * Get neighboring hexes that are in bounds.
- */
-export function getNeighbors(
-  grid: IHexGrid,
-  coord: IHexCoordinate,
-): readonly IHex[] {
-  return getHexesInRange(grid, coord, 1).filter(
-    (hex) => hexDistance(hex.coord, coord) === 1,
-  );
-}
-
-/**
- * Get all empty (unoccupied) hexes in the grid.
- */
-export function getEmptyHexes(grid: IHexGrid): readonly IHex[] {
-  return Array.from(grid.hexes.values()).filter(
-    (hex) => hex.occupantId === null,
-  );
-}
-
-/**
- * Get all occupied hexes in the grid.
- */
-export function getOccupiedHexes(grid: IHexGrid): readonly IHex[] {
-  return Array.from(grid.hexes.values()).filter(
-    (hex) => hex.occupantId !== null,
-  );
-}
-
-/**
- * Find the hex where a unit is located.
- */
-export function findUnitHex(grid: IHexGrid, unitId: string): IHex | undefined {
-  return Array.from(grid.hexes.values()).find(
-    (hex) => hex.occupantId === unitId,
-  );
-}
-
-// =============================================================================
 // Grid Mutations
-// =============================================================================
 
 /**
  * Place a unit on a hex (immutable - returns new grid).
@@ -288,33 +203,4 @@ export function setTerrain(
     ...grid,
     hexes: newHexes,
   };
-}
-
-// =============================================================================
-// Grid Statistics
-// =============================================================================
-
-/**
- * Get the total number of hexes in the grid.
- */
-export function getHexCount(grid: IHexGrid): number {
-  return grid.hexes.size;
-}
-
-/**
- * Get the number of occupied hexes.
- */
-export function getOccupiedCount(grid: IHexGrid): number {
-  return Array.from(grid.hexes.values()).filter(
-    (hex) => hex.occupantId !== null,
-  ).length;
-}
-
-/**
- * Get the number of empty hexes.
- */
-export function getEmptyCount(grid: IHexGrid): number {
-  return Array.from(grid.hexes.values()).filter(
-    (hex) => hex.occupantId === null,
-  ).length;
 }

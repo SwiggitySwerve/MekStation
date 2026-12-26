@@ -13,56 +13,24 @@
  *     specific slot is destroyed.
  */
 
-import type { ICriticalHitPayload } from '@/types/gameplay/GameSessionInterfaces';
-import type {
-  CriticalHitEvent,
-  CriticalSlotManifest,
-} from '@/utils/gameplay/criticalHitResolution/types';
-import type {
-  IResolveDamageResult,
-  IUnitDamageState,
-} from '@/utils/gameplay/damage';
-import type { D6Roller } from '@/utils/gameplay/diceTypes';
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
+import type { IResolveDamageResult } from '@/utils/gameplay/damage';
 
 import {
-  Facing,
+  FiringArc,
   GameEventType,
-  GamePhase,
-  GameSide,
-  GameStatus,
   type IAmmoExplosionPayload,
-  IAmmoSlotState,
-  IComponentDestroyedPayload,
   type ICriticalHitResolvedPayload,
   type IDamageAppliedPayload,
   type IGameEvent,
-  IGameState,
-  IPilotHitPayload,
-  IPSRTriggeredPayload,
-  IUnitDestroyedPayload,
-  IUnitGameState,
-  LockState,
-  MovementType,
-  PSRTrigger,
+  GamePhase,
 } from '@/types/gameplay';
-import {
-  buildCriticalSlotManifest,
-  buildDefaultCriticalSlotManifest,
-} from '@/utils/gameplay/criticalHitResolution';
-import { resolveDamage } from '@/utils/gameplay/damage';
-import { applyEvent } from '@/utils/gameplay/gameState/gameStateReducer';
+import { buildCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import type { IWeapon } from '../../ai/types';
 
-import { BotPlayer } from '../../ai/BotPlayer';
-import { SeededRandom } from '../../core/SeededRandom';
-import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { IViolation } from '../../invariants/types';
-import { runAttackPhase } from '../phases/weaponAttack';
 import { applyCritAmmoExplosions } from '../phases/weaponAttackAmmoExplosions';
-import { emitCritEvents } from '../phases/weaponAttackHelpers';
 import { resolveWeaponHit } from '../phases/weaponAttackHitResolution';
-import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
 import { buildDamageState } from '../SimulationRunnerState';
 // =============================================================================
 // Scripted-roller helpers
@@ -113,7 +81,7 @@ it('cascades represented hot-loaded weapon critical explosions through runner da
     weapon: createCritProbeWeapon('hot-loaded-crit-probe'),
     attackRoll: 12,
     toHitNumber: 2,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     // Hit location 3+3 = right_torso, crit trigger 4+4 = one crit.
     d6Roller: scriptedRoller([3, 3, 4, 4, 1]),
@@ -172,7 +140,7 @@ it('explodes a gun that carries explosion damage of its own, as a Gauss rifle do
   const events: IGameEvent[] = [];
   const target = scenario.state.units['opponent-1'];
   const damageResult: IResolveDamageResult = {
-    state: buildDamageState(target),
+    state: buildDamageState(target, GamePhase.WeaponAttack),
     result: {
       locationDamages: [],
       criticalHits: [],
@@ -254,7 +222,7 @@ it('cascades represented Prototype Improved Jump Jet critical explosions through
     weapon: createCritProbeWeapon('prototype-jump-jet-crit-probe'),
     attackRoll: 12,
     toHitNumber: 2,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     // Hit location 3+3 = right_torso, crit trigger 4+4 = one crit.
     d6Roller: scriptedRoller([3, 3, 4, 4, 1]),

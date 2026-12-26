@@ -55,12 +55,17 @@ describe.each([
     const { sockets, errors, applied } = openReadyClient();
     let state = session.currentState;
     const history = [...session.events];
+    function mirrorUnit() {
+      const mirror = buildMirrorSessionGated(applied);
+      if (mirror.kind !== 'session') throw new Error(JSON.stringify(mirror));
+      return mirror.session.currentState.units[target];
+    }
     function send(event: IGameEvent, visible: boolean) {
       const filtered = filterEventForPlayer(event, GameSide.Player, state, {
         fogOfWar: true,
         canSeeUnit: (_player, unit) => unit === shooter || visible,
       });
-      if (!filtered) throw new Error('No feedback for the shooter');
+      if (!filtered) return null;
       const frame = projectEventForViewerClass(
         prepareEventForSerialization(filtered, 'match-broadcast'),
         'player',
@@ -77,9 +82,7 @@ describe.each([
       });
       expect(errors).toEqual([]);
       expect(applied).toHaveLength(deliverySequence + 1);
-      const mirror = buildMirrorSessionGated(applied);
-      if (mirror.kind !== 'session') throw new Error(JSON.stringify(mirror));
-      return mirror.session.currentState.units[target];
+      return applied[applied.length - 1];
     }
     send(history[0], true);
     function hit(damage: number, visible: boolean) {
@@ -111,12 +114,12 @@ describe.each([
       return events.map((event) => {
         state = applyEvent(state, event);
         history.push(event);
-        const unit = send(event, visible);
+        const delivered = send(event, visible);
         return {
           type: event.type,
-          unit,
+          unit: mirrorUnit(),
           authority: state.units[target],
-          delivered: applied[applied.length - 1],
+          delivered,
         };
       });
     }
@@ -162,7 +165,7 @@ describe.each([
     expect(visible.unit.armor.nose).toBe(11);
   });
 
-  it('waits for the id-only destruction without manufacturing a destroyed arc', () => {
+  it('tells the client nothing of a destruction it cannot see', () => {
     const hit = stream();
     const [known] = hit(1, true);
     const [damage, destroyed] = hit(120, false);
@@ -172,8 +175,9 @@ describe.each([
     });
     expect(damage.unit).toEqual({ ...known.unit, damageThisPhase: 121 });
     expect(destroyed.type).toBe(GameEventType.UnitDestroyed);
-    expect(destroyed.delivered).toHaveProperty('payload', { unitId: target });
-    expect(destroyed.unit.destroyed).toBe(true);
-    expect(destroyed.unit.destroyedLocations).toEqual([]);
+    expect(destroyed.authority.destroyed).toBe(true);
+    expect(destroyed.delivered).toBeNull();
+    expect(destroyed.unit).toEqual(damage.unit);
+    expect(destroyed.unit.destroyed).toBe(false);
   });
 });

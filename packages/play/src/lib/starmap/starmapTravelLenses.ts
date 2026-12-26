@@ -3,11 +3,15 @@ import type { IStarSystem } from '@/types/starmap/StarSystem';
 
 import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 
-import { starMap } from './starMap';
 import {
-  DEFAULT_STARMAP_TRAVEL_RULES,
-  type IStarmapTravelRules,
-} from './starmapTravelRules';
+  contractPlanet,
+  planetWords,
+} from '../campaign/contracts/contractPlanet';
+import { homeFactionCodes } from '../campaign/homeFaction';
+import { starMap } from './starMap';
+import { DEFAULT_STARMAP_TRAVEL_RULES } from './starmapTravelRules';
+
+export { CONTRACT_FACTION_CODES } from './factionNames';
 
 export type StarmapMarketQuality = 'capital' | 'industrial' | 'frontier';
 export type StarmapRiskLevel = 'low' | 'medium' | 'high';
@@ -23,39 +27,14 @@ export interface IStarmapSystemLens {
   readonly nearestDeadlineDate?: string;
   readonly marketQuality: StarmapMarketQuality;
   readonly riskLevel: StarmapRiskLevel;
+  /** Gravity and air of its main planet, as battles there have them. */
+  readonly planet: string;
 }
-
-/**
- * MegaMek's code of the realm behind each faction name contracts use, in
- * lower case. Kell Hounds and Wolf's Dragoons hold no realm and are not here.
- */
-export const CONTRACT_FACTION_CODES = {
-  davion: 'FS',
-  steiner: 'LA',
-  liao: 'CC',
-  marik: 'FWL',
-  kurita: 'DC',
-  wolf: 'CW',
-  'jade falcon': 'CJF',
-  'ghost bear': 'CGB',
-} as const;
-
-/** The codes whose space a company of each faction is at home in. */
-export const FACTION_CODES: Readonly<Record<string, readonly string[]>> = {
-  davion: [CONTRACT_FACTION_CODES.davion, 'FC'],
-  steiner: [CONTRACT_FACTION_CODES.steiner, 'FC'],
-  lyran: [CONTRACT_FACTION_CODES.steiner, 'FC'],
-  liao: [CONTRACT_FACTION_CODES.liao],
-  marik: [CONTRACT_FACTION_CODES.marik],
-  kurita: [CONTRACT_FACTION_CODES.kurita],
-  comstar: ['CS'],
-};
 
 /** What one system means to the company. Needs the star map (loadStarMap). */
 export function buildStarmapSystemLens(
   campaign: ICampaign,
   systemId: string,
-  rules: IStarmapTravelRules = DEFAULT_STARMAP_TRAVEL_RULES,
 ): IStarmapSystemLens | undefined {
   const map = starMap();
   const system = map.findSystem(systemId, campaign.currentDate);
@@ -63,7 +42,7 @@ export function buildStarmapSystemLens(
   const jumpsRequired = map.jumpsBetween(
     campaign.currentSystemId ?? 'terra',
     systemId,
-    rules.maxJumpDistanceLy,
+    DEFAULT_STARMAP_TRAVEL_RULES.maxJumpDistanceLy,
     campaign.currentDate,
   );
   const contracts = Array.from(campaign.missions.values()).filter(
@@ -78,7 +57,7 @@ export function buildStarmapSystemLens(
     jumpsRequired,
     withinTravelOrderRange:
       jumpsRequired !== undefined &&
-      jumpsRequired <= rules.maxJumpsPerTravelOrder,
+      jumpsRequired <= DEFAULT_STARMAP_TRAVEL_RULES.maxJumpsPerTravelOrder,
     contractCount: contracts.length,
     nearestDeadlineDate: contracts
       .map((mission) => mission.endDate)
@@ -86,6 +65,9 @@ export function buildStarmapSystemLens(
       .sort()[0],
     marketQuality: marketQualityFor(system),
     riskLevel: riskLevelFor(campaign, system, contracts.length),
+    planet: planetWords(
+      contractPlanet({ systemId }, campaign.currentDate).conditions,
+    ),
   };
 }
 
@@ -102,7 +84,7 @@ function riskLevelFor(
   contractCount: number,
 ): StarmapRiskLevel {
   if (contractCount > 0) return 'high';
-  const own = FACTION_CODES[campaign.factionId.toLowerCase()] ?? [];
+  const own = homeFactionCodes(campaign);
   if (system.factionCodes.some((code) => own.includes(code) || code === 'CS')) {
     return 'low';
   }

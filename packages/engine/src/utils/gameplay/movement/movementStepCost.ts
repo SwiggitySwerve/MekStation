@@ -1,4 +1,8 @@
-import type { IHexCoordinate, IHexGrid } from '@/types/gameplay';
+import type {
+  IHexCoordinate,
+  IHexGrid,
+  MovementTravelMode,
+} from '@/types/gameplay';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
@@ -6,16 +10,14 @@ import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 import { getTerrainFeatureMovementCostModifier } from '@/utils/gameplay/terrainMovementCost';
 
 import type { IMovementCostContext } from './costContext';
-import type { UnitMovementType } from './types';
 
 import { getHex } from '../hexGrid';
-import { BACKWARD_LEVEL_BLOCKED } from './backwardMove';
+import { BACKWARD_LEVEL_BLOCKED, levelsBetween } from './backwardMove';
 import {
   hasDirectionalCliffTopTowards,
   directionalCliffBlockedReason,
   wigeSheerCliffAscentCost,
 } from './cliffTerrain';
-import { footing } from './fallDrop';
 import {
   infantryCliffBlockedReason,
   infantryEntryBlockedReason,
@@ -33,19 +35,12 @@ import {
   requiresRailTerrain,
   requiresWaterTerrain,
 } from './terrainRules';
+import { vehicleTerrainCostFactor } from './vehicleTerrain';
 import { wigeBuildingClimbModeCost } from './wigeClimbModeCost';
 
 type TerrainFeature = ReturnType<typeof terrainFeaturesFromString>[number];
 
-interface IMovementTerrainSummary {
-  readonly terrainFeatures: readonly TerrainFeature[];
-  readonly hasWaterFeature: boolean;
-  readonly waterLevel: number;
-  readonly hasPavementSurfaceFeature: boolean;
-  readonly bridgeLevel: number | null;
-  readonly hasSurfaceIce: boolean;
-  readonly hasWoodsFeature: boolean;
-}
+type IMovementTerrainSummary = Readonly<IMutableMovementTerrainSummary>;
 
 export interface IMutableMovementTerrainSummary {
   terrainFeatures: readonly TerrainFeature[];
@@ -64,70 +59,51 @@ export interface IMutableMovementElevationStepCost {
   blockedReason?: string;
 }
 
-interface ITerrainFeatureAccumulator {
-  hasWaterFeature: boolean;
-  waterLevel: number;
-  hasPavementSurfaceFeature: boolean;
-  bridgeLevel: number | null;
-  hasIceFeature: boolean;
-  hasWoodsFeature: boolean;
-}
-
-function accumulateTerrainFeature(
-  feature: TerrainFeature,
-  acc: ITerrainFeatureAccumulator,
-): void {
-  if (feature.type === TerrainType.Water) {
-    acc.hasWaterFeature = true;
-    acc.waterLevel = Math.max(acc.waterLevel, feature.level);
-  }
-  if (feature.type === TerrainType.Bridge) {
-    acc.bridgeLevel = Math.max(acc.bridgeLevel ?? feature.level, feature.level);
-  }
-  if (feature.type === TerrainType.Ice) {
-    acc.hasIceFeature = true;
-  }
-  if (
-    feature.type === TerrainType.LightWoods ||
-    feature.type === TerrainType.HeavyWoods
-  ) {
-    acc.hasWoodsFeature = true;
-  }
-  if (isPavementSurfaceFeature(feature)) {
-    acc.hasPavementSurfaceFeature = true;
-  }
-}
-
 export function summarizeMovementTerrain(
   terrainText: string,
   summary: IMutableMovementTerrainSummary,
 ): void {
   const terrainFeatures = terrainFeaturesFromString(terrainText);
-  const acc: ITerrainFeatureAccumulator = {
-    hasWaterFeature: false,
-    waterLevel: 0,
-    hasPavementSurfaceFeature: false,
-    bridgeLevel: null,
-    hasIceFeature: false,
-    hasWoodsFeature: false,
-  };
+  let hasIceFeature = false;
+  // The caller reuses `summary`, so every field is set again.
+  summary.terrainFeatures = terrainFeatures;
+  summary.hasWaterFeature = false;
+  summary.waterLevel = 0;
+  summary.hasPavementSurfaceFeature = false;
+  summary.bridgeLevel = null;
+  summary.hasWoodsFeature = false;
 
   for (const feature of terrainFeatures) {
-    accumulateTerrainFeature(feature, acc);
+    if (feature.type === TerrainType.Water) {
+      summary.hasWaterFeature = true;
+      summary.waterLevel = Math.max(summary.waterLevel, feature.level);
+    }
+    if (feature.type === TerrainType.Bridge) {
+      summary.bridgeLevel = Math.max(
+        summary.bridgeLevel ?? feature.level,
+        feature.level,
+      );
+    }
+    if (feature.type === TerrainType.Ice) {
+      hasIceFeature = true;
+    }
+    if (
+      feature.type === TerrainType.LightWoods ||
+      feature.type === TerrainType.HeavyWoods
+    ) {
+      summary.hasWoodsFeature = true;
+    }
+    if (isPavementSurfaceFeature(feature)) {
+      summary.hasPavementSurfaceFeature = true;
+    }
   }
 
-  summary.terrainFeatures = terrainFeatures;
-  summary.hasWaterFeature = acc.hasWaterFeature;
-  summary.waterLevel = acc.waterLevel;
-  summary.hasPavementSurfaceFeature = acc.hasPavementSurfaceFeature;
-  summary.bridgeLevel = acc.bridgeLevel;
   summary.hasSurfaceIce =
-    acc.hasWaterFeature && acc.hasIceFeature && acc.waterLevel > 0;
-  summary.hasWoodsFeature = acc.hasWoodsFeature;
+    summary.hasWaterFeature && hasIceFeature && summary.waterLevel > 0;
 }
 
 export function movementTerrainEntryBlockedReason(input: {
-  readonly movementType: UnitMovementType;
+  readonly movementType: MovementTravelMode;
   readonly terrain: IMovementTerrainSummary;
   readonly elevation: number;
   readonly context: IMovementCostContext;
@@ -178,7 +154,7 @@ export function movementTerrainEntryBlockedReason(input: {
  * 3307-3374). Every unit moves with care here, as MegaMek's default does.
  */
 export function poorVisibilityMovementCost(
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   context: IMovementCostContext,
 ): number {
   const conditions = context.environmentalConditions;
@@ -187,9 +163,16 @@ export function poorVisibilityMovementCost(
   }
   const specialty = context.environmentalSpecialty;
   const fog = FOG_MOVEMENT_PENALTIES[conditions.fog];
-  const dark = hasNightwalkerMovementRelief(context)
-    ? 0
-    : representedLowLightMovementPenalty(context);
+  // A lit way costs nothing extra under a full moon or on a moonless night;
+  // pitch black still does (MoveStep.java:3330-3365).
+  const lightsTheWay =
+    context.searchlightOn === true && conditions.light !== 'pitch_black';
+  const dark =
+    hasNightwalkerMovementRelief(context) ||
+    (lightsTheWay &&
+      ['night', 'full_moon', 'moonless'].includes(conditions.light))
+      ? 0
+      : representedLowLightMovementPenalty(context);
   return (
     (specialty === 'fog' ? Math.max(0, fog - 1) : fog) +
     (specialty === 'light' ? Math.min(1, Math.max(0, dark - 1)) : dark)
@@ -197,7 +180,7 @@ export function poorVisibilityMovementCost(
 }
 
 export function waterTerrainBlockedReason(input: {
-  readonly movementType: UnitMovementType;
+  readonly movementType: MovementTravelMode;
   readonly terrain: IMovementTerrainSummary;
   readonly context: IMovementCostContext;
 }): string | undefined {
@@ -207,7 +190,6 @@ export function waterTerrainBlockedReason(input: {
     !input.terrain.hasSurfaceIce &&
     input.terrain.waterLevel > 0 &&
     blocksWaterMovement(input.movementType, input.context) &&
-    !input.context.waterCapability?.fullyAmphibious &&
     !hasFrogmanWaterMovement(input.context)
   ) {
     return 'Water blocks ground movement';
@@ -217,14 +199,15 @@ export function waterTerrainBlockedReason(input: {
 
 export function terrainFeatureMovementCost(input: {
   readonly terrainFeatures: readonly TerrainFeature[];
-  readonly movementType: UnitMovementType;
+  readonly movementType: MovementTravelMode;
   readonly context: IMovementCostContext;
 }): number {
   return input.terrainFeatures.reduce((total, feature) => {
     if (feature.type === TerrainType.Water) return total;
     const featureCost =
       infantryFeatureCost(feature, input.movementType, input.context) ??
-      getTerrainFeatureMovementCostModifier(feature, input.movementType);
+      getTerrainFeatureMovementCostModifier(feature, input.movementType) *
+        vehicleTerrainCostFactor(feature, input.movementType, input.context);
     const relief = pilotTerrainRelief(
       feature.type,
       input.movementType,
@@ -236,12 +219,12 @@ export function terrainFeatureMovementCost(input: {
 
 /**
  * MP the pilot's abilities take off a hex's terrain cost. MegaMek
- * 48fcb2f64a1b Terrain.java:404-578 (`movementCost`); it has jungle too,
- * which this game's maps do not.
+ * 48fcb2f64a1b Terrain.java:404-578 (`movementCost`); woods and jungle
+ * give the same relief.
  */
 function pilotTerrainRelief(
   terrain: TerrainType,
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   context: IMovementCostContext,
 ): number {
   const abilities = context.pilotAbilities ?? [];
@@ -253,7 +236,8 @@ function pilotTerrainRelief(
         footCavalryRelief(context)
       );
     case TerrainType.LightWoods:
-    case TerrainType.HeavyWoods: {
+    case TerrainType.HeavyWoods:
+    case TerrainType.Jungle: {
       const mimics =
         context.animalMimicGait === true &&
         context.movementTerrainProfile !== 'infantry' &&
@@ -277,8 +261,8 @@ function pilotTerrainRelief(
   }
 }
 
-/** Foot Cavalry spares leg movers 1 MP in rough, rubble and woods
- * (Terrain.java:441,464,580). */
+/** Foot Cavalry spares leg movers 1 MP in rough, rubble, woods
+ * and jungle (Terrain.java:441,464,580). */
 function footCavalryRelief(context: IMovementCostContext): number {
   return context.infantryTraits?.legs === true &&
     hasSPA(context.pilotAbilities ?? [], 'foot_cav')
@@ -292,7 +276,7 @@ interface IMovementElevationStepCostInput {
   readonly toCoord: IHexCoordinate;
   readonly toElevation: number;
   readonly terrainFeatures: readonly TerrainFeature[];
-  readonly movementType: UnitMovementType;
+  readonly movementType: MovementTravelMode;
   readonly hasPavementSurfaceFeature: boolean;
   readonly context: IMovementCostContext;
   readonly result: IMutableMovementElevationStepCost;
@@ -352,10 +336,7 @@ export function movementElevationStepCost(
   }
 
   if (context.backward && movementType !== 'vtol') {
-    const levels = Math.abs(
-      footing(grid, fromCoord, fromHex.elevation) -
-        footing(grid, toCoord, toElevation),
-    );
+    const levels = levelsBetween(grid, fromCoord, toCoord, movementType);
     // With the optional rule one level is allowed, never across a cliff
     // either way (MoveStep.java:4064-4081).
     const allowed =
@@ -396,7 +377,7 @@ export function movementElevationStepCost(
 }
 
 function movementElevationCost(
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   context: IMovementCostContext,
   elevationDelta: number,
   result: IMutableMovementElevationStepCost,
@@ -410,7 +391,13 @@ function movementElevationCost(
     movementType,
     context,
   );
-  if (maxElevationChange !== null && elevationChange > maxElevationChange) {
+  // Glider wings put no limit on the way down (ConvInfantry.java:2943-2948).
+  const glides = elevationDelta < 0 && context.infantryTraits?.glides === true;
+  if (
+    !glides &&
+    maxElevationChange !== null &&
+    elevationChange > maxElevationChange
+  ) {
     const limitLabel =
       maxElevationChange === 2
         ? 'ground movement limit'
@@ -427,7 +414,7 @@ function movementElevationCost(
 }
 
 function elevationCostMultiplier(
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   context: IMovementCostContext,
 ): number {
   if (
@@ -441,36 +428,30 @@ function elevationCostMultiplier(
   return 1;
 }
 
-function hasMountaineerMovementRelief(
-  context: IMovementCostContext | undefined,
-): boolean {
-  return hasSPA(context?.pilotAbilities ?? [], 'tm_mountaineer');
+function hasMountaineerMovementRelief(context: IMovementCostContext): boolean {
+  return hasSPA(context.pilotAbilities ?? [], 'tm_mountaineer');
 }
 
-function hasNightwalkerMovementRelief(
-  context: IMovementCostContext | undefined,
-): boolean {
-  return hasSPA(context?.pilotAbilities ?? [], 'tm_nightwalker');
+function hasNightwalkerMovementRelief(context: IMovementCostContext): boolean {
+  return hasSPA(context.pilotAbilities ?? [], 'tm_nightwalker');
 }
 
 function representedLowLightMovementPenalty(
-  context: IMovementCostContext | undefined,
+  context: IMovementCostContext,
 ): number {
-  const light = context?.environmentalConditions?.light;
+  const light = context.environmentalConditions?.light;
   if (light === undefined) return 0;
   return REPRESENTED_LOW_LIGHT_MOVEMENT_PENALTIES[light] ?? 0;
 }
 
-function hasFrogmanWaterMovement(
-  context: IMovementCostContext | undefined,
-): boolean {
+function hasFrogmanWaterMovement(context: IMovementCostContext): boolean {
   return (
-    context?.waterCapability?.frogmanSpecialist === true ||
-    hasSPA(context?.pilotAbilities ?? [], 'tm_frogman')
+    context.waterCapability?.frogmanSpecialist === true ||
+    hasSPA(context.pilotAbilities ?? [], 'tm_frogman')
   );
 }
 
-function isBattleMechGroundMovement(movementType: UnitMovementType): boolean {
+function isBattleMechGroundMovement(movementType: MovementTravelMode): boolean {
   return movementType === 'walk' || movementType === 'run';
 }
 

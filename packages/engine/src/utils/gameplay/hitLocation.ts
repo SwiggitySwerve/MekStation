@@ -20,15 +20,14 @@ export { type D6Roller, defaultD6Roller, rollD6, roll2d6 } from './diceTypes';
 import { entryAt, itemAt } from '@/utils/indexed';
 
 import { type D6Roller, defaultD6Roller, rollD6, roll2d6 } from './diceTypes';
+import { isLegLocation } from './legLocations';
 import {
   createEdgeState,
   resolveEdgeBattleMechTrigger,
   type EdgeBattleMechTriggerType,
 } from './spaModifiers/edgeTriggers';
 
-// =============================================================================
 // Hit Location Tables
-// =============================================================================
 
 /**
  * Front arc hit location table (standard biped mech).
@@ -126,9 +125,7 @@ export function getHitLocationTable(
   }
 }
 
-// =============================================================================
 // Dice Rolling (re-exported from diceTypes.ts — single source of truth)
-// =============================================================================
 
 /**
  * Create a dice roll result from a predetermined value (for testing/replays).
@@ -143,9 +140,7 @@ export function createDiceRoll(die1: number, die2: number): IDiceRoll {
   };
 }
 
-// =============================================================================
 // Hit Location Determination
-// =============================================================================
 
 /**
  * Resolve which leg a tripod BattleMech takes a leg hit on from a 1d6 roll
@@ -274,7 +269,7 @@ const BELOW_TABLE: D6Table = [
 /** A tripod's legs share one more die (TripodMek.java:792-825). */
 function belowLocation(die: number, d6: D6Roller, isTripod?: boolean) {
   const location = itemAt(BELOW_TABLE, die - 1);
-  if (!isTripod || !isLegLocation(location)) return location;
+  if (!isTripod || !isLegLocation(location, {})) return location;
   const leg = rollD6(d6);
   return leg <= 2 ? 'right_leg' : leg <= 4 ? 'center_leg' : 'left_leg';
 }
@@ -375,9 +370,13 @@ function buildHitLocationResult(
   const table = getHitLocationTable(arc);
   let location = entryAt(table, roll.total);
 
-  if (options.hullDown && arc === FiringArc.Front && isLegLocation(location)) {
+  if (
+    options.hullDown &&
+    arc === FiringArc.Front &&
+    isLegLocation(location, {})
+  ) {
     location = 'center_torso';
-  } else if (options.isTripod && isLegLocation(location)) {
+  } else if (options.isTripod && isLegLocation(location, {})) {
     const legDie =
       typeof options.tripodLegRoll === 'number'
         ? options.tripodLegRoll
@@ -484,18 +483,6 @@ export function rerollHeadHitWithEdge(
 }
 
 /**
- * Check if a combat location is a leg.
- * MegaMek 48fcb2f64 `TripodMek.java:101-103` includes `LOC_CENTER_LEG`.
- */
-export function isLegLocation(location: string): boolean {
-  return (
-    location === 'left_leg' ||
-    location === 'right_leg' ||
-    location === 'center_leg'
-  );
-}
-
-/**
  * Check if a location is inherently critical (head, CT).
  */
 export function isCriticalLocation(location: CombatLocation): boolean {
@@ -513,20 +500,7 @@ export function isHeadHit(location: CombatLocation): boolean {
   return location === 'head';
 }
 
-/**
- * Check if a location uses rear armor.
- */
-export function usesRearArmor(location: CombatLocation): boolean {
-  return (
-    location === 'center_torso_rear' ||
-    location === 'left_torso_rear' ||
-    location === 'right_torso_rear'
-  );
-}
-
-// =============================================================================
 // Punch and Kick Tables (Physical Attacks)
-// =============================================================================
 
 /**
  * Punch hit location table (1d6).
@@ -554,22 +528,6 @@ export const KICK_HIT_LOCATION_TABLE: Readonly<Record<number, CombatLocation>> =
     5: 'left_leg',
     6: 'left_leg',
   };
-
-/**
- * Determine punch hit location.
- */
-export function determinePunchLocation(
-  diceRoller: D6Roller = defaultD6Roller,
-): {
-  roll: number;
-  location: CombatLocation;
-} {
-  const roll = rollD6(diceRoller);
-  return {
-    roll,
-    location: entryAt(PUNCH_HIT_LOCATION_TABLE, roll),
-  };
-}
 
 export interface IPhysicalHitLocationOptions {
   readonly arc?: FiringArc;
@@ -602,74 +560,6 @@ export function resolveKickHitFromRoll(
   if (arc === FiringArc.Right) return 'right_leg';
   return entryAt(KICK_HIT_LOCATION_TABLE, roll);
 }
-
-/** Determine kick hit location. */
-export function determineKickLocation(
-  diceRoller: D6Roller = defaultD6Roller,
-  options?: IPhysicalHitLocationOptions,
-): {
-  roll: number;
-  location: CombatLocation;
-} {
-  const roll = rollD6(diceRoller);
-  return {
-    roll,
-    location: resolveKickHitFromRoll(roll, options),
-  };
-}
-
-// =============================================================================
-// Cluster Damage Distribution
-// =============================================================================
-
-/**
- * Distribute cluster weapon hits across locations.
- * Each hit gets its own hit location roll.
- */
-export function distributeClusterHits(
-  arc: FiringArc,
-  numberOfHits: number,
-  damagePerHit: number,
-  diceRoller: D6Roller = defaultD6Roller,
-  options?: IHitLocationOptions,
-): { location: CombatLocation; damage: number; roll: IDiceRoll }[] {
-  const results: {
-    location: CombatLocation;
-    damage: number;
-    roll: IDiceRoll;
-  }[] = [];
-
-  for (let i = 0; i < numberOfHits; i++) {
-    const hitResult = determineHitLocation(arc, diceRoller, options);
-    results.push({
-      location: hitResult.location,
-      damage: damagePerHit,
-      roll: hitResult.roll,
-    });
-  }
-
-  return results;
-}
-
-/**
- * Group cluster hits by location for damage application.
- */
-export function groupHitsByLocation(
-  hits: readonly { location: CombatLocation; damage: number }[],
-): Map<CombatLocation, number> {
-  const grouped = new Map<CombatLocation, number>();
-
-  for (const hit of hits) {
-    const current = grouped.get(hit.location) ?? 0;
-    grouped.set(hit.location, current + hit.damage);
-  }
-
-  return grouped;
-}
-
-// =============================================================================
-// Utility Functions
-// =============================================================================
 
 /**
  * Get display name for a combat location.

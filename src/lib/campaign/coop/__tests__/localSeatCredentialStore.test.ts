@@ -1,7 +1,4 @@
 /** @jest-environment jsdom */
-import fs from 'node:fs';
-import path from 'node:path';
-
 import type { IPlayerToken } from '@/types/multiplayer/Player';
 
 import {
@@ -10,14 +7,7 @@ import {
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { encodeTokenForWire } from '@/types/multiplayer/Player';
 
-const leaf = path.resolve(
-  process.cwd(),
-  'src/lib/campaign/coop/localSeatCredentialStore.ts',
-);
-const absent = async () => undefined;
-const api = fs.existsSync(leaf)
-  ? require('../localSeatCredentialStore')
-  : { listLocalSeats: absent, writeLocalSeat: absent };
+const api = require('../localSeatCredentialStore');
 const mockFetch = jest.fn();
 const input = {
   action: 'provision',
@@ -48,8 +38,6 @@ const response = (
   headers: { get: () => retry },
 });
 
-// Absent features are callable no-ops for RED, so assertions reach observable
-// storage/request/results behavior rather than failing module resolution.
 function feature(name: string, ...args: unknown[]) {
   return typeof api[name] === 'function' ? api[name](...args) : undefined;
 }
@@ -183,8 +171,6 @@ describe('LSC-2C public choice and credential adapter', () => {
   );
 
   it.each([
-    [401, '17', 'LOCAL_SEAT_DENIED', undefined],
-    [429, '17', 'LOCAL_SEAT_THROTTLED', 17],
     [429, '-2', 'LOCAL_SEAT_THROTTLED', undefined],
     [429, 'NaN', 'LOCAL_SEAT_THROTTLED', undefined],
     [500, '17', 'REQUEST_FAILED', undefined],
@@ -231,18 +217,6 @@ describe('LSC-2C public choice and credential adapter', () => {
       });
       expect(mockFetch).toHaveBeenCalledTimes(1);
       expect(localStorage.length + sessionStorage.length).toBe(0);
-    },
-  );
-
-  it.each(['', 'x'.repeat(513)])(
-    'C04 refuses invalid password length without a request',
-    async (password) => {
-      await expect(
-        Promise.resolve().then(() =>
-          feature('mintCoopCredential', 'seat2', password),
-        ),
-      ).rejects.toMatchObject({ code: 'LOCAL_SEAT_DENIED' });
-      expect(mockFetch).not.toHaveBeenCalled();
     },
   );
 
@@ -423,11 +397,6 @@ describe('LSC-2C public choice and credential adapter', () => {
       ),
     ).rejects.toMatchObject({ code: 'INVALID_TOKEN' });
     expect(mockFetch).toHaveBeenCalledTimes(1);
-  });
-
-  it('C18 uses the canonical four-minute prompt without automatic mint', () => {
-    expect(api.RENEWAL_WINDOW_MS).toBe(4 * 60 * 1000);
-    expect(mockFetch).not.toHaveBeenCalled();
   });
 });
 

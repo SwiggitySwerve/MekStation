@@ -194,7 +194,6 @@ describe('ServerMatchSocketLifecycle & ReconnectLifecycle exhaustive BFS model c
     if (!result.proved) {
       throw new Error(formatModelCheckFailure(result, (a) => a));
     }
-    expect(result.proved).toBe(true);
     expect(result.statesExplored).toBe(9);
   });
 
@@ -244,7 +243,7 @@ describe('ServerMatchSocketLifecycle & ReconnectLifecycle exhaustive BFS model c
           () => undefined,
         );
         if (from.pendingP1) {
-          tracker.markPending('p1', 'alpha-1', () => undefined);
+          tracker.markPending('p1', ['alpha-1'], () => undefined);
         }
         let closed = from.closed;
         let isPaused = from.isPaused;
@@ -263,7 +262,7 @@ describe('ServerMatchSocketLifecycle & ReconnectLifecycle exhaustive BFS model c
         switch (action) {
           case 'mark-p1-pending':
             if (closed) return null;
-            tracker.markPending('p1', 'alpha-1', () => undefined);
+            tracker.markPending('p1', ['alpha-1'], () => undefined);
             isPaused = true;
             break;
           case 'clear-p1-pending':
@@ -320,13 +319,16 @@ describe('ServerMatchSocketLifecycle & ReconnectLifecycle exhaustive BFS model c
               },
               tryPublishOutcome: () => undefined,
               pauseSnapshot,
+              commitConcession: async () => null,
+              isConnected: () => false,
+              queueTimeout: (run) => void run(),
               installFreshCapture: () => undefined,
               drainNewEvents: () => [],
               stampRollsOnNewEvents: (e) => e,
             };
             handleGraceTimeout(ctx, {
               playerId: 'p1',
-              slotId: 'alpha-1',
+              slotIds: ['alpha-1'],
               expiresAt: Date.now(),
             });
             break;
@@ -358,7 +360,7 @@ describe('ServerMatchSocketLifecycle & ReconnectLifecycle exhaustive BFS model c
             const snap = buildPauseSnapshot({
               matchId: 'm1',
               pending: s.pendingP1
-                ? [{ playerId: 'p1', slotId: 'alpha-1', expiresAt: 1000 }]
+                ? [{ playerId: 'p1', slotIds: ['alpha-1'], expiresAt: 1000 }]
                 : [],
               gmAbsent: s.gmAbsent,
               opponentFaulted: s.opponentFaulted,
@@ -384,7 +386,6 @@ describe('ServerMatchSocketLifecycle & ReconnectLifecycle exhaustive BFS model c
     if (!result.proved) {
       throw new Error(formatModelCheckFailure(result, (a) => a));
     }
-    expect(result.proved).toBe(true);
     expect(result.statesExplored).toBeGreaterThan(10);
   });
 });

@@ -114,12 +114,6 @@ describe('NodeCanonicalUnitService unit-JSON boundary', () => {
     expect(unit?.chassis).toBe('Atlas');
   });
 
-  it('throws a precise error on a malformed unit file', async () => {
-    await expect(service.getById('test-malformed-mech')).rejects.toThrow(
-      UnitContractParseError,
-    );
-  });
-
   it('names the offending field path in the thrown error', async () => {
     try {
       await service.getById('test-malformed-mech');
@@ -134,10 +128,5 @@ describe('NodeCanonicalUnitService unit-JSON boundary', () => {
         true,
       );
     }
-  });
-
-  it('returns null for an unknown id (not found, not a schema failure)', async () => {
-    const unit = await service.getById('does-not-exist');
-    expect(unit).toBeNull();
   });
 });

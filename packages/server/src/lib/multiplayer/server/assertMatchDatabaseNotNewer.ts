@@ -9,7 +9,7 @@ import fs from 'node:fs';
 
 import { DatabaseNewerThanAppError } from '@/services/persistence/SQLiteService';
 
-import { MATCH_STORE_USER_VERSION } from './DurableMatchStore.supersede';
+import { MATCH_STORE_USER_VERSION } from './matchDatabaseFile';
 
 /** First bytes of every SQLite database file. */
 const SQLITE_MAGIC = 'SQLite format 3\0';

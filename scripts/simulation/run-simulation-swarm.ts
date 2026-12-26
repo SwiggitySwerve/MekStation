@@ -183,26 +183,18 @@ export async function runSwarmMode(
 
   console.log('Prewarming Battle Value cache...');
   const prewarmStart = Date.now();
-  const prewarmResult = await prewarmCatalogBV(
-    rawCatalog,
-    catalogService,
-    catalogService.getCatalogVersion(),
-    {
-      onProgress: (processed, total) => {
-        process.stdout.write(`  ${processed}/${total} units processed\r`);
-      },
+  const prewarmResult = await prewarmCatalogBV(rawCatalog, catalogService, {
+    onProgress: (processed, total) => {
+      process.stdout.write(`  ${processed}/${total} units processed\r`);
     },
-  );
+  });
   const prewarmMs = Date.now() - prewarmStart;
   process.stdout.write('\n');
   console.log(
     `  ${prewarmResult.populated} units have BV, ${prewarmResult.skipped} skipped ` +
-      `(${prewarmResult.fromCache ? 'cache hit' : `cold rebuild in ${prewarmMs}ms`}).`,
+      `(calculated in ${prewarmMs}ms).`,
   );
   const catalog = prewarmResult.catalog;
-
-  getBehaviorVariant(config.sideA.aiVariant as AIVariantName);
-  getBehaviorVariant(config.sideB.aiVariant as AIVariantName);
 
   const batchTimestamp = new Date().toISOString().replace(/[:.]/g, '-');
   const swarmEventLogDir = path.resolve('simulation-reports', 'swarm');
@@ -244,7 +236,6 @@ export async function runSwarmMode(
 
     const pilotsA = generateRandomPilots({
       count: actualUnitCounts.player,
-      strategy: 'template-synthesis',
       random: forceRandom,
       skillTemplate: pilotSkillBandToTemplate(config.sideA.pilotSkillBand),
       namePrefix: 'Player',
@@ -252,7 +243,6 @@ export async function runSwarmMode(
 
     const pilotsB = generateRandomPilots({
       count: actualUnitCounts.opponent,
-      strategy: 'template-synthesis',
       random: forceRandom,
       skillTemplate: pilotSkillBandToTemplate(config.sideB.pilotSkillBand),
       namePrefix: 'Opfor',

@@ -15,15 +15,15 @@ import {
 import { coordToKey } from '../hexMath';
 
 /**
- * The interruption that cut `declared` short, when the log holds one. A 'Mech
- * that slides after its fall has two; the last holds the whole route.
+ * The interruptions that cut `declared` short, in order. A 'Mech that slides
+ * after its fall has two; the last holds the whole route.
  */
-export function interruptionOf(
+function interruptionsOf(
   events: readonly IGameEvent[],
   declared: IGameEvent,
-): IMovementInterruptedPayload | undefined {
+): readonly IMovementInterruptedPayload[] {
   const { unitId } = declared.payload as IMovementDeclaredPayload;
-  let ended: IMovementInterruptedPayload | undefined;
+  const ended: IMovementInterruptedPayload[] = [];
   for (const event of events) {
     if (event.turn !== declared.turn || event.sequence <= declared.sequence)
       continue;
@@ -36,7 +36,7 @@ export function interruptionOf(
     if (payload.unitId !== unitId) continue;
     // A later declaration of the same unit ends the search.
     if (event.type === GameEventType.MovementDeclared) return ended;
-    ended = payload;
+    ended.push(payload);
   }
   return ended;
 }
@@ -74,16 +74,22 @@ function stepsAlong(
 
 /**
  * The declared payload with its destination, facing, route and steps ending
- * where the move stopped; the payload itself when nothing stopped it. A unit
- * that came to rest off its route keeps no steps, only the route.
+ * where the move stopped, and the kind and heat it counted for; the payload
+ * itself when nothing stopped it. A unit that came to rest off its route keeps
+ * no steps, only the route.
  */
 export function movementAsMade(
   events: readonly IGameEvent[],
   declared: IGameEvent,
 ): IMovementDeclaredPayload {
   const payload = declared.payload as IMovementDeclaredPayload;
-  const ended = interruptionOf(events, declared);
+  const stops = interruptionsOf(events, declared);
+  const ended = stops.at(-1);
   if (!ended) return payload;
+  const heatChange = stops.reduce(
+    (sum, stop) => sum + (stop.heatChange ?? 0),
+    0,
+  );
   const last = ended.path[ended.path.length - 1] ?? payload.from;
   const onRoute = coordToKey(last) === coordToKey(ended.at);
   return {
@@ -91,6 +97,10 @@ export function movementAsMade(
     to: ended.at,
     facing: ended.facing,
     hexesMoved: ended.hexesMoved,
+    movementType:
+      stops.findLast((stop) => stop.movementType !== undefined)?.movementType ??
+      payload.movementType,
+    heatGenerated: payload.heatGenerated + heatChange,
     path: onRoute ? ended.path : [...ended.path, ended.at],
     steps:
       onRoute && payload.steps

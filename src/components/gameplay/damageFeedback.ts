@@ -15,7 +15,9 @@ import type {
   ICriticalHitResolvedPayload,
 } from '@/types/gameplay';
 
+import { STRUCTURE_ALONE } from '@/types/unit/AerospaceArcTypes';
 import { plural } from '@/utils/formatting/plural';
+import { pilotAfterHit } from '@/utils/gameplay/crewSeats';
 import {
   PLATOON_LOCATION,
   trooperIndexOf,
@@ -31,6 +33,14 @@ export function formatDamageEntry(
 ): string {
   const target = resolveUnitName(payload.unitId);
   const location = humanLocation(payload.location);
+  if (payload.location === STRUCTURE_ALONE) {
+    // An opponent's view leaves out what the sheet says.
+    const left =
+      payload.structureRemaining === undefined
+        ? ''
+        : `, ${payload.structureRemaining} left`;
+    return `${target} loses ${payload.damage} structural integrity${left}`;
+  }
   // A melee hit on a vehicle in an old recording: it took no damage then.
   if (payload.structureRemaining === undefined) {
     return `${target} was hit for ${payload.damage} damage, but this older recording did not apply it`;
@@ -86,6 +96,18 @@ export function formatCriticalEntry(
   return `Critical: ${payload.componentName} ${criticalOutcome(payload)} in ${target}'s ${location}`;
 }
 
+/** Who the wound knocked out: "pilot and gunner", or nothing. */
+export function knockedOutWords({
+  consciousnessCheckPassed,
+  knockedOutRoles,
+}: Pick<
+  IPilotHitPayload,
+  'consciousnessCheckPassed' | 'knockedOutRoles'
+>): string {
+  if (knockedOutRoles) return knockedOutRoles.join(' and ').toLowerCase();
+  return consciousnessCheckPassed === false ? 'pilot' : '';
+}
+
 /**
  * Format a `PilotHit` payload with the wound count and consciousness state.
  */
@@ -95,12 +117,15 @@ export function formatPilotHitEntry(
 ): string {
   const target = resolveUnitName(payload.unitId);
   const cause = payload.source.replace(/_/g, ' ');
-  if (payload.totalWounds >= 6) {
-    return `Pilot killed · ${target} (${payload.totalWounds} wounds, ${cause})`;
+  const out = knockedOutWords(payload);
+  const conscious = out ? ` — ${out} unconscious` : '';
+  const { hits, killed } = pilotAfterHit(payload);
+  if (killed) {
+    // Of a crew the others may live on, awake or not.
+    const others = payload.pilotExtraHits ? conscious : '';
+    return `Pilot killed · ${target} (${hits} wounds, ${cause})${others}`;
   }
-  const conscious =
-    payload.consciousnessCheckPassed === false ? ' — pilot unconscious' : '';
-  return `Pilot takes ${payload.wounds} hit${payload.wounds === 1 ? '' : 's'} (${payload.totalWounds}/6 wounds, ${cause})${conscious}`;
+  return `${payload.knockedOutRoles ? 'Crew' : 'Pilot'} takes ${payload.wounds} hit${payload.wounds === 1 ? '' : 's'} (${hits}/6 wounds, ${cause})${conscious}`;
 }
 
 /**
@@ -154,13 +179,13 @@ export function humanCause(cause: string): string {
  * BattleTech canon.
  */
 export function isPilotKilled(payload: IPilotHitPayload): boolean {
-  return payload.totalWounds >= 6;
+  return pilotAfterHit(payload).killed;
 }
 
 /**
- * Did this `PilotHit` payload knock the pilot unconscious (without
- * killing them)?
+ * Did this `PilotHit` payload knock the pilot, or one of a crew, unconscious
+ * (without killing them)?
  */
 export function isPilotUnconscious(payload: IPilotHitPayload): boolean {
-  return !isPilotKilled(payload) && payload.consciousnessCheckPassed === false;
+  return !isPilotKilled(payload) && knockedOutWords(payload) !== '';
 }

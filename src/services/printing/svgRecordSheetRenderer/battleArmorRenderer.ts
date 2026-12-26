@@ -28,6 +28,10 @@ import {
   renderTitleBlock,
 } from './stringRendererPrimitives';
 
+/** The pip grid of one trooper column; the inventory below starts after it. */
+const PIP_GAP = 11;
+const COLS_PER_ROW = 2;
+
 /**
  * Render a column of armor pips for one trooper.
  *
@@ -58,8 +62,6 @@ function trooperColumn(params: TrooperColumnParams): string {
     apWeapon,
   } = params;
   const PIP_R = 4;
-  const PIP_GAP = 11;
-  const COLS_PER_ROW = 2;
 
   let out = `
   <!-- Trooper ${trooperIndex} -->
@@ -155,8 +157,7 @@ export function renderBattleArmorSVG(
 
   // Estimate where trooper columns end (max pips determines height)
   const maxPips = Math.max(...troopers.map((t) => t.maximumArmorPips), 1);
-  const COLS_PER_ROW = 2;
-  const trooperColH = 18 + Math.ceil(maxPips / COLS_PER_ROW) * 11 + 20;
+  const trooperColH = 18 + Math.ceil(maxPips / COLS_PER_ROW) * PIP_GAP + 20;
   const afterTroopers = trooperStartY + 14 + trooperColH + 10;
 
   const inventory = data.equipment ?? [];

@@ -18,13 +18,13 @@ import {
   latestAttackDeclared,
 } from '@/engine/__tests__/InteractiveSession.attackProjection.f3CoverAndCategory.test-helpers';
 import { declareInteractiveSessionAttackGroup } from '@/engine/InteractiveSession.actions.attack';
-import { deriveCommittedAttackProjection } from '@/engine/InteractiveSession.actions.attackProjection';
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { setInteractiveSessionLogic } from '@/stores/useGameplayStore.session';
 import { WeaponCategory } from '@/types/equipment/weapons/interfaces';
 import { GameSide, TokenUnitType } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
+import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 
 const LRM_10: IWeapon = {
@@ -49,6 +49,7 @@ function deriveUiUnitWeapons(
   const fakeInteractiveSession = {
     getSession: () => session,
     getUnitWeapons: (unitId: string) => weaponsByUnit.get(unitId) ?? [],
+    hasUnitWeaponRoster: () => false,
   };
   setInteractiveSessionLogic(fakeInteractiveSession as never, (partial) => {
     const patch =
@@ -178,7 +179,7 @@ describe('F3 cover eligibility and weaponCategory projection parity', () => {
           'building',
           'water',
         ] as const) {
-          const grid = makeGridWithCover(coverKind);
+          const grid = makeGridWithCover(coverKind, true);
           const uiProjection = deriveCombatRangeHexes({
             attacker: attackerToken,
             targetUnitId: 't1',
@@ -190,17 +191,27 @@ describe('F3 cover eligibility and weaponCategory projection parity', () => {
           })[0];
           expect(uiProjection.targetPartialCover).toBe(false);
           expect(uiProjection.targetCoverModifier).toBe(0);
-          expect(uiProjection.toHitNumber).toBe(battleArmor ? 5 : 4);
+          // Under a level of water a low unit is out of sight; a VTOL flies.
+          const sunk = coverKind === 'water' && unitType !== UnitType.VTOL;
+          expect(uiProjection.toHitNumber).toBe(
+            sunk ? undefined : battleArmor ? 5 : 4,
+          );
           expect(
             uiProjection.toHitModifiers?.filter(
               (m) => m.name === 'Battle Armor Target',
             ),
-          ).toEqual(battleArmor ? [expect.objectContaining({ value: 1 })] : []);
+          ).toEqual(
+            sunk
+              ? undefined
+              : battleArmor
+                ? [expect.objectContaining({ value: 1 })]
+                : [],
+          );
           expect(
             uiProjection.toHitModifiers?.some(
               (m) => m.name === 'Partial Cover' || m.name === 'Hull-Down',
             ),
-          ).toBe(false);
+          ).toBe(sunk ? undefined : false);
 
           // Token-only projection (omitted combatState) must also deny Mek cover.
           const tokenOnlyProjection = deriveCombatRangeHexes({
@@ -373,7 +384,7 @@ describe('F3 cover eligibility and weaponCategory projection parity', () => {
         grid,
         targetHex: { q: 2, r: 0 },
       };
-      const mixedProjection = deriveCommittedAttackProjection({
+      const mixedProjection = projectCommittedAttack({
         input: mixedInput,
         weaponAttacks: buildWeaponAttacks(
           ['ml-1', 'lrm-1'],

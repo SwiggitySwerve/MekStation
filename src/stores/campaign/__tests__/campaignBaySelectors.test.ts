@@ -2,7 +2,7 @@
  * Campaign Bay Selectors — unit tests
  *
  * Covers: selectors return the expected projections from a
- * populated campaign and empty arrays / a zeroed summary from a
+ * populated campaign and empty arrays from a
  * battle-free campaign.
  */
 
@@ -21,10 +21,8 @@ import {
   computeAcceptedSalvageValue,
   groupRepairBayByUnit,
   selectCampaignInventory,
-  selectInventorySummary,
   selectMedicalBay,
   selectRepairBay,
-  selectRepairTicketCountForUnit,
   selectSalvageBay,
 } from '@/lib/campaign/bays/campaignBaySelectors';
 import { createCampaign } from '@/types/campaign/Campaign';
@@ -164,11 +162,6 @@ describe('campaignBaySelectors', () => {
   describe('populated campaign', () => {
     const campaign = populatedCampaign();
 
-    it('selectCampaignInventory returns the attached inventory', () => {
-      expect(selectCampaignInventory(campaign)).not.toBeNull();
-      expect(selectCampaignInventory(campaign)?.campaignId).toBe('campaign-1');
-    });
-
     it('selectRepairBay returns the repair-bay projection', () => {
       expect(selectRepairBay(campaign)).toEqual(SAMPLE_REPAIR_BAY);
     });
@@ -180,20 +173,10 @@ describe('campaignBaySelectors', () => {
     it('selectMedicalBay returns the medical-bay projection', () => {
       expect(selectMedicalBay(campaign)).toEqual(SAMPLE_MEDICAL_BAY);
     });
-
-    it('selectInventorySummary returns the roll-up summary', () => {
-      const summary = selectInventorySummary(campaign);
-      expect(summary.repairTicketCount).toBe(SAMPLE_REPAIR_BAY.length);
-      expect(summary.pilotsInMedical).toBe(SAMPLE_MEDICAL_BAY.length);
-    });
   });
 
   describe('battle-free campaign', () => {
     const campaign = battleFreeCampaign();
-
-    it('selectCampaignInventory returns null', () => {
-      expect(selectCampaignInventory(campaign)).toBeNull();
-    });
 
     it('selectRepairBay returns an empty array', () => {
       expect(selectRepairBay(campaign)).toEqual([]);
@@ -205,15 +188,6 @@ describe('campaignBaySelectors', () => {
 
     it('selectMedicalBay returns an empty array', () => {
       expect(selectMedicalBay(campaign)).toEqual([]);
-    });
-
-    it('selectInventorySummary returns a zeroed summary', () => {
-      expect(selectInventorySummary(campaign)).toEqual({
-        repairTicketCount: 0,
-        totalRepairHours: 0,
-        salvageValueTotal: 0,
-        pilotsInMedical: 0,
-      });
     });
   });
 
@@ -250,15 +224,6 @@ describe('campaignBaySelectors', () => {
         },
       ]);
     });
-
-    it('summarizes the re-projected bays', () => {
-      expect(selectInventorySummary(campaign, RELOADED_ROSTER_PILOTS)).toEqual({
-        repairTicketCount: 1,
-        totalRepairHours: 6,
-        salvageValueTotal: 2_000_000,
-        pilotsInMedical: 1,
-      });
-    });
   });
 
   describe('null campaign', () => {
@@ -267,18 +232,11 @@ describe('campaignBaySelectors', () => {
       expect(selectRepairBay(null)).toEqual([]);
       expect(selectSalvageBay(null)).toEqual([]);
       expect(selectMedicalBay(null)).toEqual([]);
-      expect(selectInventorySummary(null).repairTicketCount).toBe(0);
     });
   });
 
   describe('derived helpers', () => {
     const campaign = populatedCampaign();
-
-    it('selectRepairTicketCountForUnit counts tickets per unit', () => {
-      expect(selectRepairTicketCountForUnit(campaign, 'unit-atlas')).toBe(3);
-      expect(selectRepairTicketCountForUnit(campaign, 'unit-locust')).toBe(1);
-      expect(selectRepairTicketCountForUnit(campaign, 'unit-unknown')).toBe(0);
-    });
 
     it('groupRepairBayByUnit groups items by unitId', () => {
       const grouped = groupRepairBayByUnit(SAMPLE_REPAIR_BAY);
@@ -290,14 +248,6 @@ describe('campaignBaySelectors', () => {
       // SAMPLE_SALVAGE_BAY has exactly one `accepted` item at 200_000.
       expect(computeAcceptedSalvageValue(SAMPLE_SALVAGE_BAY)).toBe(200_000);
     });
-
-    it('computeAcceptedSalvageValue excludes declined and pending items', () => {
-      const allDeclined = SAMPLE_SALVAGE_BAY.map((item) => ({
-        ...item,
-        status: 'declined' as const,
-      }));
-      expect(computeAcceptedSalvageValue(allDeclined)).toBe(0);
-    });
   });
 });
 
@@ -307,6 +257,4 @@ it('ignores old cached repair rows when the canonical ticket is completed', () =
     repairQueue: [{ ...makeRepairTicket(), status: 'completed' as const }],
   };
   expect(selectRepairBay(campaign)).toEqual([]);
-  expect(selectInventorySummary(campaign).repairTicketCount).toBe(0);
-  expect(selectInventorySummary(campaign).totalRepairHours).toBe(0);
 });

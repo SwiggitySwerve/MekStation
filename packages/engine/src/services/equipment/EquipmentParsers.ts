@@ -77,6 +77,7 @@ const ammoCategoryMap: Readonly<Record<string, AmmoCategory>> = {
   Artillery: AmmoCategory.ARTILLERY,
   AMS: AmmoCategory.AMS,
   Capital: AmmoCategory.CAPITAL,
+  Energy: AmmoCategory.ENERGY,
   Other: AmmoCategory.OTHER,
 };
 

@@ -33,7 +33,6 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 
-import { OPAQUE_REF_PATTERN } from '../privateRecordGuards';
 import { SQLitePrivateRecordRepository } from '../SQLitePrivateRecordRepository';
 
 const CREATED_AT = '2026-08-21T21:00:00.000Z';
@@ -173,8 +172,8 @@ describe('SQLite private record repository', () => {
     const first = repo.createPrivateRecord(createInput());
     const second = repo.createPrivateRecord(createInput());
     expect(first.opaqueRef).not.toBe(second.opaqueRef);
-    expect(first.opaqueRef).toMatch(OPAQUE_REF_PATTERN);
-    expect(second.opaqueRef).toMatch(OPAQUE_REF_PATTERN);
+    expect(first.opaqueRef).toMatch(/^[0-9a-f]{32}$/);
+    expect(second.opaqueRef).toMatch(/^[0-9a-f]{32}$/);
     const digest = sha256(SECRET);
     for (const ref of [first.opaqueRef, second.opaqueRef]) {
       expect(ref).not.toContain(SECRET);

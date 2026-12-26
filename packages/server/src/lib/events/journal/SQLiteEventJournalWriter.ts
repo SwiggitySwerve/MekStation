@@ -12,6 +12,7 @@ import {
   ROOT_EVENT_BRANCH_ID,
 } from '@/lib/events/journal/EventJournalContract';
 import * as Schemas from '@/lib/events/journal/EventJournalSchemas';
+import { tableExists } from '@/services/persistence/sqliteSchema';
 import { itemAt } from '@/utils/indexed';
 
 import { SQLiteEventHistoryBranchStore } from './SQLiteEventHistoryBranchStore';
@@ -23,8 +24,6 @@ import {
   SQLITE_EVENT_JOURNAL_EVENT_COLUMNS,
   type SQLiteEventRow,
 } from './SQLiteEventJournalHydration';
-
-export { SQLITE_EVENT_JOURNAL_EVENT_COLUMNS, type SQLiteEventRow };
 
 type DbRow = Readonly<Record<string, unknown>>;
 type ReceiptRow = DbRow & { readonly commandDigest: unknown };
@@ -426,13 +425,7 @@ export class SQLiteEventJournalWriter<TPayload = unknown> {
    * those have no branch lineage to read or install.
    */
   private hasHistoryBranchTables(): boolean {
-    return (
-      this.db
-        .prepare(
-          `SELECT 1 AS ok FROM sqlite_master WHERE type = 'table' AND name = 'event_history_branches'`,
-        )
-        .get() !== undefined
-    );
+    return tableExists(this.db, 'event_history_branches');
   }
 
   /**

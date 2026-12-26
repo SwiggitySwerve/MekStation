@@ -14,14 +14,17 @@ import type {
   TechRating,
 } from '@/types/starmap/StarSystem';
 
+import { loadFactionForces } from '@/constants/scenario/rats/factionForces';
+import { HiringHallLevel } from '@/types/starmap/StarSystem';
 import { itemAt } from '@/utils/indexed';
 
 import type { IStarMapFile, StarMapWorldRow } from './starMapFile';
 
+import { createFactionData, type IFactionData } from './factionData';
 import { createJumpGraph, type IJumpGraph } from './jumpGraph';
 import { dayOf, valueOn } from './starMapFile';
 
-export interface IStarMap extends IJumpGraph {
+export interface IStarMap extends IJumpGraph, IFactionData {
   /**
    * Every system somebody has discovered by `date`, abandoned ones included.
    * The two systems no source has (retired) are left out.
@@ -35,6 +38,8 @@ export interface IStarMap extends IJumpGraph {
   resolveId(idOrName: string): string | undefined;
   /** Gravity and ratings of the main planet of the system with this id. */
   planetOn(id: string, date: Date): IPlanetFacts;
+  /** The best hiring hall of any planet of the system with this id. */
+  hiringHallOn(id: string, date: Date): HiringHallLevel;
 }
 
 const ABANDONED_COLOR = '#64748b';
@@ -44,10 +49,17 @@ const MIN_LUMINANCE = 0.14;
 let loaded: IStarMap | undefined;
 let loading: Promise<IStarMap> | undefined;
 
-/** Fetches the map once. A failed fetch is tried again on the next call. */
+/**
+ * Fetches the map once, and with it the tables of what each faction fields:
+ * a campaign's battles and markets need both. A failed fetch is tried again on
+ * the next call.
+ */
 export function loadStarMap(): Promise<IStarMap> {
-  loading ??= import('./seed/star-map.json').then(
-    (file) => {
+  loading ??= Promise.all([
+    import('./seed/star-map.json'),
+    loadFactionForces(),
+  ]).then(
+    ([file]) => {
       loaded = createStarMap(file.default as unknown as IStarMapFile);
       return loaded;
     },
@@ -93,6 +105,7 @@ function techRating(letter: string): TechRating {
 
 function createStarMap(file: IStarMapFile): IStarMap {
   const rowById = new Map(file.worlds.map((row) => [row[0], row]));
+  const hallsById = new Map(file.halls);
   const idByName = new Map<string, string>();
   for (const [id, name, sourceName] of file.worlds) {
     if (typeof sourceName === 'string') idByName.set(sourceName, id);
@@ -173,6 +186,7 @@ function createStarMap(file: IStarMapFile): IStarMap {
   let shown: { day: number; systems: readonly IStarSystem[] } | undefined;
   return {
     ...createJumpGraph(file),
+    ...createFactionData(file),
     systemsOn(date) {
       const day = dayOf(date);
       if (shown?.day !== day) {
@@ -202,6 +216,8 @@ function createStarMap(file: IStarMapFile): IStarMap {
         )
       );
     },
+    hiringHallOn: (id, date) =>
+      valueOn(hallsById.get(id) ?? [], dayOf(date)) ?? HiringHallLevel.NONE,
     resolveId: (idOrName) =>
       rowById.has(idOrName) ? idOrName : idByName.get(idOrName),
     planetOn(id, date) {
@@ -209,8 +225,12 @@ function createStarMap(file: IStarMapFile): IStarMap {
       if (!row) return {};
       const rating = valueOn(row[7], dayOf(date));
       const letters = rating === undefined ? undefined : file.ratings[rating];
+      const [pressure = 'standard', taint, temperature] = row[11] ?? [];
       return {
         ...(row[5] ? { gravity: row[5] } : {}),
+        ...(pressure === 'standard' ? {} : { pressure }),
+        ...(taint && { taint }),
+        ...(temperature !== undefined && { temperature }),
         ...(letters
           ? {
               ratings: {

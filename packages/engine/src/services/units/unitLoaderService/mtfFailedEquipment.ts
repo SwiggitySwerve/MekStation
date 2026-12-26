@@ -11,23 +11,24 @@
  * - units/Entity.java:710,5186-5188
  */
 
+import { exportedSlotText } from '@/services/conversion/exportedItemName';
 import {
   getMTFCriticalSlotSystemIdentity,
   getMTFCriticalSlotSystemToken,
 } from '@/services/conversion/MTFVocabulary';
-import { isClanSourceChassis } from '@/services/units/handlers/unitHandlerShared';
 import { getFixedLimbSlotNames } from '@/utils/construction/slotOperations/topology';
-import { itemAt } from '@/utils/indexed';
 import {
   evaluateMtfFailedEquipment,
   unarmoredMtfCriticalSlotToken,
   isKnownSourceEquipment,
+  resolveMtfTechContext,
   type IMtfFailedEquipmentDocument,
 } from '@/utils/validation/failedEquipment';
 
 import type { IRawSerializedUnit } from './types';
 
 import { mapMechLocation } from './componentMappers';
+import { normalizeMatchKey } from './equipmentResolution';
 
 interface ISerializedMtfSource {
   readonly text?: string;
@@ -66,35 +67,6 @@ function readMtfSource(
   };
 }
 
-function normalizeMatchKey(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]/g, '');
-}
-
-function deriveTechContext(
-  serialized: IRawSerializedUnit,
-  mtfSource?: ISerializedMtfSource,
-): { readonly isClan: boolean; readonly isMixedTech: boolean } {
-  const rawTech = serialized.techBase ?? '';
-  const upper = rawTech.trim().toUpperCase();
-  if (upper === 'MIXED') {
-    return { isClan: false, isMixedTech: true };
-  }
-  if (mtfSource?.text) {
-    const match = /^techbase\s*:(.*)$/im.exec(mtfSource.text);
-    if (match) {
-      const value = itemAt(match, 1).trim();
-      return {
-        isClan: isClanSourceChassis(value),
-        isMixedTech: /\bmixed\b/i.test(value),
-      };
-    }
-  }
-  return {
-    isClan: upper === 'CLAN' || isClanSourceChassis(rawTech),
-    isMixedTech: /\bmixed\b/i.test(rawTech),
-  };
-}
-
 /**
  * Whether `serialized` represents a native MTF import carrying critical slots.
  * In MegaMek (`MtfFile.java:803-810,1883-1885`), `Weapons:` summary lines are
@@ -112,16 +84,23 @@ export function isNativeMtfWithCriticalSlots(
 }
 
 /**
- * Early portable saves wrote the editor label at each fixed limb position.
- * Translate only those cells for lookup. Native MTF parsing and the original
- * grid retain their own spellings (MtfFile.java:911-941,953-1003,1189-1203).
+ * A design saved in the editor holds the catalog's display names, "Claws" among
+ * them; they are looked up under the names its file would have. Early saves
+ * wrote the editor label at each fixed limb position. Translate only those
+ * cells for lookup. Native MTF parsing and the original grid retain their own
+ * spellings (MtfFile.java:911-941,953-1003,1189-1203).
  */
 function portableGridForLookup(
-  grid: IRawSerializedUnit['criticalSlots'],
+  serialized: IRawSerializedUnit,
 ): IRawSerializedUnit['criticalSlots'] {
+  const grid = serialized.criticalSlots;
   if (!grid) return grid;
+  const mounts = serialized.equipment ?? [];
   return Object.fromEntries(
-    Object.entries(grid).map(([key, slots]) => {
+    Object.entries(grid).map(([key, cells]) => {
+      const slots = cells.map((cell, index) =>
+        cell ? exportedSlotText(cell, { location: key, index }, mounts) : cell,
+      );
       const location = mapMechLocation(key);
       if (!location) return [key, slots];
       const fixed = getFixedLimbSlotNames(location);
@@ -165,7 +144,7 @@ export function resolveMechFailedEquipment(
     const doc: IMtfFailedEquipmentDocument = {
       criticalSlots: mtfSource
         ? serialized.criticalSlots
-        : portableGridForLookup(serialized.criticalSlots),
+        : portableGridForLookup(serialized),
       techBase: serialized.techBase,
       configuration: serialized.configuration,
       ...(hasMtfText || mtfSource?.configuration
@@ -195,7 +174,10 @@ export function resolveMechFailedEquipment(
   // editor lookup catalog: verify against the single identity owner so known
   // items with unresolved mass or missing editor catalog rows are never flagged.
   if (unresolvedEquipmentIds.length > 0) {
-    const { isClan, isMixedTech } = deriveTechContext(serialized, mtfSource);
+    const { isClan, isMixedTech } = resolveMtfTechContext({
+      techBase: serialized.techBase,
+      mtfSource,
+    });
     const seenKeys = new Set(failed.map(normalizeMatchKey));
     for (const rawId of unresolvedEquipmentIds) {
       const trimmed = rawId.trim();

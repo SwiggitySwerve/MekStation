@@ -9,6 +9,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import {
   initializeApiDatabase,
+  rejectUnexpectedMethod,
   sendCaughtApiError,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
@@ -22,11 +23,7 @@ export default function handler(
   req: NextApiRequest,
   res: NextApiResponse<CombatCatalogResponse | ApiErrorResponse>,
 ): void {
-  if (req.method !== 'GET') {
-    res.setHeader('Allow', ['GET']);
-    res.status(405).json({ error: `Method ${req.method} Not Allowed` });
-    return;
-  }
+  if (rejectUnexpectedMethod(req, res, ['GET'])) return;
   if (!initializeApiDatabase(res)) return;
   try {
     res.status(200).json({ customCombatRefs: listServerCustomCombatRefs() });

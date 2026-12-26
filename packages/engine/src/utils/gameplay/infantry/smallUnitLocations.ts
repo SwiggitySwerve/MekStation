@@ -26,6 +26,34 @@ export function isTrooperLocation(location: string): boolean {
   );
 }
 
+/** Where a platoon or squad has troopers left, with the points there. */
+export function livingTrooperLocations(
+  structure: Readonly<Record<string, number>>,
+): readonly (readonly [string, number])[] {
+  return Object.entries(structure).filter(
+    ([location, points]) => points > 0 && isTrooperLocation(location),
+  );
+}
+
+/** How many troopers a structure record of a platoon or squad has left. */
+export function livingTroopers(
+  structure: Readonly<Record<string, number>>,
+): number {
+  return (
+    structure[PLATOON_LOCATION] ?? livingTrooperLocations(structure).length
+  );
+}
+
+/**
+ * How many may set their implants off at once: every trooper left, or a crew
+ * as one (SuicideImplantsAttackAction.java:262-270).
+ */
+export function mostDetonating(
+  unit: { readonly structure: Readonly<Record<string, number>> } | undefined,
+): number {
+  return Math.max(1, livingTroopers(unit?.structure ?? {}));
+}
+
 /** A platoon or trooper in words, or undefined for any other location. */
 export function trooperLocationName(location: string): string | undefined {
   if (location === PLATOON_LOCATION) return 'Troopers';

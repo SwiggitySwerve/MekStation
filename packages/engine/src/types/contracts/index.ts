@@ -6,44 +6,25 @@
  * `npm run schema:gen`. The catalog converters validate the same
  * JSON Schemas with `scripts/unit-conversion/schema.ts`.
  *
- * PR-A1 shipped only the weapon shape through this barrel. PR-A2 wires
- * all 6 shapes (weapon + unit + ammunition + electronics + misc-equipment
- * + physical-weapon) so consumers can migrate boundary parses incrementally.
- *
- * Naming convention:
- *  - `WeaponContract`  — runtime Zod schema (parse/safeParse)
- *  - `IWeaponContract` — inferred TypeScript type (boundary shape)
- *
- * Rich domain interfaces (e.g. `IWeapon` in `packages/engine/src/types/equipment/...`)
- * remain the in-memory shape. Contracts are the parse boundary; an
- * adapter layer bridges contract -> domain incrementally so the existing
- * 167 `as any` / `as unknown` casts can migrate file-by-file. PR-A2
- * lands the first such adapter for the unit shape (see
- * `packages/engine/src/services/units/unitLoaderService/unitContractAdapter.ts`).
+ * Contracts are the parse boundary; the domain interfaces (e.g. `IWeapon` in
+ * `packages/engine/src/types/equipment/...`) are the in-memory shape. For
+ * units, `services/units/unitLoaderService/unitContractAdapter.ts` turns one
+ * into the other.
  */
 
 import type { z } from 'zod';
 
-import { AmmunitionContract as AmmunitionContractSchema } from './generated/ammunition.zod';
-import { ElectronicsContract as ElectronicsContractSchema } from './generated/electronics.zod';
-import { MiscEquipmentContract as MiscEquipmentContractSchema } from './generated/misc-equipment.zod';
-import { NameMappingsContract as NameMappingsContractSchema } from './generated/name-mappings.zod';
-import { PhysicalWeaponContract as PhysicalWeaponContractSchema } from './generated/physical-weapon.zod';
-import { SourceProvenanceContract as SourceProvenanceContractSchema } from './generated/source-provenance.zod';
-import { TechnologyAdvancementsContract as TechnologyAdvancementsContractSchema } from './generated/technology-advancements.zod';
-import { UnitContract as UnitContractSchema } from './generated/unit.zod';
-import { WeaponContract as WeaponContractSchema } from './generated/weapon.zod';
+import type { UnitContract } from './generated/unit.zod';
 
 // Re-export the runtime schemas under the canonical contract names.
-export const WeaponContract = WeaponContractSchema;
-export const UnitContract = UnitContractSchema;
-export const AmmunitionContract = AmmunitionContractSchema;
-export const ElectronicsContract = ElectronicsContractSchema;
-export const MiscEquipmentContract = MiscEquipmentContractSchema;
-export const PhysicalWeaponContract = PhysicalWeaponContractSchema;
-export const NameMappingsContract = NameMappingsContractSchema;
-export const SourceProvenanceContract = SourceProvenanceContractSchema;
-export const TechnologyAdvancementsContract =
-  TechnologyAdvancementsContractSchema;
+export { AmmunitionContract } from './generated/ammunition.zod';
+export { ElectronicsContract } from './generated/electronics.zod';
+export { MiscEquipmentContract } from './generated/misc-equipment.zod';
+export { NameMappingsContract } from './generated/name-mappings.zod';
+export { PhysicalWeaponContract } from './generated/physical-weapon.zod';
+export { SourceProvenanceContract } from './generated/source-provenance.zod';
+export { TechnologyAdvancementsContract } from './generated/technology-advancements.zod';
+export { UnitContract } from './generated/unit.zod';
+export { WeaponContract } from './generated/weapon.zod';
 
-export type IUnitContract = z.infer<typeof UnitContractSchema>;
+export type IUnitContract = z.infer<typeof UnitContract>;

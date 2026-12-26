@@ -8,6 +8,7 @@ import type { IUnitCombatDelta } from '@/types/combat/CombatOutcome';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { maintenanceToday } from '@/lib/finances/FinanceService';
+import { unitSaleValue } from '@/lib/finances/unitSaleValue';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { createContract } from '@/types/campaign/Mission';
@@ -32,7 +33,6 @@ import { computeSalvage } from '../../salvage/salvageEngine';
 import { partSalePrice } from '../partSale';
 import { generateUnitOffers, purchaseUnit } from '../unitMarket';
 import { UNIT_MARKET_DESIGNS } from '../unitMarketDesigns';
-import { unitSaleValue } from '../unitSale';
 
 const options = {
   ...createDefaultCampaignOptions(),
@@ -153,7 +153,7 @@ const outcome = {
   matchId: 'match-1',
   contractId: 'contract-1',
   capturedAt: '3025-06-15T00:00:00Z',
-  report: { log: [], units: [] },
+  report: { winner: GameSide.Player, log: [], units: [] },
   unitDeltas: [destroyed],
 } as unknown as ICombatOutcome;
 
@@ -250,7 +250,7 @@ it('the market, order, repair and sales of a group with its own price', () => {
 
 it('refit has no price group, and maintenance by price has its unit one', () => {
   for (const set of [options, grouped])
-    expect(refitPrice({ ...set, repairCostMultiplier: 1.5 }, 10_000)).toBe(
+    expect(refitPrice({ ...set, repairCostMultiplier: 1.5 }, 10_000, 1)).toBe(
       15_000,
     );
   const day = (set: ICampaign['options']) =>
@@ -263,7 +263,7 @@ it('refit has no price group, and maintenance by price has its unit one', () => 
         maintenanceCostMethod: 'byPrice',
       },
       unitMaxStates: { 'unit-1': { ...maxStates['unit-1'], newPrice } },
-    }).costOf(['unit-1']);
+    }).costOf(['unit-1'], 1);
   // 2% of 1,663,640 (or 3,024,800 in its group) a year, over 52 weeks of 28.
   expect([day(options), day(grouped)]).toEqual([22.85, 41.55]);
 });

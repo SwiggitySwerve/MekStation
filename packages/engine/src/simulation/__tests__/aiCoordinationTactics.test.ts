@@ -328,16 +328,6 @@ describe('planTurn — per-lance turn plan', () => {
     expect(Object.isFrozen(plan)).toBe(true);
   });
 
-  it('computeLanceCentroid snaps the mean position to a valid hex', () => {
-    const centroid = computeLanceCentroid([
-      unit({ unitId: 'f1', position: { q: 0, r: 0 } }),
-      unit({ unitId: 'f2', position: { q: 4, r: 0 } }),
-      unit({ unitId: 'f3', position: { q: 0, r: 4 } }),
-      unit({ unitId: 'f4', position: { q: 4, r: 4 } }),
-    ]);
-    expect(centroid).toEqual({ q: 2, r: 2 });
-  });
-
   it('computeLanceCentroid returns the origin for an empty lance', () => {
     expect(computeLanceCentroid([])).toEqual({ q: 0, r: 0 });
   });

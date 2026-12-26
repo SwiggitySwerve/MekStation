@@ -4,10 +4,7 @@
  * Comprehensive tests for parsing MTF (MegaMek Text Format) files into ISerializedUnit format.
  */
 
-import {
-  type MTFParserService,
-  getMTFParserService,
-} from '@/services/conversion/MTFParserService';
+import { MTFParserService } from '@/services/conversion/MTFParserService';
 
 import { withRequiredMtfLines } from './MTFParser.test-helpers';
 
@@ -15,7 +12,7 @@ describe('MTFParserService', () => {
   let service: MTFParserService;
 
   beforeEach(() => {
-    service = getMTFParserService();
+    service = new MTFParserService();
   });
 
   // ============================================================================
@@ -111,20 +108,6 @@ engine:300 ${input}
 
         expect(result.unit?.engine.type).toBe(expected);
       });
-    });
-
-    it('should handle XXL before XL (order matters)', () => {
-      const mtf = `
-chassis:Atlas
-model:AS7-D
-mass:100
-engine:300 XXL Engine
-`;
-
-      const result = service.parse(withRequiredMtfLines(mtf));
-
-      expect(result.unit?.engine.type).toBe('XXL');
-      expect(result.unit?.engine.type).not.toBe('XL');
     });
   });
 });

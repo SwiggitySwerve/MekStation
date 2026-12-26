@@ -12,10 +12,6 @@
  * `StoreApi` instance — so the spec pattern `stores.campaign.getState()`
  * works the same as it does for every other store on the global.
  */
-/**
- * @jest-environment jsdom
- */
-
 import { exposeStoresForE2E } from '@/lib/e2e/storeExposure';
 
 describe('exposeStoresForE2E (PT-004)', () => {

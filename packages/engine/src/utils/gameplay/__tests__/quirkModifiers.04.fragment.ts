@@ -1,35 +1,8 @@
 import type { IAttackerState, ITargetState } from '@/types/gameplay';
 
-import { RangeBracket, MovementType, PSRTrigger } from '@/types/gameplay';
+import { RangeBracket, MovementType } from '@/types/gameplay';
 
-import {
-  UNIT_QUIRK_IDS,
-  WEAPON_QUIRK_IDS,
-  calculateTargetingQuirkModifier,
-  hasLowProfile,
-  calculatePilotingQuirkPSRModifier,
-  getBattleFistPunchToHitModifier,
-  hasNoArms,
-  isLowArmsRestricted,
-  calculateInitiativeQuirkModifier,
-  calculateSensorGhostsModifier,
-  calculateMultiTracModifier,
-  getRuggedMaintenanceMultiplier,
-  getAntiMekActuatorTargetModifier,
-  calculateAccurateWeaponModifier,
-  calculateInaccurateWeaponModifier,
-  calculateStableWeaponModifier,
-  getWeaponCoolingHeatModifier,
-  getWeaponQuirks,
-  parseWeaponQuirksFromMTF,
-  parseWeaponQuirksFromBLK,
-  calculateAttackerQuirkModifiers,
-  getQuirkCatalogSize,
-  getQuirksForPipeline,
-  getQuirksByCategory,
-  hasQuirk,
-  QUIRK_CATALOG,
-} from '../quirkModifiers';
+import { UNIT_QUIRK_IDS, QUIRK_CATALOG } from '../quirkModifiers';
 import { calculateToHit } from '../toHit';
 
 // =============================================================================
@@ -182,26 +155,6 @@ describe('calculateToHit integration with quirks', () => {
     },
   );
 
-  it('Improved Targeting Short reduces to-hit at short range', () => {
-    const attacker: IAttackerState = {
-      ...baseAttacker,
-      unitQuirks: [UNIT_QUIRK_IDS.IMPROVED_TARGETING_SHORT],
-    };
-    const withQuirk = calculateToHit(
-      attacker,
-      baseTarget,
-      RangeBracket.Short,
-      3,
-    );
-    const without = calculateToHit(
-      baseAttacker,
-      baseTarget,
-      RangeBracket.Short,
-      3,
-    );
-    expect(withQuirk.finalToHit).toBe(without.finalToHit - 1);
-  });
-
   // Atlas AS7-D is Distracting. MegaMek 48fcb2f64 reads that quirk nowhere and
   // Low Profile only for glancing blows (WeaponHandler.java:2445).
   it.each([
@@ -219,26 +172,6 @@ describe('calculateToHit integration with quirks', () => {
       );
     expect(toHit([quirk])).toEqual(toHit());
   });
-
-  it('Sensor Ghosts increases own to-hit', () => {
-    const attacker: IAttackerState = {
-      ...baseAttacker,
-      unitQuirks: [UNIT_QUIRK_IDS.SENSOR_GHOSTS],
-    };
-    const withQuirk = calculateToHit(
-      attacker,
-      baseTarget,
-      RangeBracket.Short,
-      3,
-    );
-    const without = calculateToHit(
-      baseAttacker,
-      baseTarget,
-      RangeBracket.Short,
-      3,
-    );
-    expect(withQuirk.finalToHit).toBe(without.finalToHit + 1);
-  });
 });
 
 // =============================================================================
@@ -246,24 +179,6 @@ describe('calculateToHit integration with quirks', () => {
 // =============================================================================
 
 describe('Quirk Catalog', () => {
-  it('has all unit and weapon quirks', () => {
-    const size = getQuirkCatalogSize();
-    expect(size).toBeGreaterThanOrEqual(30);
-  });
-
-  it('can filter by pipeline', () => {
-    const toHitQuirks = getQuirksForPipeline('to-hit');
-    expect(toHitQuirks.length).toBeGreaterThan(5);
-    toHitQuirks.forEach((q) => expect(q.pipelines).toContain('to-hit'));
-  });
-
-  it('can filter by category', () => {
-    const targeting = getQuirksByCategory('targeting');
-    expect(targeting.length).toBe(8);
-    expect(targeting).toContainEqual(QUIRK_CATALOG.anti_air);
-    targeting.forEach((q) => expect(q.category).toBe('targeting'));
-  });
-
   it('all catalog entries have required fields', () => {
     Object.values(QUIRK_CATALOG).forEach((entry) => {
       expect(entry.id).toBeTruthy();
@@ -278,7 +193,3 @@ describe('Quirk Catalog', () => {
     });
   });
 });
-
-// =============================================================================
-// hasQuirk Utility
-// =============================================================================

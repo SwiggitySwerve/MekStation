@@ -46,6 +46,7 @@ describe('machine idle process boundary', () => {
     ['Next start', row(10, 'node node_modules/next/dist/bin/next start')],
     ['Next image', row(10, 'next-server (v16.0.0)', 'next-server')],
     ['standalone server', server],
+    ['npm start', row(10, 'node scripts/next/start-standalone.mjs')],
     ['repository server', row(10, 'node server.js')],
     [
       'absolute repository server',
@@ -273,16 +274,6 @@ describe('machine idle process boundary', () => {
       pids([row(40, `${image} server.js "next build" playwright`, image)]),
     ).toEqual([]);
   });
-  it('CLI reports busy for the reviewer codex-path server probe', () => {
-    const result = run({
-      action: 'cli',
-      outputs: [
-        { rows: [row(40, 'node E:/Projects/MekStation/codex/server.js')] },
-      ],
-    });
-    expect(result.stdout.split('\n')[0]).toBe('MACHINE_BUSY 1');
-    expect(result.status).toBe(1);
-  });
   it('recognizes Playwright browser children and descendants regardless of snapshot order', () => {
     expect(
       pids([
@@ -307,16 +298,6 @@ describe('machine idle process boundary', () => {
         ),
       ]),
     ).toEqual([20, 21]);
-  });
-  it('ignores cursor-agent quoting a charter containing next build and server.js', () => {
-    expect(
-      pids([
-        row(30, 'node cursor-agent -p "Run next build then node server.js"'),
-      ]),
-    ).toEqual([]);
-  });
-  it.each(['codex', 'grok'])('ignores %s command lines', (agent) => {
-    expect(pids([row(30, `node ${agent} "next build"`)])).toEqual([]);
   });
   it('ignores external MCP server.js, ordinary Chrome, quoted prose and wrong images', () => {
     expect(

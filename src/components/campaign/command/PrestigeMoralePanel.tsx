@@ -1,8 +1,7 @@
 /**
  * Prestige & Morale Panel
  *
- * The read-only Prestige & Morale command surface (CP3 —
- * `add-campaign-refit-and-prestige`, design D10). Shows the company's
+ * The read-only Prestige & Morale command surface. Shows the company's
  * current `MoraleState`, the recent morale transition history, and the
  * per-unit prestige scores.
  *
@@ -162,7 +161,7 @@ function PrestigeList({
       {sorted.map((record) => (
         <CampaignRow
           key={record.unitId}
-          title={unitNames[record.unitId] ?? record.unitId}
+          title={unitNames[record.unitId] ?? 'Unknown Unit'}
           data-testid={`prestige-row-${record.unitId}`}
           actions={
             <>

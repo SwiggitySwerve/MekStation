@@ -10,6 +10,7 @@ import {
   type IUnitRetreatedPayload,
   type IWithdrawalDeclaredPayload,
   type MoraleLevel,
+  type SideRecord,
 } from '@/types/gameplay';
 
 import { clearAttackLinks } from '../attackLinks';
@@ -68,6 +69,9 @@ export function applyUnitEjected(
       : {
           ...unit,
           hasEjected: true,
+          ...(payload.edgePointsRemaining !== undefined
+            ? { edgePointsRemaining: payload.edgePointsRemaining }
+            : {}),
           lockState: LockState.Resolved,
           pendingAction: undefined,
         },
@@ -89,9 +93,12 @@ export function applyNeuralInterfaceStateChanged(
   );
 }
 
-const DEFAULT_BATTLE_MORALE: Readonly<Record<GameSide, MoraleLevel>> = {
-  [GameSide.Player]: 'STEADY',
-  [GameSide.Opponent]: 'STEADY',
+/** Every side starts a battle at `STEADY`. */
+export const STARTING_MORALE: MoraleLevel = 'STEADY';
+
+export const DEFAULT_BATTLE_MORALE: Readonly<SideRecord<MoraleLevel>> = {
+  [GameSide.Player]: STARTING_MORALE,
+  [GameSide.Opponent]: STARTING_MORALE,
 };
 
 export function applyMoraleShifted(

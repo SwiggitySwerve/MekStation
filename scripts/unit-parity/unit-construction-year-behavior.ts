@@ -38,7 +38,6 @@ import {
   checkValidControlOutcome,
   classifyOutcomeIntegrity,
   combineOwners,
-  probeCellsById,
   replaceBlkTag,
   withVariantPayload,
   type CatalogCheckFn,
@@ -442,8 +441,9 @@ export function buildSubtypeYearProbeDesigns(
 const NON_YEAR_ERROR_RE =
   /(?:^VAL-(?!BM-011\b)[A-Z0-9-]+:|\b(?:VAL-UNIV-\d+|VAL-BM-0(?:0\d|10|1[2-9])|VAL-BA-\w+|overweight|underweight|failed\s+to\s+load|failed\s+equipment|not\s+available\s+in\s+year|extinct|unsupported\s+(?:aerospace|construction|unit)|critical\s*slots?|slot\s+capacity)\b|^Weight:\s)/i;
 
+// MegaMek's sentence, or the one of a 'Mech's year warning.
 const INTRO_YEAR_ERROR_RE =
-  /^(?:VAL-BM-011:\s+)?(.+?)\s+has intro date of\s+(\d+)$/;
+  /^(?:VAL-BM-011:\s+)?(.+?)\s+(?:has intro date of|exists from)\s+(\d+)(?:, (?:this design is from|the check is for) \d+)?$/;
 
 /** Parse a canonical intro-year diagnostic; rejects confounding/non-year messages. */
 export function parseIntroYearError(
@@ -992,16 +992,7 @@ export function probeCellYearSetting(
     javaPin,
     options.checkCatalog ?? defaultCheckCatalog,
   );
-  if (catalogFailure) {
-    return emptyYearCellResult(
-      key,
-      family,
-      verifierClass,
-      'unsupported-fallback',
-      javaPin,
-      catalogFailure.reason ?? 'equipment catalog unavailable',
-    );
-  }
+  if (catalogFailure) return catalogFailure;
 
   const evaluate =
     options.evaluate ??
@@ -1081,46 +1072,5 @@ export function yearBehaviorLocalSetting(
   }
   return {
     gap: `${result.status}: ${result.reason ?? `unable to observe ${key} for ${ctx.family}/${ctx.verifierClass}`}`,
-  };
-}
-
-/** Probe all 7 ordinary intro-year consumer cells across all 3 year settings. */
-export function probeAllYearBehaviorCells(
-  options: IYearBehaviorProbeOptions = {},
-): {
-  readonly showIncorrectIntroYear: Record<
-    YearIntroCellId,
-    IYearCellProbeResult<boolean>
-  >;
-  readonly getIntroYearMargin: Record<
-    YearIntroCellId,
-    IYearCellProbeResult<number>
-  >;
-  readonly gameYear: Record<YearIntroCellId, IYearCellProbeResult<number>>;
-} {
-  return {
-    showIncorrectIntroYear: probeCellsById(
-      YEAR_INTRO_CELL_IDS,
-      (family, verifierClass) =>
-        probeCellYearSetting(
-          'showIncorrectIntroYear',
-          family,
-          verifierClass,
-          options,
-        ),
-    ),
-    getIntroYearMargin: probeCellsById(
-      YEAR_INTRO_CELL_IDS,
-      (family, verifierClass) =>
-        probeCellYearSetting(
-          'getIntroYearMargin',
-          family,
-          verifierClass,
-          options,
-        ),
-    ),
-    gameYear: probeCellsById(YEAR_INTRO_CELL_IDS, (family, verifierClass) =>
-      probeCellYearSetting('gameYear', family, verifierClass, options),
-    ),
   };
 }

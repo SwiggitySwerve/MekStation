@@ -92,7 +92,7 @@ export class EquipmentNameResolver {
 
     if (directId) {
       const equipment = this.equipmentById.get(directId);
-      if (equipment && isLegacyEquipmentId(equipment.id)) {
+      if (equipment) {
         return {
           found: true,
           equipmentId: directId,
@@ -191,13 +191,6 @@ export class EquipmentNameResolver {
 
   isSystemComponent = (itemType: string): boolean => {
     return isMTFCriticalSlotSystemName(itemType);
-  };
-
-  isHeatSink = (itemType: string): boolean => {
-    return (
-      itemType.toLowerCase().includes('heat sink') ||
-      itemType.toLowerCase().includes('heatsink')
-    );
   };
 
   getMappings = (): Record<string, string> => {

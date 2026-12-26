@@ -67,7 +67,6 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 import { createHostIntentRouter } from '../hostIntentRouter';
 import {
   buildDeclareAttackIntent,
-  type IIntentTranslationAuthorityContext,
   translateIntentToEvents,
 } from '../intentTranslation';
 
@@ -509,7 +508,11 @@ describe('P2P translateDeclareAttack authoritative combat derivation (F5)', () =
       ],
     });
     const vehicleCover = translateIntentToEvents(intent, vehicleCoverSession, {
-      grid: coverGrid,
+      // The hill reaches the vehicle's top.
+      grid: makeGrid(10, [
+        { coord: { q: 0, r: 2 }, elevation: 1 },
+        { coord: { q: 0, r: 3 }, elevation: 1 },
+      ]),
       weaponsByUnit,
     });
     expect(vehicleCover.ok).toBe(true);
@@ -824,7 +827,7 @@ describe('P2P translateDeclareAttack authoritative combat derivation (F5)', () =
     ).toBe(RangeBracket.Medium);
   });
 
-  it('explicitly rejects when host grid authority is absent and accepts legacy movementGrid compatibility', () => {
+  it('explicitly rejects when host grid authority is absent', () => {
     const weaponsByUnit = new Map<string, readonly IWeapon[]>([
       ['guest-0', [mediumLaser()]],
     ]);
@@ -857,22 +860,6 @@ describe('P2P translateDeclareAttack authoritative combat derivation (F5)', () =
         detail: 'Host grid authority is unavailable',
       },
     );
-
-    // Legacy `movementGrid` field continues to provide host grid authority.
-    const legacyAuthority: IIntentTranslationAuthorityContext = {
-      movementGrid: makeGrid(12),
-      weaponsByUnit,
-    };
-    const legacyResult = translateIntentToEvents(
-      intent,
-      session,
-      legacyAuthority,
-    );
-    expect(legacyResult.ok).toBe(true);
-    if (!legacyResult.ok) return;
-    expect(
-      (legacyResult.events[0].payload as IAttackDeclaredPayload).range,
-    ).toBe(RangeBracket.Medium);
   });
 
   it('routes valid and rejected attack intents cleanly through createHostIntentRouter', () => {
@@ -903,6 +890,7 @@ describe('P2P translateDeclareAttack authoritative combat derivation (F5)', () =
       concede: () => undefined,
       stand: () => undefined,
       goProne: () => undefined,
+      changeAltitude: () => undefined,
       activateMovementEnhancement: () => undefined,
       advancePhase: () => undefined,
       broadcastRejection: (rejection) => {

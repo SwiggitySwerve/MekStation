@@ -29,7 +29,7 @@ import {
   handleGraceTimeout,
   type IServerMatchHostReconnectContext,
 } from '@/lib/multiplayer/server/ServerMatchHostReconnectLifecycle';
-import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
+import { sidesOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
 import { readUnitOwners } from '@/lib/multiplayer/unitCommand';
 import spectateHandler from '@/pages/api/multiplayer/matches/[id]/spectate';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
@@ -75,6 +75,7 @@ import {
   SEAT_OF,
   socket as sequencedSocket,
 } from './sequencedHost.test-helpers';
+import { heldGeneration } from './viewerHead.test-helpers';
 
 // The logger is silent under Jest unless a test asks for its output.
 beforeAll(enableTestMode);
@@ -939,36 +940,18 @@ describe('same-side sealed declaration delivery', () => {
   });
 });
 
-describe('first player assignment compatibility', () => {
-  it('finds both teammates independently and preserves the first match for duplicate players', () => {
+describe('the sides of a player', () => {
+  it('finds teammates independently and every side of one who holds several', () => {
     const assignments = [
       { playerId: 'a', side: 'player' },
       { playerId: 'b', side: 'player' },
       { playerId: 'b', side: 'opponent' },
     ];
-    expect(sideOfPlayer(assignments, 'a')).toBe('player');
-    expect(sideOfPlayer(assignments, 'b')).toBe('player');
-    expect(sideOfPlayer(assignments, 'missing')).toBeUndefined();
-    expect(sideOfPlayer(undefined, 'a')).toBeUndefined();
-    expect(sideOfPlayer(null, 'a')).toBeUndefined();
-    expect(sideOfPlayer([], 'a')).toBeUndefined();
-  });
-  it('preserves per-player command, forfeit and grace-expiry selections for every ordering', () => {
-    for (const assignments of [
-      [
-        { playerId: 'a', side: 'opponent' },
-        { playerId: 'b', side: 'player' },
-      ],
-      [
-        { playerId: 'b', side: 'player' },
-        { playerId: 'a', side: 'opponent' },
-      ],
-    ]) {
-      for (const player of ['a', 'b', 'missing'])
-        expect(sideOfPlayer(assignments, player)).toBe(
-          assignments.find((a) => a.playerId === player)?.side,
-        );
-    }
+    expect(sidesOfPlayer(assignments, 'a')).toEqual(['player']);
+    expect(sidesOfPlayer(assignments, 'b')).toEqual(['player', 'opponent']);
+    expect(sidesOfPlayer(assignments, 'missing')).toEqual([]);
+    expect(sidesOfPlayer(undefined, 'a')).toEqual([]);
+    expect(sidesOfPlayer(null, 'a')).toEqual([]);
   });
 });
 describe('mission membership modes', () => {
@@ -1065,7 +1048,9 @@ describe('concession side selection compatibility', () => {
         broadcastEvent: async () => undefined,
         maybeResume: jest.fn(),
         takeOverSeat: async () => [],
-        noteSeatReplaced: async () => undefined,
+        noteSeatReplaced: async () => async () => undefined,
+        commitConcession: async () => null,
+        prepareBattle: jest.fn(),
         unattendedSlots: ['bravo-1'],
         isConnected: () => false,
         installFreshCapture: jest.fn(),
@@ -1126,13 +1111,16 @@ describe('concession side selection compatibility', () => {
         },
         tryPublishOutcome: jest.fn(),
         pauseSnapshot: () => null,
+        commitConcession: async () => null,
+        isConnected: () => false,
+        queueTimeout: (run) => void run(),
         installFreshCapture: jest.fn(),
         drainNewEvents: () => [],
         stampRollsOnNewEvents: (e) => e,
       };
       handleGraceTimeout(ctx, {
         playerId: 'player-one',
-        slotId: 'alpha-1',
+        slotIds: ['alpha-1'],
         expiresAt: 1,
       });
       await completion;
@@ -1467,6 +1455,7 @@ describe('version-4 movement reveal at each unit lock', () => {
         MATCH_ID,
         0,
         REPLAY_FIDELITY_READER_MAX_VERSION,
+        await heldGeneration(host, playerId),
       );
       expect(
         replayedEvents(rejoin).filter((event) => event.id === moveOne.id),
@@ -1797,6 +1786,7 @@ describe('version-4 sealed shot resumed from a partial delivery cursor', () => {
       SHOT_MATCH,
       host.viewerIssued(viewerId) - 2,
       REPLAY_FIDELITY_READER_MAX_VERSION,
+      await heldGeneration(host, viewerId),
     );
     expect(received(rejoin)).toEqual([last]);
     expect(received(rejoin).map((frame) => frame.id)).not.toContain(shot.id);
@@ -1835,6 +1825,7 @@ describe('version-4 sealed shot resumed from a partial delivery cursor', () => {
       SHOT_MATCH,
       issued - 2,
       REPLAY_FIDELITY_READER_MAX_VERSION,
+      await heldGeneration(host, viewerId),
     );
     await flushDrop();
     const resumed = received(rejoin);
@@ -1898,6 +1889,7 @@ describe('version-4 sealed shot resumed from a partial delivery cursor', () => {
       SHOT_MATCH,
       cursor,
       REPLAY_FIDELITY_READER_MAX_VERSION,
+      await heldGeneration(host, viewerId),
     );
     await flushDrop();
 

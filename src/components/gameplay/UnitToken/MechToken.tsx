@@ -6,16 +6,15 @@
  * polish swaps that for:
  *   - `MechSprite` — resolves the right archetype × weight silhouette,
  *     rotates it to match `token.facing`, applies side tint + selection ring
- *     + colorblind-safe shape overlay, and collapses to an archetype glyph
- *     at low zoom.
- *   - `ArmorPipRing` — draws 6 or 8 pip dots around the sprite that encode
- *     per-location armor / structure state.
+ *     + colorblind-safe shape overlay.
+ *   - `ArmorPipRing` — draws 6 or 8 pip dots around the unit that encode
+ *     per-location armor / structure state, where the token carries it.
  *
  * We preserve the existing Phase-1 contract: this component emits
  * token-local SVG children inside the parent `<g transform="translate(x,y)">`,
  * the outer `<g>` (provided by `UnitTokenForType`) remains the click target,
  * the selection ring lives under the sprite, the active-target pulse still
- * runs via `<animate>` and the destroyed cross renders over the top. The
+ * runs in CSS and the destroyed cross renders over the top. The
  * damage-feedback overlays are drawn over every unit type by
  * `UnitTokenForType.renderers`.
  */
@@ -33,11 +32,14 @@ import { hex6ToRotationDeg } from '@/lib/battle-session/facingRules';
 
 import type { ITokenSharedProps } from './tokenTypes';
 
-import { FrontMarker, tokenFrontPoints } from './FrontMarker';
+import motion from '../effects/boardMotion.module.css';
+import { MotionClip } from '../effects/MotionClip';
+import { FrontMarker, TorsoMarker, tokenFrontPoints } from './FrontMarker';
 import {
   ACTIVE_TARGET_RING_COLOR,
   DestroyedCrossOverlay,
   SECONDARY_TARGET_RING_COLOR,
+  tokenSideBodyColor,
 } from './tokenVisuals';
 
 // =============================================================================
@@ -60,12 +62,6 @@ const MECH_RING_RADIUS = HEX_SIZE * 0.7;
 
 export interface MechTokenProps extends ITokenSharedProps {
   token: IMechToken;
-  /**
-   * Current map zoom factor (1.0 = 100%). Forwarded to the sprite + pip
-   * ring so they can collapse at low zoom. Defaults to 1 so callers that
-   * don't pipe zoom through continue to get the full-fidelity render.
-   */
-  zoom?: number;
 }
 
 /**
@@ -74,7 +70,6 @@ export interface MechTokenProps extends ITokenSharedProps {
 export const MechToken = React.memo(function MechToken({
   token,
   eventState,
-  zoom = 1,
 }: MechTokenProps): React.ReactElement {
   const isDestroyed = token.isDestroyed || eventState.destroyed;
   // Tabletop mode draws a projected 3D miniature; its name and heading tag
@@ -84,31 +79,30 @@ export const MechToken = React.memo(function MechToken({
   return (
     <>
       {/* Active-target pulsing ring — painted BEHIND the sprite so the
-          silhouette reads on top. Uses SVG <animate> so the effect renders
-          inside static snapshots / JSDOM. */}
+          silhouette reads on top. It grows by 3 while it fades. */}
       {token.isActiveTarget && !isDestroyed && (
-        <circle
-          data-testid="unit-active-target-pulse"
-          r={MECH_RING_RADIUS + 2}
-          fill="none"
-          stroke={ACTIVE_TARGET_RING_COLOR}
-          strokeWidth={3}
-          pointerEvents="none"
-          aria-hidden="true"
+        <MotionClip
+          x={-MECH_RING_RADIUS - 8}
+          y={-MECH_RING_RADIUS - 8}
+          width={2 * (MECH_RING_RADIUS + 8)}
+          height={2 * (MECH_RING_RADIUS + 8)}
+          motion={motion.targetPulse}
+          style={
+            {
+              '--pulse-scale': (MECH_RING_RADIUS + 5) / (MECH_RING_RADIUS + 2),
+            } as React.CSSProperties
+          }
         >
-          <animate
-            attributeName="stroke-opacity"
-            values="1;0.25;1"
-            dur="1.1s"
-            repeatCount="indefinite"
+          <circle
+            data-testid="unit-active-target-pulse"
+            r={MECH_RING_RADIUS + 2}
+            fill="none"
+            stroke={ACTIVE_TARGET_RING_COLOR}
+            strokeWidth={3}
+            pointerEvents="none"
+            aria-hidden="true"
           />
-          <animate
-            attributeName="r"
-            values={`${MECH_RING_RADIUS + 2};${MECH_RING_RADIUS + 5};${MECH_RING_RADIUS + 2}`}
-            dur="1.1s"
-            repeatCount="indefinite"
-          />
-        </circle>
+        </MotionClip>
       )}
 
       {/* Secondary-target encoding (attack-phase-intent-composer, D6):
@@ -182,17 +176,11 @@ export const MechToken = React.memo(function MechToken({
         />
       )}
 
-      {/* Armor pip ring — painted under the sprite so the silhouette sits
-          above the dots at the ring radius. Passes through zoom so the
-          ring simplifies / disappears at low zoom per spec. Tabletop draws
-          it only from projected pip data: the ring reads a missing state as
-          all-full, which would claim undamaged armour nothing reported. */}
-      {(!tabletop || token.armorPipState !== undefined) && (
-        <ArmorPipRing
-          state={token.armorPipState}
-          zoom={zoom}
-          patternKey={token.unitId}
-        />
+      {/* Armor pip ring — painted under the unit, so the unit sits above the
+          dots. A token without damage data gets none: a ring would claim an
+          undamaged unit that nothing reported. */}
+      {token.armorPipState !== undefined && (
+        <ArmorPipRing state={token.armorPipState} patternKey={token.unitId} />
       )}
 
       {tabletop ? (
@@ -204,8 +192,24 @@ export const MechToken = React.memo(function MechToken({
       ) : (
         <>
           {/* Main silhouette (+ selection ring + colorblind shape overlay). */}
-          <MechSprite token={token} zoom={zoom} isSelected={token.isSelected} />
-          {renderDesignation(token.designation, zoom)}
+          <MechSprite token={token} isSelected={token.isSelected} />
+          {/* On the sprite and inside the pips, so it hides no armour. */}
+          {!isDestroyed && token.secondaryFacing !== undefined && (
+            <TorsoMarker
+              tip={HEX_SIZE * 0.62}
+              facing={token.secondaryFacing}
+              color={tokenSideBodyColor(token.side, false)}
+            />
+          )}
+          {!isDestroyed && token.plannedTorso !== undefined && (
+            <TorsoMarker
+              tip={HEX_SIZE * 0.62}
+              facing={token.plannedTorso}
+              color={tokenSideBodyColor(token.side, false)}
+              planned
+            />
+          )}
+          {renderDesignation(token.designation)}
         </>
       )}
 
@@ -216,17 +220,13 @@ export const MechToken = React.memo(function MechToken({
 });
 
 /**
- * Flat-mode designation label below the sprite. Font size floors at 10px per
- * spec scenario "text labels scale with zoom but never below 10px"; the dark
- * halo (painted under the fill) keeps the light text legible on pale terrain.
+ * Flat-mode designation label below the sprite. The dark halo (painted
+ * under the fill) keeps the light text legible on pale terrain.
  */
-function renderDesignation(
-  designation: string,
-  zoom: number,
-): React.ReactElement {
-  const fontSize = Math.max(10, 10 * Math.min(1.4, zoom));
-  // Reserve the central 24 map units for the letters. Even at maximum
-  // zoom the halo then clears the centre-torso pip at seven o'clock.
+function renderDesignation(designation: string): React.ReactElement {
+  const fontSize = 10;
+  // Reserve the central 24 map units for the letters. The halo then clears
+  // the centre-torso pip at seven o'clock.
   const textLength =
     designation.length >= 3
       ? Math.min(HEX_SIZE * 0.6, designation.length * fontSize * 0.75)

@@ -15,20 +15,22 @@ import React, {
 
 import type { IReplayLogRow } from '@/components/gameplay/battleLog/replayLogRows';
 import type { IGameEvent } from '@/types/gameplay';
+import type { IWentBackTo } from '@/types/multiplayer/Protocol';
 
 import {
   replayLog,
   turnLabel,
 } from '@/components/gameplay/battleLog/replayLogRows';
+import { withRewindRow } from '@/components/gameplay/battleLog/rewindLogRow';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { LogHeading } from '@/components/ui/Log';
+import { revealedWeaponNames } from '@/lib/battle-session/battleWeaponNames';
 import { SR_ONLY_CLASSES } from '@/utils/accessibility';
 
 import { EventRow } from './EventLogDisplayRow';
 import { EventLogDrawer } from './EventLogDrawer';
 import drawerStyles from './EventLogDrawer.module.css';
 import { EventLogSearchBar } from './EventLogSearchBar';
-import { revealedWeaponNames } from './turnSequence/shotSummary';
 import { useEventLogPaging } from './useEventLogPaging';
 import { useEventLogSearch } from './useEventLogSearch';
 import { useEventLogWindow } from './useEventLogWindow';
@@ -59,6 +61,8 @@ export interface EventLogDisplayProps {
    * reading drawer (EventLogDrawer). `maxHeight` then only seeds windowing.
    */
   floating?: boolean;
+  /** Where the game master of a shared battle last went back to. */
+  wentBackTo?: IWentBackTo | null;
   /** Optional className for styling */
   className?: string;
 }
@@ -83,6 +87,7 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
   onRowFocus,
   locatedUnitIds,
   floating = false,
+  wentBackTo,
   className = '',
 }: EventLogDisplayProps): React.ReactElement {
   const [localCollapsed, setLocalCollapsed] = useState(collapsed);
@@ -116,15 +121,17 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
   );
 
   // The replay's rows, newest first. A closed log builds none.
-  const rows = useMemo(
-    () =>
-      isCollapsed
-        ? NO_ROWS
-        : replayLog(events, actorLookup, revealedWeaponNames(events))
-            .flatMap((turn) => turn.rows)
-            .reverse(),
-    [events, actorLookup, isCollapsed],
-  );
+  const rows = useMemo(() => {
+    if (isCollapsed) return NO_ROWS;
+    const played = replayLog(
+      events,
+      actorLookup,
+      revealedWeaponNames(events),
+    ).flatMap((turn) => turn.rows);
+    return (
+      wentBackTo ? withRewindRow(played, events, wentBackTo) : played
+    ).toReversed();
+  }, [events, actorLookup, isCollapsed, wentBackTo]);
 
   const ids = useMemo(() => rows.map((row) => row.id), [rows]);
   const search = useEventLogSearch(rows);
@@ -333,5 +340,3 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
     </div>
   );
 });
-
-export default EventLogDisplay;

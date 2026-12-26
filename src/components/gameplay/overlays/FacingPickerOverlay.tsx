@@ -18,6 +18,8 @@ export interface FacingPickerOverlayProps {
   /** The unit's current hex or the last waypoint. */
   readonly anchorHex: IHexCoordinate;
   readonly inPlace?: boolean;
+  /** The drafted turn of a unit that stays prone. */
+  readonly proneTurn?: IProneTurnDraft;
   /** Fired when the player picks a facing — feeds `intent.finalFacing`. */
   readonly onSelect: (facing: Facing) => void;
   /**
@@ -31,7 +33,20 @@ export interface FacingPickerOverlayProps {
 // Phones: above the bottom camera row. `lg`: left of the camera column (up
 // to 14rem wide with layer names), itself left of the tactical tray.
 const OVERLAY_CLASS =
-  'pointer-events-auto absolute right-4 bottom-20 z-10 flex flex-col gap-1.5 rounded-xl border border-tactical-border bg-tactical-surface/92 p-2 text-xs text-tactical-text shadow-lg shadow-black/40 backdrop-blur-sm lg:right-[calc(var(--tactical-tray-width,0px)+14rem)] lg:bottom-4';
+  'pointer-events-auto absolute right-4 bottom-20 z-10 flex flex-col gap-1.5 max-md:right-2 max-md:p-1 rounded-xl border border-tactical-border bg-tactical-surface/92 p-2 text-xs text-tactical-text shadow-lg shadow-black/40 backdrop-blur-sm lg:right-[calc(var(--tactical-tray-width,0px)+14rem)] lg:bottom-4';
+
+interface IProneTurnDraft {
+  /** 0 before a facing is picked. */
+  readonly mp: number;
+  readonly speedChosen: boolean;
+  readonly onCancel: () => void;
+}
+
+/** The price of the turn and the step still missing before it locks in. */
+function proneTurnNote({ mp, speedChosen }: IProneTurnDraft): string {
+  if (mp === 0) return 'Choose a facing';
+  return speedChosen ? `${mp} MP` : `${mp} MP. Choose a speed`;
+}
 
 function anchorKey(hex: IHexCoordinate): string {
   return `${hex.q},${hex.r}`;
@@ -40,6 +55,7 @@ function anchorKey(hex: IHexCoordinate): string {
 export function FacingPickerOverlay({
   anchorHex,
   inPlace = false,
+  proneTurn,
   onSelect,
   selected: liveSelected,
 }: FacingPickerOverlayProps): React.ReactElement {
@@ -78,7 +94,18 @@ export function FacingPickerOverlay({
     return (
       <CompactFacingBubble
         anchorKey={key}
-        label={inPlace ? 'Turn in place' : 'Final facing'}
+        label={
+          proneTurn
+            ? 'Turn While Prone'
+            : inPlace
+              ? 'Turn in place'
+              : 'Final facing'
+        }
+        note={proneTurn && proneTurnNote(proneTurn)}
+        onCancel={() => {
+          proneTurn?.onCancel();
+          if (surface.turning) surface.toggleTurning?.();
+        }}
         selected={selected}
         onSelect={handleSelect}
         turning={surface.turning}

@@ -1,6 +1,5 @@
 import type {
   IMovementStandUpCapability,
-  IMovementWaterCapability,
   MovementHeatProfile,
   MovementMotiveMode,
   MovementPavementRoadBonusProfile,
@@ -10,16 +9,17 @@ import type {
 } from '@/types/gameplay/HexGridInterfaces';
 
 import {
+  isMekUnitType,
+  isTripodMekUnitType,
+} from '@/utils/unit/mekUnitTypeTokens';
+
+import {
   booleanField,
   normalizedKey,
   recordField,
   stringField,
 } from './CompendiumAdapter.fields';
-import {
-  isMekUnitType,
-  isTripodMekUnitType,
-  mekChassisIdentityFromUnitData,
-} from './CompendiumAdapter.unitIdentity';
+import { mekChassisIdentityFromUnitData } from './CompendiumAdapter.unitIdentity';
 
 const NO_MOVEMENT_HEAT_UNIT_TYPES = new Set([
   'infantry',
@@ -137,6 +137,15 @@ export function movementHeatProfileFromUnitData(
   return undefined;
 }
 
+/** The unit's motion type text: its own fields, else its movement record's. */
+function rawMotionType(unitData: Record<string, unknown>): string | undefined {
+  const movement = recordField(unitData.movement);
+  return (
+    stringField(unitData, 'motionType', 'motiveType', 'movementType') ??
+    stringField(movement, 'motionType', 'motiveType', 'movementType')
+  );
+}
+
 export function movementTerrainProfileFromUnitData(
   unitData: Record<string, unknown>,
 ): MovementTerrainProfile | undefined {
@@ -145,10 +154,7 @@ export function movementTerrainProfileFromUnitData(
     return undefined;
   }
 
-  const movement = recordField(unitData.movement);
-  const raw =
-    stringField(unitData, 'motionType', 'motiveType', 'movementType') ??
-    stringField(movement, 'motionType', 'motiveType', 'movementType');
+  const raw = rawMotionType(unitData);
   return INFANTRY_MOTION_WITH_OWN_TERRAIN_RULES.has(normalizedKey(raw))
     ? undefined
     : 'infantry';
@@ -161,46 +167,9 @@ export function pavementRoadBonusProfileFromUnitData(
     return undefined;
   }
 
-  const movement = recordField(unitData.movement);
-  const raw =
-    stringField(unitData, 'motionType', 'motiveType', 'movementType') ??
-    stringField(movement, 'motionType', 'motiveType', 'movementType');
+  const raw = rawMotionType(unitData);
   return TACOPS_INFANTRY_ROAD_BONUS_MOTIONS.has(normalizedKey(raw))
     ? 'tacops_infantry'
-    : undefined;
-}
-
-export function waterCapabilityFromUnitData(
-  unitData: Record<string, unknown>,
-): IMovementWaterCapability | undefined {
-  const frogmanSpecialist = booleanField(
-    unitData,
-    'frogman',
-    'hasFrogman',
-    'isFrogman',
-    'frogmanSpecialist',
-  );
-  const waterCapability: IMovementWaterCapability = {
-    fullyAmphibious: booleanField(
-      unitData,
-      'isAmphibious',
-      'amphibious',
-      'fullyAmphibious',
-      'isFullyAmphibious',
-    ),
-    limitedAmphibious: booleanField(
-      unitData,
-      'limitedAmphibious',
-      'isLimitedAmphibious',
-    ),
-    flotationHull: booleanField(unitData, 'hasFlotationHull', 'flotationHull'),
-    ...(frogmanSpecialist ? { frogmanSpecialist } : {}),
-  };
-  return waterCapability.fullyAmphibious ||
-    waterCapability.limitedAmphibious ||
-    waterCapability.flotationHull ||
-    waterCapability.frogmanSpecialist
-    ? waterCapability
     : undefined;
 }
 
@@ -226,7 +195,7 @@ export function standUpCapabilityFromUnitData(
   const chassisIdentity = mekChassisIdentityFromUnitData(unitData);
   const standUpLegProfile =
     explicitStandUpLegProfile ??
-    (chassisIdentity === 'quad'
+    (chassisIdentity === 'quad' || chassisIdentity === 'quadvee'
       ? 'quad'
       : chassisIdentity === 'tripod'
         ? 'tripod'
@@ -308,10 +277,7 @@ function standUpArmActuatorField(
 export function movementModeFromUnitData(
   unitData: Record<string, unknown>,
 ): MovementMotiveMode | undefined {
-  const movement = recordField(unitData.movement);
-  const raw =
-    stringField(unitData, 'motionType', 'motiveType', 'movementType') ??
-    stringField(movement, 'motionType', 'motiveType', 'movementType');
+  const raw = rawMotionType(unitData);
   if (typeof raw !== 'string') return undefined;
   return MOVEMENT_MODE_BY_KEY[normalizedKey(raw)];
 }

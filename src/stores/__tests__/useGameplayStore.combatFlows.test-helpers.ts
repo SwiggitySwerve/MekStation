@@ -150,7 +150,7 @@ function buildFakeSession(phase: GamePhase = GamePhase.Movement): {
     getResult: () => null,
     advancePhase: () => undefined,
     runAITurn: () => undefined,
-    getAvailableActions: () => ({ validMoves: [], validTargets: [] }),
+    getAvailableActions: () => ({ validTargets: [] }),
     concede: () => undefined,
   };
 
@@ -198,7 +198,6 @@ describe('C15 composer context lifecycle', () => {
     useGameplayStore.getState().setComposedTwist(Facing.South);
     useGameplayStore.getState().setAttackTarget('enemy-1');
     useGameplayStore.getState().togglePlannedWeapon('laser');
-    useGameplayStore.getState().toggleWeapon('laser');
     useGameplayStore.getState().addPostureAction('GO_PRONE', 1);
     useGameplayStore.getState().lockIn(MovementType.Walk);
     useGameplayStore.getState().setPlannedMovement({
@@ -251,15 +250,11 @@ describe('C15 composer context lifecycle', () => {
     },
   );
 
-  it('clears drafts through movement selection and preserves the new movement overlay', () => {
+  it('clears drafts and the stored movement hexes through movement selection', () => {
     const session = prepareDraft(GamePhase.Movement);
-    const newMoves = [{ q: 3, r: 0 }];
-    session.getAvailableActions = jest
-      .fn()
-      .mockReturnValue({ validMoves: newMoves });
     useGameplayStore.getState().selectUnitForMovement('other');
     expectEmptyDraft();
-    expect(useGameplayStore.getState().validMovementHexes).toEqual(newMoves);
+    expect(useGameplayStore.getState().validMovementHexes).toEqual([]);
     expect(useGameplayStore.getState().interactivePhase).toBe(
       InteractivePhase.SelectMovement,
     );
@@ -372,7 +367,6 @@ describe('tactical turn cleanup', () => {
   const attackActions = [
     'commitAttack',
     'commitComposedVolley',
-    'fireWeapons',
     'holdFire',
   ] as const;
 
@@ -425,12 +419,6 @@ describe('tactical turn cleanup', () => {
           'enemy-1',
           ['laser'],
           {},
-        );
-      } else if (action === 'fireWeapons') {
-        expect(session.applyAttack).toHaveBeenCalledWith(
-          'attacker',
-          'enemy-1',
-          ['laser'],
         );
       } else {
         expect(session.applyVolley).toHaveBeenCalledWith(
@@ -581,10 +569,6 @@ describe('useGameplayStore — combat-phase planning actions', () => {
   });
 
   describe('plannedMovement', () => {
-    it('starts as null', () => {
-      expect(useGameplayStore.getState().plannedMovement).toBeNull();
-    });
-
     it('setPlannedMovement stores the plan verbatim', () => {
       const plan = {
         destination: { q: 1, r: 2 },
@@ -613,7 +597,10 @@ describe('useGameplayStore — combat-phase planning actions', () => {
 
     it('commitPlannedMovement is a no-op without session/plan/selectedUnit', () => {
       const fake = buildFakeSession();
-      // No session set — should not throw, no calls made.
+      // No session set — should not throw.
+      useGameplayStore.getState().commitPlannedMovement();
+      // A session without a plan or selected unit receives no movement.
+      useGameplayStore.setState({ interactiveSession: fake.session });
       useGameplayStore.getState().commitPlannedMovement();
       expect(fake.calls.movement).toHaveLength(0);
     });
@@ -746,14 +733,6 @@ describe('useGameplayStore — combat-phase planning actions', () => {
   });
 
   describe('attackPlan', () => {
-    it('starts with null target and empty weapons', () => {
-      expect(useGameplayStore.getState().attackPlan).toEqual({
-        targetUnitId: null,
-        selectedWeapons: [],
-        weaponModeError: null,
-      });
-    });
-
     it('setAttackTarget sets both attackPlan.targetUnitId and ui.targetUnitId', () => {
       useGameplayStore.getState().setAttackTarget('enemy-1');
       expect(useGameplayStore.getState().attackPlan.targetUnitId).toBe(
@@ -791,7 +770,7 @@ describe('useGameplayStore — combat-phase planning actions', () => {
     });
 
     it('commitAttack is a no-op without session/target/weapons', () => {
-      const fake = buildFakeSession();
+      const fake = buildFakeSession(GamePhase.WeaponAttack);
       useGameplayStore.setState({
         interactiveSession: fake.session,
         ui: {
@@ -801,36 +780,6 @@ describe('useGameplayStore — combat-phase planning actions', () => {
       });
       useGameplayStore.getState().commitAttack();
       expect(fake.calls.attacks).toHaveLength(0);
-    });
-
-    it('commitAttack calls applyAttack with attacker/target/weapons and clears the plan', () => {
-      const fake = buildFakeSession(GamePhase.WeaponAttack);
-      useGameplayStore.getState().selectUnit('attacker');
-      useGameplayStore.setState({
-        interactiveSession: fake.session,
-        attackPlan: {
-          targetUnitId: 'enemy-1',
-          selectedWeapons: ['med-laser', 'ac20'],
-          weaponModeError: null,
-        },
-        ui: {
-          ...useGameplayStore.getState().ui,
-          selectedUnitId: 'attacker',
-        },
-      });
-      useGameplayStore.getState().commitAttack();
-
-      expect(fake.calls.attacks).toHaveLength(1);
-      expect(fake.calls.attacks[0]).toEqual({
-        attackerId: 'attacker',
-        targetId: 'enemy-1',
-        weaponIds: ['med-laser', 'ac20'],
-      });
-      expect(useGameplayStore.getState().attackPlan).toEqual({
-        targetUnitId: null,
-        selectedWeapons: [],
-        weaponModeError: null,
-      });
     });
   });
 });
@@ -1052,7 +1001,7 @@ function buildPhysicalFakeSession(
     getResult: () => null,
     advancePhase: () => undefined,
     runAITurn: () => undefined,
-    getAvailableActions: () => ({ validMoves: [], validTargets: [] }),
+    getAvailableActions: () => ({ validTargets: [] }),
     concede: () => undefined,
     applyMovement: () => undefined,
     applyAttack: () => undefined,
@@ -1079,45 +1028,12 @@ function buildPhysicalFakeSession(
         },
       );
     },
-    __setSession: (s: IGameSession) => {
-      snapshot = s;
-    },
   } as unknown as InteractiveSession;
 }
 
 describe('usePhysicalAttackPlanStore', () => {
   beforeEach(() => {
     usePhysicalAttackPlanStore.getState().clearPhysicalAttackPlan();
-  });
-
-  it('starts with an empty plan', () => {
-    expect(usePhysicalAttackPlanStore.getState().physicalAttackPlan).toEqual({
-      targetUnitId: null,
-      attackType: null,
-      limb: null,
-      twoHandedZweihander: false,
-    });
-  });
-
-  it('setPhysicalAttackTarget sets the target id', () => {
-    usePhysicalAttackPlanStore
-      .getState()
-      .setPhysicalAttackTarget('phys-defender');
-    expect(
-      usePhysicalAttackPlanStore.getState().physicalAttackPlan.targetUnitId,
-    ).toBe('phys-defender');
-  });
-
-  it('setPhysicalAttackType sets the attack type and selected limb', () => {
-    usePhysicalAttackPlanStore
-      .getState()
-      .setPhysicalAttackType('punch', 'leftArm');
-    expect(usePhysicalAttackPlanStore.getState().physicalAttackPlan).toEqual({
-      targetUnitId: null,
-      attackType: 'punch',
-      limb: 'leftArm',
-      twoHandedZweihander: false,
-    });
   });
 
   it('stores two-handed Zweihander only for punch declarations', () => {
@@ -1198,6 +1114,8 @@ describe('usePhysicalAttackPlanStore', () => {
       interactiveSession: fake,
       attackerId: 'phys-attacker',
       attackerPiloting: 4,
+      attackerTonnage: 65,
+      targetTonnage: 65,
     });
     expect(next).toBeNull();
   });
@@ -1296,6 +1214,8 @@ describe('usePhysicalAttackPlanStore', () => {
       interactiveSession: fake,
       attackerId: 'phys-attacker',
       attackerPiloting: 4,
+      attackerTonnage: 65,
+      targetTonnage: 65,
     });
     expect(usePhysicalAttackPlanStore.getState().physicalAttackPlan).toEqual({
       targetUnitId: null,

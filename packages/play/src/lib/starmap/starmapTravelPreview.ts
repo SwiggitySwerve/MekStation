@@ -5,6 +5,7 @@ import type { IContract, IMission } from '@/types/campaign/Mission';
 import type { IStarSystem } from '@/types/starmap/StarSystem';
 
 import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
+import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
 import { transportShareTo } from '@/lib/campaign/contracts/employerSupport';
 import {
   contractProcessor,
@@ -14,11 +15,13 @@ import {
 import { createFinancialProcessor } from '@/lib/campaign/processors/financialProcessor';
 import { projectDays, sumDailyCosts } from '@/lib/campaign/projectDays';
 import { recordTransaction } from '@/lib/finances/FinanceService';
+import { hasContractLifecycleRule } from '@/types/campaign/ContractLifecycleRules';
 import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
+import { isContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 
-import type { IRechargeStop, IRouteStop } from './jumpGraph';
+import type { IRouteStop } from './jumpGraph';
 import type {
   IStarmapDeadlineWarning,
   IStarmapProgressSummary,
@@ -30,14 +33,14 @@ import { starMap } from './starMap';
 import {
   buildStarmapRouteLegs,
   calculateTravelFee,
+  travelTransactionId,
 } from './starmapTravelRoute';
 import {
   DEFAULT_STARMAP_TRAVEL_RULES,
   type IStarmapTravelRules,
 } from './starmapTravelRules';
-import { closedSystemReason } from './systemAccess';
-
-export type { IStarmapTravelPreview } from './starmapTravelTypes';
+import { companyRoute } from './systemAccess';
+import { tripDays } from './travelDays';
 
 export interface IBuildStarmapTravelPreviewOptions {
   readonly rules?: IStarmapTravelRules;
@@ -63,39 +66,6 @@ const estimateProcessors = (
     createDailyCostsProcessor(stores),
     createFinancialProcessor(stores),
   ].sort((a, b) => a.phase - b.phase);
-
-/**
- * The waits at the stops between start and end in whole days, and the transit
- * buffer (MekHQ JumpPath.java:204-218).
- */
-const tripDays = (
-  route: readonly IRechargeStop[],
-  rules: IStarmapTravelRules,
-): number => {
-  const hours = route
-    .slice(1, -1)
-    .reduce((sum, stop) => sum + stop.rechargeHours, 0);
-  return Math.ceil(hours / 24) + rules.transitBufferDays;
-};
-
-/**
- * Days a travel order leaving on `date` takes between two systems; undefined
- * when there is no way or no trip. Needs the star map (loadStarMap).
- */
-export function travelDaysBetween(
-  fromSystemId: string,
-  toSystemId: string,
-  date: Date,
-  rules: IStarmapTravelRules = DEFAULT_STARMAP_TRAVEL_RULES,
-): number | undefined {
-  const route = starMap().routeBetween(
-    fromSystemId,
-    toSystemId,
-    rules.maxJumpDistanceLy,
-    date,
-  );
-  return route && route.length > 1 ? tripDays(route, rules) : undefined;
-}
 
 /** Needs the star map (loadStarMap). */
 export function buildStarmapTravelPreview(
@@ -146,11 +116,10 @@ export function buildStarmapTravelPreview(
     });
   }
 
-  const route = map.routeBetween(
-    fromSystem.id,
+  const { route, closedReason, commandCircuit } = companyRoute(
+    campaign,
     destinationSystem.id,
     rules.maxJumpDistanceLy,
-    campaign.currentDate,
   );
   if (!route) {
     return blockedPreview({
@@ -169,7 +138,7 @@ export function buildStarmapTravelPreview(
   const routeContracts = contractsOnRoute(campaign, route);
   const jumpCount = routeLegs.length;
   const distanceLy = routeLegs.reduce((sum, leg) => sum + leg.distanceLy, 0);
-  const elapsedDays = tripDays(route, rules);
+  const elapsedDays = tripDays(campaign, route);
   const arrivalDate = addCampaignDays(
     campaign.currentDate,
     elapsedDays,
@@ -188,11 +157,12 @@ export function buildStarmapTravelPreview(
     : Money.ZERO;
   const projectionBlockedReasons: string[] = [];
   // Priced like any journey: one already made is finished from this preview.
-  const closed = closedSystemReason(campaign, destinationSystem.id);
-  if (closed) projectionBlockedReasons.push(`system-closed: ${closed}`);
+  if (closedReason) {
+    projectionBlockedReasons.push(`system-closed: ${closedReason}`);
+  }
   if (jumpCount > rules.maxJumpsPerTravelOrder) {
     projectionBlockedReasons.push(
-      `Route requires ${jumpCount} jumps, above the ${rules.maxJumpsPerTravelOrder}-jump travel-order limit.`,
+      `jump-limit: Route requires ${jumpCount} jumps, above the ${rules.maxJumpsPerTravelOrder}-jump travel-order limit.`,
     );
   }
 
@@ -213,12 +183,12 @@ export function buildStarmapTravelPreview(
       arrivalDate,
       travelFees,
       employerShare,
+      commandCircuit,
       dailyCosts: Money.ZERO,
       projectedFunds: campaign.finances.balance,
       deadlineWarnings: [],
       progressSummary: emptyProgress,
       generatedEvents: [],
-      routeAssumptions: rules.routeAssumptions,
       generatedAt,
     };
   }
@@ -262,12 +232,13 @@ export function buildStarmapTravelPreview(
     arrivalDate,
     travelFees,
     employerShare,
+    commandCircuit,
     dailyCosts,
     projectedFunds: projection.campaign.finances.balance,
     deadlineWarnings,
+    contractsLeft: contractsLeft(campaign, currentSystemId),
     progressSummary,
     generatedEvents: projection.events,
-    routeAssumptions: rules.routeAssumptions,
     generatedAt,
   };
 }
@@ -302,11 +273,15 @@ export function departForSystem(
     finances: travelFees.isZero()
       ? campaign.finances
       : recordTransaction(campaign.finances, {
-          id: `tx-travel-${campaign.id}-${generatedAt}-${destinationSystem.id}`,
+          id: travelTransactionId(
+            campaign.id,
+            generatedAt,
+            destinationSystem.id,
+          ),
           type: TransactionType.Overhead,
           amount: travelFees,
           date: campaign.currentDate,
-          description: `Travel fee from ${fromSystem.name} to ${destinationSystem.name} (${preview.jumpCount} jumps, ${formatLy(preview.distanceLy)} LY)`,
+          description: `Travel fee from ${fromSystem.name} to ${destinationSystem.name} (${preview.jumpCount} jumps, ${preview.distanceLy.toFixed(1)} LY)`,
         }),
     updatedAt: generatedAt,
   };
@@ -337,6 +312,19 @@ function contractsOnRoute(
   );
 }
 
+/** The running contracts at `systemId` that wait for the company to return. */
+const contractsLeft = (
+  campaign: ICampaign,
+  systemId: string,
+): readonly string[] =>
+  selectActiveContracts(campaign)
+    .filter(
+      (contract) =>
+        hasContractLifecycleRule(contract, 'startsOnArrival') &&
+        starMap().resolveId(contract.systemId) === systemId,
+    )
+    .map(({ name }) => name);
+
 function buildDeadlineWarnings(
   campaign: ICampaign,
   destinationSystem: IStarSystem,
@@ -348,6 +336,11 @@ function buildDeadlineWarnings(
       (mission): mission is IContract | IMission =>
         starMap().resolveId(mission.systemId) === destinationSystem.id &&
         !isTerminalMissionStatus(mission.status) &&
+        // It waits for the company, so nobody comes too late for it.
+        !(
+          isContract(mission) &&
+          hasContractLifecycleRule(mission, 'startsOnArrival')
+        ) &&
         typeof mission.endDate === 'string',
     )
     .map((mission) => {
@@ -385,7 +378,6 @@ function buildProgressSummary(
       (event) => event.type === 'repair_completed',
     ).length,
     repairBlockedUnits: units('repair_blocked'),
-    medicalProjection: 'external-roster',
     medicalSummary:
       'Pilots recover during the journey; this estimate does not show it.',
   };
@@ -422,11 +414,6 @@ function blockedPreview(input: {
     deadlineWarnings: [],
     progressSummary: input.progressSummary,
     generatedEvents: [],
-    routeAssumptions: input.rules.routeAssumptions,
     generatedAt: input.generatedAt,
   };
-}
-
-function formatLy(value: number): string {
-  return value.toFixed(1);
 }

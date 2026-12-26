@@ -6,7 +6,6 @@
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import type { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 
 import {
   readBlkFieldLines,
@@ -58,10 +57,7 @@ import {
 } from '@/utils/construction/battlearmor/weightClass';
 import { hasNativeBlkHeader } from '@/utils/construction/blkSourceMass';
 
-import {
-  AbstractUnitTypeHandler,
-  createFailureResult,
-} from './AbstractUnitTypeHandler';
+import { AbstractUnitTypeHandler } from './AbstractUnitTypeHandler';
 import {
   assertValidBattleArmorSource,
   buildCombinedBattleArmorUnit,
@@ -79,10 +75,6 @@ import {
   mapLocationEquipment,
   withConstructionDiagnostics,
 } from './unitHandlerShared';
-
-// ============================================================================
-// Constants
-// ============================================================================
 
 /**
  * Motion type string to enum mapping
@@ -104,9 +96,7 @@ const LOCATION_MAP: Readonly<Record<string, BattleArmorLocation>> = {
   turret: BattleArmorLocation.TURRET,
 };
 
-// ============================================================================
 // Battle Armor Unit Handler
-// ============================================================================
 
 /**
  * Handler for Battle Armor units
@@ -210,7 +200,7 @@ export class BattleArmorUnitHandler extends AbstractUnitTypeHandler<IBattleArmor
     const rightManipulator = parseBattleArmorManipulator(arms.rightArm);
 
     // Special features
-    const rawTags = document.rawTags || {};
+    const rawTags = document.rawTags;
     const turret = parseBattleArmorBlkTurret(rawTags);
     if (turret.gap) {
       errors.push(turret.gap);
@@ -322,7 +312,7 @@ export class BattleArmorUnitHandler extends AbstractUnitTypeHandler<IBattleArmor
         unitLocation: locationKey,
         name: item,
         location,
-        isAPMount: locationKey.toLowerCase().includes('ap'),
+        isAPMount: false,
         isTurretMounted: locationKey.toLowerCase().includes('turret'),
         isModular: false,
       }),
@@ -382,15 +372,6 @@ export class BattleArmorUnitHandler extends AbstractUnitTypeHandler<IBattleArmor
       configuration: unit.chassisType,
       rulesLevel: String(unit.rulesLevel),
     };
-  }
-
-  /**
-   * Deserialize from standard format
-   */
-  deserialize(_serialized: ISerializedUnit): IUnitParseResult<IBattleArmor> {
-    return createFailureResult([
-      'Battle Armor deserialization not yet implemented',
-    ]);
   }
 
   protected override constructionUnit(unit: IBattleArmor): IBattleArmor {

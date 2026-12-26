@@ -1,6 +1,6 @@
 /**
  * Valid per-variant payload fixtures for the combat damage/heat/critical
- * baseline schema pack (replay-safety PR 7).
+ * baseline schema pack.
  *
  * `unit_destroyed` ships BOTH stored forms (public cause/killer payload
  * and the fog-of-war redacted unit-id-only notice). The heat fixtures
@@ -69,6 +69,15 @@ export const VALID_COMBAT_DAMAGE_EVENT_PAYLOADS: Readonly<
     roll: 8,
     awake: true,
   },
+  consciousness_rolled: {
+    unitId: 'opponent-1-marauder-mad-3r',
+    targetNumber: 5,
+    roll: 8,
+    awake: true,
+    edgeSupersededRoll: 3,
+    edgeTrigger: 'edge_when_ko',
+    edgePointsRemaining: 1,
+  },
   unit_destroyed: {
     unitId: 'opponent-1-marauder-mad-3r',
     cause: 'ct_destroyed',
@@ -108,6 +117,12 @@ export const VALID_COMBAT_DAMAGE_EVENT_PAYLOADS: Readonly<
     location: 'LT',
     cascadedTo: 'LA',
     viaTransfer: false,
+  },
+  location_breached: {
+    unitId: 'opponent-1-marauder-mad-3r',
+    location: 'left_torso',
+    roll: 11,
+    target: 10,
   },
   transfer_damage: {
     unitId: 'opponent-1-marauder-mad-3r',

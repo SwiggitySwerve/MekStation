@@ -2,7 +2,7 @@
  * Bargains over one contract offer. Moves are tried here and only saved with
  * Agree to Terms; haggling is one saved attempt.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import type { ICommandActionResult } from '@/stores/campaign/campaignCommandActions';
 import type { IContract } from '@/types/campaign/Mission';
@@ -18,6 +18,8 @@ import {
   stepsInHand,
   stepsToBetter,
 } from '@/lib/campaign/contracts/contractTerms';
+import { useCompanyReputation } from '@/lib/campaign/hooks/useCompanyReputation';
+import { contractPayTotals } from '@/pages-modules/gameplay/campaigns/missionContractDisplay';
 import {
   agreeContractTerms,
   askOfferException,
@@ -30,6 +32,7 @@ import {
   type IContractHaggle,
   type IContractTerms,
 } from '@/types/campaign/contracts/contractTerms';
+import { plural } from '@/utils/formatting/plural';
 
 const TERM: Record<
   ContractTerm,
@@ -86,20 +89,29 @@ export function NegotiateDialog({
   const [steps, setSteps] = useState(terms.agreed);
   const [refusal, setRefusal] = useState<string>();
   const negotiator = companyNegotiator(campaignId);
-  const { inHand } = stepsInHand(terms, steps);
+  const reputation = useCompanyReputation();
+  const free = reputation?.freeRaises ?? 0;
+  const { inHand, freeOn } = stepsInHand(terms, steps, free);
   const noHaggle = haggleRefusal({ ...terms, agreed: steps }, negotiator);
   const noException = exceptionRefusal({ ...terms, agreed: steps }, negotiator);
-  const pay = contractFieldsFromTerms({ ...terms, agreed: steps }).paymentTerms
-    .basePayment;
+  const fields = contractFieldsFromTerms({ ...terms, agreed: steps });
 
   const move = (term: ContractTerm, direction: 1 | -1): void => {
-    const next = moveTerm(terms, steps, term, direction);
+    const next = moveTerm(terms, steps, term, direction, free);
     if (typeof next === 'string') setRefusal(next);
     else {
       setRefusal(undefined);
       setSteps(next);
     }
   };
+  // The dialog's buttons would cover a new answer. An old one can wait below.
+  const about = useRef<HTMLParagraphElement>(null);
+  const answered = useRef(terms.haggle);
+  useEffect(() => {
+    if (terms.haggle && terms.haggle !== answered.current)
+      about.current?.scrollIntoView?.({ block: 'nearest' });
+    answered.current = terms.haggle;
+  }, [terms.haggle]);
   const save = (result: ICommandActionResult): boolean => {
     setRefusal(result.applied ? undefined : result.reason);
     return result.applied;
@@ -111,6 +123,7 @@ export function NegotiateDialog({
       onClose={onClose}
       title="Negotiate Terms"
       subtitle={offer.name}
+      className="max-w-2xl"
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
@@ -131,6 +144,20 @@ export function NegotiateDialog({
         Give up steps on one or two terms, four steps in all, to raise another.
         Each raise costs two steps, and the employer agrees to two raises.
       </p>
+      {reputation?.counts && (
+        <p
+          className="text-text-theme-primary mt-2 text-sm"
+          data-testid="reputation-raises"
+        >
+          {free > 0
+            ? `Your reputation of ${reputation.score} pays for ${
+                free === 1
+                  ? 'one more raise'
+                  : 'two more raises, each on another term'
+              }. ${plural(free - freeOn.length, 'free raise')} left.`
+            : `Your reputation of ${reputation.score} pays for no raise. It has to be above 0.`}
+        </p>
+      )}
       <ul className="divide-border-theme-subtle mt-3 divide-y">
         {CONTRACT_TERMS.map((term) => {
           const { label, help } = TERM[term];
@@ -149,6 +176,11 @@ export function NegotiateDialog({
                 {locked && (
                   <p className="text-text-theme-primary text-xs font-semibold">
                     Non-Negotiable
+                  </p>
+                )}
+                {freeOn.includes(term) && (
+                  <p className="text-text-theme-primary text-xs font-semibold">
+                    One Raise Free From Reputation
                   </p>
                 )}
                 {better !== undefined && better > 1 && (
@@ -197,8 +229,16 @@ export function NegotiateDialog({
         </span>
         <span className="text-text-theme-secondary">
           Base pay:{' '}
-          <strong className="text-text-theme-primary">{pay.format()}</strong>
+          <strong className="text-text-theme-primary">
+            {fields.paymentTerms.basePayment.format()}
+          </strong>
         </span>
+        {contractPayTotals(fields).map(({ label, value }) => (
+          <span key={label} className="text-text-theme-secondary">
+            {label}:{' '}
+            <strong className="text-text-theme-primary">{value}</strong>
+          </span>
+        ))}
       </div>
       <Notice className="mt-2">{refusal}</Notice>
       <div className="border-border-theme mt-4 border-t pt-3">
@@ -220,7 +260,12 @@ export function NegotiateDialog({
             </Button>
           )}
         </div>
-        <p id="haggle-about" className="text-text-theme-secondary mt-2 text-sm">
+        <p
+          ref={about}
+          id="haggle-about"
+          role="status"
+          className="text-text-theme-secondary mt-2 text-sm"
+        >
           {terms.haggle
             ? haggleResult(terms.haggle)
             : ((terms.locked?.length ? noException : noHaggle) ??

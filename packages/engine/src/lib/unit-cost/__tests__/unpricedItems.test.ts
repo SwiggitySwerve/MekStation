@@ -3,7 +3,7 @@ import {
   ELECTRONICS_CATALOG_FILES,
   MISCELLANEOUS_CATALOG_FILES,
   WEAPON_CATALOG_FILES,
-} from '@/utils/construction/equipmentBV/catalogData';
+} from '@/utils/construction/equipmentBVCatalogData';
 
 import type { IPricedEquipment } from '../priceLookup';
 

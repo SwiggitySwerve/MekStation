@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
+import { revealedWeaponNames } from '@/lib/battle-session/battleWeaponNames';
 import {
   GameEventType,
   GameSide,
@@ -17,8 +18,8 @@ import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { RollText } from '../RollText';
-import { shotOutcome, type IShotOutcome } from './shotOutcome';
-import { attackSentence, revealedWeaponNames } from './shotSummary';
+import { shotOutcome, ShotOutcomeKind, type IShotOutcome } from './shotOutcome';
+import { attackSentence } from './shotSummary';
 import { initiativeRerolls, initiativeScores } from './turnPresentation';
 import styles from './VolleyEdge.module.css';
 
@@ -203,8 +204,8 @@ export function VolleyReview({
   if (!shots.length) return null;
   const collapsed = collapsible && hiddenTurn === state.turn;
   const toggleLabel = collapsed
-    ? 'Show shooting results'
-    : 'Hide shooting results';
+    ? 'Show Shooting Results'
+    : 'Hide Shooting Results';
   const index = Math.max(
     0,
     shots.findIndex((s) => s.sequence === selected),
@@ -221,9 +222,17 @@ export function VolleyReview({
   const { shot, destroyed, outcome } = shots[index];
   const weapons = { ...revealedWeaponNames(events), ...weaponNames };
   const target = names[shot.targetId] || 'Target';
+  // The sentence already says "hit", so a hit gets a second line only for
+  // the cover it went through.
+  const hit = outcome.kind === ShotOutcomeKind.Hit;
+  const outcomeMark = {
+    'data-testid': 'shot-outcome',
+    'data-shot-outcome': outcome.kind,
+  };
+  const ownLine = !hit || !!outcome.detail;
   return (
     <section
-      aria-label="Shooting results"
+      aria-label="Shooting Results"
       data-layout={edge ? 'edge' : undefined}
       className={edge ? styles.edge : collapsed ? 'w-fit' : strip}
       data-collapsed={collapsed || undefined}
@@ -240,12 +249,12 @@ export function VolleyReview({
             data-shot-sequence={shots[index].sequence}
             data-weapon-id={shot.attackerId ? shot.weaponId : undefined}
           >
-            {!edge && 'Shooting results · '}
+            {!edge && 'Shooting Results · '}
             <span className="whitespace-nowrap">
               {index + 1} of {shots.length}
             </span>
           </div>
-          <p>
+          <p {...(!ownLine && outcomeMark)}>
             {shot.attackerId && (
               <strong>{names[shot.attackerId] ?? 'Attacker'} </strong>
             )}
@@ -257,16 +266,20 @@ export function VolleyReview({
               </strong>
             )}
           </p>
-          <p
-            className="text-xs"
-            data-testid="shot-outcome"
-            data-shot-outcome={outcome.kind}
-          >
-            <span className="text-text-theme-primary font-medium">
-              {outcome.label}
-            </span>
-            {outcome.detail && <> · {outcome.detail}</>}
-          </p>
+          {ownLine && (
+            <p className="text-xs" {...outcomeMark}>
+              {!hit && (
+                <span
+                  className="text-text-theme-primary font-medium"
+                  data-outcome-label
+                >
+                  {outcome.label}
+                </span>
+              )}
+              {!hit && outcome.detail && ' · '}
+              {outcome.detail}
+            </p>
+          )}
         </div>
       )}
       {(collapsible || shots.length > 1) && (
@@ -277,7 +290,7 @@ export function VolleyReview({
                 type="button"
                 size="sm"
                 ref={previous}
-                aria-label="Previous shot"
+                aria-label="Previous Shot"
                 disabled={index === 0}
                 onClick={(event) => step(event.currentTarget, index - 1)}
               >
@@ -291,7 +304,7 @@ export function VolleyReview({
                 type="button"
                 size="sm"
                 ref={next}
-                aria-label="Next shot"
+                aria-label="Next Shot"
                 disabled={index === shots.length - 1}
                 onClick={(event) => step(event.currentTarget, index + 1)}
               >

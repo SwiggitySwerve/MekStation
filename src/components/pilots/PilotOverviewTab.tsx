@@ -14,7 +14,6 @@ import { CombatSkills } from './CombatSkills';
 export interface PilotOverviewTabProps {
   pilot: IPilot;
   pilotId: string;
-  onUpdate: () => void;
   /** True right after the pilot was created (`?creating=1`). */
   isCreationFlow?: boolean;
 }
@@ -100,7 +99,6 @@ function SpecialAbilitiesCard({
         <SPAList
           abilities={spaEntries}
           variant="expanded"
-          groupByCategory
           withTooltip
           ariaLabel="Pilot special abilities (read-only summary)"
         />
@@ -118,7 +116,6 @@ const UNAVAILABLE_STATUS: Partial<Record<PilotStatus, string>> = {
 export function PilotOverviewTab({
   pilot,
   pilotId,
-  onUpdate,
   isCreationFlow = false,
 }: PilotOverviewTabProps): React.ReactElement {
   const isPersistent = pilot.type === PilotType.Persistent;
@@ -163,11 +160,10 @@ export function PilotOverviewTab({
         <WoundsCard wounds={pilot.wounds} />
         {isPersistent && isActive ? (
           <>
-            <PilotProgressionPanel pilot={pilot} onUpdate={onUpdate} />
+            <PilotProgressionPanel pilot={pilot} />
             <PilotAbilitiesPanel
               pilot={pilot}
               isCreationFlow={isCreationFlow}
-              onPilotChange={onUpdate}
               embedded
             />
           </>
@@ -186,9 +182,7 @@ export function PilotOverviewTab({
 
       <div className="space-y-6">
         <CareerStatsCard careerStats={careerStats} />
-        {isPersistent && (
-          <AwardGrid pilotId={pilotId} showUnearned={true} columns={3} />
-        )}
+        {isPersistent && <AwardGrid pilotId={pilotId} />}
         {isPersistent && <AwardProgress pilotId={pilotId} />}
       </div>
     </div>

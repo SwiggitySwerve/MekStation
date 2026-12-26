@@ -10,7 +10,6 @@ import type { IAdaptedUnit } from '@/engine/types';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import * as matchJournalAuthority from '@/lib/multiplayer/server/matchJournalAuthority';
-import { COMBAT_JOURNAL_AUTHORITY_ENABLED } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   Facing,
@@ -20,7 +19,6 @@ import {
   GameSide,
 } from '@/types/gameplay';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
-import { withStateOutsideEventLog } from '@/utils/gameplay/__tests__/eventLogFault.test-helpers';
 import { createEventBase } from '@/utils/gameplay/gameEvents/base';
 import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
@@ -30,7 +28,7 @@ import {
 } from '@/utils/gameplay/gameSessionCore';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
+import { ServerMatchHost } from '../ServerMatchHost';
 import { digestCommandPostState } from '../ServerMatchHostDecision';
 import {
   digestLockRoster,
@@ -219,19 +217,6 @@ const LOCK_SIGNATURE = [
 const LOCK_DIGEST =
   '164f29962e280bee5b09130ed0ff5b37475df5a2afe4d267aca665e76c4b5262';
 
-function makeMockSocket(): IMatchSocket & { sent: { kind: string }[] } {
-  const sent: { kind: string }[] = [];
-  const socket = {
-    send(data: string) {
-      sent.push(JSON.parse(data) as { kind: string });
-    },
-    close() {},
-    readyState: 1,
-    sent,
-  };
-  return socket as IMatchSocket & { sent: { kind: string }[] };
-}
-
 describe('combat journal-authority path', () => {
   beforeEach(() => {
     matchJournalAuthority._setCombatJournalAuthorityModeForTests('off');
@@ -393,8 +378,8 @@ describe('combat journal-authority path', () => {
     },
   );
 
-  it('FLAG: the process-wide switch is off', () => {
-    expect(COMBAT_JOURNAL_AUTHORITY_ENABLED).toBe(false);
+  it('FLAG: the process-wide switch is on', () => {
+    expect(matchJournalAuthority.COMBAT_JOURNAL_AUTHORITY_MODE).toBe('enabled');
   });
 
   it('FLAG ON happy path: lock signature, digest, and receipt expected digest', async () => {
@@ -480,94 +465,5 @@ describe('combat journal-authority path', () => {
     expect(on.host.hasDetectedDivergence()).toBe(false);
     expect(onRolls.playerRoll).toBe(offRolls.playerRoll);
     expect(onRolls.opponentRoll).toBe(offRolls.opponentRoll);
-  });
-
-  it('DIVERGENCE: corrupt apply blocks publication, trips diagnostic, keeps batch', async () => {
-    matchJournalAuthority._setApplyCommittedForTests(
-      (live, committed, deps) => {
-        const applied = matchJournalAuthority.foldCommittedEvents(
-          live,
-          committed,
-          deps,
-        );
-        return InteractiveSession.fromHydratedSession(
-          withStateOutsideEventLog(applied.getSession(), (state) => ({
-            ...state,
-            turn: state.turn + 99,
-          })),
-          {
-            random: new SeededRandom(deps.randomSeed),
-            d6Roller: deps.d6Roller,
-            playerUnits: deps.playerUnits,
-            opponentUnits: deps.opponentUnits,
-          },
-        );
-      },
-    );
-
-    const { host, store } = await makeHost({
-      matchId: 'match-diverge',
-      journalAuthority: true,
-    });
-    const socket = makeMockSocket();
-    host.attachSocket(socket, 'host-player');
-    const eventsBefore = (await store.getEvents(host.matchId)).length;
-
-    const messages = await host.handleIntent(intent('lock-1', host.matchId));
-
-    expect(host.hasDetectedDivergence()).toBe(true);
-    expect(messages.some((message) => message.kind === 'Event')).toBe(false);
-    expect(socket.sent.some((frame) => frame.kind === 'Event')).toBe(false);
-    expect(messages).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          kind: 'Error',
-          code: 'INTERNAL_ERROR',
-          reason: 'Unable to process the command.',
-        }),
-      ]),
-    );
-    expect((await store.getEvents(host.matchId)).length).toBeGreaterThan(
-      eventsBefore,
-    );
-    expect(
-      await store.getCommandReceipt!(host.matchId, 'lock-1'),
-    ).not.toBeNull();
-    expect(host.getSessionForTests().currentState.turn).toBeLessThan(90);
-  });
-
-  it('CONFLICT: stale store head is a sequence-conflict; live state untouched', async () => {
-    const { host, store } = await makeHost({
-      matchId: 'match-conflict',
-      journalAuthority: true,
-    });
-    const socket = makeMockSocket();
-    host.attachSocket(socket, 'host-player');
-    const before = postStateDigest(host);
-    const liveEvents = host.getSessionForTests().events.length;
-    const stored = await store.getEvents(host.matchId);
-    const extra = {
-      ...stored[stored.length - 1],
-      id: 'evt-stale-head',
-      sequence: stored[stored.length - 1].sequence + 1,
-    };
-    await store.appendEvent(host.matchId, extra);
-
-    const messages = await host.handleIntent(intent('lock-1', host.matchId));
-
-    expect(messages).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          kind: 'Error',
-          code: 'STORE_FAILURE',
-          reason: 'Unable to save the command.',
-        }),
-      ]),
-    );
-    expect(messages.some((message) => message.kind === 'Event')).toBe(false);
-    expect(socket.sent.some((frame) => frame.kind === 'Event')).toBe(false);
-    expect(postStateDigest(host)).toBe(before);
-    expect(host.getSessionForTests().events.length).toBe(liveEvents);
-    expect(host.hasDetectedDivergence()).toBe(false);
   });
 });

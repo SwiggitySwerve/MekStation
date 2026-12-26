@@ -1,5 +1,4 @@
 import type { IUnitContract } from '@/types/contracts';
-import type { Era } from '@/types/enums/Era';
 /**
  * Shared Types for Unit Pages
  *
@@ -8,6 +7,7 @@ import type { Era } from '@/types/enums/Era';
  */
 import type { TechBase } from '@/types/enums/TechBase';
 import type { WeightClass } from '@/types/enums/WeightClass';
+import type { Era } from '@/types/temporal/Era';
 import type {
   IAerospaceMovement,
   IAerospaceUnit,
@@ -25,6 +25,7 @@ export interface IUnitEntry {
   name: string;
   chassis: string;
   variant: string;
+  clanName?: string;
   tonnage: number;
   techBase: TechBase;
   /** Present when the design mixes both technologies. */
@@ -56,6 +57,7 @@ export interface IUnitDetails
   chassis?: string;
   model?: string;
   variant?: string;
+  clanName?: string;
   tonnage: number;
   unitType?: string;
   configuration?: string;

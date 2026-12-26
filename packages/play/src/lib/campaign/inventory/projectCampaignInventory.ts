@@ -1,7 +1,7 @@
 /**
  * Campaign inventory projection
  *
- * Per `add-campaign-combat-loop` D5: `projectCampaignInventory` is a
+ * `projectCampaignInventory` is a
  * pure function that reads the campaign's repair tickets, salvage
  * allocations, and roster pilot injury state and assembles the frozen
  * `ICampaignInventory` the bay UI (CP2a) renders.
@@ -26,7 +26,14 @@ import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { ISalvageAllocation } from '@/types/campaign/Salvage';
 
 import { isRosterPilotDeparted } from '@/lib/campaign/personnel/statusRules';
-import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
+import {
+  ammoBinAmmo,
+  ammoBinPlace,
+} from '@/lib/campaign/repair/partDisplayName';
+import {
+  inWorkOrder,
+  isActiveRepairTicket,
+} from '@/lib/campaign/repair/repairTicketLifecycle';
 import {
   salvageAcceptanceStatus,
   salvageBayEntries,
@@ -34,53 +41,33 @@ import {
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { isTrooperLocation } from '@/utils/gameplay/infantry/smallUnitLocations';
 
-// =============================================================================
-// Projection Inputs
-// =============================================================================
-
-/**
- * Campaign extension fields the inventory projection reads. All
- * optional — a campaign with no battles fought has none of them, and
- * the projection yields an empty inventory.
- */
-export interface IInventoryProjectionSources {
-  /** Per-location repair tickets (from `repairQueueBuilderProcessor`). */
-  readonly repairQueue?: readonly IRepairTicket[];
-  /** Per-battle salvage allocations (from `salvageProcessor`). */
-  readonly salvageAllocations?: Readonly<Record<string, ISalvageAllocation>>;
-}
-
-/** Campaign narrowed to the projection's read surface. */
-export type ICampaignForInventory = ICampaign & IInventoryProjectionSources;
-
-// =============================================================================
 // Repair Bay Projection
-// =============================================================================
 
-/** Terminal tickets stay in history only while their source can still be replayed. */
+/** The open tickets in work order. Finished ones stay in history only while their source can still be replayed. */
 export function projectRepairBay(
   tickets: readonly IRepairTicket[],
 ): readonly IRepairBayItem[] {
-  return tickets.filter(isActiveRepairTicket).map((ticket) => ({
-    ticketId: ticket.ticketId,
-    unitId: ticket.unitId,
-    kind: ticket.kind,
-    location: ticket.location ?? null,
-    ...(ticket.componentName && { componentName: ticket.componentName }),
-    ...(ticket.kind === 'structure' &&
-      isTrooperLocation(ticket.location ?? '') && {
-        replacements: ticket.pointsToRestore,
-      }),
-    ...(ticket.partsRequired.length === 0 && { needsNoParts: true as const }),
-    expectedHours: ticket.expectedHours,
-    partsReady: ticket.partsRequired.every((part) => part.matched),
-    status: ticket.status,
-  }));
+  return inWorkOrder(tickets)
+    .filter(isActiveRepairTicket)
+    .map((ticket) => ({
+      ticketId: ticket.ticketId,
+      unitId: ticket.unitId,
+      kind: ticket.kind,
+      location: ticket.location ?? ammoBinPlace(ticket.ammoBinId ?? '') ?? null,
+      componentName:
+        ticket.componentName ?? ammoBinAmmo(ticket.ammoBinId ?? ''),
+      ...(ticket.kind === 'structure' &&
+        isTrooperLocation(ticket.location ?? '') && {
+          replacements: ticket.pointsToRestore,
+        }),
+      ...(ticket.partsRequired.length === 0 && { needsNoParts: true as const }),
+      expectedHours: ticket.expectedHours,
+      partsReady: ticket.partsRequired.every((part) => part.matched),
+      status: ticket.status,
+    }));
 }
 
-// =============================================================================
 // Salvage Bay Projection
-// =============================================================================
 
 /**
  * Map an `ISalvageCandidate` disposition onto the frozen two-value bay
@@ -114,9 +101,7 @@ function projectSalvageBay(
   }));
 }
 
-// =============================================================================
 // Medical Bay Projection
-// =============================================================================
 
 /**
  * Map a roster entry's `CampaignPilotStatus` onto the frozen injury
@@ -139,6 +124,7 @@ function mapInjuryLevel(
     case CampaignPilotStatus.KIA:
       return 'kia';
     case CampaignPilotStatus.Active:
+    case CampaignPilotStatus.OnLeave:
     default:
       return 'none';
   }
@@ -148,8 +134,8 @@ function mapInjuryLevel(
  * Project the campaign-roster pilot injury state into frozen
  * `IMedicalBayItem`s.
  *
- * Only non-`Active` pilots enter the medical bay. A wounded pilot with
- * 3+ wounds is escalated from `light` to `serious`. `daysToRecover`
+ * Pilots who are `Active` or on leave do not enter the medical bay. A wounded pilot
+ * with 3+ wounds is escalated from `light` to `serious`. `daysToRecover`
  * comes from the roster entry's `recoveryTime`.
  *
  * @param rosterPilots - roster entries from `useCampaignRosterStore`
@@ -161,6 +147,7 @@ function projectMedicalBay(
   for (const entry of rosterPilots) {
     if (
       entry.status === CampaignPilotStatus.Active ||
+      entry.status === CampaignPilotStatus.OnLeave ||
       isRosterPilotDeparted(entry)
     )
       continue;
@@ -191,9 +178,7 @@ function projectMedicalBay(
   return items;
 }
 
-// =============================================================================
 // Summary
-// =============================================================================
 
 /** Repair rows and every caller's totals share the same projection owner. */
 export function summarizeRepairBay(
@@ -226,9 +211,7 @@ function buildSummary(
   };
 }
 
-// =============================================================================
 // Projection Entry Point
-// =============================================================================
 
 /**
  * Project an `ICampaignInventory` from a campaign's post-battle state.
@@ -246,12 +229,10 @@ export function projectCampaignInventory(
   rosterPilots: readonly ICampaignRosterEntry[],
   generatedAt: string,
 ): ICampaignInventory {
-  const extended = campaign as ICampaignForInventory;
-
-  const repairBay = projectRepairBay(extended.repairQueue ?? []);
+  const repairBay = projectRepairBay(campaign.repairQueue ?? []);
   const salvageBay = projectSalvageBay(
     campaign,
-    extended.salvageAllocations ?? {},
+    campaign.salvageAllocations ?? {},
   );
   const medicalBay = projectMedicalBay(rosterPilots);
 

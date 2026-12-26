@@ -14,7 +14,7 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 
 const invictus = 'grigori-c-grg-o-invictus';
 const dominus = 'grigori-c-grg-oa-dominus';
-const instance = 'mount:recovered:retractable-blade:Left Arm@7,8,9,10';
+const instance = 'mount:Left Arm:retractable-blade:0';
 
 itWithModels(
   'fits the Invictus rail only on its own variant, without crediting a removal on the Dominus',

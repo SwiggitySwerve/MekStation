@@ -35,6 +35,7 @@ import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { headOf } from './viewerHead.test-helpers';
 
 const MATCH = 'm-resume-cursor';
 
@@ -149,7 +150,7 @@ function deliveredEvents(socket: { sent: unknown[] }): {
   return out;
 }
 
-/** Two seated humans; only pA is attached, so only pA is numbered. */
+/** Two seated humans; only pA records what it is sent. */
 async function seatedHost() {
   const store = new InMemoryMatchStore({ quiet: true });
   const now = new Date().toISOString();
@@ -193,7 +194,18 @@ async function seatedHost() {
   await Promise.resolve();
 
   const sockA = makeSocket();
+  // The battle waits for a seated player who is away.
+  host.attachSocket({ send() {}, close() {}, readyState: 1 }, 'pB');
   expect(await host.admitSocket(sockA, 'pA')).not.toBeNull();
+  // Joined as a client is, so its wire names the generation it resumes.
+  await host.handleSessionJoin(
+    sockA,
+    'pA',
+    undefined,
+    undefined,
+    undefined,
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
   return { host, matchId: MATCH, sockA, store };
 }
 
@@ -232,37 +244,6 @@ describe('resuming a viewer from their delivery cursor', () => {
     );
   });
 
-  it('replays the frame the cursor says is missing', async () => {
-    const { host, matchId, sockA } = await seatedHost();
-    for (let n = 0; n < 3; n += 1) await advance(host, n);
-
-    // What pA actually received, in their own numbering.
-    const live = deliveredEvents(sockA);
-    expect(live.length).toBeGreaterThan(1);
-
-    // Delivery frame 0 was the last that arrived; everything from
-    // delivery frame 1 onward was lost in transit.
-    const resumeSocket = makeSocket();
-    await host.handleSessionJoin(
-      resumeSocket as never,
-      'pA',
-      undefined,
-      matchId,
-      0,
-      REPLAY_FIDELITY_READER_MAX_VERSION,
-    );
-
-    const replayed = deliveredEvents(resumeSocket);
-    const firstMissing = live[1];
-    expect(typeof firstMissing?.deliverySequence).toBe('number');
-    // The whole point of the recovery: the first frame they lack has to
-    // be in what comes back, under the SAME delivery number live used.
-    expect(replayed.map((e) => e.deliverySequence)).toContain(
-      firstMissing?.deliverySequence,
-    );
-    expect(replayed.map((e) => e.id)).toContain(firstMissing?.id);
-  });
-
   it('reuses delivery numbers for events already in the viewer record', async () => {
     const { host, matchId, sockA } = await seatedHost();
     for (let n = 0; n < 3; n += 1) await advance(host, n);
@@ -278,6 +259,7 @@ describe('resuming a viewer from their delivery cursor', () => {
       matchId,
       0,
       REPLAY_FIDELITY_READER_MAX_VERSION,
+      headOf(sockA.sent).streamGeneration,
     );
 
     const replayed = deliveredEvents(resumeSocket);
@@ -351,6 +333,7 @@ describe('resuming across an out-of-order sealed reveal', () => {
 
     Object.assign(seated.store, {
       appendViewerDeliveryRecord: async () => {},
+      appendViewerDeliveryRecords: async () => {},
       listViewerDeliveryRecords: async () =>
         record.map((slot, deliverySequence) => ({
           matchId: MATCH,
@@ -367,7 +350,7 @@ describe('resuming across an out-of-order sealed reveal', () => {
   it.each([7, 8, 10])(
     'resuming after delivery %i sends every missing stamp exactly once',
     async (cursor) => {
-      const { host, matchId, record } = await revealOrderedHost();
+      const { host, matchId, record, sockA } = await revealOrderedHost();
       const resumeSocket = makeSocket();
       await host.handleSessionJoin(
         resumeSocket as never,
@@ -376,6 +359,7 @@ describe('resuming across an out-of-order sealed reveal', () => {
         matchId,
         cursor,
         REPLAY_FIDELITY_READER_MAX_VERSION,
+        headOf(sockA.sent).streamGeneration,
       );
 
       const replayed = deliveredEvents(resumeSocket);
@@ -399,7 +383,7 @@ describe('resuming across an out-of-order sealed reveal', () => {
   it.each([7, 8, 10])(
     'resuming after delivery %i discloses no authority number',
     async (cursor) => {
-      const { host, matchId } = await revealOrderedHost();
+      const { host, matchId, sockA } = await revealOrderedHost();
       const resumeSocket = makeSocket();
       await host.handleSessionJoin(
         resumeSocket as never,
@@ -408,6 +392,7 @@ describe('resuming across an out-of-order sealed reveal', () => {
         matchId,
         cursor,
         REPLAY_FIDELITY_READER_MAX_VERSION,
+        headOf(sockA.sent).streamGeneration,
       );
 
       for (const frame of resumeSocket.sent as {

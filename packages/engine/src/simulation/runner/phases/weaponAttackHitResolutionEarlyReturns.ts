@@ -15,7 +15,7 @@ import {
   podAttachLocation,
 } from '@/utils/gameplay/designatorMarkers';
 import { applyDesignatorMarkerApplied } from '@/utils/gameplay/gameState/statusReplay';
-import { isLegLocation } from '@/utils/gameplay/hitLocation';
+import { isLegLocation } from '@/utils/gameplay/legLocations';
 import { resolveLowProfileGlancingHit } from '@/utils/gameplay/quirkModifiers';
 import { entryAt } from '@/utils/indexed';
 
@@ -23,10 +23,7 @@ import type { IWeapon } from '../../ai/types';
 
 import { appendAttackResolvedEvent } from './utils';
 import { applyDamageableCoverProviderHit } from './weaponAttackDamageableCover';
-import {
-  emitDesignatorMarkerApplied,
-  emitZeroDamageDesignatorHit,
-} from './weaponAttackDesignatorMarkers';
+import { emitDesignatorMarkerApplied } from './weaponAttackDesignatorMarkers';
 import {
   consumeWeaponAmmo,
   emitCoveredLegMiss,
@@ -53,23 +50,18 @@ interface IWeaponHitCommonOptions {
 interface IResolveWeaponHitEarlyOptions extends IWeaponHitCommonOptions {
   location: CombatLocation;
   partialCover: boolean;
+  onlyLegs?: boolean;
   damageableCoverProvider?: ILOSDamageableCoverProvider;
   grid?: IHexGrid;
   d6Roller: () => number;
   optionalRules?: readonly string[];
 }
 
-type WeaponHitEarlyResolution =
-  | {
-      readonly resolved: true;
-      readonly currentState: IGameState;
-      readonly isINarcExplosiveAmmo: boolean;
-    }
-  | {
-      readonly resolved: false;
-      readonly currentState: IGameState;
-      readonly isINarcExplosiveAmmo: boolean;
-    };
+interface WeaponHitEarlyResolution {
+  readonly resolved: boolean;
+  readonly currentState: IGameState;
+  readonly isINarcExplosiveAmmo: boolean;
+}
 
 export function resolveZeroProjectileWeaponHit(
   options: IWeaponHitCommonOptions,
@@ -125,7 +117,7 @@ export function resolveWeaponHitEarlyReturn(
     options.ammoWeaponType,
   );
 
-  const partialCoverResult = resolvePartialCoverLegHit(options);
+  const partialCoverResult = resolveCoveredHit(options);
   if (partialCoverResult !== undefined) {
     return {
       resolved: true,
@@ -153,12 +145,13 @@ export function resolveWeaponHitEarlyReturn(
   };
 }
 
-function resolvePartialCoverLegHit(
+function resolveCoveredHit(
   options: IResolveWeaponHitEarlyOptions,
 ): IGameState | undefined {
-  if (!options.partialCover || !isLegLocation(options.location)) {
-    return undefined;
-  }
+  const target = entryAt(options.currentState.units, options.targetId);
+  const legs = isLegLocation(options.location, target);
+  const covered = options.onlyLegs ? !legs : options.partialCover && legs;
+  if (!covered) return undefined;
 
   emitCoveredLegMiss({
     events: options.events,
@@ -179,7 +172,8 @@ function resolvePartialCoverLegHit(
     events: options.events,
     gameId: options.gameId,
     attackerId: options.unitId,
-    provider: options.damageableCoverProvider,
+    // Water takes no damage.
+    provider: options.onlyLegs ? undefined : options.damageableCoverProvider,
     grid: options.grid,
     d6Roller: options.d6Roller,
     damage: resolveLowProfileGlancingHit({
@@ -243,19 +237,26 @@ function emitMarkerHit(
   options: IResolveWeaponHitEarlyOptions,
   currentState: IGameState,
 ): void {
-  emitZeroDamageDesignatorHit({
+  appendAttackResolvedEvent({
     events: options.events,
     gameId: options.gameId,
     turn: currentState.turn,
-    unitId: options.unitId,
-    targetId: options.targetId,
-    weaponId: options.weaponId,
-    attackRoll: options.attackRoll,
-    toHitNumber: options.toHitNumber,
-    location: options.location,
-    weapon: options.weapon,
-    projectileCount: options.projectileCount,
-    firingArc: options.firingArc,
+    payload: {
+      attackerId: options.unitId,
+      targetId: options.targetId,
+      weaponId: options.weaponId,
+      roll: options.attackRoll,
+      toHitNumber: options.toHitNumber,
+      hit: true,
+      location: options.location,
+      damage: 0,
+      heat: options.weapon.heat,
+      ...(options.projectileCount !== undefined
+        ? { projectileCount: options.projectileCount }
+        : {}),
+      attackerArc: options.firingArc,
+    },
+    actorId: options.unitId,
   });
 }
 

@@ -10,16 +10,27 @@ import type {
   CommandAvailability,
   IGameSession,
   IMovementCapability,
+  IRuntimeMovementStateChangedPayload,
 } from '@/types/gameplay';
 import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
 
 import { projectActiveUnitId } from '@/hooks/gameplay/phaseQueueProjection';
 import { BattleDraftContext } from '@/stores/useGameplayStore';
 import { deriveSupplementalDisplayData } from '@/stores/useGameplayStore.session';
-import { GamePhase, GameSide, GameStatus, UNIT_ORDERS } from '@/types/gameplay';
+import {
+  GamePhase,
+  GameSide,
+  GameStatus,
+  isHexCoordinate,
+  MOVEMENT_STATE_ORDERS,
+  UNIT_ORDERS,
+} from '@/types/gameplay';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
+import { weaponsNow } from '@/utils/gameplay/aerospace/podWeapons';
+import { orderedAltitudeDirection } from '@/utils/gameplay/movement/altitudeOrder';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { orderedStealthArmorOn } from '@/utils/gameplay/stealthArmorSwitch';
+import { unitsPresent } from '@/utils/gameplay/transport/passengers';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import {
   buildViewerVisibility,
@@ -32,12 +43,13 @@ import { useGameMovementPlanning } from '../battleMovement/useGameMovementPlanni
 import { GameplayLayout } from '../GameplayLayout';
 import { advanceLabel } from '../turnSequence/turnPresentation';
 import { useServerMelee } from './useServerMelee';
-import { useServerOrders } from './useServerOrders';
+import { serverOrderKey, useServerOrders } from './useServerOrders';
 
 export interface IServerBattleProps {
   readonly session: IGameSession;
   readonly playerSide: GameSide;
   readonly activeUnitId: string | null;
+  /** Undefined while the designs are still being read. */
   readonly playerAdapted?: readonly ISoloCombatProfile[];
   readonly movementCapabilities?: ReadonlyMap<string, IMovementCapability>;
   readonly gate: CommandAvailability;
@@ -47,8 +59,10 @@ export interface IServerBattleProps {
   readonly mode: IServerBattleControls['mode'];
   readonly viewerId?: string;
   readonly paused?: boolean;
+  readonly wentBackTo?: IServerBattleControls['wentBackTo'];
   /** Set for somebody who only watches: shown instead of the orders. */
   readonly watching?: React.ReactNode;
+  readonly detailsAction?: React.ReactNode;
   readonly details: React.ReactNode;
   readonly notice?: React.ReactNode;
 }
@@ -75,15 +89,7 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
     state.units[activeUnitId]?.side === playerSide
       ? activeUnitId
       : null;
-  const key = JSON.stringify([
-    session.id,
-    playerSide,
-    state.turn,
-    state.phase,
-    state.activationIndex,
-    activeUnitId,
-    winner,
-  ]);
+  const key = serverOrderKey(session, playerSide, activeUnitId);
   const send = useCallback(
     (order: CampaignAction) => {
       if (watching || !gate.available || !inSync || !active) return;
@@ -94,15 +100,21 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
           Boolean(winner) !== (order.firstMover !== undefined)
         )
           return;
-      } else if (order.kind === 'ChooseC3Network') {
-        // Not an activation: any unit of the player's own may be named.
+      } else if (
+        order.kind === 'ChooseC3Network' ||
+        order.kind === 'ChooseArrivalHex'
+      ) {
+        // Not an activation: any unit of the player's own may be named, also one
+        // still on its way.
         if (
-          session.currentState.units[order.unitId]?.side !== playerSide ||
+          session.units.find(({ id }) => id === order.unitId)?.side !==
+            playerSide ||
           commandedBy?.(order.unitId)
         )
           return;
       } else if (
         order.kind === 'Concede' ||
+        order.kind === 'DeclareResult' ||
         !actor ||
         ('attackerId' in order ? order.attackerId : order.unitId) !== actor
       )
@@ -125,12 +137,30 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
   );
   const { playerAdapted } = props;
   // Only this player's own catalog loadouts are known to the screen.
+  const { units } = session.currentState;
+  const grid = useMemo(
+    () => createRecoveredGridFromSession(session),
+    [session],
+  );
   const weaponsOf = useCallback(
-    (id: string) =>
-      playerAdapted?.find((unit) => unit.id === id)?.weapons ?? [],
+    (id: string) => {
+      const own = playerAdapted?.find((unit) => unit.id === id);
+      return own ? weaponsNow(own.weapons, units[id], grid) : [];
+    },
+    [playerAdapted, units, grid],
+  );
+  const tonnageOf = useCallback(
+    (id: string) => playerAdapted?.find((unit) => unit.id === id)?.tonnage,
     [playerAdapted],
   );
-  const store = useServerOrders(session, actor, key, send, weaponsOf);
+  const store = useServerOrders(
+    session,
+    actor,
+    key,
+    send,
+    weaponsOf,
+    tonnageOf,
+  );
   return (
     <BattleDraftContext.Provider value={store}>
       <ProjectedBattle
@@ -156,7 +186,9 @@ function ProjectedBattle({
   viewerId,
   mode,
   paused,
+  wentBackTo,
   watching,
+  detailsAction,
   details,
   notice,
   activeUnitId,
@@ -179,18 +211,21 @@ function ProjectedBattle({
   const { source, display, tonnage, viewer } = useMemo(() => {
     // Catalog data belongs only to the seated side. Do not project a
     // remembered opposing loadout when seats change during reconnection.
+    const present = unitsPresent(state);
     const own = (playerAdapted ?? []).filter(
-      (u) => state.units[u.id]?.side === playerSide,
+      (u) => present[u.id]?.side === playerSide,
     );
-    const mounts = new Map(own.map((u) => [u.id, u.weapons]));
-    const { movementByUnit, tonnageByUnit } = projectAdaptedUnits(own);
     const grid = createRecoveredGridFromSession(session);
+    const mounts = new Map(
+      own.map((u) => [u.id, weaponsNow(u.weapons, state.units[u.id], grid)]),
+    );
+    const { movementByUnit, tonnageByUnit } = projectAdaptedUnits(own);
     const read: IGameplaySessionPort = {
       getGrid: () => grid,
       getSession: () => session,
       getState: () => state,
       getMovementCapability: (id) =>
-        state.units[id]?.side === playerSide
+        present[id]?.side === playerSide
           ? (movementByUnit.get(id) ?? movementCapabilities?.get(id) ?? null)
           : null,
       isGameOver: () => state.status === GameStatus.Completed,
@@ -243,17 +278,22 @@ function ProjectedBattle({
             : advanceLabel(state),
           disabled: !allowed || (opponent && !onOpponent),
           disabledReason: gate.available ? undefined : gate.reason,
-          blockerReasons: [],
           onAdvance: () => {
             if (!allowed) return;
             if (opponent) onOpponent?.();
             else send({ kind: 'AdvancePhase' });
           },
         };
-  const missingProfile =
-    !!actor &&
-    ((state.phase === GamePhase.Movement && !movement.capability) ||
-      (state.phase !== GamePhase.Movement && !display.unitWeapons[actor]));
+  const known =
+    !actor ||
+    (state.phase === GamePhase.Movement
+      ? movement.capability
+      : display.unitWeapons[actor]);
+  const missingProfile = known
+    ? undefined
+    : playerAdapted
+      ? 'unavailable'
+      : 'loading';
   const melee = useServerMelee({
     key: orderKey,
     session,
@@ -262,6 +302,9 @@ function ProjectedBattle({
     isHidden: (id) => isUnitHiddenFromViewer(viewer, id),
     tonnageByUnit: tonnage,
     weapons: actor ? display.unitWeapons[actor] : undefined,
+    attackerJumpMP: actor
+      ? source.getMovementCapability(actor)?.jumpMP
+      : undefined,
     send,
   });
   return (
@@ -274,6 +317,8 @@ function ProjectedBattle({
         commandedBy,
         paused,
         watching,
+        detailsAction,
+        wentBackTo,
         source,
         details,
         detailsLabel: mode === 'hosted' ? 'Match Details' : 'Campaign',
@@ -325,6 +370,15 @@ function ProjectedBattle({
             unitId: actor,
             weaponId: payload.weaponId,
           });
+        // The server is told the direction, never an altitude or a cost.
+        if (id === 'runtime-movement-state' && actor) {
+          const direction = orderedAltitudeDirection(
+            state.units[actor],
+            payload as Omit<IRuntimeMovementStateChangedPayload, 'unitId'>,
+          );
+          if (direction)
+            send({ kind: 'ChangeAltitude', unitId: actor, direction });
+        }
         if (id === 'activate-masc' && actor)
           send({
             kind: 'ActivateMovementEnhancement',
@@ -350,7 +404,9 @@ function ProjectedBattle({
               ? { weaponId: payload.weaponId }
               : {}),
           });
-        const order = UNIT_ORDERS.find((each) => each === payload?.order);
+        const order = [...UNIT_ORDERS, ...MOVEMENT_STATE_ORDERS].find(
+          (each) => each === payload?.order,
+        );
         if (
           id === 'choose-c3-network' &&
           typeof payload?.unitId === 'string' &&
@@ -361,8 +417,25 @@ function ProjectedBattle({
             unitId: payload.unitId,
             peerId: payload.peerId,
           });
+        if (
+          id === 'choose-arrival-hex' &&
+          typeof payload?.unitId === 'string' &&
+          (payload.hex === null || isHexCoordinate(payload.hex))
+        )
+          send({
+            kind: 'ChooseArrivalHex',
+            unitId: payload.unitId,
+            hex: payload.hex,
+          });
         if (id === 'unit-order' && actor && order)
-          send({ kind: 'UnitOrder', unitId: actor, order });
+          send({
+            kind: 'UnitOrder',
+            unitId: actor,
+            order,
+            ...(typeof payload?.troopers === 'number' && {
+              troopers: payload.troopers,
+            }),
+          });
         if (id === 'switch-stealth-armor' && actor)
           send({
             kind: 'SwitchStealthArmor',

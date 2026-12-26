@@ -4,15 +4,51 @@
 import { useLayoutEffect, useState } from 'react';
 
 import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
-import type { IGameSession } from '@/types/gameplay';
+import type { GameSide, IGameSession } from '@/types/gameplay';
+import type { ExtraMoveOrder } from '@/types/gameplay/CargoOrder';
 
-import { selectVolleyGroups } from '@/lib/battle-session/planning/attackIntent';
-import { intentToMovementDeclaration } from '@/lib/battle-session/planning/movementIntent';
+import {
+  INITIAL_ATTACK_INTENT_STATE,
+  selectVolleyGroups,
+} from '@/lib/battle-session/planning/attackIntent';
+import {
+  intentToMovementDeclaration,
+  moveWithOrder,
+} from '@/lib/battle-session/planning/movementIntent';
 import { createBattleDraft } from '@/stores/useGameplayStore';
 import { GamePhase } from '@/types/gameplay';
-import { shakeOffSwarmMove } from '@/utils/gameplay/battlearmor/swarmShakeOff';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 type BattleDraft = ReturnType<typeof createBattleDraft>;
+
+/**
+ * Names the one order a draft is for. A unit whose move was cut short is up
+ * again in the same activation, having used more MP each time.
+ */
+export function serverOrderKey(
+  session: IGameSession,
+  playerSide: GameSide,
+  activeUnitId: string | null,
+): string {
+  const { turn, phase, activationIndex, units } = session.currentState;
+  return JSON.stringify([
+    session.id,
+    playerSide,
+    turn,
+    phase,
+    activationIndex,
+    activeUnitId,
+    pendingInitiativeWinner(session),
+    activeUnitId && units[activeUnitId]?.movingOnAfterFall?.mpSpent,
+  ]);
+}
+
+/** The order as a message holds it. */
+function extraOrder(order: ExtraMoveOrder | undefined) {
+  return order && 'cargo' in order
+    ? { cargo: { ...order.cargo, unitIds: [...order.cargo.unitIds] } }
+    : order;
+}
 
 export function useServerOrders(
   session: IGameSession,
@@ -20,6 +56,7 @@ export function useServerOrders(
   orderKey: string,
   send: (action: CampaignAction) => void,
   weaponsOf: ReturnType<BattleDraft['getState']>['hexAttackWeapons'],
+  tonnageOf: ReturnType<BattleDraft['getState']>['hexAttackTonnage'],
 ): BattleDraft {
   // A fresh store drops the previous unit's draft before a render, without
   // remounting the map or resetting the camera on every order.
@@ -48,7 +85,7 @@ export function useServerOrders(
           mover.position,
           mover.facing,
         );
-        const move = order ? shakeOffSwarmMove(composed, mover) : composed;
+        const move = order ? moveWithOrder(composed, mover, mode) : composed;
         if (!move) return;
         send({
           kind: 'Move',
@@ -61,7 +98,8 @@ export function useServerOrders(
           ...(move.backwardHexes
             ? { backwardHexes: [...move.backwardHexes] }
             : {}),
-          ...order,
+          ...(move.stayProne ? { stayProne: true } : {}),
+          ...extraOrder(order),
         });
       },
       commitComposedVolley: () => {
@@ -94,7 +132,17 @@ export function useServerOrders(
         });
       },
       holdFire: pass,
+      commitFlight: (unitId, orders) => {
+        if (unitId !== actor || state.phase !== GamePhase.Movement) return;
+        if (orders) send({ kind: 'Fly', unitId, orders });
+        else pass();
+      },
+      commitAntiMekOrder: (targetId, attackType) => {
+        if (!actor || state.phase !== GamePhase.WeaponAttack) return;
+        send({ kind: 'Physical', attackerId: actor, targetId, attackType });
+      },
       hexAttackWeapons: weaponsOf,
+      hexAttackTonnage: tonnageOf,
       commitHexAttack: (order) => {
         if (!actor || state.phase !== GamePhase.WeaponAttack) return;
         send({
@@ -103,8 +151,34 @@ export function useServerOrders(
           hex: { q: order.hex.q, r: order.hex.r },
           weaponIds: [...order.weaponIds],
         });
+        // The next target of a unit that keeps firing starts a new draft.
+        store.setState({ attackIntent: INITIAL_ATTACK_INTENT_STATE });
+      },
+      commitStrafe: ({ attackerId, hexes, weaponIds }) => {
+        if (attackerId !== actor || state.phase !== GamePhase.WeaponAttack)
+          return;
+        send({
+          kind: 'Strafe',
+          attackerId,
+          hexes: hexes.map(({ q, r }) => ({ q, r })),
+          weaponIds: [...weaponIds],
+        });
+      },
+      commitBombing: ({ attackerId, bombing, drops }) => {
+        if (attackerId !== actor || state.phase !== GamePhase.WeaponAttack)
+          return;
+        send({
+          kind: 'Bomb',
+          attackerId,
+          bombing,
+          drops: drops.map(({ hex: { q, r }, he, cluster }) => ({
+            hex: { q, r },
+            he,
+            cluster,
+          })),
+        });
       },
     });
-  }, [store, session, actor, send, weaponsOf]);
+  }, [store, session, actor, send, weaponsOf, tonnageOf]);
   return store;
 }

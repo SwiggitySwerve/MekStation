@@ -29,7 +29,6 @@ import type { InteractiveSession } from '@/engine/InteractiveSession';
 import { ConcedeButton } from '@/components/gameplay/ConcedeButton';
 import { GameplayLayout } from '@/components/gameplay/GameplayLayout';
 import { GameEngine } from '@/engine/GameEngine';
-import { MECH_LOCATIONS } from '@/lib/battle-session/DamageCalculator';
 import {
   flushMatchLogWrites,
   matchLogStorage,
@@ -52,6 +51,7 @@ import {
   type IGameSession,
   type IGameUnit,
 } from '@/types/gameplay';
+import { MEK_AIMED_LOCATIONS } from '@/types/gameplay/CombatLocationTypes';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 
@@ -62,7 +62,7 @@ const adapterModule = jest.requireMock(
 };
 const mockAdaptUnit = adapterModule.__mockAdaptUnit;
 
-const MAP_RADIUS = 7;
+const MAP_RADIUS = 5;
 
 if (typeof globalThis.structuredClone === 'undefined') {
   Object.defineProperty(globalThis, 'structuredClone', {
@@ -90,8 +90,9 @@ function makeWeapon(id: string): IWeapon {
 function makeAdaptedUnit(id: string, side: GameSide): IAdaptedUnit {
   // The seeded volley can hit any location. Supply a complete test unit
   // so the persisted damage event always has both remaining values.
+  const locations = MEK_AIMED_LOCATIONS.filter((l) => l !== 'center_leg');
   const points = (value: number) =>
-    Object.fromEntries(MECH_LOCATIONS.map((location) => [location, value]));
+    Object.fromEntries(locations.map((location) => [location, value]));
   return {
     id,
     side,
@@ -304,7 +305,7 @@ function boardPass(): HTMLElement {
   const host = screen.getByTestId('compact-pass');
   expect(host).toBeVisible();
   expect(screen.getByTestId('hex-map-container')).toContainElement(host);
-  return within(host).getByRole('button', { name: 'Pass activation' });
+  return within(host).getByRole('button', { name: 'Pass Activation' });
 }
 
 /** Keep the shooting fixture two hexes apart to avoid the early melee window. */
@@ -431,13 +432,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
   );
 
   it('adopts polled completion before navigation through the same store owner', () => {
-    const pendingFrames: FrameRequestCallback[] = [];
-    const frames = jest
-      .spyOn(window, 'requestAnimationFrame')
-      .mockImplementation((callback) => {
-        pendingFrames.push(callback);
-        return pendingFrames.length;
-      });
+    jest.useFakeTimers();
     const battle = makeInteractiveSession();
     useGameplayStore.getState().setInteractiveSession(battle);
     const navigationSnapshots: IGameSession[] = [];
@@ -455,7 +450,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
     const before = battle.getSession();
     act(() => {
       battle.concede(GameSide.Opponent);
-      for (const callback of [...pendingFrames]) callback(0);
+      jest.advanceTimersByTime(50);
     });
     expect(navigationSnapshots).toHaveLength(1);
     expect(navigationSnapshots[0]?.currentState.result).toEqual({
@@ -465,7 +460,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
     expect(
       navigationSnapshots[0]?.events.slice(0, before.events.length),
     ).toEqual(before.events);
-    frames.mockRestore();
+    jest.useRealTimers();
   });
 
   it('refuses a stale concession component after another match owns the store', () => {
@@ -525,7 +520,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
       expect(pass).toBeEnabled();
       expect(pass).toHaveTextContent(/^Pass$/);
       expect(
-        screen.getAllByRole('button', { name: 'Pass activation' }),
+        screen.getAllByRole('button', { name: 'Pass Activation' }),
       ).toEqual([pass]);
       expect(screen.getByTestId('compact-orders')).toBeVisible();
       expect(screen.queryByTestId('sp-advance-phase-button')).toBeNull();
@@ -617,6 +612,9 @@ describe('fix-battle-phase-progression Task Group 2', () => {
           expect(orders).toHaveTextContent(/Evading/);
         } else expect(screen.queryByTestId('compact-orders')).toBeNull();
         let pass: HTMLElement;
+        expect(
+          panel.closest('[data-battle-root]')!.hasAttribute('data-pass-beside'),
+        ).toBe(screen.queryByTestId('compact-pass') !== null);
         if (width === WIDE) {
           // A wide board keeps Pass beside the order and explains it from
           // the centred phase pill.
@@ -635,7 +633,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
           expect(panel).toHaveAttribute('data-battle-panel', 'orders');
           expect(explanation()).toBeVisible();
           expect(screen.queryByTestId('compact-pass')).toBeNull();
-          pass = within(panel).getByRole('button', { name: 'Pass activation' });
+          pass = within(panel).getByRole('button', { name: 'Pass Activation' });
         } else {
           expect(screen.getByTestId('compact-pass')).toHaveTextContent(
             /Evading/,
@@ -643,7 +641,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
           pass = boardPass();
         }
         expect(
-          screen.getAllByRole('button', { name: 'Pass activation' }),
+          screen.getAllByRole('button', { name: 'Pass Activation' }),
         ).toEqual([pass]);
         expect(pass).toBeEnabled();
         // No wheel, composer, melee plan or modal is offered to an evader.
@@ -694,7 +692,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
         // would let a miss on the torso controls throw the shot away.
         expect(screen.getByRole('button', { name: 'Hold Fire' })).toBeEnabled();
         expect(
-          screen.queryByRole('button', { name: 'Pass activation' }),
+          screen.queryByRole('button', { name: 'Pass Activation' }),
         ).toBeNull();
 
         fireEvent.click(screen.getByTestId('weapon-wheel-grip'));
@@ -728,7 +726,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
         ).toBeEnabled();
         expect(
           screen.queryByRole('button', {
-            name: /^(Hold Fire|Pass activation)$/,
+            name: /^(Hold Fire|Pass Activation)$/,
           }),
         ).toBeNull();
         expect(screen.queryByRole('dialog')).toBeNull();
@@ -756,7 +754,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
         fireEvent.click(review);
         expect(review).toHaveAttribute('aria-expanded', 'true');
         const results = screen.getByRole('region', {
-          name: 'Shooting results',
+          name: 'Shooting Results',
         });
         expect(controls).toContainElement(results);
         expect(within(results).getByTestId('shot-outcome')).toBeVisible();

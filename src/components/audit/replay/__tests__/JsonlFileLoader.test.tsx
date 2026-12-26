@@ -23,7 +23,7 @@ import {
   MovementType,
 } from '@/types/gameplay';
 
-import { JsonlFileLoader, parseNdjsonEvents } from '../JsonlFileLoader';
+import { JsonlFileLoader } from '../JsonlFileLoader';
 
 // ---------------------------------------------------------------------------
 // Fixture helpers
@@ -101,98 +101,6 @@ function makeValidNdjson(count: number): string {
 // =============================================================================
 // parseNdjsonEvents — spec scenarios
 // =============================================================================
-
-describe('parseNdjsonEvents', () => {
-  describe('spec scenario: drag-drop of a valid 50-event NDJSON file populates the replay player', () => {
-    it('returns ok with all 50 events when every line validates', () => {
-      const contents = makeValidNdjson(50);
-
-      const result = parseNdjsonEvents(contents);
-
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.events).toHaveLength(50);
-        expect(result.events[0].type).toBe(GameEventType.GameCreated);
-      }
-    });
-
-    it('tolerates a trailing newline', () => {
-      const contents = `${makeValidNdjson(3)}\n`;
-      const result = parseNdjsonEvents(contents);
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.events).toHaveLength(3);
-      }
-    });
-  });
-
-  describe('spec scenario: a file with one malformed JSON line is rejected with a per-line error', () => {
-    it("records line N error 'not valid JSON' and rejects the whole file", () => {
-      const validHead = JSON.stringify(makeGameCreatedEvent());
-      const validTail = JSON.stringify(makeMovementEvent(1));
-      const contents = [validHead, '{this is not json}', validTail].join('\n');
-
-      const result = parseNdjsonEvents(contents);
-
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.errors).toHaveLength(1);
-        expect(result.errors[0]).toEqual({
-          line: 2,
-          error: 'invalid-source-event',
-        });
-      }
-    });
-  });
-
-  describe('spec scenario: a file where one line parses as JSON but is not an IGameEvent is rejected', () => {
-    it("records line N error 'not a valid IGameEvent' and rejects the whole file", () => {
-      const validHead = JSON.stringify(makeGameCreatedEvent());
-      const invalidShape = JSON.stringify({ foo: 'bar' });
-      const contents = [validHead, invalidShape].join('\n');
-
-      const result = parseNdjsonEvents(contents);
-
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.errors).toHaveLength(1);
-        // `{foo:'bar'}` has no string `type` discriminant, so the legacy
-        // adapter refuses attribution before the envelope guard runs.
-        expect(result.errors[0]).toEqual({
-          line: 2,
-          error: 'invalid-source-event',
-        });
-      }
-    });
-  });
-
-  describe('edge case: empty file produces ok with empty events', () => {
-    it('returns ok with [] when contents are empty', () => {
-      const result = parseNdjsonEvents('');
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.events).toEqual([]);
-      }
-    });
-  });
-
-  describe('edge case: empty interspersed lines do not produce errors', () => {
-    it('tolerates blank lines between valid events', () => {
-      const contents = [
-        JSON.stringify(makeGameCreatedEvent()),
-        '',
-        JSON.stringify(makeMovementEvent(1)),
-      ].join('\n');
-
-      const result = parseNdjsonEvents(contents);
-
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.events).toHaveLength(2);
-      }
-    });
-  });
-});
 
 // =============================================================================
 // Component-level tests

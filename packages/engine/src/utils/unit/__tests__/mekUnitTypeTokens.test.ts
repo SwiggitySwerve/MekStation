@@ -3,8 +3,6 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import * as adapterFields from '@/engine/adapters/CompendiumAdapter.fields';
-import * as adapterUnitIdentity from '@/engine/adapters/CompendiumAdapter.unitIdentity';
-import { isBattleMechLikeUnitType } from '@/utils/gameplay/movement/terrainPsrTriggers';
 import {
   isLamUnitType,
   isMekFamilyUnitTypeKey,
@@ -13,6 +11,7 @@ import {
   isQuadVeeUnitType,
   isTripodMekUnitType,
   normalizedKey,
+  isBattleMechLikeUnitType,
 } from '@/utils/unit/mekUnitTypeTokens';
 
 describe('mekUnitTypeTokens (shared pure token normalization and Mek identity owner)', () => {
@@ -93,13 +92,6 @@ describe('mekUnitTypeTokens (shared pure token normalization and Mek identity ow
 
   it('preserves exact exports through CompendiumAdapter facades', () => {
     expect(adapterFields.normalizedKey).toBe(normalizedKey);
-    expect(adapterUnitIdentity.isMekUnitType).toBe(isMekUnitType);
-    expect(adapterUnitIdentity.isLamUnitType).toBe(isLamUnitType);
-    expect(adapterUnitIdentity.isQuadVeeUnitType).toBe(isQuadVeeUnitType);
-    expect(adapterUnitIdentity.isQuadMekStandUpUnitType).toBe(
-      isQuadMekStandUpUnitType,
-    );
-    expect(adapterUnitIdentity.isTripodMekUnitType).toBe(isTripodMekUnitType);
   });
 
   it('preserves legacy omitted unitType semantics in isBattleMechLikeUnitType', () => {

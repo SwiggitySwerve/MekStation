@@ -23,6 +23,9 @@ import {
 import { calculateHeatDissipation } from '@/utils/construction/heatSinkCalculations';
 import { itemAt } from '@/utils/indexed';
 
+import { capitalSheetWeapons } from './capitalSheetInventory';
+import { capitalCargoLines } from './capitalSheetTransport';
+
 const ARMOR_CODES: Readonly<Record<string, string>> = {
   NOSE: 'NOS',
   LEFT_SIDE: 'LS',
@@ -92,13 +95,7 @@ function capitalItem(sourceIndex: number, id: string, name: string) {
 }
 
 /** Project validated source facts and existing domain owners; no saved BV estimate. */
-export function extractCapitalData(
-  source: IUnitContract,
-): ICapitalRecordSheetData {
-  return projectCapitalData(source);
-}
-
-function projectCapitalData(source: IUnitContract) {
+export function extractCapitalData(source: IUnitContract) {
   const shipType = String(source.unitType);
   const motionType =
     typeof source.motionType === 'string' ? source.motionType : undefined;
@@ -132,9 +129,10 @@ function projectCapitalData(source: IUnitContract) {
     chassis: source.chassis ?? view.name,
     model: source.model ?? '',
     tonnage: view.tonnage,
-    techBase: view.techBase,
+    techBase: String(source.techBase) === 'MIXED' ? 'Mixed' : view.techBase,
     rulesLevel: String(source.rulesLevel),
     era: String(source.era),
+    ...(typeof source.role === 'string' ? { role: source.role } : {}),
     ...(view.bv.scope === 'complete' ? { battleValue: view.bv.total } : {}),
   };
   return {
@@ -173,7 +171,35 @@ function projectCapitalData(source: IUnitContract) {
     ),
     weaponBays,
     unresolved: resolution.unresolved,
+    sheet: {
+      ...capitalSheetWeapons(
+        shipType,
+        motionType,
+        mounts.map((mount, i) => ({
+          ...mount,
+          name: itemAt(source.equipment!, i).name ?? mount.equipmentId,
+        })),
+        resolution,
+        capitalType,
+      ),
+      // Aero.initializeThresh: a tenth of the arc's armor, rounded up
+      // (Aero.java:1728-1731).
+      thresholds: Object.fromEntries(
+        Object.entries(source.armor?.byArc ?? {}).map(([arc, points]) => [
+          arc,
+          Math.ceil(points / 10),
+        ]),
+      ),
+      cargo: capitalCargoLines(source.transporters),
+      gravDecks: (source.gravDecks ?? []) as readonly number[],
+      lithiumFusion: source.hasLFBattery === true,
+      // Entity.isClan() follows the chassis of a mixed design.
+      clan:
+        String(source.techBase) === 'CLAN' ||
+        (String(source.techBase) === 'MIXED' &&
+          source.componentTechBases?.chassis === 'CLAN'),
+    },
   };
 }
 
-export type ICapitalRecordSheetData = ReturnType<typeof projectCapitalData>;
+export type ICapitalRecordSheetData = ReturnType<typeof extractCapitalData>;

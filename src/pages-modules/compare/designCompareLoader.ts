@@ -31,8 +31,6 @@ import {
 } from './designDiff';
 import { recordFamily } from './recordFamily';
 
-export type { CompareFetch } from './compareFetch';
-
 export type CompareLoadErrorKind =
   | 'not-found'
   | 'version-missing'
@@ -361,7 +359,11 @@ export async function loadDesignComparison(
     lineage,
     diff: diffDesigns(
       toComparableDesign(design.value.raw, design.value.label),
-      toComparableDesign(loadedBase.raw, loadedBase.label),
+      toComparableDesign(
+        loadedBase.raw,
+        loadedBase.label,
+        loadedBase.ref.kind === 'stock',
+      ),
     ),
   };
 }

@@ -3,12 +3,12 @@ import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipme
 import type { UnitState } from '@/unit-editor/unitState';
 
 import {
-  isSourceMarkerRemoved,
+  keptSourceCells,
   matchSourceMounts,
   type IMechBVContext,
 } from '@/services/construction/editableMechProjection';
 import { getMTFCriticalSlotSystemIdentity } from '@/services/conversion/MTFVocabulary';
-import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotEquipment';
+import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotGrid';
 import { classifyCriticalSlotNoticeEntry } from '@/services/units/unitLoaderService/criticalSlotNoticeGroups';
 import { CriticalSlotEntrySubkind } from '@/services/units/unitLoaderService/criticalSlotNoticeTypes';
 import {
@@ -28,6 +28,7 @@ import {
   type GyroType,
   getGyroDefinition,
 } from '@/types/construction/GyroType';
+import { openedJumpJets } from '@/utils/construction/frankenJump';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { syncFrankenStructureToChassis } from '@/utils/construction/structureCalculations';
 
@@ -124,8 +125,9 @@ export class SourceSlotConflict extends Error {}
 function changedSlotSystem(
   cell: ISourceOnlyCriticalSlot,
   state: UnitState,
-  { source, equipment, types }: IMechBVContext,
+  context: IMechBVContext,
 ): string | undefined {
+  const { source, equipment, types } = context;
   if (cell.kind === 'heat-sink') {
     if (
       types.heatSinkType !== state.heatSinkType ||
@@ -138,8 +140,10 @@ function changedSlotSystem(
   if (cell.kind !== 'mobility' && cell.kind !== 'unclassified') return;
   const movement = mapMovementConfiguration(source.movement);
   const jumpChanged =
-    movement.jumpMP !== state.jumpMP ||
-    movement.jumpJetType !== state.jumpJetType;
+    openedJumpJets(
+      { frankenStructure: source.structure, equipment, bvContext: context },
+      movement.jumpMP,
+    ) !== state.jumpMP || movement.jumpJetType !== state.jumpJetType;
   const enhancementChanged =
     installedMovementEnhancement(
       movement.enhancement,
@@ -206,16 +210,7 @@ export function preserveSourceOnlyCells(
   if (!context?.sourceOnlySlots?.length) return;
   const sameFrame = matchesFrame(state, context);
   const syncedDonors = !sameFrame && hasSyncedDonors(state, context);
-  for (const cell of context.sourceOnlySlots) {
-    if (
-      isSourceMarkerRemoved(
-        cell,
-        context.types,
-        state.armorType,
-        state.internalStructureType,
-      )
-    )
-      continue;
+  for (const cell of keptSourceCells(state)) {
     const { location, slot, text } = cell;
     const conflict = changedSlotSystem(cell, state, context);
     if (
@@ -235,7 +230,7 @@ export function preserveSourceOnlyCells(
       // Transient conflicts must not break dirty checks or prevent draft recovery.
       if (purpose === 'fingerprint') continue;
       throw new SourceSlotConflict(
-        `The ${conflict ?? 'layout'} edit conflicts with read-only ${text} at ${location} [${slot}]. Your draft remains open.`,
+        `The ${conflict ?? 'layout'} edit conflicts with read-only ${text} at ${location}, slot ${slot + 1}. Your draft remains open.`,
       );
     }
     const slots = (result[location] ??= Array.from(

@@ -5,36 +5,57 @@ import type {
   IAttackResolvedPayload,
   CombatLocation,
   IAmmoSlotState,
+  FiringArc,
 } from '@/types/gameplay';
 import type {
   AimedLocation,
   CalledShot,
 } from '@/types/gameplay/CombatLocationTypes';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
+import type { UnitDestroyedCause } from '@/types/gameplay/UnitDestroyedCause';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 import type { ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
 
+import { GamePhase } from '@/types/gameplay';
+import { getFrontCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
+import { atmRound } from '@/utils/gameplay/ammoTracking/state';
 import { armorPiercingCriticalModifier } from '@/utils/gameplay/armorPiercing';
+import {
+  isPopUpMineLauncher,
+  popUpMineMekHit,
+} from '@/utils/gameplay/battlearmor/popUpMines';
+import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 import {
   checkTACTrigger,
   processTAC,
 } from '@/utils/gameplay/criticalHitResolution';
 import { humanTroCriticalModifier } from '@/utils/gameplay/criticalHitResolution/humanTro';
+import { lostThisPhase } from '@/utils/gameplay/criticalHitResolution/phaseLosses';
 import {
   armorNegatedHit,
+  criticalRollTargetOf,
   hardenedCriticalModifier,
   phaseDamageOf,
   resolveDamage,
+  takeOffLocation,
 } from '@/utils/gameplay/damage';
+import { withImpHits } from '@/utils/gameplay/damage/improvedMagneticPulse';
 import { resolveNeuralFeedback } from '@/utils/gameplay/damage/neuralFeedback';
-import { weaponHitKind } from '@/utils/gameplay/damage/specialArmor';
-import { hitEffect, withTargetHeat } from '@/utils/gameplay/damage/targetHeat';
-import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
+import {
+  popUpMineCriticalModifier,
+  weaponHitKind,
+} from '@/utils/gameplay/damage/specialArmor';
+import {
+  hitEffect,
+  withFlames,
+  withTargetHeat,
+} from '@/utils/gameplay/damage/targetHeat';
+import { isFragmentationBin } from '@/utils/gameplay/fragmentation';
 import {
   determineCalledHitLocation,
   determineHitLocation,
 } from '@/utils/gameplay/hitLocation';
-import { getPrototypeCriticalHitModifier } from '@/utils/gameplay/quirkModifiers';
+import { resolveLowProfileGlancingHit } from '@/utils/gameplay/quirkModifiers';
 import { criticalSlotsNow } from '@/utils/gameplay/weaponExplosion';
 import { entryAt } from '@/utils/indexed';
 
@@ -45,15 +66,16 @@ import {
   applyDamageResultToState,
   buildDamageState,
 } from '../SimulationRunnerState';
+import { rollMountJam } from './mountJam';
 import { emitNeuralFeedbackPilotEvent } from './neuralFeedbackEvents';
 import { appendAttackResolvedEvent } from './utils';
 import {
   applyCritAmmoExplosions,
   applyDumpingAmmoExplosions,
 } from './weaponAttackAmmoExplosions';
-import { emitCritEvents, toFiringArc } from './weaponAttackHelpers';
+import { shelterRunnerBlows } from './weaponAttackDamageableCover';
+import { emitCritEvents } from './weaponAttackHelpers';
 import {
-  type DestructionCause,
   applyDamageThresholdPSR,
   consumeWeaponAmmo,
   emitDamageChainEvents,
@@ -70,10 +92,7 @@ import {
   persistDamageManifest,
   resolveWeaponHitDamage,
 } from './weaponAttackHitResolutionState';
-import {
-  applyCriticalPSRTriggers,
-  applyLegDamagePSR,
-} from './weaponAttackPsrTriggers';
+import { applyCriticalPSRTriggers } from './weaponAttackPsrTriggers';
 
 /**
  * Resolve a single confirmed weapon hit against a target unit: roll the
@@ -103,13 +122,15 @@ export function resolveWeaponHit(options: {
   mode?: WeaponFireMode;
   attackRoll: number;
   toHitNumber: number;
-  firingArc: 'front' | 'left' | 'right' | 'rear';
+  firingArc: FiringArc;
   /**
    * Whether the target is in partial cover. When true, a hit whose
    * hit-location roll lands on a leg is converted to a miss (Total Warfare
    * p. 53) — the cover absorbs the shot.
    */
   partialCover: boolean;
+  /** The shot reaches the legs and nothing else. */
+  onlyLegs?: boolean;
   /** The location of the target the shot was aimed at. */
   aimedLocation?: AimedLocation;
   calledShotDirection?: CalledShot;
@@ -167,8 +188,74 @@ export function resolveWeaponHit(options: {
     });
   }
 
-  const native = tryResolveNativeRunnerHit(options);
-  if (native) return native;
+  const mine = isPopUpMineLauncher(weaponId, weapon.name);
+  // A building takes its part of a hit on a unit inside it, before that unit's
+  // own damage. The 'Mech path does it once cover has had its say.
+  const shelter = (damage: number) => {
+    // A mine goes off inside the building.
+    if (!(damage > 0) || options.mode === 'Heat' || mine) return damage;
+    const sheltered = shelterRunnerBlows({
+      state: currentState,
+      events,
+      gameId,
+      grid,
+      phase: GamePhase.WeaponAttack,
+      attackerId: unitId,
+      targetId,
+      damages: [damage],
+    });
+    currentState = sheltered.state;
+    return sheltered.damages[0] ?? damage;
+  };
+  const { combatState: native, unitQuirks } = entryAt(
+    currentState.units,
+    targetId,
+  );
+  const glancing = resolveLowProfileGlancingHit({
+    // A mine has no shot that could glance off.
+    targetQuirks: mine ? undefined : unitQuirks,
+    attackRoll,
+    toHitNumber,
+    damage: weapon.damage,
+    projectileResolved: projectileCount !== undefined,
+  });
+  const reaching = native ? shelter(glancing.damage) : weapon.damage;
+  const harmless = weapon.damage === 0 && isFragmentationBin(options.roundBin);
+  if (harmless || (native && reaching === 0 && glancing.damage > 0)) {
+    appendAttackResolvedEvent({
+      events,
+      gameId,
+      turn: currentState.turn,
+      payload: {
+        attackerId: unitId,
+        targetId,
+        weaponId,
+        roll: attackRoll,
+        toHitNumber,
+        hit: true,
+        damage: 0,
+        heat: weapon.heat,
+        attackerArc: firingArc,
+      },
+      actorId: unitId,
+    });
+    return consumeWeaponAmmo({
+      currentState,
+      events,
+      gameId,
+      attackerId: unitId,
+      weapon,
+      ammoWeaponType,
+      ammoSpent: options.ammoSpent,
+    });
+  }
+  const nativeState = tryResolveNativeRunnerHit({
+    ...options,
+    currentState,
+    weapon: { ...weapon, damage: reaching },
+    glancingModifier: glancing.criticalHitModifier,
+  });
+  if (nativeState) return nativeState;
 
   const { calledShotDirection: called } = options;
   const hitOptions = {
@@ -184,15 +271,11 @@ export function resolveWeaponHit(options: {
       unitId: targetId,
     },
   };
-  const hitLocationResult =
-    called === 'high' || called === 'low'
-      ? determineCalledHitLocation(
-          called,
-          toFiringArc(firingArc),
-          d6Roller,
-          hitOptions,
-        )
-      : determineHitLocation(toFiringArc(firingArc), d6Roller, hitOptions);
+  const hitLocationResult = mine
+    ? popUpMineMekHit(firingArc)
+    : called === 'high' || called === 'low'
+      ? determineCalledHitLocation(called, firingArc, d6Roller, hitOptions)
+      : determineHitLocation(firingArc, d6Roller, hitOptions);
   const location = hitLocationResult.location;
   currentState = applyHitLocationEdgePoints(
     currentState,
@@ -216,6 +299,7 @@ export function resolveWeaponHit(options: {
     firingArc,
     location,
     partialCover,
+    onlyLegs: options.onlyLegs,
     damageableCoverProvider,
     grid,
     d6Roller,
@@ -229,47 +313,85 @@ export function resolveWeaponHit(options: {
       baseDamage: weapon.damage,
       isINarcExplosiveAmmo: earlyResolution.isINarcExplosiveAmmo,
       location,
-      target: currentState.units[targetId],
+      target: mine ? undefined : currentState.units[targetId],
       attackRoll,
       toHitNumber,
       projectileCount,
     });
 
+  const damageReaching = shelter(shotDamage);
+  const stopped = shotDamage > 0 && damageReaching === 0;
+
   // Before the hit's own damage (TWDamageManager.java:950-960).
-  currentState = applyDumpingAmmoExplosions(
-    {
-      events,
-      gameId,
-      targetId,
-      unitId,
-      d6Roller,
-      weaponsByUnit,
-      manifestsByUnit,
-      optionalRules,
-    },
-    currentState,
-    [location],
-  );
+  if (!stopped)
+    currentState = applyDumpingAmmoExplosions(
+      {
+        events,
+        gameId,
+        targetId,
+        unitId,
+        d6Roller,
+        weaponsByUnit,
+        manifestsByUnit,
+        optionalRules,
+      },
+      currentState,
+      [location],
+    );
 
   const targetBefore = entryAt(currentState.units, targetId);
   const { damage, targetHeat } = hitEffect(
-    {
-      weaponId: weapon.id,
-      weaponName: weapon.name,
-      damage: shotDamage,
-      mode: options.mode,
-    },
+    withFlames(
+      currentState.units[unitId],
+      {
+        weaponId: weapon.id,
+        weaponName: weapon.name,
+        damage: damageReaching,
+        mode: options.mode,
+      },
+      shotDamage,
+    ),
     targetBefore,
     location,
     d6Roller,
     optionalRules,
   );
+  // The building stopped all of it: nothing is struck, though heat still lands.
+  if (stopped) {
+    appendWeaponHitResolvedEvent({
+      events,
+      gameId,
+      turn: currentState.turn,
+      unitId,
+      targetId,
+      weaponId,
+      attackRoll,
+      toHitNumber,
+      location,
+      damage,
+      targetHeat,
+      heat: weapon.heat,
+      projectileCount,
+      firingArc,
+      hitLocationResult,
+    });
+    return consumeWeaponAmmo({
+      currentState: withTargetHeat(currentState, targetId, targetHeat),
+      events,
+      gameId,
+      attackerId: unitId,
+      weapon,
+      ammoWeaponType,
+      ammoSpent: options.ammoSpent,
+    });
+  }
   const damageState = buildDamageState(
     targetBefore,
+    currentState.phase,
     currentState.units[unitId]?.position,
   );
 
-  // Per `add-combat-fidelity-suite` Phase 3: thread a
+  // Thread a
   // `criticalContext` into the damage state so `resolveDamage`
   // dispatches `resolveCriticalHits` per location where the
   // 2d6 trigger crosses 8+. The context bundles the resolver's
@@ -283,11 +405,13 @@ export function resolveWeaponHit(options: {
     targetBefore.componentDamage ?? buildDefaultComponentDamageState();
   const criticalHitModifier =
     lowProfileCriticalHitModifier +
-    humanTroCriticalModifier(currentState.units[unitId], targetBefore) +
-    getPrototypeCriticalHitModifier(
-      targetBefore.unitQuirks,
-      targetBefore.unitType,
-    );
+    humanTroCriticalModifier(currentState.units[unitId], targetBefore);
+  const lostBefore = lostThisPhase(
+    events,
+    targetId,
+    currentState.turn,
+    GamePhase.WeaponAttack,
+  );
   const damageStateWithCtx = {
     ...damageState,
     turn: currentState.turn,
@@ -297,6 +421,8 @@ export function resolveWeaponHit(options: {
       componentDamage: targetComponentDamage,
       criticalHitModifier,
       optionalRules,
+      gyroType: targetBefore.gyroType,
+      lostThisPhase: lostBefore,
     },
   };
   const damageResult = resolveDamage(
@@ -321,18 +447,26 @@ export function resolveWeaponHit(options: {
   // A hit without damage lists no location and scores no critical
   // (TWDamageManager.java:796).
   const extraRolls: (readonly [CombatLocation, number])[] = [];
+  let { locationDamages } = damageResult.result;
   if (tacLocation && firstHit && !armorNegatedHit(firstHit))
     extraRolls.push([
       tacLocation,
       hardenedCriticalModifier(firstHit, targetBefore.armorTypeByLocation),
     ]);
-  const armorPiercing = armorPiercingCriticalModifier(
-    options.roundBin,
-    firstHit,
-    targetBefore.armorTypeByLocation,
-  );
-  if (firstHit && armorPiercing !== undefined)
-    extraRolls.push([firstHit.location as CombatLocation, armorPiercing]);
+  const extraRoll =
+    popUpMineCriticalModifier(
+      weaponId,
+      weapon.name,
+      location,
+      targetBefore.armorTypeByLocation,
+    ) ??
+    armorPiercingCriticalModifier(
+      options.roundBin,
+      firstHit,
+      targetBefore.armorTypeByLocation,
+    );
+  if (firstHit && !firstHit.destroyed && extraRoll !== undefined)
+    extraRolls.push([firstHit.location as CombatLocation, extraRoll]);
   for (const [rollLocation, modifier] of extraRolls) {
     const tacResult = processTAC(
       targetId,
@@ -340,19 +474,42 @@ export function resolveWeaponHit(options: {
       manifestAfterCriticals,
       componentDamageAfterCriticals,
       d6Roller,
-      undefined,
       {
         pilotAbilities: targetBefore.abilities ?? [],
         edgePointsRemaining: damageStateAfterCriticals.edgePointsRemaining,
+        destroyedLocations: damageStateAfterCriticals.destroyedLocations,
+        // This hit's own losses are not in the log yet.
+        lostThisPhase: (at) =>
+          lostBefore(at) ||
+          locationDamages.some(
+            (hit) =>
+              hit.destroyed &&
+              getFrontCombatLocation(hit.location as CombatLocation) === at,
+          ) ||
+          criticalEventsAfterDamage.some(
+            ({ type, payload }) =>
+              type === 'critical_hit_resolved' &&
+              payload.destroyed &&
+              payload.location === at,
+          ),
         turn: currentState.turn,
         unitId: targetId,
         criticalHitModifier: criticalHitModifier + modifier,
+        target: criticalRollTargetOf(damageStateAfterCriticals),
+        struckLocation: firstHit?.location as CombatLocation | undefined,
         optionalRules,
+        gyroType: targetBefore.gyroType,
+        crewSeats: damageStateAfterCriticals.crewSeats,
       },
     );
     manifestAfterCriticals = tacResult.updatedManifest;
     componentDamageAfterCriticals = tacResult.updatedComponentDamage;
     criticalEventsAfterDamage.push(...tacResult.events);
+    if (firstHit && (tacResult.locationBlownOff || tacResult.headDestroyed)) {
+      const takenOff = takeOffLocation(damageStateAfterCriticals, firstHit);
+      damageStateAfterCriticals = takenOff.state;
+      locationDamages = [takenOff.hit, ...locationDamages.slice(1)];
+    }
     if (tacResult.edgePointsRemaining !== undefined) {
       damageStateAfterCriticals = {
         ...damageStateAfterCriticals,
@@ -375,6 +532,7 @@ export function resolveWeaponHit(options: {
 
   const damageResultForCriticals = {
     ...damageResult,
+    result: { ...damageResult.result, locationDamages },
     neuralFeedbackPilotDamage,
     state: damageStateAfterCriticals,
     manifest: manifestAfterCriticals,
@@ -423,6 +581,7 @@ export function resolveWeaponHit(options: {
   };
 
   currentState = withTargetHeat(currentState, targetId, targetHeat);
+  currentState = withImpHits(currentState, targetId, options.roundBin, damage);
 
   // Per `combat-resolution` delta: emit `AttackResolved` AFTER the
   // roll resolves. Hit-location is included only on hits per the
@@ -439,6 +598,11 @@ export function resolveWeaponHit(options: {
     location,
     damage,
     targetHeat,
+    // A replayed pulse hit is known by the bin its round came from.
+    impBinId:
+      options.roundBin && atmRound(options.roundBin) === 'imp'
+        ? options.roundBin.binId
+        : undefined,
     heat: weapon.heat,
     projectileCount,
     firingArc,
@@ -465,6 +629,13 @@ export function resolveWeaponHit(options: {
     damageResultForCriticals.state.destroyedLocations.filter(
       (loc) => !preDestroyedSet.has(loc),
     );
+  const mount = rollMountJam(
+    currentState,
+    targetId,
+    damageResultForCriticals.result.locationDamages[0],
+    d6Roller,
+  );
+  currentState = mount.state;
   emitDamageChainEvents({
     events,
     gameId,
@@ -473,15 +644,16 @@ export function resolveWeaponHit(options: {
     targetId,
     damageResult: damageResultForCriticals,
     newlyDestroyed,
+    jam: mount.jam,
   });
 
-  // Per `add-combat-fidelity-suite` Phase 3: emit the crit chain
+  // Emit the crit chain
   // produced by `resolveCriticalHits` (via `resolveDamage`). Causal
   // ordering: AFTER the full damage chain (DamageApplied →
   // LocationDestroyed → TransferDamage) and BEFORE the `UnitDestroyed`
   // event emitted below.
   let critUnitDestroyed = false;
-  let critDestructionCause: DestructionCause | undefined = undefined;
+  let critDestructionCause: UnitDestroyedCause | undefined = undefined;
   if (damageResultForCriticals.criticalEvents) {
     const emitted = emitCritEvents({
       events,
@@ -497,10 +669,9 @@ export function resolveWeaponHit(options: {
     critDestructionCause = emitted.destructionCause;
   }
 
-  // Per `add-combat-fidelity-suite` Phase 4 (`ammo-explosion-system`
-  // delta): when the resolver flagged an ammo slot as destroyed, emit
-  // `AmmoExplosion` and cascade the explosion damage through the
-  // canonical transfer chain. May itself destroy the unit.
+  // When the resolver flagged an ammo slot as destroyed, emit `AmmoExplosion`
+  // and cascade the explosion damage through the canonical transfer chain. May
+  // itself destroy the unit.
   const ammoExplosionResult = applyCritAmmoExplosions({
     currentState,
     events,
@@ -523,13 +694,6 @@ export function resolveWeaponHit(options: {
     currentState,
     damageResultForCriticals.criticalEvents,
   );
-  currentState = applyLegDamagePSR({
-    currentState,
-    events,
-    gameId,
-    targetId,
-    damageResult: damageResultForCriticals,
-  });
 
   // Emit `PilotHit` for raw head-hit wounds (suppressed when a
   // cockpit-crit already emitted one).
@@ -587,6 +751,7 @@ interface IAppendWeaponHitResolvedEventInput {
   readonly location: string;
   readonly damage: number;
   readonly targetHeat: number | undefined;
+  readonly impBinId?: string;
   readonly heat: number;
   readonly projectileCount: number | undefined;
   readonly firingArc: 'front' | 'left' | 'right' | 'rear';
@@ -600,29 +765,27 @@ function appendWeaponHitResolvedEvent(
     events: options.events,
     gameId: options.gameId,
     turn: options.turn,
-    payload: buildWeaponHitResolvedPayload(options),
+    payload: {
+      attackerId: options.unitId,
+      targetId: options.targetId,
+      weaponId: options.weaponId,
+      roll: options.attackRoll,
+      toHitNumber: options.toHitNumber,
+      hit: true,
+      location: options.location,
+      damage: options.damage,
+      heat: options.heat,
+      attackerArc: options.firingArc,
+      ...optionalAttackResolvedField('targetHeat', options.targetHeat),
+      ...optionalAttackResolvedField('ammoBinId', options.impBinId),
+      ...optionalAttackResolvedField(
+        'projectileCount',
+        options.projectileCount,
+      ),
+      ...buildWeaponHitEdgePayload(options.hitLocationResult),
+    },
     actorId: options.unitId,
   });
-}
-
-function buildWeaponHitResolvedPayload(
-  options: IAppendWeaponHitResolvedEventInput,
-): IAttackResolvedPayload {
-  return {
-    attackerId: options.unitId,
-    targetId: options.targetId,
-    weaponId: options.weaponId,
-    roll: options.attackRoll,
-    toHitNumber: options.toHitNumber,
-    hit: true,
-    location: options.location,
-    damage: options.damage,
-    heat: options.heat,
-    attackerArc: options.firingArc,
-    ...optionalAttackResolvedField('targetHeat', options.targetHeat),
-    ...optionalAttackResolvedField('projectileCount', options.projectileCount),
-    ...buildWeaponHitEdgePayload(options.hitLocationResult),
-  };
 }
 
 function buildWeaponHitEdgePayload(

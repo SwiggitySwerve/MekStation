@@ -1,12 +1,9 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type { IPartsInventory } from '@/types/campaign/PartsInventory';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
-import type {
-  IUnitCombatState,
-  IUnitMaxState,
-} from '@/types/campaign/UnitCombatState';
+import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
 
-import { hasRequiredParts } from '@/lib/campaign/partsInventory';
+import { countParts, stockCovers } from '@/lib/campaign/partsInventory';
+import { plural } from '@/utils/formatting/plural';
 
 import {
   DayPhase,
@@ -18,6 +15,12 @@ import {
   DEFAULT_DAILY_REPAIR_HOURS,
   maintenanceShiftHours,
 } from '../maintenance/maintenanceHours';
+import { torsoToRebuildFirst } from '../repair/blownOffLimb';
+import {
+  jobInStock,
+  jobWithout,
+  withOneJobPerPlace,
+} from '../repair/oneJobPerPlace';
 import {
   completeRepairTicket,
   inWorkOrder,
@@ -36,56 +39,70 @@ function hoursLeft(hours: number, work: number, ticketCount: number): number {
     : remaining;
 }
 
-type ICampaignWithRepairProgress = ICampaign & {
-  readonly partsInventory?: IPartsInventory;
-  readonly repairQueue?: readonly IRepairTicket[];
-  readonly unitMaxStates?: Readonly<Record<string, IUnitMaxState>>;
-};
-
 export const repairProgressProcessor: IDayProcessor = {
   id: 'repair-progress',
   phase: DayPhase.UNITS,
   displayName: 'Repair Progress',
 
   process(campaign: ICampaign, date: Date): IDayProcessorResult {
-    const extended = campaign as ICampaignWithRepairProgress;
-    const originalQueue = extended.repairQueue ?? [];
-    const queue = pruneTerminalRepairTickets(extended);
+    const originalQueue = campaign.repairQueue ?? [];
     if (originalQueue.length === 0) {
       return { events: [], campaign };
     }
+    const pruned = pruneTerminalRepairTickets(campaign);
+    const { queue, units: joined } = withOneJobPerPlace(pruned, campaign, date);
 
     let remainingHours: number =
       DEFAULT_DAILY_REPAIR_HOURS - maintenanceShiftHours(campaign, date);
-    let inventory = extended.partsInventory ?? [];
+    let inventory = campaign.partsInventory ?? [];
+    let stock = countParts(inventory);
     const compatibleAmmo = campaign.options?.compatibleAmmunition ?? false;
     const unitCombatStates: Record<string, IUnitCombatState> = {
       ...campaign.unitCombatStates,
     };
-    const events: IDayEvent[] = [];
-    let changed = queue.length !== originalQueue.length;
+    const events = Array.from(
+      joined,
+      ([unitId, { before, after }]): IDayEvent => ({
+        type: 'repair_jobs_joined',
+        description: `Repairs of ${unitId}: ${before} jobs joined into ${after}`,
+        severity: 'info',
+        data: { unitId, before, after },
+      }),
+    );
+    // How many repairs of each unit wait for parts.
+    const waiting = new Map<string, number>();
+    const wait = ({ unitId }: IRepairTicket) =>
+      waiting.set(unitId, (waiting.get(unitId) ?? 0) + 1);
+    let changed = queue !== originalQueue;
 
-    const nextQueue = inWorkOrder(queue).map((ticket) => {
+    const waitsForTorso = (ticket: IRepairTicket): boolean => {
+      const state = unitCombatStates[ticket.unitId];
+      return !!state && torsoToRebuildFirst(state, ticket) !== undefined;
+    };
+    // The torso comes first, so that one shift can do both.
+    const order = inWorkOrder(queue).toSorted(
+      (a, b) => Number(waitsForTorso(a)) - Number(waitsForTorso(b)),
+    );
+    const nextQueue = order.map((ticket) => {
       if (!isActiveRepairTicket(ticket)) {
         return ticket;
       }
 
-      if (!hasRequiredParts(inventory, ticket.partsRequired, compatibleAmmo)) {
+      // All of the ticket's work, or what stores have the parts for.
+      const job = stockCovers(stock, ticket.partsRequired, compatibleAmmo)
+        ? ticket
+        : jobInStock(ticket, stock, compatibleAmmo);
+      if (!job) {
         changed = changed || ticket.status !== 'parts-needed';
-        events.push({
-          type: 'repair_blocked',
-          description: `Repair blocked for ${ticket.unitId}: missing parts`,
-          severity: 'warning',
-          data: { ticketId: ticket.ticketId, unitId: ticket.unitId },
-        });
+        wait(ticket);
         return { ...ticket, status: 'parts-needed' as const };
       }
 
-      if (remainingHours <= 0) {
+      if (remainingHours <= 0 || waitsForTorso(ticket)) {
         return ticket;
       }
 
-      const ticketRemaining = ticket.remainingHours ?? ticket.expectedHours;
+      const ticketRemaining = job.remainingHours ?? job.expectedHours;
       const work = Math.min(ticketRemaining, remainingHours);
       remainingHours = hoursLeft(remainingHours, work, queue.length);
       const nextRemaining = hoursLeft(ticketRemaining, work, queue.length);
@@ -106,22 +123,38 @@ export const repairProgressProcessor: IDayProcessor = {
         return {
           ...ticket,
           status: 'in-progress' as const,
-          remainingHours: nextRemaining,
+          remainingHours:
+            (ticket.remainingHours ?? ticket.expectedHours) - work,
         };
       }
 
       const completion = completeRepairTicket(
-        ticket,
+        job,
         inventory,
         unitCombatStates[ticket.unitId],
-        extended.unitMaxStates?.[ticket.unitId],
+        campaign.unitMaxStates?.[ticket.unitId],
         date.toISOString(),
         compatibleAmmo,
       );
       // Parts were checked before allocating work; terminal tickets were skipped.
       if (completion.kind === 'blocked') return ticket;
       inventory = completion.inventory;
+      stock = countParts(inventory);
       if (completion.state) unitCombatStates[ticket.unitId] = completion.state;
+      if (job !== ticket) {
+        events.push({
+          type: 'repair_progress',
+          description: `Repair progressed for ${ticket.unitId}`,
+          severity: 'info',
+          data: {
+            ticketId: ticket.ticketId,
+            unitId: ticket.unitId,
+            hoursApplied: work,
+          },
+        });
+        wait(ticket);
+        return jobWithout(ticket, job);
+      }
       events.push({
         type: 'repair_completed',
         description: `Repair completed for ${ticket.unitId}`,
@@ -130,6 +163,14 @@ export const repairProgressProcessor: IDayProcessor = {
       });
       return completion.ticket;
     });
+
+    for (const [unitId, count] of Array.from(waiting))
+      events.push({
+        type: 'repair_blocked',
+        description: `Repair blocked for ${unitId}: ${plural(count, 'repair')} ${count === 1 ? 'waits' : 'wait'} for parts`,
+        severity: 'warning',
+        data: { unitId, ticketCount: count },
+      });
 
     if (!changed) {
       return { events, campaign };

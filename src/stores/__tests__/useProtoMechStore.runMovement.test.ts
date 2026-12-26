@@ -24,7 +24,7 @@ describe('Pinned undamaged ProtoMech running movement', () => {
           computeProtoMechBVFromState(store.getState()),
         );
       };
-      store.getState().setCruiseMP(5);
+      store.getState().setWalkMP(5);
       check(5, booster ? 10 : 8);
       store.getState().setWalkMP(3);
       check(3, booster ? 6 : 5);
@@ -50,7 +50,7 @@ describe('Pinned undamaged ProtoMech running movement', () => {
     const store = createProtoMechStore(
       createDefaultProtoMechState({ tonnage: 2 }),
     );
-    store.getState().setCruiseMP(0);
+    store.getState().setWalkMP(0);
     expect(store.getState()).toMatchObject({ walkMP: 1, flankMP: 2 });
     // MML bounds walk only by the engine (rating <= 500): a 2 t biped's fastest walk is
     // 166, whose rating is 498; walk 167 would need 502 (PMStructureTab.java:264-276).

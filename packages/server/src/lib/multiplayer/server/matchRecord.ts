@@ -7,7 +7,12 @@
  * use. `DurableMatchStore.record.ts` stores all of it in the row of the event.
  */
 
-import { createHash, createPublicKey, verify } from 'node:crypto';
+import {
+  createHash,
+  createPublicKey,
+  verify,
+  type KeyObject,
+} from 'node:crypto';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type {
@@ -26,7 +31,7 @@ import {
 } from '@/constants/appVersion';
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import { matchEventChainDigest } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
-import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
+import { sidesOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
 import { matchUnitOwners } from '@/lib/multiplayer/unitCommand';
 import { toCanonicalJson } from '@/utils/events/hashUtils';
 import { itemAt } from '@/utils/indexed';
@@ -40,16 +45,18 @@ export function describeMatchRecord(
   meta: IMatchMeta,
   startedAt: string,
 ): IMatchRecordHeader {
-  const names = new Map(
-    (meta.seats ?? []).flatMap(({ kind, occupant }) =>
-      kind === 'human' && occupant
-        ? [[occupant.playerId, occupant.displayName] as const]
-        : [],
-    ),
+  const seated = (meta.seats ?? []).flatMap(({ kind, occupant }) =>
+    kind === 'human' && occupant ? [occupant] : [],
   );
+  const names = new Map([
+    ...Object.entries(meta.coopMission?.playerNames ?? {}),
+    ...seated.map(
+      ({ playerId, displayName }) => [playerId, displayName] as const,
+    ),
+  ]);
   const playing = new Set([
     ...meta.sideAssignments.map(({ playerId }) => playerId),
-    ...Array.from(names.keys()),
+    ...seated.map(({ playerId }) => playerId),
   ]);
   const bootstrap = meta.unitBootstrap ?? [];
   const owners = matchUnitOwners(
@@ -64,18 +71,24 @@ export function describeMatchRecord(
     rulesFingerprint: rulesFingerprint() ?? null,
     catalogFingerprint: catalogFingerprint() ?? null,
     gmPlayerId: meta.hostPlayerId,
-    players: Array.from(playing).map((playerId) => {
+    // One entry for each side of a player, and one for who holds none.
+    players: Array.from(playing).flatMap((playerId) => {
       const displayName = names.get(playerId);
-      const side = sideOfPlayer(meta.sideAssignments, playerId);
-      const unitIds = bootstrap.flatMap(({ unitId }) =>
-        owners.get(unitId) === playerId ? [unitId] : [],
-      );
-      return {
-        playerId,
-        ...(displayName === undefined ? {} : { displayName }),
-        ...(side === undefined ? {} : { side }),
-        ...(unitIds.length === 0 ? {} : { unitIds }),
-      };
+      const sides = sidesOfPlayer(meta.sideAssignments, playerId);
+      return (sides.length > 0 ? sides : [undefined]).map((side) => {
+        const unitIds = bootstrap.flatMap((unit) =>
+          owners.get(unit.unitId) === playerId &&
+          (sides.length < 2 || unit.side === side)
+            ? [unit.unitId]
+            : [],
+        );
+        return {
+          playerId,
+          ...(displayName === undefined ? {} : { displayName }),
+          ...(side === undefined ? {} : { side }),
+          ...(unitIds.length === 0 ? {} : { unitIds }),
+        };
+      });
     }),
   };
 }
@@ -136,31 +149,59 @@ export function matchEntrySigningBytes(entry: {
   );
 }
 
+/** What `verify` needs for the entry's own signature; throws on a bad key. */
+function signatureCheck(
+  entry: IMatchRecordEntry,
+  headerDigest: string,
+): [null, Buffer, KeyObject, Buffer] | null {
+  if (!entry.signer || !entry.signature || !entry.digest) return null;
+  return [
+    null,
+    matchEntrySigningBytes({
+      headerDigest,
+      sequence: entry.sequence,
+      digest: entry.digest,
+      stateDigest: entry.stateDigest,
+    }),
+    createPublicKey({
+      key: Buffer.from(entry.signer, 'base64'),
+      format: 'der',
+      type: 'spki',
+    }),
+    Buffer.from(entry.signature, 'base64'),
+  ];
+}
+
 function signatureFits(
   entry: IMatchRecordEntry,
   headerDigest: string,
 ): boolean {
-  if (!entry.signer || !entry.signature || !entry.digest) return false;
   try {
-    return verify(
-      null,
-      matchEntrySigningBytes({
-        headerDigest,
-        sequence: entry.sequence,
-        digest: entry.digest,
-        stateDigest: entry.stateDigest,
-      }),
-      createPublicKey({
-        key: Buffer.from(entry.signer, 'base64'),
-        format: 'der',
-        type: 'spki',
-      }),
-      Buffer.from(entry.signature, 'base64'),
-    );
+    const check = signatureCheck(entry, headerDigest);
+    return check !== null && verify(...check);
   } catch {
     // A signer or signature that is not even one.
     return false;
   }
+}
+
+/** The thread pool also reads files: this many hold it up for about 10 ms. */
+const SIGNATURES_AT_ONCE = 200;
+
+/** `signatureFits` on Node's thread pool, so other requests get their turn. */
+function signatureFitsInPool(
+  entry: IMatchRecordEntry,
+  headerDigest: string,
+): Promise<boolean> {
+  return new Promise((resolve) => {
+    try {
+      const check = signatureCheck(entry, headerDigest);
+      if (check === null) resolve(false);
+      else verify(...check, (error, fits) => resolve(!error && fits));
+    } catch {
+      resolve(false);
+    }
+  });
 }
 
 /**
@@ -177,6 +218,8 @@ export function findBrokenEntry(
       readonly digest: string;
     } | null;
     readonly lastSequence: number;
+    /** Signatures up to this entry were checked before; the chain is not. */
+    readonly signedThrough?: number;
   },
 ): Extract<MatchRecordCheck, { kind: 'broken' }> | null {
   const broken = (
@@ -216,11 +259,40 @@ export function findBrokenEntry(
   // Every one, though the last covers the events before it: the state
   // digest of an entry is covered only by the entry's own signature.
   const forged = entries.find(
-    (entry) => !signatureFits(entry, expected.headerDigest),
+    (entry) =>
+      entry.sequence > (expected.signedThrough ?? -1) &&
+      !signatureFits(entry, expected.headerDigest),
   );
   return forged
     ? broken('signature', forged.sequence, 'does not fit its signature')
     : null;
+}
+
+/**
+ * True when `findBrokenEntry` finds nothing wrong with a whole record. Every
+ * signature is checked, on Node's thread pool.
+ */
+export async function isWholeRecordIntact(
+  entries: readonly IMatchRecordEntry[],
+  headerDigest: string,
+  lastSequence: number,
+): Promise<boolean> {
+  const unsigned = {
+    headerDigest,
+    after: null,
+    lastSequence,
+    signedThrough: lastSequence,
+  };
+  if (findBrokenEntry(entries, unsigned) !== null) return false;
+  for (let from = 0; from < entries.length; from += SIGNATURES_AT_ONCE) {
+    const fits = await Promise.all(
+      entries
+        .slice(from, from + SIGNATURES_AT_ONCE)
+        .map((entry) => signatureFitsInPool(entry, headerDigest)),
+    );
+    if (fits.includes(false)) return false;
+  }
+  return true;
 }
 
 /**

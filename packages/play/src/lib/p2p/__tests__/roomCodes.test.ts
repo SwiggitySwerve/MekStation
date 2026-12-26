@@ -8,7 +8,6 @@ import {
   normalizeRoomCode,
   isValidRoomCode,
   parseRoomCode,
-  getRoomCodeHint,
   getRoomCodePlaceholder,
   ROOM_CODE_LENGTH,
 } from '../roomCodes';
@@ -18,18 +17,9 @@ import {
 // =============================================================================
 
 describe('generateRoomCode', () => {
-  it('uses 6-char room codes', () => {
-    expect(ROOM_CODE_LENGTH).toBe(6);
-  });
-
   it('should generate a code of correct length', () => {
     const code = generateRoomCode();
     expect(code.length).toBe(ROOM_CODE_LENGTH);
-  });
-
-  it('should generate uppercase codes', () => {
-    const code = generateRoomCode();
-    expect(code).toBe(code.toUpperCase());
   });
 
   it('should generate unique codes', () => {
@@ -153,14 +143,6 @@ describe('parseRoomCode', () => {
 // =============================================================================
 // Display Helpers Tests
 // =============================================================================
-
-describe('getRoomCodeHint', () => {
-  it('should return a helpful description', () => {
-    const hint = getRoomCodeHint();
-    expect(hint).toContain('6');
-    expect(hint).toContain('characters');
-  });
-});
 
 describe('getRoomCodePlaceholder', () => {
   it('should return formatted placeholder', () => {

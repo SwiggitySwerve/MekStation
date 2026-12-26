@@ -7,10 +7,6 @@ import {
 import { appendEvent } from '@/utils/gameplay/gameSession';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 import { applyEvent } from '@/utils/gameplay/gameState';
-import {
-  applyMotiveDamageToState,
-  createMotiveDamageState,
-} from '@/utils/gameplay/motiveDamage';
 
 import { makeReconnectHostEvents } from './gameSessionEvents.fixtures';
 
@@ -181,6 +177,18 @@ const cases: readonly IReducerCase[] = [
     idempotent: true,
   },
   {
+    type: GameEventType.UnitShocked,
+    payload: {
+      unitId,
+      sourceUnitId: 'attacker',
+      source: 'mech-taser',
+      roll: 12,
+      effect: 'shutdown',
+      turns: 3,
+    },
+    idempotent: true,
+  },
+  {
     type: GameEventType.EmpMinefieldEffectApplied,
     payload: { unitId, effect: 'shutdown', durationTurns: 2 },
     idempotent: true,
@@ -235,13 +243,6 @@ const cases: readonly IReducerCase[] = [
 ];
 
 describe('appendEvent delta-shaped reducer audit', () => {
-  it('MotiveDamaged uses an additive penalty until immobilization', () => {
-    const payload = { mpPenalty: 1, severity: 'moderate' } as const;
-    const once = applyMotiveDamageToState(createMotiveDamageState(5), payload);
-    const twice = applyMotiveDamageToState(once, payload);
-    expect(once.penaltyMP).toBe(1);
-    expect(twice.penaltyMP).toBe(2);
-  });
   it.each(cases)(
     '$type: repeated reducer application is idempotent=$idempotent; append admits it once',
     ({ type, payload, idempotent }) => {

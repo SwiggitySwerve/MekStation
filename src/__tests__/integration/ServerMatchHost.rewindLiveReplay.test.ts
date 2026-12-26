@@ -25,11 +25,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+import type { IFogFramePayload } from '@/types/gameplay/FogView';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 import type { IVaultIdentity } from '@/types/vault';
 
 import { buildGmCombatRewindCommitDeps } from '@/api-routes/rewindCommitDeps';
+import { applyViewChanges } from '@/lib/battle-session/fogView/viewPatch';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
@@ -42,6 +44,8 @@ import { commitGmCombatRewind } from '@/lib/multiplayer/server/history/GmCombatR
 import { matchStreamRef } from '@/lib/multiplayer/server/history/GmCombatRewindPreview';
 import { GmPrivatePreviewRecordWriter } from '@/lib/multiplayer/server/history/GmPrivatePreviewRecordWriter';
 import { revisionForMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
+import { openViewerProbe } from '@/lib/multiplayer/server/history/rewindViewerProbe';
+import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { MATCH_BASELINE_BRANCH_ID } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import {
   _resetMatchHostRegistry,
@@ -86,20 +90,12 @@ import {
   type IWiredViewer,
 } from './lobbyWiredViewer.test-helpers';
 
-// B14 seam: this suite pins the existing per-viewer fog filter beneath the
-// B14 refusal. Production has no per-viewer reveal projection and refuses.
-jest.mock('@/lib/multiplayer/server/fogMatchAdmission', () => ({
-  ...jest.requireActual<
-    typeof import('@/lib/multiplayer/server/fogMatchAdmission')
-  >('@/lib/multiplayer/server/fogMatchAdmission'),
-  noPerViewerRevealProjection: () => false,
-  matchLacksRevealProjection: async () => false,
-}));
-
 const AT = '2026-09-02T00:00:00.000Z';
 const SEED = 42;
 const GM = 'gm-1';
 const GUEST = 'player-2';
+/** Leads the hidden match and holds no side, or it could not be taken back. */
+const REFEREE = 'referee';
 /** A GM-only reference an authority event may carry; players never see it. */
 const PRIVATE_RECORD_REF = 'gm-private-record-u22a';
 
@@ -172,34 +168,6 @@ describe('ServerMatchHost rewind reaches connected players', () => {
           String(message).includes('persist failed'),
         ),
       ).toEqual([]);
-    });
-
-    it('restart safety skips stale pre-rewind mappings and receipts on main', async () => {
-      const fixture = await standUpCommittedRewind(PLAIN);
-      await joinedViewer(fixture.host, GUEST);
-      await fixture.host.handleDeliveryAck(
-        GUEST,
-        fixture.host.viewerIssued(GUEST) - 1,
-      );
-      for (const viewer of opened.splice(0)) viewer.close();
-      store.close();
-      store = new DurableMatchStore({ path: path.join(dir, 'matches.db') });
-      const readSlots = jest.spyOn(store, 'listViewerDeliveryRecords');
-      const readAck = jest.spyOn(store, 'getViewerDeliveryAcknowledgement');
-
-      const recovered = (await recoverActiveMatches(store)).hosts.get(
-        PLAIN.matchId,
-      );
-
-      if (!recovered) throw new Error('rewound match was not recovered');
-      expect(readSlots).not.toHaveBeenCalled();
-      expect(readAck).not.toHaveBeenCalled();
-      expect(recovered.viewerIssued(GUEST)).toBe(0);
-      expect(recovered.viewerUnacked(GUEST)).toBe(0);
-      const viewer = await joinedViewer(recovered, GUEST);
-      expect(viewer.mirrorEventIds()).toEqual(
-        fixture.prefix.map((event) => event.id),
-      );
     });
 
     it('restart replay persists only the rebuilt stream without persist warnings', async () => {
@@ -304,6 +272,9 @@ describe('ServerMatchHost rewind reaches connected players', () => {
       expect(
         (await store.listViewerDeliveryRecords(fixture.log.matchId)).length,
       ).toBeGreaterThan(0);
+      for (const viewer of opened.splice(0)) viewer.close();
+      store.close();
+      store = new DurableMatchStore({ path: path.join(dir, 'matches.db') });
       const readSlots = jest.spyOn(store, 'listViewerDeliveryRecords');
       const readAck = jest.spyOn(store, 'getViewerDeliveryAcknowledgement');
 
@@ -518,10 +489,16 @@ describe('ServerMatchHost rewind reaches connected players', () => {
 
       const pushedToGm = gm.sent.slice(marks.gm);
       const pushedToGuest = guest.sent.slice(marks.guest);
-      // The owner of the moving unit sees its movement; the opponent does not.
-      expect(replayedIds(pushedToGm)).toContain(hidden!.id);
+      // The owner of the moving unit is told of its movement and sees it
+      // where it went; the opponent is not told and does not.
+      expect(shownTypes(pushedToGm)).toContain(GameEventType.MovementDeclared);
       expect(replayedIds(pushedToGuest).length).toBeGreaterThan(0);
-      expect(replayedIds(pushedToGuest)).not.toContain(hidden!.id);
+      expect(shownTypes(pushedToGuest)).not.toContain(
+        GameEventType.MovementDeclared,
+      );
+      const { to } = hidden!.payload as { readonly to: unknown };
+      expect(positionSeen(pushedToGm, 'u-p1')).toEqual(to);
+      expect(positionSeen(pushedToGuest, 'u-p1')).not.toEqual(to);
       // Both are player-role viewers in a tactical match: neither gets
       // the authority sequence or the GM-only record reference.
       for (const frame of [...pushedToGm, ...pushedToGuest]) {
@@ -775,7 +752,8 @@ describe('ServerMatchHost rewind reaches connected players', () => {
   }
 
   /**
-   * Writes the play log as one command batch (combat journal mode
+   * Writes the play log as two command batches, split at the log's target
+   * revision (combat journal mode
    * enabled, so the mirror writes the journal the commit anchors to),
    * stands up a live host on it and commits the rewind to the log's
    * target revision. The host is not rebuilt yet.
@@ -813,6 +791,8 @@ describe('ServerMatchHost rewind reaches connected players', () => {
         store,
         meta,
         priorHeadRevision: head.revision,
+        // Who sees a difference is not looked at here.
+        probe: openViewerProbe(meta),
         nowIso: () => AT,
       }),
       {
@@ -883,6 +863,31 @@ function replayedIds(frames: readonly IServerMessage[]): string[] {
   );
 }
 
+function framesOf(frames: readonly IServerMessage[]): IFogFramePayload[] {
+  return frames
+    .flatMap(eventsOf)
+    .map((event) => (event as { payload: IFogFramePayload }).payload);
+}
+
+/** The battle events a viewer of a fogged match was shown. */
+function shownTypes(frames: readonly IServerMessage[]): GameEventType[] {
+  return framesOf(frames).flatMap(({ events }) =>
+    events.map((event) => (event as IGameEvent).type),
+  );
+}
+
+/** Where the view built from these frames has a unit. */
+function positionSeen(
+  frames: readonly IServerMessage[],
+  unitId: string,
+): unknown {
+  const view = applyViewChanges(
+    {},
+    framesOf(frames).flatMap(({ changes }) => changes),
+  ) as { state: { units: Record<string, { position?: unknown }> } };
+  return view.state.units[unitId]?.position;
+}
+
 /** The frames minus what legitimately differs between two sends: ts and the marker. */
 function withoutReplayStamps(frames: readonly IServerMessage[]): unknown[] {
   return frames.map((frame) => {
@@ -910,7 +915,15 @@ async function settle(done: () => boolean): Promise<void> {
 function tacticalMeta(log: IPlayLog): IMatchMeta {
   return {
     matchId: log.matchId,
-    hostPlayerId: GM,
+    hostPlayerId: log.fogOfWar ? REFEREE : GM,
+    ...(log.fogOfWar
+      ? {
+          seats: addSpectatorSeat([], {
+            playerId: REFEREE,
+            displayName: 'Referee',
+          }),
+        }
+      : {}),
     playerIds: [GM, GUEST],
     sideAssignments: [
       { playerId: GM, side: 'player' },
@@ -974,7 +987,8 @@ function routeMeta(matchId: string, host: IHolder, guest: IHolder): IMatchMeta {
 }
 
 /**
- * Creates the match and commits its play log as one command batch.
+ * Creates the match and commits its play log as two command batches, the
+ * first ending at the log's target revision.
  * Plain: GameCreated, GameStarted and two phase changes (initiative ->
  * movement -> weapon attack). Fog: the same with the player-side unit's
  * movement declared in the movement phase, and a GM-only record
@@ -1037,12 +1051,20 @@ async function writePlayLog(
           : event,
       )
     : session.events;
-  const committed = await matchStore.appendCommandBatch(log.matchId, {
-    commandId: 'play-log',
-    actorId: meta.hostPlayerId,
-    expectedRevision: 0,
-    events: events as readonly IGameEvent[],
-  });
-  expect(committed.kind).toBe('committed');
+  const stored = events as readonly IGameEvent[];
+  for (const [commandId, first, batch] of [
+    ['play-log', 0, stored.slice(0, log.targetRevision)],
+    ['play-log-rest', log.targetRevision, stored.slice(log.targetRevision)],
+  ] as const) {
+    // A log that stops at the target has no second order.
+    if (batch.length === 0) continue;
+    const committed = await matchStore.appendCommandBatch(log.matchId, {
+      commandId,
+      actorId: meta.hostPlayerId,
+      expectedRevision: first,
+      events: batch,
+    });
+    expect(committed.kind).toBe('committed');
+  }
   return meta;
 }

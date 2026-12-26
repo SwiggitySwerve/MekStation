@@ -15,8 +15,8 @@ import {
 } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { UnitQuirkSummary } from '@/components/units/UnitQuirkSummary';
-import { getUnitEra } from '@/types/enums/Era';
 import { type IUnitDetails, calculateTotalArmor } from '@/types/pages';
+import { getUnitEra } from '@/types/temporal/Era';
 import { calculateRunMP } from '@/utils/construction/movementCalculations';
 
 import {

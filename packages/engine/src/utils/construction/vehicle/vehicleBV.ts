@@ -9,7 +9,8 @@
  *  - Defensive BV uses armor × 2.5 × armorMult + structure × 1.5 × structureMult
  *    + defensive equipment BV − explosive penalty, then multiplied by a
  *    motion-type modifier and a separate defensive factor derived from TMM.
- *  - Offensive BV sums weapon BV (with turret / sponson / rear-arc modifiers),
+ *  - Offensive BV sums weapon BV (with rear-arc modifiers; turrets and
+ *    sponsons add none),
  *    ammo BV (capped per weapon family), and offensive equipment BV, then
  *    multiplied by the vehicle speed factor.
  *  - Final BV = (defensive + offensive) × pilot-skill multiplier.
@@ -29,11 +30,7 @@ export type {
   VehicleDefensiveBVBreakdown,
   VehicleOffensiveBVBreakdown,
 } from './vehicleBVTypes';
-export {
-  getVehicleEffectiveMP,
-  calculateVehicleTMM,
-  calculateVehicleSpeedFactor,
-} from './vehicleBVMovement';
+export { calculateVehicleSpeedFactor } from './vehicleBVMovement';
 export { calculateVehicleDefensiveBV } from './vehicleBVDefensive';
 export { calculateVehicleOffensiveBV } from './vehicleBVOffensive';
 export { calculateVehicleBV } from './vehicleBVCalculator';

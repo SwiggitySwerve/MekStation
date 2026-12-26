@@ -43,8 +43,6 @@ export interface EquipmentBrowserProps {
   className?: string;
   readOnly?: boolean;
   addHint?: string;
-  /** Restricts the catalog to what the unit family accepts; stable function. */
-  catalogFilter?: (equipment: IEquipmentItem) => boolean;
 }
 
 export function EquipmentBrowser(
@@ -63,11 +61,10 @@ function EquipmentBrowserContent({
   className = '',
   readOnly = false,
   addHint = 'Added to the unit.',
-  catalogFilter,
   unitType,
   viewOwner,
 }: EquipmentBrowserProps): React.ReactElement {
-  const browser = useEquipmentBrowser({ catalogFilter, unitType, viewOwner });
+  const browser = useEquipmentBrowser({ unitType, viewOwner });
   const unit = useContext(EquipmentBrowserUnitContext);
   const twins = useMemo(
     () => techTwinIds(browser.candidates),
@@ -154,7 +151,7 @@ function EquipmentBrowserContent({
           title="Failed to load equipment"
           action={
             <Button type="button" onClick={browser.refresh}>
-              Retry
+              Try Again
             </Button>
           }
         >
@@ -325,6 +322,7 @@ function EquipmentBrowserContent({
           <div className="flex gap-1">
             <Button
               aria-label="First page"
+              className="pointer-coarse:min-w-11"
               disabled={isLoading || currentPage <= 1}
               onClick={() => browser.setPage(1)}
             >
@@ -332,6 +330,7 @@ function EquipmentBrowserContent({
             </Button>
             <Button
               aria-label="Previous page"
+              className="pointer-coarse:min-w-11"
               disabled={isLoading || currentPage <= 1}
               onClick={() => browser.setPage(Math.max(1, currentPage - 1))}
             >
@@ -339,6 +338,7 @@ function EquipmentBrowserContent({
             </Button>
             <Button
               aria-label="Next page"
+              className="pointer-coarse:min-w-11"
               disabled={isLoading || currentPage >= lastPage}
               onClick={() =>
                 browser.setPage(Math.min(lastPage, currentPage + 1))
@@ -348,6 +348,7 @@ function EquipmentBrowserContent({
             </Button>
             <Button
               aria-label="Last page"
+              className="pointer-coarse:min-w-11"
               disabled={isLoading || currentPage >= lastPage}
               onClick={() => browser.setPage(lastPage)}
             >

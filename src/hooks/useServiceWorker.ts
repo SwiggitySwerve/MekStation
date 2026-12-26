@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState } from 'react';
 
 import { campaignSaveSource } from '@/stores/campaign/campaignSaveSource';
 import { logger } from '@/utils/logger';
@@ -38,13 +38,7 @@ export interface ServiceWorkerState {
   isSupported: boolean;
   isInstalled: boolean;
   isWaiting: boolean;
-  isActivated: boolean;
   registration: ServiceWorkerRegistration | null;
-}
-
-export interface ServiceWorkerReturn extends ServiceWorkerState {
-  skipWaiting: () => void;
-  cacheUrls: (urls: string[]) => void;
 }
 
 export function useServiceWorker(
@@ -53,12 +47,11 @@ export function useServiceWorker(
    * default `window.location.reload`).
    */
   reloadPage?: () => void,
-): ServiceWorkerReturn {
+): ServiceWorkerState {
   const [state, setState] = useState<ServiceWorkerState>({
     isSupported: typeof window !== 'undefined' && 'serviceWorker' in navigator,
     isInstalled: false,
     isWaiting: false,
-    isActivated: false,
     registration: null,
   });
 
@@ -93,7 +86,7 @@ export function useServiceWorker(
       if (!worker) return;
       setState((prev) => ({ ...prev, isWaiting: true }));
       // A page already loaded from the network can safely activate its build.
-      // An old page keeps the update waiting until reload or skipWaiting().
+      // An old page keeps the update waiting until reload.
       if (worker.scriptURL === workerUrl) {
         cancelActivation?.();
         cancelActivation = afterRequestsSettle(() =>
@@ -206,14 +199,6 @@ export function useServiceWorker(
         logger.error('Service worker registration failed:', error);
       });
 
-    // Check if service worker is already controlling the page
-    if (navigator.serviceWorker.controller) {
-      setState((prev) => ({
-        ...prev,
-        isActivated: true,
-      }));
-    }
-
     return () => {
       stopWaiting?.();
       cancelActivation?.();
@@ -228,33 +213,5 @@ export function useServiceWorker(
     };
   }, [state.isSupported, reloadPage]);
 
-  /**
-   * Skip waiting and activate the new service worker immediately
-   */
-  const skipWaiting = useCallback(() => {
-    if (state.registration && state.registration.waiting) {
-      state.registration.waiting.postMessage({ type: 'SKIP_WAITING' });
-    }
-  }, [state.registration]);
-
-  /**
-   * Manually trigger cache update for specific URLs
-   */
-  const cacheUrls = useCallback(
-    (urls: string[]) => {
-      if (state.registration && state.registration.active) {
-        state.registration.active.postMessage({
-          type: 'CACHE_URLS',
-          urls,
-        });
-      }
-    },
-    [state.registration],
-  );
-
-  return {
-    ...state,
-    skipWaiting,
-    cacheUrls,
-  };
+  return state;
 }

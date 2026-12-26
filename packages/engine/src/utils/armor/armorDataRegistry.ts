@@ -15,7 +15,7 @@ import { MechLocation } from '@/types/construction';
 /**
  * Sample armor data for biped mechs
  */
-const SAMPLE_BIPED_ARMOR_DATA: LocationArmorData[] = [
+export const SAMPLE_BIPED_ARMOR_DATA: LocationArmorData[] = [
   { location: MechLocation.HEAD, current: 9, maximum: 9 },
   {
     location: MechLocation.CENTER_TORSO,
@@ -198,14 +198,3 @@ export function getSampleArmorData(
 ): LocationArmorData[] {
   return ARMOR_DATA_REGISTRY[configType] ?? ARMOR_DATA_REGISTRY.biped;
 }
-
-/**
- * Export individual sample data arrays for backward compatibility
- */
-export {
-  SAMPLE_BIPED_ARMOR_DATA,
-  SAMPLE_QUAD_ARMOR_DATA,
-  SAMPLE_TRIPOD_ARMOR_DATA,
-  SAMPLE_LAM_ARMOR_DATA,
-  SAMPLE_QUADVEE_ARMOR_DATA,
-};

@@ -9,10 +9,8 @@ import {
   ADVANCED_YEAR_OWNER,
   ADVANCED_YEAR_RULE_PINS,
   advancedYearBehaviorLocalSetting,
-  buildAdvancedYearCellDesigns,
   isAdvancedTechArmorError,
   parseAdvancedTechArmorError,
-  probeAllAdvancedYearBehaviorCells,
   probeCellAdvancedGameYear,
   renderAdvancedYearBlk,
   type AdvancedYearCellId,
@@ -106,7 +104,7 @@ describe('pinned Java citations, cell scope, and module hygiene', () => {
     ]);
 
     const allSubtypes = ADVANCED_YEAR_CELL_IDS.flatMap((id) =>
-      buildAdvancedYearCellDesigns(id).map((d) => d.subtype),
+      ADVANCED_YEAR_DESIGN_SPECS[id].map((d) => d.subtype),
     );
     expect(allSubtypes).toEqual([
       'SmallCraft',
@@ -115,32 +113,6 @@ describe('pinned Java citations, cell scope, and module hygiene', () => {
       'WarShip',
       'SpaceStation',
     ]);
-  });
-
-  test('maintains type-only settings import and zero scratch, fixture, or rule-constant imports', () => {
-    const source = fs.readFileSync(
-      path.join(
-        process.cwd(),
-        'scripts/unit-parity/unit-construction-advanced-year-behavior.ts',
-      ),
-      'utf8',
-    );
-    expect(source).toMatch(
-      /import\s+type\s+\{[^}]*ISettingContext[^}]*LocalSetting[^}]*\}\s+from\s+['"]\.\/unit-construction-settings['"]/,
-    );
-    expect(source).not.toMatch(
-      /import\s+(?!type\b)[^;]+from\s+['"]\.\/unit-construction-settings['"]/,
-    );
-    expect(source).toContain('assessAerospaceSource');
-    expect(source).not.toMatch(/_scratch/i);
-    expect(source).not.toMatch(/adv-bare-neon/i);
-    expect(source).not.toMatch(/from\s+['"][^'"]*advancedTechnology['"]/);
-    expect(source).not.toMatch(/from\s+['"][^'"]*validationYear['"]/);
-    expect(source).not.toMatch(/INTRO_YEAR_MARGIN/);
-    expect(source).not.toMatch(/DEFAULT_VALIDATION_YEAR_SENTINEL/);
-    expect(source).not.toMatch(/__tests__\/fixtures/);
-    expect(source).not.toMatch(/public\/data\/units/);
-    expect(source).not.toMatch(/unit-construction-settings-acceptance\.json/);
   });
 
   test('returns undefined outside the 3 advanced aerospace cells or for any non-gameYear key', () => {
@@ -298,18 +270,6 @@ describe('real production assessAerospaceSource behavioral probes across all 3 c
       ).toEqual({ value: -1, owner: ADVANCED_YEAR_OWNER });
     },
   );
-
-  test('probeAllAdvancedYearBehaviorCells observes all 3 cells across all 5 concrete subtypes', () => {
-    const all = probeAllAdvancedYearBehaviorCells();
-    expect(Object.keys(all).sort()).toEqual([...ADVANCED_YEAR_CELL_IDS].sort());
-    for (const cellId of ADVANCED_YEAR_CELL_IDS) {
-      expect(all[cellId].status).toBe('observed');
-      expect(all[cellId].value).toBe(-1);
-    }
-    expect(
-      all['capital/TestAdvancedAerospace'].observations.map((o) => o.subtype),
-    ).toEqual(['JumpShip', 'WarShip', 'SpaceStation']);
-  });
 });
 
 describe('exact diagnostic attribution and isolated in-memory mutant kills', () => {

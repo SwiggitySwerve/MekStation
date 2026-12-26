@@ -1,45 +1,17 @@
 /**
- * S7-b of `adopt-combat-journal-cutover-and-gm-rewind` (task 1.3, third
- * sub-prefix): recovery has ONE source of "started", and it is the
- * mirrored journal head.
+ * Recovery has ONE source of "started": the mirrored journal head. The
+ * `mp_journal_authority_started` marker is not read, and an unreadable head
+ * answers `legacy-compatible`.
  *
- * WHAT S3-b LEFT OPEN. Sub-prefix 2 repointed the recovery decision at
- * the derived head but kept the `mp_journal_authority_started` marker
- * as a fallback wherever no head could be read, because at mode `off`
- * nothing mirrors and the marker was the only record such a stream had.
- * It also conceded that an unreadable head answers `legacy-compatible`,
- * which is a ONE-WAY boundary crossed in the wrong direction: a stream
- * that really did start on the journal is served by the legacy reader.
- * Both concessions are named in
- * `matchRecoveryStartedFromJournalHead.sqlite.test.ts`'s header as
- * things task 1.7 must flip.
+ * An unreadable head cannot be refused on the admission record
+ * (`mp_journal_authority_baseline`): `DurableMatchStore.mirrorCommittedBatch`
+ * returns early when `isCapabilityDbAvailable()` is false, so a match can be
+ * admitted at mode `enabled` and never journal a row, and it must stay
+ * readable.
  *
- * WHAT THIS SLICE DOES NOT RESTORE, AND WHY. S3-b's row 1 promised the
- * cutover would turn "unreadable head + marker" into a refusal. It
- * cannot, here: nothing capability-db-independent records that a stream
- * was ever MIRRORED. The nearest candidate,
- * `mp_journal_authority_baseline`, records ADMISSION
- * (`resolveJournalAuthorityForNewMatch`), and admission and mirroring
- * diverge in exactly the process state that makes the head unreadable —
- * `DurableMatchStore.mirrorCommittedBatch` returns early when
- * `isCapabilityDbAvailable()` is false, so a match can be admitted at
- * mode `enabled` and never journal a single row. Refusing on the
- * admission record would therefore block a configuration that is
- * legitimately legacy-readable, which task 1.7's own text protects
- * ("legacy completed matches keep their reads"). The durable per-match
- * record that WOULD carry this is the migration state S7-d owes; rows 3
- * and 5 below pin today's answer so that slice turns them red on
- * purpose, exactly as S3-b's row 1 did for this one.
- *
- * S7-a IS A PREREQUISITE. The seeded-on-create fixtures below are the
- * shape `seedJournalFromInitialEvents` (S7-a2) introduced, and the
- * opening events are mirrored verbatim because S7-a1 taught the mirror
- * to strip their explicitly-undefined properties.
- *
- * Real boundary only: two temp-file SQLite databases opened the way
- * production opens them (match db + campaign capability db), because
- * the capability-db-closed state these rows turn on does not exist in
- * a fake.
+ * Two temp-file SQLite databases opened the way production opens them (match
+ * db + campaign capability db): the capability-db-closed state these rows turn
+ * on does not exist in a fake.
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -60,7 +32,7 @@ import {
   digestRetainedMatchHistory,
 } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import {
-  _resetProcessShadowStatsForTests,
+  _resetJournalMirrorFailuresForTests,
   _setCombatJournalAuthorityModeForTests,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import {
@@ -200,9 +172,8 @@ async function recoverySession(): Promise<InteractiveSession> {
 /**
  * A real opening log (GameCreated + first phase), minted on a throwaway
  * in-memory store so the events are the host's own rather than a
- * hand-rolled shape hydration would reject. Returned verbatim: S7-a1
- * made the mirror strip the explicitly-undefined properties these
- * carry, so no JSON round-trip workaround is needed any more.
+ * hand-rolled shape hydration would reject. Returned verbatim: the
+ * mirror strips the explicitly-undefined properties these carry.
  */
 async function openingEvents(): Promise<IGameEvent[]> {
   const scratch = new InMemoryMatchStore({ quiet: true });
@@ -230,8 +201,7 @@ async function openingEvents(): Promise<IGameEvent[]> {
 
 /**
  * The create path exactly as production runs it: persist the opening
- * events one at a time, then seed the journal stream from them
- * (S7-a2's `seedJournalFromInitialEvents`).
+ * events one at a time, then seed the journal stream from them.
  */
 async function createAndSeed(): Promise<IGameEvent[]> {
   const events = await openingEvents();
@@ -262,7 +232,7 @@ beforeEach(async () => {
   matchDbPath = path.join(dir, 'multiplayer-matches.db');
   resetSQLiteService();
   openCampaign();
-  _resetProcessShadowStatsForTests();
+  _resetJournalMirrorFailuresForTests();
   _setCombatJournalAuthorityModeForTests('off');
   store = openStore();
   await store.createMatch(meta());
@@ -270,7 +240,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   _setCombatJournalAuthorityModeForTests(null);
-  _resetProcessShadowStatsForTests();
+  _resetJournalMirrorFailuresForTests();
   store.close();
   resetSQLiteService();
   await rm(dir, { recursive: true, force: true, maxRetries: 3 });
@@ -278,10 +248,8 @@ afterEach(async () => {
 
 describe('recovery has one source of started after the marker retires', () => {
   it('ignores the marker when the head is unreadable, rather than starting from it', async () => {
-    // The literal flip of S3-b's row 1. A marker naming a branch the
-    // mirror never installed used to become the served head the moment
-    // the capability database was closed; after the retirement it is
-    // not a source of started at all.
+    // The marker names a branch the mirror never installed; closing the
+    // capability database must not make it the served head.
     _setCombatJournalAuthorityModeForTests('enabled');
     const events = await openingEvents();
     await commitFirstBatch(events, startedMarker(events.length - 1, 'stale'));
@@ -300,9 +268,8 @@ describe('recovery has one source of started after the marker retires', () => {
     expect(decision).toEqual({ kind: 'legacy-compatible' });
   });
 
-  it('still selects the legacy reader for an admitted match whose head is unreadable, which S7-d must flip to a refusal', async () => {
-    // The bound on this slice, and the row S7-d turns red. Admission is
-    // not mirroring: this match was admitted at mode enabled and then
+  it('still selects the legacy reader for an admitted match whose head is unreadable', async () => {
+    // Admission is not mirroring: this match was admitted at mode enabled and then
     // recovered with no campaign database, so it has an admission
     // record and no readable journal state of any kind. Refusing here
     // would block a legitimately legacy-readable configuration, so the
@@ -326,9 +293,8 @@ describe('recovery has one source of started after the marker retires', () => {
   });
 
   it('ignores the marker when no head exists, because the marker is not a source of started', async () => {
-    // The pair to S3-b's row 6, with the opposite winner. Nothing
-    // mirrored (mode off), the marker is the only record claiming this
-    // stream started, and after the retirement it no longer counts.
+    // Nothing mirrored (mode off), so the marker is the only record
+    // claiming this stream started, and it does not count.
     const events = await openingEvents();
     await commitFirstBatch(events, startedMarker(events.length - 1));
     const session = await recoverySession();
@@ -372,9 +338,9 @@ describe('recovery has one source of started after the marker retires', () => {
   });
 
   it('selects the journal reader for a seeded match with no later command', async () => {
-    // U43 records the opening batch as create:<matchId> before mirroring.
-    // The receipt carries the opening post-state digest, so the seeded
-    // head is now commit-ready rather than missing its recorded head.
+    // The opening batch is recorded as create:<matchId> before mirroring,
+    // and its receipt carries the opening post-state digest, so the seeded
+    // head is commit-ready.
     _setCombatJournalAuthorityModeForTests('enabled');
     const events = await createAndSeed();
     store.insertJournalAuthorityBaseline(admissionBaseline(events));

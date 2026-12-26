@@ -22,13 +22,8 @@ import {
 } from '@/types/gameplay';
 import { createUnitEjectedEvent } from '@/utils/gameplay/gameEvents';
 
-import {
-  allUnitsLocked,
-  applyEvent,
-  checkVictoryConditions,
-  getActiveUnits,
-  getUnitsAwaitingAction,
-} from '../gameStateReducer';
+import { getUnitOperability } from '../../unitOperability';
+import { applyEvent, checkVictoryConditions } from '../gameStateReducer';
 
 function makeUnit(
   id: string,
@@ -88,52 +83,6 @@ function makeWeapon(id: string): IWeapon {
 }
 
 describe('turn rotation lifecycle removal predicates', () => {
-  it('excludes destroyed, shutdown, unconscious, retreated, and ejected units from normal action queues', () => {
-    const state = makeState({
-      active: makeUnit('active', GameSide.Player),
-      destroyed: makeUnit('destroyed', GameSide.Player, { destroyed: true }),
-      shutdown: makeUnit('shutdown', GameSide.Player, { shutdown: true }),
-      unconscious: makeUnit('unconscious', GameSide.Player, {
-        pilotConscious: false,
-      }),
-      retreated: makeUnit('retreated', GameSide.Player, {
-        hasRetreated: true,
-      }),
-      ejected: makeUnit('ejected', GameSide.Player, {
-        hasEjected: true,
-      }),
-    });
-
-    expect(
-      getActiveUnits(state, GameSide.Player).map((unit) => unit.id),
-    ).toEqual(['active']);
-    expect(getUnitsAwaitingAction(state).map((unit) => unit.id)).toEqual([
-      'active',
-    ]);
-  });
-
-  it('treats shutdown, retreated, and ejected units as no longer blocking all-units-locked checks', () => {
-    const state = makeState({
-      locked: makeUnit('locked', GameSide.Player, {
-        lockState: LockState.Locked,
-      }),
-      shutdownPending: makeUnit('shutdownPending', GameSide.Player, {
-        shutdown: true,
-        lockState: LockState.Pending,
-      }),
-      retreatedPending: makeUnit('retreatedPending', GameSide.Player, {
-        hasRetreated: true,
-        lockState: LockState.Pending,
-      }),
-      ejectedPending: makeUnit('ejectedPending', GameSide.Player, {
-        hasEjected: true,
-        lockState: LockState.Pending,
-      }),
-    });
-
-    expect(allUnitsLocked(state)).toBe(true);
-  });
-
   it('removes shutdown, retreated, and ejected units from interactive actions while leaving shutdown targets legal', () => {
     const state = makeState({
       actor: makeUnit('actor', GameSide.Player),
@@ -172,13 +121,13 @@ describe('turn rotation lifecycle removal predicates', () => {
     ]);
     expect(
       getAvailableActionsForState(state, 'retreatedActor', weaponsByUnit),
-    ).toEqual({ validMoves: [], validTargets: [] });
+    ).toEqual({ validTargets: [] });
     expect(
       getAvailableActionsForState(state, 'ejectedActor', weaponsByUnit),
-    ).toEqual({ validMoves: [], validTargets: [] });
+    ).toEqual({ validTargets: [] });
     expect(
       getAvailableActionsForState(state, 'shutdownActor', weaponsByUnit),
-    ).toEqual({ validMoves: [], validTargets: [] });
+    ).toEqual({ validTargets: [] });
   });
 
   it('applies ejection as lifecycle removal without mutating mech damage state', () => {
@@ -209,8 +158,7 @@ describe('turn rotation lifecycle removal predicates', () => {
     expect(unit.armor).toEqual({ center_torso: 20 });
     expect(unit.structure).toEqual({ center_torso: 11 });
     expect(unit.lockState).toBe(LockState.Resolved);
-    expect(getActiveUnits(next, GameSide.Player)).toEqual([]);
-    expect(getUnitsAwaitingAction(next)).toEqual([next.units.opponent]);
+    expect(getUnitOperability(unit).canAct).toBe(false);
   });
 
   it('treats ejected units as non-survivors for terminal force checks', () => {

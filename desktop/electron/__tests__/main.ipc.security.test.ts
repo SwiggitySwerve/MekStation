@@ -1,25 +1,19 @@
+import { EventEmitter } from 'events';
 import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
 
 const mockIpcHandle = jest.fn();
+const mockFromWebContents = jest.fn();
 
 jest.mock('electron', () => ({
-  app: {
-    getVersion: jest.fn(() => '0.0.0-test'),
-  },
-  BrowserWindow: jest.fn(),
-  dialog: {
-    showOpenDialog: jest.fn(),
-    showSaveDialog: jest.fn(),
-  },
+  BrowserWindow: { fromWebContents: mockFromWebContents },
   ipcMain: {
     handle: mockIpcHandle,
   },
 }));
 
-import { LocalStorageService } from '../../services/local/LocalStorageService';
-import { SettingsService } from '../../services/local/SettingsService';
+import { PageDataFile } from '../../services/local/pageDataFile';
 import { setupIpcHandlers } from '../main.ipc';
 
 type Handler = (
@@ -30,7 +24,6 @@ type Handler = (
 const handlers = new Map<string, Handler>();
 
 function setupHandlers(
-  userDataPath: string,
   overrides: Partial<Parameters<typeof setupIpcHandlers>[0]> = {},
 ): void {
   handlers.clear();
@@ -40,20 +33,19 @@ function setupHandlers(
 
   setupIpcHandlers({
     checkForUpdates: jest.fn(),
-    developmentMode: false,
     exportData: jest.fn(async () => ({ status: 'cancelled' as const })),
+    pageData: new PageDataFile(os.tmpdir()),
     dataImport: {
       inspect: jest.fn(async () => ({ status: 'cancelled' as const })),
       apply: jest.fn(async () => ({ status: 'restarting' as const })),
       cancel: jest.fn(async () => undefined),
       pendingPageData: jest.fn(async () => null),
+      readPageData: jest.fn(async () => new Uint8Array()),
       finishPageData: jest.fn(async () => undefined),
     },
-    getMainWindow: jest.fn(() => null),
-    getMenuManager: jest.fn(() => null),
+    setPageCommands: jest.fn(),
     getRecentFilesService: jest.fn(() => null),
     getSettingsService: jest.fn(() => null),
-    userDataPath,
     ...overrides,
   });
 }
@@ -64,187 +56,123 @@ function handlerFor(channel: string): Handler {
   return handler;
 }
 
-describe('desktop IPC file sandbox', () => {
-  let tempRoot: string;
-  let userDataPath: string;
-  let dataRoot: string;
-  let outsideRoot: string;
+function pageOf(id: number) {
+  return { sender: Object.assign(new EventEmitter(), { id }) };
+}
 
-  beforeEach(async () => {
+describe('desktop file access from the page', () => {
+  beforeEach(() => {
     jest.clearAllMocks();
     jest.spyOn(console, 'log').mockImplementation(() => undefined);
-    tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'mekstation-ipc-'));
-    userDataPath = path.join(tempRoot, 'userData');
-    dataRoot = path.join(userDataPath, 'data');
-    outsideRoot = path.join(tempRoot, 'outside');
-    await fs.mkdir(dataRoot, { recursive: true });
-    await fs.mkdir(outsideRoot, { recursive: true });
-    setupHandlers(userDataPath);
   });
 
-  afterEach(async () => {
-    await fs.rm(tempRoot, { recursive: true, force: true });
-  });
+  it.each(['read-file', 'write-file', 'create-backup', 'restore-backup'])(
+    'has no %s call',
+    (channel) => {
+      setupHandlers();
 
-  it('allows reads inside the app data sandbox', async () => {
-    const inRootFile = path.join(dataRoot, 'unit.mek.json');
-    await fs.writeFile(inRootFile, '{"ok":true}', 'utf-8');
-
-    const result = await handlerFor('read-file')(null, inRootFile);
-
-    expect(result).toEqual({ success: true, data: '{"ok":true}' });
-  });
-
-  it('rejects out-of-root reads before reading the file', async () => {
-    const outsideFile = path.join(outsideRoot, 'secrets.txt');
-    await fs.writeFile(outsideFile, 'outside', 'utf-8');
-
-    const result = await handlerFor('read-file')(null, outsideFile);
-
-    expect(result).toEqual({
-      success: false,
-      error: 'Path outside sandbox root',
-    });
-  });
-
-  it('allows writes inside the app data sandbox', async () => {
-    const inRootFile = path.join(dataRoot, 'save.json');
-
-    const result = await handlerFor('write-file')(
-      null,
-      inRootFile,
-      '{"ok":true}',
-    );
-
-    expect(result).toEqual({ success: true });
-    await expect(fs.readFile(inRootFile, 'utf-8')).resolves.toBe('{"ok":true}');
-  });
-
-  it('rejects out-of-root writes before writing the file', async () => {
-    const outsideFile = path.join(outsideRoot, 'write.txt');
-
-    const result = await handlerFor('write-file')(null, outsideFile, 'outside');
-
-    expect(result).toEqual({
-      success: false,
-      error: 'Path outside sandbox root',
-    });
-    await expect(fs.access(outsideFile)).rejects.toThrow();
-  });
-
-  it('rejects traversal attempts that resolve outside the sandbox', async () => {
-    const traversalFile = path.join(
-      dataRoot,
-      '..',
-      '..',
-      'outside',
-      'walk.txt',
-    );
-
-    const result = await handlerFor('write-file')(
-      null,
-      traversalFile,
-      'outside',
-    );
-
-    expect(result).toEqual({
-      success: false,
-      error: 'Path outside sandbox root',
-    });
-  });
-
-  it('rejects symlink reads that point outside the sandbox', async () => {
-    const outsideFile = path.join(outsideRoot, 'target.txt');
-    const linkDir = path.join(dataRoot, 'linked-outside');
-    const linkFile = path.join(linkDir, 'target.txt');
-    await fs.writeFile(outsideFile, 'outside', 'utf-8');
-    await fs.symlink(outsideRoot, linkDir, 'junction');
-
-    const result = await handlerFor('read-file')(null, linkFile);
-
-    expect(result).toEqual({
-      success: false,
-      error: 'Path outside sandbox root',
-    });
-  });
-
-  it('refuses to write through a dangling symlink', async () => {
-    const outsideFile = path.join(outsideRoot, 'created.txt');
-    const link = path.join(dataRoot, 'dangling.txt');
-    await fs.symlink(outsideFile, link);
-
-    const result = await handlerFor('write-file')(null, link, 'outside');
-
-    expect(result).toEqual({
-      success: false,
-      error: 'Path outside sandbox root',
-    });
-    await expect(fs.access(outsideFile)).rejects.toThrow();
-  });
-
-  it('refuses a path below a dangling symlink', async () => {
-    const link = path.join(dataRoot, 'dangling-dir');
-    await fs.symlink(path.join(outsideRoot, 'missing'), link, 'junction');
-
-    const result = await handlerFor('write-file')(
-      null,
-      path.join(link, 'file.txt'),
-      'outside',
-    );
-
-    expect(result).toEqual({
-      success: false,
-      error: 'Path outside sandbox root',
-    });
-  });
-
-  it.each([
-    ['bytes', new Uint8Array([31, 139, 8, 0])],
-    ['an array', ['{"ok":true}']],
-  ])('writes text only, not %s', async (_label, data) => {
-    const settingsFile = path.join(dataRoot, 'desktop-settings.json');
-    await fs.writeFile(settingsFile, 'saved');
-
-    const result = await handlerFor('write-file')(null, settingsFile, data);
-
-    expect(result).toEqual({
-      success: false,
-      error: 'Only text can be written',
-    });
-    await expect(fs.readFile(settingsFile, 'utf-8')).resolves.toBe('saved');
-  });
-
-  it.each(['backupDirectory', 'defaultSaveDirectory', 'dataDirectory'])(
-    'gives no access to a folder named by the %s setting',
-    async (key) => {
-      const localStorage = new LocalStorageService({ dataPath: dataRoot });
-      await localStorage.initialize();
-      const settings = new SettingsService({ localStorage });
-      await settings.initialize();
-      setupHandlers(userDataPath, { getSettingsService: () => settings });
-      const file = path.join(outsideRoot, 'secret.txt');
-      await fs.writeFile(file, 'outside');
-
-      await handlerFor('settings:set')(null, { [key]: outsideRoot });
-
-      const refused = { success: false, error: 'Path outside sandbox root' };
-      expect(await handlerFor('read-file')(null, file)).toEqual(refused);
-      expect(await handlerFor('write-file')(null, file, 'x')).toEqual(refused);
-      await localStorage.cleanup();
+      expect(handlers.has(channel)).toBe(false);
     },
   );
 
-  it('has no backup calls left, and hands page data to the export', async () => {
-    const exportData = jest.fn(async () => ({ status: 'cancelled' as const }));
-    setupHandlers(userDataPath, { exportData });
-
-    expect(handlers.has('create-backup')).toBe(false);
-    expect(handlers.has('restore-backup')).toBe(false);
-    await expect(handlerFor('export-data')(null, '{}')).resolves.toEqual({
-      status: 'cancelled',
+  it('gives an export only the parts of the page that asks, once', async () => {
+    const folder = await fs.mkdtemp(path.join(os.tmpdir(), 'mekstation-ipc-'));
+    const exported: (string | null)[] = [];
+    const exportData = jest.fn(async (file: string | null) => {
+      exported.push(file && (await fs.readFile(file, 'utf8')));
+      return { status: 'cancelled' as const };
     });
-    expect(exportData).toHaveBeenCalledWith('{}');
+    setupHandlers({ exportData, pageData: new PageDataFile(folder) });
+    mockFromWebContents.mockReturnValue(null);
+    const page = pageOf(1);
+    const other = pageOf(2);
+
+    await handlerFor('page-data:begin')(page);
+    await handlerFor('page-data:add')(page, '{"a"');
+    await handlerFor('page-data:add')(page, ':1}');
+    await handlerFor('export-data')(other);
+    await handlerFor('export-data')(page);
+    await handlerFor('export-data')(page);
+
+    expect(exported).toEqual([null, '{"a":1}', null]);
+    await fs.rm(folder, { recursive: true });
   });
+});
+
+describe('one export or import at a time', () => {
+  let folder: string;
+  let pageData: PageDataFile;
+  const [page, other] = [pageOf(1), pageOf(2)];
+  const begin = (from = other) => handlerFor('page-data:begin')(from);
+  const inspect = () => handlerFor('import-data:inspect')(other);
+  const jobs = {
+    exportData: jest.fn(),
+    dataImport: {
+      inspect: jest.fn(async () => ({ status: 'cancelled' as const })),
+      apply: jest.fn(),
+      cancel: jest.fn(async () => undefined),
+      pendingPageData: jest.fn(async () => null),
+      readPageData: jest.fn(async () => new Uint8Array()),
+      finishPageData: jest.fn(async () => undefined),
+    },
+  };
+
+  beforeEach(async () => {
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    mockFromWebContents.mockReturnValue(null);
+    folder = await fs.mkdtemp(path.join(os.tmpdir(), 'mekstation-ipc-'));
+    pageData = new PageDataFile(folder);
+    setupHandlers({ ...jobs, pageData });
+  });
+  afterEach(() => fs.rm(folder, { recursive: true }));
+
+  it.each([
+    ['export', 'export-data', jobs.exportData, { status: 'cancelled' }],
+    ['export', 'export-data', jobs.exportData, { status: 'failed' }],
+    [
+      'import',
+      'import-data:apply',
+      jobs.dataImport.apply,
+      { status: 'failed' },
+    ],
+  ])(
+    'refuses both while an %s writes, and neither after it (%s, %#)',
+    async (_name, channel, job, result) => {
+      let end!: (value: object) => void;
+      job.mockReturnValue(new Promise((resolve) => (end = resolve)));
+      expect(await begin(page)).toEqual({ success: true });
+      const writing = handlerFor(channel)(page);
+
+      expect(await begin()).toEqual({ busy: true });
+      expect(await begin(page)).toEqual({ busy: true });
+      expect(await inspect()).toEqual({ status: 'busy' });
+
+      end(result);
+      await writing;
+      expect(await inspect()).toEqual({ status: 'cancelled' });
+      expect(await begin()).toEqual({ success: true });
+    },
+  );
+
+  it('starts nothing more once an import restarts the app', async () => {
+    jobs.dataImport.apply.mockResolvedValue({ status: 'restarting' });
+    await begin(page);
+    await handlerFor('import-data:apply')(page);
+    expect(await begin(page)).toEqual({ busy: true });
+    expect(await inspect()).toEqual({ status: 'busy' });
+  });
+
+  it.each(['destroyed', 'did-navigate', 'render-process-gone'])(
+    'gives up the copy of a page that is gone (%s)',
+    async (event) => {
+      await begin(page);
+      expect(await begin()).toEqual({ busy: true });
+      page.sender.emit(event);
+      while (pageData.busy) await new Promise((done) => setTimeout(done, 5));
+      expect(await inspect()).toEqual({ status: 'cancelled' });
+      expect(await begin()).toEqual({ success: true });
+    },
+  );
 });
 
 describe('desktop menu and recent unit messages from the page', () => {
@@ -255,23 +183,23 @@ describe('desktop menu and recent unit messages from the page', () => {
 
   it('lets the page enable only known page commands', async () => {
     const setPageCommands = jest.fn();
-    setupHandlers('unused', {
-      getMenuManager: () => ({ setPageCommands }) as never,
-    });
+    const asking = {};
+    mockFromWebContents.mockReturnValue(asking);
+    setupHandlers({ setPageCommands });
     const handler = handlerFor('menu:set-page-commands');
 
-    await handler(null, ['file:save', 'file:quit', 7, 'edit:undo']);
-    await handler(null, 'file:save');
+    await handler({ sender: {} }, ['file:save', 'file:quit', 7, 'edit:undo']);
+    await handler({ sender: {} }, 'file:save');
 
     expect(setPageCommands.mock.calls).toEqual([
-      [['file:save', 'edit:undo']],
-      [[]],
+      [asking, ['file:save', 'edit:undo']],
+      [asking, []],
     ]);
   });
 
   it('refuses a recent unit without text for its id, name and path', async () => {
     const add = jest.fn(async () => ({ success: true }));
-    setupHandlers('unused', {
+    setupHandlers({
       getRecentFilesService: () => ({ add }) as never,
     });
     const handler = handlerFor('recent-files:add');

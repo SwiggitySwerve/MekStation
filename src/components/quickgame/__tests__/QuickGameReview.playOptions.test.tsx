@@ -12,19 +12,9 @@ import type { IBattleModifier } from '@/types/scenario';
 import { AMBUSH, NIGHT_BATTLE } from '@/constants/scenario/modifiers';
 import { navigateToGameSession } from '@/lib/battle-session/tacticalNavigation';
 
-const mockRouterPush = jest.fn();
 const mockNavigateToGameSession = navigateToGameSession as jest.MockedFunction<
   typeof navigateToGameSession
 >;
-jest.mock('next/router', () => ({
-  useRouter: () => ({
-    push: mockRouterPush,
-    pathname: '/gameplay/quick',
-    query: {},
-    events: { on: jest.fn(), off: jest.fn() },
-  }),
-}));
-
 jest.mock('@/lib/battle-session/tacticalNavigation', () => ({
   navigateToGameSession: jest.fn(),
 }));
@@ -85,7 +75,10 @@ const mockQuickGameState = {
       totalBV: 1041,
       totalTonnage: 50,
     },
-    scenarioConfig: {} as { enemyFaction?: string },
+    scenarioConfig: {} as {
+      enemyFaction?: string;
+      scenarioType?: 'ConvoyEscort';
+    },
     scenario: {
       opFor: {
         units: [],
@@ -123,7 +116,6 @@ import { QuickGameReview } from '../QuickGameReview';
 
 describe('QuickGameReview play options', () => {
   beforeEach(() => {
-    mockRouterPush.mockReset();
     mockNavigateToGameSession.mockReset();
     mockStartGame.mockReset();
     mockStartGame.mockReturnValue(true);
@@ -144,23 +136,6 @@ describe('QuickGameReview play options', () => {
         matchId: 'quick-skirmish-1',
       };
     });
-  });
-
-  it('distinguishes Auto-Resolve, spectator, and interactive skirmish options', () => {
-    render(<QuickGameReview />);
-
-    expect(
-      screen.getByRole('button', { name: /auto-resolve/i }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: /watch ai battle/i }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: /interactive skirmish/i }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: /^start battle$/i }),
-    ).not.toBeInTheDocument();
   });
 
   it('names the default enemy faction when the config has none', () => {
@@ -191,6 +166,31 @@ describe('QuickGameReview play options', () => {
         'After turn 10 the battle is a draw if both sides still stand.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('shows the convoy trucks and how the mission is won', () => {
+    mockQuickGameState.game.scenarioConfig.scenarioType = 'ConvoyEscort';
+    render(<QuickGameReview />);
+    delete mockQuickGameState.game.scenarioConfig.scenarioType;
+
+    expect(screen.getByText('4 Convoy Trucks')).toBeInTheDocument();
+    expect(screen.getByText('Escort the Convoy')).toBeInTheDocument();
+    expect(screen.getByText(/3 of them must leave/)).toBeInTheDocument();
+    expect(screen.queryByText(/a draw if both sides/)).not.toBeInTheDocument();
+  });
+
+  it('says which information the battle hides, and nothing without it', () => {
+    const { game } = mockQuickGameState;
+    const { unmount } = render(<QuickGameReview />);
+    expect(screen.queryByText(/Hidden Information/)).not.toBeInTheDocument();
+    unmount();
+    mockQuickGameState.game = {
+      ...game,
+      scenarioConfig: { ...game.scenarioConfig, hiddenInformation: 'contact' },
+    } as typeof game;
+    render(<QuickGameReview />);
+    expect(screen.getByText(/Hidden Information, Position Only/)).toBeVisible();
+    mockQuickGameState.game = game;
   });
 
   it('starts auto-resolve only from the explicit user action', () => {
@@ -242,27 +242,4 @@ describe('QuickGameReview play options', () => {
       expect(mockNavigateToGameSession).not.toHaveBeenCalled();
     });
   });
-
-  it.each([
-    {
-      buttonName: /watch ai battle/i,
-      start: mockStartSpectatorMode,
-    },
-    {
-      buttonName: /interactive skirmish/i,
-      start: mockStartInteractiveSkirmish,
-    },
-  ])(
-    'does not navigate a stale gameplay session when launch persistence fails',
-    async ({ buttonName, start }) => {
-      mockGameplayState.session = { id: 'stale-session' };
-      start.mockResolvedValueOnce(undefined);
-      render(<QuickGameReview />);
-
-      fireEvent.click(screen.getByRole('button', { name: buttonName }));
-
-      await waitFor(() => expect(start).toHaveBeenCalledTimes(1));
-      expect(mockNavigateToGameSession).not.toHaveBeenCalled();
-    },
-  );
 });

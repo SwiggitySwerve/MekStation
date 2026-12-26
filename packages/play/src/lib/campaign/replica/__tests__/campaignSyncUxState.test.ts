@@ -53,36 +53,6 @@ describe('campaign sync posture', () => {
     expect(posture.commandsEnabled).toBe(false);
   });
 
-  it('ranks a refusal above a healthy-looking socket', () => {
-    // Connected, joined, fully applied - and refused. A precedence that
-    // let the happy signals win would show a live, actionable surface
-    // for a share that has been withdrawn.
-    const posture = deriveCampaignSyncUxPosture({
-      ...converged(),
-      refusedReason: 'revoked',
-    });
-
-    expect(posture.state).toBe('blocked');
-  });
-
-  it('separates a first connection from a reconnect', () => {
-    // "Reconnecting..." on a first load claims something was working a
-    // moment ago. The two are different events to a player even though
-    // both mean "not talking to the owner right now".
-    expect(
-      deriveCampaignSyncUxPosture({
-        ...converged(),
-        connection: 'connecting',
-      }).state,
-    ).toBe('catching-up');
-    expect(
-      deriveCampaignSyncUxPosture({
-        ...converged(),
-        connection: 'disconnected',
-      }).state,
-    ).toBe('retrying');
-  });
-
   it('ranks a rebaseline above a reconnecting socket', () => {
     const posture = deriveCampaignSyncUxPosture({
       ...converged(),
@@ -124,10 +94,13 @@ describe('mirror status bridge', () => {
     expect(posture.commandsEnabled).toBe(false);
   });
 
-  it('treats a disconnected host as retrying', () => {
-    expect(campaignSyncPostureFromMirrorStatus('paused').state).toBe(
+  it('tells a lost connection from an absent game master', () => {
+    expect(campaignSyncPostureFromMirrorStatus('reconnecting').state).toBe(
       'retrying',
     );
+    const away = campaignSyncPostureFromMirrorStatus('paused');
+    expect(away.state).toBe('paused');
+    expect(away.commandsEnabled).toBe(false);
   });
 
   it('only reports live once the mirror is synced', () => {

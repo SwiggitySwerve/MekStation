@@ -12,6 +12,7 @@
  * legality predicate as the single source of truth for Evade legality.
  */
 
+import { runtimeStateUnavailableReason } from '@/lib/battle-session/planning/runtimeMovementStateAvailability';
 import {
   GamePhase,
   MovementType,
@@ -19,10 +20,8 @@ import {
   type ITacticalCommandContext,
 } from '@/types/gameplay';
 import { getMaxMP } from '@/utils/gameplay/movement';
-import { CLEARING_JAM_MOVE_REASON } from '@/utils/gameplay/movement/jamClearingMove';
 
 import { postureShortcutFor } from '../../help/tacticalShortcuts';
-import { movementActiveTurnUnavailableReason } from './movementCommandAvailability';
 
 /**
  * Evade posture command. Legality mirrors the pre-composer Evade traversal
@@ -38,7 +37,7 @@ const MovementEvadeCommand: ITacticalCommand = {
   requiresConfirmation: false,
   undoable: true,
   availability(ctx) {
-    const unavailable = movementActiveTurnUnavailableReason(ctx);
+    const unavailable = runtimeStateUnavailableReason(ctx);
     if (unavailable) return { available: false, reason: unavailable };
 
     const modeUnavailable = evadeCapabilityUnavailableReason(ctx);
@@ -55,8 +54,8 @@ function evadeCapabilityUnavailableReason(
   ctx: ITacticalCommandContext,
 ): string | null {
   if (!ctx.movementCapability) return null;
-  if (ctx.movementCapability.runBarred === CLEARING_JAM_MOVE_REASON)
-    return CLEARING_JAM_MOVE_REASON;
+  const { evadeBarred } = ctx.movementCapability;
+  if (evadeBarred) return evadeBarred;
   const rawMP = getMaxMP(ctx.movementCapability, MovementType.Evade);
   if (rawMP <= 0) return 'No evade capability.';
   return null;

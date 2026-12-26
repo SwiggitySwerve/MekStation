@@ -7,7 +7,6 @@ import type { ICampaignDayStores } from '../campaignDayStores';
 import type { IDayProcessor, IDayProcessorResult } from '../dayPipeline';
 
 import { withPrunedBattleUnitManifests } from '../battleUnitManifest';
-import { publishContractFulfilled } from '../contractFulfillmentBus';
 import { DayPhase, type IDayEvent } from '../dayPipeline';
 import { grantAutoAwards, persistPilotAwards } from './autoAwardsProcessor';
 import {
@@ -62,6 +61,7 @@ function applyOutcome(
     campaign,
     outcome,
     roster: stores.roster.getState().pilots,
+    units: stores.roster.getState().units,
     pilots: stores.vault.getState().pilots,
     nowIso: new Date().toISOString(),
     writesVault: writesPilotVault(campaign),
@@ -77,13 +77,9 @@ function applyOutcome(
   }
   // --- Commit point (D-5) ---------------------------------------------
   // Every throwing computation is complete. The side effects below are
-  // non-throwing by contract: the fulfillment bus isolates listener
-  // errors, and the roster patch commit is a plain zustand state write.
+  // non-throwing: the roster patch commit is a plain zustand state write.
   const { effects } = plan;
   const events = [...plan.events];
-  if (effects.contractFulfilled) {
-    publishContractFulfilled(effects.contractFulfilled);
-  }
   if (plan.pilotPatches.size > 0) {
     stores.roster.getState().applyPilotPatches(plan.pilotPatches);
   }
@@ -98,6 +94,7 @@ function applyOutcome(
         effects.awards.trigger,
         stores,
         effects.awards.pilotIds,
+        outcome.matchId,
       )
     : null;
   if (awards) {
@@ -183,14 +180,6 @@ export function createPostBattleProcessor(
           const result = applyOutcome(working, outcome, stores);
           working = result.campaign;
           events.push(...result.events);
-          if (result.summary.errors.length > 0) {
-            events.push(
-              battleApplicationErrorEvent(
-                outcome,
-                result.summary.errors.join('; '),
-              ),
-            );
-          }
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
           logger.error(

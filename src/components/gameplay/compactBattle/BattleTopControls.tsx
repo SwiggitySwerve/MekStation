@@ -1,11 +1,11 @@
 import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
 
 import type { IBattlePanelControls } from './useBattlePanels';
 
 import { viewerSideOf } from '../GameplayLayout.types';
+import { shownBattleGoal } from '../turnSequence/shownBattleGoal';
 import { turnStage, turnInstruction } from '../turnSequence/turnPresentation';
 import { COMPACT_MAP_GROUPS, useBattleSurface } from './BattleSurface';
 import styles from './CompactBattle.module.css';
@@ -142,7 +142,11 @@ export function BattleTopControls({
   const descriptionId = React.useId();
   const instruction = turnInstruction(state, viewerSideOf(view));
   const stage = turnStage(state);
-  const goal = battleGoal(state, session.config.turnLimit);
+  const goal = shownBattleGoal(
+    state,
+    session.config.turnLimit,
+    viewerSideOf(view),
+  );
   const trigger = battlePanelTrigger(panel, show);
   return (
     <div className={styles.row}>
@@ -163,9 +167,17 @@ export function BattleTopControls({
             <strong data-testid="phase-name" title={instruction}>
               {stage}
             </strong>{' '}
-            <small data-testid="battle-goal" title={goal.detail}>
-              {goal.label}
-            </small>
+            {/* The open list has both in full. */}
+            {panel !== 'roster' && (
+              <small data-testid="battle-goal" title={goal.detail}>
+                {goal.label}
+              </small>
+            )}
+            {panel !== 'roster' && goal.standing && (
+              <small data-testid="battle-standing" title={goal.standing}>
+                {goal.standing}
+              </small>
+            )}
             <span className="sr-only"> Turn order</span>
           </span>
           <AppIcon

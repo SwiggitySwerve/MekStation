@@ -1,7 +1,7 @@
 import {
-  parseWeaponQuirksFromBLK,
-  parseWeaponQuirksFromMTF,
-} from '@/utils/gameplay/quirkModifiers';
+  parseBlkWeaponQuirkEntries,
+  parseMtfWeaponQuirkLines,
+} from '@/utils/serialization/weaponQuirkParsing';
 
 import { BlkParserService } from '../BlkParserService';
 import { MTFParserService } from '../MTFParserService';
@@ -50,32 +50,14 @@ describe('pinned native weapon quirk sources', () => {
       new MTFParserService().parse(withRequiredMtfLines(mtfHeader + line)).unit
         ?.weaponQuirks,
     ).toEqual(expected);
-    expect(parseWeaponQuirksFromMTF([line])).toEqual(expected);
+    expect(parseMtfWeaponQuirkLines([line])).toEqual(expected);
   });
 
   it.each(blk)('imports BLK %s', (line, mount, quirk) => {
     const expected = { [mount]: [quirk] };
     expect(parseBlk([line])).toEqual(expected);
-    expect(parseWeaponQuirksFromBLK([line])).toEqual(expected);
+    expect(parseBlkWeaponQuirkEntries([line])).toEqual(expected);
   });
-
-  it.each(['mtf', 'blk'] as const)(
-    'covers every pinned %s name and location',
-    (format) => {
-      const rows = format === 'mtf' ? mtf : blk;
-      expect([...new Set(rows.map((row) => row[2]))].sort()).toEqual(
-        fixture[format].names,
-      );
-      expect(
-        [...new Set(rows.map((row) => row[1].split(':')[0]))].sort(),
-      ).toEqual(fixture[format].locations);
-      expect(
-        [...new Set(rows.map((row) => Number(row[1].split(':')[1])))].sort(
-          (a, b) => a - b,
-        ),
-      ).toEqual(fixture[format].slots);
-    },
-  );
 
   it('retains source order, multiple quirks and repeated entries on one MTF mount', () => {
     const rows = mtf
@@ -115,6 +97,13 @@ describe('pinned native weapon quirk sources', () => {
     expect(parseBlk([line, line])).toEqual({ [mount]: [quirk, quirk] });
   });
 
+  it('reads an entry whose weapon name carries a mount qualifier', () => {
+    // BLKFile.java:225-230 reads the first four fields; older saves wrote this.
+    expect(
+      parseBlkWeaponQuirkEntries(['accurate:LWG:0:ISLargePulseLaser:OMNI']),
+    ).toEqual({ 'LWG:0:ISLargePulseLaser': ['accurate'] });
+  });
+
   it('keeps old underscored BLK imports readable', () => {
     expect(parseBlk(['accurate:Medium Laser'], 'weapon_quirks')).toEqual({
       'Medium Laser': ['accurate'],
@@ -123,7 +112,7 @@ describe('pinned native weapon quirk sources', () => {
 
   it('does not turn malformed native MTF locators into name-only quirks', () => {
     expect(
-      parseWeaponQuirksFromMTF([
+      parseMtfWeaponQuirkLines([
         'weaponquirk:accurate:RA:-1:Medium Laser',
         'weaponquirk:accurate:RA:1.5:Medium Laser',
         'weaponquirk:accurate:RA:bad:Medium Laser',

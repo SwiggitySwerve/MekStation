@@ -19,9 +19,13 @@ import {
   pilotHeldBySoloWorkspace,
   SOLO_WORKSPACE_REFUSAL,
 } from '@/api-routes/legacySoloWorkspaceGuard';
+import {
+  initializeApiDatabase,
+  rejectUnexpectedMethod,
+} from '@/api-routes/routeHelpers';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotService } from '@/services/pilots';
-import { IPilotAbilityDesignation } from '@/types/pilot';
+import { type IPilot, IPilotAbilityDesignation } from '@/types/pilot';
 
 interface PurchaseRequestBody {
   /** Unified SPA id. */
@@ -40,26 +44,22 @@ type Response = {
   error?: string;
   spaId?: string;
   xpRemaining?: number;
+  /** The pilot as stored after the change. */
+  pilot?: IPilot;
 };
 
 export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse<Response>,
 ): Promise<void> {
-  if (req.method !== 'POST' && req.method !== 'DELETE') {
-    res.setHeader('Allow', ['POST', 'DELETE']);
-    return res
-      .status(405)
-      .json({ success: false, error: `Method ${req.method} Not Allowed` });
-  }
-
-  try {
-    getSQLiteService().initialize();
-  } catch (error) {
-    const message =
-      error instanceof Error ? error.message : 'Database initialization failed';
-    return res.status(500).json({ success: false, error: message });
-  }
+  const failure = (error: string) => ({ success: false, error });
+  if (
+    rejectUnexpectedMethod(req, res, ['POST', 'DELETE'], (method) =>
+      failure(`Method ${method} Not Allowed`),
+    )
+  )
+    return;
+  if (!initializeApiDatabase(res, failure)) return;
 
   const { id } = req.query;
   if (typeof id !== 'string') {
@@ -111,6 +111,7 @@ async function handlePurchase(
     success: true,
     spaId: body.spaId,
     xpRemaining: updated?.career?.xp ?? 0,
+    pilot: updated ?? undefined,
   });
 }
 
@@ -145,5 +146,6 @@ async function handleRemove(
     success: true,
     spaId: body.spaId,
     xpRemaining: updated?.career?.xp ?? 0,
+    pilot: updated ?? undefined,
   });
 }

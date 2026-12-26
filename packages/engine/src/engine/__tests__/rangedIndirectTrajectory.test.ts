@@ -9,13 +9,13 @@ import { legalDeclaredTargetIdsForPrimarySelection } from '@/simulation/runner/p
 import { GameEventType, RangeBracket } from '@/types/gameplay';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { indirectTrajectoryBlockedReason } from '@/utils/gameplay/attackLegality';
+import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { declareAttack } from '@/utils/gameplay/gameSession';
 import { SAMPLE_GROUNDED_DROPSHIP } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 
 import { declareAuthoritativeAIAttack } from '../aiAttackDeclaration';
 import { applyInteractiveSessionAttack } from '../InteractiveSession.actions.attack';
-import { deriveCommittedAttackProjection } from '../InteractiveSession.actions.attackProjection';
 import { makeGrid, newEvents } from './attackSessionFixtures';
 import {
   declaration,
@@ -48,7 +48,7 @@ function scenario(
     'p1',
     modes,
   );
-  const projection = deriveCommittedAttackProjection({
+  const projection = projectCommittedAttack({
     input,
     weaponAttacks,
     targetHex: session.currentState.units.e1.position,
@@ -278,7 +278,7 @@ describe('a blocked line with a valid spotter', () => {
           'p1',
           modes,
         );
-        const projection = deriveCommittedAttackProjection({
+        const projection = projectCommittedAttack({
           input,
           weaponAttacks,
           targetHex: session.currentState.units.e1.position,

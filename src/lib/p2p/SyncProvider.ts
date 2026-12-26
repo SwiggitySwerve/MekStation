@@ -97,9 +97,7 @@ function resetRetryState(): void {
   };
 }
 
-/**
- * Get current retry state for UI display.
- */
+/** The retry state, for tests: no screen shows it. */
 export function getRetryState(): {
   isRetrying: boolean;
   attempts: number;
@@ -337,19 +335,6 @@ export function leaveCurrentRoom(): void {
 // =============================================================================
 // Connection State
 // =============================================================================
-
-/**
- * Get the number of connected peers.
- */
-export function getConnectedPeerCount(): number {
-  if (!activeRoom) {
-    return 0;
-  }
-
-  // Awareness states include our own, so subtract 1
-  const states = activeRoom.webrtcProvider.awareness.getStates();
-  return Math.max(0, states.size - 1);
-}
 
 /**
  * Get local peer ID.

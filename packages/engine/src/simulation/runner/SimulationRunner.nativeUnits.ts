@@ -8,13 +8,10 @@ import {
   isInfantryDefinition,
 } from '@/engine/adapters/CompendiumAdapter.smallUnits';
 import { isVehicleDefinition } from '@/engine/adapters/CompendiumAdapter.vehicle';
-import { toMovementCapability } from '@/engine/GameEngine.helpers';
-import {
-  deriveAdaptedUnitsFromSession,
-  isCustomCombatUnitRef,
-} from '@/engine/InteractiveSession.recovery';
+import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recovery';
 import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
+import { isCustomCombatReference } from '@/services/units/customCombatDefinition';
 import {
   GameEventType,
   GamePhase,
@@ -28,12 +25,19 @@ import {
 } from '@/types/gameplay';
 import { formatUnitReference } from '@/types/unit/UnitIndex';
 import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
+import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
+import { withBattleFuel } from '@/utils/gameplay/aerospace/fuel';
+import { isAntiArmorBin } from '@/utils/gameplay/antiArmorMissiles';
 import { isArmorPiercingBin } from '@/utils/gameplay/armorPiercing';
 import { roll2d6 } from '@/utils/gameplay/diceTypes';
 import { applyEvent, createInitialUnitState } from '@/utils/gameplay/gameState';
 import { applyHeatChange } from '@/utils/gameplay/gameState/damageResolution';
-import { resolveNativeAttackHitEvents } from '@/utils/gameplay/nativeAttackHitEvents';
+import {
+  type INativeAttackHit,
+  resolveNativeAttackHitEvents,
+} from '@/utils/gameplay/nativeAttackHitEvents';
 import { withBattleQuirks } from '@/utils/gameplay/quirkModifiers';
+import { isTandemChargeBin } from '@/utils/gameplay/tandemCharge';
 import { entryAt, itemAt } from '@/utils/indexed';
 
 import type { IWeapon } from '../ai/types';
@@ -103,10 +107,14 @@ export function runnerConstruction(
   return {
     unit,
     movement: toMovementCapability(adapted),
-    state: createInitialUnitState(
-      withBattleQuirks(unit, optionalRules),
-      data.position,
-      facingForPositionedUnit(side),
+    state: withBattleFuel(
+      createInitialUnitState(
+        withBattleQuirks(unit, optionalRules),
+        data.position,
+        facingForPositionedUnit(side),
+      ),
+      unit,
+      optionalRules,
     ),
     weapons: adapted.weapons.map(withCatalogFiringModes),
   };
@@ -117,13 +125,13 @@ export async function runnerHydrationFromSession(
   session: IGameSession,
 ): Promise<Map<string, IRunnerHydratedUnitData>> {
   for (const unit of session.units)
-    if (isCustomCombatUnitRef(unit.unitRef) && !unit.customUnitDefinition)
+    if (isCustomCombatReference(unit.unitRef) && !unit.customUnitDefinition)
       throw new Error(
         `Runner requires recorded custom construction: ${unit.unitRef}`,
       );
   const adapted = await deriveAdaptedUnitsFromSession(session);
   const hydration = new Map<string, IRunnerHydratedUnitData>();
-  const counts = { [GameSide.Player]: 0, [GameSide.Opponent]: 0 };
+  const counts = new Map<GameSide, number>();
   for (const sourceUnit of session.units) {
     const unit = adapted.find((candidate) => candidate.id === sourceUnit.id);
     const fullUnit = sourceUnit.customUnitDefinition
@@ -131,7 +139,9 @@ export async function runnerHydrationFromSession(
       : await getCanonicalUnitService().getById(sourceUnit.unitRef);
     if (!unit || !fullUnit)
       throw new Error(`Runner construction missing: ${sourceUnit.unitRef}`);
-    const id = runnerUnitId(sourceUnit.side, counts[sourceUnit.side]++);
+    const count = counts.get(sourceUnit.side) ?? 0;
+    counts.set(sourceUnit.side, count + 1);
+    const id = runnerUnitId(sourceUnit.side, count);
     hydration.set(id, {
       runnerUnitId: id,
       side: sourceUnit.side,
@@ -160,7 +170,8 @@ export function synchronizeNativeRunnerHeat(state: IGameState): IGameState {
 
 /** Native hit resolution and replay are shared with GameEngine/InteractiveSession. */
 export function tryResolveNativeRunnerHit(
-  options: Parameters<typeof resolveWeaponHit>[0],
+  options: Parameters<typeof resolveWeaponHit>[0] &
+    Pick<INativeAttackHit, 'glancingModifier'>,
 ): IGameState | null {
   const { currentState, events, weapon, d6Roller } = options;
   const targetState = entryAt(currentState.units, options.targetId);
@@ -176,6 +187,10 @@ export function tryResolveNativeRunnerHit(
     heat: weapon.heat,
     mode: options.mode,
     ...(options.aimedLocation && { aimedLocation: options.aimedLocation }),
+    // A grounded DropShip's side is judged from the call.
+    ...(options.calledShotDirection && {
+      calledShotDirection: options.calledShotDirection,
+    }),
   };
   const diceRoller = () => roll2d6(d6Roller);
   const resolved = resolveNativeAttackHitEvents({
@@ -189,14 +204,19 @@ export function tryResolveNativeRunnerHit(
     targetId: options.targetId,
     weaponId: options.weaponId,
     weaponData,
-    // An armor-piercing round rolls its own critical, so the hit must know it.
-    ...(isArmorPiercingBin(options.roundBin) && {
+    // Armor-piercing, anti-armor and tandem-charge rounds do their own thing
+    // to the target, so the hit must know which bin they came from.
+    ...((isArmorPiercingBin(options.roundBin) ||
+      isAntiArmorBin(options.roundBin) ||
+      isTandemChargeBin(options.roundBin)) && {
       ammoBinId: options.roundBin?.binId,
     }),
     targetState,
     attackerState: currentState.units[options.unitId],
     attackRollTotal: options.attackRoll,
     toHitNumber: options.toHitNumber,
+    glancingModifier: options.glancingModifier,
+    laterHit: options.ammoSpent,
     attackDirection: options.firingArc,
     grid: options.grid,
     diceRoller,
@@ -223,15 +243,15 @@ export function applyNativeRunnerEvents(
 ): IGameState {
   let state = currentState;
   for (const event of resolved) {
-    const transported = createGameEvent({
-      gameId: event.gameId,
-      sequence: events.length,
-      type: event.type,
-      turn: event.turn,
-      phase: event.phase,
-      payload: event.payload,
-      actorId: event.actorId,
-    });
+    const transported = createGameEvent(
+      event.gameId,
+      events.length,
+      event.type,
+      event.turn,
+      event.phase,
+      event.payload,
+      event.actorId,
+    );
     events.push(transported);
     state = applyEvent(state, transported);
   }
@@ -247,14 +267,13 @@ export function appendNativeRunnerDeploymentEvents(
   for (const unit of Object.values(state.units)) {
     if (!unit.combatState) continue;
     events.push(
-      createGameEvent({
+      createGameEvent(
         gameId,
-        sequence: events.length,
-        type: GameEventType.MovementDeclared,
-        turn: 0,
-        phase: GamePhase.Movement,
-        actorId: unit.id,
-        payload: {
+        events.length,
+        GameEventType.MovementDeclared,
+        0,
+        GamePhase.Movement,
+        {
           unitId: unit.id,
           from: unit.position,
           to: unit.position,
@@ -263,13 +282,14 @@ export function appendNativeRunnerDeploymentEvents(
           mpUsed: 0,
           heatGenerated: 0,
         },
-      }),
+        unit.id,
+      ),
     );
   }
 }
 
 export function runnerUnitId(side: GameSide, index: number): string {
-  return `${side === GameSide.Player ? 'player' : 'opponent'}-${index + 1}`;
+  return `${side}-${index + 1}`;
 }
 
 function runnerPilotRef(id: string): string {

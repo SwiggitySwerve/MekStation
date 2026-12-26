@@ -1,5 +1,9 @@
 import { EquipmentBehaviorFlag } from '@/types/enums/EquipmentFlag';
 import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { ammoTypeAndRack } from '@/utils/construction/nativeAmmoGroup';
+
+import { isOfTechBase } from './equipmentTechSide';
 
 /** Catalog naming convention, shared with the browser's one-shot filter. */
 export function isOneShotEquipment(
@@ -107,16 +111,100 @@ function ammunitionIdentity(identity: string): string {
   );
 }
 
+/** A round that only battle armor loads. */
+export function isBattleArmorRound(
+  item: Pick<IEquipmentItem, 'allowedUnitTypes'>,
+): boolean {
+  return (
+    item.allowedUnitTypes?.length === 1 &&
+    item.allowedUnitTypes[0] === UnitType.BATTLE_ARMOR
+  );
+}
+
+/** Used from the unit itself (Entity.java:6082, 48fcb2f64), so no weapon fires it. */
+export function needsNoLauncher(round: Pick<IEquipmentItem, 'id'>): boolean {
+  return round.id === 'coolant-pod-registry';
+}
+
+/** MegaMek's ammunition type and rack size, the same for launcher and round. */
+function rackOf(item: IEquipmentItem): string | undefined {
+  return ammoTypeAndRack(item.id) ?? ammoTypeAndRack(item.name);
+}
+
+/** The matcher of every weapon in a catalog, made once per catalog. */
+const catalogMatchers = new WeakMap<
+  readonly IEquipmentItem[],
+  (ammunition: IEquipmentItem) => boolean
+>();
+function hasNamedLauncher(
+  ammunition: IEquipmentItem,
+  equipment: readonly IEquipmentItem[],
+): boolean {
+  let matches = catalogMatchers.get(equipment);
+  if (!matches) {
+    const weapons = equipment.filter((item) => isWeaponCategory(item.category));
+    matches = createNamedAmmoMatcher(
+      weapons.map((item) => item.id),
+      equipment,
+    );
+    catalogMatchers.set(equipment, matches);
+  }
+  return matches(ammunition);
+}
+
+/**
+ * Whether one of the weapons fires a round. The round's own list of launchers
+ * and its name decide first. A round without a list whose name finds no
+ * launcher in the whole catalog ("Extended-Range ATM/6 Ammo") goes to the
+ * launchers of its tech base, ammunition type and rack size
+ * (AmmoType.java:17147-17156, 48fcb2f64). Only such a round: the type is read
+ * from names, and "Sniper Rifle" is no artillery piece. One-shot launchers take no bin.
+ */
 export function createAmmoWeaponMatcher(
+  weaponIds: readonly string[],
+  equipment: readonly IEquipmentItem[],
+): (ammunition: IEquipmentItem) => boolean {
+  const isNamed = createNamedAmmoMatcher(weaponIds, equipment);
+  const mountedIds = new Set(weaponIds);
+  const launchers = equipment
+    .filter(
+      (item) =>
+        mountedIds.has(item.id) &&
+        isWeaponCategory(item.category) &&
+        !isOneShotEquipment(item),
+    )
+    .map((item) => ({ techBase: item.techBase, rack: rackOf(item) }));
+  return (ammunition) => {
+    if (isNamed(ammunition)) return true;
+    if (ammunition.compatibleWeaponIds?.length) return false;
+    const rack = rackOf(ammunition);
+    return (
+      rack !== undefined &&
+      launchers.some(
+        (launcher) =>
+          launcher.rack === rack && isOfTechBase(ammunition, launcher.techBase),
+      ) &&
+      !hasNamedLauncher(ammunition, equipment)
+    );
+  };
+}
+
+function createNamedAmmoMatcher(
   weaponIds: readonly string[],
   equipment: readonly IEquipmentItem[],
 ): (ammunition: IEquipmentItem) => boolean {
   const mountedIds = new Set(weaponIds);
   const identities = new Set(weaponIds.map(normalizeIdentity));
   const presentationAliases = new Set<string>();
+  // Battle armor launchers by id without tech base: `basrm2`, `bacompactnarc`.
+  const suitIdentities = new Set<string>();
   for (const item of equipment) {
     if (mountedIds.has(item.id) && isWeaponCategory(item.category)) {
       identities.add(normalizeIdentity(item.name));
+      const suitWeapon = /^(?:is|cl)?(ba.+?)(?:registry)?$/.exec(
+        normalizeIdentity(item.id),
+      )?.[1];
+      if (suitWeapon) suitIdentities.add(suitWeapon);
       // These catalog display suffixes are not part of the native bin's name.
       // Limit added fallback aliases to the same tech base; declared IDs below
       // remain authoritative, including when their list excludes this weapon.
@@ -132,6 +220,13 @@ export function createAmmoWeaponMatcher(
     if (ammunition.compatibleWeaponIds?.length) {
       return ammunition.compatibleWeaponIds.some((id) => mountedIds.has(id));
     }
+    if (
+      isBattleArmorRound(ammunition) &&
+      suitIdentities.has(
+        `ba${ammunitionIdentity(ammunition.name).replace(/^ba/, '')}`,
+      )
+    )
+      return true;
     return [ammunition.id, ammunition.name].some(
       (name) =>
         identities.has(ammunitionIdentity(name)) ||

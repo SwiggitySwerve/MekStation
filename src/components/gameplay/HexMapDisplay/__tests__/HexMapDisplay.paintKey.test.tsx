@@ -12,6 +12,10 @@ import {
   type IUnitToken,
 } from '@/types/gameplay';
 
+import {
+  BattleSurface,
+  type IBattleSurface,
+} from '../../compactBattle/BattleSurface';
 import { HexMapDisplay } from '../HexMapDisplay';
 
 const actor: IUnitToken = {
@@ -148,6 +152,76 @@ describe('map key', () => {
       'aria-expanded',
       'false',
     );
+  });
+});
+
+it('starts folded in a battle and keeps the choice from phase to phase', async () => {
+  const board = (moving: boolean) => (
+    <BattleSurface.Provider value={{} as IBattleSurface}>
+      <HexMapDisplay
+        radius={2}
+        tokens={[actor]}
+        selectedHex={null}
+        movementRange={[walk]}
+        {...(!moving && {
+          mpLegend: {
+            active: 'walk',
+            jumpAvailable: true,
+            keyOnly: true,
+            walkMP: 5,
+          },
+        })}
+      />
+    </BattleSurface.Provider>
+  );
+  const { rerender } = render(board(true));
+  await flush();
+  const button = () => screen.getByRole('button', { name: 'Map Key' });
+  expect(button()).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(button());
+  rerender(board(false));
+  await flush();
+  rerender(board(true));
+  await flush();
+  expect(button()).toHaveAttribute('aria-expanded', 'true');
+});
+
+describe('movement key and map key over a small map', () => {
+  /** The board with both keys, as wide as a phone or a desktop shows it. */
+  const mountAt = async (width: number) => {
+    jest
+      .spyOn(SVGElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(0, 0, width, 250));
+    mount({
+      movementRange: [walk],
+      mpLegend: {
+        active: 'walk',
+        jumpAvailable: true,
+        keyOnly: true,
+        walkMP: 5,
+      },
+    });
+    if (screen.queryAllByTestId(/^firing-arc-fill-/).length === 0)
+      await toggleArcs();
+    await flush();
+  };
+  afterEach(() => jest.restoreAllMocks());
+
+  it('opens both with one tap on a phone', async () => {
+    await mountAt(390);
+    expect(screen.queryByTestId('mp-legend')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Map Key' }));
+    expect(screen.getByTestId('mp-legend')).toHaveTextContent('Walk 5');
+    expect(screen.getByText('Front Arc')).toBeInTheDocument();
+    expect(screen.queryByText('Walk Reach')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Map Key' }));
+    expect(screen.queryByTestId('mp-legend')).toBeNull();
+  });
+
+  it('shows both at once on a wide map', async () => {
+    await mountAt(900);
+    expect(screen.getByTestId('mp-legend')).toHaveTextContent('Walk 5');
+    expect(screen.getByText('Front Arc')).toBeInTheDocument();
   });
 });
 

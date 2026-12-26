@@ -1,0 +1,95 @@
+/** The custom objective's controls offer what the engine accepts. */
+import { fireEvent, render, screen } from '@testing-library/react';
+
+import { pilot } from '@/engine/__tests__/catalogBattle';
+import { GameSide } from '@/types/gameplay';
+import { createGameSession, startGame } from '@/utils/gameplay/gameSessionCore';
+import { declareCustomResult } from '@/utils/gameplay/objectives/customVictory';
+
+import {
+  DeclareResultControl,
+  ResultProposalNotice,
+  type ResultAuthority,
+} from '../DeclareResultControl';
+
+const { Player, Opponent } = GameSide;
+
+// jsdom has no modal dialog.
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function close() {
+    this.open = false;
+  };
+});
+
+const opened = (conditions: readonly string[] = ['custom:Hold the gate.']) =>
+  startGame(
+    createGameSession(
+      {
+        mapRadius: 8,
+        turnLimit: 0,
+        victoryConditions: conditions,
+        optionalRules: [],
+      },
+      [pilot('a', Player), pilot('b', Opponent)],
+    ),
+    Player,
+  );
+
+it('shows nothing in a battle without the objective', () => {
+  const { container } = render(
+    <DeclareResultControl
+      session={opened(['destroy_all'])}
+      side={Player}
+      authority="alone"
+      onDeclare={jest.fn()}
+    />,
+  );
+  expect(container).toBeEmptyDOMElement();
+});
+
+it.each<[ResultAuthority, readonly string[]]>([
+  ['alone', ['Your Side Won', 'Enemy Won', 'Draw']],
+  ['claim', ['Your Side Won', 'Enemy Won', 'Draw']],
+  ['ruling', ['Player Side Won', 'Opposing Side Won', 'Draw']],
+])('sends a choice only once confirmed (%s)', (authority, labels) => {
+  const onDeclare = jest.fn();
+  render(
+    <DeclareResultControl
+      session={opened()}
+      side={Player}
+      authority={authority}
+      onDeclare={onDeclare}
+    />,
+  );
+  for (const name of labels)
+    expect(screen.getByRole('button', { name })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: labels[1] }));
+  expect(onDeclare).not.toHaveBeenCalled();
+  const prefix = authority === 'ruling' ? 'ruling' : 'declare-result';
+  fireEvent.click(screen.getByTestId(`${prefix}-opponent-confirm`));
+  expect(onDeclare).toHaveBeenCalledWith(Opponent);
+});
+
+it.each<[GameSide, string, string | null]>([
+  [Opponent, 'result-proposal-agree', Player],
+  [Opponent, 'result-proposal-refuse', null],
+  [Player, 'result-proposal-refuse', null],
+])('lets the %s side answer a claim (%s)', (side, button, answer) => {
+  const onAnswer = jest.fn();
+  render(
+    <ResultProposalNotice
+      session={declareCustomResult(opened(), Player, Player)}
+      side={side}
+      enabled
+      onAnswer={onAnswer}
+    />,
+  );
+  expect(screen.queryByTestId('result-proposal-agree') !== null).toBe(
+    side === Opponent,
+  );
+  fireEvent.click(screen.getByTestId(button));
+  expect(onAnswer).toHaveBeenCalledWith(answer);
+});

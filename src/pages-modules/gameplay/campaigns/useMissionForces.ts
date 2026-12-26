@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IMissionForceChosenPayload } from '@/types/campaign/CampaignSync';
+import type { MissionHostChoices } from '@/types/multiplayer/Protocol';
 
+import { promptsBattlesRead } from '@/components/campaign/coop/useCoopBattles';
 import { promptsRulesRead } from '@/components/campaign/coop/useSharedBattleRules';
 import { connectStoredCampaignSyncTransport } from '@/lib/campaign/coop/campaignSyncTransport';
 import {
@@ -13,7 +15,6 @@ import {
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import {
   dropCoopParticipation,
-  getCoopLocalPlayerId,
   getCoopMatchId,
   type ICoopParticipationRecord,
   publishCoopParticipation,
@@ -34,6 +35,8 @@ export type MissionForcePick = Pick<
 >;
 
 const COMMAND_HQ: MissionForcePick = { choice: 'command-hq' };
+/** The key of the choices when the host has made none. */
+const NO_CHOICES = JSON.stringify([undefined, undefined]);
 
 /**
  * The host starts with the main force, or the first that has units and none
@@ -60,16 +63,20 @@ function openingPick(campaign: ICampaign | null): MissionForcePick {
 export function useMissionForces(
   campaign: ICampaign | null,
   missionId: string | null,
+  /** What the host chose for the battle; a guest has nothing to send. */
+  choices: MissionHostChoices = {},
 ): {
   readonly matchId: string | null;
   readonly localPlayerId: string;
   readonly localPick: MissionForcePick;
   readonly records: readonly ICoopParticipationRecord[];
   readonly refusal: string | null;
-  /** True while a refusal leaves this player with no pick that stands. */
+  /** True while the server has not answered a pick made on this page. */
   readonly unconfirmed: boolean;
   /** Counts the frames after which the shared rules are read again. */
   readonly rulesPrompts: number;
+  /** Counts the frames after which the session's battles are read again. */
+  readonly battlePrompts: number;
   readonly choose: (playerId: string, pick: MissionForcePick) => void;
 } {
   const session = campaign?.coopSession;
@@ -80,8 +87,7 @@ export function useMissionForces(
   const seatPlayerId = matchId
     ? readCoopCampaignToken(matchId)?.playerId
     : undefined;
-  const localPlayerId =
-    seatPlayerId ?? (session ? getCoopLocalPlayerId(session) : 'host');
+  const localPlayerId = seatPlayerId ?? session?.mode ?? 'host';
   const seat = useMemo<ICampaignSyncSeat | null>(
     () =>
       matchId && campaignId && role && seatPlayerId
@@ -98,13 +104,41 @@ export function useMissionForces(
   // A pick this player made that the server has not answered yet.
   const askedRef = useRef(false);
   const confirmedRef = useRef<MissionForcePick | null>(null);
+  // The game master's picks for others that the server has not answered yet.
+  const askedForOthersRef = useRef<ReadonlyMap<string, MissionForcePick>>(
+    new Map(),
+  );
+  const choicesRef = useRef(choices);
+  choicesRef.current = choices;
+  const choicesKey = JSON.stringify([choices.ground, choices.later]);
+  const choicesKeyRef = useRef(choicesKey);
+  choicesKeyRef.current = choicesKey;
+  const sentChoicesRef = useRef(NO_CHOICES);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [unconfirmed, setUnconfirmed] = useState(false);
+  const [othersUnconfirmed, setOthersUnconfirmed] = useState(false);
   const [rulesPrompts, setRulesPrompts] = useState(0);
+  const [battlePrompts, setBattlePrompts] = useState(0);
 
   const showLocalPick = useCallback((pick: MissionForcePick): void => {
     localPickRef.current = pick;
     setLocalPick(pick);
+  }, []);
+
+  /** Notes the pick asked for another player, or that nothing is asked now. */
+  const noteAskedForOther = useCallback(
+    (playerId: string, pick?: MissionForcePick): void => {
+      const asked = new Map(askedForOthersRef.current);
+      if (pick) asked.set(playerId, pick);
+      else asked.delete(playerId);
+      askedForOthersRef.current = asked;
+      setOthersUnconfirmed(asked.size > 0);
+    },
+    [],
+  );
+  const forgetAskedForOthers = useCallback((): void => {
+    askedForOthersRef.current = new Map();
+    setOthersUnconfirmed(false);
   }, []);
 
   // The campaign can load after the first render.
@@ -120,7 +154,8 @@ export function useMissionForces(
     setLocalPick(localPickRef.current);
     setRefusal(null);
     setUnconfirmed(false);
-  }, [matchId, opening]);
+    forgetAskedForOthers();
+  }, [forgetAskedForOthers, matchId, opening]);
 
   useEffect(() => {
     if (!matchId || !missionId || !role) return;
@@ -153,13 +188,39 @@ export function useMissionForces(
     // late A frame publishes nothing; B is told the current pick once.
     const stopFollowing = seat
       ? followCampaignSyncSeat(seat, (transport) => {
-          transport.sendParticipation(
-            { missionId, ...localPickRef.current },
-            askedRef.current ? {} : { asDefault: true },
-          );
-          return transport.onFrame((message) => {
+          const sendAskedForOthers = (): void =>
+            askedForOthersRef.current.forEach((pick, forPlayerId) =>
+              transport.sendParticipation(
+                { missionId, ...pick },
+                { forPlayerId },
+              ),
+            );
+          // A pick the player did not ask for leaves the one that stands.
+          const sendOwnPick = (): void =>
+            transport.sendParticipation(
+              { missionId, ...localPickRef.current },
+              {
+                ...(askedRef.current ? {} : { asDefault: true }),
+                ...choicesRef.current,
+              },
+            );
+          sentChoicesRef.current = choicesKeyRef.current;
+          sendOwnPick();
+          sendAskedForOthers();
+          // The answer to a pick sent before the connection dropped may be lost,
+          // and a server that restarted has forgotten the choices. Sent now, it
+          // waits and goes out right behind the rejoin.
+          const offReconnecting = transport.onReconnecting?.((dropped) => {
+            if (!dropped) return;
+            if (askedRef.current || choicesKeyRef.current !== NO_CHOICES)
+              sendOwnPick();
+            sendAskedForOthers();
+          });
+          const offFrame = transport.onFrame((message) => {
             if (promptsRulesRead(message, matchId))
               setRulesPrompts((count) => count + 1);
+            if (promptsBattlesRead(message))
+              setBattlePrompts((count) => count + 1);
             const reason =
               message.kind === 'Error'
                 ? participationRefusalReason(message, matchId)
@@ -172,6 +233,8 @@ export function useMissionForces(
               );
               setUnconfirmed(confirmed === null);
               if (confirmed) showLocalPick(confirmed);
+              // A refusal names no player; the records say what stands.
+              forgetAskedForOthers();
               return;
             }
             if (
@@ -186,8 +249,10 @@ export function useMissionForces(
               if (
                 event?.type === 'ParticipantRemoved' &&
                 typeof removed === 'string'
-              )
+              ) {
                 dropCoopParticipation(matchId, removed);
+                noteAskedForOther(removed);
+              }
               return;
             }
             if (
@@ -198,27 +263,66 @@ export function useMissionForces(
               return;
             const { choice, forceId } = message.participation;
             const pick = { choice, ...(forceId ? { forceId } : {}) };
+            // An older record can still arrive ahead of the answer.
             if (message.playerId === seat.playerId) {
-              askedRef.current = false;
               confirmedRef.current = pick;
+              const { current: own } = localPickRef;
+              if (
+                askedRef.current &&
+                (own.choice !== choice || own.forceId !== forceId)
+              )
+                return;
+              askedRef.current = false;
               setUnconfirmed(false);
               showLocalPick(pick);
             }
+            const asked = askedForOthersRef.current.get(message.playerId);
+            if (asked?.choice === choice && asked.forceId === forceId)
+              noteAskedForOther(message.playerId);
             publishCoopParticipation({
               matchId,
               missionId,
               playerId: message.playerId,
               role: message.role,
+              ground: message.ground,
+              later: message.later,
               ...pick,
             });
           });
+          return () => {
+            offReconnecting?.();
+            offFrame();
+          };
         })
       : () => undefined;
     return () => {
       stopRecords();
       stopFollowing();
     };
-  }, [campaignId, matchId, missionId, role, roomCode, seat, showLocalPick]);
+  }, [
+    campaignId,
+    forgetAskedForOthers,
+    matchId,
+    missionId,
+    noteAskedForOther,
+    role,
+    roomCode,
+    seat,
+    showLocalPick,
+  ]);
+
+  // Tell the others when the host chooses something else. Sent as a default, so
+  // the pick that stands stays; a page not connected yet says it on connecting.
+  useEffect(() => {
+    if (!missionId || !seat || sentChoicesRef.current === choicesKey) return;
+    const transport = boundCampaignSyncTransport(seat);
+    if (!transport) return;
+    sentChoicesRef.current = choicesKey;
+    transport.sendParticipation(
+      { missionId, ...localPickRef.current },
+      { asDefault: true, ...choicesRef.current },
+    );
+  }, [choicesKey, missionId, seat]);
 
   const choose = useCallback(
     (playerId: string, pick: MissionForcePick): void => {
@@ -227,14 +331,16 @@ export function useMissionForces(
       const local = playerId === localPlayerId;
       if (local) {
         askedRef.current = true;
+        // Without a seat nobody answers, so there is nothing to wait for.
+        setUnconfirmed(seat !== null);
         showLocalPick(pick);
-      }
+      } else if (seat) noteAskedForOther(playerId, pick);
       (seat && boundCampaignSyncTransport(seat))?.sendParticipation(
         { missionId, ...pick },
-        local ? {} : { forPlayerId: playerId },
+        local ? choicesRef.current : { forPlayerId: playerId },
       );
     },
-    [localPlayerId, missionId, seat, showLocalPick],
+    [localPlayerId, missionId, noteAskedForOther, seat, showLocalPick],
   );
 
   return {
@@ -243,8 +349,9 @@ export function useMissionForces(
     localPick,
     records,
     refusal,
-    unconfirmed,
+    unconfirmed: unconfirmed || othersUnconfirmed,
     rulesPrompts,
+    battlePrompts,
     choose,
   };
 }

@@ -27,18 +27,8 @@ import {
   INTRO_YEAR_MARGIN,
   isExplicitValidationYear,
   isIntroducedByValidationYear,
-  omniIntroductionErrors,
   resolveValidationYears,
-  selectEffectiveValidationYear,
 } from './validationYear';
-
-export {
-  INTRO_YEAR_MARGIN,
-  isExplicitValidationYear,
-  isIntroducedByValidationYear,
-  omniIntroductionErrors,
-  resolveValidationYears,
-};
 
 export type EquipmentTechSide = 'INNER_SPHERE' | 'CLAN' | 'BOTH';
 
@@ -56,8 +46,12 @@ export interface IIntroYearEquipmentRecord {
   readonly introductionYear?: number;
   /** Optional explicit IS-side date when a source owns distinct side dates. */
   readonly isIntroductionYear?: number;
-  /** Clan-side date of an item whose sides differ; `introductionYear` is then the Inner Sphere's. */
-  readonly clanIntroductionYear?: number;
+  /**
+   * Clan-side date of an item whose sides differ; `introductionYear` is then
+   * the Inner Sphere's. Null: MegaMek gives the Clans no date, so no year
+   * check refuses the item in a Clan design.
+   */
+  readonly clanIntroductionYear?: number | null;
 }
 
 export interface IEquipmentIntroViolation {
@@ -67,43 +61,13 @@ export interface IEquipmentIntroViolation {
   readonly message: string;
 }
 
-type EquipmentIntroYearInput =
-  | {
-      readonly years: readonly number[];
-      readonly unitYear?: undefined;
-      readonly originalBuildYear?: undefined;
-      readonly validationYear?: undefined;
-      readonly campaignYear?: undefined;
-    }
-  | {
-      readonly years?: undefined;
-      readonly unitYear: number;
-      readonly originalBuildYear?: number;
-      readonly validationYear?: number;
-      readonly campaignYear?: number;
-    };
-
-type EquipmentIntroTechInput =
-  | {
-      readonly clan: boolean;
-      readonly mixed: boolean;
-      readonly technology?: undefined;
-    }
-  | {
-      readonly technology: Pick<
-        IUnitTechnologyIdentity,
-        'chassisTechBase' | 'isMixedTech'
-      >;
-      readonly clan?: undefined;
-      readonly mixed?: undefined;
-    };
-
-export type IEquipmentIntroductionSource = EquipmentIntroYearInput &
-  EquipmentIntroTechInput & {
-    readonly equipment: readonly string[];
-    readonly margin?: number;
-    readonly resolve?: (name: string) => IIntroYearEquipmentRecord | undefined;
-  };
+export interface IEquipmentIntroductionSource extends IUnitTechSide {
+  readonly equipment: readonly string[];
+  /** Any of these years may satisfy an introduction date. */
+  readonly years: readonly number[];
+  readonly margin?: number;
+  readonly resolve?: (name: string) => IIntroYearEquipmentRecord | undefined;
+}
 
 const MOUNT_MARKER_PREFIX = new RegExp(BV_MOUNT_MARKERS.source, 'i');
 
@@ -144,7 +108,7 @@ const CANONICAL_EQUIPMENT_TECH_SIDES: Readonly<
  * while preserving direct catalog IDs such as `b-pod`
  * (aligned with `equipmentBV/normalization.ts:146-148`).
  */
-function stripEquipmentMountDecorators(raw: string): string {
+export function stripEquipmentMountDecorators(raw: string): string {
   const base = itemAt(raw.split(':'), 0).trim();
   if (!base) return '';
   if (loadEquipmentCatalog().has(base.toLowerCase())) {
@@ -290,29 +254,6 @@ export function isAmmoExcludedFromIntroYear(
   return isAmmunitionEquipmentId(baseName);
 }
 
-function resolveSourceYears(
-  source: EquipmentIntroYearInput,
-): readonly number[] {
-  if (source.years !== undefined) {
-    return source.years;
-  }
-  return resolveValidationYears(
-    source.unitYear,
-    source.originalBuildYear,
-    selectEffectiveValidationYear({
-      validationYear: source.validationYear,
-      campaignYear: source.campaignYear,
-    }),
-  );
-}
-
-function resolveSourceTechSide(source: EquipmentIntroTechInput): IUnitTechSide {
-  if (source.technology !== undefined) {
-    return unitTechSideFromIdentity(source.technology);
-  }
-  return { clan: source.clan, mixed: source.mixed };
-}
-
 /**
  * Evaluates equipment introduction years and returns structured violations
  * (`TestEntity.java:1487-1512,1612-1622`).
@@ -320,13 +261,11 @@ function resolveSourceTechSide(source: EquipmentIntroTechInput): IUnitTechSide {
 export function checkEquipmentIntroductionYears(
   source: IEquipmentIntroductionSource,
 ): IEquipmentIntroViolation[] {
-  const years = resolveSourceYears(source);
-  const unitTech = resolveSourceTechSide(source);
   const margin = source.margin ?? INTRO_YEAR_MARGIN;
   const resolve =
     source.resolve ??
     ((name: string) =>
-      getEquipmentEntry(techRouteId(name, unitTech.clan) ?? name));
+      getEquipmentEntry(techRouteId(name, source.clan) ?? name));
 
   const violations: IEquipmentIntroViolation[] = [];
   const seen = new Set<string>();
@@ -344,9 +283,9 @@ export function checkEquipmentIntroductionYears(
     if (seen.has(entry.id)) continue;
     seen.add(entry.id);
 
-    const intro = resolveEquipmentIntroYear(entry, unitTech);
+    const intro = resolveEquipmentIntroYear(entry, source);
     if (intro === undefined) continue;
-    if (!isIntroducedByValidationYear(intro, years, margin)) {
+    if (!isIntroducedByValidationYear(intro, source.years, margin)) {
       violations.push({
         id: entry.id,
         name: entry.name,
@@ -361,7 +300,6 @@ export function checkEquipmentIntroductionYears(
 
 /**
  * Shared equipment introduction-year error messages (`TestEntity.java:1487-1512`).
- * Preserves full backward compatibility with `{ equipment, years, clan, mixed, resolve? }`.
  */
 export function equipmentIntroductionErrors(
   source: IEquipmentIntroductionSource,

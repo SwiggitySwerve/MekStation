@@ -18,6 +18,7 @@ import {
   blocked,
   sharedPhysicalTargetRestriction,
 } from './restrictionValidationShared';
+import { modifiedToHit, refusedToHit } from './toHitResult';
 import {
   appendCommonModifiers,
   appendDarknessPhysicalModifiers,
@@ -125,27 +126,12 @@ export function calculateGasAttackToHit(
   const restriction = canGasAttack(input);
   const facts = input.gasAttack;
   if (!restriction.allowed || !facts)
-    return {
-      baseToHit: facts?.gunnery ?? input.pilotingSkill,
-      finalToHit: Infinity,
-      modifiers: [],
-      allowed: false,
-      restrictionReason: restriction.reason,
-      restrictionReasonCode: restriction.reasonCode,
-    };
+    return refusedToHit(restriction, facts?.gunnery ?? input.pilotingSkill);
   const modifiers: IPhysicalModifier[] = [];
   appendCommonModifiers(modifiers, { ...input, attackerMovementModifier: 0 });
   appendPilotAdvantageModifiers(modifiers, input);
   appendDarknessPhysicalModifiers(modifiers, input);
-  return {
-    baseToHit: facts.gunnery,
-    finalToHit: modifiers.reduce(
-      (sum, { value }) => sum + value,
-      facts.gunnery,
-    ),
-    modifiers,
-    allowed: true,
-  };
+  return modifiedToHit(facts.gunnery, modifiers);
 }
 
 /** Damage points of a toxin cloud; a pheromone cloud does none. */

@@ -4,7 +4,7 @@
  */
 import type { IHexCoordinate } from '@/types/gameplay';
 
-import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
+import { coordToKey, hexEquals, hexNeighbors } from '@/utils/gameplay/hexMath';
 
 import type { ITabletopOverlayProjection } from '../HexMapDisplay/Overlays.tabletopAnchor';
 
@@ -28,4 +28,13 @@ export function areaBoundary(
     }
   }
   return edges.join('');
+}
+
+/** `hexEquals` for overlay props that may hold no hex. */
+export function coordsEqual(
+  left: IHexCoordinate | null | undefined,
+  right: IHexCoordinate | null | undefined,
+): boolean {
+  if (!left || !right) return left === right;
+  return hexEquals(left, right);
 }

@@ -10,16 +10,7 @@ import {
   createMockSlot,
   createMockSvgDoc,
   getCreatedElements,
-  mockConsoleWarn,
 } from './criticals.test-helpers';
-
-beforeEach(() => {
-  mockConsoleWarn.mockClear();
-});
-
-afterAll(() => {
-  mockConsoleWarn.mockRestore();
-});
 
 describe('SVG Element Creation', () => {
   it('should use correct SVG namespace for all elements', () => {
@@ -122,47 +113,6 @@ describe('Edge Cases', () => {
     );
 
     expect(emptyElements.length).toBe(1);
-  });
-
-  it('should handle locations with varying slot counts', () => {
-    const mockDoc = createMockSvgDoc({
-      critAreas: {
-        crits_HD: { x: 10, y: 20, width: 94, height: 60 }, // Smaller height for fewer slots
-      },
-    });
-
-    // Head typically has 6 slots but we test with 4
-    const criticals: ILocationCriticals[] = [
-      createMockLocationCriticals({
-        location: 'Head',
-        abbreviation: 'HD',
-        slots: [
-          createMockSlot({
-            slotNumber: 1,
-            content: 'Life Support',
-            isSystem: true,
-          }),
-          createMockSlot({
-            slotNumber: 2,
-            content: 'Sensors',
-            isSystem: true,
-          }),
-          createMockSlot({
-            slotNumber: 3,
-            content: 'Cockpit',
-            isSystem: true,
-          }),
-          createMockSlot({
-            slotNumber: 4,
-            content: 'Sensors',
-            isSystem: true,
-          }),
-        ],
-      }),
-    ];
-
-    // Should not throw
-    expect(() => renderCriticalSlots(mockDoc, criticals)).not.toThrow();
   });
 
   it('should handle readonly arrays correctly', () => {

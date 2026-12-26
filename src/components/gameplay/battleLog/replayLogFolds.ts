@@ -1,4 +1,5 @@
 import type {
+  IAmmoConsumedPayload,
   ICriticalHitResolvedPayload,
   IDamageAppliedPayload,
   IGameEvent,
@@ -11,10 +12,18 @@ import type {
   IPSRResolvedPayload,
 } from '@/types/gameplay';
 
-import { criticalOutcome } from '@/components/gameplay/damageFeedback';
+import { unitLocationDisplayLabel } from '@/components/campaign/campaignStatusLabels';
+import {
+  criticalOutcome,
+  knockedOutWords,
+} from '@/components/gameplay/damageFeedback';
 import { damageLocationShortLabel } from '@/components/gameplay/effects/damageEffectHelpers';
 import { vehicleHitPlaceLabel } from '@/components/gameplay/recordSheetLiveFacts';
 import { GameEventType, GamePhase } from '@/types/gameplay';
+import { isArcArmorKey } from '@/utils/gameplay/aerospace/state';
+import { isCoolantPodBin } from '@/utils/gameplay/ammoTracking/state';
+import { pilotAfterHit } from '@/utils/gameplay/crewSeats';
+import { trooperIndexOf } from '@/utils/gameplay/infantry/smallUnitLocations';
 
 /** Steps with nothing to tell on their own: their action or result has a row. */
 const FOLDED: ReadonlySet<GameEventType> = new Set([
@@ -29,6 +38,8 @@ const FOLDED: ReadonlySet<GameEventType> = new Set([
   GameEventType.PhysicalAttackDeclared,
   GameEventType.PhysicalAttackLocked,
   GameEventType.PSRTriggered,
+  // The order to withdraw that follows it has the row.
+  GameEventType.ForcedWithdrawalTriggered,
 ]);
 
 export const finite = (...values: unknown[]): boolean =>
@@ -39,9 +50,15 @@ export const place = (location: unknown): string | undefined =>
     ? (damageLocationShortLabel(location) ?? undefined)
     : undefined;
 
-/** The same for the target of a shot or blow, which may be a vehicle. */
+/** The same for the target of a shot or blow, which may be a vehicle, an
+ * aircraft or a trooper of a squad. */
 const placeHit = (location: unknown): string | undefined =>
-  place(location) ?? vehicleHitPlaceLabel(location);
+  place(location) ??
+  vehicleHitPlaceLabel(location) ??
+  (typeof location === 'string' &&
+  (trooperIndexOf(location) !== undefined || isArcArmorKey(location))
+    ? unitLocationDisplayLabel(location)
+    : undefined);
 
 /** "20 RT" or "20 Turret", or whichever half was recorded. */
 export const damageAt = (
@@ -68,15 +85,14 @@ const payloadOf = (event: IGameEvent | undefined): Payload =>
   (event?.payload ?? {}) as Payload;
 
 /** Pilot wounds as the log writes them: "2/6", then "unconscious" or "killed". */
-export function woundsAt({
-  totalWounds,
-  consciousnessCheckPassed,
-}: IPilotHitPayload): string {
+export function woundsAt(hit: IPilotHitPayload): string {
+  const { hits, killed } = pilotAfterHit(hit);
   return [
-    `${totalWounds}/6`,
-    totalWounds >= 6
-      ? 'killed'
-      : consciousnessCheckPassed === false && 'unconscious',
+    `${hits}/6`,
+    killed && 'killed',
+    hit.knockedOutRoles?.length
+      ? `${knockedOutWords(hit)} unconscious`
+      : !killed && knockedOutWords(hit) && 'unconscious',
   ]
     .filter(Boolean)
     .join(' ');
@@ -205,9 +221,9 @@ export function isMoveDamage(event: IGameEvent): boolean {
 }
 
 /**
- * The events with each order's MP as that order really spent it, where the
- * record says: a stopped move spent less than declared, and an order given
- * after a fall records the whole turn's MP.
+ * The events with each order's MP and kind as that order really went, where
+ * the record says: a stopped move spent less than declared and may have been
+ * no run yet, and an order given after a fall records the whole turn's MP.
  */
 export function withMpSpent(
   events: readonly IGameEvent[],
@@ -223,12 +239,13 @@ export function withMpSpent(
     index: number,
     before: number,
     after: number,
+    kind?: Pick<IMovementInterruptedPayload, 'movementType'>,
   ): void => {
     orders.set(unitId, { index, before, after });
     const event = events[index];
     made[index] = {
       ...event,
-      payload: { ...event.payload, mpUsed: after - before },
+      payload: { ...event.payload, ...kind, mpUsed: after - before },
     } as IGameEvent;
   };
   events.forEach((event, index) => {
@@ -240,9 +257,16 @@ export function withMpSpent(
       if (finite(mpUsed))
         record(unitId, index, afterFall && order ? order.after : 0, mpUsed);
     } else if (event.type === GameEventType.MovementInterrupted && order) {
-      const { mpSpent } = event.payload as IMovementInterruptedPayload;
+      const { mpSpent, movementType } =
+        event.payload as IMovementInterruptedPayload;
       if (mpSpent !== undefined && finite(mpSpent))
-        record(unitId, order.index, order.before, mpSpent);
+        record(
+          unitId,
+          order.index,
+          order.before,
+          mpSpent,
+          movementType && { movementType },
+        );
     }
   });
   return made;
@@ -359,6 +383,12 @@ export function isRetold(
   const event = events[index];
   const previous = events[index - 1];
   if (RESULT_OF[event.type]) return isResolved(events, index);
+  // No shot's row tells that a coolant pod was used.
+  if (event.type === GameEventType.AmmoConsumed) {
+    // A damaged record may have no payload.
+    const spent = event.payload as Partial<IAmmoConsumedPayload> | null;
+    return !isCoolantPodBin({ weaponType: spent?.weaponType ?? '' });
+  }
   if (FOLDED.has(event.type)) return true;
   // Letting go: the row of the swarm's end tells it.
   if (

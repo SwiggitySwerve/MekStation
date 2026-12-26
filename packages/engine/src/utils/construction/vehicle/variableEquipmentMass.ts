@@ -4,6 +4,7 @@ import { TechBase, parseTechBase } from '@/types/enums/TechBase';
 import { isInfantrySupportWeapon } from '@/utils/equipment/ammunitionCompatibility';
 import { AMS_WEAPON_IDS } from '@/utils/equipment/equipmentConstants';
 import { parseMountSourceSize } from '@/utils/equipment/equipmentSize';
+import { roundWeightToNearestKg } from '@/utils/physical/weightUtils';
 
 import { isVariableCatalogWeight } from '../catalogWeight';
 import { hasNativeWeaponBVFlag } from '../equipmentBV/nativeWeaponFlags';
@@ -13,10 +14,7 @@ import {
   standardRoboticControlWeight,
 } from '../roboticControl';
 import { isSmallSupportVehicle } from './engine';
-import {
-  roundSupportComponentWeight,
-  roundWeightToNearestKg,
-} from './supportRounding';
+import { roundSupportComponentWeight } from './supportRounding';
 
 /** Records of MegaMek 48fcb2f6's F_ARMORED_MOTIVE_SYSTEM items: ISArmoredMotiveSystem
  * (MiscType.java:3909-3929) and CLArmoredMotiveSystem (:3933-3953). The variable-mass
@@ -90,11 +88,6 @@ export function resolveVehicleAccessoryMass(
 
 const CARGO_IDS: ReadonlySet<string> = new Set(['cargo', 'cargo-registry']);
 
-/** The `:SIZE:n` or pinned legacy size of a native mount token (NaN if malformed/negative, 1 when absent). */
-export function getMountSourceSize(sourceId: string): number {
-  return parseMountSourceSize(sourceId);
-}
-
 /** Unit/size-based mass owner. Undefined retains the caller's explicit legacy
  * unsupported-rule policy; fixed zero remains distinct from an unknown rule.
  * MiscType.java:700-730,820-842 at MegaMek 48fcb2f6; see RULES.md.
@@ -104,7 +97,7 @@ export function resolveVehicleVariableMass(
   sourceId: string,
   context: VehicleVariableMassContext,
 ): number | undefined {
-  const size = getMountSourceSize(sourceId);
+  const size = parseMountSourceSize(sourceId);
   if (!Number.isFinite(size)) return Number.NaN;
   const accessoryMass = resolveVehicleAccessoryMass(item, context);
   if (accessoryMass !== undefined) return accessoryMass ?? undefined;
@@ -203,7 +196,7 @@ export function applyVehicleDumperWeights<Location>(
       continue;
     }
     linked.add(cargo);
-    const size = getMountSourceSize(cargo.sourceId);
+    const size = parseMountSourceSize(cargo.sourceId);
     dumper.weight =
       Number.isFinite(size) && size >= 0
         ? roundSupportComponentWeight(

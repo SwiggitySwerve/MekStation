@@ -13,18 +13,21 @@ import { contractProcessor } from './contractProcessor';
 import { createDailyCostsProcessor } from './dailyCostsProcessor';
 import { factionStandingProcessor } from './factionStandingProcessor';
 import { createFinancialProcessor } from './financialProcessor';
+import { financialYearProcessor } from './financialYearProcessor';
 import { createHealingProcessor } from './healingProcessor';
 import { createInventoryProjectionProcessor } from './inventoryProjectionProcessor';
+import { createLapsedCommanderProcessor } from './lapsedCommanderProcessor';
 import {
   createContractMarketProcessor,
+  createUnitMarketProcessor,
+  crewOf,
   personnelMarketProcessor,
-  unitMarketProcessor,
 } from './marketProcessors';
 import { moraleProcessor } from './moraleProcessor';
 import { createPostBattleProcessor } from './postBattleProcessor';
 import { createProfitShareProcessor } from './profitShareProcessor';
 import { createRandomEventsProcessor } from './randomEventsProcessor';
-import { refitProcessor } from './refitProcessor';
+import { createRefitProcessor } from './refitProcessor';
 import { repairProgressProcessor } from './repairProgressProcessor';
 import { repairQueueBuilderProcessor } from './repairQueueBuilderProcessor';
 import { salvageProcessor } from './salvageProcessor';
@@ -42,33 +45,21 @@ let registered = false;
  *
  * The pipeline executes processors sorted by `phase` (ascending), so
  * registration order here is purely cosmetic — the canonical execution
- * order is determined by each processor's `phase` value. The Wave 5
+ * order is determined by each processor's `phase` value. The
  * rule "Day Advancement Applies Pending Outcomes" requires:
  *
  *   1. postBattleProcessor       (phase = MISSIONS - 50 = 350)
  *   2. salvageProcessor          (phase = MISSIONS - 25 = 375)
- *   3. repairQueueBuilderProcessor (phase = MISSIONS - 10 = 390) [Wave 5]
+ *   3. repairQueueBuilderProcessor (phase = MISSIONS - 10 = 390)
  *   4. contractProcessor         (phase = MISSIONS = 400)
  *      contractMoraleProcessor   (phase = MISSIONS + 10 = 410, monthly)
  *      contractEventsProcessor   (phase = MISSIONS + 20 = 420, monthly)
  *   5. healingProcessor          (phase = PERSONNEL = 100, runs earlier
- *      because it doesn't depend on combat outcomes — pre-Wave-5 order
- *      preserved)
+ *      because it doesn't depend on combat outcomes)
  *   6. dailyCostsProcessor       (phase = FINANCES = 700)
  *   7. randomEventsProcessor / market processors (phase = EVENTS = 800)
  *
- * Repair-queue-builder was previously slotted at DayPhase.UNITS (= 500),
- * which violated the spec's ordering invariant (it must run before
- * contracts). Wave 5 promotes it into the battle-effects block via
- * `MISSIONS - 10`.
- *
- * Per audit finding D-2 (2026-06-09) this registry also wires the four
- * processors that were shipped but never registered in production:
- * turnover (PERSONNEL = 100, after healing/auto-awards), financial
- * (FINANCES = 700, role-based counterpart to dailyCosts), vocational
- * training (EVENTS = 800, independent roster bookkeeping), and faction
- * standing (EVENTS = 800, last EVENTS step per MekHQ's end-of-day
- * `performFactionStandingChecks`).
+ * The repair queue must be built before contracts are processed.
  *
  * `stores` is the roster and vault every day reads and writes.
  */
@@ -94,6 +85,8 @@ export function builtinProcessors(
     contractEventsProcessor,
     createServiceProcessor(stores),
     createProfitShareProcessor(stores),
+    // Before the day's own charges, which belong to the next year.
+    financialYearProcessor,
     createDailyCostsProcessor(stores),
     // Per audit finding D-2 (2026-06-09): the role-based financial
     // processor (phase FINANCES, same as dailyCosts) was shipped and
@@ -114,12 +107,12 @@ export function builtinProcessors(
     // Orders for stores are placed before the day's orders are looked for.
     restockProcessor,
     createAcquisitionProcessor(stores),
-    // Per `add-campaign-refit-and-prestige` design D5/D9: the refit
+    // The refit
     // processor runs in DayPhase.UNITS (alongside maintenance/repair work);
     // the morale processor runs in DayPhase.EVENTS, after the battle-effects
     // block and daily costs so the day's victory/defeat/pay/desertion
     // signals are settled before morale is evaluated.
-    refitProcessor,
+    createRefitProcessor(stores),
     moraleProcessor,
     // Per audit finding D-2: vocational training (phase EVENTS per the
     // module's own contract) registers after morale — it is independent
@@ -127,10 +120,10 @@ export function builtinProcessors(
     // with no dependency on the day's other EVENTS processors.
     createVocationalTrainingProcessor(stores),
     createRandomEventsProcessor(stores),
-    unitMarketProcessor,
+    createUnitMarketProcessor(() => crewOf(stores)),
     personnelMarketProcessor,
     createContractMarketProcessor(stores),
-    // Per `add-campaign-combat-loop`: scenario generation (phase EVENTS)
+    // Scenario generation (phase EVENTS)
     // emits `scenario_generated`; the bridge (phase EVENTS + 10) consumes
     // those events into launchable encounters. Both are registered here
     // so the campaign combat loop is wired by default. The inventory
@@ -144,6 +137,8 @@ export function builtinProcessors(
     factionStandingProcessor,
     scenarioEncounterBridgeProcessor,
     createInventoryProjectionProcessor(stores),
+    // After every step that changes a person's status.
+    createLapsedCommanderProcessor(stores),
   ];
 }
 

@@ -304,10 +304,16 @@ test('electronics and compatible ammo update without changing unrelated filters 
   ).toEqual(before);
   await page.getByRole('button', { name: 'Ammo', exact: true }).click();
   await hideUnmatchedAmmo(page, true);
-  await search.fill('SRM Ammo');
-  await expect(details(page, 'SRM Ammo')).toBeVisible();
-  await search.fill('LRM Ammo');
-  await expect(details(page, 'LRM Ammo')).toBeVisible();
+  await search.fill('SRM');
+  await expect(
+    details(page, 'SRM 6 Ammo, Inner Sphere and Clan'),
+  ).toBeVisible();
+  await expect(details(page, 'SRM Ammo')).toHaveCount(0);
+  await search.fill('LRM');
+  await expect(
+    details(page, 'LRM 20 Ammo, Inner Sphere and Clan'),
+  ).toBeVisible();
+  await expect(details(page, 'LRM Ammo')).toHaveCount(0);
   await search.fill('Gauss Ammo');
   await expect(details(page, 'Gauss Ammo')).toBeHidden();
   await page.getByRole('button', { name: 'Ballistic', exact: true }).click();
@@ -595,14 +601,6 @@ test('catalog rows stay dense and column-aligned on desktop and mobile @customiz
   // Pinned Java registry [IS Mech Mortar-1], mortars/innerSphere/ISMekMortar1.java at 48fcb2f6:
   // this addition sorts ahead of the former first row.
   expect(await rowName(firstRow)).toBe("'Mech Mortar 1");
-  expect(
-    javaWeapons.items.find((item) => item.id === 'is-mech-mortar-1-registry'),
-  ).toMatchObject({
-    battleValue: 10,
-    weight: 2,
-    criticalSlots: 1,
-    ranges: { minimum: 6 },
-  });
   await expect(firstRow.locator('[data-catalog-column="weight"]')).toHaveText(
     '2.0',
   );

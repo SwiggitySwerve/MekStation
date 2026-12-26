@@ -11,6 +11,7 @@ import type { SoloEnrollment } from '@/types/campaign/SoloEnrollment';
 import { buildSoloEnrollment } from '@/lib/campaign/authority/soloEnrollment';
 import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
 import { CANONICAL_LIBRARY_SOURCE_VERSION } from '@/lib/game-plugin/mekstationGamePlugin';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -22,6 +23,11 @@ import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
 
 let directory: string;
+// Enrolling rolls the first market, whose factory needs to know who holds the system.
+beforeAll(async () => {
+  await loadStarMap();
+});
+
 beforeEach(() => {
   directory = mkdtempSync(join(tmpdir(), 'mekstation-wizard-stock-'));
   resetSQLiteService();
@@ -76,20 +82,6 @@ function enroll(input: SoloEnrollment) {
 }
 
 describe('wizard stock cards enroll against the canonical catalog', () => {
-  it('accepts the reported Marauder, Hunchback and Locust roster', () => {
-    const input = enrollment([
-      'marauder-mad-3r',
-      'hunchback-hbk-4g',
-      'locust-lct-1v',
-    ]);
-    const roster = enroll(input).body.rosterProjection!;
-    expect(roster.units).toMatchObject([
-      { unitRef: 'marauder-mad-3r', tonnage: 75, pilotId: expect.any(String) },
-      { unitRef: 'hunchback-hbk-4g', tonnage: 50, pilotId: expect.any(String) },
-      { unitRef: 'locust-lct-1v', tonnage: 20, pilotId: expect.any(String) },
-    ]);
-  });
-
   it('accepts all four stock cards', () => {
     const refs = WIZARD_REPRESENTATIVE_UNITS.map((unit) => unit.unitRef);
     const roster = enroll(enrollment(refs)).body.rosterProjection!;

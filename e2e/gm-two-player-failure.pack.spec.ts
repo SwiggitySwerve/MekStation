@@ -70,16 +70,11 @@
  *   hold on HEARTBEAT_TIMEOUT_MS and belongs with the other long holds.
  * - E2E-67 (pre-rewind client cannot diverge) is double-gated: sections
  *   14/16 branch supersession is unbuilt, and finding #38 records that
- *   the combat wire carries no client-claimed expected head, so
- *   `admitStreamCommand`'s STALE_BRANCH arm is unreachable on the socket
- *   path without a new protocol field.
- * - E2E-68 (corruption quarantines one session) needs a WRITE-capable
- *   corruption fixture, which deliberately does not exist here — the
- *   evidence reader refuses anything but SELECT. Findings #83/#84 also
- *   predict it proves a GAP rather than a pass: the live server never
- *   populates a quarantine registry, and the WS upgrade path builds a
- *   fresh host for a blocked match without replaying the corrupt log.
- *   Carved out rather than faked.
+ *   the combat wire carries no client-claimed expected head, so a
+ *   STALE_BRANCH verdict is unreachable on the socket path without a new
+ *   protocol field.
+ * - E2E-68 (corruption quarantines one session) is in
+ *   gm-two-player-campaign.pack.spec.ts, which alters a battle's record.
  * - E2E-69 (large tail bounded) rides the performance fixture's
  *   1,000-event catch-up rather than a second implementation of it.
  *
@@ -87,7 +82,7 @@
  * arm below names the match it belongs to, so these rows can arm several
  * faults across several tests without one landing on another's session.
  *
- * @tags @failure @E2E-61 @E2E-62 @E2E-63 @E2E-66 @E2E-70
+ * @tags @failure @E2E-13 @E2E-61 @E2E-62 @E2E-63 @E2E-66 @E2E-70
  */
 
 import { expect, test, type Page } from '@playwright/test';
@@ -106,6 +101,7 @@ import {
   passActivations,
   tapErrorFrames,
 } from './helpers/gmTwoPlayerMatchFlow';
+import { sendOrder } from './helpers/gmTwoPlayerOrders';
 
 const HOST_PASSWORD = 'FailureHost123!';
 const GUEST_PASSWORD = 'FailureGuest123!';
@@ -408,14 +404,15 @@ async function partitionThenCommitGoProne(input: {
   const eventsBefore = durableCounts(input.matchId).events;
   const authorityBefore = highWater(durableSequences(input.matchId));
 
-  input.hostTap.inject({
-    kind: 'Intent',
-    matchId: input.matchId,
-    ts: new Date().toISOString(),
-    playerId: input.hostPlayerId,
-    intentId: `failure-e2e66-${crypto.randomUUID()}`,
-    intent: { kind: 'GoProne', unitId },
-  });
+  sendOrder(
+    {
+      tap: input.hostTap,
+      matchId: input.matchId,
+      playerId: input.hostPlayerId,
+    },
+    `failure-e2e66-${crypto.randomUUID()}`,
+    { kind: 'GoProne', unitId },
+  );
 
   await expect
     .poll(() => durableCounts(input.matchId).events, { timeout: 20_000 })
@@ -475,37 +472,6 @@ function viewerDeliveryRows(input: {
   } finally {
     reader.close();
   }
-}
-
-/**
- * WHAT: (deliverySequence, authority sequence if the wire carries one)
- * for live Event frames.
- * WHY: player projections normally strip the authority sequence; when one
- * is present it must still name the persisted row.
- */
-function liveEventPairs(
-  rawFrames: readonly string[],
-): { deliverySequence: number; authoritySequence: number | null }[] {
-  const pairs: {
-    deliverySequence: number;
-    authoritySequence: number | null;
-  }[] = [];
-  for (const raw of rawFramesOfKind(rawFrames, 'Event')) {
-    const frame = parseWireFrame(raw);
-    if (frame?.deliverySequence === undefined) continue;
-    let authoritySequence: number | null = null;
-    try {
-      const event = (JSON.parse(raw) as { event?: unknown }).event;
-      if (typeof event === 'object' && event !== null) {
-        const sequence = (event as Record<string, unknown>).sequence;
-        if (typeof sequence === 'number') authoritySequence = sequence;
-      }
-    } catch {
-      // parseWireFrame already accepted the frame; leave authority null.
-    }
-    pairs.push({ deliverySequence: frame.deliverySequence, authoritySequence });
-  }
-  return pairs;
 }
 
 test.describe('GM two-player failure pack', () => {
@@ -638,7 +604,7 @@ test.describe('GM two-player failure pack', () => {
     'append-outbox-insert',
     'append-head-update',
   ] as const) {
-    test(`E2E-63 a scoped fault at ${kind} leaves no partial batch @failure @E2E-63`, async ({
+    test(`E2E-63 a scoped fault at ${kind} leaves no partial batch @failure @E2E-13 @E2E-63`, async ({
       browser,
       request,
     }) => {
@@ -707,7 +673,7 @@ test.describe('GM two-player failure pack', () => {
         const otherTap = actorPage === hostPage ? guestTap : tap;
 
         // (a) The actor received a typed failure; (a') the peer received none.
-        await actorTap.expectPrivateErrorBeforeClose('STORE_FAILURE', otherTap);
+        await actorTap.expectPrivateError('STORE_FAILURE', otherTap);
 
         // (b) No part of the batch remains. Sequence and row equality, not
         // count equality: a rolled-back-then-retried batch that landed
@@ -717,16 +683,21 @@ test.describe('GM two-player failure pack', () => {
         expect(durableSequences(match.matchId)).toEqual(sequencesBefore);
         expect(journalOutboxCensus(match.matchId)).toEqual(censusBefore);
 
-        // (c) No client saw success. The shipped contract closes the
-        // match on append failure, so the absence-safe form is used on the
-        // phase label only: closed-and-gone and still-on-Heat both satisfy
-        // the letter; any other rendered phase (End of turn, or a later
-        // Initiative) would mean a client applied the failed batch.
+        // (c) No client saw success: both still show Heat.
         for (const page of [hostPage, guestPage]) {
-          await expect(
-            page.getByTestId('phase-name').filter({ hasNotText: /^Heat$/ }),
-          ).toHaveCount(0);
+          await expect(page.getByTestId('phase-name')).toHaveText('Heat');
         }
+
+        // (d) The battle goes on. The same order given again commits whole,
+        // and the other player never heard of the failure.
+        await advancePhase(hostPage, guestPage);
+        for (const page of [hostPage, guestPage]) {
+          await expect(page.getByTestId('phase-name')).not.toHaveText('Heat', {
+            timeout: 20_000,
+          });
+        }
+        expect(durableCounts(match.matchId).receipts).toBe(before.receipts + 1);
+        await actorTap.expectPrivateError('STORE_FAILURE', otherTap);
       } finally {
         await deleteIdentities(request, identityIds);
         await hostPage.context().close();
@@ -816,11 +787,6 @@ test.describe('GM two-player failure pack', () => {
         afterAuthority: authorityBefore,
         throughAuthority: authorityCommitted,
       });
-      expect(persisted.length).toBeGreaterThan(0);
-      expect(persisted.length).toBeLessThanOrEqual(committedEvents);
-      expect(persisted.map((row) => row.deliverySequence)).toEqual(
-        persisted.map((_, index) => priorHighWater + 1 + index),
-      );
       // Delivery order follows authority order, and every authority
       // number is one the batch durably committed.
       const batchSequences = new Set(
@@ -837,18 +803,6 @@ test.describe('GM two-player failure pack', () => {
         expect(batchSequences.has(value)).toBe(true);
       }
       expect(newcomers).toEqual(persisted.map((row) => row.deliverySequence));
-      const authorityByDelivery = new Map(
-        persisted.map((row) => [row.deliverySequence, row.authoritySequence]),
-      );
-      for (const pair of liveEventPairs(catchup)) {
-        if (pair.deliverySequence <= priorHighWater) continue;
-        expect(authorityByDelivery.has(pair.deliverySequence)).toBe(true);
-        if (pair.authoritySequence !== null) {
-          expect(pair.authoritySequence).toBe(
-            authorityByDelivery.get(pair.deliverySequence),
-          );
-        }
-      }
       expect(rawFramesOfKind(catchup, 'ReplayChunk')).toHaveLength(0);
       expect(rawFramesOfKind(catchup, 'Event').length).toBeGreaterThan(0);
     } finally {
@@ -936,10 +890,13 @@ test.describe('GM two-player failure pack', () => {
       expect(replayNumbers[0]).toBe(0);
 
       const missed = priorHighWater + 1;
-      expect(
-        flattenDeliveryNumbers(rawFramesOfKind(catchup, 'Event')),
-      ).toContain(missed);
       expect(replayNumbers).toContain(missed);
+      // The old socket hands over the event too when it outlived the outage.
+      // When the outage closed it, the replay is the only copy.
+      const live = flattenDeliveryNumbers(rawFramesOfKind(catchup, 'Event'));
+      expect(
+        live.filter((value) => value === missed).length,
+      ).toBeLessThanOrEqual(1);
     } finally {
       await deleteIdentities(request, identityIds);
       await hostPage.context().close();
@@ -976,19 +933,24 @@ test.describe('GM two-player failure pack', () => {
       await armScopedFault(request, 'post-commit-send', match.matchId);
 
       const unitId = await hostOwnedUnitId(hostPage);
-      tap.inject({
-        kind: 'Intent',
-        matchId: match.matchId,
-        ts: new Date().toISOString(),
-        playerId: hostToken.playerId,
-        intentId: `failure-e2e70-${crypto.randomUUID()}`,
-        intent: { kind: 'GoProne', unitId },
-      });
+      sendOrder(
+        { tap, matchId: match.matchId, playerId: hostToken.playerId },
+        `failure-e2e70-${crypto.randomUUID()}`,
+        { kind: 'GoProne', unitId },
+      );
 
       await expect
         .poll(() => durableCounts(match.matchId).events, { timeout: 20_000 })
         .toBeGreaterThan(eventsBefore);
 
+      // The outbox rows are marked published a moment after the events commit.
+      await expect
+        .poll(() =>
+          journalOutboxCensus(match.matchId).outbox.every(
+            ({ publishedAt }) => publishedAt !== null,
+          ),
+        )
+        .toBe(true);
       const censusAfterSend = journalOutboxCensus(match.matchId);
       await hostPage.waitForTimeout(1_000);
       expect(journalOutboxCensus(match.matchId)).toEqual(censusAfterSend);

@@ -5,10 +5,10 @@
  * seat or a side.
  */
 import {
-  isCoopMissionMatchId,
   resolveCoopMissionEntry,
   type ICoopMissionExpectation,
 } from '@/lib/campaign/coop/coopMissionEntry';
+import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 const MATCH_ID = `coop-${'ab'.repeat(32)}`;

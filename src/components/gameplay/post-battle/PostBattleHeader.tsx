@@ -16,6 +16,7 @@ import React from 'react';
 
 import type { BattleResult } from '@/types/gameplay/BattleResult';
 
+import { KindSign } from '@/components/ui/LogKind';
 import {
   type ICombatOutcome,
   CombatEndReason,
@@ -23,10 +24,15 @@ import {
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import {
   crippleEndLabel,
+  freeForAllEndLabel,
   victoryReasonLabel,
 } from '@/utils/gameplay/postBattleReport';
 
-import { battleResultBanner } from './battleResultBanner';
+import {
+  battleEndKind,
+  battleResultBanner,
+  freeForAllWinner,
+} from './battleResultBanner';
 
 export interface PostBattleHeaderProps {
   /** Hand-off shape from the engine. */
@@ -51,7 +57,7 @@ function endReasonLabel(reason: CombatEndReason, result: BattleResult): string {
     case CombatEndReason.Withdrawal:
       return 'Withdrawal';
     case CombatEndReason.Aborted:
-      return 'Battle aborted';
+      return 'Battle Aborted';
   }
 }
 
@@ -65,6 +71,11 @@ export function PostBattleHeader({
     label: outcomeLabel,
     color: outcomeColorClass,
   } = battleResultBanner(outcome.report.winner, playerSide);
+  const winnerName = freeForAllWinner(outcome.report);
+  const reasonText =
+    crippleEndLabel(outcome.report, outcomeKey) ??
+    freeForAllEndLabel(outcome.report) ??
+    endReasonLabel(outcome.endReason, outcomeKey);
 
   return (
     <div
@@ -82,16 +93,26 @@ export function PostBattleHeader({
         className="text-text-theme-secondary mt-2 text-base"
         data-testid="post-battle-end-reason"
       >
-        {crippleEndLabel(outcome.report, outcomeKey) ??
-          endReasonLabel(outcome.endReason, outcomeKey)}{' '}
-        &middot; Turn {outcome.report.turnCount}
+        <KindSign
+          kind={battleEndKind(reasonText, outcome.endReason, outcomeKey)}
+          word=""
+        />
+        <span className="ml-1.5">{reasonText}</span> &middot;{' '}
+        <KindSign kind="turns" word="Turn" /> {outcome.report.turnCount}
+        {winnerName && (
+          <>
+            {' '}
+            &middot; {winnerName} <KindSign kind="victory" word="Wins" />
+          </>
+        )}
       </p>
       {contractName ? (
         <p
           className="text-text-theme-secondary mt-2 text-sm"
           data-testid="post-battle-contract-name"
         >
-          Contract: <span className="font-medium">{contractName}</span>
+          <KindSign kind="contract" word="Contract:" />{' '}
+          <span className="font-medium">{contractName}</span>
         </p>
       ) : null}
     </div>

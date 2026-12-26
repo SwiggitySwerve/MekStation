@@ -2,11 +2,11 @@
  * Tests for the skirmish pre-battle session builder.
  */
 
+import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 import {
   buildFromSkirmishConfig,
   computeBvTotals,
   getSkirmishConfigError,
-  SUPPORTED_MAP_RADII,
   type ISkirmishLaunchConfig,
   type ISkirmishUnitSelection,
 } from '@/utils/gameplay/preBattleSessionBuilder';
@@ -190,11 +190,6 @@ describe('buildFromSkirmishConfig', () => {
     expect(playerUnits[0]?.pilotToughness).toBe(2);
     expect(playerUnits[1]?.pilotToughness).toBe(0);
     expect(opponentUnits[0]?.pilotToughness).toBeUndefined();
-  });
-
-  it('propagates map radius into the session config', () => {
-    const session = buildFromSkirmishConfig(makeConfig({ mapRadius: 12 }));
-    expect(session.config.mapRadius).toBe(12);
   });
 
   it('throws with the exact spec error string when a pilot is missing', () => {

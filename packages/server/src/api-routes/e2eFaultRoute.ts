@@ -16,6 +16,7 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import { isAuthorizedE2ERequest } from '@/api-routes/e2eRequestGuard';
 import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
 import {
   E2E_FAULT_KINDS,
@@ -44,7 +45,6 @@ type ResponseBody = IArmResponse | IStatusResponse | IErrorResponse;
 interface IArmBody {
   readonly kind?: unknown;
   readonly mode?: unknown;
-  readonly runId?: unknown;
   readonly matchId?: unknown;
 }
 
@@ -55,8 +55,6 @@ function isFaultKind(value: unknown): value is E2EFaultKind {
     (E2E_FAULT_KINDS as readonly string[]).includes(value)
   );
 }
-
-const RUN_ID_HEADER = 'x-playwright-e2e-run-id';
 
 export default async function handler(
   req: NextApiRequest,
@@ -76,7 +74,7 @@ export default async function handler(
       });
       return;
     }
-    // Session scope is REQUIRED, not optional (finding #72). The catalog
+    // Session scope is REQUIRED, not optional. The catalog
     // header governing E2E-61..70 and design D9 both demand it, and an
     // arm that names no session is the defect itself: whichever append
     // ran next wore it, on any match.
@@ -106,24 +104,4 @@ export default async function handler(
   }
 
   rejectUnexpectedMethod(req, res, ['GET', 'POST']);
-}
-
-function isAuthorizedE2ERequest(req: NextApiRequest): boolean {
-  if (process.env.NEXT_PUBLIC_E2E_MODE !== 'true') return false;
-  const expectedRunId = process.env.PLAYWRIGHT_E2E_RUN_ID;
-  if (!expectedRunId) return false;
-  return requestRunId(req) === expectedRunId;
-}
-
-function requestRunId(req: NextApiRequest): string | null {
-  const header = req.headers[RUN_ID_HEADER];
-  if (typeof header === 'string') return header;
-  if (Array.isArray(header)) return header[0] ?? null;
-
-  const query = req.query.runId;
-  if (typeof query === 'string') return query;
-  if (Array.isArray(query)) return query[0] ?? null;
-
-  const body = req.body as IArmBody | undefined;
-  return typeof body?.runId === 'string' ? body.runId : null;
 }

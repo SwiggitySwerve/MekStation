@@ -1,7 +1,9 @@
 import type { FiringArc, IComponentDamageState } from '@/types/gameplay';
 import type { LightCondition } from '@/types/gameplay/EnvironmentalConditions';
+import type { ImprovisedClubType } from '@/types/gameplay/GameSessionAttackEvents';
 
 import type { CriticalSlotManifest } from '../criticalHitResolution';
+import type { IFrenzyFacts } from './frenzy';
 import type { IGasAttackFacts } from './gasAttack';
 import type { GrappleAttackSide } from './grappleEligibility';
 import type { JumpJetAttackSelectedLeg } from './jumpJetAttackEligibility';
@@ -35,7 +37,6 @@ export interface IPhysicalAttackInput {
   readonly heat?: number;
   readonly hasTSM?: boolean;
   readonly hasIndustrialTSM?: boolean;
-  readonly isUnderwater?: boolean;
   /**
    * Source-backed Terrain Master: Frogman physical to-hit gate. MegaMek
    * applies Frogman only when the attacker occupies water deeper than level 1.
@@ -58,6 +59,10 @@ export interface IPhysicalAttackInput {
   /** The arc a kick reaches from: the legs' facing, a tripod's torso. */
   readonly targetArcFromFeet?: FiringArc;
   readonly attackerIsTripod?: boolean;
+  /** A QuadVee on its tracks or wheels, or a LAM in fighter mode. */
+  readonly attackerOutOfMekMode?: boolean;
+  /** A QuadVee on its tracks or wheels. */
+  readonly targetIsDrivingQuadVee?: boolean;
   /** A weapon in a quad's front leg, its arm location, fired this turn. */
   readonly leftFrontLegWeaponFiredThisTurn?: boolean;
   readonly rightFrontLegWeaponFiredThisTurn?: boolean;
@@ -65,6 +70,8 @@ export interface IPhysicalAttackInput {
   readonly legAttack?: ILegAttackFacts;
   readonly gasAttack?: IGasAttackFacts;
   readonly swarm?: ISwarmFacts;
+  /** Present when the attacker is a ProtoMech. */
+  readonly frenzy?: IFrenzyFacts;
   readonly targetIsQuad?: boolean;
   readonly weaponsFiredFromArm?: readonly string[];
   /**
@@ -137,6 +144,8 @@ export interface IPhysicalAttackInput {
    */
   readonly attackerStuck?: boolean;
   readonly attackerHasModularArmor?: boolean;
+  /** A tripod with a pilot who does not also fire the guns. */
+  readonly attackerTripodPilot?: boolean;
   /** The target is a large support vehicle. */
   readonly targetIsLargeSupport?: boolean;
   /**
@@ -164,6 +173,8 @@ export interface IPhysicalAttackInput {
    */
   readonly targetMovementComplete?: boolean;
   readonly targetImmobile?: boolean;
+  /** A superheavy or large support target (`toHit/largeTarget.ts`). */
+  readonly targetIsLarge?: boolean;
   /** What a dodging target's Dodge Maneuver adds. */
   readonly targetDodgeModifier?: number;
   /**
@@ -199,11 +210,6 @@ export interface IPhysicalAttackInput {
    */
   readonly attackerBoardId?: string;
   readonly targetBoardId?: string;
-  /**
-   * Source-backed shared physical legality: transported passenger units cannot
-   * be targeted by normal physical attacks.
-   */
-  readonly targetIsPassenger?: boolean;
   /**
    * Source-backed shared physical legality: units conducting a swarm attack
    * cannot be targeted by normal physical attacks.
@@ -265,7 +271,7 @@ export interface IPhysicalAttackInput {
    */
   readonly targetDistance?: number;
   /**
-   * Per `implement-physical-attack-phase` task 4.3 / 5.3: target movement
+   * Target movement
    * modifier applied to punch / kick / melee to-hit. Callers compute TMM
    * from the target's `movementThisTurn` + `hexesMovedThisTurn`.
    */
@@ -283,12 +289,12 @@ export interface IPhysicalAttackInput {
    */
   readonly targetEvasionBonus?: number;
   /**
-   * Per task 6.1: charge to-hit uses piloting + attacker-movement
+   * Charge to-hit uses piloting + attacker-movement
    * modifier. Callers derive this from the attacker's movementType.
    */
   readonly attackerMovementModifier?: number;
   /**
-   * Per task 3.6: DFA requires the attacker jumped this turn.
+   * DFA requires the attacker jumped this turn.
    */
   readonly attackerJumpedThisTurn?: boolean;
   /**
@@ -297,7 +303,7 @@ export interface IPhysicalAttackInput {
    */
   readonly attackerUsedMechanicalJumpBooster?: boolean;
   /**
-   * Per task 3.7: charge requires the attacker ran this turn.
+   * Charge requires the attacker ran this turn.
    */
   readonly attackerRanThisTurn?: boolean;
   /**
@@ -306,20 +312,20 @@ export interface IPhysicalAttackInput {
    */
   readonly attackerMovedBackwardThisTurn?: boolean;
   /**
-   * Per task 3.5: the same limb (arm OR leg) cannot both kick + punch
+   * The same limb (arm OR leg) cannot both kick + punch
    * in a single turn. Callers track which limbs have already been used
    * for a physical attack this turn.
    */
   readonly limbsUsedThisTurn?: readonly PhysicalAttackLimb[];
   /**
-   * Per task 2.3: the limb this declaration targets. Required for
+   * The limb this declaration targets. Required for
    * `punch` and `kick`. Drives the same-limb restriction + the actuator
    * lookup (future — actuator state per limb will be wired through
    * `componentDamage` once that interface supports left/right split).
    */
   readonly limb?: PhysicalAttackLimb;
   /**
-   * Per tasks 3.3 / 3.4: whether the punching arm's lower-arm / hand
+   * Whether the punching arm's lower-arm / hand
    * actuators are still present (intact OR damaged but installed).
    * Destruction flags live in `componentDamage.actuators`; these two
    * booleans capture the separate "is this actuator present at all?"
@@ -328,7 +334,7 @@ export interface IPhysicalAttackInput {
   readonly lowerArmActuatorPresent?: boolean;
   readonly handActuatorPresent?: boolean;
   /**
-   * Per task 3.4: similar absence tracking for the kicking leg's upper
+   * Similar absence tracking for the kicking leg's upper
    * leg + foot actuators.
    */
   readonly upperLegActuatorPresent?: boolean;
@@ -356,6 +362,10 @@ export interface IPhysicalAttackInput {
    */
   /** Arms holding a raised shield. */
   readonly raisedShieldArms?: readonly ('left_arm' | 'right_arm')[];
+  /** What each working shield adds to its arm's punch under the Core rules. */
+  readonly shieldPunchBonus?: Readonly<
+    Partial<Record<'left_arm' | 'right_arm', number>>
+  >;
   readonly leftArmHasClaw?: boolean;
   readonly rightArmHasClaw?: boolean;
   /**
@@ -376,6 +386,13 @@ export interface IPhysicalAttackInput {
   readonly attackerIsGrappleAttacker?: boolean;
   readonly targetIsGrappleAttacker?: boolean;
   readonly attackerChainWhipGrappled?: boolean;
+  /** The improvised club the attacker carries. */
+  readonly attackerCarriedClub?: ImprovisedClubType;
+  /** Lost arms and legs lying in the attacker's hex. */
+  readonly limbsInAttackerHex?: number;
+  /** The attacker's arm in a chain whip grip, and whether the target has one. */
+  readonly attackerChainWhipArm?: 'left' | 'right';
+  readonly targetChainWhipGrappled?: boolean;
   readonly leftArmAesFunctional?: boolean;
   readonly rightArmAesFunctional?: boolean;
   readonly attackerWeightClass?: number;
@@ -409,7 +426,7 @@ export interface IPhysicalAttackInput {
   readonly centerTorsoSensorHits?: number;
   readonly defenderHasMagneticClaws?: boolean;
   /**
-   * Per task 8.5: a push is only legal when the displacement destination
+   * A push is only legal when the displacement destination
    * is on-map and unoccupied. Undefined preserves legacy callers that have
    * not computed the push hex yet.
    */

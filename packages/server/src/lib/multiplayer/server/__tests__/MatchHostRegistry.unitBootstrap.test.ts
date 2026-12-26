@@ -7,6 +7,10 @@ import path from 'node:path';
 import type { IGameCreatedPayload } from '@/types/gameplay';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
 import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import {
@@ -67,9 +71,13 @@ import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import { bindMultiplayerSocketConnection } from '../bindMultiplayerSocketConnection';
 import { DurableMatchStore } from '../DurableMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { MatchHostRegistry } from '../MatchHostRegistry';
-import { buildDefaultMatchUnitBootstrap } from '../matchUnitBootstrap';
+import { IDLE_BATTLE_MS, MatchHostRegistry } from '../MatchHostRegistry';
+import {
+  buildDefaultMatchUnitBootstrap,
+  buildMatchHostBootstrapFromMeta,
+} from '../matchUnitBootstrap';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { quotingHead } from './viewerHead.test-helpers';
 
 function matchMeta(overrides: Partial<IMatchMeta> = {}): IMatchMeta {
   const now = '2026-06-26T00:00:00.000Z';
@@ -122,18 +130,6 @@ describe('MatchHostRegistry unit bootstrap', () => {
     }
   });
 
-  it('1v1 bootstrap seeds two playing units and none for a spectator host', () => {
-    const bootstrap = buildDefaultMatchUnitBootstrap('1v1', 6);
-    expect(bootstrap).toHaveLength(2);
-    expect(bootstrap.map((entry) => entry.side)).toEqual([
-      GameSide.Player,
-      GameSide.Opponent,
-    ]);
-    expect(
-      bootstrap.every((entry) => !entry.unitId.includes('spectator')),
-    ).toBe(true);
-  });
-
   it('keeps default start hexes inside the generated map radius', () => {
     const bootstrap = buildDefaultMatchUnitBootstrap('4v4', 1);
 
@@ -177,6 +173,72 @@ describe('MatchHostRegistry unit bootstrap', () => {
       ]),
     );
     expect(payload.units).toHaveLength(2);
+  });
+
+  it('keeps the victory conditions a battle opened with after a restart', async () => {
+    const store = new InMemoryMatchStore({ quiet: true });
+    const meta = matchMeta({ status: 'active' });
+    const { config } = meta;
+    await store.createMatch({
+      ...meta,
+      config: { ...config, crippleThreshold: 40, forceRetreat: true },
+    });
+    // An older server opened the battle with the last of its conditions only.
+    const opened = ServerMatchHost.create(
+      meta.matchId,
+      store,
+      await buildMatchHostBootstrapFromMeta({
+        ...meta,
+        config: { ...config, forceRetreat: true },
+      }),
+    );
+    await opened.whenOpeningSaved();
+
+    const restarted = new MatchHostRegistry({ store });
+    const host = await restarted.getOrCreate(meta.matchId);
+
+    const { currentState } = host!.getSessionForTests();
+    expect(currentState.retreatVictory).toBe(true);
+    expect(currentState.crippleVictory).toBeUndefined();
+  });
+
+  it('lets go of a battle nobody returns to, and opens it again unchanged', async () => {
+    const store = new InMemoryMatchStore({ quiet: true });
+    const meta = matchMeta({ status: 'active' });
+    await store.createMatch(meta);
+    const registry = new MatchHostRegistry({ store });
+    const host = (await registry.getOrCreate(meta.matchId))!;
+    await host.whenOpeningSaved();
+    const { events, currentState } = host.getSessionForTests();
+    const socket = new DedupeSocket();
+    const start = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(start);
+    try {
+      host.attachSocket(socket, 'pid_host');
+      clock.mockReturnValue(start + 10 * IDLE_BATTLE_MS);
+      await registry.releaseIdle();
+      expect(registry.isAttended(meta.matchId)).toBe(true);
+      expect(registry.size()).toBe(1);
+
+      host.detachSocket(socket);
+      expect(registry.isAttended(meta.matchId)).toBe(false);
+      await registry.releaseIdle();
+      expect(registry.size()).toBe(1);
+
+      clock.mockReturnValue(start + 11 * IDLE_BATTLE_MS);
+      await registry.releaseIdle();
+      expect(registry.size()).toBe(0);
+      expect((await store.getMatchMeta(meta.matchId)).status).toBe('active');
+
+      const again = (await registry.getOrCreate(meta.matchId))!;
+      expect(again).not.toBe(host);
+      const reopened = again.getSessionForTests();
+      expect(reopened.events).toEqual(events);
+      expect(reopened.currentState).toEqual(currentState);
+    } finally {
+      clock.mockRestore();
+      registry._reset();
+    }
   });
 
   it('honors explicit stored unit bootstrap entries', async () => {
@@ -254,6 +316,11 @@ class DedupeSocket extends EventEmitter {
 describe('MP-HOST-DEDUPE-1 concurrent first socket connections', () => {
   it('shares one authority and accepts later intents without a durable store conflict', async () => {
     const directory = await mkdtemp(path.join(tmpdir(), 'mp-host-dedupe-'));
+    // The battle is journaled, and its journal lives in the SQLite service.
+    resetSQLiteService();
+    getSQLiteService({
+      path: path.join(directory, 'journal.db'),
+    }).initialize();
     const store = new DurableMatchStore({
       path: path.join(directory, 'matches.db'),
     });
@@ -309,6 +376,18 @@ describe('MP-HOST-DEDUPE-1 concurrent first socket connections', () => {
         expect(await store.getEvents(meta.matchId, 0)).toHaveLength(2);
       });
 
+      // Each client joins, so it holds the head its orders have to quote.
+      for (const [index, connection] of [first!, second!].entries()) {
+        await connection.host.handleSessionJoin(
+          sockets[index],
+          index === 0 ? 'pid_host' : 'pid_guest',
+          undefined,
+          meta.matchId,
+          undefined,
+          REPLAY_FIDELITY_READER_MAX_VERSION,
+        );
+      }
+
       const seats = {
         pid_host: first!,
         pid_guest: second!,
@@ -319,14 +398,17 @@ describe('MP-HOST-DEDUPE-1 concurrent first socket connections', () => {
         intent: IIntent['intent'],
       ) =>
         seats[playerId].host.handleIntent(
-          {
-            kind: 'Intent',
-            matchId: meta.matchId,
-            ts: nowIso(),
-            playerId,
-            intentId,
-            intent,
-          },
+          quotingHead(
+            {
+              kind: 'Intent',
+              matchId: meta.matchId,
+              ts: nowIso(),
+              playerId,
+              intentId,
+              intent,
+            },
+            sockets[playerId === 'pid_host' ? 0 : 1].sent,
+          ),
           seats[playerId].connectionKey,
           playerId,
         );
@@ -401,6 +483,7 @@ describe('MP-HOST-DEDUPE-1 concurrent first socket connections', () => {
       sockets.forEach((socket) => socket.close());
       createSpy.mockRestore();
       store.close();
+      resetSQLiteService();
       await rm(directory, { recursive: true, force: true });
     }
   });
@@ -438,20 +521,20 @@ describe('MP-HOST-DEDUPE-1 concurrent first socket connections', () => {
     jest
       .mocked(adaptUnit)
       .mockRejectedValueOnce(new Error('catalog unavailable'));
-    let results: Awaited<ReturnType<typeof registry.getOrCreate>>[] = [];
     let retry: ServerMatchHost | null = null;
     try {
-      results = await Promise.all([
+      const results = await Promise.allSettled([
         registry.getOrCreate(meta.matchId),
         registry.getOrCreate(meta.matchId),
       ]);
-      expect(results).toEqual([null, null]);
+      expect(results.map(({ status }) => status)).toEqual([
+        'rejected',
+        'rejected',
+      ]);
       retry = await registry.getOrCreate(meta.matchId);
       expect(retry).not.toBeNull();
     } finally {
-      await Promise.all(
-        [...new Set([...results, retry])].map((host) => host?.closeMatch()),
-      );
+      await retry?.closeMatch();
       warning.mockRestore();
     }
   });
@@ -516,11 +599,13 @@ describe('MP-HOST-DEDUPE-1 concurrent first socket connections', () => {
       const outcomes = await pending;
       expect(recover).toHaveBeenCalledTimes(1);
       expect(outcomes.map((outcome) => outcome.status)).toEqual([
-        failure === 'reject' ? 'rejected' : 'fulfilled',
-        failure === 'reject' ? 'rejected' : 'fulfilled',
+        'rejected',
+        'rejected',
       ]);
       recover.mockResolvedValue({ recovered: 0, failed: 1, blocked: [] });
-      expect(await registry.getOrCreate(meta.matchId)).toBeNull();
+      await expect(registry.getOrCreate(meta.matchId)).rejects.toThrow(
+        'The match could not be loaded',
+      );
       expect(recover).toHaveBeenCalledTimes(2);
       recover.mockRestore();
     },
@@ -574,6 +659,112 @@ describe('MP-HOST-DEDUPE-1 concurrent first socket connections', () => {
     } finally {
       await host?.closeMatch();
     }
+  });
+});
+
+describe('a battle let go while somebody uses it', () => {
+  /** A stored battle whose last player left half an hour ago, and its clock. */
+  async function idleBattle(store = new InMemoryMatchStore({ quiet: true })) {
+    const meta = matchMeta({
+      status: 'active',
+      config: { mapRadius: 6, turnLimit: 8, fogOfWar: false },
+    });
+    await store.createMatch(meta);
+    const registry = new MatchHostRegistry({ store });
+    const host = (await registry.getOrCreate(meta.matchId))!;
+    await host.whenOpeningSaved();
+    const start = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(start);
+    const halfAnHourLater = () =>
+      clock.mockReturnValue(Date.now() + IDLE_BATTLE_MS);
+    return { store, registry, host, matchId: meta.matchId, halfAnHourLater };
+  }
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it('never leaves a returning player on a stopped battle, whenever they come', async () => {
+    const outcomes = new Set<string>();
+    for (let ticks = 0; ticks < 40; ticks += 1) {
+      const { registry, host, matchId, halfAnHourLater } = await idleBattle();
+      halfAnHourLater();
+      const releasing = registry.releaseIdle();
+      for (let tick = 0; tick < ticks; tick += 1) await Promise.resolve();
+      const socket = new DedupeSocket();
+      const bound = (await bindMultiplayerSocketConnection({
+        socket,
+        matchId,
+        verifiedPlayerId: 'pid_host',
+        registry,
+      }))!;
+      await releasing;
+      await registry.releaseIdle();
+      await bound.host.handleSessionJoin(
+        socket,
+        'pid_host',
+        undefined,
+        matchId,
+        undefined,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
+      expect(registry.get(matchId)).toBe(bound.host);
+      expect(registry.isAttended(matchId)).toBe(true);
+      expect(socket.sent.map(({ kind }) => kind)).toContain('ReplayEnd');
+      expect(socket.sent.map(({ kind }) => kind)).not.toContain('Close');
+      outcomes.add(bound.host === host ? 'kept' : 'read back');
+      registry._reset();
+      jest.restoreAllMocks();
+    }
+    expect([...outcomes].sort()).toEqual(['kept', 'read back']);
+  });
+
+  it('stores an order that is still being saved before it lets go', async () => {
+    const store = new InMemoryMatchStore({ quiet: true });
+    const { registry, host, matchId, halfAnHourLater } =
+      await idleBattle(store);
+    const before = (await store.getEvents(matchId, 0)).length;
+    const socket = new DedupeSocket();
+    host.attachSocket(socket, 'pid_host');
+    const gate = deferred();
+    const append = store.appendCommandBatch.bind(store);
+    const saving = deferred();
+    jest
+      .spyOn(store, 'appendCommandBatch')
+      .mockImplementation(async (...args) => {
+        saving.resolve();
+        await gate.promise;
+        return append(...args);
+      });
+    const order = host.handleIntent({
+      kind: 'Intent',
+      matchId,
+      ts: nowIso(),
+      playerId: 'pid_host',
+      intentId: 'last-order',
+      intent: { kind: 'AdvancePhase' },
+    });
+    await saving.promise;
+    host.detachSocket(socket);
+    halfAnHourLater();
+
+    let released = false;
+    const releasing = registry.releaseIdle().then(() => {
+      released = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(released).toBe(false);
+    expect(host.isClosed()).toBe(false);
+
+    gate.resolve();
+    expect((await order).some(({ kind }) => kind === 'Error')).toBe(false);
+    await releasing;
+    expect(host.isClosed()).toBe(true);
+    const stored = await store.getEvents(matchId, 0);
+    expect(stored.length).toBeGreaterThan(before);
+    const again = (await registry.getOrCreate(matchId))!;
+    expect(again).not.toBe(host);
+    expect(again.getSessionForTests().events).toEqual(stored);
+    expect(stored).toEqual(host.getSessionForTests().events);
+    registry._reset();
   });
 });
 

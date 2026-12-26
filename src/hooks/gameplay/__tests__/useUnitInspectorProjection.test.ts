@@ -186,7 +186,10 @@ describe('useUnitInspectorProjection silhouette chassis class', () => {
 });
 
 describe('useUnitInspectorProjection cockpit hit', () => {
-  function effectsAt(state: Partial<IUnitGameState>): readonly string[] {
+  function effectsAt(
+    state: Partial<IUnitGameState>,
+    optionalRules: readonly string[] = [],
+  ): readonly string[] {
     const session = makeSession();
     const { currentState } = session;
     const units = {
@@ -199,7 +202,11 @@ describe('useUnitInspectorProjection cockpit hit', () => {
     };
     const view = useUnitInspectorProjection({
       unitId: 'player-1',
-      session: { ...session, currentState: { ...currentState, units } },
+      session: {
+        ...session,
+        config: { ...session.config, optionalRules },
+        currentState: { ...currentState, units },
+      },
       viewerPlayerId: 'player-owner',
       viewerSide: GameSide.Player,
       fogContact: null,
@@ -219,5 +226,57 @@ describe('useUnitInspectorProjection cockpit hit', () => {
     expect(effectsAt({ pilotWounds: 6, destroyed: true })).toEqual([
       'Cockpit Destroyed',
     ]);
+  });
+
+  // A heavy-duty gyro stands a third hit, and a fourth under playtest 3.
+  it.each<[string | undefined, readonly string[], readonly string[]]>([
+    [undefined, [], ['Gyro Hit', 'Gyro Destroyed']],
+    ['HEAVY_DUTY', [], ['Gyro Hit', 'Gyro Hit ×2', 'Gyro Destroyed']],
+    [
+      'HEAVY_DUTY',
+      ['playtest_3'],
+      ['Gyro Hit', 'Gyro Hit ×2', 'Gyro Hit ×3', 'Gyro Destroyed'],
+    ],
+  ])('names the hits on a %s gyro with rules %j', (gyroType, rules, texts) => {
+    expect(
+      texts.map(
+        (_text, index) =>
+          effectsAt(
+            {
+              gyroType,
+              componentDamage: {
+                ...DEFAULT_COMPONENT_DAMAGE,
+                gyroHits: index + 1,
+              },
+            },
+            rules,
+          )[0],
+      ),
+    ).toEqual(texts);
+  });
+
+  it.each([
+    [['LT'], '1 location destroyed'],
+    [['LT', 'LA'], '2 locations destroyed'],
+  ])('counts destroyed locations %j in words', (destroyedLocations, text) => {
+    const session = makeSession();
+    const projection = useUnitInspectorProjection({
+      unitId: 'player-1',
+      session: {
+        ...session,
+        currentState: {
+          ...session.currentState,
+          units: {
+            ...session.currentState.units,
+            'player-1': makeUnitState({ destroyedLocations }),
+          },
+        },
+      },
+      viewerSide: GameSide.Player,
+      viewerPlayerId: 'player-owner',
+      opponentVisibilityScopes: {},
+      fogContact: null,
+    });
+    expect(projection).toMatchObject({ criticalEffects: [text] });
   });
 });

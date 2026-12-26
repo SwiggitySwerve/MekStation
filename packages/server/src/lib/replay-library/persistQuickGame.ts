@@ -1,15 +1,13 @@
 /**
- * Quick-game persistence pipeline. Per `add-replay-library` PR 5
- * (replay-library spec — Filesystem Partition Layout; quick-session spec —
- * Quick Game Event Log Persistence ADDED): when a quick game reaches a
+ * Quick-game persistence pipeline. When a quick game reaches a
  * terminal state (`endedAt` is set), persist its full event log to
  * `simulation-reports/quick/<gameId>.jsonl` and append an
  * `IQuickReplayManifestEntry` to the central replay-index.json.
  *
  * Env-aware IO: only the replay-library API route and Node tests import
  * this module. Both go through the same `node:fs/promises` +
- * `appendManifestEntry` pipeline the swarm runner uses. Outside Node, and in
- * tests that pass no `cwd`, nothing is written.
+ * `appendManifestEntry` pipeline the swarm runner uses. In tests
+ * that pass no `cwd`, nothing is written.
  *
  * Post-stamping `replaySource: ReplaySource.Quick` happens at the
  * boundary here (mirrors the SimulationRunner.run() pattern from PR 4):
@@ -32,13 +30,14 @@ import {
   replayTurnCount,
 } from '@/lib/replay-library/eventMetadata';
 import { GameSide, ReplaySource, type IGameEvent } from '@/types/gameplay';
-import { serializeEvent } from '@/utils/gameplay/gameEvents/serialization';
+
+import { replayLibraryRoot, shouldPersistToDisk } from './libraryRoot';
 
 /**
  * Inputs required to persist a completed quick game.
  *
  * `aiVariant` falls back to `enemyFaction` from the scenario config,
- * then to `'unknown'`. The Replay Library page (PR 6) renders this
+ * then to `'unknown'`. The Replay Library page renders this
  * field on quick rows; an empty string would surface as a blank cell.
  */
 export interface IPersistQuickGameInput {
@@ -51,50 +50,19 @@ export interface IPersistQuickGameInput {
   /**
    * Optional override for the working directory. Tests inject a
    * tmpdir; production callers omit and we fall back to
-   * `process.cwd()`. Browser callers SHOULD pass `undefined` so the
-   * `typeof window` branch fires before any `process` access.
+   * `replayLibraryRoot()`.
    */
   readonly cwd?: string;
 }
 
 /**
- * Result returned to the caller. `persisted` is `false` for browser
- * environments where the v1 persistence is a no-op — the React
- * component can surface a "saved to library" status from this signal
- * if the UX wants to differentiate.
+ * Result returned to the caller. `persisted` is `false` in a
+ * test that names no `cwd`.
  */
 export interface IPersistQuickGameResult {
   readonly persisted: boolean;
   readonly path: string | null;
   readonly manifestEntry: IQuickReplayManifestEntry | null;
-}
-
-/**
- * Detect whether we should perform a real filesystem write. Three gates:
- *
- *   1. Node runtime is available (`process.versions.node` set).
- *   2. EITHER an explicit `cwd` was passed (unit tests for this module
- *      opt in to the write path with a tmpdir) OR `NODE_ENV !== 'test'`
- *      (production code paths).
- *
- * Why both: jest's jsdom runtime is technically Node, so without the
- * NODE_ENV gate every `QuickGameResults.test.tsx` render that mounts
- * the persist effect would dump a real file under `simulation-reports/`
- * in the repo root. Component tests don't pass `cwd`; unit tests for
- * this module always do.
- *
- * Browser builds fail the Node check and short-circuit to the no-op
- * path immediately — no `process` access in the browser bundle.
- */
-function shouldPersistToDisk(cwdProvided: boolean): boolean {
-  const isNode =
-    typeof process !== 'undefined' &&
-    typeof (process as { versions?: { node?: string } }).versions?.node ===
-      'string';
-  if (!isNode) return false;
-  if (cwdProvided) return true;
-  // Production / dev — write. Tests without explicit cwd — no-op.
-  return process.env.NODE_ENV !== 'test';
 }
 
 /**
@@ -144,8 +112,7 @@ export function buildQuickManifestEntry(
   const turns = replayTurnCount(events);
   const bvTotal = isReplayBvTotal(input.bvTotal)
     ? input.bvTotal
-    : (replayBvTotal(events.find((event) => event.type === 'game_created')) ??
-      null);
+    : (replayBvTotal(created) ?? null);
 
   return {
     id: gameId,
@@ -162,8 +129,6 @@ export function buildQuickManifestEntry(
 
 /**
  * Persist a completed quick game to disk + append a manifest entry.
- * Browser builds short-circuit to a no-op (v1 — IndexedDB follow-on
- * planned).
  *
  * Caller MUST guard against double-invocation — the React component
  * uses a ref+effect pattern so this is called exactly once per
@@ -173,10 +138,6 @@ export async function persistQuickGame(
   input: IPersistQuickGameInput,
 ): Promise<IPersistQuickGameResult> {
   if (!shouldPersistToDisk(input.cwd !== undefined)) {
-    // Browser build OR component test without explicit cwd — return a
-    // no-op result so the UI can render a "saved locally to session"
-    // message instead of "saved to library", and component tests don't
-    // dump real files under `simulation-reports/` in the repo root.
     return { persisted: false, path: null, manifestEntry: null };
   }
 
@@ -191,7 +152,6 @@ export async function persistQuickGame(
   // pulls them in. `await import` returns the module namespace; the
   // bundler tree-shakes the dynamic-import branch when statically
   // confident the runtime is browser.
-  const { writeFile, mkdir } = await import('node:fs/promises');
   const path = await import('node:path');
   // Deep import (not the barrel) so the static-trace path in the
   // browser bundler never sees `node:fs/promises`. The dynamic
@@ -200,19 +160,20 @@ export async function persistQuickGame(
   // the barrel statically, we go directly to the source.
   const { appendManifestEntry } =
     await import('@/lib/replay-library/index-writer');
+  const { writeEventLog } =
+    await import('@/lib/simulation-files/eventLogPersistence');
 
   const stampedEvents = stampQuickReplaySource(input.events, input.bvTotal);
   const partitionDir = path.resolve(
-    input.cwd ?? process.cwd(),
+    replayLibraryRoot(input.cwd),
     'simulation-reports',
     'quick',
   );
-  await mkdir(partitionDir, { recursive: true });
-  // NDJSON: one JSON-encoded event per line, `\n` separator, no trailing
-  // newline (matches the swarm format from PR 4).
-  const body = stampedEvents.map((event) => serializeEvent(event)).join('\n');
-  const filePath = path.resolve(partitionDir, `${input.gameId}.jsonl`);
-  await writeFile(filePath, body, 'utf-8');
+  const filePath = await writeEventLog(
+    input.gameId,
+    stampedEvents,
+    partitionDir,
+  );
 
   await appendManifestEntry(manifestEntry, { cwd: input.cwd });
 

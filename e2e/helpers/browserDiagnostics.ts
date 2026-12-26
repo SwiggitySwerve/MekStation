@@ -17,6 +17,7 @@ import {
   type BrowserDiagnosticEvent,
 } from './browserDiagnosticsModel';
 import { putBaseVersion } from './browserWriteComparison';
+import { sentText } from './sentBody';
 
 export {
   formatBrowserDiagnosticEvents,
@@ -78,7 +79,7 @@ export function installBrowserDiagnostics(page: Page): BrowserDiagnostics {
   const onResponse = (response: Response): void => {
     const request = response.request();
     if (request.method() === 'PUT' && response.ok()) {
-      const body = request.postData();
+      const body = sentText(request);
       if (body !== null) acknowledgedPuts.set(resourceKey(request.url()), body);
     }
     inFlightPuts.delete(request);
@@ -86,7 +87,7 @@ export function installBrowserDiagnostics(page: Page): BrowserDiagnostics {
   const onRequest = (request: Request): void => {
     if (request.method() !== 'PUT') return;
     const key = resourceKey(request.url());
-    const base = putBaseVersion(request.postData());
+    const base = putBaseVersion(sentText(request));
     // Snapshot before adding this request. A may acknowledge after B starts
     // but before B reports failure; that must not erase their overlap.
     putSnapshots.set(request, {
@@ -96,9 +97,9 @@ export function installBrowserDiagnostics(page: Page): BrowserDiagnostics {
           (other) =>
             base !== undefined &&
             resourceKey(other.url()) === key &&
-            putBaseVersion(other.postData()) === base,
+            putBaseVersion(sentText(other)) === base,
         )
-        .map((other) => ({ url: other.url(), postData: other.postData() })),
+        .map((other) => ({ url: other.url(), postData: sentText(other) })),
     });
     inFlightPuts.add(request);
   };
@@ -143,12 +144,12 @@ export function installBrowserDiagnostics(page: Page): BrowserDiagnostics {
       url,
       resourceType,
       failureText: request.failure()?.errorText ?? 'unknown request failure',
-      postData: request.postData(),
+      postData: sentText(request),
       acknowledgedPutPostData: snapshot?.acknowledgedPutPostData,
       sameBasePutInFlight: (snapshot?.sameBasePutsInFlight.length ?? 0) > 0,
       sameBasePutsInFlight: snapshot?.sameBasePutsInFlight ?? [],
       acknowledgedPutDiff: diffAcknowledgedPut(
-        request.postData(),
+        sentText(request),
         snapshot?.acknowledgedPutPostData,
       ),
     });

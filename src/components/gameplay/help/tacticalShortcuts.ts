@@ -25,6 +25,7 @@ export const POSTURE_SHORTCUTS: readonly IPostureShortcut[] = [
   { action: 'HULL_DOWN', label: 'Hull Down', key: 'H' },
   { action: 'GO_PRONE', label: 'Go Prone', key: 'P' },
   { action: 'EVADE', label: 'Evade', key: 'V' },
+  { action: 'TURN_PRONE', label: 'Turn While Prone', key: 'T' },
 ];
 
 export function postureShortcutFor(
@@ -49,21 +50,6 @@ export const MAP_ROTATE_RIGHT_KEY = 'E';
 
 /** Firing-arc overlay toggle; plain A (any case) pans left. */
 export const ARC_TOGGLE_LABEL = 'Shift+A';
-
-/**
- * Board camera / overlay keys handled by `useGameplayHotkeys` plus the
- * map-focused rotation keys. Posture keys must stay disjoint from these.
- */
-export const BOARD_SHORTCUT_KEYS: readonly string[] = [
-  'W',
-  'A',
-  'S',
-  'D',
-  MAP_ROTATE_LEFT_KEY,
-  MAP_ROTATE_RIGHT_KEY,
-  'M',
-  'L',
-];
 
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;

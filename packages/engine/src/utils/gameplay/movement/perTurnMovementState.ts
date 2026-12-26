@@ -81,7 +81,9 @@ export function perTurnMovementFields(
     // Preserve absence for dormant units in existing replay digests.
     sprintedThisTurn: unit.sprintedThisTurn === undefined ? undefined : false,
     ...(unit.skiddedThisTurn ? { skiddedThisTurn: false } : {}),
+    ...(unit.convertedThisTurn ? { convertedThisTurn: undefined } : {}),
     ...(unit.movingOnAfterFall ? { movingOnAfterFall: undefined } : {}),
+    ...(unit.roadBonusLost ? { roadBonusLost: undefined } : {}),
   };
   if (options.advanceBoosterCounters === false) return movement;
 

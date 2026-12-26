@@ -156,8 +156,7 @@ export function deriveEffectiveConfiguration(
       'REAR_RIGHT_LEG',
     ].includes(k),
   );
-  const isTripodCockpit =
-    cockpitUpper.includes('TRIPOD') || cockpitUpper === 'SUPERHEAVY_TRIPOD';
+  const isTripodCockpit = cockpitUpper.includes('TRIPOD');
 
   return hasQuadArmorLocs && configuration?.toLowerCase() !== 'quad'
     ? 'Quad'

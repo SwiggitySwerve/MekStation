@@ -4,7 +4,7 @@ import type {
   IPhysicalAttackRestriction,
   IPhysicalAttackSelfRisk,
   PhysicalAttackInvalidReason,
-  PhysicalAttackLimb,
+  PhysicalOrderLimb,
   PhysicalAttackType,
 } from './types';
 
@@ -59,12 +59,6 @@ function buildSelfRisk(
         },
         onMiss: 'AttackerFalls',
       };
-    case 'push':
-      return {
-        damageToAttacker: 0,
-        pilotingSkillRoll: null,
-        onMiss: null,
-      };
     case 'thrash':
       return {
         damageToAttacker: 0,
@@ -99,7 +93,7 @@ export function buildOption(
   attackType: PhysicalAttackType,
   input: IPhysicalAttackInput,
   restriction: IPhysicalAttackRestriction,
-  limb?: PhysicalAttackLimb,
+  limb?: PhysicalOrderLimb,
 ): IPhysicalAttackOption {
   const toHit = calculatePhysicalToHit(input);
   const damage = withDamageOnSpikes(input, calculatePhysicalDamage(input));

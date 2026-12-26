@@ -8,7 +8,7 @@
  * (`movement/hullDownExit.ts`, MegaMek `HullDownStep.java:61-82` — 1 MP
  * plus non-hip leg actuator crits, one more for hip crits), QuadVee
  * conversion gates (`runtimeConversionRules.ts`), and AirMek landing
- * control (`runtimeAirMekLandingControl.ts`).
+ * control (`airMekLandingControl.ts`).
  */
 
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
@@ -78,21 +78,6 @@ function makeActuatorPayload(
 // =============================================================================
 
 describe('applyCriticalHitResolved — per-location actuator replay', () => {
-  it('mirrors an actuator critical into actuators and actuatorsByLocation', () => {
-    const state = makeGameState();
-
-    const next = applyCriticalHitResolved(
-      state,
-      makeActuatorPayload('left_leg', ActuatorType.UPPER_LEG),
-    );
-
-    const damage = next.units['mech-1']?.componentDamage;
-    expect(damage?.actuators[ActuatorType.UPPER_LEG]).toBe(true);
-    expect(
-      damage?.actuatorsByLocation?.left_leg?.[ActuatorType.UPPER_LEG],
-    ).toBe(true);
-  });
-
   it('accumulates per-location actuator damage across locations and hits', () => {
     const state = makeGameState();
 

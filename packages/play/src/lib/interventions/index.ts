@@ -1,49 +1,24 @@
 export { ActionLedger } from './ActionLedger';
 export {
   approveGmCascadePreview,
-  cancelGmCascadePreview,
   createGmCascadePreview,
-  logGmDeferredInterventionAttempt,
   prepareGmCascadeApproval,
   recordGmCascadeApproval,
 } from './GmCascadePreviewPipeline';
 export {
   buildGmTacticalCommandIntent,
-  buildGmTacticalLedgerCommand,
   createGmTacticalCommandPreview,
   GM_TACTICAL_COMMAND_IDS,
   GM_TACTICAL_PREVIEW_ACTION_ID,
   isGmTacticalCommandId,
 } from './GmTacticalCommandPreviewAdapter';
 
-export type {
-  GmDeferredInterventionLogger,
-  IApproveGmCascadePreviewInput,
-  ICreateGmCascadePreviewInput,
-  IGmDeferredInterventionAttemptLog,
-  IRecordGmCascadeApprovalInput,
-} from './GmCascadePreviewPipeline';
-export type {
-  GmTacticalCommandId,
-  ICreateGmTacticalCommandPreviewInput,
-  IGmTacticalCommandIntent,
-} from './GmTacticalCommandPreviewAdapter';
+export type { IGmDeferredInterventionAttemptLog } from './GmCascadePreviewPipeline';
+export type { GmTacticalCommandId } from './GmTacticalCommandPreviewAdapter';
 
-export {
-  createGmCombatInterventionImplementer,
-  registerGmCombatInterventionImplementer,
-} from './GmCombatInterventionImplementer';
+export { registerGmCombatInterventionImplementer } from './GmCombatInterventionImplementer';
 
-export {
-  createGmCampaignInterventionImplementer,
-  registerGmCampaignInterventionImplementer,
-  registerGmCampaignInterventionImplementers,
-} from './GmCampaignInterventionImplementer';
-
-export {
-  createGmTimeCascadeInterventionImplementer,
-  registerGmTimeCascadeInterventionImplementer,
-} from './GmTimeCascadeInterventionImplementer';
+export { registerGmCampaignInterventionImplementers } from './GmCampaignInterventionImplementer';
 
 export {
   applyGmCombatProjectedEffects,
@@ -55,26 +30,7 @@ export {
   projectCampaignEffectsForRecord,
 } from './GmCampaignInterventionProjection';
 
-export {
-  applyGmTimeCascadeProjectedEffects,
-  projectTimeCascadeEffectsForRecord,
-} from './GmTimeCascadeProjection';
+export { projectInterventionRecordForPlayer } from './GmInterventionAuthority';
 
-export {
-  buildGmInterventionRedactionEnvelope,
-  evaluateGmInterventionAuthority,
-  logGmInterventionAuthorizationFailure,
-  previewGmInterventionWithAuthority,
-  projectInterventionRecordForGm,
-  projectInterventionRecordForPlayer,
-} from './GmInterventionAuthority';
-
-export {
-  InterventionLedger,
-  type IInterventionLedgerOptions,
-} from './InterventionLedger';
-export {
-  heldDamageValues,
-  structureLocationOf,
-  toGmCorrectionPayload,
-} from './GmCorrectionPayload';
+export { InterventionLedger } from './InterventionLedger';
+export { toGmCorrectionPayloads } from './GmCorrectionPayload';

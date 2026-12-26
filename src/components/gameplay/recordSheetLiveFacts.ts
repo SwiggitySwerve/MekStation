@@ -22,12 +22,14 @@ import { VEHICLE_AIMED_LOCATIONS } from '@/types/gameplay/CombatLocationTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { plural } from '@/utils/formatting/plural';
 import { getLiveWeaponLegality } from '@/utils/gameplay/attackLegality';
+import { shownHits } from '@/utils/gameplay/crewSeats';
 import { workingHeatSinkCapacity } from '@/utils/gameplay/heat';
 import {
   getAllLocations,
   getLocationDisplayName,
   getStandardLocations,
 } from '@/utils/gameplay/hitLocation';
+import { infantryKind } from '@/utils/gameplay/infantry/identity';
 import {
   weaponsWithArrays,
   workingMachineGunArray,
@@ -41,6 +43,11 @@ import {
   effectLocationLabel,
 } from './effects/damageEffectHelpers';
 import { quadLegAtLocation } from './quadLegLocation';
+import {
+  AIRCRAFT_WEAPON_LOCATION_LABELS,
+  aerospaceLocations,
+  protoMechLocations,
+} from './recordSheetFamilyRows';
 
 export function projectRecordSheetWeapons(
   weapons: readonly IWeaponStatus[],
@@ -54,7 +61,8 @@ export function projectRecordSheetWeapons(
       live.legal ||
       live.cause === 'linked_to_array' ||
       live.cause === 'capacitor_charging' ||
-      live.cause === 'shield_raised'
+      live.cause === 'shield_raised' ||
+      live.cause === 'chain_whip_grapple'
     )
       return weapon;
     if (live.cause === 'jammed') return { ...weapon, jammed: true };
@@ -94,6 +102,17 @@ export function recordSheetHeatSinkCount(
   return heatSinkCount ?? BASE_HEAT_SINKS;
 }
 
+/** The heat sinks that still work, single or double, as the heat phase counts them. */
+export function recordSheetWorkingHeatSinks(
+  heatSinkCount: number | undefined,
+  { componentDamage }: Pick<IUnitGameState, 'componentDamage'>,
+): number {
+  return (
+    recordSheetHeatSinkCount(heatSinkCount) -
+    (componentDamage?.heatSinksDestroyed ?? 0)
+  );
+}
+
 /**
  * Base dissipation per turn, as the heat phase computes it. The record
  * sheet and the attack composer's ledger both read this value.
@@ -115,7 +134,10 @@ export function recordSheetHeatDissipation(
   const destroyed = unitState.componentDamage?.heatSinksDestroyed ?? 0;
   return (
     workingHeatSinkCapacity(sinks, unit.heatSinkType, destroyed) +
-    radicalHeatSinkCooling(unitState, sinks - destroyed)
+    radicalHeatSinkCooling(
+      unitState,
+      recordSheetWorkingHeatSinks(heatSinkCount, unitState),
+    )
   );
 }
 
@@ -124,8 +146,9 @@ export interface IRecordSheetLocationRow {
   readonly label: string;
   readonly armor: number;
   readonly maxArmor: number;
-  readonly structure: number;
-  readonly maxStructure: number;
+  /** Absent where structure is not kept by location (aircraft). */
+  readonly structure?: number;
+  readonly maxStructure?: number;
   readonly destroyed: boolean;
   readonly rearArmor?: number;
   readonly maxRearArmor?: number;
@@ -135,6 +158,11 @@ export type RecordSheetLocationProjection =
   | {
       readonly status: 'available';
       readonly rows: readonly IRecordSheetLocationRow[];
+      /** An aircraft's one Structural Integrity, for the whole craft. */
+      readonly structuralIntegrity?: {
+        readonly current: number;
+        readonly max: number;
+      };
     }
   | {
       /** The sheet has no rows for this family's `combatState`. */
@@ -218,6 +246,25 @@ export function vehicleCrewState(
   ];
 }
 
+export type PilotOrCrewState =
+  | { readonly kind: 'pilot'; readonly wounds: number }
+  | { readonly kind: 'crew'; readonly text: string };
+
+/**
+ * Who runs a unit and how they are: a vehicle crew's state in words, or the
+ * wounds of a pilot. Undefined for a platoon or a squad, which has neither.
+ */
+export function pilotOrCrewState(
+  unit: IUnitGameState,
+): PilotOrCrewState | undefined {
+  if (infantryKind({ combatStateKind: unit.combatState?.kind }))
+    return undefined;
+  const crew = vehicleCrewState(unit);
+  return crew
+    ? { kind: 'crew', text: crew.join(' · ') || 'Unhurt' }
+    : { kind: 'pilot', wounds: shownHits(unit) };
+}
+
 /** The name of the place a vehicle was hit, or undefined for any other place. */
 export function vehicleHitPlaceLabel(location: unknown): string | undefined {
   return typeof location === 'string'
@@ -238,16 +285,18 @@ export interface IRecordSheetWeaponLocationLabels {
 
 /**
  * Labels for a weapon's mount location on the live sheet, from the same
- * owners as the armor rows. A location outside the mech set (vehicle and
- * other families) keeps its source string, so nothing is guessed. A vehicle
+ * owners as the armor rows. A location outside the mech, vehicle and aircraft
+ * sets keeps its source string, so nothing is guessed. A vehicle
  * location an attack can aim at is named; its second turret is its front one.
  */
 export function recordSheetWeaponLocationLabels(
   location: string,
   isQuad = false,
 ): IRecordSheetWeaponLocationLabels {
-  const vehicle = VEHICLE_LOCATION_LABELS.get(location);
-  if (vehicle) return { short: vehicle, full: vehicle };
+  const named =
+    VEHICLE_LOCATION_LABELS.get(location) ??
+    AIRCRAFT_WEAPON_LOCATION_LABELS.get(location);
+  if (named) return { short: named, full: named };
   if (!isSheetLocation(location)) return { short: location, full: location };
   const full = locationLabel(location, { isQuad });
   const quadLeg = isQuad ? quadLegAtLocation(location) : undefined;
@@ -299,6 +348,8 @@ export function projectRecordSheetLocations(
   maxStructure: Record<string, number> | undefined,
 ): RecordSheetLocationProjection {
   const combat = state.combatState;
+  if (combat?.kind === 'aero') return aerospaceLocations(combat.state);
+  if (combat?.kind === 'proto') return protoMechLocations(state, combat.state);
   if (combat && combat.kind !== 'vehicle') {
     return { status: 'unavailable', reason: 'family', family: combat.kind };
   }

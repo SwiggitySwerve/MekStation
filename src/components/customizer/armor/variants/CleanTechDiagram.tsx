@@ -17,7 +17,11 @@ import React from 'react';
 
 import type { MechConfigType } from '@/types/construction/MechConfigType';
 
-import { ArmorStatusLegend, ArmorDiagramInstructions } from '../shared';
+import {
+  ArmorStatusLegend,
+  ArmorDiagramInstructions,
+} from '@/components/armor/shared/ArmorStatusLegend';
+
 import { ArmorDiagramSvgFrame } from '../shared/ArmorDiagramSvgFrame';
 import { GradientDefs } from '../shared/ArmorFills';
 import {
@@ -92,7 +96,6 @@ function ConfiguredCleanTechDiagram({
               {...renderState}
               onClick={() => onLocationClick(loc)}
               onHover={(h) => setHoveredLocation(h ? loc : null)}
-              configType={mechConfigType}
             />
           ),
         )}

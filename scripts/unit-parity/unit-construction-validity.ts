@@ -14,6 +14,7 @@ import {
   type IRawSerializedUnit,
 } from '../../packages/engine/src/services/units/unitLoaderService';
 import { initializeUnitValidationRules } from '../../packages/engine/src/services/validation/initializeUnitValidation';
+import { BattleMechIntroductionYear } from '../../packages/engine/src/services/validation/rules/battlemech/BattleMechIntroductionYear';
 import { validateUnit } from '../../packages/engine/src/services/validation/UnitValidationOrchestrator';
 import {
   getMechConstructionSelections,
@@ -90,16 +91,25 @@ export function captureMechValidity(
       totalStructuralWeight: calculations.totalStructuralWeight,
       equipmentRegistryReady: ready,
       equipmentCatalog: ready
-        ? getEquipmentLookupService().getAllEquipment()
+        ? getEquipmentLookupService().getDesignEquipment()
         : [],
     });
     stage = 'mtf-validator';
     initializeUnitValidationRules();
     const result = validateUnit(input, { validationYear });
+    // MegaMek refuses a design for a part from after its year; the app warns.
+    const refusals = result.results.flatMap((rule) =>
+      rule.ruleId === BattleMechIntroductionYear.id
+        ? [...rule.errors, ...rule.warnings]
+        : rule.errors,
+    );
+    const warnings = result.results.flatMap((rule) =>
+      rule.ruleId === BattleMechIntroductionYear.id ? [] : rule.warnings,
+    );
     return {
-      isValid: result.isValid,
-      errors: result.results.flatMap((rule) => messages(rule.errors)),
-      warnings: result.results.flatMap((rule) => messages(rule.warnings)),
+      isValid: refusals.length === 0,
+      errors: messages(refusals),
+      warnings: messages(warnings),
       infos: result.results.flatMap((rule) => messages(rule.infos)),
     };
   } catch (error) {
@@ -134,9 +144,6 @@ interface IValidityFamily {
   unjoined: number;
   nativeWeightMaps: number;
   nativeUnsupportedWeights: number;
-  weightCompared: number;
-  quantitiesCompared: number;
-  settingsCompared: number;
 }
 type IValidityRow = Pick<
   ReturnType<typeof buildDeltaReport>['rows'][number],
@@ -216,9 +223,6 @@ export function buildValidityReport(
           nativeUnsupportedWeights: group.filter(
             (row) => row.reference?.weightTermsStatus?.status === 'unsupported',
           ).length,
-          weightCompared: 0,
-          quantitiesCompared: 0,
-          settingsCompared: 0,
         },
       ] as const;
     }),

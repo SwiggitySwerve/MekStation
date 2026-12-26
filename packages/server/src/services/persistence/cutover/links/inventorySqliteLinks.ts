@@ -10,7 +10,12 @@
  *
  * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
-import { canonicalJson, sha256Hex } from '../sqlite/sqliteCanonical';
+import {
+  canonicalJson,
+  compareText,
+  sha256Hex,
+} from '../sqlite/sqliteCanonical';
+import { tally } from '../tally';
 import { scanBattles } from './battleLinks';
 import { linkCampaignMembers, scanCampaigns } from './campaignLinks';
 import { scanConstructions, scanDesigns } from './designLinks';
@@ -28,21 +33,8 @@ import {
   SqliteLinkStore,
 } from './sqliteLinkTypes';
 
-const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const refOrder = (ref: ISqliteRecordRef) =>
   `${ref.store}\u0000${ref.table}\u0000${ref.key}`;
-
-function tally<K extends string>(
-  keys: readonly K[],
-  values: readonly K[],
-): Record<K, number> {
-  const counts = Object.fromEntries(keys.map((key) => [key, 0])) as Record<
-    K,
-    number
-  >;
-  for (const value of values) counts[value] += 1;
-  return counts;
-}
 
 export function inventorySqliteLinks(
   handles: ISqliteLinkHandles,
@@ -86,37 +78,43 @@ export function inventorySqliteLinks(
   );
   const links = [...out.links].sort(
     (a, b) =>
-      compare(a.kind, b.kind) ||
-      compare(refOrder(a.from), refOrder(b.from)) ||
-      compare(a.field, b.field) ||
-      compare(a.targetId, b.targetId),
+      compareText(a.kind, b.kind) ||
+      compareText(refOrder(a.from), refOrder(b.from)) ||
+      compareText(a.field, b.field) ||
+      compareText(a.targetId, b.targetId),
   );
   const findings = [...out.findings].sort(
-    (a, b) => compare(a.code, b.code) || compare(a.detail, b.detail),
+    (a, b) => compareText(a.code, b.code) || compareText(a.detail, b.detail),
   );
   const body = {
     format: SQLITE_LINK_INVENTORY_FORMAT,
     stores: readers.map((reader) => reader.store),
     tables: readers
       .flatMap((reader) => reader.digestsRead())
-      .sort((a, b) => compare(a.store, b.store) || compare(a.table, b.table)),
+      .sort(
+        (a, b) =>
+          compareText(a.store, b.store) || compareText(a.table, b.table),
+      ),
     absentTables: readers
       .flatMap((reader) =>
         reader.absentTables().map((table) => ({ store: reader.store, table })),
       )
-      .sort((a, b) => compare(a.store, b.store) || compare(a.table, b.table)),
+      .sort(
+        (a, b) =>
+          compareText(a.store, b.store) || compareText(a.table, b.table),
+      ),
     designs: [...designs.identities].sort((a, b) =>
-      compare(a.designId, b.designId),
+      compareText(a.designId, b.designId),
     ),
     constructions,
     campaigns: [...campaigns.parsed.values()]
       .map((entry) => entry.identity)
-      .sort((a, b) => compare(a.campaignId, b.campaignId)),
+      .sort((a, b) => compareText(a.campaignId, b.campaignId)),
     unitInstances: [...instances.units].sort((a, b) =>
-      compare(a.instanceId, b.instanceId),
+      compareText(a.instanceId, b.instanceId),
     ),
     pilotInstances: [...instances.pilots].sort((a, b) =>
-      compare(a.pilotInstanceId, b.pilotInstanceId),
+      compareText(a.pilotInstanceId, b.pilotInstanceId),
     ),
     battles,
     links,

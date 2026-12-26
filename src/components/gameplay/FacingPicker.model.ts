@@ -7,12 +7,7 @@ import { Facing } from '@/types/gameplay';
 
 /** World compass name of each facing, shared by every picker layout. */
 export const FACING_LABELS: Readonly<Record<Facing, string>> = {
-  [Facing.North]: HEX6_LABELS[Facing.North],
-  [Facing.Northeast]: HEX6_LABELS[Facing.Northeast],
-  [Facing.Southeast]: HEX6_LABELS[Facing.Southeast],
-  [Facing.South]: HEX6_LABELS[Facing.South],
-  [Facing.Southwest]: HEX6_LABELS[Facing.Southwest],
-  [Facing.Northwest]: HEX6_LABELS[Facing.Northwest],
+  ...HEX6_LABELS,
 };
 
 /** The six facings in clockwise order from north. */

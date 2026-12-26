@@ -6,12 +6,9 @@
  * damage cap — and the `DAMAGE+j` row generator.
  */
 
-import {
-  INFANTRY_PRIMARY_WEAPON_DAMAGE_CAP,
-  generateDamageRow,
-  getDamagePerTrooper,
-  isPrimaryWeaponDamageCapped,
-} from '../infantryDamage';
+import { isPrimaryWeaponDamageCapped } from '@/utils/construction/infantry/primaryWeaponDamage';
+
+import { generateDamageRow, getDamagePerTrooper } from '../infantryDamage';
 
 describe('getDamagePerTrooper', () => {
   it('returns 0 when there is no primary weapon (Java null guard)', () => {
@@ -87,10 +84,6 @@ describe('getDamagePerTrooper', () => {
       secondaryWeaponsPerSquad: 3,
     });
     expect(result).toBeCloseTo(5.86 / 7, 10);
-  });
-
-  it('uses 0.6 as the cap constant', () => {
-    expect(INFANTRY_PRIMARY_WEAPON_DAMAGE_CAP).toBe(0.6);
   });
 });
 

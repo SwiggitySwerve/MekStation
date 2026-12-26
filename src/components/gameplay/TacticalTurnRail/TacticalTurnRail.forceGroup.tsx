@@ -6,6 +6,7 @@ import {
   FORCE_LABEL_CLASS,
   FORCE_RULE_CLASS,
   STATUS_AVAILABILITY,
+  type ForceTone,
 } from './TacticalTurnRail.tokens';
 
 /** Minimum edge cue width; focus and auto-scroll keep cells clear of it. */
@@ -141,14 +142,20 @@ function EdgeCue({
 }
 
 interface ForceGroupProps {
-  readonly id: 'allied' | 'opposing' | 'unassigned';
+  /** Names the group's test ids: a tone, or the side in a free-for-all. */
+  readonly id: string;
+  readonly tone: ForceTone;
+  /** Sets `--side-color` for a third side or later. */
+  readonly colorClass?: string;
+  /** A short third line under the count. */
+  readonly note?: string;
   readonly label: string;
   readonly units: readonly IRailUnit[];
   readonly renderUnit: (unit: IRailUnit) => React.ReactNode;
 }
 
 export function ForceGroup(props: ForceGroupProps): React.ReactElement {
-  const { id, label, units, renderUnit } = props;
+  const { id, tone, colorClass = '', note, label, units, renderUnit } = props;
   const terminalCount = (status: IRailUnit['status']): number =>
     units.filter((unit) => unit.status === status).length;
   const eliminatedCount = terminalCount('destroyed');
@@ -200,10 +207,10 @@ export function ForceGroup(props: ForceGroupProps): React.ReactElement {
       container.removeEventListener('scroll', remeasure);
       observer.disconnect();
     };
-  }, [remeasure, units]);
+  }, [remeasure, units.length]);
   const hiddenCount = overflow.before + overflow.after;
   const overflowId = `rail-force-${id}-overflow`;
-  const activeId = units.find((unit) => unit.isActive)?.id;
+  const activeId = units.find((unit) => unit.status === 'active')?.id;
   useEffect(() => {
     // Only move this force's scroller. Changing turns must never pan the map
     // or jump the page, and manual scrolling lasts until the next activation.
@@ -220,7 +227,7 @@ export function ForceGroup(props: ForceGroupProps): React.ReactElement {
 
   return (
     <section
-      className={`grid min-h-0 min-w-0 items-center overflow-hidden ${id === 'unassigned' ? 'grid-cols-[5.5rem_minmax(0,1fr)]' : 'grid-cols-[4.5rem_minmax(0,1fr)]'}`}
+      className={`grid min-h-0 min-w-0 items-center overflow-hidden ${colorClass} ${tone === 'unassigned' ? 'grid-cols-[5.5rem_minmax(0,1fr)]' : 'grid-cols-[4.5rem_minmax(0,1fr)]'}`}
       data-testid={`rail-force-${id}`}
       data-operational-count={operationalCount}
       data-eliminated-count={eliminatedCount}
@@ -228,11 +235,11 @@ export function ForceGroup(props: ForceGroupProps): React.ReactElement {
       aria-labelledby={labelId}
     >
       <div
-        className={`flex min-h-0 flex-col justify-center border-l-2 px-1.5 ${FORCE_RULE_CLASS[id]}`}
+        className={`flex min-h-0 flex-col justify-center border-l-2 px-1.5 ${FORCE_RULE_CLASS[tone]}`}
       >
         <span
           id={labelId}
-          className={`text-[10px] leading-tight font-bold tracking-[0.05em] uppercase ${FORCE_LABEL_CLASS[id]}`}
+          className={`text-[10px] leading-tight font-bold tracking-[0.05em] uppercase ${FORCE_LABEL_CLASS[tone]}`}
           data-testid={`rail-force-${id}-label`}
         >
           <span aria-hidden="true">{label.replace(/ Force$/, '')}</span>
@@ -249,6 +256,11 @@ export function ForceGroup(props: ForceGroupProps): React.ReactElement {
           </span>
           <span className="sr-only">{summary}</span>
         </span>
+        {note && (
+          <span className="text-tactical-text-strong text-[10px] leading-tight font-semibold">
+            {note}
+          </span>
+        )}
       </div>
       {/* Edge cues overlay the scroller so they never add height or scroll. */}
       <div className="relative min-h-0 min-w-0">

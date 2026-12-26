@@ -26,6 +26,7 @@ import {
   verifyStateMachine,
 } from '@/test-utils/stateMachineModelChecker';
 import { createCampaign } from '@/types/campaign/Campaign';
+import { LIFECYCLE_RULES_READER_MAX } from '@/types/campaign/ContractLifecycleRules';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { createContract } from '@/types/campaign/Mission';
@@ -49,7 +50,7 @@ const START_DATE = new Date('3025-06-15T00:00:00Z');
 const PAST_END_DATE = new Date('3025-06-21T00:00:00Z');
 const APPLY_ISO = '3025-06-15T12:00:00.000Z';
 /** A lifecycle level above this build's reader, so the contract is inert. */
-const NEWER_RULES_VERSION = 3;
+const NEWER_RULES_VERSION = LIFECYCLE_RULES_READER_MAX + 1;
 
 /** Oracle payout table (base 400 + outcome payment), in C-bills. */
 const PAYOUT: Readonly<Record<string, number>> = {
@@ -495,7 +496,6 @@ describe('contract payout exhaustive model check', () => {
     if (!result.proved) {
       throw new Error(formatModelCheckFailure(result, formatAction));
     }
-    expect(result.proved).toBe(true);
     expect(result).toMatchObject({
       statesExplored: 224,
       transitionsExplored: 2176,

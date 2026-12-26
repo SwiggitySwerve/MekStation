@@ -14,6 +14,7 @@ import {
   WeightClassBadge,
 } from '@/components/ui';
 import { SavedDesignEligibility } from '@/components/units/SavedDesignEligibility';
+import { ShareDesignLink } from '@/components/units/ShareDesignLink';
 import { UnitDesignDownloads } from '@/components/units/UnitDesignDownloads';
 import {
   useRestoreVersion,
@@ -26,6 +27,7 @@ import {
   VersionHistoryOutcome,
   VersionHistoryViewNotice,
 } from '@/components/units/VersionHistoryViewNotice';
+import { lastListAddress } from '@/hooks/useAddressFilters';
 import { buildDesignCompareHref } from '@/pages-modules/compare/designCompareRoute';
 import {
   parseUnitFields,
@@ -37,6 +39,12 @@ import { OpenDesignButton } from '@/pages-modules/units/OpenDesignButton';
 import { UnitComparisonLink } from '@/pages-modules/units/UnitComparisonLink';
 import { UnitDetailFacts } from '@/pages-modules/units/UnitDetailFacts';
 import { isReadOnlyUnitDefinition } from '@/services/units/unitLoaderService/definitionTypes';
+import {
+  readJson,
+  refusalText,
+  sendRequest,
+  untilAnswered,
+} from '@/utils/loadJson';
 
 /** When this version was made. */
 function UnitInformationCard({ unit }: { readonly unit: UnitData }) {
@@ -66,6 +74,7 @@ export default function CustomUnitDetailPage(): React.ReactElement {
   return <SavedUnitDetail key={id} id={id} />;
 }
 
+const NOT_LOADED = 'The unit could not be loaded';
 const NOT_IN_LIBRARY =
   'This unit is not in your library. It may have been deleted.';
 
@@ -74,15 +83,16 @@ async function loadSavedUnit(
   id: string,
   signal?: AbortSignal,
 ): Promise<UnitData | string> {
-  const response = await fetch(`/api/units/custom/${encodeURIComponent(id)}`, {
-    signal,
-  });
+  const response = await sendRequest(
+    NOT_LOADED,
+    `/api/units/custom/${encodeURIComponent(id)}`,
+    { signal },
+  );
   // The server's own answer names the unit by its id, which means nothing here.
   if (response.status === 404) return NOT_IN_LIBRARY;
-  const data = (await response.json()) as UnitData & { error?: string };
-  if (!response.ok || !data.chassis || data.id !== id) {
-    return data.error || 'Unit not found';
-  }
+  if (!response.ok) return refusalText(response, NOT_LOADED);
+  const data = await readJson<UnitData>(NOT_LOADED, response);
+  if (!data.chassis || data.id !== id) return 'Unit not found';
   // A saved support vehicle without a known motion type has no class
   // (the owner throws, 3.2.9): the caller shows the error state.
   resolveWeightClass(data);
@@ -94,13 +104,19 @@ function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
   const [unit, setUnit] = useState<UnitData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** What the page says while the server gives no answer. */
+  const [noAnswer, setNoAnswer] = useState<string | null>(null);
   const mounted = useRef(true);
 
   useEffect(() => {
     mounted.current = true;
     const controller = new AbortController();
 
-    loadSavedUnit(id, controller.signal)
+    untilAnswered(
+      () => loadSavedUnit(id, controller.signal),
+      setNoAnswer,
+      controller.signal,
+    )
       .then((result) => {
         if (controller.signal.aborted) return;
         if (typeof result === 'string') setError(result);
@@ -110,7 +126,9 @@ function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
         if (!controller.signal.aborted) setError('Failed to load unit');
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        if (controller.signal.aborted) return;
+        setNoAnswer(null);
+        setLoading(false);
       });
     return () => {
       mounted.current = false;
@@ -118,6 +136,7 @@ function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
     };
   }, [id]);
 
+  const listHref = lastListAddress('/units');
   const currentHref = `/units/${encodeURIComponent(id)}`;
   /** Shows the newest saved version, on the page's plain address. */
   const reloadAfterRestore = async () => {
@@ -136,6 +155,17 @@ function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
     reloadAfterRestore,
   );
 
+  if (noAnswer) {
+    return (
+      <PageError
+        title="Error Loading Unit"
+        message={noAnswer}
+        backLink={listHref}
+        backLabel="Back to My Units"
+      />
+    );
+  }
+
   if (loading) {
     return <LoadingState fullPage message="Loading unit data..." />;
   }
@@ -145,7 +175,7 @@ function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
       <PageError
         title="Unit Not Found"
         message={error ?? NOT_IN_LIBRARY}
-        backLink="/units"
+        backLink={listHref}
         backLabel="Back to My Units"
       />
     );
@@ -161,7 +191,7 @@ function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
 
   const breadcrumbs = [
     { label: 'Home', href: '/' },
-    { label: 'My Units', href: '/units' },
+    { label: 'My Units', href: listHref },
     { label: unitName },
   ];
 
@@ -181,6 +211,7 @@ function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
             {!isOldVersion && (
               <>
                 <UnitDesignDownloads unit={unit} />
+                <ShareDesignLink unit={unit} />
                 <OpenDesignButton
                   source="custom"
                   id={shown.id}
@@ -192,7 +223,7 @@ function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
           </div>
         )
       }
-      backLink="/units"
+      backLink={listHref}
       backLabel="Back to My Units"
       breadcrumbs={breadcrumbs}
     >

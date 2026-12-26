@@ -14,6 +14,9 @@ export const battleGlyphs = {
   flame: (
     <path d="M12 2c2 5-4 6-2 11 2-1 4-3 4-6 4 4 6 6 6 9a8 8 0 0 1-16 0c0-4 4-7 8-14Z" />
   ),
+  smoke: (
+    <path d="M7 20h9.5a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 6.7 11 4.6 4.6 0 0 0 7 20ZM9 7c-1.5-1.5 1.5-2.5 0-4.5M14 6c-1.2-1.2 1.2-2 0-3.5" />
+  ),
   swords: crossedSwords,
   roll: (
     <>
@@ -43,6 +46,9 @@ export const battleGlyphs = {
   'indirect-fire': <path d="M2 17Q10-10 21 15m-6-2 6 3 1-7M8 21v-7h6v7" />,
   spotter: (
     <path d="M4 7h5v8H2zM15 7h5l2 8h-7zM9 10h6M2 15a3.5 3.5 0 0 0 7 0m6 0a3.5 3.5 0 0 0 7 0" />
+  ),
+  searchlight: (
+    <path d="M10 5a7 7 0 0 0 0 14c1.6-4 1.6-10 0-14ZM16 8l5-2M16 12h6M16 16l5 2" />
   ),
   impact: <path d="m12 2 2 6 6-4-3 7 5 3-7 1 1 7-5-5-6 5 2-8-5-3 7-2 3-7Z" />,
   quick: <path d="M13 2 4 14h7l-1 8 10-13h-7l0-7Z" />,
@@ -95,6 +101,7 @@ export const battleGlyphs = {
     </g>
   ),
   jam: <path d="M2 7h11v5H8l-1.5 6H3l1.2-6H2V7ZM16 6.5l6 6m0-6-6 6" />,
+  shock: <path d="M2 4v16M22 4v16M4 12h4l2-6 4 12 2-6h4" />,
   hand: (
     <path d="M7 11.5V14m0-2.5v-6a1.5 1.5 0 113 0m-3 6a1.5 1.5 0 00-3 0v2a7.5 7.5 0 0015 0v-5a1.5 1.5 0 00-3 0m-6-3V11m0-5.5v-1a1.5 1.5 0 013 0v1m0 0V11m0-5.5a1.5 1.5 0 013 0v3m0 0V11" />
   ),
@@ -148,6 +155,9 @@ export const battleGlyphs = {
       <ellipse cx="12" cy="12" rx="11" ry="3" transform="rotate(-33 12 12)" />
     </>
   ),
+  ammo: (
+    <path d="M4 19V8l3-5 3 5v11zM4 10h6M14 19V8l3-5 3 5v11zM14 10h6M3 22h18" />
+  ),
   'ammo-explosion': (
     <>
       <path d="M8 22V13c0-3 2-4 4-6 2 2 4 3 4 6v9H8ZM8 17h8" />
@@ -166,6 +176,11 @@ export const battleGlyphs = {
   fall: (
     <path d="M2 21h20M9 3l6 4-6 10-6-4 6-10ZM16 4c4 2 5 6 5 11m-3-2 3 3 2-4" />
   ),
+  aircraft: (
+    <path d="M12 2c1.5 1.5 2 3.5 2 6l8 6v2l-8-2.5V18l3 2v1.5l-5-1-5 1V20l3-2v-4.5L2 16v-2l8-6c0-2.5.5-4.5 2-6Z" />
+  ),
+  crash: <path d="M2 21h20M3 3l9 9m0-6 1 7-7-1M12 17l-2-2m6 2 1-4m2 4 3-2" />,
+  landed: <path d="M2 21h20M3 6l14 9 4 1-2-4-9-3-3-5M3 6l1 5 5 3" />,
   skid: <path d="M2 13c5 0 4-7 9-7h10m-4-4 4 4-4 4M2 21c5 0 4-7 9-7h7" />,
   sideslip: <path d="M3 5v14M7 8v8M11 12h11m-5-5 5 5-5 5" />,
   bogged: (
@@ -202,5 +217,60 @@ export const battleGlyphs = {
   ),
   immobilized: (
     <path d="M12 8v13M8 11h8M3 14a9 7 0 0 0 18 0M12 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
+  ),
+  punch: (
+    <path d="M10 5h9a3 3 0 0 1 3 3v7a4 4 0 0 1-4 4h-6a5 5 0 0 1-5-5V8a3 3 0 0 1 3-3ZM12 5v6M17 5v6M7 11h15M1 8h2M1 15h2" />
+  ),
+  kick: <path d="M7 2h7v10l6 3a3 3 0 0 1 2 3v2H7V2ZM7 16h7M2 7h2M1 12h3" />,
+  charge: <path d="M2 12h11M9 7l5 5-5 5M2 6h4M2 18h4M19 2v20M22 6v12" />,
+  'death-from-above': (
+    <path d="M12 2v11m-5-5 5 5 5-5M3 21h18M5 17l-3-2M19 17l3-2" />
+  ),
+  push: <path d="M3 4v16M7 12h9m-4-4 4 4-4 4M20 4v3M20 10.5v3M20 17v3" />,
+  trip: <path d="M2 21h20M14 2 9 17M2 10l5 1M22 15h-8m3-3-3 3 3 3" />,
+  grapple: (
+    <path d="M9 3a6 6 0 0 0 0 12h3M15 21a6 6 0 0 0 0-12h-3M13 3H9M11 21h4" />
+  ),
+  'damage-transfer': <path d="M12 3H4v18h8M8 12h13m-5-5-5 5 5 5" />,
+  intercepted: (
+    <>
+      <path d="M3 21 14 10m-1-5 6-2-2 6-3 1-1-1V5ZM3 17v4h4" />
+      <path d="m16 15 5 5m0-5-5 5" />
+    </>
+  ),
+  'game-over': (
+    <>
+      <path d="M4 22V3h16v11H4" />
+      <path
+        d="M4 3h5.333v3.667H4ZM14.667 3H20v3.667h-5.333ZM9.333 6.667h5.334v3.666H9.333ZM4 10.333h5.333V14H4ZM14.667 10.333H20V14h-5.333Z"
+        fill="currentColor"
+        stroke="none"
+      />
+    </>
+  ),
+  'objective-missed': (
+    <path d="M5 21V3M5 4h13l-3.5 4.5L18 13H5M15 16l6 6m0-6-6 6" />
+  ),
+  rescued: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <circle cx="12" cy="12" r="4" />
+      <path d="m5 5 4.2 4.2M19 5l-4.2 4.2M5 19l4.2-4.2M19 19l-4.2-4.2" />
+    </>
+  ),
+  'focus-fire': (
+    <>
+      <path d="M2 2l6 6m0-4v4H4M22 2l-6 6m0-4v4h4M12 22v-7m-3 3 3-3 3 3" />
+      <circle cx="12" cy="11" r="1.5" fill="currentColor" stroke="none" />
+    </>
+  ),
+  overkill: (
+    <path d="m9 1 1.5 5L15 3l-2 5 4 2-5 1 1 5-4-3.5L5 16l1-5.5-4-2L7 7l2-6ZM18 13l.8 2.7 2.7-.7-1.5 2.5 2 1.5-2.7.5-.3 2.5-2-2-2 1.5.5-2.7" />
+  ),
+  'last-stand': (
+    <>
+      <circle cx="12" cy="6" r="3" />
+      <path d="M12 9v7m-4-4h8M9 21l3-5 3 5M3 5v14M21 5v14" />
+    </>
   ),
 } satisfies Record<string, React.ReactNode>;

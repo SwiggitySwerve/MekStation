@@ -26,7 +26,7 @@ import { getMTFCriticalSlotSystemToken } from '@/services/conversion/MTFVocabula
 import { serializeVehicleTurretContext } from '@/services/conversion/vehicleTurretContext';
 import { aerospaceContractArc } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import { calculateAllocatedArmorTonnage } from '@/services/units/unitLoaderService/armorCalculations';
-import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotEquipment';
+import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotGrid';
 import { getMountedAmmoSourceToken } from '@/services/units/unitLoaderService/equipmentResolution';
 import {
   createLinkedAmmoWriter,
@@ -75,6 +75,7 @@ import {
 import { calculateWalkMP } from '@/utils/construction/engineCalculations';
 import { isAmmunitionEquipmentId } from '@/utils/construction/equipmentBV/catalogLoader';
 import { mountedCriticalName } from '@/utils/construction/equipmentBVCatalogData';
+import { mechJumpMP } from '@/utils/construction/frankenJump';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { getFixedSlotNames } from '@/utils/construction/slotOperations/topology';
@@ -91,8 +92,13 @@ import {
   projectVehicleInternalType,
 } from '@/utils/construction/vehicle/vehicleContractProjection';
 import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
+import {
+  frameSlotTemplate,
+  frameSlotToken,
+} from '@/utils/equipment/frameSlots';
 import { getEraForYear } from '@/utils/temporal/eraUtils';
 
+import { carriedDesignQuirks } from './carriedWeaponQuirks';
 import {
   aerospaceContractExtraFields,
   aerospaceSupportSaveFields,
@@ -107,8 +113,9 @@ import {
 } from './CustomUnitSerializer.sourceCells';
 import { sourceOnlyFacts } from './CustomUnitSerializer.sourceFacts';
 import { ARMOR_TYPE, ENGINE_TYPE } from './CustomUnitSerializer.tags';
-import { carriedQuirkFacts, designQuirkFacts } from './designQuirks';
+import { designQuirkFacts } from './designQuirks';
 import { cloneSerializedStructure } from './structureMetadata';
+import { isSourceUnofficial, isStillUnofficial } from './unofficialRulesLevel';
 
 const GYRO_TYPE = {
   [GyroType.STANDARD]: 'STANDARD',
@@ -119,7 +126,7 @@ const GYRO_TYPE = {
   [GyroType.NONE]: NO_GYRO_SOURCE_TAG,
 } as const satisfies Readonly<Record<GyroType, string>>;
 
-const STRUCTURE_TYPE = {
+export const STRUCTURE_TYPE = {
   [InternalStructureType.STANDARD]: 'STANDARD',
   [InternalStructureType.ENDO_STEEL_IS]: 'ENDO_STEEL',
   [InternalStructureType.ENDO_STEEL_CLAN]: 'ENDO_STEEL_CLAN',
@@ -140,6 +147,7 @@ const HEAT_SINK_TYPE = {
 const JUMP_JET_TYPE = {
   [JumpJetType.STANDARD]: 'STANDARD',
   [JumpJetType.IMPROVED]: 'IMPROVED',
+  [JumpJetType.PROTOTYPE_IMPROVED]: 'PROTOTYPE_IMPROVED',
   [JumpJetType.MECHANICAL]: 'MECHANICAL',
 } as const satisfies Readonly<Record<JumpJetType, string>>;
 
@@ -259,7 +267,18 @@ function serializeEquipment(
     purpose === 'document'
       ? createSourceMountLinkWriter(equipment, idOf)
       : createLinkedAmmoWriter(equipment, idOf, idOf);
-  return equipment.map((item) => {
+  // A placed slot of the armor or structure type is its cell alone, as in every
+  // unit file. One without all its slots needs an entry. Fingerprints keep all
+  // entries, so a stored draft still matches its receipt.
+  const listed =
+    purpose === 'document'
+      ? equipment.filter(
+          (item) =>
+            (item.slots?.length ?? 0) <
+            (frameSlotTemplate(item.equipmentId)?.criticalSlots ?? Infinity),
+        )
+      : equipment;
+  return listed.map((item) => {
     const linkedAmmo = writeLink(item.linkedAmmoId);
     const isAmmo = item.category === EquipmentCategory.AMMUNITION;
     return {
@@ -347,6 +366,9 @@ function serializeCriticalSlots(
           const first = written.has(key) ? locationSlots[slot] : null;
           written.add(key);
           const token =
+            (purpose === 'document'
+              ? frameSlotToken(item.equipmentId)
+              : undefined) ??
             getMountedAmmoSourceToken(
               item,
               pairedSlotTexts(sourceSlots?.[slot] ?? '')[first ? 1 : 0],
@@ -409,12 +431,16 @@ export function serializeCustomUnitState(
     configuration: state.configuration,
     lamType: state.lamType,
     techBase: serializeTechBaseMode(state.techBaseMode),
-    rulesLevel: keepSourceValue(
-      state.rulesLevel,
-      state.bvContext?.types.rulesLevel,
-      state.bvContext?.source.rulesLevel,
-      RULES_LEVEL[state.rulesLevel],
-    ),
+    rulesLevel: isStillUnofficial(state)
+      ? 'UNOFFICIAL'
+      : keepSourceValue(
+          state.rulesLevel,
+          state.bvContext?.types.rulesLevel,
+          isSourceUnofficial(state)
+            ? undefined
+            : state.bvContext?.source.rulesLevel,
+          RULES_LEVEL[state.rulesLevel],
+        ),
     era: identity.era,
     year: state.year,
     ...(state.originalBuildYear !== undefined && {
@@ -441,7 +467,9 @@ export function serializeCustomUnitState(
     },
     movement: {
       walk,
-      jump: state.jumpMP,
+      // A fingerprint keeps what the editor holds, so a stored draft still
+      // matches its receipt.
+      jump: purpose === 'document' ? mechJumpMP(state) : state.jumpMP,
       jumpJetType: JUMP_JET_TYPE[state.jumpJetType],
       enhancements: state.enhancement ? [state.enhancement] : [],
     },
@@ -600,7 +628,7 @@ export function serializeCustomVehicleState(
       };
     }),
     ...editorArmorComponentFields(state),
-    ...carriedQuirkFacts(state),
+    ...carriedDesignQuirks(state),
     vehicleEditor,
   });
   return {
@@ -697,7 +725,7 @@ export function serializeCustomAerospaceState(
       location: arc(mount.location),
       isRearMounted: mount.isRearMounted,
     })),
-    ...carriedQuirkFacts(state),
+    ...carriedDesignQuirks(state),
     aerospaceEditor,
   });
   return {

@@ -1,13 +1,10 @@
 import type {
-  ActionLedgerInterventionRecordInput,
-  ActionLedgerProjectionVisibility,
   GmActionLedgerRecordFromIntervention,
   IActionLedgerAppendInput,
-  IActionLedgerNormalActionInput,
   IActionLedgerRecord,
   IGmVisibleActionLedgerRecord,
+  IInterventionLedgerRecord,
   IPlayerVisibleActionLedgerRecord,
-  NormalActionLedgerRecord,
 } from '@/types/interventions';
 
 export class ActionLedger {
@@ -15,39 +12,8 @@ export class ActionLedger {
 
   private nextSequence = 1;
 
-  appendNormalAction<TPublic>(
-    input: IActionLedgerNormalActionInput<TPublic>,
-  ): NormalActionLedgerRecord<TPublic> {
-    const record = this.append({
-      ...input,
-      recordKind: 'normal',
-      actorRole: input.actorRole ?? 'player',
-      status: 'committed',
-    }) as NormalActionLedgerRecord<TPublic>;
-
-    return record;
-  }
-
-  appendSystemAction<TPublic>(
-    input: Omit<
-      IActionLedgerAppendInput<TPublic, undefined, undefined>,
-      'recordKind' | 'actorRole' | 'status'
-    >,
-  ): IActionLedgerRecord<TPublic, undefined, undefined> {
-    return this.append({
-      ...input,
-      recordKind: 'system',
-      actorRole: 'system',
-      status: 'committed',
-    });
-  }
-
   appendGmInterventionRecord<TPrivate, TPublic, TDomainPayload>(
-    record: ActionLedgerInterventionRecordInput<
-      TPrivate,
-      TPublic,
-      TDomainPayload
-    >,
+    record: IInterventionLedgerRecord<TPrivate, TPublic, TDomainPayload>,
   ): GmActionLedgerRecordFromIntervention<TPrivate, TPublic, TDomainPayload> {
     const actionRecord = this.append({
       id: `action:${record.id}`,
@@ -56,7 +22,7 @@ export class ActionLedger {
       actorRole: 'gm',
       domain: record.domain,
       action: record.kind,
-      status: record.status === 'manual' ? 'manual' : 'approved',
+      status: record.status,
       targetRefs: record.targetRefs,
       publicEffect: record.publicEffect,
       privateMetadata: record.privateMetadata,
@@ -95,16 +61,6 @@ export class ActionLedger {
     return this.records.map((record) => this.toGmProjection(record));
   }
 
-  project<TPublic = unknown, TPrivate = unknown, TDomainPayload = unknown>(
-    visibility: ActionLedgerProjectionVisibility,
-  ):
-    | IPlayerVisibleActionLedgerRecord<TPublic>[]
-    | IGmVisibleActionLedgerRecord<TPublic, TPrivate, TDomainPayload>[] {
-    return visibility === 'public'
-      ? this.projectForPlayer<TPublic>()
-      : this.projectForGm<TPublic, TPrivate, TDomainPayload>();
-  }
-
   getRecords(): readonly IActionLedgerRecord[] {
     return [...this.records];
   }
@@ -112,7 +68,7 @@ export class ActionLedger {
   private append<TPublic, TPrivate, TDomainPayload>(
     input: IActionLedgerAppendInput<TPublic, TPrivate, TDomainPayload>,
   ): IActionLedgerRecord<TPublic, TPrivate, TDomainPayload> {
-    const record = freezeRecord({
+    const record = Object.freeze({
       ...input,
       targetRefs: freezeRefs(input.targetRefs),
       causedBy: freezeOptionalRefs(input.causedBy),
@@ -129,7 +85,7 @@ export class ActionLedger {
   private toPlayerProjection<TPublic>(
     record: IActionLedgerRecord,
   ): IPlayerVisibleActionLedgerRecord<TPublic> {
-    return freezeRecord({
+    return Object.freeze({
       id: record.id,
       sequence: record.sequence,
       recordKind: record.recordKind,
@@ -157,7 +113,7 @@ export class ActionLedger {
   private toGmProjection<TPublic, TPrivate, TDomainPayload>(
     record: IActionLedgerRecord,
   ): IGmVisibleActionLedgerRecord<TPublic, TPrivate, TDomainPayload> {
-    return freezeRecord({
+    return Object.freeze({
       ...this.toPlayerProjection<TPublic>(record),
       privateMetadata: record.privateMetadata as TPrivate | undefined,
       domainPayload: record.domainPayload as TDomainPayload | undefined,
@@ -165,16 +121,14 @@ export class ActionLedger {
   }
 }
 
-function freezeRefs(refs: readonly string[]): readonly string[] {
+/** A frozen copy of a ledger record's ref list. */
+export function freezeRefs(refs: readonly string[]): readonly string[] {
   return Object.freeze([...refs]);
 }
 
-function freezeOptionalRefs(
+/** freezeRefs, keeping an absent list absent. */
+export function freezeOptionalRefs(
   refs?: readonly string[],
 ): readonly string[] | undefined {
   return refs ? freezeRefs(refs) : undefined;
-}
-
-function freezeRecord<TRecord extends object>(record: TRecord): TRecord {
-  return Object.freeze(record);
 }

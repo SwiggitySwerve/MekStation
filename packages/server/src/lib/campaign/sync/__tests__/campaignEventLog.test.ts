@@ -8,12 +8,9 @@
 
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
-import {
-  applyCampaignEvent,
-  replayCampaignEvents,
-} from '@/lib/campaign/sync/applyCampaignEvent';
+import { appendCampaignEvent } from '@/lib/campaign/sync/__tests__/appendCampaignEvent.test-helpers';
+import { applyCampaignEvent } from '@/lib/campaign/sync/applyCampaignEvent';
 import { CampaignEventLog } from '@/lib/campaign/sync/campaignEventLog';
-import { CampaignEventSequenceCollisionError } from '@/lib/campaign/sync/ICampaignEventStore';
 import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
@@ -37,9 +34,9 @@ describe('CampaignEventLog — append + read', () => {
     const log = new CampaignEventLog(CAMPAIGN_ID, store);
 
     expect(await log.nextSequence()).toBe(0);
-    await log.append(dayEvent(0, 1));
+    await appendCampaignEvent(store, CAMPAIGN_ID, dayEvent(0, 1));
     expect(await log.nextSequence()).toBe(1);
-    await log.append(dayEvent(1, 2));
+    await appendCampaignEvent(store, CAMPAIGN_ID, dayEvent(1, 2));
     expect(await log.nextSequence()).toBe(2);
   });
 
@@ -48,7 +45,7 @@ describe('CampaignEventLog — append + read', () => {
     const log = new CampaignEventLog(CAMPAIGN_ID, store);
     // Append 20 events.
     for (let i = 0; i < 20; i++) {
-      await log.append(dayEvent(i, i + 1));
+      await appendCampaignEvent(store, CAMPAIGN_ID, dayEvent(i, i + 1));
     }
     const events = await log.getCampaignEvents(0);
     expect(events).toHaveLength(20);
@@ -65,7 +62,7 @@ describe('CampaignEventLog — append + read', () => {
     const store = new InMemoryCampaignEventStore();
     const log = new CampaignEventLog(CAMPAIGN_ID, store);
     for (let i = 0; i < 10; i++) {
-      await log.append(dayEvent(i, i + 1));
+      await appendCampaignEvent(store, CAMPAIGN_ID, dayEvent(i, i + 1));
     }
     const tail = await log.getCampaignEvents(7);
     expect(tail.map((e) => e.sequence)).toEqual([7, 8, 9]);
@@ -76,11 +73,11 @@ describe('CampaignEventLog — transactional append', () => {
   it('rejects a same-sequence append and leaves the log untouched', async () => {
     const store = new InMemoryCampaignEventStore();
     const log = new CampaignEventLog(CAMPAIGN_ID, store);
-    await log.append(dayEvent(0, 1));
+    await appendCampaignEvent(store, CAMPAIGN_ID, dayEvent(0, 1));
 
-    await expect(log.append(dayEvent(0, 99))).rejects.toBeInstanceOf(
-      CampaignEventSequenceCollisionError,
-    );
+    await expect(
+      appendCampaignEvent(store, CAMPAIGN_ID, dayEvent(0, 99)),
+    ).rejects.toThrow('sequence-conflict');
     // The collision mutated nothing — the original event is intact.
     const events = await log.getCampaignEvents(0);
     expect(events).toHaveLength(1);
@@ -92,15 +89,15 @@ describe('CampaignEventLog — transactional append', () => {
     const log = new CampaignEventLog(CAMPAIGN_ID, store);
 
     const results = await Promise.allSettled([
-      log.append(dayEvent(0, 1)),
-      log.append(dayEvent(0, 2)),
+      appendCampaignEvent(store, CAMPAIGN_ID, dayEvent(0, 1)),
+      appendCampaignEvent(store, CAMPAIGN_ID, dayEvent(0, 2)),
     ]);
     const fulfilled = results.filter((r) => r.status === 'fulfilled');
     const rejected = results.filter((r) => r.status === 'rejected');
     expect(fulfilled).toHaveLength(1);
     expect(rejected).toHaveLength(1);
-    expect((rejected[0] as PromiseRejectedResult).reason).toBeInstanceOf(
-      CampaignEventSequenceCollisionError,
+    expect(String((rejected[0] as PromiseRejectedResult).reason)).toContain(
+      'sequence-conflict',
     );
   });
 });
@@ -148,7 +145,7 @@ describe('CampaignEventLog — replay reconstruction', () => {
       },
     ];
     for (const event of events) {
-      await log.append(event);
+      await appendCampaignEvent(store, CAMPAIGN_ID, event);
     }
 
     // Replay through the log facade.
@@ -167,10 +164,5 @@ describe('CampaignEventLog — replay reconstruction', () => {
       pilotId: 'p1',
       name: 'Pilot One',
     });
-  });
-
-  it('replayCampaignEvents on an empty log yields the empty state', () => {
-    const state = replayCampaignEvents(CAMPAIGN_ID, []);
-    expect(state).toEqual(createEmptyCampaignState(CAMPAIGN_ID));
   });
 });

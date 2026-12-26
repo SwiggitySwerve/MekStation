@@ -4,7 +4,7 @@ const nonempty = (column: string): string => `length(trim(${column})) > 0`;
 /**
  * True when a TEXT column is lowercase hex of the required opaque-ref
  * length. Refs are server-generated crypto randomness, never a digest
- * of payload or command identity (design D4).
+ * of payload or command identity.
  */
 const opaqueRefShape = (column: string): string =>
   `length(${column}) BETWEEN 32 AND 64 AND ${column} NOT GLOB '*[^0-9a-f]*'`;
@@ -54,7 +54,7 @@ const payloadLaw = `(
       )`;
 
 /**
- * GM-private storage class (authority-audit PR 5, design D4).
+ * GM-private storage class.
  *
  * ADDITIVE ONLY: three new tables, no foreign keys into action_audit
  * or journal tables, and no column/trigger changes on them. command_id
@@ -65,9 +65,6 @@ const payloadLaw = `(
  *
  * Erasure is a state transition, not DELETE. Access-audit rows have no
  * payload column, so they cannot copy private content.
- *
- * This seam is the tables plus repository plus proofs. Live lookup,
- * export, and retention wiring is owned by later PRs.
  */
 export const PRIVATE_RECORDS_MIGRATION = {
   version: 12,

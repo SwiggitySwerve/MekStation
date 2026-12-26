@@ -28,7 +28,6 @@ import {
   applyInteractiveSessionRuntimeMovementState,
 } from '@/engine/InteractiveSession.actions';
 import { commitValidatedMovement } from '@/simulation/runner/phases/movementCommit';
-import { queueMovementTerrainPSRs } from '@/simulation/runner/phases/movementTerrainPsr';
 import { createMinimalUnitState } from '@/simulation/runner/SimulationRunnerSupport';
 import {
   Facing,
@@ -52,6 +51,7 @@ import {
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
+import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import {
   advancePhase,
@@ -61,7 +61,6 @@ import {
   startGame,
 } from '@/utils/gameplay/gameSession';
 import { buildInteractiveMovementTerrainEvents } from '@/utils/gameplay/gameSessionMovementTerrain';
-import { createDefaultComponentDamage } from '@/utils/gameplay/gameSessionPSRResolution';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
@@ -501,6 +500,7 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
         botPlayer: makeDeterministicBot(north, Facing.North, MovementType.Walk),
         weaponsByUnit: new Map(),
         gunneryByUnit: new Map(),
+        d6Roller: () => 6,
       });
 
       expect(
@@ -639,7 +639,7 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
         pendingConversionStepCount: 1,
         pendingConversionMpCost: 2,
         componentDamage: {
-          ...createDefaultComponentDamage(),
+          ...buildDefaultComponentDamageState(),
           gyroHits: 1,
         },
       });
@@ -713,41 +713,6 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
         expect(nextState.units['arion-r1'].pendingPSRs ?? []).toEqual([]);
       },
     );
-
-    it('forwards unitHeightProfile and convertingNow through queueMovementTerrainPSRs directly', () => {
-      const grid = makeGrid({ [coordToKey(NORTH_1)]: RUBBLE_1 });
-      const state = makeRunnerState({ conversionMode: 1 });
-      const steps = [{ kind: 'forward', index: 0, from: ORIGIN, to: NORTH_1 }];
-
-      const settledEvents: IGameEvent[] = [];
-      queueMovementTerrainPSRs({
-        currentState: state,
-        events: settledEvents,
-        gameId: 'runner-g3',
-        grid,
-        unitId: 'arion-r1',
-        movementType: MovementType.Walk,
-        unitHeightProfile: runnerCapability.unitHeightProfile,
-        steps,
-      });
-      expect(triggeredPsrCodes(settledEvents)).toEqual([]);
-
-      const convertingEvents: IGameEvent[] = [];
-      queueMovementTerrainPSRs({
-        currentState: state,
-        events: convertingEvents,
-        gameId: 'runner-g3',
-        grid,
-        unitId: 'arion-r1',
-        movementType: MovementType.Walk,
-        unitHeightProfile: runnerCapability.unitHeightProfile,
-        convertingNow: true,
-        steps,
-      });
-      expect(triggeredPsrCodes(convertingEvents)).toEqual([
-        PSRTrigger.EnteringRubble,
-      ]);
-    });
   });
 
   describe('Replay & Recovery path (hydrateGameSessionFromEvents / replayToSequence)', () => {
@@ -792,13 +757,14 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
         facing: Facing.North,
         movementType: MovementType.Walk,
         path: [start, north],
+        diceRoller: diceRollerFromD6(() => 6),
       });
 
       expect(triggeredPsrCodes(movedAfterRecovery.events)).toEqual([
         PSRTrigger.EnteringRubble,
       ]);
 
-      // Full replay of emitted events reproduces exact unit state (PSR queued, reserves cleared).
+      // Full replay of emitted events reproduces exact unit state (PSR rolled, reserves cleared).
       const replayedSession = hydrateGameSessionFromEvents(
         movedAfterRecovery.id,
         movedAfterRecovery.events,
@@ -815,11 +781,10 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
       expect(replayedAtEnd.units['arion-replay']).toEqual(
         movedAfterRecovery.currentState.units['arion-replay'],
       );
-      expect(
-        replayedAtEnd.units['arion-replay'].pendingPSRs?.map(
-          (psr) => psr.reasonCode,
-        ),
-      ).toEqual([PSRTrigger.EnteringRubble]);
+      expect(movedAfterRecovery.events.map(({ type }) => type)).toContain(
+        GameEventType.PSRResolved,
+      );
+      expect(replayedAtEnd.units['arion-replay'].pendingPSRs).toEqual([]);
       expect(
         replayedAtEnd.units['arion-replay'].pendingConversionStepCount,
       ).toBeUndefined();

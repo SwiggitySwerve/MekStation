@@ -1,16 +1,35 @@
 import { z } from 'zod';
 
-import { MISSION_DEPLOY_LIMIT } from '@/lib/campaign/coop/missionPlaces';
+import {
+  COOP_FORCE_UNIT_LIMIT,
+  COOP_MISSION_UNIT_LIMIT,
+  MISSION_DEPLOY_LIMIT,
+} from '@/lib/campaign/coop/missionPlaces';
 import { environmentalConditionsSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
+import { CUSTOM_OBJECTIVE_MAX_LENGTH, TerrainPreset } from '@/types/encounter';
 import {
   battleRadiusSchema,
   battleTurnLimitSchema,
+  mapNumberSchema,
 } from '@/types/gameplay/BattleLimits';
-import { RangeBracket } from '@/types/gameplay/HexGridInterfaces';
-import { TeamLayoutSchema } from '@/types/multiplayer/Lobby';
+import { FOG_DETAILS } from '@/types/gameplay/FogView';
+import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
+import {
+  defaultSeats,
+  hasTwoSides,
+  seatLayoutSpec,
+  TeamLayoutSchema,
+} from '@/types/multiplayer/Lobby';
 import { MultiplayerEntityIdSchema } from '@/types/multiplayer/MultiplayerEntityId';
-import { SPA_UNIT_TYPES } from '@/types/pilot/SPADesignation';
+import {
+  PilotedUnitSchema,
+  UnitPickSchema,
+} from '@/types/multiplayer/UnitPick';
+import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
+import { oneSideEachRefusal } from '@/utils/gameplay/hiddenInformation';
+import { importedBoardSchema } from '@/utils/gameplay/importedBoard';
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
+import { encounterMissionSchema } from '@/utils/gameplay/objectives/missionCondition';
 
 const PASSWORD_MAX_LENGTH = 512;
 const DISPLAY_NAME_MAX_LENGTH = 64;
@@ -79,7 +98,7 @@ export const UnlockIdentityBodySchema = z
 const SideAssignmentSchema = z
   .object({
     playerId: MultiplayerEntityIdSchema,
-    side: z.enum(['player', 'opponent']),
+    side: z.enum(GameSide),
   })
   .strict();
 
@@ -90,41 +109,38 @@ const HexCoordinateSchema = z
   })
   .strict();
 
-/** A co-op unit: its pilot's abilities come from the server's records only. */
-const CoopUnitBootstrapEntrySchema = z
-  .object({
-    unitId: MultiplayerEntityIdSchema,
-    unitRef: MultiplayerEntityIdSchema,
-    side: z.enum(['player', 'opponent']),
-    name: z.string().trim().min(1).max(128).optional(),
-    pilotRef: MultiplayerEntityIdSchema.optional(),
-    gunnery: z.number().finite().int().min(0).max(8).optional(),
-    piloting: z.number().finite().int().min(0).max(8).optional(),
-    startHex: HexCoordinateSchema.optional(),
-  })
-  .strict();
+const PlacedUnitFields = {
+  unitId: MultiplayerEntityIdSchema,
+  name: z.string().trim().min(1).max(128).optional(),
+  startHex: HexCoordinateSchema.optional(),
+};
 
-const PilotChoiceSchema = z.string().trim().min(1).max(64).optional();
+/** A co-op unit: its pilot's abilities come from the server's records only. */
+const CoopUnitBootstrapEntrySchema = PilotedUnitSchema.extend({
+  ...PlacedUnitFields,
+  side: z.enum(['player', 'opponent']),
+});
 
 /** A hosted unit may also name its pilot's abilities and their choices. */
-const MatchUnitBootstrapEntrySchema = CoopUnitBootstrapEntrySchema.extend({
-  abilities: z.array(z.string().trim().min(1).max(64)).max(32).optional(),
-  designatedWeaponType: PilotChoiceSchema,
-  designatedWeaponCategory: PilotChoiceSchema,
+const MatchUnitBootstrapEntrySchema = UnitPickSchema.extend({
+  ...PlacedUnitFields,
+  side: z.enum(GameSide),
   designatedTargetId: MultiplayerEntityIdSchema.optional(),
-  designatedRangeBracket: z.enum(RangeBracket).optional(),
-  designatedEnvironment: PilotChoiceSchema,
-  designatedClusterWeaponType: PilotChoiceSchema,
-  designatedUnitType: z.enum(SPA_UNIT_TYPES).optional(),
 });
 
 const MatchConfigSchema = z
   .object({
     mapRadius: battleRadiusSchema,
+    terrain: z.enum(TerrainPreset).optional(),
+    mapNumber: mapNumberSchema.optional(),
+    board: importedBoardSchema.optional(),
     turnLimit: battleTurnLimitSchema(1),
     crippleThreshold: z.number().int().min(1).max(100).optional(),
     forceRetreat: z.literal(true).optional(),
+    customObjective: z.string().max(CUSTOM_OBJECTIVE_MAX_LENGTH).optional(),
+    mission: encounterMissionSchema.optional(),
     fogOfWar: z.boolean().optional(),
+    fogDetail: z.enum(FOG_DETAILS).optional(),
     optionalRules: z.array(z.string().trim().min(1).max(80)).max(32).optional(),
     environmentalConditions: environmentalConditionsSchema.optional(),
     minefields: minefieldSettingSchema.optional(),
@@ -132,7 +148,11 @@ const MatchConfigSchema = z
     scenarioId: OptionalEntityIdSchema,
     encounterId: OptionalEntityIdSchema,
   })
-  .strict();
+  .strict()
+  .refine(({ board, mapRadius }) => !board || board.radius === mapRadius, {
+    message: 'The board does not have the size of the map',
+    path: ['board'],
+  });
 
 const CampaignRosterUnitSchema = z
   .object({
@@ -217,6 +237,8 @@ const CreateMultiplayerMatchObjectSchema = z
       .optional(),
     layout: TeamLayoutSchema.optional(),
     aiSlots: z.array(z.string().trim().min(1).max(64)).max(8).optional(),
+    /** The seats played at the host's computer. Absent: the first free one. */
+    hostSlots: z.array(z.string().trim().min(1).max(64)).max(8).optional(),
     hostSeatKind: z.enum(['human', 'spectator']).optional(),
     coopCampaign: CoopCampaignRegistrationSchema.optional(),
   })
@@ -229,14 +251,88 @@ export const CreateMultiplayerMatchBodySchema =
       message: 'Either layout or playerIds is required',
       path: ['layout'],
     },
-  ).refine((body) => body.layout !== undefined || body.aiSlots === undefined, {
-    message: 'aiSlots require a layout',
-    path: ['aiSlots'],
-  });
+  )
+    .refine((body) => body.layout !== undefined || body.aiSlots === undefined, {
+      message: 'aiSlots require a layout',
+      path: ['aiSlots'],
+    })
+    .refine(
+      ({ layout, hostSlots, aiSlots = [], hostSeatKind, coopCampaign }) =>
+        hostSlots === undefined ||
+        (layout !== undefined &&
+          coopCampaign === undefined &&
+          hostSeatKind !== 'spectator' &&
+          new Set([...hostSlots, ...aiSlots]).size ===
+            hostSlots.length + aiSlots.length &&
+          hostSlots.every((slotId) =>
+            defaultSeats(layout).some((seat) => seat.slotId === slotId),
+          )),
+      {
+        message: 'hostSlots name seats of the layout, each once',
+        path: ['hostSlots'],
+      },
+    )
+    .superRefine((body, ctx) => {
+      const { layout, hostSlots = [], sideAssignments = [], config } = body;
+      const held = (playerId: string) => ({ playerId, displayName: playerId });
+      // Without a layout the sides are named player by player.
+      const message = oneSideEachRefusal(
+        layout === undefined
+          ? sideAssignments.map(({ playerId, side }) => ({
+              side,
+              occupant: held(playerId),
+            }))
+          : defaultSeats(layout).map((seat) =>
+              hostSlots.includes(seat.slotId)
+                ? { ...seat, occupant: held('host') }
+                : seat,
+            ),
+        config,
+      );
+      if (message)
+        ctx.addIssue({
+          code: 'custom',
+          message,
+          path: [layout === undefined ? 'sideAssignments' : 'hostSlots'],
+        });
+    })
+    .refine(
+      ({ layout, unitBootstrap = [] }) => {
+        const count = layout ? seatLayoutSpec(layout).sides.length : 2;
+        const sides = ALL_GAME_SIDES.slice(0, count);
+        return unitBootstrap.every(({ side }) => sides.includes(side));
+      },
+      { message: 'A unit names a side with no seat', path: ['unitBootstrap'] },
+    )
+    .refine(
+      ({ layout, config, unitBootstrap, coopCampaign }) =>
+        !config.fogOfWar ||
+        !layout ||
+        unitBootstrap === undefined ||
+        coopCampaign !== undefined,
+      {
+        message:
+          'With hidden information each player chooses their own unit in the lobby',
+        path: ['unitBootstrap'],
+      },
+    )
+    .refine(
+      ({ layout, config }) =>
+        (!config.mission && config.customObjective === undefined) ||
+        !layout ||
+        hasTwoSides(layout),
+      {
+        message: 'An objective needs exactly two sides',
+        path: ['config'],
+      },
+    );
 
 export const CreateCoopMissionMatchBodySchema =
   CreateMultiplayerMatchObjectSchema.extend({
-    unitBootstrap: z.array(CoopUnitBootstrapEntrySchema).min(1).max(24),
+    unitBootstrap: z
+      .array(CoopUnitBootstrapEntrySchema)
+      .min(1)
+      .max(COOP_MISSION_UNIT_LIMIT),
     coopCampaign: z
       .object({
         campaignId: MultiplayerEntityIdSchema,
@@ -257,13 +353,17 @@ export const CreateCoopMissionMatchBodySchema =
               .max(Number.MAX_SAFE_INTEGER),
           })
           .strict(),
+        /** The host lets the other forces of this battle arrive later. */
+        forcesArriveLater: z.literal(true).optional(),
         contributions: z
           .array(
             z
               .object({
                 forceId: MultiplayerEntityIdSchema,
                 choice: z.enum(['deploy', 'command-hq']),
-                unitIds: z.array(MultiplayerEntityIdSchema).max(8),
+                unitIds: z
+                  .array(MultiplayerEntityIdSchema)
+                  .max(COOP_FORCE_UNIT_LIMIT),
               })
               .strict(),
           )

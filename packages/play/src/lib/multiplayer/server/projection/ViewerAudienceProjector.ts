@@ -1,5 +1,5 @@
 /**
- * Versioned viewer-audience projector (authority-audit PR 6).
+ * Versioned viewer-audience projector.
  *
  * Replay projectors (ReplayProjectorRegistry) decide how an event
  * changes replay STATE. This registry is a different axis: it decides
@@ -17,6 +17,8 @@
  * - sealed-to-actor-until-revealed: the actor and GM receive the fact until
  *   the authoritative phase-finalization boundary makes it public.
  */
+
+import type { IMineReader } from '@/lib/battle-session/hiddenMinefields';
 
 import type { IAuthorizedViewer } from '../authorization/AuthorizedViewer';
 
@@ -72,6 +74,8 @@ export interface IViewerAudienceRuntimeContext {
   isActorOwnedByViewer?(viewer: IAuthorizedViewer, event: unknown): boolean;
   /** The battle opened with hidden mines: players get no recorded dice. */
   readonly hidesMinefields?: boolean;
+  /** Whose finds of hidden mines the viewer is told of; nobody's without it. */
+  mineReader?(viewer: IAuthorizedViewer): IMineReader;
 }
 
 export interface IViewerAudienceEventDecision {
@@ -139,12 +143,8 @@ export class ViewerAudienceProjector {
    * a decision after registration.
    */
   public constructor(definition: IViewerAudienceProjectorDefinition) {
-    if (definition.streamType.trim().length === 0)
-      throw new ViewerProjectionError(
-        'invalid-projector-registration',
-        VIEWER_PROJECTION_MESSAGES.invalidRegistration,
-      );
     if (
+      definition.streamType.trim().length === 0 ||
       !Number.isSafeInteger(definition.projectorVersion) ||
       definition.projectorVersion < 1
     )
@@ -154,12 +154,7 @@ export class ViewerAudienceProjector {
       );
     const indexed = new Map<string, ViewerAudienceDecision>();
     for (const entry of definition.decisions) {
-      if (entry.eventType.trim().length === 0)
-        throw new ViewerProjectionError(
-          'invalid-projector-registration',
-          VIEWER_PROJECTION_MESSAGES.invalidRegistration,
-        );
-      if (indexed.has(entry.eventType))
+      if (entry.eventType.trim().length === 0 || indexed.has(entry.eventType))
         throw new ViewerProjectionError(
           'invalid-projector-registration',
           VIEWER_PROJECTION_MESSAGES.invalidRegistration,

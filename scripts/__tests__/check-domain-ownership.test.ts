@@ -22,6 +22,16 @@ const NO_EXCEPTIONS = IMPORT_BOUNDARY_RULES.map((rule) => ({
 }));
 const audit = (root: string) =>
   auditDomainOwnership({ root, importBoundaryRules: NO_EXCEPTIONS });
+// The planted files stay out of the store that real runs share. Each test has
+// its own: an audit reads and writes all of its store, however small the tree.
+let storeRoot: string;
+let stores = 0;
+beforeAll(() => {
+  storeRoot = makeTempFolder('ownership-store-');
+});
+beforeEach(() => {
+  process.env.MEKSTATION_PARSE_STORE = path.join(storeRoot, String(stores++));
+});
 const checkerPath = path.join(repoRoot, 'scripts/qc/check-domain-ownership.ts');
 /** Runs the checker the way the npm script does (tsx). */
 const runCli = (args: string[], cwd?: string) =>

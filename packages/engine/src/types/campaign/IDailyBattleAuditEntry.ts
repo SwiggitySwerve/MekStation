@@ -1,8 +1,7 @@
 /**
  * Daily Battle Audit Entry
  *
- * Per `wire-encounter-to-campaign-round-trip` Wave 5 spec task §7: a
- * compact summary of the effects applied by the three battle-effects
+ * A compact summary of the effects applied by the three battle-effects
  * processors (`postBattleProcessor`, `salvageProcessor`,
  * `repairQueueBuilderProcessor`) during a single day advancement. The
  * entry is surfaced on the campaign dashboard's audit feed so the
@@ -26,9 +25,7 @@ import {
 import { isTerminalMissionStatus } from './enums/MissionStatus';
 import { isContract, type IMission } from './Mission';
 
-// =============================================================================
 // Match Reference
-// =============================================================================
 
 /**
  * Lightweight reference to a match processed during a day advance. The
@@ -44,9 +41,7 @@ export interface IDailyBattleMatchRef {
   readonly summary: string;
 }
 
-// =============================================================================
 // Audit Entry
-// =============================================================================
 
 /**
  * Single-day rollup of battle-effects work. Persisted on the campaign
@@ -75,9 +70,7 @@ export interface IDailyBattleAuditEntry {
   readonly contractsClosed: readonly string[];
 }
 
-// =============================================================================
 // Campaign Extension
-// =============================================================================
 
 /**
  * Optional campaign-side ledger for daily audit entries. Like the other
@@ -88,9 +81,7 @@ export interface IDailyBattleAuditExtensions {
   readonly dailyBattleAudit?: readonly IDailyBattleAuditEntry[];
 }
 
-// =============================================================================
 // Build Helpers
-// =============================================================================
 
 /**
  * Build a per-match reference from an outcome and a pilot count. Pilots
@@ -135,9 +126,7 @@ function endReasonLabel(reason: CombatEndReason): string {
   }
 }
 
-// =============================================================================
 // Helper: filter contracts that flipped to a terminal status today
-// =============================================================================
 
 /**
  * Return the ids of contract missions that ended in a terminal status

@@ -8,56 +8,46 @@
  * Defines the category of a financial transaction
  */
 export enum TransactionType {
-  /** General income */
   Income = 'income',
 
-  /** General expense */
   Expense = 'expense',
 
-  /** Equipment repair cost */
   Repair = 'repair',
 
-  /** Equipment maintenance cost */
   Maintenance = 'maintenance',
 
   /** Income from salvage */
   Salvage = 'salvage',
 
-  /** Miscellaneous transaction */
   Miscellaneous = 'miscellaneous',
 
-  /** Personnel salary payment */
   Salary = 'salary',
 
   /** Contract payment received */
   ContractPayment = 'contract_payment',
 
-  /** Loan repayment */
   LoanPayment = 'loan_payment',
 
   /** Loan disbursement received */
   LoanDisbursement = 'loan_disbursement',
 
-  /** Tax payment */
   Tax = 'tax',
 
-  /** Overhead costs */
   Overhead = 'overhead',
 
-  /** Food and housing expenses */
   FoodAndHousing = 'food_and_housing',
 
-  /** Unit purchase */
   UnitPurchase = 'unit_purchase',
 
-  /** Part purchase */
   PartPurchase = 'part_purchase',
 
-  /** Turnover payout */
   TurnoverPayout = 'turnover_payout',
 
   /** The employer's share of the price of a unit lost in battle */
   BattleLossCompensation = 'battle_loss_compensation',
+
+  /** Facilities rented for a contract */
+  Rent = 'rent',
 }
 
 /**
@@ -82,6 +72,7 @@ export function displayTransactionType(type: TransactionType): string {
     [TransactionType.PartPurchase]: 'Part Purchase',
     [TransactionType.TurnoverPayout]: 'Turnover Payout',
     [TransactionType.BattleLossCompensation]: 'Battle Loss Compensation',
+    [TransactionType.Rent]: 'Rent',
   };
   return displayNames[type] ?? type;
 }

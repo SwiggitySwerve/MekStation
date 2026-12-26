@@ -198,5 +198,7 @@
   },
   "mulId": 8359,
   "role": "Juggernaut",
-  "source": "RG21"
+  "source": "RG21",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10
 }

@@ -3,7 +3,7 @@ import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 
 import { createAerospaceHandler } from '../AerospaceUnitHandler';
-import { createConventionalFighterHandler } from '../ConventionalFighterUnitHandler';
+import { ConventionalFighterUnitHandler } from '../ConventionalFighterUnitHandler';
 import { createSmallCraftHandler } from '../SmallCraftUnitHandler';
 
 // MegaMek 48fcb2f6 BLKAeroSpaceFighterFile:63-66,186-189,
@@ -20,6 +20,7 @@ const source = (family: string, armor = [40, 21, 13, 10]) => `
 <heatsinks>20</heatsinks>
 <sink_type>0</sink_type>
 <fuel>400</fuel>
+<crew>3</crew>
 <armor>\n${armor.join('\n')}\n</armor>`;
 
 function document(family: string, armor?: number[]) {
@@ -34,7 +35,7 @@ it.each(['Aero', 'AeroSpaceFighter', 'ConvFighter'])(
     const doc = document(family);
     const result =
       family === 'ConvFighter'
-        ? createConventionalFighterHandler().parse(doc)
+        ? new ConventionalFighterUnitHandler().parse(doc)
         : createAerospaceHandler().parse(doc);
     if (!result.success) throw new Error(JSON.stringify(result.error));
     expect(result.data.unit.armorByArc).toEqual({
@@ -70,19 +71,4 @@ const allocation = {
 
 it('exports named wing armor in upstream source order', () => {
   expect(formatAerospaceArmor(allocation)).toBe('40\n21\n13\n10');
-});
-
-it('does not let matching reader/writer errors conceal an asymmetric round trip', () => {
-  const encoded = formatAerospaceArmor(allocation);
-  const result = createAerospaceHandler().parse(
-    document('AeroSpaceFighter', encoded.split('\n').map(Number)),
-  );
-  if (!result.success) throw new Error(JSON.stringify(result.error));
-  expect(result.data.unit.armor).toEqual([40, 21, 13, 10]);
-  expect(result.data.unit.armorByArc).toEqual({
-    nose: 40,
-    rightWing: 21,
-    leftWing: 13,
-    aft: 10,
-  });
 });

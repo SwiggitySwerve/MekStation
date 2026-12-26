@@ -90,10 +90,25 @@ describe('VersionHistoryDialog', () => {
     defaultProps.onRestoreDraft.mockResolvedValue(undefined);
   });
 
-  it('should render when open', () => {
+  it('shows an automatic revert note as the undo icon and the number', async () => {
+    (customUnitApiService.getVersionHistory as jest.Mock).mockResolvedValue([
+      { ...mockVersions[1], notes: 'Reverted from version 1', revertSource: 1 },
+      {
+        ...mockVersions[2],
+        notes: 'Reverted from the Heat build',
+        revertSource: 1,
+      },
+    ]);
     render(<VersionHistoryDialog {...defaultProps} />);
 
-    expect(screen.getByTestId('modal-overlay')).toBeInTheDocument();
+    const automatic = await screen.findByRole('button', { name: /v2/i });
+    expect(automatic).toHaveTextContent('Reverted from version 1');
+    expect(screen.getByTitle('Reverted from version 1')).toContainElement(
+      automatic.querySelector('[data-icon-name="undo"]'),
+    );
+    expect(
+      screen.getByText('Reverted from the Heat build'),
+    ).toBeInTheDocument();
   });
 
   it('should not render when closed', () => {

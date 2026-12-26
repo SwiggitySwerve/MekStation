@@ -13,7 +13,7 @@ import { createDemoScenario } from '@/components/gameplay/battleDemo/scenario';
 import GuidedBattlePage, { getStaticProps } from '@/pages/gameplay/demo';
 
 function seek(fraction: number) {
-  const slider = screen.getByRole('slider', { name: 'Step progress' });
+  const slider = screen.getByRole('slider', { name: 'Step Progress' });
   fireEvent.change(slider, {
     target: { value: String(fraction * Number(slider.getAttribute('max'))) },
   });
@@ -40,15 +40,15 @@ describe('Guided battle volley review focus', () => {
 
     const units = screen.getByRole('tabpanel', { name: 'Units' });
     const volley = within(units).getByRole('region', {
-      name: 'Volley results',
+      name: 'Volley Results',
     });
     const shot = within(volley).getAllByRole('button')[0];
     shot.focus();
     await user.keyboard('{Enter}');
 
     expect(shot).not.toBeInTheDocument();
-    const action = screen.getByRole('region', { name: 'Current action' });
-    expect(action).toHaveTextContent('Shot review');
+    const action = screen.getByRole('region', { name: 'Current Action' });
+    expect(action).toHaveTextContent('Shot Review');
     expect(action).toHaveFocus();
     await user.tab();
     expect(document.body).not.toHaveFocus();

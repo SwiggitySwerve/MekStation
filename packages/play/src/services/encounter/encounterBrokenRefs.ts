@@ -11,8 +11,8 @@
  * detail page (repair banner) so both surfaces share the same predicate
  * without each having to re-implement it.
  *
- * The shape of `rawForceIds` mirrors what `EncounterRepository.getEncounterWithRawIds`
- * (and the list variant) returns — `string | null` for each side.
+ * The shape of `rawForceIds` mirrors what `EncounterRepository.getAllEncountersWithRawIds`
+ * returns — `string | null` for each side.
  */
 
 import type { IEncounter } from '@/types/encounter';

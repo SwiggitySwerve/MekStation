@@ -5,9 +5,7 @@
  * - calculateMonthlyPayment: Standard amortization formula
  * - createLoan: Create new ILoan instance with initial state
  * - makePayment: Process payment and return updated loan + breakdown
- * - getRemainingBalance: Get current remaining principal
  * - isLoanPaidOff: Check if loan is fully paid
- * - getLoanDefaultPenalty: Calculate penalty for missed payment
  *
  * Amortization formula:
  *   payment = principal × (rate × (1 + rate)^n) / ((1 + rate)^n - 1)
@@ -169,20 +167,6 @@ export function makePayment(loan: ILoan): PaymentResult {
 }
 
 /**
- * Gets the current remaining balance on a loan.
- *
- * @param loan - The loan to check
- * @returns Remaining principal balance as Money
- *
- * @example
- * const balance = getRemainingBalance(loan);
- * // => Money(50000)
- */
-export function getRemainingBalance(loan: ILoan): Money {
-  return loan.remainingPrincipal;
-}
-
-/**
  * Checks if a loan is fully paid off.
  *
  * Returns true if paymentsRemaining is 0 or remainingPrincipal is zero.
@@ -197,20 +181,4 @@ export function getRemainingBalance(loan: ILoan): Money {
  */
 export function isLoanPaidOff(loan: ILoan): boolean {
   return loan.paymentsRemaining === 0 || loan.remainingPrincipal.isZero();
-}
-
-/**
- * Calculates the default penalty for a loan.
- *
- * Penalty is 10% of the remaining principal balance.
- *
- * @param loan - The loan to calculate penalty for
- * @returns Penalty amount as Money
- *
- * @example
- * const penalty = getLoanDefaultPenalty(loan);
- * // => Money(5000) for 50,000 remaining balance
- */
-export function getLoanDefaultPenalty(loan: ILoan): Money {
-  return loan.remainingPrincipal.multiply(0.1);
 }

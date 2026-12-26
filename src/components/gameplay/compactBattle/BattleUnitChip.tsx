@@ -6,10 +6,11 @@ import type { IBattlePanelControls } from './useBattlePanels';
 
 import { viewerSideOf } from '../GameplayLayout.types';
 import { shortUnitLabels } from '../TacticalTurnRail/TacticalTurnRail.labels';
+import { pilotInName } from '../unitDesignNames';
 import { useBattleSurface } from './BattleSurface';
 import styles from './CompactBattle.module.css';
-import { useAllyCycle } from './useAllyCycle';
 import { battlePanelTrigger } from './useBattlePanels';
+import { useUnitCycle } from './useUnitCycle';
 
 /** The name pill opens the team roster on every width. Its arrows move the
  * camera between allies; a wide screen spends its extra room on the full name. */
@@ -28,8 +29,10 @@ export function BattleUnitChip({
   const focusable = !!known && !!surface?.canFocus(known);
   const allies = session.units.filter(({ id }) => surface?.canFocus(id));
   const name = known ? view.eventActorLookup[known] : undefined;
+  const unit = session.units.find(({ id }) => id === known);
   const label = known
-    ? wide && name
+    ? // With the pilot the full name is too long for the pill.
+      wide && name && !(unit && pilotInName(unit))
       ? name
       : shortUnitLabels(
           focusable
@@ -40,7 +43,8 @@ export function BattleUnitChip({
     : undefined;
   const visibleName = label ?? 'Forces';
   const neighbour = viewerSideOf(view) ? 'ally' : 'unit';
-  const cycle = useAllyCycle(allies, known, surface);
+  // Camera focus only. Cycling never selects another actor in the command store.
+  const cycle = useUnitCycle(allies, known, surface?.focusUnit);
   return (
     <div
       data-map-fit-inset="group"

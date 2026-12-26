@@ -15,23 +15,22 @@ import {
   ArmorTypeEnum,
   getArmorDefinition,
 } from '@/types/construction/ArmorType';
+import { isClanTechLevel } from '@/types/formats/ArmorTechSide';
 
 import { AerospaceLocation } from '../../../types/construction/UnitLocation';
 import {
   AerospaceArc,
   AerospaceSubType,
 } from '../../../types/unit/AerospaceInterfaces';
+import { resolveFighterArmor } from './aerospaceArmorIdentity';
 import {
+  BASE_FIGHTER_POINTS_PER_TON,
   aerospaceArmorPointsForTonnage,
   aerospaceArmorTonnageForPoints,
   aerospaceFighterMaxArmorPoints,
   fighterArmorMultiplier,
   type IAerospaceArmorProfile,
 } from './armor';
-
-// ============================================================================
-// Arc Set per Sub-Type
-// ============================================================================
 
 /** Arcs used by ASF and conventional fighters */
 export const ASF_CF_ARCS: readonly AerospaceArc[] = [
@@ -60,17 +59,12 @@ export function getArcsForSubType(
     : ASF_CF_ARCS;
 }
 
-// ============================================================================
-// Calculation Functions
-// ============================================================================
-
 /**
  * Per-arc armor cap: null for every valid armor arc (no independent per-arc
  * maximum in pinned MegaMek/MegaMekLab), or 0 for inapplicable arcs.
  */
 export function maxArcArmorPoints(
   arc: AerospaceArc,
-  _tonnage: number,
   subType: AerospaceSubType,
 ): number | null {
   // Pinned MML 62bf1936 UnitUtil.getMaxArmor:900-916 and MegaMek 48fcb2f64
@@ -96,25 +90,6 @@ export function maxTotalArmorPoints(
     subType === AerospaceSubType.CONVENTIONAL_FIGHTER,
   );
 }
-
-/**
- * Return a map of arc → max armor points for all arcs of a sub-type.
- */
-export function arcMaxMap(
-  tonnage: number,
-  subType: AerospaceSubType,
-): Partial<Record<AerospaceArc, number | null>> {
-  const arcs = getArcsForSubType(subType);
-  const result: Partial<Record<AerospaceArc, number | null>> = {};
-  for (const arc of arcs) {
-    result[arc] = maxArcArmorPoints(arc, tonnage, subType);
-  }
-  return result;
-}
-
-// ============================================================================
-// Enum Bridge
-// ============================================================================
 
 /**
  * Bridge AerospaceLocation (used by the customizer UI) to AerospaceArc
@@ -151,52 +126,22 @@ export function mapAerospaceLocationToArc(
  */
 export function maxArcArmorPointsForLocation(
   loc: AerospaceLocation,
-  tonnage: number,
   subType: AerospaceSubType,
 ): number | null {
-  return maxArcArmorPoints(
-    mapAerospaceLocationToArc(loc, subType),
-    tonnage,
-    subType,
-  );
+  return maxArcArmorPoints(mapAerospaceLocationToArc(loc, subType), subType);
 }
 
-// ============================================================================
-// Fighter Armor Limits (ASF & Conventional Fighter)
-// ============================================================================
-
-const BASE_FIGHTER_POINTS_PER_TON = 16;
-
-const FIGHTER_ARMOR_ENUM_CODE: Partial<
-  Record<ArmorTypeEnum, readonly [number, boolean]>
-> = {
-  [ArmorTypeEnum.STANDARD]: [0, false],
-  [ArmorTypeEnum.FERRO_FIBROUS_IS]: [19, false],
-  [ArmorTypeEnum.FERRO_FIBROUS_CLAN]: [19, true],
-  [ArmorTypeEnum.FERRO_FIBROUS_PROTO]: [27, false],
-  [ArmorTypeEnum.LIGHT_FERRO]: [21, false],
-  [ArmorTypeEnum.HEAVY_FERRO]: [20, false],
-  [ArmorTypeEnum.STEALTH]: [22, false],
-  [ArmorTypeEnum.REACTIVE]: [2, false],
-  [ArmorTypeEnum.REACTIVE_CLAN]: [2, true],
-  [ArmorTypeEnum.REFLECTIVE]: [3, false],
-  [ArmorTypeEnum.REFLECTIVE_CLAN]: [3, true],
-  [ArmorTypeEnum.HARDENED]: [4, false],
-  [ArmorTypeEnum.FERRO_LAMELLOR]: [16, true],
-  [ArmorTypeEnum.BALLISTIC_REINFORCED]: [26, false],
-  [ArmorTypeEnum.ANTI_PENETRATIVE_ABLATION]: [23, false],
-  [ArmorTypeEnum.PRIMITIVE]: [39, false],
-};
-
 function fighterPointsPerTon(armorType: ArmorTypeEnum): number {
-  const mapped = FIGHTER_ARMOR_ENUM_CODE[armorType];
-  if (mapped) {
-    const mult = fighterArmorMultiplier(mapped[0], mapped[1]);
-    if (mult !== undefined) return BASE_FIGHTER_POINTS_PER_TON * mult;
-  }
-  return (
-    getArmorDefinition(armorType)?.pointsPerTon ?? BASE_FIGHTER_POINTS_PER_TON
+  const { code, techLevel } = resolveFighterArmor(armorType);
+  const mult = fighterArmorMultiplier(
+    code,
+    techLevel !== undefined && isClanTechLevel(techLevel),
   );
+  // Without a fighter density the type keeps its general points per ton.
+  return mult === undefined
+    ? (getArmorDefinition(armorType)?.pointsPerTon ??
+        BASE_FIGHTER_POINTS_PER_TON)
+    : BASE_FIGHTER_POINTS_PER_TON * mult;
 }
 
 export interface IFighterArmorFacts {

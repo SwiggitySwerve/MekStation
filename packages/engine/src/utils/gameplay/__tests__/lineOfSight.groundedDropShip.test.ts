@@ -42,7 +42,7 @@ import {
   losOptionsForEndpoints,
   resolveOccupiedLineOfSightContext,
 } from '@/utils/gameplay/lineOfSight.occupied';
-import { groundedDropShipFootprint } from '@/utils/gameplay/lineOfSight.terrain';
+import { groundedDropShipFootprint } from '@/utils/gameplay/unitFootprint';
 
 function hex(
   q: number,

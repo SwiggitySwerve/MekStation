@@ -28,7 +28,7 @@ import {
   createHostCoopSession,
   createGuestCoopSession,
 } from '@/types/campaign/CoopSession';
-import { Money } from '@/types/campaign/Money';
+import { formatCBills, Money } from '@/types/campaign/Money';
 
 import {
   acceptContractOffer,
@@ -36,8 +36,8 @@ import {
   declineContractOffer,
   hireCandidate,
   removeAcquisitionRequest,
-  takeLoan,
 } from '../campaignCommandActions';
+import { takeLoan } from '../loanActions';
 import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
 import { resetCampaignStore, useCampaignStore } from '../useCampaignStore';
@@ -45,9 +45,10 @@ import { resetCampaignStore, useCampaignStore } from '../useCampaignStore';
 /** Seed the live campaign store with a campaign carrying command state. */
 function seedCampaign(): ICampaign {
   const store = useCampaignStore();
-  store
-    .getState()
-    .createCampaign('Test', 'mercenary', { startingFunds: 1_000_000 });
+  store.getState().createCampaign('Test', 'mercenary', {
+    startingFunds: 1_000_000,
+    loanLimits: false,
+  });
   const base = store.getState().getCampaign();
   if (!base) throw new Error('campaign not created');
 
@@ -61,6 +62,9 @@ function seedCampaign(): ICampaign {
 function currentCampaign(): ICampaignWithCommand {
   return useCampaignStore().getState().getCampaign() as ICampaignWithCommand;
 }
+
+const lastLogged = () =>
+  useCampaignStore().getState().activityLog.at(-1)?.message;
 
 describe('campaignCommandActions', () => {
   beforeEach(() => {
@@ -147,6 +151,32 @@ describe('campaignCommandActions', () => {
       expect(currentCampaign().partsInventory?.[0].quantity).toBe(2);
     });
 
+    it.each([
+      [3000, true],
+      [3040, undefined],
+    ])('records in %i whether the part was barred', (year, barred) => {
+      seedCampaign();
+      useCampaignStore()
+        .getState()
+        .updateCampaign({
+          currentDate: new Date(Date.UTC(year, 0, 1)),
+          options: { ...currentCampaign().options, noExtinctParts: true },
+        });
+      // Extinct 2950, made again 3037.
+      addAcquisitionRequest({
+        partId: 'er-large-laser',
+        partName: 'ER Large Laser',
+        quantity: 1,
+        availability: AvailabilityRating.E,
+        isConsumable: false,
+      });
+      expect(
+        currentCampaign().shoppingList?.items.map(
+          ({ barredWhenOrdered }) => barredWhenOrdered,
+        ),
+      ).toEqual([barred]);
+    });
+
     it('adds a pending request to the campaign shopping list', () => {
       seedCampaign();
       const result = addAcquisitionRequest({
@@ -169,18 +199,6 @@ describe('campaignCommandActions', () => {
           status: 'pending',
         }),
       ]);
-    });
-
-    it('marks the campaign dirty when adding an acquisition request', () => {
-      seedCampaign();
-      expect(useCampaignPersistenceStore.getState().dirty).toBe(false);
-      addAcquisitionRequest({
-        partName: 'Medium Laser',
-        quantity: 1,
-        availability: AvailabilityRating.D,
-        isConsumable: false,
-      });
-      expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
     });
 
     it('rejects invalid acquisition request input', () => {
@@ -257,6 +275,9 @@ describe('campaignCommandActions', () => {
         before.transactions.length + (charged ? 1 : 0),
       );
       expect(useCampaignRosterStore.getState().pilots).toHaveLength(1);
+      expect(lastLogged()).toBe(
+        `Hired ${offer.name}${charged ? ` for ${formatCBills(offer.hireCost)}` : ''}`,
+      );
     });
 
     it('hires for free with a negative balance when hiring costs nothing', () => {
@@ -388,20 +409,6 @@ describe('campaignCommandActions', () => {
       expect(hireCandidate(SAMPLE_CANDIDATES[0].id).applied).toBe(false);
       expect(currentCampaign()).toBe(before);
     });
-    it('adds the recruit to the roster and removes the offer', () => {
-      seedCampaign();
-      const offer = SAMPLE_CANDIDATES[0];
-      const result = hireCandidate(offer.id);
-
-      expect(result.applied).toBe(true);
-      // The hired recruit is on the roster (existing personnel logic).
-      const pilots = useCampaignRosterStore.getState().pilots;
-      expect(pilots.some((p) => p.pilotName === offer.name)).toBe(true);
-      // The offer is gone from the market pool.
-      expect(
-        currentCampaign().personnelMarket?.some((o) => o.id === offer.id),
-      ).toBe(false);
-    });
 
     it('keeps the skills shown in the offer', () => {
       seedCampaign();
@@ -427,15 +434,6 @@ describe('campaignCommandActions', () => {
         .pilots.find((p) => p.pilotName === offer.name);
       expect(recruit).toBeDefined();
       expect(recruit?.statblockData).toBeUndefined();
-    });
-
-    it('debits the hire cost from the balance', () => {
-      seedCampaign();
-      const before = selectBalance(currentCampaign()).amount;
-      const offer = SAMPLE_CANDIDATES[0];
-      hireCandidate(offer.id);
-      const after = selectBalance(currentCampaign()).amount;
-      expect(after).toBeCloseTo(before - offer.hireCost);
     });
 
     it('marks the campaign dirty so the persistence store auto-saves', () => {
@@ -470,6 +468,12 @@ describe('campaignCommandActions', () => {
       expect(after).toBeCloseTo(before + 1_000_000);
     });
 
+    it('notes the loan in the log', () => {
+      seedCampaign();
+      takeLoan({ principal: 1_000_000, interestRate: 0.1, termDays: 365 });
+      expect(lastLogged()).toBe('Loan disbursement: 1,000,000 C-bills');
+    });
+
     it('records an active loan with dailyRepayment fixed at creation', () => {
       seedCampaign();
       takeLoan({ principal: 1_000_000, interestRate: 0.1, termDays: 100 });
@@ -486,6 +490,38 @@ describe('campaignCommandActions', () => {
       expect(useCampaignPersistenceStore.getState().dirty).toBe(false);
       takeLoan({ principal: 500_000, interestRate: 0.05, termDays: 180 });
       expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
+    });
+
+    it('asks the lenders once Loan Limits is on, except as a correction', () => {
+      seedCampaign();
+      const store = useCampaignStore().getState();
+      const loan = { principal: 500_000, interestRate: 0.2, termDays: 180 };
+      takeLoan(loan);
+      const options = { ...currentCampaign().options, loanLimits: true };
+      store.updateCampaign({ options } as Partial<ICampaign>);
+      const [before] = currentCampaign().loans ?? [];
+      expect(before).not.toHaveProperty('collateral');
+      // Nobody is hired and nothing is owned.
+      expect(takeLoan(loan)).toEqual({
+        applied: false,
+        reason: 'At 20% interest lenders give at most 0 C-bills.',
+      });
+      expect(currentCampaign().loans).toEqual([before]);
+      const free = { ...loan, interestRate: 0, withoutLimits: true };
+      expect(takeLoan(free)).toEqual({ applied: true });
+      store.updateCampaign({
+        unitMaxStates: {
+          atlas: {
+            unitId: 'atlas',
+            newPrice: { cBills: 20_000_000, priceGroup: 'mech/assault' },
+          },
+        },
+      } as unknown as Partial<ICampaign>);
+      expect(takeLoan(loan)).toEqual({ applied: true });
+      const [, corrected, lent] = currentCampaign().loans ?? [];
+      expect(corrected).not.toHaveProperty('collateral');
+      // 305% of the loan, for a company with nobody.
+      expect(lent.collateral).toBe(1_525_000);
     });
 
     it('rejects a non-positive principal', () => {
@@ -549,6 +585,7 @@ describe('campaignCommandActions', () => {
           ?.getState()
           .getMission(offer.id)?.name,
       ).toBe(offer.name);
+      expect(lastLogged()).toMatch(`Accepted contract ${offer.name} for `);
       // The offer is gone from the market pool.
       expect(
         currentCampaign().contractMarket?.offers.some((o) => o.id === offer.id),

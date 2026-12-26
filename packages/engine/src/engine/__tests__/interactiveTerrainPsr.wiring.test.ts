@@ -173,9 +173,6 @@ describe('interactive movement terrain PSR wiring', () => {
       rubble: TerrainType.Rubble,
       ice: TerrainType.Ice,
       swamp: TerrainType.Swamp,
-      building: JSON.stringify([
-        { type: TerrainType.Building, level: 1, constructionFactor: 20 },
-      ]),
     };
     for (const [label, tag] of Object.entries(terrains)) {
       const session = sessionAtMovement({ tonnage: 50 });

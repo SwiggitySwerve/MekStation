@@ -2,12 +2,12 @@
  * Tests for unitState.ts
  */
 
+import { getTotalAllocatedArmor } from '@/types/construction/ArmorAllocation';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import {
   createDefaultUnitState,
-  getTotalAllocatedArmor,
   armorResultToAllocation,
 } from '@/unit-editor/unitState';
 import {

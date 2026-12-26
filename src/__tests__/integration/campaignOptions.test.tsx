@@ -12,14 +12,15 @@ import { CampaignOptionsPanel } from '@/components/campaign/command/CampaignOpti
 import { refitPrice } from '@/lib/campaign/repair/supplyPrice';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import ContractMarketPage from '@/pages/gameplay/campaigns/[id]/contract-market';
-import { takeLoan } from '@/stores/campaign/campaignCommandActions';
 import { changeCampaignOption } from '@/stores/campaign/campaignOptionActions';
+import { takeLoan } from '@/stores/campaign/loanActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { usePilotStore } from '@/stores/usePilotStore';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { createGuestCoopSession } from '@/types/campaign/CoopSession';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
@@ -35,6 +36,7 @@ beforeEach(() => {
   useCampaignPersistenceStore.getState().reset();
   resetCampaignStore();
   useCampaignRosterStore.getState().reset();
+  usePilotStore.setState({ vaultLoaded: true });
   campaignStore().getState().createCampaign('Options', 'mercenary');
 });
 
@@ -94,12 +96,13 @@ it.each([
 
 it('charges refits by their own multiplier', () => {
   changeCampaignOption('acquisitionCostMultiplier', 3);
-  expect(refitPrice(live().options, 1000)).toBe(1000);
+  expect(refitPrice(live().options, 1000, 1)).toBe(1000);
   changeCampaignOption('repairCostMultiplier', 0.5);
-  expect(refitPrice(live().options, 1000)).toBe(500);
+  expect(refitPrice(live().options, 1000, 1)).toBe(500);
 });
 
 it('refuses a loan while loans are off', () => {
+  changeCampaignOption('loanLimits', false);
   changeCampaignOption('useLoanSystem', false);
   expect(takeLoan(LOAN)).toMatchObject({ applied: false });
   expect(live().finances.transactions).toEqual([]);
@@ -115,7 +118,7 @@ it('refuses a value out of range, an option that does nothing and a guest', () =
     ['scenarioXP', 1.5],
     ['turnoverCheckFrequency', 'hourly'],
     ['payForSalaries', 'yes'],
-    ['autoEject', false],
+    ['limitByYear', false],
     // Taxes only exist with salaries by role.
     ['taxRate', 5],
   ] as const)
@@ -194,7 +197,7 @@ describe('the page', () => {
     const campaign = useStore(campaignStore(), (state) => state.campaign);
     return (
       <CampaignOptionsPanel
-        options={campaign!.options}
+        campaign={campaign!}
         onChange={(key, value) => changeCampaignOption(key, value)}
       />
     );

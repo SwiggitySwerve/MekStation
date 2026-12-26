@@ -16,13 +16,6 @@ import type {
   IStoredIdentity,
 } from '@/types/vault';
 
-// =============================================================================
-// Constants
-// =============================================================================
-
-/** Current identity format version */
-const IDENTITY_VERSION = '1.0.0';
-
 /** Friend code alphabet (unambiguous characters) */
 const FRIEND_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -43,9 +36,7 @@ const AES_KEY_LENGTH = 256;
  */
 const PBKDF2_ITERATIONS = 100000;
 
-// =============================================================================
 // Crypto Utilities
-// =============================================================================
 
 /**
  * Check if we're in a browser environment with Web Crypto
@@ -116,9 +107,7 @@ function fromBase64(base64: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-// =============================================================================
 // Ed25519 Key Generation
-// =============================================================================
 
 /**
  * Generate a new Ed25519 keypair
@@ -198,9 +187,7 @@ export async function verifySignature(
   return crypto.subtle.verify('Ed25519', publicKey, signature, data);
 }
 
-// =============================================================================
 // Friend Code Encoding/Decoding
-// =============================================================================
 
 /**
  * Encode a public key as a human-friendly friend code.
@@ -287,32 +274,7 @@ export function isValidFriendCode(friendCode: string): boolean {
   return pattern.test(friendCode);
 }
 
-/**
- * Check if a friend code matches a public key
- */
-export function friendCodeMatchesPublicKey(
-  friendCode: string,
-  publicKey: Uint8Array,
-): boolean {
-  try {
-    const decoded = decodeFriendCode(friendCode);
-    const prefix = publicKey.slice(0, 10);
-
-    if (decoded.length !== prefix.length) return false;
-
-    for (let i = 0; i < decoded.length; i++) {
-      if (decoded[i] !== prefix[i]) return false;
-    }
-
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-// =============================================================================
 // Key Encryption (for storage at rest)
-// =============================================================================
 
 /**
  * Derive an AES key from a password using PBKDF2
@@ -399,9 +361,7 @@ export async function decryptWithPassword(
   return new Uint8Array(plaintext);
 }
 
-// =============================================================================
 // Identity Management
-// =============================================================================
 
 /**
  * Create a new vault identity
@@ -454,9 +414,9 @@ export async function unlockIdentity(
 }
 
 /**
- * Extract public identity from full identity (safe to share)
+ * The public fields of an identity, stored or unlocked (safe to share)
  */
-export function getPublicIdentity(identity: IVaultIdentity): IPublicIdentity {
+export function getPublicIdentity(identity: IPublicIdentity): IPublicIdentity {
   return {
     displayName: identity.displayName,
     publicKey: identity.publicKey,
@@ -465,9 +425,7 @@ export function getPublicIdentity(identity: IVaultIdentity): IPublicIdentity {
   };
 }
 
-// =============================================================================
 // Signing Utilities
-// =============================================================================
 
 /**
  * Sign a string message with an identity
@@ -500,8 +458,6 @@ export async function verifyMessage(
   return verifySignature(messageBytes, signatureBytes, publicKeyBytes);
 }
 
-// =============================================================================
 // Export Utilities
-// =============================================================================
 
-export { toBase64, fromBase64, IDENTITY_VERSION, FRIEND_CODE_ALPHABET };
+export { toBase64, fromBase64, FRIEND_CODE_ALPHABET };

@@ -1,7 +1,11 @@
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
+import { technicianTarget } from '@/lib/campaign/personnel/supportSkills';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+
+/** What the workshop needs on two dice without hired technicians. */
+export const WORKSHOP_SKILL = 7;
 
 const TECHNICIANS: readonly CampaignPersonnelRole[] = [
   CampaignPersonnelRole.TECH,
@@ -17,5 +21,14 @@ export function hiredTechnicians(
       status === CampaignPilotStatus.Active &&
       primaryRole !== undefined &&
       TECHNICIANS.includes(primaryRole),
+  );
+}
+
+/** The hired technicians on duty, the most skilled first. */
+export function techniciansBySkill(
+  roster: readonly ICampaignRosterEntry[],
+): ICampaignRosterEntry[] {
+  return hiredTechnicians(roster).sort(
+    (a, b) => technicianTarget(a) - technicianTarget(b),
   );
 }

@@ -1,6 +1,7 @@
 /**
  * Section pieces of the friendly gameplay record sheet: the accent
- * section heading, the armor/structure location table and the Special
+ * section heading, the armor/structure location table (with an aircraft's
+ * Structural Integrity below it) and the Special
  * Pilot Abilities list.
  */
 import React from 'react';
@@ -11,12 +12,12 @@ import type { RecordSheetLocationProjection } from './recordSheetLiveFacts';
 
 import { LocationStatusRow } from './RecordSheetPanels.locations';
 import {
-  LOCATION_GRID,
-  LOCATION_GRID_NO_REAR,
+  locationGrid,
   SHEET_LABEL,
   SHEET_NUMBER,
   SHEET_TONE,
 } from './RecordSheetPanels.styles';
+import { RemainingPoints } from './RemainingPoints';
 
 /**
  * Small-caps section label with the amber accent tick. An optional
@@ -75,16 +76,22 @@ export function LocationRows({
   }
   // A vehicle's rear is a location of its own, so it has no rear column.
   const hasRear = locations.rows.some((row) => row.rearArmor !== undefined);
-  return (
+  const hasStructure = locations.rows.some(
+    (row) => row.structure !== undefined,
+  );
+  const integrity = locations.structuralIntegrity;
+  const table = (
     <div
       role="table"
-      aria-label="Armor and structure by location"
+      aria-label={
+        hasStructure ? 'Armor and structure by location' : 'Armor by location'
+      }
       className={`overflow-hidden rounded-md border ${SHEET_TONE.border} ${SHEET_TONE.card}`}
     >
       <div role="rowgroup">
         <div
           role="row"
-          className={`${hasRear ? LOCATION_GRID : LOCATION_GRID_NO_REAR} border-b px-2.5 py-1.5 ${SHEET_TONE.border} ${SHEET_LABEL}`}
+          className={`${locationGrid(hasRear, hasStructure)} border-b px-2.5 py-1.5 ${SHEET_TONE.border} ${SHEET_LABEL}`}
         >
           <span role="columnheader">Location</span>
           <span role="columnheader" className="text-right">
@@ -95,9 +102,11 @@ export function LocationRows({
               Rear
             </span>
           )}
-          <span role="columnheader" className="text-right">
-            Structure
-          </span>
+          {hasStructure && (
+            <span role="columnheader" className="text-right">
+              Structure
+            </span>
+          )}
         </div>
       </div>
       <div role="rowgroup" className={`divide-y ${SHEET_TONE.rowDivider}`}>
@@ -111,6 +120,19 @@ export function LocationRows({
         ))}
       </div>
     </div>
+  );
+  if (!integrity) return table;
+  return (
+    <>
+      {table}
+      <p
+        className={`mt-1.5 flex justify-between rounded-md border px-2.5 py-1.5 text-[13px] font-medium ${SHEET_TONE.border} ${SHEET_TONE.card}`}
+        data-testid="structural-integrity"
+      >
+        <span>Structural Integrity</span>
+        <RemainingPoints current={integrity.current} max={integrity.max} />
+      </p>
+    </>
   );
 }
 

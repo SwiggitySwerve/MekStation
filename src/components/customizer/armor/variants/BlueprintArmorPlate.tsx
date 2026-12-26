@@ -13,6 +13,7 @@ import type { ArmorLocationIssue } from '@/utils/armor/armorLocationIssues';
 
 import { MechLocation } from '@/types/construction';
 
+import { hasTorsoRear } from '../shared/MechSilhouette';
 import {
   BLUEPRINT_FISTS,
   BLUEPRINT_TYPE as TYPE,
@@ -25,12 +26,6 @@ import {
   isBlueprintArrow,
 } from './BlueprintArmorDiagram.keyboard';
 import styles from './BlueprintArmorDiagram.module.css';
-
-const TORSOS: ReadonlySet<MechLocation> = new Set([
-  MechLocation.CENTER_TORSO,
-  MechLocation.LEFT_TORSO,
-  MechLocation.RIGHT_TORSO,
-]);
 
 export const plateKey = (view: BlueprintView, location: MechLocation): string =>
   `${view}:${location}`;
@@ -51,7 +46,7 @@ export function plateValues(
 ): PlateValues {
   const data = armorData.find((item) => item.location === location);
   const front = data?.current ?? 0;
-  const hasRear = TORSOS.has(location);
+  const hasRear = hasTorsoRear(location);
   const rear = hasRear ? (data?.rear ?? 0) : 0;
   const total = front + rear;
   const maximum = data?.maximum ?? 0;
@@ -216,7 +211,6 @@ export function BlueprintArmorPlate({
       aria-pressed={selected}
       className={[
         styles.plate,
-        isRear ? styles.rearPlate : styles.frontPlate,
         issue === 'warning' ? styles.isWarning : '',
         issue === 'error' ? styles.isError : '',
         lit ? styles.isLit : '',
@@ -271,16 +265,11 @@ export function BlueprintArmorPlate({
           cy={codeY - TYPE.code * 0.36}
         />
       )}
+      <text className={styles.code} x={codeX} y={codeY} fontSize={TYPE.code}>
+        {plate.code}
+      </text>
       {isRear ? (
         <>
-          <text
-            className={styles.code}
-            x={codeX}
-            y={codeY}
-            fontSize={TYPE.code}
-          >
-            {plate.code}
-          </text>
           {/* Same size, weight and tone as the front plates' "F n" line. */}
           <text
             className={styles.sub}
@@ -296,14 +285,6 @@ export function BlueprintArmorPlate({
         </>
       ) : (
         <>
-          <text
-            className={styles.code}
-            x={codeX}
-            y={codeY}
-            fontSize={TYPE.code}
-          >
-            {plate.code}
-          </text>
           <text
             className={styles.value}
             x={ax}

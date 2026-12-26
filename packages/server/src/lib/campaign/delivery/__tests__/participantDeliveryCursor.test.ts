@@ -1,9 +1,7 @@
 /**
  * Durable participant delivery cursors (task 5.5, design D4/D5).
  *
- * Task 5.4 left every cursor in per-socket memory. These rows pin what
- * happens once it is durable, and most of them are about what the
- * record must REFUSE to become:
+ * These rows pin what the durable record must REFUSE to become:
  *
  * - it must not survive as authority after a revocation,
  * - it must not answer questions the caller cannot ask,

@@ -1,8 +1,8 @@
 /**
  * Semi-guided LRMs against a TAG-marked target, Total Warfare rules (MegaMek
  * 48fcb2f64a1b, ComputeTargetToHitMods.java:253-265, ComputeTerrainMods.java:
- * 164-191, ComputeToHit.java:472-474 and 1687-1689). The catalog holds no
- * semi-guided ammunition, so the units' own LRM bins are renamed.
+ * 164-191, ComputeToHit.java:472-474 and 1687-1689). The units' own LRM
+ * bins are renamed to the semi-guided rounds.
  */
 import type {
   IAttackDeclaredPayload,
@@ -38,6 +38,10 @@ import {
 } from './catalogBattle';
 
 const SLING = 'battlemechs/2-star-league/advanced/Sling SL-1G';
+/** A BattleMech with three Mech Mortar 8. */
+const OSTEON = 'battlemechs/5-civil-war/standard/Osteon A';
+/** A BattleMech with two Clan Mech Mortar 4. */
+const ANTLION = 'battlemechs/6-dark-age/standard/Antlion LK-3D';
 /** A BattleMech with a Guardian ECM suite. */
 const RAVEN = 'battlemechs/3-succession-wars/advanced/Raven RVN-3L';
 
@@ -281,5 +285,66 @@ describe('semi-guided LRMs with TAG, indirect fire', () => {
     );
     expect(names.filter((name) => /terrain/i.test(name))).toEqual([]);
     expect(toHitNumber).toBe(total(modifiers));
+  });
+});
+
+describe.each([
+  [8, OSTEON],
+  [4, ANTLION],
+])("semi-guided rounds of the 'Mech Mortar %d with TAG", (size, unit) => {
+  /** The unit's shaped-charge rounds replaced by the semi-guided ones. */
+  const carrier = (): CatalogUnitFile =>
+    JSON.parse(
+      JSON.stringify(readCatalogUnit(unit)).replaceAll(
+        `Clan Ammo SC Mortar-${size}`,
+        `IS Ammo SG Mortar-${size}`,
+      ),
+    ) as CatalogUnitFile;
+  const WOODS = [
+    { q: -2, r: 1 },
+    { q: -2, r: 2 },
+  ];
+
+  function shot(blocked: boolean, tagged: boolean) {
+    const battle = catalogBattle(carrier(), 8, undefined, [], {
+      friend: SLING,
+      woods: blocked ? WOODS : [],
+    });
+    targetWalksThree(battle);
+    const mortar = weaponId(battle, new RegExp(`Mortar ${size}`));
+    const from = battle.session.getSession().events.length;
+    if (tagged)
+      battle.session.applyAttack('friend', battle.target.id, [
+        weaponId(catalogBattle(SLING, 8), /^TAG/).replace('attacker', 'friend'),
+      ]);
+    battle.fire([mortar], [6, 6, 6, 6]);
+    const events = battle.session.getSession().events.slice(from);
+    const declared = shotModifiers(
+      declaredBy(events, battle.attacker.id),
+      mortar,
+    );
+    const { toHitNumber, ammoBinId } = payloadOf<IAttackResolvedPayload>(
+      events,
+      GameEventType.AttackResolved,
+      mortar,
+    );
+    return { declared, toHitNumber, ammoBinId };
+  }
+
+  it('fires them from their own bin, like any other shell without a mark', () => {
+    const { declared, toHitNumber, ammoBinId } = shot(false, false);
+    expect(ammoBinId).toContain(`sg-mortar-${size}`);
+    expect(toHitNumber).toBe(total(declared));
+  });
+
+  it('drops the movement of a marked target, and the spotter of a lobbed shell', () => {
+    for (const blocked of [false, true]) {
+      const { declared, toHitNumber } = shot(blocked, true);
+      const dropped = declared.filter(({ name }) =>
+        /TMM|^indirect fire$/i.test(name),
+      );
+      expect(total(dropped)).toBeGreaterThan(0);
+      expect(toHitNumber).toBe(total(declared) - total(dropped));
+    }
   });
 });

@@ -69,16 +69,12 @@ export function useSpectatorPlayback({
     runOneFullTurn();
   }, [runOneFullTurn]);
 
-  const handleSetSpeed = useCallback((nextSpeed: SpectatorSpeed) => {
-    setSpeed(nextSpeed);
-  }, []);
-
   return {
     playing,
     speed,
     gameOver,
     handleTogglePlay,
     handleStepForward,
-    handleSetSpeed,
+    handleSetSpeed: setSpeed,
   };
 }

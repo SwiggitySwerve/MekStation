@@ -38,7 +38,15 @@
       "costCBills": 250000,
       "battleValue": 0,
       "introductionYear": 3034,
-      "special": ["Links to C3 Master", "Shares targeting data"]
+      "special": ["Links to C3 Master", "Shares targeting data"],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "c3i",
@@ -53,7 +61,15 @@
       "battleValue": 0,
       "introductionYear": 3047,
       "special": ["No master required", "Links up to 6 units"],
-      "extinctionYear": 3085
+      "extinctionYear": 3085,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "c3-boosted-master",
@@ -88,7 +104,15 @@
       "costCBills": 500000,
       "battleValue": 0,
       "introductionYear": 3073,
-      "special": ["Links to C3 Master", "Extended range"]
+      "special": ["Links to C3 Master", "Extended range"],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "c3slaveunit",
@@ -102,7 +126,15 @@
       "costCBills": 250000,
       "battleValue": 0,
       "introductionYear": 3034,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "c3iunit",
@@ -117,7 +149,15 @@
       "battleValue": 0,
       "introductionYear": 3047,
       "special": [],
-      "extinctionYear": 3085
+      "extinctionYear": 3085,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "c3boostedsystemslaveunit",
@@ -131,7 +171,15 @@
       "costCBills": 500000,
       "battleValue": 0,
       "introductionYear": 3073,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "c3emergencymaster",
@@ -145,7 +193,15 @@
       "costCBills": 2800000,
       "battleValue": 0,
       "introductionYear": 3071,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
+      ]
     },
     {
       "id": "battlearmorc3",
@@ -159,7 +215,8 @@
       "costCBills": 62500,
       "battleValue": 0,
       "introductionYear": 3073,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "bc3i",
@@ -173,7 +230,8 @@
       "costCBills": 125000,
       "battleValue": 0,
       "introductionYear": 3063,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     }
   ]
 }

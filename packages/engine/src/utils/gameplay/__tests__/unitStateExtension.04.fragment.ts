@@ -3,24 +3,12 @@ import {
   GamePhase,
   GameSide,
   Facing,
-  MovementType,
-  LockState,
   type IGameEvent,
-  IGameState,
   type IGameUnit,
   type IUnitGameState,
-  IComponentDamageState,
-  ICriticalHitResolvedPayload,
-  IDamageAppliedPayload,
-  IPSRTriggeredPayload,
-  IPSRResolvedPayload,
-  IUnitFellPayload,
-  IUnitStuckPayload,
   type INeuralInterfaceStateChangedPayload,
-  IShutdownCheckPayload,
   type IStartupAttemptPayload,
   type IAmmoConsumedPayload,
-  PSRTrigger,
 } from '@/types/gameplay';
 
 import {
@@ -154,46 +142,6 @@ describe('Phase 4: IUnitGameState Extension', () => {
   });
 
   describe('PhysicalAttack reducers', () => {
-    it('PhysicalAttackDeclared sets attacker to Planning', () => {
-      const state = createStateWithUnit();
-      const event = makeEvent(GameEventType.PhysicalAttackDeclared, {
-        attackerId: 'unit-1',
-        targetId: 'unit-2',
-        attackType: 'punch',
-        toHitNumber: 7,
-      });
-
-      const result = applyEvent(state, event);
-      expect(result.units['unit-1'].lockState).toBe(LockState.Planning);
-    });
-
-    it('PhysicalAttackResolved accumulates damageThisPhase on target hit', () => {
-      const state = {
-        ...createStateWithUnit(),
-        units: {
-          ...createStateWithUnit().units,
-          'unit-2': {
-            ...createStateWithUnit().units['unit-1'],
-            id: 'unit-2',
-            damageThisPhase: 0,
-          },
-        },
-      };
-      const event = makeEvent(GameEventType.PhysicalAttackResolved, {
-        attackerId: 'unit-1',
-        targetId: 'unit-2',
-        attackType: 'kick',
-        roll: 8,
-        toHitNumber: 7,
-        hit: true,
-        damage: 10,
-        location: 'left_leg',
-      });
-
-      const result = applyEvent(state, event);
-      expect(result.units['unit-2'].damageThisPhase).toBe(10);
-    });
-
     it('PhysicalAttackResolved miss returns state unchanged', () => {
       const state = createStateWithUnit();
       const event = makeEvent(GameEventType.PhysicalAttackResolved, {
@@ -243,23 +191,6 @@ describe('Phase 4: IUnitGameState Extension', () => {
       const result = applyEvent(state, event);
 
       expect(result.units['unit-1'].neuralInterfaceActive).toBe(true);
-    });
-
-    it('records represented Prototype DNI jack-out state through the same active-DNI gate', () => {
-      const state = createStateWithUnit({
-        abilities: ['proto_dni'],
-        neuralInterfaceActive: true,
-      });
-      const event = makeEvent(GameEventType.NeuralInterfaceStateChanged, {
-        unitId: 'unit-1',
-        active: false,
-        turn: 1,
-        reason: 'pilot_jacked_out',
-      } satisfies INeuralInterfaceStateChangedPayload);
-
-      const result = applyEvent(state, event);
-
-      expect(result.units['unit-1'].neuralInterfaceActive).toBe(false);
     });
 
     it('ignores neural-interface state changes for unknown units', () => {

@@ -201,7 +201,7 @@
   display: none;
 }
 .readout [data-testid='networked-move-forecast'],
-.readout [aria-label='Shooting results'] {
+.readout [aria-label='Shooting Results'] {
   color: inherit;
   background: transparent;
   border: 0;
@@ -227,26 +227,26 @@
 .readout > div {
   gap: 3px;
 }
-.readout [aria-label='Shooting results'] button {
+.readout [aria-label='Shooting Results'] button {
   min-width: 44px;
   min-height: 44px;
   padding: 0;
 }
-.readout [aria-label='Shooting results'] {
+.readout [aria-label='Shooting Results'] {
   line-height: 1.25;
 }
-.readout:has(> [aria-label='Shooting results'][data-collapsed]:only-child) {
+.readout:has(> [aria-label='Shooting Results'][data-collapsed]:only-child) {
   padding: 0 4px;
 }
 @media (min-width: 640px) {
-  .dock:has([aria-label='Shooting results']):has(
+  .dock:has([aria-label='Shooting Results']):has(
       [data-testid='advance-phase-button']
     ) {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
   }
-  .dock:has([aria-label='Shooting results'])
+  .dock:has([aria-label='Shooting Results'])
     .orders:has([data-testid='advance-phase-button']) {
     flex: 0 0 auto;
     width: auto;
@@ -365,13 +365,13 @@
   }
   .orders
     [data-testid='networked-action-bar']
-    button:is([aria-label='Hold position'], [aria-label='Pass activation'])
+    button:is([aria-label='Hold Position'], [aria-label='Pass Activation'])
     span:first-child {
     display: inline;
   }
   .orders
     [data-testid='networked-action-bar']
-    button:is([aria-label='Hold position'], [aria-label='Pass activation'])
+    button:is([aria-label='Hold Position'], [aria-label='Pass Activation'])
     span:last-child {
     display: none;
   }
@@ -433,7 +433,7 @@
   }
   .orders
     [data-testid='networked-action-bar']
-    > button[aria-label='Pass activation'] {
+    > button[aria-label='Pass Activation'] {
     grid-column: 2;
     grid-row: 2;
   }
@@ -481,11 +481,11 @@
   .orders [data-testid='networked-action-bar'] > span:not(:has(select)) {
     grid-column: 1/-1;
   }
-  .readout [aria-label='Shooting results'] {
+  .readout [aria-label='Shooting Results'] {
     flex-wrap: nowrap;
     gap: 5px;
   }
-  .readout [aria-label='Shooting results'] > div:last-child:not(:first-child) {
+  .readout [aria-label='Shooting Results'] > div:last-child:not(:first-child) {
     flex-wrap: nowrap;
   }
   .phase [data-testid='phase-banner'] {
@@ -536,7 +536,7 @@
     [data-testid='networked-action-bar']:has(
       [data-testid='networked-move-inputs']
     )
-    > button[aria-label='Pass activation'] {
+    > button[aria-label='Pass Activation'] {
     grid-area: pass;
   }
   .orders
@@ -593,7 +593,7 @@
 }
 .dock:has([data-layout='bare-dial'])
   .orders
-  button[aria-label='Pass activation'] {
+  button[aria-label='Pass Activation'] {
   grid-area: pass;
 }
 .dock:has([data-layout='bare-dial'])
@@ -645,7 +645,7 @@
     .orders
     button:is(
       [data-testid='hold-position-button'],
-      [aria-label='Pass activation']
+      [aria-label='Pass Activation']
     ) {
     padding-inline: 3px;
   }

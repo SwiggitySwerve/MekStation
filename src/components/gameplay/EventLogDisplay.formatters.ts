@@ -9,6 +9,7 @@ import {
 import { formatCondition } from '@/components/gameplay/EventLogDisplay.conditionText';
 import { formatRuntimeMovementStateChangedEvent } from '@/components/gameplay/EventLogDisplay.runtimeMovement';
 import { recordSheetWeaponLocationLabels } from '@/components/gameplay/recordSheetLiveFacts';
+import { shotWeaponName } from '@/lib/battle-session/battleWeaponNames';
 import {
   GameEventType,
   GameSide,
@@ -46,7 +47,13 @@ import {
 } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
 import { shotsOfMode } from '@/utils/gameplay/autocannonModes';
-import { physicalAttackTypeLabel } from '@/utils/gameplay/physicalAttacks/types';
+import { isPopUpMineLauncher } from '@/utils/gameplay/battlearmor/popUpMines';
+import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
+import { mountJams } from '@/utils/gameplay/directionalTorsoMounts';
+import {
+  IMPROVISED_CLUB_NAMES,
+  physicalAttackTypeLabel,
+} from '@/utils/gameplay/physicalAttacks/types';
 
 import {
   fallText,
@@ -54,10 +61,9 @@ import {
   pilotingTriggerText,
 } from './pilotingReadout';
 import { rollComparison } from './rollReadout';
-import {
-  formatAttackHitDetail,
-  shotWeaponName,
-} from './turnSequence/shotSummary';
+import { freeForAllName } from './sideLook';
+import { freeForAllInitiativeLine } from './turnSequence/initiativeLine';
+import { formatAttackHitDetail } from './turnSequence/shotSummary';
 import {
   battleOutcomeLabel,
   initiativeRerolls,
@@ -71,6 +77,10 @@ interface IEventFormatContext {
   readonly weaponLookup: Record<string, string>;
   /** Resolve a unit id to its display name (falls back to the raw id). */
   readonly unitName: (unitId: string) => string;
+  /** The battle's sides; empty when the caller reads one event alone. */
+  readonly sides: readonly GameSide[];
+  /** Free-for-all acting order, for the initiative line. */
+  readonly order?: readonly GameSide[];
 }
 
 interface IEventFormatParts {
@@ -125,6 +135,7 @@ const EVENT_ICON_BY_TYPE: Partial<
   [GameEventType.AttackResolved]: 'attack',
   [GameEventType.HexAttackDeclared]: 'attack',
   [GameEventType.HexAttackResolved]: 'attack',
+  [GameEventType.ArtilleryFired]: 'attack',
   [GameEventType.PhysicalAttackDeclared]: 'attack',
   [GameEventType.PhysicalAttackResolved]: 'attack',
   [GameEventType.DamageApplied]: 'damage',
@@ -177,15 +188,25 @@ function formatPhaseChanged(
   return { text: `${swept ?? ''}${phaseEntryStage(entry)} begins` };
 }
 
-function formatInitiativeOrder(event: IGameEvent): IEventFormatParts {
+function formatInitiativeOrder(
+  event: IGameEvent,
+  { sides }: IEventFormatContext,
+): IEventFormatParts {
   const { firstMover } = event.payload as IInitiativeOrderSetPayload;
-  return { text: `${turnSideLabel(firstMover)} goes first` };
+  return { text: `${turnSideLabel(firstMover, sides)} goes first` };
 }
 
-function formatInitiativeRolled(event: IGameEvent): IEventFormatParts {
+function formatInitiativeRolled(
+  event: IGameEvent,
+  { sides, order }: IEventFormatContext,
+): IEventFormatParts {
   const payload = event.payload as IInitiativeRolledPayload;
+  if (payload.sideRolls)
+    return {
+      text: `Initiative · ${freeForAllInitiativeLine(payload, order)}. ${freeForAllName(payload.winner)} wins.`,
+    };
   const { player, opponent, tied } = initiativeScores(payload);
-  const winner = turnSideLabel(payload.winner);
+  const winner = turnSideLabel(payload.winner, sides);
   const rerolls = initiativeRerolls(payload);
   return {
     text: `Initiative: Player ${player} vs Opponent ${opponent}. ${winner} wins${tied ? ' the tie' : ''}.${rerolls ? ` ${rerolls}.` : ''}`,
@@ -207,10 +228,21 @@ export function movedText({
   movementType,
   backward,
   backwardHexes,
+  flight,
+  takeOff,
+  landing,
 }: Pick<
   IMovementDeclaredPayload,
-  'movementType' | 'backward' | 'backwardHexes'
+  | 'movementType'
+  | 'backward'
+  | 'backwardHexes'
+  | 'flight'
+  | 'takeOff'
+  | 'landing'
 >): string {
+  if (takeOff) return takeOff.failed ? 'Failed to take off' : 'Took off';
+  if (landing) return 'Landed';
+  if (flight) return flight.exit ? 'Flew off the map' : 'Flew';
   const way = backward
     ? ' backwards'
     : backwardHexes
@@ -219,11 +251,25 @@ export function movedText({
   return `${MOVED[movementType] ?? 'Moved'}${way}`;
 }
 
+/** What a move used up: MP, or for a flight its speed, height and thrust. */
+export function moveCostText({
+  flight,
+  mpUsed,
+}: Pick<IMovementDeclaredPayload, 'flight' | 'mpUsed'>): string {
+  return flight
+    ? `velocity ${flight.velocity}, altitude ${flight.altitude}, thrust ${mpUsed}`
+    : `${mpUsed} MP`;
+}
+
 function formatMovementDeclared(event: IGameEvent): IEventFormatParts {
   const payload = event.payload as IMovementDeclaredPayload;
   return {
     unitId: payload.unitId,
-    text: `${movedText(payload)} (${payload.mpUsed} MP)`,
+    // Hidden information can cut what the move used up.
+    text:
+      payload.mpUsed === undefined
+        ? movedText(payload)
+        : `${movedText(payload)} (${moveCostText(payload)})`,
   };
 }
 
@@ -233,6 +279,10 @@ export const STOPPED: Record<IMovementInterruptedPayload['cause'], string> = {
   skid: 'Skidded',
   sideslip: 'Sideslipped',
   'bog-down': 'Bogged down while moving',
+  backing: 'Could not back over the level',
+  destroyed: 'Destroyed while moving',
+  mine: 'Set off a mine',
+  probe: 'Found hidden mines',
 };
 
 /** The hexes of a move that ended early; a slide counts those driven too. */
@@ -266,11 +316,14 @@ function formatMovementInvalid(event: IGameEvent): IEventFormatParts {
   };
 }
 
-function formatRuntimeMovementStateChanged(
-  event: IGameEvent,
-): IEventFormatParts {
-  const formatted = formatRuntimeMovementStateChangedEvent(event);
-  return { text: formatted.text, unitId: formatted.unitId };
+/** The roll an attack needs, unless hidden information cut it. */
+function needs(toHitNumber: number | undefined): string {
+  return toHitNumber === undefined ? '' : `, needs ${toHitNumber}+`;
+}
+
+/** What indirect fire adds to the roll, unless hidden information cut it. */
+function indirectPenalty(toHitPenalty: number | undefined): string {
+  return toHitPenalty === undefined ? '' : ` (+${toHitPenalty} TN)`;
 }
 
 function formatAttackDeclared(
@@ -280,14 +333,16 @@ function formatAttackDeclared(
   const payload = event.payload as {
     attackerId: string;
     targetId?: string;
-    weapons: readonly string[];
-    toHitNumber: number;
+    weapons?: readonly string[];
+    toHitNumber?: number;
     weaponAttacks?: IAttackDeclaredPayload['weaponAttacks'];
     aimedLocation?: IAttackDeclaredPayload['aimedLocation'];
   };
   const modes = (payload.weaponAttacks ?? [])
     .map((weapon) => {
       const shots = shotsOfMode(weapon.mode);
+      if (isPopUpMineLauncher(weapon.weaponId, weapon.weaponName))
+        return `, lays ${plural(shots, 'pop-up mine')}`;
       if (shots > 1) return `, ${weapon.weaponName} fires ${shots} shots`;
       if (weapon.mode === 'Pulse')
         return `, ${weapon.weaponName} in Pulse mode`;
@@ -315,9 +370,13 @@ function formatAttackDeclared(
     payload.targetId && unitName(payload.targetId) !== payload.targetId
       ? ` at ${unitName(payload.targetId)}`
       : '';
+  // Hidden information can cut what was fired and how well.
+  const shots = payload.weapons
+    ? `Aimed ${plural(payload.weapons.length, 'weapon')}`
+    : 'Fired';
   return {
     unitId: payload.attackerId,
-    text: `Aimed ${plural(payload.weapons.length, 'weapon')}${target}, needs ${payload.toHitNumber}+${modes}${calls}${aimed ? `, aimed at ${aimed}` : ''}`,
+    text: `${shots}${target}${needs(payload.toHitNumber)}${modes}${calls}${aimed ? `, aimed at ${aimed}` : ''}`,
   };
 }
 
@@ -358,9 +417,18 @@ function formatPhysicalAttackDeclared(
 ): IEventFormatParts {
   const payload = event.payload as IPhysicalAttackDeclaredPayload;
   const limbSuffix = payload.limb ? ` (${payload.limb})` : '';
+  // Picking a club up is aimed at no one, and only a girder is rolled for.
+  const aim =
+    payload.attackType === 'find-club' || payload.targetId === undefined
+      ? ''
+      : ` vs ${unitName(payload.targetId)}`;
+  const need =
+    payload.attackType === 'find-club' && payload.toHitNumber === 0
+      ? ''
+      : needs(payload.toHitNumber);
   return {
     unitId: payload.attackerId,
-    text: `Physical attack declared: ${physicalAttackTypeLabel(payload.attackType)}${limbSuffix} vs ${unitName(payload.targetId)}, needs ${payload.toHitNumber}+`,
+    text: `Physical attack declared: ${physicalAttackTypeLabel(payload.attackType)}${limbSuffix}${aim}${need}`,
   };
 }
 
@@ -379,16 +447,45 @@ function fallOnUnitNote(
     : `. ${faller} falls past ${below}${comparison}`;
 }
 
+/** A chain whip's grapple of a limb, or the roll that keeps the grip. */
+function chainWhipGripText(
+  {
+    chainWhipGrapple,
+    hit,
+    roll,
+    targetId,
+    toHitNumber,
+  }: IPhysicalAttackResolvedPayload,
+  unitName: IEventFormatContext['unitName'],
+): string {
+  const held =
+    unitName(targetId) === targetId
+      ? 'an unidentified unit'
+      : unitName(targetId);
+  const comparison = rollComparison(roll, toHitNumber);
+  if (chainWhipGrapple?.check === 'hold')
+    return hit
+      ? `Chain whip keeps its grip on ${held}${comparison}`
+      : `Chain whip loses its grip: ${held} is free${comparison}`;
+  return hit
+    ? `Chain whip grapple: ${chainWhipGrapple?.attackerArm} arm holds ${held}'s ${chainWhipGrapple?.targetArm ? `${chainWhipGrapple.targetArm} arm` : 'legs'}${comparison}`
+    : `Chain whip grapple MISSED${comparison}`;
+}
+
 function formatPhysicalAttackResolved(
   event: IGameEvent,
   { unitName }: IEventFormatContext,
 ): IEventFormatParts {
   const payload = event.payload as IPhysicalAttackResolvedPayload;
-  const text = payload.hit
-    ? formatPhysicalAttackHit(payload)
-    : isDeclinedWithoutRoll(payload)
-      ? `Physical ${physicalAttackTypeLabel(payload.attackType)} declined (no roll)`
-      : `Physical ${physicalAttackTypeLabel(payload.attackType)} MISSED${rollComparison(payload.roll, payload.toHitNumber)}`;
+  const text = payload.chainWhipGrapple
+    ? chainWhipGripText(payload, unitName)
+    : payload.foundClub
+      ? `Picked up a ${IMPROVISED_CLUB_NAMES[payload.foundClub]}`
+      : payload.hit
+        ? `${formatPhysicalAttackHit(payload)}${payload.clubLost ? '. The club is lost' : ''}`
+        : isDeclinedWithoutRoll(payload)
+          ? `Physical ${physicalAttackTypeLabel(payload.attackType)} declined (no roll)`
+          : `Physical ${physicalAttackTypeLabel(payload.attackType)} MISSED${rollComparison(payload.roll, payload.toHitNumber)}`;
 
   return {
     unitId: payload.attackerId,
@@ -406,13 +503,14 @@ function formatPhysicalAttackResolved(
  * An attack refused before any roll carries no finite to-hit number: live
  * events hold `Infinity`, persisted copies hold `null` (JSON cannot store
  * `Infinity`). The wording stays generic so the refusal reason and any
- * limb or location detail in the payload are never shown.
+ * limb or location detail in the payload are never shown. A number that is
+ * absent was cut by hidden information: that attack was rolled for.
  */
 function isDeclinedWithoutRoll(
   payload: IPhysicalAttackResolvedPayload,
 ): boolean {
   const toHitNumber: unknown = payload.toHitNumber;
-  return typeof toHitNumber !== 'number' || !Number.isFinite(toHitNumber);
+  return toHitNumber !== undefined && !Number.isFinite(toHitNumber);
 }
 
 function formatPhysicalAttackHit(
@@ -434,8 +532,18 @@ function formatDamageApplied(
   const payload = event.payload as IDamageAppliedPayload;
   return {
     unitId: payload.unitId,
-    text: formatDamageEntry(payload, unitName) + shieldNote(payload),
+    text:
+      formatDamageEntry(payload, unitName) +
+      shieldNote(payload) +
+      mountNote(payload),
   };
+}
+
+/** Whether the hit jammed the location's directional mount. */
+function mountNote({ mountJamRoll: roll }: IDamageAppliedPayload): string {
+  return roll === undefined
+    ? ''
+    : ` · mount ${mountJams(roll) ? 'jammed' : 'still turns'} (rolled ${roll})`;
 }
 
 /** What shields took of the hit before it reached the location. */
@@ -536,27 +644,34 @@ function formatPilotHit(
   };
 }
 
-function formatMoraleShift(event: IGameEvent): IEventFormatParts {
+function formatMoraleShift(
+  event: IGameEvent,
+  { sides }: IEventFormatContext,
+): IEventFormatParts {
   const { side, from, to, cause } = event.payload as IMoraleShiftedPayload;
   // Older or partially disclosed entries may only have the event name.
   if (
-    (side !== GameSide.Player && side !== GameSide.Opponent) ||
+    !ALL_GAME_SIDES.includes(side) ||
     !MORALE_LEVELS.includes(from) ||
     !MORALE_LEVELS.includes(to)
   )
     return { text: 'Morale shifted' };
   const change = `${moraleLabel(from)} → ${moraleLabel(to)}`;
   const detail = typeof cause === 'string' && cause ? ` (${cause})` : '';
-  return { side, text: `${turnSideLabel(side)} morale · ${change}${detail}` };
+  return {
+    side,
+    text: `${turnSideLabel(side, sides)} morale · ${change}${detail}`,
+  };
 }
 
-function formatGameEnded(event: IGameEvent): IEventFormatParts {
+function formatGameEnded(
+  event: IGameEvent,
+  { sides }: IEventFormatContext,
+): IEventFormatParts {
   const { winner, reason } = event.payload as IGameEndedPayload;
   const outcome =
-    winner === GameSide.Player ||
-    winner === GameSide.Opponent ||
-    winner === 'draw'
-      ? ` · ${battleOutcomeLabel(winner)}`
+    winner === 'draw' || ALL_GAME_SIDES.includes(winner)
+      ? ` · ${battleOutcomeLabel(winner, sides)}`
       : '';
   const detail =
     typeof reason === 'string' && reason
@@ -591,19 +706,19 @@ function formatIndirectFireSpotterSelected(
     : UNSEEN_SPOTTER_NAME;
   return {
     unitId: payload.attackerId,
-    text: `Indirect fire: spotted by ${spotter} (+${payload.toHitPenalty} TN)`,
+    text: `Indirect fire: spotted by ${spotter}${indirectPenalty(payload.toHitPenalty)}`,
   };
 }
 
 function formatIndirectFireNarcOverride(event: IGameEvent): IEventFormatParts {
   const payload = event.payload as {
     attackerId: string;
-    basis: 'narc' | 'inarc';
-    toHitPenalty: number;
+    basis?: 'narc' | 'inarc';
+    toHitPenalty?: number;
   };
   return {
     unitId: payload.attackerId,
-    text: `Indirect fire: ${payload.basis} beacon override on target (+${payload.toHitPenalty} TN)`,
+    text: `Indirect fire: ${payload.basis ? `${payload.basis} ` : ''}beacon override on target${indirectPenalty(payload.toHitPenalty)}`,
   };
 }
 
@@ -633,7 +748,7 @@ function formatIndirectFireSpotterLost(
     : UNSEEN_SPOTTER_NAME;
   return {
     unitId: payload.attackerId,
-    text: `Indirect fire: ${spotter} lost — attack misses (${payload.reason})`,
+    text: `Indirect fire: ${spotter} lost — attack misses${payload.reason ? ` (${payload.reason})` : ''}`,
   };
 }
 
@@ -670,11 +785,11 @@ const EVENT_FORMATTERS: Partial<Record<GameEventType, EventFormatter>> = {
   [GameEventType.PhysicalAttackLocked]: orderLock('Melee locked'),
   [GameEventType.MovementInvalid]: formatMovementInvalid,
   [GameEventType.RuntimeMovementStateChanged]:
-    formatRuntimeMovementStateChanged,
+    formatRuntimeMovementStateChangedEvent,
   [GameEventType.AttackDeclared]: formatAttackDeclared,
   [GameEventType.AttackResolved]: formatAttackResolved,
-  [GameEventType.HexAttackResolved]: (event, { unitName }) => ({
-    ...formatCondition(event, unitName)!,
+  [GameEventType.HexAttackResolved]: (event, { unitName, sides }) => ({
+    ...formatCondition(event, unitName, sides)!,
     icon: (event.payload as { hit: boolean }).hit ? 'attack' : 'miss',
   }),
   [GameEventType.PhysicalAttackDeclared]: formatPhysicalAttackDeclared,
@@ -704,14 +819,17 @@ export function formatEvent(
   event: IGameEvent,
   weaponLookup: Record<string, string> = {},
   actorLookup: Record<string, string> = {},
+  battle: Partial<Pick<IEventFormatContext, 'sides' | 'order'>> = {},
 ): IFormattedEvent {
   const unitName = (unitId: string): string => actorLookup[unitId] ?? unitId;
+  const { sides = [], order } = battle;
   const formatter = EVENT_FORMATTERS[event.type];
   const formatted: IEventFormatParts = formatter
-    ? formatter(event, { weaponLookup, unitName })
+    ? formatter(event, { weaponLookup, unitName, sides, order })
     : (formatCondition(
         event,
         (unitId) => actorLookup[unitId] ?? 'an unidentified unit',
+        sides,
       ) ?? {
         text:
           event.type.charAt(0).toUpperCase() +

@@ -13,7 +13,6 @@ import {
   VehicleLocation,
   VTOLLocation,
   getLocationsForUnitType,
-  isValidLocationForUnitType,
 } from '../UnitLocation';
 
 const mechLocations = [
@@ -66,14 +65,5 @@ describe('UnitLocation helpers', () => {
     expect(getLocationsForUnitType(UnitType.VEHICLE)).toEqual(
       Object.values(VehicleLocation),
     );
-  });
-
-  it('checks location validity against the unit type lookup', () => {
-    expect(
-      isValidLocationForUnitType(VehicleLocation.TURRET, UnitType.VEHICLE),
-    ).toBe(true);
-    expect(
-      isValidLocationForUnitType(VehicleLocation.TURRET, UnitType.BATTLEMECH),
-    ).toBe(false);
   });
 });

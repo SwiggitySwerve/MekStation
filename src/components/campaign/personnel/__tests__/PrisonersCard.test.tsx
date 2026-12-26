@@ -11,6 +11,7 @@ import {
   resetCampaignStore,
   useCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { PrisonerEventType } from '@/types/campaign/events/randomEventTypes';
 
 import { PrisonersCard } from '../PrisonersCard';
 
@@ -143,6 +144,56 @@ it('shows held against capacity and asks before executing', () => {
     '1 prisoner was executed.',
   );
 });
+
+it.each([
+  [true, 'falls and the company loses 1 reputation.'],
+  [false, 'nothing more follows.'],
+])(
+  'names the price of an execution, standing tracked: %s',
+  (trackFactionStanding, price) => {
+    const { options } = useCampaignStore().getState().campaign!;
+    useCampaignStore()
+      .getState()
+      .updateCampaign({ options: { ...options, trackFactionStanding } });
+    askOverflow();
+    render(<Connected />);
+    const matter = screen.getByTestId('prisoner-matter');
+    expect(matter).toHaveTextContent(price);
+    expect(/reputation/.test(matter.textContent!)).toBe(trackFactionStanding);
+  },
+);
+
+it.each([
+  {
+    eventType: PrisonerEventType.LETTER,
+    text: 'A prisoner requests to write a letter to family.',
+    courses: ['Refuse the Letter', 'Read It and Send It'],
+  },
+  {
+    eventType: PrisonerEventType.PLOTTING,
+    text: 'Guards overhear prisoners plotting something.',
+    courses: ['Keep Watching', 'Hire Extra Guards', 'Crack Down'],
+  },
+])(
+  'describes the $eventType matter without deciding it',
+  ({ eventType, text, courses }) => {
+    useCampaignStore()
+      .getState()
+      .updateCampaign({
+        prisoners: overcrowd(1),
+        prisonerCustody: {
+          decision: { kind: 'event', openedOn: '3025-01-06', eventType },
+        },
+      });
+    render(<Connected />);
+    expect(screen.getByTestId('prisoner-matter')).toHaveTextContent(
+      `${text} Unanswered, the first course is taken at the next check.`,
+    );
+    for (const name of courses) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    }
+  },
+);
 
 it('offers a co-op guest no buttons', () => {
   askOverflow();

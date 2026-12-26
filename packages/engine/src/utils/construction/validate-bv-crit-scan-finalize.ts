@@ -2,6 +2,7 @@ import type { MechLocation } from './battleValueCalculations';
 import type { CritScan } from './validate-bv-crit-scan-types';
 import type { UnitData } from './validate-bv-types';
 
+import { hasBVDroneOS } from './battleValueEquipment';
 import { hasClanChassis } from './validate-bv-chassis';
 import {
   countCritHeatSinks,
@@ -111,7 +112,10 @@ function detectCockpitAndDroneState(
     }
   }
 
+  // The mounted item counts (BVCalculator.java:296, 48fcb2f64). One added in the
+  // editor fills its slot under its display name, which the cell text misses.
   if (
+    hasBVDroneOS(unit.equipment.map(({ id }) => id)) ||
     allSlotsLo.some(
       (s) =>
         s.includes('droneoperatingsystem') ||

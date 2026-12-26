@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import React, { useState } from 'react';
 
 import {
@@ -170,6 +170,59 @@ describe('DataTable', () => {
     expect(onSort).toHaveBeenCalledWith('tons');
   });
 
+  it('keeps the meaning of a table whose rows become blocks on a phone', () => {
+    render(
+      <DataTable
+        label="Units"
+        blocks
+        columns={columns.map((column, at) => ({ ...column, rowHeader: !at }))}
+        rows={[{ name: 'Atlas', tons: 100 }]}
+        rowKey={(row) => row.name}
+      />,
+    );
+    const name = screen.getByRole('rowheader', { name: 'Atlas' });
+    expect(name).toHaveAttribute('role', 'rowheader');
+    const tons = screen.getByRole('cell', { name: '100' });
+    expect(tons).toHaveAttribute('role', 'cell');
+    expect(tons).toHaveAttribute('data-label', 'Tons');
+  });
+
+  it('offers the sorting above rows that become two lines on a phone', () => {
+    const onSort = jest.fn();
+    render(
+      <DataTable
+        label="Units"
+        lines
+        columns={columns.map((column, at) => ({
+          ...column,
+          lead: !at,
+          isBlank: () => column.key === 'note',
+        }))}
+        rows={[{ name: 'Atlas', tons: 100 }]}
+        rowKey={(row) => row.name}
+        sort={{ column: 'name', direction: 'desc' }}
+        onSort={onSort}
+      />,
+    );
+    const sortBy = screen.getByRole('combobox', { name: 'Sort by' });
+    expect(sortBy).toHaveValue('name');
+    expect(within(sortBy).getAllByRole('option')).toHaveLength(2);
+    fireEvent.change(sortBy, { target: { value: 'tons' } });
+    expect(onSort).toHaveBeenLastCalledWith('tons');
+    fireEvent.click(screen.getByRole('button', { name: /^Descending/ }));
+    expect(onSort).toHaveBeenLastCalledWith('name');
+
+    expect(screen.getByRole('columnheader', { name: 'Tons' })).toBeVisible();
+    expect(screen.getByRole('cell', { name: 'Atlas' })).not.toHaveClass(
+      '@max-[34rem]:order-2',
+    );
+    // A cell without a value stays in the row, or the next ones would stand
+    // under the wrong headings for a screen reader.
+    expect(screen.getByRole('cell', { name: '-' })).toHaveClass(
+      '@max-[34rem]:sr-only',
+    );
+  });
+
   it('says so when there are no rows', () => {
     render(
       <DataTable
@@ -189,10 +242,9 @@ describe('DataTable', () => {
 
 describe('small parts', () => {
   it('IconButton is named by its label and never submits a form', () => {
-    render(<IconButton icon="trash" label="Remove Unit" pressed />);
+    render(<IconButton icon="trash" label="Remove Unit" />);
     const button = screen.getByRole('button', { name: 'Remove Unit' });
     expect(button).toHaveAttribute('type', 'button');
-    expect(button).toHaveAttribute('aria-pressed', 'true');
     expect(button).toHaveAttribute('title', 'Remove Unit');
   });
 

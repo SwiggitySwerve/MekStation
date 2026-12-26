@@ -14,9 +14,16 @@ import {
   ExpiredContractEvent,
   DailyCostBreakdown,
   TurnoverDepartureEvent,
-} from '@/lib/campaign/dayAdvancement';
+} from '@/lib/campaign/dayReportTypes';
+import {
+  displayTransactionType,
+  TransactionType,
+} from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
+import { campaignLogLine } from './campaignLogLine';
+import { CampaignLogWords, useReadableMessage } from './CampaignLogRow';
+import { TRANSACTION_KINDS } from './transactionKinds';
 import { TurnoverReportPanel } from './TurnoverReportPanel';
 
 interface DayReportPanelProps {
@@ -28,77 +35,61 @@ function aggregateCosts(reports: DayReport[]): DailyCostBreakdown {
   let salariesTotal = 0;
   let maintenanceTotal = 0;
   let loanRepaymentTotal = 0;
+  const bills = new Map<TransactionType, Money>();
   let maxPersonnel = 0;
   let maxUnits = 0;
 
   for (const report of reports) {
     salariesTotal += report.costs.salaries.amount;
     maintenanceTotal += report.costs.maintenance.amount;
-    // `loanRepayment` is optional on older serialized reports — default
-    // to zero so an aggregate over pre-CP2b reports still sums cleanly.
-    loanRepaymentTotal += report.costs.loanRepayment?.amount ?? 0;
+    loanRepaymentTotal += report.costs.loanRepayment.amount;
+    for (const { type, amount } of report.costs.otherBills ?? [])
+      bills.set(type, (bills.get(type) ?? Money.ZERO).add(amount));
     maxPersonnel = Math.max(maxPersonnel, report.costs.personnelCount);
     maxUnits = Math.max(maxUnits, report.costs.unitCount);
   }
 
+  const otherBills = Array.from(bills, ([type, amount]) => ({ type, amount }));
   return {
+    otherBills,
     salaries: new Money(salariesTotal),
     maintenance: new Money(maintenanceTotal),
     loanRepayment: new Money(loanRepaymentTotal),
-    total: new Money(salariesTotal + maintenanceTotal + loanRepaymentTotal),
+    total: otherBills.reduce(
+      (sum, { amount }) => sum.add(amount),
+      new Money(salariesTotal + maintenanceTotal + loanRepaymentTotal),
+    ),
     personnelCount: maxPersonnel,
     unitCount: maxUnits,
   };
 }
 
+/**
+ * One entry per person over several days: every injury healed, and whether the
+ * latest of their events put them back on duty.
+ */
 function collectHealedPersonnel(reports: DayReport[]): HealedPersonEvent[] {
-  const seen = new Set<string>();
-  const result: HealedPersonEvent[] = [];
+  const people = new Map<string, HealedPersonEvent>();
 
-  for (const report of reports) {
-    for (const evt of report.healedPersonnel) {
-      if (!seen.has(evt.personId)) {
-        seen.add(evt.personId);
-        result.push(evt);
-      }
-    }
+  for (const evt of reports.flatMap((report) => report.healedPersonnel)) {
+    const earlier = people.get(evt.personId)?.healedInjuries ?? [];
+    people.set(evt.personId, {
+      ...evt,
+      healedInjuries: [...earlier, ...evt.healedInjuries],
+    });
   }
 
-  return result;
+  return Array.from(people.values());
 }
 
-function collectExpiredContracts(reports: DayReport[]): ExpiredContractEvent[] {
+/** The first of each, by its key. */
+function firstBy<T>(items: readonly T[], key: (item: T) => string): T[] {
   const seen = new Set<string>();
-  const result: ExpiredContractEvent[] = [];
-
-  for (const report of reports) {
-    for (const evt of report.expiredContracts) {
-      if (!seen.has(evt.contractId)) {
-        seen.add(evt.contractId);
-        result.push(evt);
-      }
-    }
-  }
-
-  return result;
-}
-
-function collectTurnoverDepartures(
-  reports: DayReport[],
-): TurnoverDepartureEvent[] {
-  const seen = new Set<string>();
-  const result: TurnoverDepartureEvent[] = [];
-
-  for (const report of reports) {
-    for (const evt of report.turnoverDepartures) {
-      if (!seen.has(evt.personId)) {
-        seen.add(evt.personId);
-        result.push(evt);
-      }
-    }
-  }
-
-  return result;
+  return items.filter((item) => {
+    if (seen.has(key(item))) return false;
+    seen.add(key(item));
+    return true;
+  });
 }
 
 function Sentences({
@@ -108,6 +99,7 @@ function Sentences({
   readonly kind: LogKind;
   readonly sentences: readonly string[];
 }): React.ReactElement {
+  const readable = useReadableMessage();
   return (
     <>
       {sentences.map((sentence, index) => (
@@ -116,7 +108,10 @@ function Sentences({
           kind={kind}
           text={
             <span>
-              <LogMoney text={sentence} />
+              <CampaignLogWords
+                parts={campaignLogLine('personnel', readable(sentence)).parts}
+                rowKind={kind}
+              />
             </span>
           }
         />
@@ -137,6 +132,24 @@ interface DayReportDayBodyProps {
   balance: Money;
 }
 
+/** Each bill that was paid, with the word its icon stands for. */
+function billsOf(costs: DailyCostBreakdown): readonly {
+  readonly type: TransactionType;
+  readonly word?: string;
+  readonly amount: Money;
+}[] {
+  return [
+    {
+      type: TransactionType.Salary,
+      word: 'Salaries',
+      amount: costs.salaries,
+    },
+    { type: TransactionType.Maintenance, amount: costs.maintenance },
+    { type: TransactionType.LoanPayment, amount: costs.loanRepayment },
+    ...(costs.otherBills ?? []),
+  ].filter(({ amount }) => !amount.isZero());
+}
+
 function DayReportDayBody({
   costs,
   healedPersonnel,
@@ -148,14 +161,15 @@ function DayReportDayBody({
   balanceNegative,
   balance,
 }: DayReportDayBodyProps): React.ReactElement {
-  const hasEvents =
-    healedPersonnel.length > 0 ||
-    expiredContracts.length > 0 ||
-    costs.total.amount > 0 ||
-    turnoverDepartures.length > 0 ||
-    battlesNotFought.length > 0 ||
-    personnelNews.length > 0 ||
-    news.length > 0;
+  const hasEvents = hasReportEvents({
+    costs,
+    healedPersonnel,
+    expiredContracts,
+    turnoverDepartures,
+    battlesNotFought,
+    personnelNews,
+    news,
+  });
 
   return (
     <>
@@ -171,14 +185,15 @@ function DayReportDayBody({
           word="Costs"
           text={
             <span className="inline-flex flex-wrap gap-x-3">
-              <span>
-                <KindSign kind="salary" word="Salaries:" />{' '}
-                <LogMoney text={costs.salaries.format()} />
-              </span>
-              <span>
-                <KindSign kind="maintenance" word="Maintenance:" />{' '}
-                <LogMoney text={costs.maintenance.format()} />
-              </span>
+              {billsOf(costs).map(({ type, word, amount }) => (
+                <span key={type}>
+                  <KindSign
+                    kind={TRANSACTION_KINDS[type]}
+                    word={`${word ?? displayTransactionType(type)}:`}
+                  />{' '}
+                  <LogMoney text={amount.format()} />
+                </span>
+              ))}
             </span>
           }
           result={
@@ -251,7 +266,18 @@ function DayReportDayBody({
   );
 }
 
-function hasReportEvents(report: DayReport): boolean {
+type ReportEvents = Pick<
+  DayReport,
+  | 'costs'
+  | 'healedPersonnel'
+  | 'expiredContracts'
+  | 'turnoverDepartures'
+  | 'battlesNotFought'
+  | 'personnelNews'
+  | 'news'
+>;
+
+function hasReportEvents(report: ReportEvents): boolean {
   return (
     report.costs.total.amount > 0 ||
     report.healedPersonnel.length > 0 ||
@@ -277,10 +303,16 @@ export function DayReportPanel({
     ? collectHealedPersonnel(reports)
     : reports[0].healedPersonnel;
   const expiredContracts = isMultiDay
-    ? collectExpiredContracts(reports)
+    ? firstBy(
+        reports.flatMap((report) => report.expiredContracts),
+        (event) => event.contractId,
+      )
     : reports[0].expiredContracts;
   const turnoverDepartures = isMultiDay
-    ? collectTurnoverDepartures(reports)
+    ? firstBy(
+        reports.flatMap((report) => report.turnoverDepartures),
+        (event) => event.personId,
+      )
     : reports[0].turnoverDepartures;
   const battlesNotFought = reports.flatMap(
     (report) => report.battlesNotFought ?? [],
@@ -300,7 +332,7 @@ export function DayReportPanel({
           </h3>
           <button
             onClick={onDismiss}
-            className="text-text-theme-secondary hover:text-text-theme-primary p-1 transition-colors"
+            className="text-text-theme-secondary hover:text-text-theme-primary flex items-center justify-center p-1 transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             aria-label="Dismiss report"
           >
             <AppIcon name="close" />

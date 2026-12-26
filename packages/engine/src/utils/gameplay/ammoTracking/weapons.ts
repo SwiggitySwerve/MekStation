@@ -1,10 +1,12 @@
 /**
  * Weapon Utilities
- * Fireable weapons filtering and energy weapon detection.
+ * Energy weapon detection and the ammunition a weapon can fire from.
  */
 
 import type { IUnitGameState, IWeaponAttack } from '@/types/gameplay';
 import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
+
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 
 import { isSelfSuppliedArm } from '../infantry/ranged';
 import { isTAG } from '../specialWeaponMechanics/defensiveSystems';
@@ -19,22 +21,6 @@ import {
   hasBinFor,
   normalizeAmmoWeaponType,
 } from './state';
-
-/**
- * Get all weapons that can currently fire (have ammo or are energy weapons).
- */
-export function getFireableWeapons(
-  ammoState: Record<string, IAmmoSlotState>,
-  weapons: readonly {
-    weaponId: string;
-    weaponType: string;
-    isEnergy: boolean;
-  }[],
-): readonly string[] {
-  return weapons
-    .filter((w) => hasAmmoForWeapon(ammoState, w.weaponType, w.isEnergy))
-    .map((w) => w.weaponId);
-}
 
 /**
  * Check if a weapon is an energy weapon by name: lasers, PPCs, flamers, the
@@ -109,7 +95,7 @@ export function platoonAmmunition(
   | 'personal'
   | undefined {
   if (!isSelfSuppliedArm(unit, weapon)) return undefined;
-  const bins = binsFeedingWeapon(unit.ammoState ?? {}, weapon);
+  const bins = binsFeedingWeapon(usableAmmo(unit) ?? {}, weapon);
   const [first] = bins;
   if (!first) return 'personal';
   return {
@@ -168,22 +154,9 @@ export function hasAmmoForAI(
 ): boolean {
   if (requiresExplicitAmmo(weapon)) return isUsableRoundCount(remaining);
   return !(
-    (isAmmoDependent(weapon) || !isEnergyWeapon(weapon.name)) &&
     remaining !== undefined &&
-    remaining <= 0
-  );
-}
-
-/** Preview historically treats zero capacity differently from the AI. */
-export function hasAmmoForDamagePreview(
-  weapon: IWeaponAmmoData,
-  remaining: number | undefined,
-): boolean {
-  if (requiresExplicitAmmo(weapon)) return isUsableRoundCount(remaining);
-  return !(
-    weapon.ammoPerTon !== -1 &&
-    remaining !== undefined &&
-    remaining <= 0
+    remaining <= 0 &&
+    (isAmmoDependent(weapon) || !isEnergyWeapon(weapon.name))
   );
 }
 

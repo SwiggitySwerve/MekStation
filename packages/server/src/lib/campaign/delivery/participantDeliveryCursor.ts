@@ -46,13 +46,12 @@ import {
   isAuthorizedViewer,
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 
-import type { IProjectCampaignStreamDeps } from './projectCampaignStreamForGrant';
-
 import { CAMPAIGN_STREAM_TYPE } from '../sync/JournalCampaignEventStore';
+import { isCampaignGrantActive } from './CampaignGrantMembershipSource';
 import {
-  isCampaignGrantActive,
-  MembershipSourceUnavailableError,
-} from './CampaignGrantMembershipSource';
+  type IProjectCampaignStreamDeps,
+  loadGrant,
+} from './projectCampaignStreamForGrant';
 
 interface ICursorRow {
   readonly campaign_id: string;
@@ -141,16 +140,7 @@ export async function recordParticipantAcknowledgement(
     return notAuthorized();
   }
 
-  let grant;
-  try {
-    grant = deps.grantStore.getGrant(request.grantId);
-  } catch (error) {
-    // Infrastructure, never a verdict about the holder (task 3.3 split).
-    throw new MembershipSourceUnavailableError(
-      'Campaign grant read failed',
-      error,
-    );
-  }
+  const grant = loadGrant(deps.grantStore, request.grantId);
   if (
     grant === null ||
     request.principal.principalId !== grant.participantId ||

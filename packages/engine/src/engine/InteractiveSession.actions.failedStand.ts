@@ -5,7 +5,6 @@ import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { StandUpMode } from '@/types/gameplay/GameSessionMovementEvents';
 import type { DiceRoller } from '@/utils/gameplay/diceTypes';
 
-import { getHeatMovementPenalty } from '@/constants/heat';
 import {
   type Facing,
   MovementType,
@@ -21,7 +20,6 @@ import {
 } from '@/utils/gameplay/gameSession';
 import {
   calculateMovementHeat,
-  getMaxMP,
   getStandingCost,
 } from '@/utils/gameplay/movement';
 import {
@@ -35,10 +33,11 @@ import {
 import { pendingRuntimeMovementOptions } from '@/utils/gameplay/movement/declaredOptions';
 import { hexesEnteredAlongPath } from '@/utils/gameplay/movement/eventPath';
 import {
+  mayStandAfterFall,
   movingOnRefusal,
-  mpSpentBeforeFall,
   standInPlaceAfterFall,
 } from '@/utils/gameplay/movement/movingOnAfterFall';
+import { inPlaceStandUpPlan } from '@/utils/gameplay/movement/standInPlace';
 
 export function inPlaceWalkHeat(
   movementCapability: IMovementCapability | undefined,
@@ -63,7 +62,6 @@ export function commitFailedStandUpMovement(input: {
   readonly unitId: string;
   readonly from: IHexCoordinate;
   readonly facing: Facing;
-  readonly movementType: MovementType;
   readonly movementCapability: IMovementCapability;
   readonly standUpMode: StandUpMode;
   readonly pendingConversion: IPendingConversionMovementCost;
@@ -71,15 +69,12 @@ export function commitFailedStandUpMovement(input: {
 }): IGameSession {
   const failedStandPath: readonly IHexCoordinate[] = [input.from];
   const unit = input.session.currentState.units[input.unitId]!;
+  const plan = inPlaceStandUpPlan(unit, input.movementCapability);
   const { movementType, mpUsed: spentMp } = standInPlaceAfterFall(
     unit,
-    getMaxMP(
-      input.movementCapability,
-      MovementType.Walk,
-      getHeatMovementPenalty(unit.heat),
-    ),
+    plan.walkMP,
     {
-      movementType: input.movementType,
+      movementType: plan.movementType,
       mpUsed:
         getStandingCost(input.movementCapability, input.standUpMode) +
         input.pendingConversion.mpCost +
@@ -94,12 +89,10 @@ export function commitFailedStandUpMovement(input: {
     input.facing,
     movementType,
     spentMp,
-    movementType === input.movementType
-      ? inPlaceWalkHeat(input.movementCapability)
-      : calculateMovementHeat(movementType, 0, {
-          movementMode: input.movementCapability.movementMode,
-          movementHeatProfile: input.movementCapability.movementHeatProfile,
-        }),
+    // As `standInPlaceOrder` charges it.
+    unit.movingOnAfterFall
+      ? calculateMovementHeat(movementType, 0, input.movementCapability)
+      : inPlaceWalkHeat(input.movementCapability),
     failedStandPath,
     {
       standUpAttempt: true,
@@ -151,15 +144,9 @@ export function attemptOrderedStandUp(
     );
   if (!unit.movingOnAfterFall || !movementCapability) return attempt();
 
-  const runMP = getMaxMP(
-    movementCapability,
-    MovementType.Run,
-    getHeatMovementPenalty(unit.heat),
-  );
   if (
     movingOnRefusal(unit, MovementType.Walk, standUpMode) ||
-    runMP - mpSpentBeforeFall(unit) <
-      getStandingCost(movementCapability, standUpMode)
+    !mayStandAfterFall(unit, movementCapability, standUpMode)
   ) {
     return session;
   }
@@ -169,7 +156,6 @@ export function attemptOrderedStandUp(
       unitId,
       from: unit.position,
       facing: unit.facing,
-      movementType: MovementType.Walk,
       movementCapability,
       standUpMode,
       pendingConversion: pendingConversionMovementCost(unit),

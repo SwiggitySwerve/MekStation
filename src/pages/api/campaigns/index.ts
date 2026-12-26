@@ -2,12 +2,9 @@
  * /api/campaigns collection endpoint
  *
  * GET — returns `ICampaignSummary[]` for every stored campaign, newest
- * saved first. Lightweight projection — never the full body (design D7).
+ * saved first. Lightweight projection — never the full body.
  * Unreadable rows are omitted from the array and listed in
  * `X-MekStation-Campaign-List-Omissions` (id and reason only).
- *
- * Spec scenario this satisfies:
- *  - "List returns summaries only"
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

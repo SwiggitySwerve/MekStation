@@ -1,21 +1,9 @@
 /**
- * The RECOVERY STREAMS audience of `enable-saved-custom-unit-combat`
- * tasks line 6, which was inferred rather than asserted.
- *
- * Line 6 names four audiences: owners, opponents, spectators and
- * RECOVERY STREAMS. `customConstructionVisibility.test.ts` calls the fog
- * filter directly, and `customConstructionTransport.test.ts` drives a
- * host built by `ServerMatchHost.create` - its third channel is
- * `reconnect` on a LIVE host, not recovery. `MatchRecovery.ts` names
- * neither `fogOfWar` nor `redact`, so the recovery stream's redaction
- * rested on the transitive argument that a recovered host shares
- * `ServerMatchHostReplay`'s filter with a live one.
- *
- * This asserts it THROUGH the recovery path instead: the same three
- * viewers are served by a host that `recoverActiveMatches` rebuilt from
- * real durable SQLite after a cold reopen, with both saved designs
- * deleted from the mutable library first, and their deliveries are
- * compared against what the live host sent the same three viewers.
+ * A host that `recoverActiveMatches` rebuilt from SQLite after a cold reopen,
+ * with both saved designs deleted from the library first, redacts for owner,
+ * opponent and spectator as the live host did.
+ * `customConstructionTransport.test.ts` covers only a reconnect to a live
+ * host.
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -47,16 +35,6 @@ import { DurableMatchStore } from '../DurableMatchStore';
 import { recoverActiveMatches } from '../MatchRecovery';
 import { buildMatchHostBootstrapFromMeta } from '../matchUnitBootstrap';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
-
-// B14 seam: this suite pins the existing per-viewer fog filter beneath the
-// B14 refusal. Production has no per-viewer reveal projection and refuses.
-jest.mock('@/lib/multiplayer/server/fogMatchAdmission', () => ({
-  ...jest.requireActual<
-    typeof import('@/lib/multiplayer/server/fogMatchAdmission')
-  >('@/lib/multiplayer/server/fogMatchAdmission'),
-  noPerViewerRevealProjection: () => false,
-  matchLacksRevealProjection: async () => false,
-}));
 
 const AT = '3025-09-09T00:00:00.000Z';
 const MATCH_ID = 'custom-combat-recovery-delivery';
@@ -196,17 +174,20 @@ function unitFieldIds(
   const unitId = typeof record.id === 'string' ? record.id : undefined;
   const present =
     unitId !== undefined && record[field] !== undefined ? [unitId] : [];
+  // A view names an own unit twice: in its roster and in its state.
   return [
-    ...present,
-    ...Object.entries(record)
-      .filter(
-        ([key]) =>
-          key !== 'customUnitDefinition' &&
-          key !== 'weaponLocationById' &&
-          key !== 'ammoConstruction' &&
-          key !== 'criticalSlotManifest',
-      )
-      .flatMap(([, child]) => unitFieldIds(child, field)),
+    ...new Set([
+      ...present,
+      ...Object.entries(record)
+        .filter(
+          ([key]) =>
+            key !== 'customUnitDefinition' &&
+            key !== 'weaponLocationById' &&
+            key !== 'ammoConstruction' &&
+            key !== 'criticalSlotManifest',
+        )
+        .flatMap(([, child]) => unitFieldIds(child, field)),
+    ]),
   ];
 }
 

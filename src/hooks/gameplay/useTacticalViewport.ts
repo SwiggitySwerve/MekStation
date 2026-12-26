@@ -1,34 +1,20 @@
 /**
  * useTacticalViewport
  *
- * Returns the active `IViewportProfile` for the tactical command shell.
+ * Returns the active breakpoint for the tactical command shell.
  *
  * Breakpoint detection is derived from the canonical layout breakpoints in
  * `packages/engine/src/constants/layout.ts`. The `constrained-height` variant takes priority
  * over width-based breakpoints when the viewport height falls below
  * `TACTICAL_MIN_HEIGHT_PX` (600 px).
- *
- * Input-mode detection uses the same fingerprinting approach as
- * `src/hooks/useDeviceType.ts` (ontouchstart + hover media query). User
- * density preference from `useTacticalSettingsStore` (§2.2) overlays the
- * breakpoint default when set.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 
-import type {
-  IViewportProfile,
-  InputMode,
-  PanelDensity,
-  TacticalBreakpoint,
-} from '@/types/gameplay/TacticalViewportInterfaces';
+import type { TacticalBreakpoint } from '@/types/gameplay/TacticalViewportInterfaces';
 
 import { BREAKPOINTS } from '@/constants/layout';
-import {
-  DEFAULT_DENSITY_PER_BREAKPOINT,
-  RESPONSIVE_SLOT_PROFILES,
-  TACTICAL_MIN_HEIGHT_PX,
-} from '@/types/gameplay/TacticalViewportInterfaces';
+import { TACTICAL_MIN_HEIGHT_PX } from '@/types/gameplay/TacticalViewportInterfaces';
 
 // ---------------------------------------------------------------------------
 // Resize debounce
@@ -69,90 +55,39 @@ function resolveBreakpoint(width: number, height: number): TacticalBreakpoint {
   return 'ultrawide'; // >= 1536 px
 }
 
-/**
- * Detect the primary input modality via capability fingerprinting.
- *
- * Touch capability: `ontouchstart` in window OR maxTouchPoints > 0.
- * Hover capability: `(hover: hover)` media query.
- *
- * If both are present (hybrid device) we prefer `touch` so targets are
- * large enough for either input method.
- */
-function detectInputMode(): InputMode {
-  if (typeof window === 'undefined') return 'mouse';
-  const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-  if (isTouch) return 'touch';
-  return 'mouse';
+/** The breakpoint of the current window; desktop during server rendering. */
+function currentBreakpoint(): TacticalBreakpoint {
+  if (typeof window === 'undefined') return 'desktop';
+  return resolveBreakpoint(window.innerWidth, window.innerHeight);
 }
-
-// ---------------------------------------------------------------------------
-// SSR-safe default
-// ---------------------------------------------------------------------------
-
-/**
- * Safe profile emitted during SSR or before the first window measurement.
- * Defaults to desktop so the first server render is correct for most users.
- */
-const SSR_DEFAULT: IViewportProfile = {
-  breakpoint: 'desktop',
-  slotReallocation: RESPONSIVE_SLOT_PROFILES.desktop,
-  inputMode: 'mouse',
-  density: DEFAULT_DENSITY_PER_BREAKPOINT.desktop,
-};
 
 // ---------------------------------------------------------------------------
 // Hook
 // ---------------------------------------------------------------------------
 
 /**
- * Returns the active `IViewportProfile` for the tactical HUD.
+ * Returns the active tactical HUD breakpoint.
  *
- * The profile updates on every debounced `resize` event. Consumers can use
- * `profile.breakpoint`, `profile.slotReallocation`, `profile.inputMode`, and
- * `profile.density` to adapt their rendering without running independent media
- * queries.
- *
- * @param densityOverride - Optional user density preference from
- *   `useTacticalSettingsStore`. When provided, overrides the breakpoint
- *   default density.
+ * It updates on every debounced `resize` event, so consumers can adapt their
+ * rendering without running independent media queries.
  */
-export function useTacticalViewport(
-  densityOverride?: PanelDensity,
-): IViewportProfile {
-  // Build the profile from current window dimensions + input detection.
-  const buildProfile = useCallback((): IViewportProfile => {
-    if (typeof window === 'undefined') return SSR_DEFAULT;
-
-    const width = window.innerWidth;
-    const height = window.innerHeight;
-    const breakpoint = resolveBreakpoint(width, height);
-    const inputMode = detectInputMode();
-    const density: PanelDensity =
-      densityOverride ?? DEFAULT_DENSITY_PER_BREAKPOINT[breakpoint];
-
-    return {
-      breakpoint,
-      slotReallocation: RESPONSIVE_SLOT_PROFILES[breakpoint],
-      inputMode,
-      density,
-    };
-  }, [densityOverride]);
-
-  const [profile, setProfile] = useState<IViewportProfile>(() =>
-    buildProfile(),
-  );
+export function useTacticalViewport(): {
+  readonly breakpoint: TacticalBreakpoint;
+} {
+  const [breakpoint, setBreakpoint] =
+    useState<TacticalBreakpoint>(currentBreakpoint);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
     // Trigger an immediate measurement to replace the lazy-init value.
-    setProfile(buildProfile());
+    setBreakpoint(currentBreakpoint());
 
     let timeoutId: ReturnType<typeof setTimeout>;
     const handleResize = () => {
       clearTimeout(timeoutId);
       timeoutId = setTimeout(() => {
-        setProfile(buildProfile());
+        setBreakpoint(currentBreakpoint());
       }, RESIZE_DEBOUNCE_MS);
     };
 
@@ -161,7 +96,7 @@ export function useTacticalViewport(
       window.removeEventListener('resize', handleResize);
       clearTimeout(timeoutId);
     };
-  }, [buildProfile]);
+  }, []);
 
-  return profile;
+  return { breakpoint };
 }

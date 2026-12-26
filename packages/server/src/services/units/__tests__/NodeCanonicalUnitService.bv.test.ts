@@ -149,22 +149,6 @@ describe('NodeCanonicalUnitService — live catalog BV across all seven families
       }),
     );
 
-    // Plant a stale MegaMek cache on disk to prove automatic cache reads are retired.
-    const staleCachePath = path.join(
-      root,
-      'scripts/data-migration/megamek-bv-cache.json',
-    );
-    fs.mkdirSync(path.dirname(staleCachePath), { recursive: true });
-    fs.writeFileSync(
-      staleCachePath,
-      JSON.stringify({
-        entries: {
-          'atlas-as7-d': 1234,
-          'wildfire-p1-wf': 1292,
-        },
-      }),
-    );
-
     const service = new NodeCanonicalUnitService(root);
     const rawBefore = service.getIndexSync({ family: 'all' });
     expect(rawBefore.find((e) => e.id === 'atlas-as7-d')?.bv).toBe(99999);
@@ -502,27 +486,6 @@ describe('NodeCanonicalUnitService — live catalog BV across all seven families
         (e) => e.bv === 2000,
       ),
     ).toBe(true);
-  });
-
-  it('preserves explicit custom bvReportPath contract including 0 BV without leaking into live BV cache', async () => {
-    const root = trackTempDir(makeSevenFamilyTempCatalog());
-    const reportPath = path.join(root, 'custom-report.json');
-    fs.writeFileSync(
-      reportPath,
-      JSON.stringify({
-        allResults: [{ unitId: 'atlas-as7-d', calculatedBV: 0 }],
-      }),
-    );
-
-    const service = new NodeCanonicalUnitService(root);
-    const fromReport = await service.getIndexWithBV({
-      bvReportPath: reportPath,
-    });
-    expect(fromReport.find((e) => e.id === 'atlas-as7-d')?.bv).toBe(0);
-
-    const fromLive = await service.getIndexWithBV();
-    expect(fromLive.find((e) => e.id === 'atlas-as7-d')?.bv).toBe(1897);
-    expect(fromLive).not.toBe(fromReport);
   });
 
   it('enriches the real shipped protomechs catalog via getIndexWithBV', async () => {

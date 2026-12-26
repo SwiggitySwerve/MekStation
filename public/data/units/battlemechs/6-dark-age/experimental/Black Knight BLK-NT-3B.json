@@ -82,6 +82,11 @@
     {
       "id": "small-laser",
       "location": "RIGHT_TORSO"
+    },
+    {
+      "id": "mediumshield",
+      "location": "RIGHT_ARM",
+      "slots": [7, 8, 9, 10, 11]
     }
   ],
   "criticalSlots": {

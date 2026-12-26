@@ -1,6 +1,5 @@
 /**
- * Durable correction-lease records and their typed refusals
- * (add-authoritative-history-branches task 2.1; design D2).
+ * Durable correction-lease records and their typed refusals.
  *
  * A correction lease is the durable permission to rebuild one stream's
  * history: an opaque id, the owner holding it, an expiry, a monotonically
@@ -73,13 +72,6 @@ export interface ICorrectionLeaseRequest extends IExpectedHeadBinding {
   readonly owner: string;
   readonly actor: string;
   readonly reason: string;
-  readonly ttlMs: number;
-}
-
-/** A renewal names the lease it holds and how much longer it wants. */
-export interface ICorrectionLeaseRenewal {
-  readonly leaseId: string;
-  readonly owner: string;
   readonly ttlMs: number;
 }
 
@@ -213,7 +205,7 @@ export function assertValidCorrectionLeaseRequest(
  * A zero or negative TTL would mint a lease that was never live, which the
  * `expires_at_ms > acquired_at_ms` CHECK also refuses.
  */
-export function assertPositiveTtl(ttlMs: number): void {
+function assertPositiveTtl(ttlMs: number): void {
   if (Number.isSafeInteger(ttlMs) && ttlMs > 0) return;
   throw new EventHistoryCorrectionLeaseError(
     'invalid-correction-lease-request',

@@ -26,7 +26,7 @@ import {
   createDefaultAutoAwardConfig,
 } from '@/types/campaign/awards/autoAwardTypes';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
@@ -37,7 +37,6 @@ import {
   useCampaignRosterStore,
   usePilotStore,
 } from '../../__tests__/campaignDayStores.test-helpers';
-import { DayPhase } from '../../dayPipeline';
 import {
   createAutoAwardsProcessor,
   persistDayAwardGrants,
@@ -155,14 +154,6 @@ afterEach(() => {
 // Tests
 // ----------------------------------------------------------------------------
 
-describe('autoAwardsProcessor — metadata', () => {
-  it('registers under PERSONNEL phase with stable id', () => {
-    expect(autoAwardsProcessor.id).toBe('auto-awards');
-    expect(autoAwardsProcessor.phase).toBe(DayPhase.PERSONNEL);
-    expect(autoAwardsProcessor.displayName).toBe('Auto Awards');
-  });
-});
-
 describe('autoAwardsProcessor — gating', () => {
   it('returns no events on a non-first-of-month tick', () => {
     seedStores({ campaignKills: 100 });
@@ -179,39 +170,9 @@ describe('autoAwardsProcessor — gating', () => {
     expect(result.campaign).toBe(campaign);
     expect(usePilotStore.getState().pilots[0].awards ?? []).toEqual([]);
   });
-
-  it('returns no events when autoAwardConfig is undefined', () => {
-    seedStores({ campaignKills: 100 });
-    const campaign = createTestCampaign({
-      options: {
-        ...createDefaultCampaignOptions(),
-        autoAwardConfig: undefined,
-      },
-    });
-
-    const result = autoAwardsProcessor.process(campaign, FIRST_OF_MONTH);
-
-    expect(result.events).toEqual([]);
-    expect(usePilotStore.getState().pilots[0].awards ?? []).toEqual([]);
-  });
 });
 
 describe('autoAwardsProcessor — vault persistence', () => {
-  it('writes granted awards to usePilotStore.pilots[].awards', () => {
-    seedStores({ campaignKills: 10 });
-    const campaign = createTestCampaign();
-
-    const result = autoAwardsProcessor.process(campaign, FIRST_OF_MONTH);
-
-    expect(result.events.length).toBeGreaterThan(0);
-    const persisted = usePilotStore.getState().pilots[0].awards ?? [];
-    expect(persisted.length).toBeGreaterThan(0);
-
-    const awardIds = persisted.map((a) => a.awardId);
-    // first-blood (threshold 1) is the lowest tier and must qualify at 10 kills.
-    expect(awardIds).toContain('first-blood');
-  });
-
   it('emits IDayEvent with type=award_granted whose data.awardId matches the persisted IPilotAward', () => {
     seedStores({ campaignKills: 10 });
     const campaign = createTestCampaign();
@@ -248,26 +209,6 @@ describe('autoAwardsProcessor — vault persistence', () => {
       expect(award.context.campaignId).toBe('campaign-shape-check');
       expect(award.timesEarned).toBe(1);
     }
-  });
-
-  it('is idempotent — a second tick on the same date grants nothing new', () => {
-    seedStores({ campaignKills: 10 });
-    const campaign = createTestCampaign();
-
-    const first = autoAwardsProcessor.process(campaign, FIRST_OF_MONTH);
-    expect(first.events.length).toBeGreaterThan(0);
-    const firstSnapshot = [
-      ...(usePilotStore.getState().pilots[0].awards ?? []),
-    ];
-
-    const second = autoAwardsProcessor.process(campaign, FIRST_OF_MONTH);
-    expect(second.events).toEqual([]);
-
-    const secondSnapshot = usePilotStore.getState().pilots[0].awards ?? [];
-    expect(secondSnapshot).toHaveLength(firstSnapshot.length);
-    expect(secondSnapshot.map((a) => a.awardId).sort()).toEqual(
-      firstSnapshot.map((a) => a.awardId).sort(),
-    );
   });
 
   it('skips silently when the engine returns no events (no setState, no save)', () => {

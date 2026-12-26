@@ -3,7 +3,7 @@
  * the 'infantry' terrain profile; mechanized ones are a tracked, wheeled or
  * hover mover with the infantry road-bonus profile.
  */
-import type { IHexCoordinate } from '@/types/gameplay';
+import type { IHexCoordinate, MovementTravelMode } from '@/types/gameplay';
 
 import {
   TerrainType,
@@ -11,13 +11,13 @@ import {
 } from '@/types/gameplay/TerrainTypes';
 
 import type { IMovementCostContext } from './costContext';
-import type { UnitMovementType } from './types';
 
 import { hasDirectionalCliffTopTowards } from './cliffTerrain';
+import { motiveBars } from './vehicleTerrain';
 
 /** Whether the mover is infantry that walks or jumps on its own terms. */
 function isFootBound(
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   context: IMovementCostContext,
 ): boolean {
   return (
@@ -30,7 +30,7 @@ function isFootBound(
 
 /** Whether the mover is a mechanized platoon that drives or hovers. */
 function isMechanized(
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   context: IMovementCostContext,
 ): boolean {
   return (
@@ -41,35 +41,14 @@ function isMechanized(
   );
 }
 
-/** Whether a mechanized motive cannot cross this feature. */
-function stopsVehicleInfantry(
-  { type, level }: ITerrainFeature,
-  movementType: UnitMovementType,
-): boolean {
-  const wheeled = movementType === 'wheeled';
-  switch (type) {
-    case TerrainType.LightWoods:
-      return movementType !== 'tracked';
-    case TerrainType.HeavyWoods:
-      return true;
-    case TerrainType.Rough:
-      return wheeled || level >= 2;
-    case TerrainType.Rubble:
-      return wheeled || level >= 6;
-    case TerrainType.Snow:
-      return wheeled && level >= 2;
-    default:
-      return false;
-  }
-}
-
 /**
  * Why infantry may not enter a hex: water for those on foot (a beast wades as
- * deep as it can, ConvInfantry.java:1953), and each mechanized motive's terrain unless a road or bridge crosses it (MegaMek
+ * deep as it can, ConvInfantry.java:1953) or landed from flight, and each
+ * mechanized motive's terrain unless a road or bridge crosses it (MegaMek
  * 48fcb2f64, ConvInfantry.java:1861-1958, BattleArmor.java:1972).
  */
 export function infantryEntryBlockedReason(input: {
-  readonly movementType: UnitMovementType;
+  readonly movementType: MovementTravelMode;
   readonly terrain: {
     readonly terrainFeatures: readonly ITerrainFeature[];
     readonly hasPavementSurfaceFeature: boolean;
@@ -81,7 +60,7 @@ export function infantryEntryBlockedReason(input: {
   const { movementType, terrain, context } = input;
   if (terrain.hasPavementSurfaceFeature) return undefined;
   if (
-    isFootBound(movementType, context) &&
+    (isFootBound(movementType, context) || context.landedInfantry) &&
     terrain.waterLevel > (context.infantryTraits?.mount?.maxWaterDepth ?? 0) &&
     !terrain.hasSurfaceIce &&
     !context.waterCapability?.fullyAmphibious
@@ -90,9 +69,7 @@ export function infantryEntryBlockedReason(input: {
   }
   if (
     isMechanized(movementType, context) &&
-    terrain.terrainFeatures.some((feature) =>
-      stopsVehicleInfantry(feature, movementType),
-    )
+    terrain.terrainFeatures.some((feature) => motiveBars(feature, movementType))
   ) {
     return 'Terrain blocks mechanized infantry';
   }
@@ -106,7 +83,7 @@ export function infantryEntryBlockedReason(input: {
  */
 export function infantryFeatureCost(
   { type, level }: ITerrainFeature,
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   context: IMovementCostContext,
 ): number | undefined {
   const onFoot = isFootBound(movementType, context);
@@ -135,7 +112,7 @@ export function infantryFeatureCost(
  * flight (MegaMek 48fcb2f64, MoveStep.java:4032-4040).
  */
 export function infantryCliffBlockedReason(input: {
-  readonly movementType: UnitMovementType;
+  readonly movementType: MovementTravelMode;
   readonly context: IMovementCostContext;
   readonly fromCoord: IHexCoordinate;
   readonly toCoord: IHexCoordinate;

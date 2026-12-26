@@ -7,7 +7,6 @@ import {
   getVehicleArmorEditorLayout,
   getVehicleArmorEditorFigures,
   getMaxVehicleArmorForLocation,
-  selectVehicleBarMaterialRating,
   type VehicleArmorLocation,
 } from '@/utils/construction/vehicle/editorArmor';
 import { isValidWeight } from '@/utils/physical/weightUtils';
@@ -53,7 +52,7 @@ export function VehicleArmorTab({
   const armorType = useVehicleStore((s) => s.armorType);
   const usesBarArmor = useVehicleStore((s) => s.usesBarArmor);
   const barRating = useVehicleStore((s) => s.barRating);
-  const barMaterialRating = useVehicleStore(selectVehicleBarMaterialRating);
+  const barMaterialRating = useVehicleStore((s) => s.barMaterialRating);
   const armorTechRating = useVehicleStore((s) => s.armorTechRating);
   const armorTonnage = useVehicleStore((s) => s.armorTonnage);
   const armorAllocation = useVehicleStore((s) => s.armorAllocation);
@@ -162,9 +161,9 @@ export function VehicleArmorTab({
   );
 
   const handleAutoAllocate = useCallback(() => {
-    if (readOnly || !view.canAutoAllocate || !layout.canAutoAllocate) return;
+    if (readOnly || !view.canAutoAllocate) return;
     autoAllocate();
-  }, [readOnly, view.canAutoAllocate, layout.canAutoAllocate, autoAllocate]);
+  }, [readOnly, view.canAutoAllocate, autoAllocate]);
 
   const handleMaximizeArmor = useCallback(() => {
     if (readOnly || !view.canMaximize || !isValidWeight(maxUsefulTonnage)) {
@@ -209,17 +208,13 @@ export function VehicleArmorTab({
             offReason={
               view.unavailableReason
                 ? { id: unavailableId }
-                : {
-                    text: layout.canAutoAllocate
-                      ? 'Raise the armor weight to get points to allocate.'
-                      : 'Automatic allocation is unavailable for this armor layout.',
-                  }
+                : { text: 'Raise the armor weight to get points to allocate.' }
             }
             readOnly={readOnly}
             onAutoAllocate={handleAutoAllocate}
             onMaximize={handleMaximizeArmor}
             onClear={clearAllArmor}
-            canAutoAllocate={view.canAutoAllocate && layout.canAutoAllocate}
+            canAutoAllocate={view.canAutoAllocate}
             canMaximize={view.canMaximize}
           />
         </section>

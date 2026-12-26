@@ -5,6 +5,7 @@
 import type { WeaponCategory } from '@/types/equipment/weapons/interfaces';
 
 import type { AimedLocation } from './CombatLocationTypes';
+import type { AirReach, AttackValues } from './CombatWeaponTypes';
 import type { ILayoutConfig } from './GameplayUIMapTokenTypes';
 import type { IToHitModifier } from './GameSessionInterfaces';
 import type { IMovementInvalidPayload } from './GameSessionMovementEvents';
@@ -19,35 +20,6 @@ import type { VehicleArmorLocation } from './VehicleCombatInterfaces';
 
 import { DEFAULT_LAYOUT_CONFIG } from './GameplayUIMapTokenTypes';
 import { GamePhase, type GameSide } from './GameSessionInterfaces';
-
-export interface IMovementPreview {
-  /** Unit being moved */
-  readonly unitId: string;
-  /** Starting position */
-  readonly from: IHexCoordinate;
-  /** Target position */
-  readonly to: IHexCoordinate;
-  /** Path of hexes traversed */
-  readonly path: readonly IHexCoordinate[];
-  /** Proposed facing */
-  readonly facing: Facing;
-  /** Movement type */
-  readonly movementType: MovementType;
-  /** MP cost */
-  readonly mpCost: number;
-  /** MP available */
-  readonly mpAvailable: number;
-  /** Heat that will be generated */
-  readonly heatGenerated: number;
-  /** Target movement modifier (TMM) */
-  readonly tmm: number;
-  /** To-hit penalty from movement */
-  readonly toHitPenalty: number;
-  /** Is this movement valid? */
-  readonly isValid: boolean;
-  /** Validation error message if invalid */
-  readonly errorMessage?: string;
-}
 
 /**
  * Hex highlight for movement range display.
@@ -107,57 +79,11 @@ export interface IMovementRangeModeOption {
   readonly movementInvalidDetails?: string;
 }
 
-export interface IMovementRangeHex {
+export interface IMovementRangeHex extends IMovementRangeModeOption {
   /** Hex position */
   readonly hex: IHexCoordinate;
-  /** MP cost to reach */
-  readonly mpCost: number;
-  /** Terrain modifier paid on the final step into this hex. */
-  readonly terrainCost?: number;
-  /** MP charged for facing changes along the projected path. */
-  readonly turningCost?: number;
-  /** Elevation delta from the previous path hex into this hex. */
-  readonly elevationDelta?: number;
-  /** Elevation MP paid on the final step into this hex. */
-  readonly elevationCost?: number;
   /** Canonical path used to reach this hex, when pathfinding produced one. */
   readonly path?: readonly IHexCoordinate[];
-  /** Player-facing reason this hex is blocked or illegal. */
-  readonly blockedReason?: string;
-  /** Engine-aligned movement rejection reason for illegal destinations. */
-  readonly movementInvalidReason?: IMovementInvalidPayload['reason'];
-  /** Engine-style detail string paired with movementInvalidReason. */
-  readonly movementInvalidDetails?: string;
-  /** Heat generated if the unit commits movement to this hex. */
-  readonly heatGenerated?: number;
-  /** Represented conversion steps reserved before this movement projection. */
-  readonly conversionStepCount?: number;
-  /** MP reserved by represented conversion steps before this movement projection. */
-  readonly conversionMpCost?: number;
-  /** Represented altitude-control steps reserved before this movement projection. */
-  readonly altitudeControlStepCount?: number;
-  /** MP reserved by represented altitude-control steps before this movement projection. */
-  readonly altitudeControlMpCost?: number;
-  /** True when altitude controls, not ground movement, own this projection. */
-  readonly altitudeControlRequired?: boolean;
-  /** Altitude-control motive that owns this projection, when represented. */
-  readonly altitudeControlMode?: 'vtol' | 'wige';
-  /** Represented altitude that triggered altitude-control ownership. */
-  readonly altitudeControlAltitude?: number;
-  /** True when source-backed WiGE rules will force a landing after this move. */
-  readonly automaticLandingRequired?: boolean;
-  /** Player-facing reason for the automatic landing consequence. */
-  readonly automaticLandingReason?: string;
-  /** Motive mode whose automatic landing rule owns this consequence. */
-  readonly automaticLandingMode?: 'wige';
-  /** Hexes moved for the automatic landing minimum-distance check. */
-  readonly automaticLandingDistance?: number;
-  /** Minimum hex distance needed to remain airborne for this unit. */
-  readonly automaticLandingMinimumDistance?: number;
-  /** True when a hull-down unit must leave hull-down before this movement can resolve. */
-  readonly hullDownExitRequired?: boolean;
-  /** MP reserved for leaving hull-down before entering the projected path. */
-  readonly hullDownExitCost?: number;
   /** True when a prone unit must stand before this movement can resolve. */
   readonly standUpRequired?: boolean;
   /** Normal stand-up or TacOps careful stand. */
@@ -178,18 +104,9 @@ export interface IMovementRangeHex {
   readonly standUpPsrImpossibleReason?: string;
   /** Reason stand-up succeeds without a PSR, when projected. */
   readonly standUpPsrAutomaticSuccessReason?: string;
-  readonly movementMode?: string;
   /** Same-hex movement options when walk/run/jump projections overlap. */
   readonly movementModeOptions?: readonly IMovementRangeModeOption[];
-  /** Is this hex reachable with current MP? */
-  readonly reachable: boolean;
-  /** Movement type to reach (walk/run/jump) */
-  readonly movementType: MovementType;
 }
-
-// =============================================================================
-// Attack Preview Types
-// =============================================================================
 
 /**
  * Preview data for a potential attack.
@@ -245,34 +162,6 @@ export interface IWeaponAttackPreview {
   readonly unavailableReason?: string;
 }
 
-// =============================================================================
-// Record Sheet Display Types
-// =============================================================================
-
-/**
- * Location status for record sheet display.
- */
-export interface ILocationStatus {
-  /** Location name */
-  readonly location: string;
-  /** Display name */
-  readonly displayName: string;
-  /** Current armor */
-  readonly armor: number;
-  /** Maximum armor */
-  readonly maxArmor: number;
-  /** Current structure */
-  readonly structure: number;
-  /** Maximum structure */
-  readonly maxStructure: number;
-  /** Is location destroyed? */
-  readonly destroyed: boolean;
-  /** Rear armor (for torsos) */
-  readonly rearArmor?: number;
-  /** Maximum rear armor */
-  readonly maxRearArmor?: number;
-}
-
 /**
  * Weapon status for record sheet display.
  */
@@ -320,8 +209,7 @@ export interface IWeaponStatus {
    */
   readonly ammoMax?: number;
   /**
-   * Per `add-interactive-combat-core-ui` § 7.3: weapons may be jammed
-   * (UAC / RAC jam, or future weapon-specific jam mechanics). Jammed
+   * Weapons may be jammed (UAC / RAC jam). Jammed
    * weapons render disabled with a "JAMMED" badge and never resolve
    * hits this turn. Separate from `destroyed` so a later clear-jam
    * action can transition back.
@@ -341,6 +229,19 @@ export interface IWeaponStatus {
     readonly extreme?: number;
     readonly minimum?: number;
   };
+  /** How far a gun of an aircraft reaches in the air. */
+  readonly airReach?: AirReach;
+  /** What it deals in each bracket there. */
+  readonly attackValues?: AttackValues;
+  /** Set while the ranges are those of the air. */
+  readonly inFlight?: boolean;
+  /** How far it shoots under water; absent for one that is silent there. */
+  readonly rangesBelow?: IWeaponStatus['ranges'];
+  /**
+   * Set while the gun is under water (`underwaterGuns.ts`): it fires there,
+   * over the ranges it has below, or not at all.
+   */
+  readonly underWater?: 'fires' | 'silent';
   /** True for represented torpedo weapons that must remain in water. */
   readonly isTorpedo?: boolean;
   /**
@@ -355,8 +256,8 @@ export interface IWeaponStatus {
 }
 
 /**
- * Per `add-interactive-combat-core-ui` § 8: compact Special Pilot
- * Ability projection used by the action panel. Full-fat `ISPADesignation`
+ * Compact Special Pilot Ability projection used by the action panel.
+ * Full-fat `ISPADesignation`
  * metadata lives on the pilot record; this shape is the minimum the UI
  * needs to list the ability and surface a description tooltip. Projection
  * happens in the gameplay store so render code stays dumb.
@@ -369,10 +270,6 @@ export interface IPilotSpaSummary {
   /** Short human description rendered as a hover tooltip. */
   readonly description: string;
 }
-
-// =============================================================================
-// Event Log Types
-// =============================================================================
 
 /**
  * Filter options for event log.
@@ -418,10 +315,6 @@ export interface IFormattedEvent {
   /** Timestamp */
   readonly timestamp: string;
 }
-
-// =============================================================================
-// Phase Controls Types
-// =============================================================================
 
 /**
  * Action available in the current phase.
@@ -516,34 +409,6 @@ export function getPhaseActions(
     }
   }
 }
-
-// =============================================================================
-// Replay Types
-// =============================================================================
-
-/**
- * Replay mode state.
- */
-export interface IReplayState {
-  /** Is replay mode active? */
-  readonly active: boolean;
-  /** Is replay playing? */
-  readonly playing: boolean;
-  /** Playback speed multiplier */
-  readonly speed: number;
-  /** Current event index */
-  readonly currentEventIndex: number;
-  /** Total events */
-  readonly totalEvents: number;
-  /** Current turn being displayed */
-  readonly displayTurn: number;
-  /** Current phase being displayed */
-  readonly displayPhase: GamePhase;
-}
-
-// =============================================================================
-// Gameplay Store Types
-// =============================================================================
 
 /**
  * UI state for the gameplay view.

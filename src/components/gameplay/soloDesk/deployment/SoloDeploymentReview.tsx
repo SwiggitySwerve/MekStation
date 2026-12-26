@@ -3,6 +3,7 @@
  * the offered terms and the campaign's current rules. Launch sends back the
  * server's own request unchanged.
  */
+import Link from 'next/link';
 import { useId, type ComponentProps, type ReactElement } from 'react';
 
 import type { SoloLaunch } from '@/types/campaign/SoloEncounter';
@@ -14,11 +15,14 @@ import type {
 import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
-import { Button } from '@/components/ui';
+import { Button, buttonClasses, Notice } from '@/components/ui';
+import { describeBattleConditions } from '@/constants/scenario/battleConditions';
+import { buildEncounterPreBattleHref } from '@/lib/encounters/encounterRouteIdentity';
 
 import {
   opponentLabel,
   pilotNameFor,
+  reviewedBattle,
   TERRAIN_LABEL,
 } from './soloDeploymentModel';
 import { OfferTerms } from './SoloDeploymentSections';
@@ -70,7 +74,8 @@ export function SoloDeploymentReview({
   onCancel,
 }: ISoloDeploymentReviewProps): ReactElement {
   const noRulesId = useId();
-  const { settings, offer, request, opponents } = status;
+  const { settings, offer, request, opponents, edited } = status;
+  const battle = reviewedBattle(settings, edited);
   const player = settings.rosterUnitIds.map((unitId) => {
     const unit = desk.units.find((item) => item.unit.unitId === unitId)?.unit;
     return unit
@@ -86,18 +91,31 @@ export function SoloDeploymentReview({
     settings.forceId;
   const rows: ComponentProps<typeof CampaignFactList>['facts'] = [
     { label: 'Force', value: forceName },
-    { label: 'Terrain', value: TERRAIN_LABEL[settings.terrain] },
-    { label: 'Map Radius', value: `${settings.radius} hexes` },
+    { label: 'Objective', value: battle.objective },
+    battle.mapName
+      ? { label: 'Map', value: battle.mapName }
+      : { label: 'Terrain', value: TERRAIN_LABEL[battle.terrain] },
+    { label: 'Map Radius', value: `${battle.radius} hexes` },
     {
       label: 'Turn Limit',
-      value: `Ends when turn ${settings.turnLimit} begins`,
+      value: battle.turnLimit
+        ? `Ends when turn ${battle.turnLimit} begins`
+        : 'None',
     },
     { label: 'Opponent', value: opponentLabel(settings.opponentRef) },
-    ...(settings.minefields
+    ...(battle.conditions
+      ? [
+          {
+            label: 'Conditions',
+            value: describeBattleConditions(battle.conditions),
+          },
+        ]
+      : []),
+    ...(battle.minefields
       ? [
           {
             label: 'Minefields',
-            value: `${settings.minefields.count} hidden`,
+            value: `${battle.minefields.count} hidden`,
           },
         ]
       : []),
@@ -105,6 +123,11 @@ export function SoloDeploymentReview({
 
   return (
     <div className="space-y-4">
+      {edited && (
+        <Notice tone="info">
+          This battle has changed since you prepared it. This is how it is now.
+        </Notice>
+      )}
       <div className="grid gap-4 md:grid-cols-2">
         <Lineup title="Your Lineup" items={player} />
         <Lineup
@@ -145,6 +168,12 @@ export function SoloDeploymentReview({
         >
           Launch Battle
         </Button>
+        <Link
+          href={buildEncounterPreBattleHref(request.selection.encounterId, {})}
+          className={buttonClasses('ghost')}
+        >
+          Change Map or Conditions
+        </Link>
         {!desk.rules && (
           <p id={noRulesId} className="text-text-theme-secondary text-sm">
             Confirm the battle rules before launching.

@@ -123,14 +123,6 @@ describe('movement stacking pure rule owner', () => {
       ).toBe(true);
     });
 
-    it('excludes destroyed, retreated, ejected, passenger, and DFA-in-flight units', () => {
-      expect(isMovementOccupant(unitState({ destroyed: true }))).toBe(false);
-      expect(isMovementOccupant(unitState({ hasRetreated: true }))).toBe(false);
-      expect(isMovementOccupant(unitState({ hasEjected: true }))).toBe(false);
-      expect(isMovementOccupant(unitState({ isPassenger: true }))).toBe(false);
-      expect(isMovementOccupant(unitState({ isMakingDFA: true }))).toBe(false);
-    });
-
     it('excludes units whose per-type combatState is destroyed, off-map, routed, or eliminated', () => {
       const destroyedAero = aeroState(
         'a-1',
@@ -1538,7 +1530,6 @@ describe('movement stacking pure rule owner', () => {
           hasRetreated: true,
         }),
         stackingUnit({ id: 'g-3', side: GameSide.Opponent, hasEjected: true }),
-        stackingUnit({ id: 'g-4', side: GameSide.Opponent, isPassenger: true }),
         stackingUnit({ id: 'g-5', side: GameSide.Opponent, isMakingDFA: true }),
         {
           unit: aeroState('g-6', GameSide.Opponent, UnitType.AEROSPACE, {

@@ -12,14 +12,15 @@ import {
   type RangedRules,
 } from '@/types/gameplay/HouseRules';
 
+import { isPopUpMineLauncher, popUpMineMekHit } from './battlearmor/popUpMines';
 import { type D6Roller, type DiceRoller } from './diceTypes';
 import { type calculateFiringArc } from './firingArc';
 import {
   determineCalledHitLocation,
   determineHitLocationFromRoll,
-  isLegLocation,
   type IHitLocationOptions,
 } from './hitLocation';
+import { isLegLocation } from './legLocations';
 import { resolveTargetCoverOptions } from './terrainCover';
 
 interface IResolveBattleMechHitLocationInput {
@@ -109,6 +110,29 @@ function hasRecordedTargetPartialCover(
 export function resolveBattleMechHitLocation(
   input: IResolveBattleMechHitLocationInput,
 ): IBattleMechHitLocationOutcome {
+  const struck = struckMekLocation(input);
+  // The water covers the legs of any other shot, and the rest of this one.
+  return input.weaponData.onlyLegs
+    ? {
+        ...struck,
+        absorbedByPartialCover: !isLegLocation(
+          struck.hitLocationResult.location,
+          input.targetState,
+        ),
+      }
+    : struck;
+}
+
+function struckMekLocation(
+  input: IResolveBattleMechHitLocationInput,
+): IBattleMechHitLocationOutcome {
+  const { weaponId, weaponName } = input.weaponData;
+  // A mine goes off under the center torso, whatever covers the target.
+  if (isPopUpMineLauncher(weaponId, weaponName))
+    return {
+      hitLocationResult: popUpMineMekHit(input.firingArc),
+      absorbedByPartialCover: false,
+    };
   const called = input.weaponData.calledShotDirection;
   if (called === 'high' || called === 'low') {
     // Neither table strikes what partial cover hides.
@@ -138,6 +162,7 @@ export function resolveBattleMechHitLocation(
       input.targetState,
     ),
     hullDown: input.targetState.hullDown === true,
+    isQuad: input.targetState.isQuad,
     modifiers: input.weaponData.modifiers ?? input.payload.modifiers ?? [],
     firingArc: input.firingArc,
     diceRoller: input.diceRoller,
@@ -174,6 +199,8 @@ export function resolveRecordedMekHit(input: {
   readonly rules?: RangedRules;
   readonly eligible: boolean;
   readonly hullDown: boolean;
+  /** Cover hides a quad's front legs too (QuadMek.java:622-655). */
+  readonly isQuad?: boolean;
   readonly modifiers: readonly IToHitModifier[];
   readonly firingArc: IResolveBattleMechHitLocationInput['firingArc'];
   readonly diceRoller: DiceRoller;
@@ -193,7 +220,7 @@ export function resolveRecordedMekHit(input: {
   return {
     hitLocationResult,
     absorbedByPartialCover:
-      effectivePartialCover && isLegLocation(hitLocationResult.location),
+      effectivePartialCover && isLegLocation(hitLocationResult.location, input),
   };
 }
 

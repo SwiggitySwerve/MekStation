@@ -1,14 +1,13 @@
 /**
- * Action-audit insert/row guards (authority-audit PR 4).
+ * Action-audit insert/row guards.
  *
  * Closed-set and identity law live here so the SQLite adapter stays a
  * persistence seam. Safe reason codes are id-free; private free-text
- * belongs in PR 5 (design D4).
+ * belongs in the private-record store (`IPrivateRecordRepository`).
  */
 
-import { isSqliteUniqueConstraintError } from '@/services/persistence/sqliteConstraintErrors';
-
 import {
+  ACTION_AUDIT_LIFECYCLE_STATES,
   ActionAuditError,
   isActionAuditActorRole,
   isActionAuditSafeReasonCode,
@@ -45,15 +44,6 @@ const DIGEST = /^[0-9a-f]{64}$/;
 /** True when a string has non-whitespace content. */
 export function isNonempty(value: string): boolean {
   return value.trim().length > 0;
-}
-
-/**
- * True for SQLite UNIQUE failures on this table's primary key. Delegates
- * to the shared realm-safe predicate: an `instanceof Error` gate lets a
- * cross-realm constraint error escape untyped.
- */
-export function isUniqueViolation(error: unknown): boolean {
-  return isSqliteUniqueConstraintError(error);
 }
 
 /**
@@ -207,15 +197,8 @@ function assertCommittedRange(
 
 /** Parses a stored lifecycle; unknown values are corrupt storage. */
 function parseLifecycle(value: string): ActionAuditLifecycleState {
-  if (
-    value === 'accepted' ||
-    value === 'rejected' ||
-    value === 'vetoed' ||
-    value === 'timed-out' ||
-    value === 'published'
-  ) {
-    return value;
-  }
+  const state = ACTION_AUDIT_LIFECYCLE_STATES.find((known) => known === value);
+  if (state !== undefined) return state;
   throw new ActionAuditError(
     'invalid-record',
     'Stored action-audit lifecycle is not a known state',

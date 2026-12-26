@@ -14,6 +14,7 @@ import {
   LobbyMatchHeader,
   MatchPageHeader,
   sessionErrorNotice,
+  signInEndedText,
 } from '@/pages-modules/multiplayer/LobbyMatchFrame';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 
@@ -132,6 +133,12 @@ export default function SpectatePage(): React.ReactElement {
   useEffect(() => {
     if (admissionRefused) reRegister();
   }, [admissionRefused, reRegister]);
+  const signInEnded = signInEndedText(session.closedInfo?.code);
+  useEffect(() => {
+    if (!signInEnded) return;
+    setTokenState(null);
+    setAuthError(signInEnded);
+  }, [signInEnded, setTokenState]);
   useEffect(() => {
     if (session.status === 'ready') markBound();
   }, [session.status, markBound]);
@@ -184,7 +191,9 @@ export default function SpectatePage(): React.ReactElement {
         status={session.status}
         pausedInfo={session.pausedInfo}
         closedInfo={session.closedInfo}
+        onReconnect={session.reconnectNow}
         intentError={session.intentError}
+        wentBackTo={session.wentBackTo}
         onClearIntentError={session.clearIntentError}
         onSendGameIntent={session.sendGameIntent}
         clientLifecycle={session.clientLifecycle}

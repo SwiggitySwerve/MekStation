@@ -6,6 +6,7 @@ export {
 export const PUNCH_DAMAGE_DIVISOR = 10;
 export const KICK_DAMAGE_DIVISOR = 5;
 export const KICK_TO_HIT_BONUS = 2;
+export const SHOULDER_PUSH_MODIFIER = 2;
 export const PUSH_TO_HIT_BONUS = 1;
 export const CHARGE_DAMAGE_DIVISOR = 10;
 export const CHARGE_HIT_PSR_MODIFIER = 2;
@@ -17,14 +18,13 @@ export const DFA_HIT_ATTACKER_PSR_MODIFIER = 4;
 /** The fall roll for landing on the back, turned to face the other way. */
 export const DFA_MISS_FALL_ROLL = 4;
 export const DFA_MISS_FALL_HEIGHT = 2;
-// Lance damage is doubled when the attacker is charging. Base damage of every
-// hand weapon: packages/engine/src/types/equipment/physicalWeaponFormulas.json.
-export const LANCE_CHARGE_DAMAGE_MULTIPLIER = 2;
+// Base damage of every hand weapon:
+// packages/engine/src/types/equipment/physicalWeaponFormulas.json.
 export const LANCE_TO_HIT_MODIFIER = 1;
 export const FLAIL_TO_HIT_MODIFIER = 0;
 export const WRECKING_BALL_TO_HIT_MODIFIER = 1;
 
-// Per task 6.4 / 7.4: charge + DFA damage splits into 5-point clusters
+// Charge + DFA damage splits into 5-point clusters
 // before hit-location resolution. Damage under 5 is a single cluster.
 export const PHYSICAL_CLUSTER_SIZE = 5;
 export const UPPER_ARM_PUNCH_MODIFIER = 2;

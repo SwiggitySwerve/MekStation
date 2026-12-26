@@ -2,7 +2,7 @@
  * Morale Signal Gatherer — distil a day into `IMoraleSignals`
  *
  * Pure function, no IO. The morale processor needs a fixed, enumerated set
- * of morale-affecting signals for the day (design D8). This module derives
+ * of morale-affecting signals for the day. This module derives
  * those signals deterministically from:
  *
  *   - `campaign.recentlyAppliedOutcomes` — battle outcomes applied this day
@@ -26,14 +26,6 @@ import { isWithinOutcomeRetention } from '../appliedOutcomes';
 import { type IDayEvent } from '../dayPipeline';
 
 /**
- * Campaign extension carrying the outcomes applied earlier in the day. The
- * post-battle processor stages applied outcomes on `recentlyAppliedOutcomes`.
- */
-interface ICampaignWithRecentOutcomes extends ICampaign {
-  readonly recentlyAppliedOutcomes?: readonly IAppliedCombatOutcome[];
-}
-
-/**
  * The applied outcomes still within retention on `asOf`. The window is in
  * IN-GAME days from `appliedOn`; `capturedAt` is a wall-clock instant and is
  * never compared with the campaign date (see `appliedOutcomes.ts`).
@@ -42,8 +34,7 @@ export function filterRecentMoraleOutcomes(
   campaign: ICampaign,
   asOf: Date = campaign.currentDate,
 ): readonly IAppliedCombatOutcome[] {
-  const extended = campaign as ICampaignWithRecentOutcomes;
-  return (extended.recentlyAppliedOutcomes ?? []).filter((outcome) =>
+  return (campaign.recentlyAppliedOutcomes ?? []).filter((outcome) =>
     isWithinOutcomeRetention(outcome, asOf),
   );
 }
@@ -88,13 +79,7 @@ export function gatherMoraleSignals(
   let desertions = 0;
   for (const event of dayEvents) {
     if (event.type !== 'turnover_departure') continue;
-    const departureType = event.data?.departureType;
-    if (
-      typeof departureType === 'string' &&
-      departureType.toLowerCase().includes('desert')
-    ) {
-      desertions += 1;
-    }
+    if (event.data?.departureType === 'deserted') desertions += 1;
   }
 
   return { recentVictories, recentDefeats, payMet, desertions };

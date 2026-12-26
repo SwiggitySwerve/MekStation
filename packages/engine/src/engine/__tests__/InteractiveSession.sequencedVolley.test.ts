@@ -59,7 +59,22 @@ function lethalWeapon(id: string): IWeapon {
   };
 }
 
-function adapted(session: IGameSession, id: string): IAdaptedUnit {
+const tag: IWeapon = {
+  ...lethalWeapon('p'),
+  id: 'p-tag',
+  name: 'TAG',
+  damage: 0,
+  heat: 0,
+  // The enemy stands at long range, so a roll of 2 misses.
+  shortRange: 0,
+  mediumRange: 1,
+};
+
+function adapted(
+  session: IGameSession,
+  id: string,
+  weapon = lethalWeapon(id),
+): IAdaptedUnit {
   const unit = session.currentState.units[id];
   return {
     id,
@@ -78,7 +93,7 @@ function adapted(session: IGameSession, id: string): IAdaptedUnit {
     pilotConscious: true,
     destroyed: false,
     lockState: LockState.Pending,
-    weapons: [lethalWeapon(id)],
+    weapons: [weapon],
     walkMP: 4,
     runMP: 6,
     jumpMP: 0,
@@ -201,4 +216,29 @@ it('resolves both lethal shots from live activations and publishes one draw', ()
   host.getOutcome();
   expect(count(Event.GameEnded)).toBe(1);
   expect(published).toHaveBeenCalledTimes(1);
+});
+
+it('rolls a TAG that misses only once', () => {
+  const opened = shootingSession();
+  // The first roll misses; any further roll would hit.
+  const dice = [1, 1];
+  const host = InteractiveSession.fromHydratedSession(opened, {
+    random: new SeededRandom(1),
+    d6Roller: () => dice.shift() ?? 6,
+    playerUnits: [adapted(opened, 'p', tag)],
+    opponentUnits: [adapted(opened, 'o')],
+  });
+  while (host.getActiveUnitId()) {
+    if (host.getActiveUnitId() === 'p') host.applyAttack('p', 'o', [tag.id]);
+    else host.passActivation('o');
+  }
+  host.advancePhase();
+
+  const { events, currentState } = host.getSession();
+  expect(
+    events.filter((e) => e.type === Event.AttackResolved).map((e) => e.payload),
+  ).toEqual([
+    expect.objectContaining({ weaponId: tag.id, roll: 2, hit: false }),
+  ]);
+  expect(currentState.units.o.tagDesignated).not.toBe(true);
 });

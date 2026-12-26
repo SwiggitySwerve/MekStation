@@ -100,9 +100,25 @@ export function resolveSelectedStandUpImpossibleReason({
   if (!selectedUnit?.prone) return undefined;
   return projectStandUpPsr({
     unitState: selectedUnit,
-    unitPiloting: selectedUnitFromSession?.piloting ?? selectedUnit.piloting,
+    unitPiloting: selectedUnit.piloting ?? selectedUnitFromSession?.piloting,
     movementCapability: movementCapability ?? undefined,
     optionalRules,
     unitType: selectedUnitFromSession?.unitType,
+    // The ground makes no stand impossible.
+    grid: undefined,
   }).impossibleReason;
+}
+
+/** What each unit weighs in the session's melee, where the session tells. */
+export function unitTonnages(
+  source: IGameplaySessionPort | undefined,
+  units: IGameSession['units'],
+): ReadonlyMap<string, number> | undefined {
+  if (!source?.getUnitTonnage) return undefined;
+  const tonnages = new Map<string, number>();
+  for (const { id } of units) {
+    const tons = source.getUnitTonnage(id);
+    if (tons !== undefined) tonnages.set(id, tons);
+  }
+  return tonnages;
 }

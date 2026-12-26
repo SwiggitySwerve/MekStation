@@ -1,12 +1,8 @@
 /**
  * `GET /api/campaigns/:id/activity` - one viewer's authoritative feed.
  *
- * This is the read that makes campaign activity recoverable at all. The
- * browser log it replaces lives in one device's storage, so "the GM
- * reloads the campaign" has never been a question the server could
- * answer; after this route it is, and the answer is derived from the
- * committed journal rather than from whatever that browser happened to
- * retain.
+ * The feed is derived from the committed journal, so it survives a reload or
+ * a change of device.
  *
  * Read-only by construction - there is no write path in this file, which
  * is how "reading your history never changes it" is guaranteed rather
@@ -25,7 +21,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type { CampaignActivityReadResult } from '@/lib/campaign/activity/campaignActivityRead';
-import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
 
 import {
   initializeApiDatabase,
@@ -33,9 +28,8 @@ import {
   rejectUnexpectedMethod,
   sendCaughtApiError,
 } from '@/api-routes/routeHelpers';
+import { readCampaignActivityEvents } from '@/lib/campaign/activity/campaignActivityEvents';
 import { readCampaignActivityForViewer } from '@/lib/campaign/activity/campaignActivityRead';
-import { readCampaignJournalEvents } from '@/lib/campaign/sync/campaignJournalReads';
-import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { activeCampaignSessionMembership } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
@@ -78,19 +72,19 @@ export default async function handler(
         readMembership: activeCampaignSessionMembership,
         // Opened per request rather than per module, so importing this
         // route never reaches for a database that may not be up yet.
-        readEvents: (campaignId) =>
-          readCampaignJournalEvents(
-            new SQLiteEventJournal<ICampaignJournalEnvelope>(
-              getSQLiteService().getDatabase(),
-              () => new Date().toISOString(),
-            ),
+        readEvents: async (campaignId) =>
+          readCampaignActivityEvents(
+            getSQLiteService().getDatabase(),
             campaignId,
           ),
       },
       { campaignId: id, sessionId, participantId },
     );
     if (result.kind === 'not-a-participant') {
-      res.status(403).json({ error: 'not a participant in this session' });
+      res.status(403).json({
+        error:
+          'Only the players of this campaign can read its shared log, and you are not one of them now.',
+      });
       return;
     }
     res.status(200).json(result);

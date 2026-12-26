@@ -8,6 +8,7 @@ import type {
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import { MovementType } from '@/types/gameplay';
 
+import { legLocations } from '../legLocations';
 import { getStandingCost } from './validation';
 
 const STANDING_HULL_DOWN_ENTRY_MP_COST = 2;
@@ -19,22 +20,6 @@ type HullDownEntryUnitState = Pick<
   'componentDamage' | 'destroyedLocations' | 'hullDown' | 'prone'
 >;
 
-const BIPED_HULL_DOWN_SUPPORT_LOCATIONS: readonly CombatLocation[] = [
-  'right_leg',
-  'left_leg',
-];
-const QUAD_HULL_DOWN_SUPPORT_LOCATIONS: readonly CombatLocation[] = [
-  'right_arm',
-  'left_arm',
-  'right_leg',
-  'left_leg',
-];
-// MegaMek 48fcb2f64 `TripodMek.java:354-374` (`canGoHullDown` / `cannotStandUpFromHullDown`)
-const TRIPOD_HULL_DOWN_SUPPORT_LOCATIONS: readonly CombatLocation[] = [
-  'right_leg',
-  'left_leg',
-  'center_leg',
-];
 const NON_HIP_LEG_ACTUATORS: readonly ActuatorType[] = [
   ActuatorType.UPPER_LEG,
   ActuatorType.LOWER_LEG,
@@ -142,13 +127,15 @@ export function hullDownSupportDestroyedReason(
     : null;
 }
 
+/** Each leg (TripodMek.java:354-374, QuadMek.java:673). */
 function hullDownSupportLocations(
   capability: IMovementCapability,
 ): readonly CombatLocation[] {
   const legProfile = capability.standUpCapability?.standUpLegProfile;
-  if (legProfile === 'quad') return QUAD_HULL_DOWN_SUPPORT_LOCATIONS;
-  if (legProfile === 'tripod') return TRIPOD_HULL_DOWN_SUPPORT_LOCATIONS;
-  return BIPED_HULL_DOWN_SUPPORT_LOCATIONS;
+  return legLocations({
+    isQuad: legProfile === 'quad',
+    isTripod: legProfile === 'tripod',
+  });
 }
 
 function countNonHipLegActuatorCrits(

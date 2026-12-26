@@ -138,6 +138,7 @@ function decodeWireToken(wire) {
 // here and pinned by a test that reads BOTH files.
 const WS_PROTOCOL_VERSION = 'mekstation.v1';
 const WS_CREDENTIAL_PREFIX = 'mekstation.token.';
+const WS_SIGN_IN_REFUSED = 4401;
 
 /** Reverse the base64url transform applied to the wire token. */
 function fromBase64Url(base64url) {
@@ -183,6 +184,7 @@ function verifyWireToken(wire, nowMs = Date.now(), expectedScope) {
   if (issuedMs > nowMs + CLOCK_DRIFT_MS) {
     return { ok: false, reason: 'clock-drift' };
   }
+  if (issuedMs > expiresMs) return { ok: false, reason: 'malformed' };
 
   let publicKeyBytes;
   let signatureBytes;
@@ -241,6 +243,7 @@ function verifyWireToken(wire, nowMs = Date.now(), expectedScope) {
 }
 
 exports.WS_PROTOCOL_VERSION = WS_PROTOCOL_VERSION;
+exports.WS_SIGN_IN_REFUSED = WS_SIGN_IN_REFUSED;
 exports.readCredentialProtocol = readCredentialProtocol;
 exports.traceSocket = traceSocket;
 exports.verifyWireToken = verifyWireToken;

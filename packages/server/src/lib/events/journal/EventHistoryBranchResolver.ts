@@ -1,6 +1,5 @@
 /**
- * Prior-head resolver (add-authoritative-history-branches task 1.3;
- * design D1).
+ * Prior-head resolver.
  *
  * Resolving a head means answering "what history does this branch hold at
  * this revision?" - and the honest answer is a VERIFIED PARENT PREFIX
@@ -26,20 +25,15 @@
  * - **Event schema version.** A positive safe integer, so a corrupt or
  *   pre-versioning row cannot be projected as though it were current.
  *
- * Projector compatibility is the fifth check the spec names; it belongs to
- * the checkpoint contract and lands with candidate verification (PR 2). It
- * is deliberately NOT claimed here.
+ * Projector compatibility is not checked here: that is
+ * `EventHistoryCandidateVerification`.
  */
 
 import type {
   IEventHistoryStreamRef,
   IEventHistoryBranch,
 } from '@/lib/events/journal/EventHistoryBranchContract';
-import type {
-  IEntityEventRef,
-  IEventJournal,
-  IStoredEvent,
-} from '@/lib/events/journal/EventJournalContract';
+import type { IEntityEventRef } from '@/lib/events/journal/EventJournalContract';
 import type { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 
 import {
@@ -47,18 +41,11 @@ import {
   EVENT_HISTORY_GENESIS_REVISION,
   EventHistoryBranchError,
 } from '@/lib/events/journal/EventHistoryBranchContract';
-import {
-  EVENT_JOURNAL_MAX_PAGE_SIZE,
-  ROOT_EVENT_BRANCH_ID,
-} from '@/lib/events/journal/EventJournalContract';
 import { itemAt } from '@/utils/indexed';
 
 /**
- * The part of a stored event this resolver reasons about. Narrower than
- * `IStoredEvent` on purpose: `IStoredEvent` pins `branchId` to the literal
- * `'root'` (the journal stores one branch and PR 1 does not widen it), and
- * a path over several branches has to be expressible without touching that
- * pin. Every `IStoredEvent` is assignable to this.
+ * The part of a stored event this resolver checks. Every `IStoredEvent` is
+ * assignable to this.
  */
 export interface IBranchEventView {
   readonly eventId: string;
@@ -109,13 +96,6 @@ export interface IBranchSegmentReader<
     stream: IEventHistoryStreamRef,
     segment: IBranchPathSegment,
   ): Promise<readonly TEvent[]>;
-}
-
-/** Which entity's history to prove at a head. */
-export interface IBranchEntitySelector {
-  readonly entityType: string;
-  readonly entityId: string;
-  readonly role?: string;
 }
 
 function integrity(message: string): never {
@@ -218,11 +198,8 @@ export async function materializeBranchPath<TEvent extends IBranchEventView>(
   };
   for (const segment of path.segments) {
     assertSegmentAnchor(segment, anchor);
-    // An empty segment asks for no events, so there is nothing to read and
-    // nothing a reader could answer. Skipping the call matters beyond the
-    // round trip: a candidate anchored at its parent's head contributes an
-    // empty suffix, and the journal reader refuses any branch but `root`
-    // by name - so reading here would refuse a question nobody asked.
+    // An empty segment asks for no events: a candidate anchored at its
+    // parent's head contributes an empty suffix, so nothing is read.
     if (segment.throughRevision === segment.fromRevision) continue;
     const events = await readSegment(reader, path, segment);
     verifySegment(segment, events, anchor, seenEventIds);
@@ -233,70 +210,6 @@ export async function materializeBranchPath<TEvent extends IBranchEventView>(
     }
   }
   return Object.freeze(materialized);
-}
-
-/**
- * The entity's history AT THAT HEAD. The same entity has a different
- * history on a superseded branch than on the effective one, which is
- * precisely what prior-head inspection is for.
- */
-export async function readEntityHistoryAtHead<TEvent extends IBranchEventView>(
-  reader: IBranchSegmentReader<TEvent>,
-  path: IResolvedBranchPath,
-  selector: IBranchEntitySelector,
-): Promise<readonly TEvent[]> {
-  const events = await materializeBranchPath(reader, path);
-  return Object.freeze(
-    events.filter((event) =>
-      event.entityRefs.some(
-        (ref) =>
-          ref.entityType === selector.entityType &&
-          ref.entityId === selector.entityId &&
-          (selector.role === undefined || ref.role === selector.role),
-      ),
-    ),
-  );
-}
-
-/**
- * Production reader over the real journal.
- *
- * The journal stores exactly one branch, so this refuses any other id
- * rather than quietly answering with root events under a candidate's name.
- * PR 2's candidate storage is what will make other branches readable.
- */
-export function journalBranchSegmentReader<TPayload>(
-  journal: IEventJournal<TPayload>,
-): IBranchSegmentReader<IStoredEvent<TPayload>> {
-  return {
-    read: async (stream, segment) => {
-      if (segment.branchId !== ROOT_EVENT_BRANCH_ID) {
-        throw new EventHistoryBranchError(
-          'unknown-branch',
-          `The journal stores only the '${ROOT_EVENT_BRANCH_ID}' branch; '${segment.branchId}' has no events`,
-        );
-      }
-      const collected: IStoredEvent<TPayload>[] = [];
-      let after = segment.fromRevision;
-      while (after < segment.throughRevision) {
-        const page = await journal.readStream({
-          streamType: stream.streamType,
-          streamId: stream.streamId,
-          branchId: ROOT_EVENT_BRANCH_ID,
-          afterRevision: after,
-          limit: Math.min(
-            EVENT_JOURNAL_MAX_PAGE_SIZE,
-            segment.throughRevision - after,
-          ),
-        });
-        const last = page[page.length - 1];
-        if (!last) break;
-        collected.push(...page);
-        after = last.streamRevision;
-      }
-      return collected;
-    },
-  };
 }
 
 async function readSegment<TEvent extends IBranchEventView>(

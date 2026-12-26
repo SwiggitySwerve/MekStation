@@ -89,7 +89,6 @@ export function lookupWeapon(
   // Imported records only enter through exact ids/owned Java aliases.
   const exact = resolveRegistryId(id ?? name) ?? resolveRegistryId(name);
   const imported = weapons.find((w) => w.id === exact);
-  weapons = weapons.filter((w) => isLegacyEquipmentId(w.id));
   const identity = nativeIdentityId(id ?? '') ?? nativeIdentityId(name);
   if (identity)
     return preferRegistryEquipment(
@@ -97,6 +96,7 @@ export function lookupWeapon(
       imported,
       id ?? name,
     );
+  weapons = weapons.filter((w) => isLegacyEquipmentId(w.id));
 
   // Try exact name match
   const byName = weapons.find((w) => w.name === name);
@@ -140,48 +140,4 @@ export function lookupAmmoShots(
   const exact = resolveRegistryId(id ?? name) ?? resolveRegistryId(name);
   const imported = ammunition.find((a) => a.id === exact);
   return preferRegistryEquipment(match, imported, id ?? name)?.shotsPerTon;
-}
-
-/**
- * Check if equipment name represents an unhittable slot
- * Unhittables include: Endo Steel, Ferro-Fibrous, TSM, and other non-damageable slots
- */
-export function isUnhittableEquipmentName(name: string): boolean {
-  const lowerName = name.toLowerCase();
-
-  // Endo Steel variants (internal structure)
-  if (lowerName.includes('endo steel') || lowerName.includes('endo-steel')) {
-    return true;
-  }
-
-  // Ferro-Fibrous variants (armor)
-  if (lowerName.includes('ferro') || lowerName.includes('ferro-fibrous')) {
-    return true;
-  }
-
-  // Triple Strength Myomer
-  if (
-    lowerName.includes('triple strength') ||
-    lowerName.includes('tsm') ||
-    (lowerName.includes('myomer') && !lowerName.includes('standard'))
-  ) {
-    return true;
-  }
-
-  // Stealth armor
-  if (lowerName.includes('stealth')) {
-    return true;
-  }
-
-  // Reactive/Reflective armor
-  if (lowerName.includes('reactive') || lowerName.includes('reflective')) {
-    return true;
-  }
-
-  // Blue Shield
-  if (lowerName.includes('blue shield')) {
-    return true;
-  }
-
-  return false;
 }

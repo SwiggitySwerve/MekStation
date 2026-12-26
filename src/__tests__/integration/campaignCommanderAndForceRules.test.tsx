@@ -12,15 +12,17 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 import { CampaignOptionsPanel } from '@/components/campaign/command/CampaignOptionsPanel';
 import { ServicePanel } from '@/components/campaign/personnel/ServicePanel';
 import { holdsCommand } from '@/lib/campaign/personnel/statusRules';
-import { ForceAssignments } from '@/pages-modules/gameplay/campaigns/ForceAssignments';
+import { ForceTree } from '@/pages-modules/gameplay/campaigns/ForceTree';
 import {
   addForce,
   moveUnitToForce,
+  setForceCommander,
 } from '@/stores/campaign/campaignForceActions';
 import { changeCampaignOption } from '@/stores/campaign/campaignOptionActions';
 import {
   nameCommander,
   removeCommander,
+  setLeave,
 } from '@/stores/campaign/campaignPersonnelActions';
 import { loadCampaignPresetFile } from '@/stores/campaign/campaignPresetFile';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
@@ -29,6 +31,7 @@ import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { usePilotStore } from '@/stores/usePilotStore';
 import { activeAutoAwardConfig } from '@/types/campaign/awards/autoAwardTypes';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -105,6 +108,7 @@ beforeEach(() => {
   useCampaignPersistenceStore.getState().reset();
   resetCampaignStore();
   useCampaignRosterStore.getState().reset();
+  usePilotStore.setState({ vaultLoaded: true });
   const id = campaignStore().getState().createCampaign('Rules', 'mercenary');
   useCampaignRosterStore.getState().initRoster(id);
 });
@@ -173,6 +177,52 @@ describe('the commander', () => {
     expect(commanders()).toEqual([]);
   });
 
+  it('sends someone on leave and calls them back from the Service tab', () => {
+    setOptions({ useFatigue: true });
+    render(<ServicePanel pilotId="ari" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Send on Leave' }));
+    expect(person('ari').status).toBe(CampaignPilotStatus.OnLeave);
+    // Leave can be ended after fatigue has been turned off.
+    act(() => setOptions({ useFatigue: false }));
+    fireEvent.click(screen.getByRole('button', { name: 'Recall from Leave' }));
+    expect(person('ari').status).toBe(CampaignPilotStatus.Active);
+    // Somebody a battle wounded before their leave comes back to the sick bay.
+    roster().applyPilotPatches(
+      new Map([
+        [
+          'bo',
+          { status: CampaignPilotStatus.OnLeave, wounds: 1, recoveryTime: 7 },
+        ],
+      ]),
+    );
+    expect(setLeave('bo', false)).toEqual({ applied: true });
+    expect(person('bo').status).toBe(CampaignPilotStatus.Wounded);
+    expect(
+      screen.queryByRole('button', { name: 'Send on Leave' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('gives no leave to the hurt, or to someone in an unfinished battle', () => {
+    expect(setLeave('ari', true).reason).toBe('Fatigue is off.');
+    setOptions({ useFatigue: true });
+    expect(setLeave('hurt', true).reason).toBe(
+      'Only someone on active duty can go on leave.',
+    );
+    roster().applyPilotPatches(new Map([['ari', { assignedUnitId: 'u1' }]]));
+    campaignStore()
+      .getState()
+      .updateCampaign({
+        battleUnitManifests: {
+          match: { units: { one: { rosterUnitId: 'u1' } } },
+        } as never,
+      });
+    expect(setLeave('ari', true).reason).toBe(
+      'They are in a battle that is not finished.',
+    );
+    expect(setLeave('bo', false).reason).toBe('They are not on leave.');
+    expect(person('ari').status).toBe(CampaignPilotStatus.Active);
+  });
+
   it.each([
     [true, CampaignPilotStatus.Active],
     [false, CampaignPilotStatus.Retired],
@@ -228,7 +278,12 @@ describe('force rules', () => {
   it('only warns while the rules are not enforced', async () => {
     changeCampaignOption('allowMixedFormations', false);
     expect(await fill('a', 'b', 'c', 'd', 'wolf')).toEqual(Array(5).fill(null));
-    render(<ForceAssignments campaign={live()} />);
+    render(
+      <ForceTree
+        campaign={live()}
+        root={live().forces.get(live().rootForceId)!}
+      />,
+    );
     expect(
       screen.getByText('Alpha: 5 units, and a lance holds at most 4.'),
     ).toBeInTheDocument();
@@ -275,6 +330,61 @@ describe('force rules', () => {
     expect(await moveUnitToForce(extra, lance)).toBe(
       `Alpha: ${size + 1} units, and a ${name} holds at most ${size}.`,
     );
+  });
+});
+
+describe('a chosen force commander who goes missing', () => {
+  let lance: string;
+  const chosen = () => live().forces.get(lance)!.commanderId;
+  const saved = () =>
+    campaignStore().getState().getForcesStore()!.getState().getForce(lance)!
+      .commanderId;
+  const patch = (status: CampaignPilotStatus) =>
+    roster().applyPilotPatches(new Map([['bo', { status }]]));
+
+  beforeEach(async () => {
+    useCampaignRosterStore.setState({
+      pilots: [
+        entry('ari', { rankIndex: 1, assignedUnitId: 'a' }),
+        entry('bo', { assignedUnitId: 'b' }),
+      ],
+      units: ['a', 'b'].map((unitId) => ({
+        unitId,
+        unitName: unitId,
+        chassisVariant: unitId,
+        readiness: 'Ready' as const,
+        pilotId: unitId === 'a' ? 'ari' : 'bo',
+      })),
+    });
+    await addForce('Alpha');
+    lance = [...live().forces.values()].find((f) => f.name === 'Alpha')!.id;
+    await moveUnitToForce('a', lance);
+    await moveUnitToForce('b', lance);
+    expect(await setForceCommander(lance, 'bo')).toBeNull();
+  });
+
+  it('is forgotten at once, so returning does not give the command back', () => {
+    patch(CampaignPilotStatus.MIA);
+    patch(CampaignPilotStatus.Active);
+    expect([chosen(), saved()]).toEqual([undefined, undefined]);
+  });
+
+  it('is forgotten by the day step', async () => {
+    // Written past the store's actions, so only the day can notice.
+    useCampaignRosterStore.setState({
+      pilots: [
+        person('ari'),
+        { ...person('bo'), status: CampaignPilotStatus.MIA },
+      ],
+    });
+    await days(1);
+    expect([chosen(), saved()]).toEqual([undefined, undefined]);
+  });
+
+  it('is forgotten when they change seats out of the force', () => {
+    roster().unassignPilot('bo');
+    roster().assignPilot('b', 'bo');
+    expect(chosen()).toBeUndefined();
   });
 });
 
@@ -342,7 +452,7 @@ describe('the options page', () => {
     const campaign = useStore(campaignStore(), (state) => state.campaign);
     return (
       <CampaignOptionsPanel
-        options={campaign!.options}
+        campaign={campaign!}
         onChange={(id, value) => changeCampaignOption(id, value)}
       />
     );

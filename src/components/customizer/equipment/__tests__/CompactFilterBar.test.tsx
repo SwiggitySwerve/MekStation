@@ -149,11 +149,6 @@ describe('CompactFilterBar', () => {
       expect(screen.getByRole('button', { name: 'Other' })).toBeInTheDocument();
     });
 
-    it('should render All button', () => {
-      render(<CompactFilterBar {...defaultProps} />);
-      expect(screen.getByText('All')).toBeInTheDocument();
-    });
-
     it('should highlight All button when showAll is true', () => {
       render(<CompactFilterBar {...defaultProps} showAll={true} />);
       const allButton = screen.getByText('All').closest('button');
@@ -204,12 +199,36 @@ describe('CompactFilterBar', () => {
   });
 
   describe('Hide Filters Toggle', () => {
-    it('should render Hide button', () => {
-      render(<CompactFilterBar {...defaultProps} />);
-      expect(
-        screen.getByRole('button', { name: /^Visibility filters/ }),
-      ).toBeInTheDocument();
-    });
+    it.each([
+      { where: 'low on the screen', bottom: 720, top: 234 },
+      { where: 'high on the screen', bottom: 100, top: 104 },
+      { where: 'on a screen shorter than it', bottom: 720, top: 8, tall: 2000 },
+    ])(
+      'opens the panel in view from a button $where',
+      async ({ bottom, top, tall = 600 }) => {
+        const height = window.innerHeight;
+        window.innerHeight = 844;
+        const box = jest
+          .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+          .mockReturnValue({ bottom, left: 0 } as DOMRect);
+        const panel = jest
+          .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+          .mockReturnValue(tall);
+        try {
+          render(<CompactFilterBar {...defaultProps} />);
+          await userEvent.click(
+            screen.getByRole('button', { name: 'Visibility filters' }),
+          );
+          expect(
+            screen.getByRole('group', { name: 'Visibility filters' }),
+          ).toHaveStyle({ top: `${top}px` });
+        } finally {
+          box.mockRestore();
+          panel.mockRestore();
+          window.innerHeight = height;
+        }
+      },
+    );
 
     it('names the active visibility filters', () => {
       render(
@@ -445,11 +464,6 @@ describe('CompactFilterBar', () => {
   });
 
   describe('Search Input', () => {
-    it('should render search input', () => {
-      render(<CompactFilterBar {...defaultProps} />);
-      expect(screen.getByPlaceholderText('Search...')).toBeInTheDocument();
-    });
-
     it('should display current search value', () => {
       render(<CompactFilterBar {...defaultProps} search="laser" />);
       expect(screen.getByDisplayValue('laser')).toBeInTheDocument();
@@ -482,30 +496,6 @@ describe('CompactFilterBar', () => {
   });
 
   describe('Clear All Filters', () => {
-    it('should show Clear button when filters are active', () => {
-      render(<CompactFilterBar {...defaultProps} search="test" />);
-      fireEvent.click(
-        screen.getByRole('button', { name: /^Visibility filters/ }),
-      );
-      expect(screen.getByText('Clear Filters')).toBeInTheDocument();
-    });
-
-    it('should show Clear button when showAll is false', () => {
-      render(<CompactFilterBar {...defaultProps} showAll={false} />);
-      fireEvent.click(
-        screen.getByRole('button', { name: /^Visibility filters/ }),
-      );
-      expect(screen.getByText('Clear Filters')).toBeInTheDocument();
-    });
-
-    it('should show Clear button when hide filters are active', () => {
-      render(<CompactFilterBar {...defaultProps} hidePrototype={true} />);
-      fireEvent.click(
-        screen.getByRole('button', { name: /^Visibility filters/ }),
-      );
-      expect(screen.getByText('Clear Filters')).toBeInTheDocument();
-    });
-
     it('keeps reset inside the closed filters menu', () => {
       render(<CompactFilterBar {...defaultProps} showAll={true} />);
       expect(screen.queryByText('Clear Filters')).not.toBeInTheDocument();

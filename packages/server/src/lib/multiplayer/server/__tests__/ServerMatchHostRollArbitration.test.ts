@@ -17,11 +17,13 @@ import {
   type IGameUnit,
   type IInitiativeRolledPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { nowIso, type IIntent } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
+import { quotingHead } from './viewerHead.test-helpers';
 
 interface IRecordedSend {
   payload: string;
@@ -175,6 +177,16 @@ describe('ServerMatchHost — Wave 3a roll arbitration', () => {
     expect(
       await host.admitSocket(otherSocket, 'p1', 'conn-other'),
     ).not.toBeNull();
+    // The sender joined as a client does, so its order quotes what it saw.
+    await host.handleSessionJoin(
+      socket,
+      'p1',
+      undefined,
+      host.matchId,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
+    const seen = socket.sent.map((frame) => frame.parsed);
     socket.sent.length = 0;
     otherSocket.sent.length = 0;
     const eventsBefore = await store.getEvents(host.matchId);
@@ -187,13 +199,18 @@ describe('ServerMatchHost — Wave 3a roll arbitration', () => {
       matchId: host.matchId,
       ts: nowIso(),
       playerId: 'p1',
+      intentId: 'forged-dice',
       intent: {
         kind: 'AdvancePhase',
         rolls: [6, 6, 6, 6],
       },
     } as unknown as IIntent;
 
-    const broadcasts = await host.handleIntent(malformed, 'conn-sender', 'p1');
+    const broadcasts = await host.handleIntent(
+      quotingHead(malformed, seen),
+      'conn-sender',
+      'p1',
+    );
     expect(broadcasts).toHaveLength(1);
     expect(broadcasts[0].kind).toBe('Error');
     if (broadcasts[0].kind === 'Error') {

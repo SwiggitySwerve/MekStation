@@ -2,7 +2,7 @@
 
 `npm run typecheck` runs [`tsrs`](https://github.com/oxc-project/tsrs), a Rust
 build of the TypeScript 7 compiler, for every project listed in
-`scripts/qc/typecheck.mjs`, all at once. The
+`scripts/qc/typecheck.mjs`: `root` first, then the others together. The
 pre-commit hook and the pull-request `Type Check` step run the same script.
 Microsoft's compiler stays installed as `typescript7`, and a CI step
 compares the two.
@@ -33,9 +33,10 @@ use it.
 
 ## The side-check
 
-`scripts/qc/tsrs-side-check.mjs` is one step at the end of the Ubuntu
-`Simulation Checks and Linux Pack` job in `pr-checks.yml`. It runs on main
-pushes, on the nightly schedule, and on pull requests that change
+`scripts/qc/tsrs-side-check.mjs` runs beside Linux packaging in the Ubuntu
+`Simulation Checks and Linux Pack` job in `pr-checks.yml`, and the job's last
+step reports it. It runs on main pushes that run the tests, on the daily
+schedule, and on pull requests that change
 `package.json`, `package-lock.json`, a `tsconfig*.json` or the script itself (the
 `compilers` gate in `scripts/ci/ci-changes.mjs`). Draft pull requests run it once they are marked
 ready. A failure fails that job, and so `Lint and Test`.

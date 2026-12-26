@@ -14,6 +14,12 @@ import {
 import { hasQuirk } from '@/utils/gameplay/quirkModifiers/catalog';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
 
+import {
+  type DrivenChassis,
+  vehicleTerrainFacts,
+  type IVehicleTerrainFacts,
+} from './vehicleTerrain';
+
 /**
  * Explicit typed unit/chassis facts for single-step forward lateral shift
  * legality (`MovePath.java:271-292`, `SideStepStep.java:47-58`). Omitted when
@@ -40,6 +46,8 @@ export interface IMovementCostContext {
   readonly backward?: true;
   /** That backward move may go up or down one level. */
   readonly backwardLevels?: true;
+  /** A flying squad that has landed: ground terrain may stop it. */
+  readonly landedInfantry?: true;
   /** The most infantry pays to walk its first hex, whatever is in it. */
   readonly firstHexMaxMP?: number;
   readonly declaredMovementType?: MovementType;
@@ -53,6 +61,10 @@ export interface IMovementCostContext {
   readonly animalMimicGait?: boolean;
   /** What the mover's Environmental Specialist was taken for. */
   readonly environmentalSpecialty?: string;
+  /** The mover's searchlight is on. */
+  readonly searchlightOn?: true;
+  /** Set for a tracked, wheeled or hover vehicle (`vehicleTerrain.ts`). */
+  readonly vehicleTerrain?: IVehicleTerrainFacts;
   readonly unitHeight?: number;
   readonly waterCapability?: IMovementWaterCapability;
   /** What a platoon's motion and beast change about terrain. */
@@ -65,19 +77,23 @@ export interface IMovementCostContext {
  * 48fcb2f64a1b Terrain.java:470: Animal Mimicry needs four legs, or two and
  * the "animalistic" quirk.
  */
-export function pilotMovementFacts(unit: {
-  readonly abilities?: readonly string[];
-  readonly isQuad?: boolean;
-  readonly unitQuirks?: readonly string[];
-  readonly designatedEnvironment?: string;
-}): Pick<
+export function pilotMovementFacts(
+  unit: {
+    readonly abilities?: readonly string[];
+    readonly designatedEnvironment?: string;
+  } & DrivenChassis,
+): Pick<
   IMovementCostContext,
-  'pilotAbilities' | 'animalMimicGait' | 'environmentalSpecialty'
+  | 'pilotAbilities'
+  | 'animalMimicGait'
+  | 'environmentalSpecialty'
+  | 'vehicleTerrain'
 > {
   const specialty = environmentalSpecialtyOf(
     unit.abilities ?? [],
     unit.designatedEnvironment,
   );
+  const vehicleTerrain = vehicleTerrainFacts(unit);
   return {
     pilotAbilities: unit.abilities,
     ...(hasSPA(unit.abilities ?? [], 'animal_mimic') &&
@@ -85,6 +101,7 @@ export function pilotMovementFacts(unit: {
       ? { animalMimicGait: true }
       : {}),
     ...(specialty ? { environmentalSpecialty: specialty } : {}),
+    ...(vehicleTerrain ? { vehicleTerrain } : {}),
   };
 }
 
@@ -97,6 +114,7 @@ type MovementStepContextDefaults = Pick<
   | 'lateralShiftUnit'
   | 'optionalRules'
   | 'pilotAbilities'
+  | 'vehicleTerrain'
 >;
 
 /**
@@ -106,21 +124,62 @@ type MovementStepContextDefaults = Pick<
 export function isMinimalGroundMover(capability: IMovementCapability): boolean {
   return (
     capability.movementTerrainProfile === 'infantry' &&
-    capability.walkMP === 0 &&
+    walkMPInConditions(capability) === 0 &&
     (capability.movementMode ?? 'walk') === 'walk'
   );
 }
 
 /**
- * The walking MP the battle's conditions and gravity leave, before heat.
+ * Whether heat takes walking MP. It takes none from an aircraft (MegaMek
+ * 48fcb2f64 Aero.java:471-520) or from a Land-Air 'Mech out of its 'Mech mode:
+ * wheeled as a fighter (LandAirMek.java:408-475), `wige` as an AirMek, whose MP
+ * here are those of cruising and flanking, three times the jump MP
+ * (LandAirMek.java:368-382). A QuadVee driving as a vehicle makes no heat by
+ * moving but is slowed (QuadVee.java:210-227).
  */
+function heatSlows({
+  movementHeatProfile,
+  movementMode,
+  unitHeightProfile,
+}: IMovementCapability): boolean {
+  if (unitHeightProfile?.kind === 'lam') {
+    return movementMode !== 'wheeled' && movementMode !== 'wige';
+  }
+  return (
+    movementHeatProfile !== 'none' || unitHeightProfile?.kind === 'quadvee'
+  );
+}
+
+/** The walking MP the battle's conditions, gravity and heat leave. */
 export function walkMPInConditions(
-  { walkMP, conditionsMPLost = 0, gravity = 1 }: IMovementCapability,
+  capability: IMovementCapability,
   heatPenalty = 0,
 ): number {
+  const { walkMP, conditionsMPLost = 0, gravity = 1 } = capability;
+  const heatLoss = heatSlows(capability) ? heatPenalty : 0;
   return scaleMovementPoints(
-    Math.max(0, walkMP - Math.max(0, heatPenalty) - conditionsMPLost),
+    Math.max(0, walkMP - Math.max(0, heatLoss) - conditionsMPLost),
     gravity,
+  );
+}
+
+/**
+ * The walking MP of a platoon or squad, which may always walk one hex;
+ * undefined for any other unit. Artillery platoons pay for turns, and
+ * mechanized ones have no infantry terrain profile, so no one of these marks
+ * every platoon and squad.
+ */
+export function infantryWalkMP(
+  capability: IMovementCapability,
+): number | undefined {
+  const infantry =
+    capability.turnsAreFree === true ||
+    capability.movementTerrainProfile === 'infantry' ||
+    capability.pavementRoadBonusProfile === 'tacops_infantry';
+  if (!infantry) return undefined;
+  return (
+    landBudgetFor(MovementType.Walk, capability).landBudget ??
+    walkMPInConditions(capability)
   );
 }
 
@@ -133,16 +192,8 @@ function firstHexMaxMP(
   movementType: MovementType,
   capability: IMovementCapability,
 ): Pick<IMovementCostContext, 'firstHexMaxMP'> {
-  // Artillery platoons pay for turns, and mechanized ones have no infantry
-  // terrain profile, so no one of these marks every platoon and squad.
-  const infantry =
-    capability.turnsAreFree === true ||
-    capability.movementTerrainProfile === 'infantry' ||
-    capability.pavementRoadBonusProfile === 'tacops_infantry';
-  if (!infantry || movementType !== MovementType.Walk) return {};
-  const budget =
-    landBudgetFor(movementType, capability).landBudget ??
-    walkMPInConditions(capability);
+  const budget = infantryWalkMP(capability);
+  if (budget === undefined || movementType !== MovementType.Walk) return {};
   return { firstHexMaxMP: Math.max(1, budget) };
 }
 
@@ -165,6 +216,8 @@ export function movementCostContextForCapability(
     declaredMovementType: movementType,
     ...(capability.backward ? { backward: true } : {}),
     ...(capability.backwardLevels ? { backwardLevels: true } : {}),
+    ...(capability.searchlightOn ? { searchlightOn: true } : {}),
+    ...(capability.landed ? { landedInfantry: true } : {}),
     ...firstHexMaxMP(movementType, capability),
     ...landBudgetFor(movementType, capability),
     ...(stepContext.isFirstStep !== undefined
@@ -190,6 +243,9 @@ export function movementCostContextForCapability(
       : {}),
     ...(stepContext.environmentalSpecialty !== undefined
       ? { environmentalSpecialty: stepContext.environmentalSpecialty }
+      : {}),
+    ...(stepContext.vehicleTerrain !== undefined
+      ? { vehicleTerrain: stepContext.vehicleTerrain }
       : {}),
     ...(stepContext.lateralShiftUnit !== undefined
       ? { lateralShiftUnit: stepContext.lateralShiftUnit }
@@ -232,6 +288,8 @@ export function resolveMovementCostContextForCapability(
     environmentalSpecialty:
       movementContext?.environmentalSpecialty ??
       fallbackStepContext?.environmentalSpecialty,
+    vehicleTerrain:
+      movementContext?.vehicleTerrain ?? fallbackStepContext?.vehicleTerrain,
     lateralShiftUnit:
       movementContext?.lateralShiftUnit ??
       fallbackStepContext?.lateralShiftUnit,

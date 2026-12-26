@@ -30,6 +30,7 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import {
   absorbWithArmor,
+  specialArmorFor,
   type ArmorHitKind,
   type ArmorTypeByLocation,
 } from './damage/specialArmor';
@@ -37,13 +38,12 @@ import { type D6Roller, defaultD6Roller } from './diceTypes';
 import {
   applyMotiveDamageToState,
   computeEffectiveMP,
+  createMotiveDamageState,
   motiveRollModifierForMotionType,
   rollMotiveDamage,
 } from './motiveDamage';
 
-// =============================================================================
 // Hit Location → Vehicle Location mapping
-// =============================================================================
 
 /**
  * Map a hit-location table result onto the location that carries the armor.
@@ -77,9 +77,7 @@ export function vehicleHitLocationToArmorKey(
   }
 }
 
-// =============================================================================
 // Location Damage Application
-// =============================================================================
 
 /**
  * Apply `damage` to a vehicle location's armor then structure. No transfer to
@@ -122,6 +120,7 @@ export function applyVehicleDamageToLocation(
     damage,
     armorType,
     hitKind,
+    false,
   );
   const { armorDamage, armorPhaseDamage } = absorption;
   let remaining = absorption.remainingDamage;
@@ -171,9 +170,7 @@ export function applyVehicleDamageToLocation(
   };
 }
 
-// =============================================================================
 // Damage Resolution Orchestrator
-// =============================================================================
 
 export interface IVehicleResolveDamageOptions {
   /** Rolls the motive damage this hit causes. */
@@ -184,10 +181,14 @@ export interface IVehicleResolveDamageOptions {
   readonly armoredMotiveSystem?: boolean;
   /** Physical attacks and falls do their full damage to a rotor. */
   readonly physical?: boolean;
+  /** An artillery blast. */
+  readonly areaEffect?: boolean;
   /** An energy weapon's hit, which reflective armor halves. */
   readonly energy?: boolean;
   /** An armor-piercing round, which hardened armor does not reduce. */
   readonly armorPiercing?: boolean;
+  /** An anti-armor missile, which eats some armor faster. */
+  readonly antiArmor?: boolean;
   /** The damage goes past the armor to the structure. */
   readonly internal?: boolean;
 }
@@ -231,11 +232,15 @@ export function motiveRollFor(
 /** What the hit is to the armor it strikes. */
 function vehicleHitKind({
   physical,
+  areaEffect,
   energy,
   armorPiercing,
+  antiArmor,
 }: IVehicleResolveDamageOptions): ArmorHitKind | undefined {
+  if (areaEffect) return 'area-effect';
   if (physical) return 'physical';
   if (armorPiercing) return 'armor-piercing';
+  if (antiArmor) return 'anti-armor';
   return energy ? 'energy' : undefined;
 }
 
@@ -252,11 +257,18 @@ export function vehicleResolveDamage(
   options: IVehicleResolveDamageOptions = {},
 ): IVehicleResolveDamageResult {
   const armorKey = vehicleHitLocationToArmorKey(hit.location);
+  // The acid's raise comes before the rotor's tenth and is lost in it
+  // (TWDamageManager.java:1667-1676), so only hardened armor still counts.
+  const armorType = options.armorTypeByLocation?.[armorKey];
+  const lostInRotor =
+    hit.location === 'rotor' &&
+    options.antiArmor === true &&
+    specialArmorFor(armorType) !== 'hardened';
   const { state: struck, result } = applyVehicleDamageToLocation(
     state,
     armorKey,
     hit.location === 'rotor' ? damageToRotor(damage, options.physical) : damage,
-    options.armorTypeByLocation?.[armorKey],
+    lostInRotor ? undefined : armorType,
     options.internal,
     vehicleHitKind(options),
   );
@@ -281,9 +293,7 @@ export function vehicleResolveDamage(
   };
 }
 
-// =============================================================================
 // State Constructors
-// =============================================================================
 
 /**
  * Create an initial combat state for a ground vehicle.
@@ -303,17 +313,7 @@ export function createVehicleCombatState(params: {
     armor: { ...params.armor },
     structure: { ...params.structure },
     destroyedLocations: [],
-    motive: {
-      originalCruiseMP: params.originalCruiseMP,
-      penaltyMP: 0,
-      immobilized: false,
-      sinking: false,
-      turretLocked: false,
-      engineHits: 0,
-      driverHits: 0,
-      commanderHits: 0,
-      crewStunnedPhases: 0,
-    },
+    motive: createMotiveDamageState(params.originalCruiseMP),
     turretLock: { primaryLocked: false, secondaryLocked: false },
     turretType: params.turretType,
     altitude: params.altitude,

@@ -214,11 +214,10 @@ describe('co-op mission launch attempt', () => {
     },
   );
 
-  it('does not repeat a completed attempt', async () => {
+  it('asks the server again after a completed attempt', async () => {
     const input = fixture();
     await runCoopMissionLaunch(input);
     await runCoopMissionLaunch(input);
-    expect(input.launch).toHaveBeenCalledTimes(1);
-    expect(input.checkpoint).toHaveBeenCalledTimes(1);
+    expect(input.prepare).toHaveBeenCalledTimes(2);
   });
 });

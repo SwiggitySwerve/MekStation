@@ -1,6 +1,6 @@
 /**
  * Valid per-variant payload fixtures for the combat terrain/mission/
- * morale/withdrawal baseline schema pack (replay-safety PR 9B).
+ * morale/withdrawal baseline schema pack.
  *
  * The `command_result_published` fixture stores the projected
  * player-safe command-result envelope with a domain-specific JSON
@@ -69,6 +69,16 @@ export const VALID_COMBAT_MISSION_EVENT_PAYLOADS: Readonly<
     durationTurns: 1,
     source: 'minefield',
   },
+  unit_shocked: {
+    unitId: 'player-1-atlas-as7-d',
+    sourceUnitId: 'opponent-1-marauder-mad-3r',
+    source: 'mech-taser',
+    roll: 7,
+    effect: 'interference',
+    turns: 3,
+    penalty: 2,
+    heat: true,
+  },
   retreat_triggered: {
     unitId: 'opponent-1-marauder-mad-3r',
     edge: 'north',
@@ -78,6 +88,31 @@ export const VALID_COMBAT_MISSION_EVENT_PAYLOADS: Readonly<
     unitId: 'opponent-1-marauder-mad-3r',
     retreatEdge: 'north',
     turn: 6,
+  },
+  arrival_hex_chosen: {
+    unitId: 'reinforcement-opponent-1',
+    hex: { q: 4, r: -8 },
+  },
+  unit_arrived: {
+    unitId: 'reinforcement-opponent-1',
+    position: { q: 4, r: -8 },
+    facing: 3,
+    turn: 4,
+  },
+  unit_boarded: {
+    unitId: 'player-3-foot-platoon',
+    carrierId: 'player-2-maxim',
+    room: 0,
+    space: 2.5,
+    turn: 2,
+  },
+  unit_got_off: {
+    unitId: 'player-3-foot-platoon',
+    carrierId: 'player-2-maxim',
+    position: { q: 1, r: 2 },
+    facing: 0,
+    turn: 4,
+    escapeRoll: 3,
   },
   unit_ejected: {
     unitId: 'opponent-2-warhammer-whm-6r',
@@ -103,6 +138,15 @@ export const VALID_COMBAT_MISSION_EVENT_PAYLOADS: Readonly<
     holdProgress: 1,
     holdTurnsRequired: 2,
     turn: 4,
+  },
+  victory_points_scored: {
+    side: 'player',
+    points: 1,
+    turn: 4,
+  },
+  victory_proposal_changed: {
+    by: 'player',
+    winner: 'player',
   },
   morale_shifted: {
     side: 'opponent',

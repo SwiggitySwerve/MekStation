@@ -1,19 +1,10 @@
-import { INDUSTRIAL_COMPLEX } from '@/constants/scenario/mapPresets';
-import {
-  isGameSession,
-  GamePhase,
-  GameStatus,
-  GameSide,
-  type IUnitGameState,
-  type IGameUnit,
-} from '@/types/gameplay';
+import { isGameSession, GameSide, type IGameUnit } from '@/types/gameplay';
 
 import type { ISimulationConfig } from '../core/types';
 
 import { SeededRandom } from '../core/SeededRandom';
 import {
   ScenarioGenerator,
-  UNIT_TEMPLATES,
   createDefaultUnitWeights,
   createDefaultTerrainWeights,
 } from '../generator';
@@ -82,38 +73,6 @@ describe('ScenarioGenerator', () => {
 
       expect(session.config.turnLimit).toBe(config.turnLimit);
     });
-
-    it('should generate 1v1 scenarios', () => {
-      const smallConfig: ISimulationConfig = {
-        ...config,
-        unitCount: { player: 1, opponent: 1 },
-      };
-      const random = new SeededRandom(smallConfig.seed);
-      const session = generator.generate(smallConfig, random);
-
-      expect(session.units.length).toBe(2);
-    });
-
-    it('should generate 4v4 scenarios', () => {
-      const largeConfig: ISimulationConfig = {
-        ...config,
-        unitCount: { player: 4, opponent: 4 },
-      };
-      const random = new SeededRandom(largeConfig.seed);
-      const session = generator.generate(largeConfig, random);
-
-      expect(session.units.length).toBe(8);
-    });
-
-    it('should handle different map radii', () => {
-      for (const radius of [5, 7, 10]) {
-        const testConfig: ISimulationConfig = { ...config, mapRadius: radius };
-        const random = new SeededRandom(testConfig.seed);
-        const session = generator.generate(testConfig, random);
-
-        expect(session.config.mapRadius).toBe(radius);
-      }
-    });
   });
 
   describe('determinism', () => {
@@ -140,39 +99,6 @@ describe('ScenarioGenerator', () => {
           state2.units[unitId].facing,
         );
       }
-    });
-
-    it('should produce different scenarios with different seeds', () => {
-      const random1 = new SeededRandom(12345);
-      const random2 = new SeededRandom(67890);
-
-      const session1 = generator.generate(config, random1);
-      const session2 = generator.generate(config, random2);
-
-      const _state1Units = Object.values(
-        session1.currentState.units,
-      ) as IUnitGameState[];
-      const _state2Units = Object.values(
-        session2.currentState.units,
-      ) as IUnitGameState[];
-
-      const state1 = session1.currentState;
-      const state2 = session2.currentState;
-      let _hasDifference = false;
-      for (const unitId of Object.keys(state1.units)) {
-        if (state2.units[unitId]) {
-          if (
-            state1.units[unitId].position.q !==
-              state2.units[unitId].position.q ||
-            state1.units[unitId].position.r !== state2.units[unitId].position.r
-          ) {
-            _hasDifference = true;
-            break;
-          }
-        }
-      }
-
-      expect(session1.units.length).toBe(session2.units.length);
     });
   });
 });

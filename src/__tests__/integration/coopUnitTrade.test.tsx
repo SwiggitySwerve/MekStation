@@ -32,6 +32,7 @@ import {
   replayed,
   useTempCampaignDatabase,
 } from '@/__tests__/api/campaigns/campaignJournalEffectsFixture';
+import { previewCorrection } from '@/components/campaign/gm/__tests__/gmLedger.test-support';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
 import { generateAtBContracts } from '@/lib/campaign/contractMarket';
 import { moveTerm } from '@/lib/campaign/contracts/contractTerms';
@@ -41,8 +42,10 @@ import {
   registerCampaignSyncTransport,
   type ICampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
-import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
-import { _resetActiveCoopHosts } from '@/lib/campaign/coop/coopHostRegistry';
+import {
+  rememberHostedCoopMatch,
+  storeCoopCampaignToken,
+} from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { _resetCoopRuntimeSessions } from '@/lib/campaign/coop/coopRuntimeSession';
 import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { COOP_GUEST_TRADE_REFUSAL } from '@/lib/campaign/markets/offerLifecycle';
@@ -55,6 +58,7 @@ import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchSt
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import ContractMarketPage from '@/pages/gameplay/campaigns/[id]/contract-market';
+import GmLedgerPage from '@/pages/gameplay/campaigns/[id]/gm-ledger';
 import HiringPage from '@/pages/gameplay/campaigns/[id]/hiring';
 import UnitMarketPage from '@/pages/gameplay/campaigns/[id]/unit-market';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
@@ -65,6 +69,7 @@ import {
 } from '@/stores/campaign/__fixtures__/commandFixtures';
 import { chooseBattleLoss } from '@/stores/campaign/battleLossActions';
 import { agreeContractTerms } from '@/stores/campaign/contractNegotiationActions';
+import { defaultOnLoan } from '@/stores/campaign/loanDefaultActions';
 import {
   buyUnit,
   quoteUnitSale,
@@ -83,6 +88,7 @@ import {
   UnitMarketType,
 } from '@/types/campaign/markets/marketTypes';
 import { Money } from '@/types/campaign/Money';
+import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 
 // A month start draws contract offers, which need the map.
 beforeAll(loadStarMap);
@@ -108,7 +114,7 @@ jest.mock('@/pages-modules/gameplay/campaigns/campaignPageShell', () => ({
   CampaignPageFrameFromShell: ({ children }: React.PropsWithChildren) => (
     <div>{children}</div>
   ),
-  renderCampaignCommandFeedback: () => null,
+  CampaignCommandBody: ({ children }: React.PropsWithChildren) => children,
 }));
 
 const ROOM = 'ABC234';
@@ -217,6 +223,7 @@ async function hostSession(start = '3025-01-01'): Promise<ISession> {
     wireToken: host.wire,
     displayName: 'Host',
   });
+  rememberHostedCoopMatch(MATCH, host.playerId);
   const entry = await getCampaignHostRegistry().register(MATCH, {
     campaignId: id,
     hostPlayerId: host.playerId,
@@ -281,7 +288,6 @@ describe('co-op unit trade', () => {
 
   afterEach(() => {
     _resetCampaignHostRegistry();
-    _resetActiveCoopHosts();
   });
 
   it('commits a purchase: record, journal, host state and guest agree, paid once', async () => {
@@ -458,13 +464,138 @@ describe('co-op unit trade', () => {
 
     expect(await sellUnit(BOUGHT, quote.price)).toEqual({
       applied: false,
-      reason: 'A unit in a battle being fought cannot be sold.',
+      reason: 'A unit in a battle being fought cannot leave the company.',
     });
 
     expect(rowUnits()).toEqual([BOUGHT]);
     expect(rowTransactions()).toEqual(['tx-purchase-umo-1']);
     expect(roster().units).toHaveLength(1);
     expect(live().finances.balance.amount).toBe(START - PRICE);
+  });
+
+  /** The bought unit, and an overdue loan it is enough for. */
+  async function overdueLoan(): Promise<void> {
+    await buyUnit('umo-1');
+    void campaignStore()
+      .getState()
+      .updateCampaign({
+        unitMaxStates: {
+          [BOUGHT]: {
+            unitId: BOUGHT,
+            maxArmorPerLocation: {},
+            maxStructurePerLocation: {},
+            maxAmmoPerBin: {},
+            newPrice: { cBills: 1_512_400 },
+          },
+        } as never,
+        loans: [
+          {
+            id: 'loan-1',
+            principal: 1_000_000,
+            interestRate: 0.1,
+            termDays: 100,
+            // More than the company has left.
+            dailyRepayment: START,
+            remainingBalance: 2 * START,
+            takenOnDate: '3025-01-01',
+            status: 'active',
+            overdue: true,
+            collateral: 100_000,
+          },
+        ],
+      } as Partial<ICampaignWithCommand>);
+    expect((await save()).status).toBe('saved');
+  }
+  const HAND_OVER = { unitIds: [BOUGHT], parts: [] };
+
+  it('hands a unit over for an overdue loan, for the guests too, once', async () => {
+    const { guest } = await hostSession();
+    await overdueLoan();
+    const otherTab = takeTab();
+
+    expect(await defaultOnLoan('loan-1', HAND_OVER)).toEqual({ applied: true });
+
+    expect(rowUnits()).toEqual([]);
+    expect(rowForceUnits()).toEqual([]);
+    expect(row().body.loans?.[0].status).toBe('defaulted');
+    expect(row().body.finances.balance).toBe(START - PRICE);
+    expect(guest.at(-1)!.rosterUnits).toEqual({});
+    expect(guest.at(-1)!.balance).toBe(START - PRICE);
+
+    // Another tab of the host still shows the loan as open.
+    otherTab();
+    expect(await defaultOnLoan('loan-1')).toMatchObject({ applied: false });
+    expect(row().body.loans?.[0]).not.toHaveProperty('collateralRefused');
+  });
+
+  it('does not hand over a unit that is in a battle being fought', async () => {
+    await hostSession();
+    await overdueLoan();
+    jest.spyOn(getDefaultMatchStore(), 'listMatches').mockResolvedValue([
+      {
+        coopMission: { sessionId: MATCH },
+        unitBootstrap: [{ unitId: BOUGHT, side: 'player' }],
+      },
+    ] as never);
+
+    expect(await defaultOnLoan('loan-1', HAND_OVER)).toEqual({
+      applied: false,
+      reason: 'A unit in a battle being fought cannot leave the company.',
+    });
+    expect(rowUnits()).toEqual([BOUGHT]);
+    expect(row().body.loans?.[0].status).toBe('active');
+    expect(roster().units).toHaveLength(1);
+    expect(live().loans?.[0].status).toBe('active');
+  });
+
+  it('does not correct a unit that is in a battle being fought', async () => {
+    await hostSession();
+    await buyUnit('umo-1');
+    void campaignStore()
+      .getState()
+      .updateCampaign({
+        unitCombatStates: {
+          [BOUGHT]: {
+            ...createInitialCombatState({
+              unitId: BOUGHT,
+              armorPerLocation: { center_torso: 4 },
+              structurePerLocation: { center_torso: 6 },
+              ammoPerBin: {},
+            }),
+            combatReady: false,
+          },
+        },
+      });
+    await save();
+    const before = row();
+    const isReady = () =>
+      row().body.unitCombatStates?.[BOUGHT]?.combatReady ?? null;
+    const matches = jest
+      .spyOn(getDefaultMatchStore(), 'listMatches')
+      .mockResolvedValue([
+        {
+          coopMission: { sessionId: MATCH },
+          unitBootstrap: [{ unitId: BOUGHT, side: 'player' }],
+        },
+      ] as never);
+    render(<GmLedgerPage />);
+    previewCorrection('unit-condition');
+    fireEvent.click(await screen.findByTestId('gm-ledger-approve-btn'));
+
+    expect(
+      await screen.findByText(/This unit is in a battle being fought/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Approved and applied/)).toBeNull();
+    expect(row()).toEqual(before);
+    expect(live().unitCombatStates[BOUGHT].combatReady).toBe(false);
+    expect(live().gmInterventionEvents ?? []).toEqual([]);
+
+    // The battle is over: the same correction stands.
+    matches.mockResolvedValue([]);
+    previewCorrection('unit-condition');
+    fireEvent.click(screen.getByTestId('gm-ledger-approve-btn'));
+    await waitFor(() => expect(isReady()).toBe(true));
+    expect(await screen.findByText(/Approved and applied/)).toBeInTheDocument();
   });
 
   it('saves a contract offer the host declines, for the guests too', async () => {
@@ -659,7 +790,10 @@ describe('co-op unit trade', () => {
 
     expect(screen.queryByTestId('buy-unit-umo-1')).not.toBeInTheDocument();
     expect(screen.getByTestId(`owned-unit-${BOUGHT}`)).toBeInTheDocument();
-    expect(screen.getByTestId(`price-unit-${BOUGHT}`)).toBeDisabled();
+    // Selling is the host's: a guest is not offered the button.
+    expect(
+      screen.queryByTestId(`price-unit-${BOUGHT}`),
+    ).not.toBeInTheDocument();
     expect(live().finances.balance.amount).toBe(START - PRICE);
   });
 });

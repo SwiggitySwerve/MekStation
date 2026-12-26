@@ -1,7 +1,7 @@
 /**
- * getEligiblePhysicalAttacks — UI-facing projection per
- * `add-physical-attack-phase-ui` task 3.1 + `physical-attack-system`
- * spec delta "UI-Facing Eligibility Projection".
+ * getEligiblePhysicalAttacks — UI-facing projection per the
+ * `physical-attack-system` spec requirement "UI-Facing Eligibility
+ * Projection".
  *
  * For a given attacker + target pair, returns one row per physical
  * attack type (punch × up to 2 arms, kick × up to 2 legs, charge, DFA,
@@ -29,7 +29,7 @@ import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import type { IEligibilityContext } from './eligibilityContext';
 import type { IPhysicalAttackOption } from './types';
 
-import { hexDistance } from '../hexMath';
+import { coordToKey, hexDistance } from '../hexMath';
 import { physicalTypeAllowed, isAdjacentEnemy } from '../physicalTiming';
 import { buildEligibilityAttackOptions } from './eligibilityAttackOptions';
 import { buildEligibilityBaseInput } from './eligibilityBaseInput';
@@ -60,7 +60,12 @@ export function getEligiblePhysicalAttacks(
   const baseInput = buildEligibilityBaseInput({
     attacker,
     target,
-    context,
+    context: {
+      ...context,
+      limbsInAttackerHex:
+        context.limbsInAttackerHex ??
+        state?.limbsInHex?.[coordToKey(attacker.position)],
+    },
     targetDistance,
   });
 
@@ -72,7 +77,7 @@ export function getEligiblePhysicalAttacks(
     chargeAttackerJumpedThisTurn:
       attacker.movementThisTurn === MovementType.Jump,
   });
-  return state?.sequencedTurns
+  return state
     ? options.filter((option) =>
         physicalTypeAllowed(state, attacker, option.attackType),
       )

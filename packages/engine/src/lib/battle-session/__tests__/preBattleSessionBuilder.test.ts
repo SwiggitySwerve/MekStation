@@ -2,11 +2,13 @@ import type { IAdaptedUnit } from '@/engine/types';
 import type { IForce } from '@/types/force';
 import type { IInitiativeEquipmentProfile } from '@/types/gameplay';
 import type { IPilot } from '@/types/pilot';
+import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 import type { IC3EquipmentMountState } from '@/utils/gameplay/c3Network';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
 import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
+import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { ForcePosition, ForceStatus, ForceType } from '@/types/force';
 import { GameSide, LockState, MovementType } from '@/types/gameplay';
 import { Facing } from '@/types/gameplay/HexGridInterfaces';
@@ -59,7 +61,7 @@ function makeAdaptedUnit(
   };
 }
 
-function makeForce(unitId: string, pilotId: string): IForce {
+function makeForce(unitId: string, pilotId: string | null): IForce {
   return makeForceWithAssignments([{ unitId, pilotId }]);
 }
 
@@ -163,6 +165,47 @@ describe('buildPreparedBattleData', () => {
     expect(prepared.gameUnits[1].name).not.toContain('undefined');
   });
 
+  it('records a unit without a pilot under the catalog name of its design', async () => {
+    adaptUnitMock.mockImplementation(async (unitId, options) =>
+      makeAdaptedUnit(unitId, options?.side ?? GameSide.Player, 20, 'single'),
+    );
+    const index = jest
+      .spyOn(getCanonicalUnitService(), 'getIndex')
+      .mockResolvedValue([
+        { id: 'locust-lct-1v', name: 'Locust LCT-1V' } as IUnitIndexEntry,
+      ]);
+
+    const prepared = await buildPreparedBattleData({
+      playerForce: makeForce('locust-lct-1v', null),
+      opponentForce: makeForce('locust-lct-1v', null),
+      pilots: [],
+    });
+    index.mockRestore();
+
+    expect(prepared.gameUnits).toMatchObject([
+      { name: 'Locust LCT-1V', gunnery: 4, piloting: 5 },
+      { name: 'Locust LCT-1V', gunnery: 4, piloting: 5 },
+    ]);
+  });
+
+  it.each(['player', 'opponent'])(
+    'refuses a battle while a pilot of the %s is not loaded',
+    async (side) => {
+      adaptUnitMock.mockImplementation(async (unitId, options) =>
+        makeAdaptedUnit(unitId, options?.side ?? GameSide.Player, 20, 'single'),
+      );
+      const pilotOf = (of: string) => (of === side ? 'pilot-late' : null);
+
+      await expect(
+        buildPreparedBattleData({
+          playerForce: makeForce('locust-lct-1v', pilotOf('player')),
+          opponentForce: makeForce('commando-com-2d', pilotOf('opponent')),
+          pilots: [makePilot('pilot-other')],
+        }),
+      ).rejects.toThrow('The pilots could not be loaded');
+    },
+  );
+
   it('T1: returns a manifest keyed by the exact player session ids, outside the game units', async () => {
     adaptUnitMock.mockImplementation(async (unitId, options) =>
       makeAdaptedUnit(unitId, options?.side ?? GameSide.Player, 20, 'single'),
@@ -175,7 +218,7 @@ describe('buildPreparedBattleData', () => {
         { unitId: 'locust-lct-1v', pilotId: null },
       ]),
       opponentForce: makeForce('commando-com-2d', 'pilot-x'),
-      pilots: [],
+      pilots: [makePilot('pilot-x')],
     });
 
     const playerIds = prepared.gameUnits
@@ -195,6 +238,37 @@ describe('buildPreparedBattleData', () => {
     // The manifest never reaches the game units (replay digest surface).
     expect(JSON.stringify(prepared.gameUnits)).not.toContain('roster-');
     expect(JSON.stringify(prepared.playerAdapted)).not.toContain('roster-');
+  });
+
+  it('names the vehicle a unit starts in by its id in the battle', async () => {
+    adaptUnitMock.mockImplementation(async (unitId, options) =>
+      makeAdaptedUnit(unitId, options?.side ?? GameSide.Player, 20, 'single'),
+    );
+    const force = makeForceWithAssignments([
+      { unitId: 'platoon', pilotId: null },
+      { unitId: 'apc', pilotId: null },
+    ]);
+    const prepared = await buildPreparedBattleData({
+      playerForce: force,
+      opponentForce: makeForceWithAssignments([
+        { unitId: 'squad', pilotId: null },
+      ]),
+      pilots: [],
+      arrivals: { 'apc-assignment': 3 },
+      // A vehicle of the other force is none to start in.
+      aboard: {
+        'platoon-assignment': 'apc-assignment',
+        'squad-assignment': 'apc-assignment',
+      },
+    });
+
+    expect(
+      prepared.gameUnits.map(({ id, startAboard }) => [id, startAboard]),
+    ).toEqual([
+      ['player-1-platoon', 'player-2-apc'],
+      ['player-2-apc', undefined],
+      ['opponent-1-squad', undefined],
+    ]);
   });
 
   it('threads adapted heat sink count and type into GameCreated unit seeds', async () => {
@@ -246,6 +320,45 @@ describe('buildPreparedBattleData', () => {
       heatSinks: 14,
       heatSinkType: 'double',
     });
+  });
+
+  it('starts the chosen aircraft on the ground', async () => {
+    adaptUnitMock.mockImplementation(async (unitId, options) => ({
+      ...makeAdaptedUnit(
+        unitId,
+        options?.side ?? GameSide.Player,
+        10,
+        'single',
+      ),
+      ...(unitId === 'atlas-as7-d'
+        ? {}
+        : {
+            aerospaceInit: {
+              maxSI: 8,
+              armorByArc: { nose: 9, leftWing: 9, rightWing: 9, aft: 9 },
+              heatSinks: 10,
+              fuelPoints: 40,
+              safeThrust: 6,
+              maxThrust: 9,
+              altitude: 5,
+            },
+          }),
+    }));
+    const prepared = await buildPreparedBattleData({
+      playerForce: makeForceWithAssignments([
+        { unitId: 'parked', pilotId: null },
+        { unitId: 'flying', pilotId: null },
+        { unitId: 'atlas-as7-d', pilotId: null },
+      ]),
+      opponentForce: makeForce('enemy', null),
+      pilots: [],
+      onGround: ['parked-assignment', 'atlas-as7-d-assignment'],
+    });
+    expect(
+      [...prepared.playerAdapted, ...prepared.opponentAdapted].map(
+        (unit) => unit.aerospaceInit?.altitude,
+      ),
+    ).toEqual([0, 5, undefined, 5]);
   });
 
   it('threads adapted initiative equipment into GameCreated unit seeds', async () => {

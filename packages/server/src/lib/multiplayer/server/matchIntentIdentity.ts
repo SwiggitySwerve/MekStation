@@ -24,7 +24,7 @@ type IntentAdmission =
 /** Keep server-generated command names available for future operations.
  * Human retries with an existing receipt have already been checked. */
 const serverCommandPrefix =
-  /^(?:create|match-cmd|evt|legacy-import|campaign-intent|campaign-outcome|campaign-mission-launched):/;
+  /^(?:create|match-cmd|evt|legacy-import|campaign-intent|campaign-outcome|campaign-mission-launched|match-record):/;
 
 /** Stable across retransmissions. The socket, timestamp and delivery
  * position can change. The actor, immutable history and work cannot. */
@@ -88,7 +88,7 @@ export async function admitMatchIntent(
         diagnostic: 'intent-identity-conflict',
       };
     }
-    if (!host.journalAuthority?.enabled) {
+    if (!host.journalAuthority) {
       return {
         kind: 'refused',
         code: 'DUPLICATE_INTENT',
@@ -103,7 +103,7 @@ export async function admitMatchIntent(
   )
     return stale;
   if (
-    host.journalAuthority?.enabled &&
+    host.journalAuthority &&
     (serverCommandPrefix.test(id) ||
       host.store.journalCommandIdTaken?.(host.matchId, id))
   ) {

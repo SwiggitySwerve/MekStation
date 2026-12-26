@@ -12,7 +12,6 @@ import {
 describe('command authority projection helpers', () => {
   it('projects co-op campaign host controls as host-GM authority', () => {
     const projection = buildCoopCampaignAuthorityProjection({
-      mode: 'host',
       routeId: 'finances',
       pendingProposalCount: 2,
     });
@@ -30,35 +29,11 @@ describe('command authority projection helpers', () => {
         'preview',
         'approve',
         'veto',
-        'manual-takeover',
         'gm-correction',
         'view-public-result',
       ]),
     );
     expect(projection.hiddenControls).toContain('submit-proposal');
-  });
-
-  it('projects co-op campaign guest controls as proposal-only public output', () => {
-    const projection = buildCoopCampaignAuthorityProjection({
-      mode: 'guest',
-      routeId: 'mech-bay',
-    });
-
-    expect(projection).toMatchObject({
-      domain: 'campaign',
-      viewerRole: 'guest-player',
-      authority: 'player',
-      commandPath: 'host-approved-proposal',
-      canViewPrivateGmMetadata: false,
-      publicResultOnly: true,
-    });
-    expect(projection.enabledControls).toEqual([
-      'submit-proposal',
-      'view-public-result',
-    ]);
-    expect(projection.hiddenControls).toEqual(
-      expect.arrayContaining(['approve', 'veto', 'manual-takeover']),
-    );
   });
 
   it('projects networked tactical host and guest command boundaries', () => {

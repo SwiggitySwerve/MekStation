@@ -21,10 +21,12 @@
 import type { IUnitContract } from '@/types/contracts';
 import type { UnitState } from '@/unit-editor/unitState';
 
-import { getBlkExportService } from '@/services/conversion/BlkExportService';
+import { getBlkExportService } from '@/services/conversion/BlkExportServiceCore';
+import { namesUnknownToMegaMek } from '@/services/conversion/exportedItemName';
 import { getMTFExportService } from '@/services/conversion/MTFExportService';
 import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
 import { isUnitFamily, type UnitFamily } from '@/types/unit/UnitIndex';
+import { tooManyFieldGunRounds } from '@/utils/construction/infantry/fieldGuns';
 import {
   getEditorSaveEra,
   serializeCustomUnitState,
@@ -60,13 +62,6 @@ import {
   mapFamilyState,
   UnitLoaderService,
 } from './unitLoaderService/unitLoader';
-
-export {
-  getUnitDesignExportFilename,
-  getUnitDesignExportFormat,
-  UnitDesignExportFormat,
-  type IUnitDesignExportSource,
-} from './unitDesignExportFormat';
 
 export enum UnitDesignExportRefusal {
   /** Capital ships are imported and viewed, never written. */
@@ -198,6 +193,16 @@ function mechOmissions(state: UnitState): string[] {
     ? []
     : [
         `Weapon quirks saved without a slot are not written (${listed(legacy)}); MTF files place each weapon quirk by location and slot.`,
+      ];
+}
+
+/** Our own reader knows these items, so reading the file back cannot tell. */
+function unknownItems(state: object): string[] {
+  const names = namesUnknownToMegaMek(state);
+  return names.length === 0
+    ? []
+    : [
+        `MegaMek does not know these items and leaves them out when it opens the file: ${names.join(', ')}.`,
       ];
 }
 
@@ -411,13 +416,18 @@ export async function exportSavedUnitDesign(
     format === UnitDesignExportFormat.MTF
       ? await importMTFDefinition(content)
       : await importBLKDefinition(content);
-  if (!imported.success)
+  if (!imported.success) {
+    const rounds = tooManyFieldGunRounds(plan.state);
     return refused(
       UnitDesignExportRefusal.READ_BACK_FAILED,
-      'MekStation could not read back the file it wrote, so the download was stopped.',
-      [imported.error.message, ...(imported.error.validationErrors ?? [])],
+      rounds ??
+        'MekStation could not read back the file it wrote, so the download was stopped.',
+      rounds
+        ? []
+        : [imported.error.message, ...(imported.error.validationErrors ?? [])],
       format,
     );
+  }
   const mismatch = identityMismatch(
     imported.data.definition,
     source,
@@ -434,6 +444,7 @@ export async function exportSavedUnitDesign(
   const copy = readBackOf(plan, imported.data.definition);
   const caveats = [
     ...plan.omissions,
+    ...unknownItems(plan.state),
     // Without a read-back state the rewrite caveat below says why.
     ...(copy.state
       ? [

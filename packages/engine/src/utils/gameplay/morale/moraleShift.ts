@@ -3,12 +3,11 @@
  *
  * Pure functions that map a combat event to a per-side `MoraleLevel`
  * delta. Because the shift is derived solely from the event log and
- * the pre-event state, replaying the log reconstructs morale exactly
- * (per `add-combat-morale-and-withdrawal` design D2).
+ * the pre-event state, replaying the log reconstructs morale exactly.
  *
  * This module writes NOTHING to campaign-layer morale
  * (`packages/play/src/lib/campaign/scenario/contractMorale.ts`) — the two systems are
- * deliberately separate (D3).
+ * deliberately separate.
  */
 
 import {
@@ -23,11 +22,12 @@ import {
   type IUnitGameState,
   type MoraleLevel,
 } from '@/types/gameplay';
+import { battleSides } from '@/utils/gameplay/battleSides';
+import { unitsPresent } from '@/utils/gameplay/transport/passengers';
 import { itemAt } from '@/utils/indexed';
 
 /**
- * Per design D2 (Open Questions — proposed starting magnitudes; tunable
- * after playtest):
+ * Starting magnitudes, tunable after playtest:
  *   - enemy unit destroyed → observing side `+1`
  *   - own unit destroyed   → side `-1`
  *   - own vital crit       → side `-1` (counted once per unit)
@@ -52,7 +52,7 @@ const VITAL_COMPONENT_TYPES: ReadonlySet<string> = new Set([
   'cockpit',
 ]);
 
-/** The opposite side — small helper so callers stay readable. */
+/** The opposite side in a battle of two; free-for-all has no single one. */
 export function opposingSide(side: GameSide): GameSide {
   return side === GameSide.Player ? GameSide.Opponent : GameSide.Player;
 }
@@ -107,7 +107,7 @@ export function heaviestUnitIdForSide(
 ): string | null {
   let bestId: string | null = null;
   let bestHeaviness = -1;
-  for (const unit of Object.values(state.units)) {
+  for (const unit of Object.values(unitsPresent(state))) {
     if (unit.side !== side) continue;
     const heaviness = unitHeaviness(unit);
     if (
@@ -162,7 +162,7 @@ function isVitalComponentEvent(event: IGameEvent): boolean {
  *
  * Returns an array because a single destruction event can produce up
  * to two shifts: one for the owning side losing the unit and a
- * separate `+1` for the enemy side that destroyed it. Heaviest-unit
+ * separate `+1` for each side it was an enemy of. Heaviest-unit
  * loss adds an extra downshift on the owning side.
  */
 export function computeMoraleShifts(
@@ -172,7 +172,7 @@ export function computeMoraleShifts(
 ): readonly IMoraleShift[] {
   if (event.type === GameEventType.UnitDestroyed) {
     const payload = event.payload as IUnitDestroyedPayload;
-    const unit = state.units[payload.unitId];
+    const unit = unitsPresent(state)[payload.unitId];
     if (!unit) return [];
     const owningSide = unit.side;
     const shifts: IMoraleShift[] = [
@@ -181,11 +181,13 @@ export function computeMoraleShifts(
         delta: MORALE_DELTAS.ownUnitDestroyed,
         cause: 'own unit destroyed',
       },
-      {
-        side: opposingSide(owningSide),
-        delta: MORALE_DELTAS.enemyUnitDestroyed,
-        cause: 'enemy unit destroyed',
-      },
+      ...battleSides(state.units)
+        .filter((side) => side !== owningSide)
+        .map((side) => ({
+          side,
+          delta: MORALE_DELTAS.enemyUnitDestroyed,
+          cause: 'enemy unit destroyed',
+        })),
     ];
     // Loss of the side's heaviest unit is an extra downshift.
     const heaviestId = heaviestUnitIdForSide(state, owningSide);

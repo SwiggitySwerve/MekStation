@@ -128,6 +128,14 @@ export const DEFAULT_DESKTOP_SETTINGS: IDesktopSettings = {
 // DATA EXPORT TYPES
 // ============================================================================
 
+/** Whether a part of the page's data was stored, or why not */
+export type IPageDataResult =
+  | { readonly success: true }
+  | { readonly success: false; readonly error: string };
+
+/** Whether the page may send its data, or another export or import runs */
+export type IPageDataStart = IPageDataResult | { readonly busy: true };
+
 /** Outcome of exporting the player's data to one file */
 export type IExportDataResult =
   | {
@@ -151,6 +159,7 @@ export interface IDataCounts {
   readonly forces: number;
   readonly encounters: number;
   readonly matches: number;
+  readonly replays: number;
 }
 
 /** Outcome of picking and checking a file to import */
@@ -160,19 +169,21 @@ export type IImportInspection =
       readonly fileName: string;
       readonly appVersion: string;
       readonly exportedAt: string;
-      /** The browser storage in the file, for the page to check and count */
-      readonly browserData: string;
+      /** Bytes of browser storage in the file, for the page to check */
+      readonly pageDataSize: number;
       readonly incoming: IDataCounts;
       readonly current: IDataCounts;
       /** Solo campaigns in the file that this computer will own */
       readonly soloCampaigns: number;
     }
   | { readonly status: 'cancelled' }
+  | { readonly status: 'busy' }
   | { readonly status: 'failed'; readonly error: string };
 
 /** Outcome of confirming an import */
 export type IImportStartResult =
   | { readonly status: 'restarting' }
+  | { readonly status: 'busy' }
   | { readonly status: 'failed'; readonly error: string };
 
 // ============================================================================
@@ -236,6 +247,7 @@ export type AppMenuCommand =
   | 'file:preferences'
   | 'file:clear-recent'
   | 'file:quit'
+  | 'window:new'
   | 'view:fullscreen'
   | 'view:dev-tools'
   | 'help:about'
@@ -256,7 +268,6 @@ export const SETTINGS_IPC_CHANNELS = {
   GET: 'settings:get',
   SET: 'settings:set',
   RESET: 'settings:reset',
-  GET_VALUE: 'settings:get-value',
   ON_CHANGE: 'settings:on-change',
 } as const;
 
@@ -267,8 +278,6 @@ export const RECENT_FILES_IPC_CHANNELS = {
   LIST: 'recent-files:list',
   ADD: 'recent-files:add',
   REMOVE: 'recent-files:remove',
-  CLEAR: 'recent-files:clear',
-  ON_UPDATE: 'recent-files:on-update',
 } as const;
 
 /**
@@ -284,8 +293,6 @@ export const MENU_IPC_CHANNELS = {
  */
 export const APP_IPC_CHANNELS = {
   OPEN_SETTINGS: 'app:open-settings',
-  SHOW_ABOUT: 'app:show-about',
-  GET_INFO: 'app:get-info',
 } as const;
 
 /**

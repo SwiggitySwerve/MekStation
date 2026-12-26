@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots';
 import { applyCampaignPilotRecords } from '@/services/pilots/campaignPilotRecords';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import { coopUnitIdentity } from '../coopMissionAdmission';
 import {
@@ -157,4 +158,93 @@ it('sends every crew of a fatigue campaign out with its fatigue', async () => {
   for (const opponent of opponents) {
     expect(opponent.crewFatigue).toEqual({ points: 0 });
   }
+});
+
+it('sends the pilots of a campaign with Toughness out with their score', async () => {
+  fixture = await openRevisionFixture(() => ({
+    host: [{ unitId: 'unit-ace', unitRef: 'atlas-as7-d', toughness: 1 }],
+    guest: [
+      { unitId: 'unit-guest', unitRef: 'marauder-mad-3r', toughness: -1 },
+    ],
+  }));
+
+  const response = await post(fixture.request, fixture.host);
+  assert.equal(response.status, 201, JSON.stringify(response.body));
+  const { matchId } = CreatedSchema.parse(response.body);
+  const launched = Array.from(
+    (await launchedUnits(fixture.store, matchId)).values(),
+  );
+  expect(
+    launched.map(({ side, pilotToughness }) => [side, pilotToughness]).sort(),
+  ).toEqual(
+    [
+      ...launched
+        .filter(({ side }) => side === 'opponent')
+        .map(() => ['opponent', undefined]),
+      ['player', -1],
+      ['player', 1],
+    ].sort(),
+  );
+});
+
+it("sends host's and guest's crews out with the skills of their unit's trade", async () => {
+  const vehicle = {
+    unitRef: 'atlas-as7-d',
+    crewRole: CampaignPersonnelRole.VEHICLE_DRIVER,
+    recruit: { gunnery: 3, piloting: 4 },
+    tradeSkills: { 'Gunnery/Vehicle': 6, 'Piloting/Ground': 7 },
+  };
+  fixture = await openRevisionFixture(() => ({
+    host: [
+      { ...vehicle, unitId: 'unit-host' },
+      {
+        ...vehicle,
+        unitId: 'unit-mek',
+        crewRole: CampaignPersonnelRole.PILOT,
+      },
+    ],
+    guest: [{ ...vehicle, unitId: 'unit-guest' }],
+  }));
+
+  const response = await post(fixture.request, fixture.host);
+  assert.equal(response.status, 201, JSON.stringify(response.body));
+  const { matchId } = CreatedSchema.parse(response.body);
+  const launched = await launchedUnits(fixture.store, matchId);
+  const asDriver = { gunnery: 6, piloting: 7 };
+  expect(launched.get('unit-host')).toMatchObject(asDriver);
+  expect(launched.get('unit-guest')).toMatchObject(asDriver);
+  expect(launched.get('unit-mek')).toMatchObject(vehicle.recruit);
+});
+
+it("sends the named seats of host's and guest's 'Mechs out with their own skills", async () => {
+  const tripod = {
+    unitRef: 'ares-ars-v1-zeus',
+    crewRole: CampaignPersonnelRole.PILOT,
+    recruit: { gunnery: 5, piloting: 2 },
+  };
+  fixture = await openRevisionFixture(() => ({
+    host: [{ ...tripod, unitId: 'unit-alone' }],
+    guest: [
+      {
+        ...tripod,
+        unitId: 'unit-guest',
+        crew: [{ gunnery: 1, piloting: 7 }],
+      },
+    ],
+  }));
+
+  const response = await post(fixture.request, fixture.host);
+  assert.equal(response.status, 201, JSON.stringify(response.body));
+  const { matchId } = CreatedSchema.parse(response.body);
+  const launched = await launchedUnits(fixture.store, matchId);
+  const pilot = { gunnery: 5, piloting: 2 };
+  expect(launched.get('unit-guest')).toMatchObject({
+    crewType: 'SUPERHEAVY_TRIPOD',
+    gunnery: 1,
+    piloting: 2,
+    crewSkills: [pilot, { gunnery: 1, piloting: 7 }, pilot],
+  });
+  // Nobody but the pilot is named there, so an older app can read it.
+  expect(launched.get('unit-alone')).toMatchObject(pilot);
+  expect(launched.get('unit-alone')).not.toHaveProperty('crewSkills');
 });

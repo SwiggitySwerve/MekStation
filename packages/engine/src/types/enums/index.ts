@@ -5,7 +5,13 @@
 
 export * from './TechBase';
 export * from './RulesLevel';
-export * from './Era';
+export {
+  Era,
+  ALL_ERAS,
+  getEraForYear,
+  getUnitEra,
+  isYearInEra,
+} from '../temporal/Era';
 export * from './WeightClass';
 export * from './EquipmentType';
 export * from './EquipmentFlag';

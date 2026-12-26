@@ -185,5 +185,8 @@
   },
   "mulId": 8452,
   "role": "Scout",
-  "source": "RG24"
+  "source": "RG24",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10,
+  "clanName": "Skinwalker"
 }

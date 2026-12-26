@@ -4,20 +4,16 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { Card } from '@/components/ui';
 
-import {
-  buildPersistedCampaignEventRows,
-  GM_ACTOR_ID,
-} from './GmCampaignInterventionControlPlane.helpers';
+import { BattleCorrectionHistory } from './BattleCorrectionHistory';
+import { buildPersistedCampaignEventRows } from './GmCampaignInterventionControlPlane.helpers';
 import { LedgerProjection } from './GmCampaignLedgerProjection';
 
 interface GmCampaignPlayerLedgerViewProps {
   readonly campaign: ICampaign;
-  readonly actorId?: string;
 }
 
 export function GmCampaignPlayerLedgerView({
   campaign,
-  actorId = GM_ACTOR_ID,
 }: GmCampaignPlayerLedgerViewProps): React.ReactElement {
   const playerRows = useMemo(
     () =>
@@ -25,10 +21,8 @@ export function GmCampaignPlayerLedgerView({
         campaign.gmInterventionEvents,
         campaign.timeCascadeEvents,
         campaign.updatedAt,
-        actorId,
       ).playerRows,
     [
-      actorId,
       campaign.gmInterventionEvents,
       campaign.timeCascadeEvents,
       campaign.updatedAt,
@@ -50,6 +44,10 @@ export function GmCampaignPlayerLedgerView({
           This mirror shows player-visible ledger effects only.
         </p>
       </Card>
+
+      {campaign.battleCorrections?.length ? (
+        <BattleCorrectionHistory corrections={campaign.battleCorrections} />
+      ) : null}
 
       <LedgerProjection
         title="Player Action Log"

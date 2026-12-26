@@ -10,7 +10,10 @@ import type {
   IPilotHitPayload,
   IPSRTriggeredPayload,
   IUnitDestroyedPayload,
+  IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
+
+import type { ICriticalRollTarget } from './criticalRollModifier';
 
 export type CriticalSlotComponentType =
   | 'engine'
@@ -71,18 +74,41 @@ export interface ICriticalHitApplicationResult {
 export interface ICriticalEffectOptions {
   readonly optionalRules?: readonly string[];
   readonly secondaryEffects?: boolean;
+  /**
+   * The slot went with a limb that was blown off. The log names it as missing,
+   * not hit: it does not explode and no actuator asks for a roll (MegaMek
+   * 48fcb2f64 Entity.java:13861-13940).
+   */
+  readonly goneWithLimb?: boolean;
   /** The hit cockpit has a second seat whose occupant is still alive. */
   readonly secondSeatAlive?: boolean;
+  /** The hit unit's gyro; standard when left out. */
+  readonly gyroType?: string;
 }
 
 export interface ICriticalEdgeOptions {
+  /** The hit unit's gyro; standard when left out. */
+  readonly gyroType?: string;
   readonly pilotAbilities?: readonly string[];
   readonly edgePointsRemaining?: number;
   readonly turn?: number;
   readonly unitId?: string;
   readonly criticalHitModifier?: number;
+  readonly destroyedLocations?: readonly string[];
+  /** No location when left out. */
+  readonly lostThisPhase?: import('./phaseLosses').LostThisPhase;
   readonly optionalRules?: readonly string[];
   readonly secondaryEffects?: boolean;
+  /** The hit unit's crew; one may have died without a hit on the cockpit. */
+  readonly crewSeats?: IUnitGameState['crewSeats'];
+}
+
+/** The options of a whole critical roll. It needs the unit it strikes, so that
+ * no cause of a critical can leave out what that unit adds. */
+export interface ICriticalRollOptions extends ICriticalEdgeOptions {
+  readonly target: ICriticalRollTarget;
+  /** The armor struck, where that is not the front of the roll's location. */
+  readonly struckLocation?: CombatLocation;
 }
 
 export interface ICriticalResolutionResult {

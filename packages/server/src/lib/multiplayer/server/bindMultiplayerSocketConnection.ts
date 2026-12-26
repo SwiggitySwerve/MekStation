@@ -1,24 +1,34 @@
-import { intentRefusalMessage } from '@/lib/multiplayer/server/intentRefusal';
+import {
+  intentRefusalMessage,
+  SETTLING_REFUSAL,
+} from '@/lib/multiplayer/server/intentRefusal';
 import {
   ClientMessageSchema,
   HEARTBEAT_TIMEOUT_MS,
   intentHasForbiddenDiceField,
-  nowIso,
   type IClientMessage,
   type IErrorCode,
-  type IServerMessage,
+  MATCH_LOAD_FAILED,
+  MATCH_RECORD_UNREADABLE,
 } from '@/types/multiplayer/Protocol';
 
 import type { ServerMatchHost } from './ServerMatchHost';
 import type { IMatchSocket } from './ServerMatchSocketTypes';
 
 import {
+  closeFrame,
+  parseJsonPayload,
+  send,
+  typedCloser,
+} from './campaignSocketFrames';
+import {
   getMatchHostRegistry,
+  isUnreadableRecord,
   type MatchHostRegistry,
 } from './MatchHostRegistry';
 
 export interface IWireMatchSocket extends IMatchSocket {
-  on(event: 'message', listener: (data: unknown) => void): this;
+  on(event: 'message' | 'pong', listener: (data: unknown) => void): this;
   on(event: 'close' | 'error', listener: () => void): this;
 }
 
@@ -30,7 +40,9 @@ type HostLike = Pick<
   | 'handleSessionJoin'
   | 'handleDeliveryAck'
   | 'handleIntent'
+  | 'noteHeartbeat'
   | 'noteInbound'
+  | 'notePong'
   | 'releaseConnection'
 >;
 
@@ -45,6 +57,8 @@ export interface IMatchHostRegistryLike {
    * is known and must close with MATCH_QUARANTINED.
    */
   isQuarantined?(matchId: string): boolean;
+  /** Whether the server is fighting this battle itself. */
+  isSettling?(matchId: string): boolean;
 }
 
 export interface IBindMultiplayerSocketConnectionDeps {
@@ -54,7 +68,7 @@ export interface IBindMultiplayerSocketConnectionDeps {
   diceSeed?: number;
   connectionKey?: string;
   registry?:
-    | Pick<MatchHostRegistry, 'getOrCreate' | 'isQuarantined'>
+    | Pick<MatchHostRegistry, 'getOrCreate' | 'isQuarantined' | 'isSettling'>
     | IMatchHostRegistryLike;
   logger?: Pick<Console, 'error' | 'warn' | 'log'>;
 }
@@ -71,6 +85,9 @@ interface IBoundSocketContext {
 }
 
 let connectionCounter = 0;
+
+// This binder's Error frames carry the public refusal text, not the reason.
+const closeWithTypedError = typedCloser(intentRefusalMessage);
 
 /**
  * Bind one authenticated WebSocket to the authoritative match host.
@@ -110,10 +127,17 @@ export async function bindMultiplayerSocketConnection({
           logger,
         }),
       )
-      .catch(() => {
-        // Binding already failed and the socket has been closed.
+      .catch((error: unknown) => {
+        // `ready` never rejects (a failed bind leaves it pending), so this
+        // is a throw while handling the message. Caught here so it does not
+        // go unhandled.
+        logger.error(
+          `[mp-socket] inbound handling failed matchId=${matchId}`,
+          error,
+        );
       });
   });
+  socket.on('pong', (data) => boundContext?.host.notePong(socket, data));
   const cleanupBoundSocket = (): void => {
     boundContext?.cleanup();
   };
@@ -121,10 +145,22 @@ export async function bindMultiplayerSocketConnection({
   socket.on('error', cleanupBoundSocket);
 
   const options = diceSeed != null ? { diceSeed } : {};
-  const host = await registry.getOrCreate(matchId, options);
+  let host: HostLike | null;
+  try {
+    host = await registry.getOrCreate(matchId, options);
+  } catch (error) {
+    // No Error frame: the page says itself that it tries again.
+    logger.error(`[mp-socket] could not load matchId=${matchId}`, error);
+    const reason = isUnreadableRecord(error)
+      ? MATCH_RECORD_UNREADABLE
+      : MATCH_LOAD_FAILED;
+    send(socket, closeFrame(matchId, 'INTERNAL_ERROR', reason));
+    socket.close(1011, reason);
+    return null;
+  }
   if (!host) {
     const refusal = refusalForMissingHost(registry, matchId);
-    send(socket, errorFrame(matchId, refusal.code, refusal.reason));
+    send(socket, intentRefusalMessage(matchId, refusal.code, refusal.reason));
     send(socket, closeFrame(matchId, refusal.code, refusal.reason));
     socket.close(1008, refusal.reason);
     return null;
@@ -141,7 +177,7 @@ export async function bindMultiplayerSocketConnection({
     host.releaseConnection(connectionKey);
   };
 
-  // Authority-audit PR 2: membership-gated admission. No baseline,
+  // Membership-gated admission. No baseline,
   // replay, or event payload flows before the resolver returns an
   // active viewer; refusal already sent typed AUTH_REJECTED + Close.
   const viewer = await host.admitSocket(
@@ -206,7 +242,10 @@ async function handleInbound({
     logger.warn(
       `[mp-socket] bad envelope matchId=${matchId} reason=${parsedJson.reason}`,
     );
-    send(socket, errorFrame(matchId, 'BAD_ENVELOPE', parsedJson.reason));
+    send(
+      socket,
+      intentRefusalMessage(matchId, 'BAD_ENVELOPE', parsedJson.reason),
+    );
     return;
   }
 
@@ -230,7 +269,10 @@ async function handleInbound({
   const parsedEnvelope = ClientMessageSchema.safeParse(parsedJson.value);
   if (!parsedEnvelope.success) {
     logger.warn(`[mp-socket] malformed envelope matchId=${matchId}`);
-    send(socket, errorFrame(matchId, 'BAD_ENVELOPE', 'malformed-envelope'));
+    send(
+      socket,
+      intentRefusalMessage(matchId, 'BAD_ENVELOPE', 'malformed-envelope'),
+    );
     return;
   }
 
@@ -271,17 +313,9 @@ async function handleInbound({
   }
 }
 
-interface IDispatchEnvelopeDeps {
+type IDispatchEnvelopeDeps = Omit<IHandleInboundDeps, 'data'> & {
   envelope: IClientMessage;
-  socket: IWireMatchSocket;
-  host: HostLike;
-  matchId: string;
-  verifiedPlayerId: string;
-  connectionKey: string;
-  cleanup: () => void;
-  finishJoin: () => void;
-  logger: Pick<Console, 'error' | 'warn' | 'log'>;
-}
+};
 
 async function dispatchEnvelope({
   envelope,
@@ -296,6 +330,7 @@ async function dispatchEnvelope({
 }: IDispatchEnvelopeDeps): Promise<void> {
   switch (envelope.kind) {
     case 'Heartbeat':
+      host.noteHeartbeat(socket, envelope.ts);
       return;
     case 'DeliveryAck':
       // The receipt moves only the VERIFIED principal's own row - the
@@ -325,7 +360,8 @@ async function dispatchEnvelope({
         envelope.deliveryCursor,
         envelope.replayFidelityReaderMaxVersion,
         envelope.streamGeneration,
-        envelope.rulesFingerprint,
+        // A page from before builds named their rules has other ones.
+        envelope.rulesFingerprint ?? '',
       );
       finishJoin();
       logger.log(
@@ -359,14 +395,14 @@ async function dispatchEnvelope({
 }
 
 /**
- * WHAT: picks MATCH_QUARANTINED or UNKNOWN_MATCH when getOrCreate is null.
- * WHY: null used to mean only "unknown"; a quarantined match is known
- * and must not be described as missing.
+ * WHAT: picks MATCH_SETTLING, MATCH_QUARANTINED or UNKNOWN_MATCH when getOrCreate is null.
+ * WHY: a quarantined match is known and must not be described as missing.
  */
 function refusalForMissingHost(
   registry: IBindMultiplayerSocketConnectionDeps['registry'],
   matchId: string,
 ): { readonly code: IErrorCode; readonly reason: string } {
+  if (registry?.isSettling?.(matchId) === true) return SETTLING_REFUSAL;
   const check = registry?.isQuarantined;
   if (typeof check === 'function' && check(matchId)) {
     return { code: 'MATCH_QUARANTINED', reason: 'match-quarantined' };
@@ -377,20 +413,6 @@ function refusalForMissingHost(
 function nextConnectionKey(matchId: string, playerId: string): string {
   connectionCounter += 1;
   return `${matchId}:${playerId}:${connectionCounter}`;
-}
-
-function parseJsonPayload(
-  data: unknown,
-): { ok: true; value: unknown } | { ok: false; reason: string } {
-  const text = payloadToString(data);
-  if (text == null) {
-    return { ok: false, reason: 'unsupported-payload' };
-  }
-  try {
-    return { ok: true, value: JSON.parse(text) };
-  } catch {
-    return { ok: false, reason: 'malformed-json' };
-  }
 }
 
 /**
@@ -417,66 +439,4 @@ function rawClientRollsRefusal(
     return { intentId: view.intentId };
   }
   return {};
-}
-
-function payloadToString(data: unknown): string | null {
-  if (typeof data === 'string') return data;
-  if (data instanceof Buffer) return data.toString('utf8');
-  if (data instanceof ArrayBuffer) return Buffer.from(data).toString('utf8');
-  if (Array.isArray(data) && data.every((item) => item instanceof Buffer)) {
-    return Buffer.concat(data).toString('utf8');
-  }
-  return null;
-}
-
-function closeWithTypedError({
-  socket,
-  matchId,
-  cleanup,
-  code,
-  reason,
-}: {
-  socket: IWireMatchSocket;
-  matchId: string;
-  cleanup: () => void;
-  code: IErrorCode;
-  reason: string;
-}): void {
-  send(socket, errorFrame(matchId, code, reason));
-  send(socket, closeFrame(matchId, code, reason));
-  socket.close(1008, reason);
-  cleanup();
-}
-
-function errorFrame(
-  matchId: string,
-  code: IErrorCode,
-  reason: string,
-  intentId?: string,
-): Extract<IServerMessage, { kind: 'Error' }> {
-  return intentRefusalMessage(
-    matchId,
-    code,
-    reason,
-    intentId != null && intentId.length > 0 ? intentId : undefined,
-  );
-}
-
-function closeFrame(
-  matchId: string,
-  code: IErrorCode,
-  reason: string,
-): Extract<IServerMessage, { kind: 'Close' }> {
-  return {
-    kind: 'Close',
-    matchId,
-    ts: nowIso(),
-    code,
-    reason,
-  };
-}
-
-function send(socket: IMatchSocket, message: IServerMessage): void {
-  if (socket.readyState !== 1) return;
-  socket.send(JSON.stringify(message));
 }

@@ -7,6 +7,7 @@ import {
   attackImpactDelayMs,
   type WeaponEffectDescriptor,
 } from '@/utils/effects/weaponEffectMap';
+import { strikesNobody } from '@/utils/gameplay/chainWhipHold';
 
 import {
   projectileBreakdown,
@@ -44,7 +45,6 @@ export type SupportedAttackEvent =
 const MISS_OPACITY = 0.4;
 const REDUCED_MOTION_LINE_DURATION_MS = 300;
 const IMPACT_FLASH_DURATION_MS = 150;
-const REDUCED_MOTION_IMPACT_FLASH_MS = 80;
 
 export function toSupportedAttackEvent(
   event: IGameEvent,
@@ -56,7 +56,11 @@ export function toSupportedAttackEvent(
       physical: false,
     };
   }
-  if (event.type === GameEventType.PhysicalAttackResolved) {
+  // What strikes nobody draws nothing.
+  if (
+    event.type === GameEventType.PhysicalAttackResolved &&
+    !strikesNobody(event.payload as PhysicalLayerPayload)
+  ) {
     return {
       event,
       payload: event.payload as PhysicalLayerPayload,
@@ -64,20 +68,6 @@ export function toSupportedAttackEvent(
     };
   }
   return null;
-}
-
-/**
- * Both ends of an attack must be units the viewer can see. A redacted attack
- * (hidden attacker removed) or one naming a unit with no visible token fails,
- * whatever geometry hints its payload carries.
- */
-export function isAttackVisibleToViewer(
-  payload: AttackLayerPayload | PhysicalLayerPayload,
-  viewerUnitIds: ReadonlySet<string>,
-): boolean {
-  return (
-    viewerUnitIds.has(payload.attackerId) && viewerUnitIds.has(payload.targetId)
-  );
 }
 
 export function renderAttackEvent(
@@ -202,10 +192,7 @@ export function queuedEffectDurationMs(
   reducedMotion: boolean,
 ): number {
   if (reducedMotion) {
-    return Math.max(
-      REDUCED_MOTION_LINE_DURATION_MS,
-      breakdown.hitCount > 0 ? REDUCED_MOTION_IMPACT_FLASH_MS : 0,
-    );
+    return REDUCED_MOTION_LINE_DURATION_MS;
   }
 
   return (
@@ -291,7 +278,6 @@ function renderPrimitiveInstance(params: {
     projectileCount: params.effect.projectileCount,
     staggerMs: params.effect.staggerMs,
     testId,
-    reducedMotion: false,
   } as const;
 
   return (

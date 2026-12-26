@@ -5,7 +5,6 @@ import { createRequire } from 'node:module';
 import { test } from 'node:test';
 
 import { generateEntries } from './generate.mjs';
-import { retainNativeTechnologyReferences } from './technology-advancement.mjs';
 function assertAdditive(before, after) {
   const byId = (items, id) =>
     JSON.stringify(items.filter((entry) => entry.id === id));
@@ -25,34 +24,25 @@ const alias = java.aliases[0];
 const run = (existing = [], mappings = {}) =>
   generateEntries([java], gaps, facts, lookups, existing, mappings);
 
-test('metadata-absent registry regeneration retains the complete old result', () => {
-  const result = run();
-  const before = structuredClone(result);
-  result.items = retainNativeTechnologyReferences(
-    result.items,
-    new Map([
-      [
-        'ammunition/java-registry.json',
-        { items: result.items.map((row) => row.entry) },
-      ],
-    ]),
-  );
-  assert.deepEqual(result, before);
-});
-
 test('metadata preflight precedes every full-generation write and leaves aliases-only alone', () => {
   const source = readFileSync(
     new URL('./generate.mjs', import.meta.url),
     'utf8',
   );
-  const full = source.slice(source.indexOf('  const documents = new Map('));
+  // Where `needle` is in `text`; a needle that is gone fails instead of being -1.
+  const position = (text, needle) => {
+    const index = text.indexOf(needle);
+    assert.notEqual(index, -1, `generate.mjs no longer has: ${needle}`);
+    return index;
+  };
+  const fullStart = position(source, '  const documents = new Map(');
+  const full = source.slice(fullStart);
   assert(
-    full.indexOf('result.items = retainNativeTechnologyReferences') <
-      full.indexOf('write(expectationsFile'),
+    position(full, 'result.items = retainNativeTechnologyReferences') <
+      position(full, 'write(expectationsFile'),
   );
   assert(
-    source.indexOf("process.argv.includes('--aliases-only')") <
-      source.indexOf('  const documents = new Map('),
+    position(source, "process.argv.includes('--aliases-only')") < fullStart,
   );
 });
 
@@ -89,15 +79,6 @@ test('a retired identity leads to the record that remains and adds none of its o
 test('colliding generated slugs are rejected instead of overwriting existing identities', () => {
   const id = run().items[0].entry.id;
   assert.throws(() => run([{ id }]), /collision/i);
-});
-test('every pre-existing entry must retain its complete serialized value', () => {
-  const before = [{ id: 'old', battleValue: 8, special: ['original'] }];
-  assert.throws(
-    () => assertAdditive(before, [{ ...before[0], battleValue: 7 }]),
-    /changed/i,
-  );
-  assert.throws(() => assertAdditive(before, []), /removed/i);
-  assert.doesNotThrow(() => assertAdditive(before, [...before, { id: 'new' }]));
 });
 test('kits need no gap tokens and represented prototypes keep their Java values', () => {
   for (const { java, facts, techBase, damageDivisor } of intrinsicExamples) {

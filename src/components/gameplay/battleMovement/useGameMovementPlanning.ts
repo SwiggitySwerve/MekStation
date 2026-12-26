@@ -7,6 +7,11 @@ import type {
   MapMovementPointLegendState,
 } from '@/types/gameplay/MapMovementLegend';
 
+import {
+  draftedPath,
+  unitToFly,
+} from '@/components/gameplay/FlightOrders/flightOrders.model';
+import { useFlightDraft } from '@/components/gameplay/FlightOrders/useFlightDraft';
 import { projectActiveUnitId } from '@/hooks/gameplay/phaseQueueProjection';
 import { composerHoverMovementInfo } from '@/lib/battle-session/planning/movementIntentRoutes.followOn';
 import {
@@ -47,12 +52,14 @@ import {
   type IMovementCapability,
   MovementType,
 } from '@/types/gameplay';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
 import { logger } from '@/utils/logger';
 
 import { plannedMover, useIntentComposerMap } from './useIntentComposerMap';
 
 const EMPTY_OPTIONAL_RULES: readonly string[] = [];
+const EMPTY_PATH: readonly IHexCoordinate[] = [];
 
 interface MovementPlanningParams {
   readonly playerSide?: GameSide;
@@ -84,6 +91,8 @@ interface MovementPlanningResult {
    * Layer and pop affordance; they are inert (empty / null) otherwise so the
    * legacy path is untouched.
    */
+  /** The selected unit is an aircraft that takes flight orders. */
+  readonly flying: boolean;
   readonly composerActive: boolean;
   readonly budgetOptions: readonly IBudgetOption[] | undefined;
   /** The composed Locomotion Path legs so the Waypoint Layer can render markers. */
@@ -136,11 +145,24 @@ export function useGameMovementPlanning({
     selectedUnitInfo?.side === playerSide &&
     (!session?.currentState.sequencedTurns ||
       selectedUnitId === projectActiveUnitId(session));
-  const canProjectMovement = canProjectMovementForSelectedUnit({
-    phase,
-    isPlayerControlled,
-    selectedUnitState,
-  });
+  const flightDraft = useGameplaySelector((state) => state.flightOrders);
+  const flier = useMemo(
+    () => unitToFly(session, selectedUnitId, playerSide, flightDraft),
+    [session, selectedUnitId, playerSide, flightDraft],
+  );
+  const flightOrders = useFlightDraft(flier);
+  // It has no movement range, nor does one with a drafted take-off.
+  const flying =
+    flier !== null ||
+    (phase === GamePhase.Movement &&
+      isInFlight(selectedUnitState ?? undefined));
+  const canProjectMovement =
+    !flying &&
+    canProjectMovementForSelectedUnit({
+      phase,
+      isPlayerControlled,
+      selectedUnitState,
+    });
   const plannedMovementForSelected = getPlannedMovementForSelectedUnit(
     plannedMovement,
     selectedUnitId,
@@ -166,6 +188,14 @@ export function useGameMovementPlanning({
         playerSide,
       ),
     [interactiveSession, session, selectedUnitState, playerSide],
+  );
+
+  const flightPath = useMemo(
+    () =>
+      flier && movementGrid
+        ? draftedPath(flier, movementGrid, flightOrders)
+        : EMPTY_PATH,
+    [flier, movementGrid, flightOrders],
   );
 
   // A blocked hex explains itself for the way the unit is ordered to walk.
@@ -327,6 +357,15 @@ export function useGameMovementPlanning({
   );
   const resolveMovementHover = useCallback(
     (hoveredHex: IHexCoordinate | null): IGameplayMovementHover => {
+      // The path of the drafted flight stands on the map, hover or not.
+      if (flier)
+        return {
+          movementRange: baseMovementRangeHexes,
+          hoverMovementInfo: undefined,
+          highlightPath: flightPath,
+          hoverMpCost: undefined,
+          hoverUnreachable: false,
+        };
       if (!composerActive) {
         const legacy = resolveLegacyHover(hoveredHex);
         return {
@@ -361,6 +400,9 @@ export function useGameMovementPlanning({
       };
     },
     [
+      flier,
+      flightPath,
+      baseMovementRangeHexes,
       composerActive,
       composedLegs,
       envelopeHexes,
@@ -372,6 +414,8 @@ export function useGameMovementPlanning({
 
   const handleHexClick = useCallback(
     (hex: IHexCoordinate) => {
+      // A click plans nothing for an aircraft that takes flight orders.
+      if (flier) return;
       // The composer owns even ignored clicks. Falling through on the unit's
       // own hex or an unreachable hex can commit a walk outside Lock In.
       if (composerActive) {
@@ -401,6 +445,7 @@ export function useGameMovementPlanning({
       }
     },
     [
+      flier,
       composerActive,
       intentComposer,
       canProjectMovement,
@@ -458,6 +503,7 @@ export function useGameMovementPlanning({
     mpLegend,
     handleHexClick,
     handleMovementModeSelect,
+    flying,
     composerActive,
     budgetOptions: intentComposer.budgetOptions,
     composedLegs: intentComposer.composedLegs,

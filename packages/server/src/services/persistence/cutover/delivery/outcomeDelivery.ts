@@ -102,8 +102,7 @@ export function checkOutcomeDelivery(
     counts.outcomesPublished += 1;
     const campaignId = battle.hostedCampaignId;
     if (received || campaignId === null) continue;
-    const journal =
-      ctx.campaign !== null && journalHoldsCampaign(ctx, campaignId);
+    const journal = journalHoldsCampaign(ctx, campaignId);
     report(
       ctx,
       journal

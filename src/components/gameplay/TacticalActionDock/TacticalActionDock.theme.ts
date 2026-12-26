@@ -31,13 +31,11 @@ export const LOCKED_ORDER_BUTTON = `${BUTTON_FRAME} ${GATED_TONE} h-7 self-start
 
 export const QUIET_BUTTON = `${BUTTON_BASE} cursor-pointer border-tactical-border bg-transparent text-tactical-text-secondary hover:border-tactical-border-strong hover:text-tactical-text aria-expanded:border-tactical-border-strong aria-expanded:text-tactical-text`;
 
+/** A phone has no keyboard, and no room for the key. */
 export const HOTKEY_CHIP =
-  'rounded border border-tactical-border px-1 font-mono text-[10px] leading-4 text-tactical-text-muted';
+  'max-sm:hidden rounded border border-tactical-border px-1 font-mono text-[10px] leading-4 text-tactical-text-muted';
 
 export const POPOVER_PANEL =
   'absolute right-0 bottom-full z-30 mb-2 max-h-[50vh] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-lg border border-tactical-border bg-tactical-surface p-2 text-tactical-text shadow-xl shadow-black/50 focus:outline-none';
-
-export const SECTION_LABEL =
-  'px-1 pt-1 text-[10px] font-semibold tracking-[0.12em] text-tactical-text-muted uppercase';
 
 export const DIVIDER = 'h-5 w-px shrink-0 bg-tactical-border';

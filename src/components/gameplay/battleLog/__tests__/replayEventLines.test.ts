@@ -78,15 +78,17 @@ it('reads a shot with the weapon names revealed so far', () => {
     targetId: 'unit-opponent-1',
     toHitNumber: 7,
   };
-  const declared = createAttackDeclaredEvent({
-    ...attack,
-    sequence: 1,
-    weapons: ['mount'],
-    modifiers: [],
-    weaponAttacks: [
-      { weaponId: 'mount', weaponName: 'Medium Laser', damage: 5, heat: 3 },
-    ],
-  });
+  const declared = createAttackDeclaredEvent(
+    attack.gameId,
+    1,
+    attack.turn,
+    attack.attackerId,
+    attack.targetId,
+    ['mount'],
+    attack.toHitNumber,
+    [],
+    [{ weaponId: 'mount', weaponName: 'Medium Laser', damage: 5, heat: 3 }],
+  );
   const resolved = createAttackResolvedEvent({
     ...attack,
     sequence: 2,
@@ -121,7 +123,8 @@ it('falls back to the event type when an imported record is incomplete', () => {
     GamePhase.WeaponAttack,
     { attackerId: 'unit-player-1' },
   );
-  expect(line([opening, attack], 1).text).toBe('Attack Declared');
+  // Hidden information cuts an attack in the same way.
+  expect(line([opening, attack], 1).text).toBe('Fired');
   const roll = event(
     1,
     GameEventType.InitiativeRolled,
@@ -140,4 +143,36 @@ it('survives a recording with no opening', () => {
       }),
     ]),
   ).toEqual({});
+});
+
+it('names the bomb whose hits follow it', () => {
+  const shot = { attackerId: 'unit-player-1', weaponId: 'bomb-inferno' };
+  const bomb = event(
+    1,
+    GameEventType.HexAttackResolved,
+    GamePhase.WeaponAttack,
+    {
+      ...shot,
+      weaponName: 'Inferno Bomb',
+      hex: { q: 0, r: 0 },
+      hit: true,
+      roll: 9,
+      toHitNumber: 6,
+    },
+  );
+  const burned = event(
+    2,
+    GameEventType.AttackResolved,
+    GamePhase.WeaponAttack,
+    {
+      ...shot,
+      targetId: 'unit-opponent-1',
+      hit: true,
+      damage: 0,
+      targetHeat: 10,
+    },
+  );
+  expect(line([opening, bomb, burned], 2).text).toMatch(
+    /^Inferno Bomb hit Hunchback/,
+  );
 });

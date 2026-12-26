@@ -66,6 +66,37 @@ export const PAY_OPTIONS = byKey([
     'How much of a monthly salary each year served adds.',
     PERCENT,
   ),
+  // 821-824; the prices are Accountant.java:82-86.
+  toggle(
+    'payForFood',
+    'Pay For Food',
+    'Food costs 240 C-bills a month for each person, and 480 for command staff.',
+  ),
+  toggle(
+    'payForHousing',
+    'Pay For Housing',
+    'Housing costs 312 C-bills a month for each person, and 780 for command staff. It costs nothing during a journey.',
+  ),
+  // 833-836. The last choice is ours, for older campaigns.
+  oneOf(
+    'financialYear',
+    'Financial Year',
+    'How long a financial year is. When one ends, the day report says what it earned and spent. Tax can be collected then.',
+    [
+      'semiannual',
+      'annual',
+      'biennial',
+      'quinquennial',
+      'decennial',
+      'forever',
+      'calendar',
+    ],
+  ),
+  toggle(
+    'exportFinancialYear',
+    'Export Every Financial Year',
+    'When a financial year ends, its entries are downloaded as a CSV file.',
+  ),
   // 873.
   toggle(
     'sharesForAll',
@@ -145,6 +176,12 @@ export const PAY_OPTIONS = byKey([
     'Share Of WarShip Prices (%)',
     'How much of the price of the WarShips a month of a contract pays.',
     PERCENT,
+  ),
+  // 931.
+  toggle(
+    'contractPayByUnitType',
+    'Pay By Unit Type',
+    'Contract pay counts a set value for each kind and size of combat unit, whatever it cost, in place of the basis.',
   ),
   toggle(
     'contractPayBySaleValue',

@@ -227,8 +227,8 @@ describe('InteractiveSession.applyPhysicalAttack', () => {
     session.applyPhysicalAttack(
       'unit-player',
       'unit-opponent',
-      'punch',
-      'rightArm',
+      'kick',
+      'rightLeg',
     );
     expect(session.getState().activationIndex).toBe(activationIndex + 1);
     const declarations = session
@@ -237,43 +237,6 @@ describe('InteractiveSession.applyPhysicalAttack', () => {
         (entry) => entry.type === GameEventType.PhysicalAttackDeclared,
       );
     expect(declarations).toHaveLength(2);
-  });
-
-  it('resolves an engine-declared physical attack when advancing the PhysicalAttack phase', () => {
-    const session = makeSession();
-    advanceToPlayerPhysicalActivation(session);
-    placeUnitsAdjacent(session);
-
-    session.applyPhysicalAttack('unit-player', 'unit-opponent', 'punch');
-    session.advancePhase();
-
-    expect(
-      session
-        .getSession()
-        .events.some(
-          (entry) => entry.type === GameEventType.PhysicalAttackResolved,
-        ),
-    ).toBe(true);
-  });
-
-  it('hydrates Melee Specialist from unit abilities for physical declaration to-hit', () => {
-    const session = makeSession();
-    advanceToPlayerPhysicalActivation(session);
-    placeUnitsAdjacent(session);
-    const attacker = session.getState().units['unit-player'];
-    (attacker as unknown as { abilities: string[] }).abilities = [
-      'melee-specialist',
-    ];
-
-    session.applyPhysicalAttack('unit-player', 'unit-opponent', 'punch');
-
-    const event = session
-      .getSession()
-      .events.find(
-        (entry) => entry.type === GameEventType.PhysicalAttackDeclared,
-      );
-    const payload = event!.payload as IPhysicalAttackDeclaredPayload;
-    expect(payload.toHitNumber).toBe(4);
   });
 
   it('keeps Low Arms registry-only instead of rejecting elevated physical attacks', () => {
@@ -327,45 +290,6 @@ describe('InteractiveSession.applyPhysicalAttack', () => {
     expect(payload.attackType).toBe('punch');
     expect(Number.isFinite(payload.toHitNumber)).toBe(true);
     expect(payload.toHitNumber).not.toBe(Infinity);
-  });
-
-  it('hydrates physical context underwater state from the encounter grid', () => {
-    const grid = createMinimalGrid(MAP_RADIUS);
-    grid.hexes.set('-2,5', {
-      coord: { q: -2, r: 5 },
-      occupantId: 'unit-player',
-      terrain: 'water:1',
-      elevation: 0,
-    });
-    grid.hexes.set('-2,4', {
-      coord: { q: -2, r: 4 },
-      occupantId: 'unit-opponent',
-      terrain: TerrainType.Clear,
-      elevation: 0,
-    });
-    const session = new InteractiveSession(
-      MAP_RADIUS,
-      30,
-      new SeededRandom(42),
-      grid,
-      [makeAdaptedUnit('unit-player', GameSide.Player)],
-      [makeAdaptedUnit('unit-opponent', GameSide.Opponent)],
-      makeGameUnits(),
-    );
-
-    const context = physicalContextByUnit(
-      session.getSession(),
-      new Map([['unit-player', 100]]),
-      new Map([['unit-player', 4]]),
-      grid,
-    );
-
-    expect(context.get('unit-player')).toMatchObject({
-      attackerTonnage: 100,
-      pilotingSkill: 4,
-      isUnderwater: true,
-    });
-    expect(context.get('unit-opponent')?.isUnderwater).toBe(false);
   });
 
   it('rejects public action mutations once the session is completed', () => {

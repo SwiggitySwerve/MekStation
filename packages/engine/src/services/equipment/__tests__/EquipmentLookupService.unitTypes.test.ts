@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { EquipmentCategory } from '@/types/equipment';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { getEquipmentLoader } from '../EquipmentLoaderService';
 import {
@@ -23,6 +24,30 @@ jest.mock('@/services/equipment/EquipmentFileReader', () => ({
 beforeEach(() => {
   getEquipmentLoader().clear();
   resetEquipmentLookupService();
+});
+
+it('offers a bomb or pod to no unit: it is stocked, never mounted', async () => {
+  const service = getEquipmentLookupService();
+  await service.initialize();
+  for (const id of [
+    'bomb-he',
+    'bomb-cluster',
+    'bomb-laser-guided',
+    'bomb-inferno',
+    'bomb-thunder',
+    'bomb-fuel-air-small',
+    'bomb-fuel-air-large',
+    'rocket-pod',
+    'tag-pod',
+    'air-to-air-arrow',
+    'light-air-to-air',
+  ]) {
+    expect(service.getById(id)?.category).toBe(EquipmentCategory.AMMUNITION);
+    for (const type of Object.values(UnitType))
+      expect(
+        service.getBrowserEquipment(type).some((item) => item.id === id),
+      ).toBe(false);
+  }
 });
 
 /**

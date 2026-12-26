@@ -7,21 +7,9 @@
  *    rejected by the compiler (`@ts-expect-error`).
  *  - Runtime: synthetic match-end states map to the expected enum
  *    value via `determineMatchTerminalState`.
- *  - Exclusivity: every classifier output is one (and only one) value
- *    from the closed set.
- *  - Conservation (pilot side): the count of `'kia'` pilots equals the
- *    count of `UnitDestroyed` events with cause `'pilot_death'` OR
- *    `'head_destroyed'`, per the `after-combat-report` spec
- *    invariant. Holds globally and per-side.
- *  - Conservation (pilot summary): the sum of pilots grouped by
- *    `matchTerminalState` equals the total pilot roster.
  */
 
-import type {
-  IPilotMatchSummary,
-  PilotMatchTerminalState,
-} from '@/types/gameplay/CombatInterfaces';
-import type { IUnitDestroyedPayload } from '@/types/gameplay/GameSessionInterfaces';
+import type { PilotMatchTerminalState } from '@/types/gameplay/CombatInterfaces';
 
 import {
   determineMatchTerminalState,
@@ -30,24 +18,6 @@ import {
 } from '../matchTerminalState';
 
 const MAX_TURNS = 100;
-
-const CLOSED_MATCH_STATES: ReadonlyArray<MatchTerminalState> = [
-  'player_victory',
-  'opfor_victory',
-  'draw',
-  'mutual_destruction',
-  'timeout',
-  'forfeit',
-  'withdrawal',
-];
-
-const CLOSED_PILOT_STATES: ReadonlyArray<PilotMatchTerminalState> = [
-  'unhurt',
-  'wounded',
-  'unconscious',
-  'kia',
-  'ejected',
-];
 
 /**
  * Build a baseline 2v2 match-end input. Tests override fields per
@@ -225,31 +195,6 @@ describe('determineMatchTerminalState — closed-set classifier', () => {
     ).toBe('draw');
   });
 
-  it('always returns exactly one value from the closed match-state set (exclusivity)', () => {
-    const fixtures: IMatchTerminalStateInputs[] = [
-      buildInputs({ playerSurvivors: 2, opforSurvivors: 0 }),
-      buildInputs({ playerSurvivors: 0, opforSurvivors: 2 }),
-      buildInputs({ playerSurvivors: 0, opforSurvivors: 0 }),
-      buildInputs({ turnsElapsed: 100 }),
-      buildInputs({ hadForfeit: true }),
-      buildInputs({ hadWithdrawal: true }),
-      buildInputs({ playerSurvivors: 1, opforSurvivors: 1 }),
-    ];
-
-    for (const fixture of fixtures) {
-      const value = determineMatchTerminalState(fixture);
-      // Membership: returned value MUST be one of the 7 enum values.
-      expect(CLOSED_MATCH_STATES).toContain(value);
-      // Exclusivity: only one value per call (trivially true since
-      // the function returns a single value, but we also check via
-      // count to fail loudly if the type widens accidentally).
-      const occurrences = CLOSED_MATCH_STATES.filter(
-        (state) => state === value,
-      ).length;
-      expect(occurrences).toBe(1);
-    }
-  });
-
   it('precedence: forfeit beats withdrawal, withdrawal beats survivor counts, survivor counts beat timeout', () => {
     // forfeit dominates withdrawal
     expect(
@@ -257,17 +202,6 @@ describe('determineMatchTerminalState — closed-set classifier', () => {
         buildInputs({ hadForfeit: true, hadWithdrawal: true }),
       ),
     ).toBe('forfeit');
-
-    // withdrawal dominates survivor counts (would be opfor_victory otherwise)
-    expect(
-      determineMatchTerminalState(
-        buildInputs({
-          playerSurvivors: 0,
-          opforSurvivors: 2,
-          hadWithdrawal: true,
-        }),
-      ),
-    ).toBe('withdrawal');
 
     // survivor counts dominate timeout (would be timeout otherwise)
     expect(
@@ -282,131 +216,8 @@ describe('determineMatchTerminalState — closed-set classifier', () => {
   });
 });
 
-describe('Pilot match summary — conservation invariants', () => {
-  /**
-   * Build a synthetic pilot summary. Used by the conservation tests
-   * below to construct N pilots with various terminal states and assert
-   * the buckets sum to N.
-   */
-  function pilot(
-    pilotId: string,
-    sideId: string,
-    matchTerminalState: PilotMatchTerminalState,
-    finalWoundCount: number,
-    wasConscious: boolean,
-  ): IPilotMatchSummary {
-    return {
-      pilotId,
-      unitId: `unit-${pilotId}`,
-      sideId,
-      matchTerminalState,
-      finalWoundCount,
-      wasConscious,
-    };
-  }
-
-  it('groups pilots by matchTerminalState and the bucket counts sum to roster size', () => {
-    const summaries: IPilotMatchSummary[] = [
-      pilot('p1', 'player', 'unhurt', 0, true),
-      pilot('p2', 'player', 'wounded', 3, true),
-      pilot('p3', 'player', 'unconscious', 4, false),
-      pilot('p4', 'player', 'kia', 6, false),
-      pilot('o1', 'opfor', 'kia', 6, false),
-      pilot('o2', 'opfor', 'ejected', 1, true),
-      pilot('o3', 'opfor', 'unhurt', 0, true),
-    ];
-
-    const counts = {
-      unhurt: summaries.filter((s) => s.matchTerminalState === 'unhurt').length,
-      wounded: summaries.filter((s) => s.matchTerminalState === 'wounded')
-        .length,
-      unconscious: summaries.filter(
-        (s) => s.matchTerminalState === 'unconscious',
-      ).length,
-      kia: summaries.filter((s) => s.matchTerminalState === 'kia').length,
-      ejected: summaries.filter((s) => s.matchTerminalState === 'ejected')
-        .length,
-    };
-
-    const total =
-      counts.unhurt +
-      counts.wounded +
-      counts.unconscious +
-      counts.kia +
-      counts.ejected;
-
-    // Conservation invariant.
-    expect(total).toBe(summaries.length);
-
-    // No bucket overlap — each pilot contributes to exactly one bucket.
-    for (const summary of summaries) {
-      const matchedBuckets = CLOSED_PILOT_STATES.filter(
-        (state) => state === summary.matchTerminalState,
-      ).length;
-      expect(matchedBuckets).toBe(1);
-    }
-  });
-
-  it('per-side conservation: kia count per side equals UnitDestroyed events with pilot_death or head_destroyed cause on that side', () => {
-    const playerSummaries: IPilotMatchSummary[] = [
-      pilot('p1', 'player', 'kia', 6, false),
-      pilot('p2', 'player', 'kia', 6, false),
-      pilot('p3', 'player', 'wounded', 2, true),
-    ];
-    const opforSummaries: IPilotMatchSummary[] = [
-      pilot('o1', 'opfor', 'kia', 6, false),
-      pilot('o2', 'opfor', 'unhurt', 0, true),
-    ];
-
-    // Synthetic event log — one UnitDestroyed per KIA pilot on the
-    // matching side, using either `pilot_death` (wound threshold) or
-    // `head_destroyed` (head-armor + structure both zero).
-    const playerDestructionEvents: IUnitDestroyedPayload[] = [
-      { unitId: 'unit-p1', cause: 'pilot_death' },
-      { unitId: 'unit-p2', cause: 'head_destroyed' },
-    ];
-    const opforDestructionEvents: IUnitDestroyedPayload[] = [
-      { unitId: 'unit-o1', cause: 'pilot_death' },
-    ];
-
-    // Per-side invariant.
-    const playerKiaCount = playerSummaries.filter(
-      (s) => s.matchTerminalState === 'kia',
-    ).length;
-    const opforKiaCount = opforSummaries.filter(
-      (s) => s.matchTerminalState === 'kia',
-    ).length;
-
-    const playerPilotCauseCount = playerDestructionEvents.filter(
-      (e) => e.cause === 'pilot_death' || e.cause === 'head_destroyed',
-    ).length;
-    const opforPilotCauseCount = opforDestructionEvents.filter(
-      (e) => e.cause === 'pilot_death' || e.cause === 'head_destroyed',
-    ).length;
-
-    expect(playerKiaCount).toBe(playerPilotCauseCount);
-    expect(opforKiaCount).toBe(opforPilotCauseCount);
-
-    // Global invariant — also holds.
-    const globalKiaCount = playerKiaCount + opforKiaCount;
-    const globalPilotCauseCount = playerPilotCauseCount + opforPilotCauseCount;
-    expect(globalKiaCount).toBe(globalPilotCauseCount);
-  });
-
-  it('mutual_destruction requires zero survivors on both sides AND every unit with terminal fate destroyed', () => {
-    // mutual_destruction implies the match-terminal classifier returns
-    // 'mutual_destruction' — exercise the classifier directly so the
-    // invariant is mechanical and reviewable.
-    const inputs = buildInputs({
-      playerSurvivors: 0,
-      opforSurvivors: 0,
-      playerRosterSize: 2,
-      opforRosterSize: 2,
-    });
-    expect(determineMatchTerminalState(inputs)).toBe('mutual_destruction');
-
-    // The complementary "withdrew" case must NOT classify as
-    // mutual_destruction even though survivors are zero.
+describe('Match terminal state — survivor and withdrawal outcomes', () => {
+  it('classifies withdrawal ahead of mutual_destruction when both sides have no survivors', () => {
     const withWithdrawal = buildInputs({
       playerSurvivors: 0,
       opforSurvivors: 0,

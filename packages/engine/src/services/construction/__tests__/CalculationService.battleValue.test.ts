@@ -74,70 +74,6 @@ describe('CalculationService', () => {
       isDirty: false,
       ...overrides,
     });
-
-    it('should calculate BV consistently for the same mech', () => {
-      const mech = createBaseMech({ equipment: [] });
-
-      // Calculate BV multiple times
-      const bv1 = service.calculateBattleValue(mech);
-      const bv2 = service.calculateBattleValue(mech);
-      const bv3 = service.calculateBattleValue(mech);
-
-      // All calculations should return the same value
-      expect(bv1).toBe(bv2);
-      expect(bv2).toBe(bv3);
-      expect(bv1).toBeGreaterThan(0);
-    });
-
-    it('should include gyro BV based on tonnage', () => {
-      // Compare two mechs with same armor but different tonnage
-      const lightMech = createBaseMech({
-        tonnage: 20,
-        engineRating: 120,
-        equipment: [],
-        armorAllocation: {
-          head: 9,
-          centerTorso: 10,
-          centerTorsoRear: 5,
-          leftTorso: 7,
-          leftTorsoRear: 3,
-          rightTorso: 7,
-          rightTorsoRear: 3,
-          leftArm: 6,
-          rightArm: 6,
-          leftLeg: 8,
-          rightLeg: 8,
-        },
-      });
-
-      const heavyMech = createBaseMech({
-        tonnage: 70,
-        engineRating: 280,
-        equipment: [],
-        armorAllocation: {
-          head: 9,
-          centerTorso: 10,
-          centerTorsoRear: 5,
-          leftTorso: 7,
-          leftTorsoRear: 3,
-          rightTorso: 7,
-          rightTorsoRear: 3,
-          leftArm: 6,
-          rightArm: 6,
-          leftLeg: 8,
-          rightLeg: 8,
-        },
-      });
-
-      const bvLight = service.calculateBattleValue(lightMech);
-      const bvHeavy = service.calculateBattleValue(heavyMech);
-
-      // Heavy mech should have higher BV due to:
-      // - Higher gyro BV (70 × 0.5 = 35 vs 20 × 0.5 = 10)
-      // - Higher structure BV
-      // - Higher weight bonus (70 vs 20)
-      expect(bvHeavy).toBeGreaterThan(bvLight);
-    });
   });
 
   describe('Marauder C BV Calculation (MegaMekLab Reference)', () => {
@@ -196,31 +132,12 @@ describe('CalculationService', () => {
       },
       heatSinkType: HeatSinkType.SINGLE,
       heatSinkCount: 19,
-      equipment: [
-        {
-          equipmentId: 'clan-large-pulse-laser',
-          location: 'LEFT_ARM',
-          slotIndex: 0,
-        },
-        { equipmentId: 'medium-laser', location: 'LEFT_ARM', slotIndex: 2 },
-        {
-          equipmentId: 'clan-large-pulse-laser',
-          location: 'RIGHT_ARM',
-          slotIndex: 0,
-        },
-        { equipmentId: 'medium-laser', location: 'RIGHT_ARM', slotIndex: 2 },
-        { equipmentId: 'clan-uac-5', location: 'RIGHT_TORSO', slotIndex: 0 },
-        { equipmentId: 'uac-5-ammo', location: 'LEFT_TORSO', slotIndex: 0 },
-      ],
+      equipment: [], // No weapons/ammo
       isDirty: false,
     });
 
     it('should calculate BV for mech without equipment (defensive only)', () => {
-      const mechNoEquipment: IEditableMech = {
-        ...createMarauderC(),
-        equipment: [], // No weapons/ammo
-      };
-      const bv = service.calculateBattleValue(mechNoEquipment);
+      const bv = service.calculateBattleValue(createMarauderC());
 
       // Defensive BV only (no weapons):
       // Armor: 184 × 2.5 = 460

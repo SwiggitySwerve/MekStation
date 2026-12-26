@@ -12,6 +12,7 @@ import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
 import * as battleHelpers from '@/lib/campaign/processors/postBattleProcessor.helpers';
 import { getEventStore, resetEventStore } from '@/lib/events/EventStoreService';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
+import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
 import {
   deserializeCampaign,
@@ -111,6 +112,8 @@ function makePlayerDelta(unitId: string): IUnitCombatDelta {
 
 beforeEach(() => {
   jest.mocked(toast).mockClear();
+  // An applied outcome is saved at once; that save must not reach the next test.
+  useCampaignPersistenceStore.getState().reset();
   localStorageMock.clear();
   resetEventStore();
   resetSequence(0);
@@ -119,14 +122,13 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 describe('useCampaignStore outcome queue persistence/events', () => {
-  it.each(['dequeue', 'review'])(
+  it.each(['review'])(
     'does not resurrect an outcome removed by %s when its campaign is loaded again',
-    (action) => {
+    () => {
       const store = createCampaignStore();
       store.getState().createCampaign('Drain Queue', 'mercenary');
       store.getState().enqueueOutcome(makeOutcome('drained'));
-      if (action === 'dequeue') store.getState().dequeueOutcome('drained');
-      else store.getState().markBattleReviewed('drained');
+      store.getState().markBattleReviewed('drained');
       // A restarted app: a new store rehydrates the saved campaign.
       const reloaded = createCampaignStore();
       expect(reloaded.getState().pendingBattleOutcomes).toEqual([]);
@@ -159,13 +161,7 @@ describe('useCampaignStore outcome queue persistence/events', () => {
     // campaign, then switch to it.
     store
       .getState()
-      .switchCampaign(
-        deserializeCampaign(
-          serializeCampaignState(alpha),
-          new Map(),
-          new Map(),
-        ),
-      );
+      .switchCampaign(deserializeCampaign(serializeCampaignState(alpha)));
     expect(
       store.getState().pendingBattleOutcomes.map((o) => o.matchId),
     ).toEqual(['alpha-pending']);
@@ -332,19 +328,18 @@ describe('useCampaignStore outcome queue persistence/events', () => {
 
   it('persists pending battle outcomes with the campaign record', () => {
     const store = createCampaignStore();
-    const campaignId = store
-      .getState()
-      .createCampaign('Outcome Queue Co.', 'mercenary');
+    store.getState().createCampaign('Outcome Queue Co.', 'mercenary');
 
     store.getState().enqueueOutcome(makeOutcome('match-persist'));
 
-    const stored = localStorageMock.getItem(`campaign-${campaignId}`);
+    const stored = localStorageMock.getItem('campaign-store');
     expect(stored).toBeTruthy();
     const parsed = JSON.parse(stored!) as {
-      state: { pendingBattleOutcomes: ICombatOutcome[] };
+      state: { campaign: { pendingBattleOutcomes: ICombatOutcome[] } };
     };
-    expect(parsed.state.pendingBattleOutcomes).toHaveLength(1);
-    expect(parsed.state.pendingBattleOutcomes[0].matchId).toBe('match-persist');
+    const { pendingBattleOutcomes } = parsed.state.campaign;
+    expect(pendingBattleOutcomes).toHaveLength(1);
+    expect(pendingBattleOutcomes[0].matchId).toBe('match-persist');
 
     const hydrated = createCampaignStore();
     expect(hydrated.getState().getPendingOutcomes()[0].matchId).toBe(

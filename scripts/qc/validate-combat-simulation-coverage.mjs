@@ -55,7 +55,7 @@ for (const [prefix, floors] of Object.entries(FLOORS)) {
 
   for (const [rawPath, fileCoverage] of Object.entries(summary)) {
     const path = normalizePath(rawPath);
-    if (path === 'total' || !path.includes(prefix)) continue;
+    if (!path.includes(prefix)) continue;
 
     for (const metricName of Object.keys(floors)) {
       aggregate[metricName].total += fileCoverage[metricName]?.total ?? 0;

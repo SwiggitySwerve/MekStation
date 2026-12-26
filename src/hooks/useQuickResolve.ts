@@ -1,5 +1,5 @@
 /**
- * useQuickResolve — React hook wrapping `QuickResolveService.runBatch`.
+ * useQuickResolve — React hook wrapping `runBatch`.
  *
  * Mirrors the React Query mutation pattern (without bringing in the
  * dependency): exposes `mutate(args)`, `isRunning`, `runsCompleted /
@@ -22,7 +22,10 @@ import type {
   IQuickResolveProgress,
 } from '@/simulation/QuickResolveService';
 
+import { useBattleWorkerEarly } from '@/hooks/useBattleWorkerEarly';
+import { playRunsInWorker } from '@/lib/encounters/playRunsInWorker';
 import {
+  DEFAULT_RUN_COUNT,
   QuickResolveSystemicFailure,
   runBatch,
 } from '@/simulation/QuickResolveService';
@@ -46,7 +49,7 @@ export interface IUseQuickResolveState {
   readonly progress: IQuickResolveProgress | null;
   /** `progress.runsCompleted` flat-shortcut for the UI. */
   readonly runsCompleted: number;
-  /** `progress.totalRuns` flat-shortcut for the UI. */
+  /** Runs asked for in the current batch. */
   readonly totalRuns: number;
   /** Aggregated result from a successful, uncancelled batch. */
   readonly result: IBatchResult | null;
@@ -108,6 +111,9 @@ export function useQuickResolve(
     };
   }, []);
 
+  // The engine loads while the player picks a batch size.
+  useBattleWorkerEarly(true);
+
   const reset = useCallback(() => {
     abortRef.current?.abort();
     abortRef.current = null;
@@ -128,6 +134,8 @@ export function useQuickResolve(
       setState({
         ...INITIAL_STATE,
         isRunning: true,
+        // The first battle can take seconds; until then this reads "0 / 25".
+        totalRuns: args?.runs ?? DEFAULT_RUN_COUNT,
       });
 
       try {
@@ -135,6 +143,7 @@ export function useQuickResolve(
           runs: args?.runs,
           baseSeed: args?.baseSeed,
           signal: controller.signal,
+          playRuns: playRunsInWorker,
           onProgress: (progress) => {
             if (
               !mountedRef.current ||

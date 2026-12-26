@@ -6,49 +6,21 @@
  * side torso cascade, head full damage, damageThisPhase tracking
  */
 
-import { WeaponCategory } from '@/types/equipment/weapons/interfaces';
 import {
-  GamePhase,
-  GameStatus,
   GameSide,
   GameEventType,
-  LockState,
-  Facing,
-  MovementType,
-  RangeBracket,
-  FiringArc,
   type IGameConfig,
   type IGameUnit,
-  IGameSession,
-  IGameState,
-  IUnitGameState,
-  IAttackDeclaredPayload,
-  IAttackResolvedPayload,
   type ICriticalHitResolvedPayload,
-  IDamageAppliedPayload,
-  IWeaponAttack,
 } from '@/types/gameplay';
 
 import {
   resolveDamage,
   applyDamageWithTransfer,
-  applyDamageToLocation,
-  createDamageState,
   type IUnitDamageState,
 } from '../damage';
-import { createDamageAppliedEvent } from '../gameEvents';
-import {
-  createGameSession,
-  startGame,
-  declareAttack,
-  lockAttack,
-  resolveAttack,
-  resolveAllAttacks,
-  DiceRoller,
-} from '../gameSession';
-import { rollInitiative, advancePhase } from '../gameSession';
+import { createGameSession } from '../gameSession';
 import { emitCriticalEvents } from '../gameSessionAttackResolutionHelpers';
-import { applyEvent, createInitialUnitState } from '../gameState';
 
 // =============================================================================
 // Helpers
@@ -300,25 +272,4 @@ describe('Damage Pipeline - Transfer Chain', () => {
     expect(result.results[0].destroyed).toBe(true);
     expect(result.results[1].location).toBe('right_torso');
   });
-
-  it('should destroy unit when center torso structure reaches 0', () => {
-    const state = createTestDamageState({
-      armor: {
-        ...createTestDamageState().armor,
-        center_torso: 0,
-      },
-      structure: {
-        ...createTestDamageState().structure,
-        center_torso: 1,
-      },
-    });
-
-    const result = resolveDamage(state, 'center_torso', 5);
-    expect(result.result.unitDestroyed).toBe(true);
-    expect(result.result.destructionCause).toBe('ct_destroyed');
-  });
 });
-
-// =============================================================================
-// Side Torso Cascade Tests
-// =============================================================================

@@ -1,13 +1,11 @@
 /**
- * Closed viewer-safe shapes for history, timeline, and export
- * (authority-audit PR 9, design D2/D4/D5).
+ * Closed viewer-safe shapes for timeline and export.
  *
- * History pagination returns the PR 8 projectWithCursor result unchanged
- * (no new page shape). Timeline and export are application projections:
+ * Timeline and export are application projections:
  * they never carry stored-journal-row fields, journal positions, or private
  * payload keys on the player path. committedFirstRevision and
  * committedLastRevision exist only on the GM timeline variant because
- * those values are raw authority positions (design D2).
+ * those values are raw authority positions.
  */
 
 import type {
@@ -19,22 +17,7 @@ import type {
   IPrivateRecordExportView,
   IPrivateRecordPrivateExportView,
 } from '@/lib/events/privacy/IPrivateRecordRepository';
-import type { IDeliveryCursor } from '@/lib/multiplayer/server/delivery/IDeliveryEpochStore';
-import type { ProjectWithCursorResult } from '@/lib/multiplayer/server/delivery/projectWithDelivery';
 import type { IViewerSafeProjection } from '@/lib/multiplayer/server/projection/ViewerProjectionTypes';
-
-/**
- * History read input. `cursor` null asks for a fresh baseline page.
- * `projectorVersion` is accepted so later HTTP routes can echo the
- * client copy; epoch derivation ignores it because the registry owns
- * projector version (PR 8 law).
- */
-export interface IViewerHistoryReadRequest {
-  readonly streamType: string;
-  readonly streamId: string;
-  readonly projectorVersion?: number;
-  readonly cursor: IDeliveryCursor | null;
-}
 
 /**
  * Timeline read input. `campaignSessionId` is compared by the human
@@ -45,8 +28,9 @@ export interface IViewerTimelineReadRequest {
 }
 
 /**
- * Shared export fields. `privateRefs` are opaque PR 5 handles that
- * already appeared on player-safe rows; this module never invents refs.
+ * Shared export fields. `privateRefs` are opaque private-record handles
+ * that already appeared on player-safe rows; this module never invents
+ * refs.
  */
 export interface IViewerHistoryExportBase {
   readonly streamType: string;
@@ -62,8 +46,8 @@ export interface IViewerHistoryExportDefaultRequest extends IViewerHistoryExport
 }
 
 /**
- * includePrivate export. `occurredAt` is required because the PR 5
- * gated path records an export-attempt row and must not read the
+ * includePrivate export. `occurredAt` is required because the gated
+ * private-record path records an export-attempt row and must not read the
  * system clock.
  */
 export interface IViewerHistoryExportPrivateRequest extends IViewerHistoryExportBase {
@@ -74,13 +58,6 @@ export interface IViewerHistoryExportPrivateRequest extends IViewerHistoryExport
 export type IViewerHistoryExportRequest =
   | IViewerHistoryExportDefaultRequest
   | IViewerHistoryExportPrivateRequest;
-
-/**
- * History read output is exactly the PR 8 cursor result: a page of
- * viewer-safe facts plus durable sequences, or the typed stale-epoch
- * result. No extra wrapper.
- */
-export type ViewerHistoryReadResult = ProjectWithCursorResult;
 
 /**
  * Fields every timeline entry may show. actorPrincipalId is null when a
@@ -150,14 +127,14 @@ export type ViewerHistoryPrivateRecord =
 
 /**
  * Export snapshot: projected stream (no cursor), redacted timeline, and
- * private refs through PR 5 exportView only.
+ * private refs through exportView only.
  */
 export interface IViewerHistoryExport {
   readonly stream: IViewerSafeProjection;
   readonly timeline: readonly IViewerTimelineEntry[];
   readonly privateRecords: readonly ViewerHistoryPrivateRecord[];
   /**
-   * Per-viewer projection digest over `timeline` (umbrella 12.2), from
+   * Per-viewer projection digest over `timeline`, from
    * the shared `viewerTimelineDigest`. A `readTimeline` caller computes
    * the identical number from its own rows, which is how "player
    * timeline and export agree" is asserted rather than eyeballed.
@@ -167,14 +144,4 @@ export interface IViewerHistoryExport {
    * and cannot answer a question about rows they did not.
    */
   readonly timelineDigest: string;
-}
-
-/**
- * True when the entry is the GM variant (has committed revision keys).
- * Player rows omit those keys entirely, so `in` is the discriminant.
- */
-export function isGmTimelineEntry(
-  entry: IViewerTimelineEntry,
-): entry is IGmTimelineEntry {
-  return 'committedFirstRevision' in entry;
 }

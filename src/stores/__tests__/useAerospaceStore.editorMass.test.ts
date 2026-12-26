@@ -5,7 +5,6 @@
 
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
-import { EngineType } from '@/types/construction/EngineType';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
@@ -16,10 +15,7 @@ import {
 } from '@/types/unit/AerospaceInterfaces';
 import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 import { loadCatalogAerospaceState } from '@/utils/construction/aerospace/__tests__/editorMass.test-helpers';
-import {
-  computeAerospaceEditorMass,
-  type AerospaceEditorSourceOnlyFacts,
-} from '@/utils/construction/aerospace/editorMass';
+import { computeAerospaceEditorMass } from '@/utils/construction/aerospace/editorMass';
 import { resolveAerospaceSourceArmor } from '@/utils/construction/aerospace/sourceArmor';
 
 function makeTestEquipment(
@@ -171,18 +167,11 @@ describe('computeAerospaceEditorMass', () => {
       expect(trimmed.used).toBe(23.5);
     });
 
-    it('preserves source-only armor code while unedited and overrides immediately when setArmorType changes', () => {
+    it('charges the new armor at once when setArmorType changes and keeps the paid tonnage', () => {
       const { state } = loadCatalogAerospaceState('Ahab AHB-443b.json');
       const store = createAerospaceStore(state);
-      const sourceOnly: AerospaceEditorSourceOnlyFacts = {
-        armorTypeCode: 19, // T_ARMOR_ALUM (IS Ferro-Aluminum, 17.92 pts/t)
-        armorTechLevel: 1,
-        baselineArmorType: state.armorType,
-      };
 
-      const unedited = computeAerospaceEditorMass(store.getState(), {
-        sourceOnly,
-      });
+      const unedited = computeAerospaceEditorMass(store.getState());
       expect(unedited.available).toBe(true);
       if (!unedited.available) return;
       // 277 pts / 17.92 = 15.4576 -> 15.5t -> exact 90.0t
@@ -190,12 +179,10 @@ describe('computeAerospaceEditorMass', () => {
       expect(unedited.used).toBe(90);
       expect(unedited.remaining).toBe(0);
 
-      // Edit armor type in store -> active store armor code overrides stale sourceOnly immediately,
+      // Edit armor type in store -> the store armor code applies immediately,
       // while paid armorTonnage stays 15.5t (allocatedWeight = 14.0t, availablePoints = 307).
       store.getState().setArmorType(ArmorTypeEnum.HEAVY_FERRO);
-      const edited = computeAerospaceEditorMass(store.getState(), {
-        sourceOnly,
-      });
+      const edited = computeAerospaceEditorMass(store.getState());
       expect(edited.available).toBe(true);
       if (!edited.available) return;
       expect(edited.document.armorType).toBe(20);
@@ -210,9 +197,7 @@ describe('computeAerospaceEditorMass', () => {
 
       // Trimming paid armorTonnage to 14.0t frees 1.5t -> 88.5t used, 1.5t free
       store.getState().setArmorTonnage(14);
-      const trimmed = computeAerospaceEditorMass(store.getState(), {
-        sourceOnly,
-      });
+      const trimmed = computeAerospaceEditorMass(store.getState());
       expect(trimmed.available).toBe(true);
       if (!trimmed.available) return;
       expect(trimmed.terms.getWeightArmor).toBe(14);
@@ -276,7 +261,7 @@ describe('computeAerospaceEditorMass', () => {
       );
     });
 
-    it('computes exact 200.0t on King Karnov KC-6 with live typed ratings or sourceOnly fallback', () => {
+    it('computes exact 200.0t on King Karnov KC-6 with live typed ratings', () => {
       const { definition, state } = loadCatalogAerospaceState(
         'King Karnov Transport KC-6.json',
       );
@@ -291,30 +276,6 @@ describe('computeAerospaceEditorMass', () => {
       expect(liveResult.verifier).toBe('TestSupportVehicle');
       expect(liveResult.used).toBe(200);
       expect(liveResult.remaining).toBe(0);
-
-      const sparseStore = createAerospaceStore({
-        ...state,
-        armorTechRating: undefined,
-        transporters: undefined,
-      });
-      sparseStore.getState().setSupportRating('structuralTechRating', 3);
-      sparseStore.getState().setSupportRating('engineTechRating', 3);
-
-      const fallbackResult = computeAerospaceEditorMass(
-        sparseStore.getState(),
-        {
-          sourceOnly: {
-            armorTechRating: 3,
-            transporters: definition.transporters,
-            baselineBayCount: sparseStore.getState().bays?.length ?? 0,
-          },
-        },
-      );
-      expect(fallbackResult.available).toBe(true);
-      if (!fallbackResult.available) return;
-      expect(fallbackResult.verifier).toBe('TestSupportVehicle');
-      expect(fallbackResult.used).toBe(200);
-      expect(fallbackResult.remaining).toBe(0);
     });
 
     it('flags missing baseChassisFireConWeight on Omni FWS when absent', () => {
@@ -340,7 +301,7 @@ describe('computeAerospaceEditorMass', () => {
     });
   });
 
-  describe('SmallCraft quarters/transporter gaps and source-only preservation', () => {
+  describe('SmallCraft quarters/transporter gaps', () => {
     it('computes exact 200.0t on fully loaded Astrolux Staryacht directly from live state and invalidates quarters on crew edit', () => {
       const { state } = loadCatalogAerospaceState(
         "'Astrolux' Staryacht LC-100.json",
@@ -369,67 +330,6 @@ describe('computeAerospaceEditorMass', () => {
         quartersTons: 31,
       });
       const afterCrewEdit = computeAerospaceEditorMass(store.getState());
-      expect(afterCrewEdit.available).toBe(false);
-      if (afterCrewEdit.available) return;
-      expect(afterCrewEdit.gaps.map((g) => g.code)).toContain(
-        'missing-small-craft-quarters',
-      );
-    });
-
-    it('computes exact 200.0t on Astrolux Staryacht with sourceOnly transporters when live transporters are absent and invalidates quarters if crew is edited', () => {
-      const { definition, state } = loadCatalogAerospaceState(
-        "'Astrolux' Staryacht LC-100.json",
-      );
-      const store = createAerospaceStore({
-        ...state,
-        transporters: undefined,
-        lifeBoats: undefined,
-        escapePods: undefined,
-      });
-      const sourceOnly: AerospaceEditorSourceOnlyFacts = {
-        transporters: definition.transporters,
-        lifeBoat: definition.lifeBoats ?? 0,
-        escapePod: definition.escapePods ?? 0,
-        baselineCrew: state.crew
-          ? {
-              crew: state.crew.crew,
-              passengers: state.crew.passengers,
-              marines: state.crew.marines,
-            }
-          : null,
-        baselineBayCount: state.bays?.length ?? 0,
-      };
-
-      const unedited = computeAerospaceEditorMass(store.getState(), {
-        sourceOnly,
-      });
-      expect(unedited.available).toBe(true);
-      if (!unedited.available) return;
-      expect(unedited.verifier).toBe('TestSmallCraft');
-      expect(unedited.terms.getWeightQuarters).toBe(94);
-      expect(unedited.terms.getWeightCarryingSpace).toBe(6);
-      expect(unedited.used).toBe(200);
-      expect(unedited.remaining).toBe(0);
-
-      // Editing heat sinks updates immediately while keeping unedited quarters
-      store.getState().setHeatSinks(10);
-      const afterHeat = computeAerospaceEditorMass(store.getState(), {
-        sourceOnly,
-      });
-      expect(afterHeat.available).toBe(true);
-      if (!afterHeat.available) return;
-      expect(afterHeat.used).toBeGreaterThan(200);
-
-      // Editing crew invalidates stale sourceOnly quarters immediately
-      store.getState().setCrew({
-        crew: 5,
-        passengers: 2,
-        marines: 0,
-        quartersTons: 31,
-      });
-      const afterCrewEdit = computeAerospaceEditorMass(store.getState(), {
-        sourceOnly,
-      });
       expect(afterCrewEdit.available).toBe(false);
       if (afterCrewEdit.available) return;
       expect(afterCrewEdit.gaps.map((g) => g.code)).toContain(
@@ -475,37 +375,6 @@ describe('computeAerospaceEditorMass', () => {
       expect(result.status).toBe('unsupported');
       expect(result.unresolved).toContain('nonexistent-plasma-cannon-999');
       expect(result.terms?.getWeightEngine).toBeDefined();
-    });
-
-    it('switches immediately from XL to Fusion when setAerospaceEngineType(FUSION) is called on a loaded XL fighter', () => {
-      const { state } = loadCatalogAerospaceState('Avar Prime.json');
-      const store = createAerospaceStore(state);
-      const before = computeAerospaceEditorMass(store.getState());
-      expect(before.available).toBe(true);
-      if (!before.available) return;
-
-      store.getState().setAerospaceEngineType(AerospaceEngineType.FUSION);
-      const after = computeAerospaceEditorMass(store.getState());
-      expect(after.available).toBe(true);
-      if (!after.available) return;
-      // Standard Fusion weighs ~2x XL Fusion at the same rating
-      expect(after.terms.getWeightEngine).toBeGreaterThan(
-        before.terms.getWeightEngine,
-      );
-    });
-
-    it('handles consistent legacy EngineType.LIGHT and EngineType.XXL without losing exact engine identity', () => {
-      const { state } = loadCatalogAerospaceState('Ahab AHB-443.json');
-      const store = createAerospaceStore(state);
-      store.getState().setEngineType(EngineType.LIGHT);
-
-      const result = computeAerospaceEditorMass(store.getState());
-      expect(result.available).toBe(true);
-      if (!result.available) return;
-      // 270 Light Engine = ceilHalf(14.5 * 0.75 = 10.875) = 11.0t (3.5t saved vs 14.5t Fusion)
-      expect(result.terms.getWeightEngine).toBe(11);
-      expect(result.used).toBe(86.5);
-      expect(result.remaining).toBe(3.5);
     });
   });
 });

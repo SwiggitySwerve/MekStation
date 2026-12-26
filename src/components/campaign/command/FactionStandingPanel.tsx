@@ -8,8 +8,10 @@ import React from 'react';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
-import { factionName } from '@/components/campaign/factionName';
+import { gainTone } from '@/components/campaign/gainTone';
 import { buttonClasses, EmptyState } from '@/components/ui';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
+import { factionName } from '@/lib/campaign/factionName';
 import { standingChangesHousingCost } from '@/lib/campaign/factionStanding/housingStanding';
 import { getBarracksCostMultiplier } from '@/lib/campaign/factionStanding/standingEffects';
 import {
@@ -27,12 +29,6 @@ const SHOWN_CHANGES = 5;
 
 const signed = (value: number, digits = 1) =>
   `${value > 0 ? '+' : ''}${value.toFixed(digits)}`;
-
-/** Green above zero, red below, plain at zero. */
-function tone(value: number): string {
-  if (value === 0) return 'text-text-theme-secondary';
-  return value > 0 ? 'text-emerald-400' : 'text-red-400';
-}
 
 /** A bar from the middle (no regard either way) toward -60 or +60. */
 function RegardBar({ regard }: { regard: number }): React.ReactElement {
@@ -119,7 +115,7 @@ function FactionCard({
       title={factionName(factionId)}
       data-testid={`faction-standing-${factionId}`}
       actions={
-        <span className={`font-semibold ${tone(regard)}`}>
+        <span className={`font-semibold ${gainTone(regard)}`}>
           {STANDING_LEVEL_NAMES[level]} ({signed(regard)})
         </span>
       }
@@ -127,7 +123,7 @@ function FactionCard({
       <RegardBar regard={regard} />
       <ul className="mt-3 space-y-1 text-sm">
         {effectLines(campaign, standing).map(({ text, value }) => (
-          <li key={text} className={tone(value)}>
+          <li key={text} className={gainTone(value)}>
             {text}
           </li>
         ))}
@@ -143,9 +139,8 @@ function FactionCard({
                 key={index}
                 className="text-text-theme-secondary flex flex-wrap gap-x-2"
               >
-                {/* A saved date comes back as text. */}
-                <span>{new Date(change.date).toISOString().slice(0, 10)}</span>
-                <span className={tone(change.delta)}>
+                <span>{formatCampaignDate(change.date)}</span>
+                <span className={gainTone(change.delta)}>
                   {signed(change.delta)}
                 </span>
                 <span className="break-words">{change.reason}</span>

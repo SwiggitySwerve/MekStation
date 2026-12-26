@@ -5,7 +5,6 @@ import type { BattleUnitManifest } from '@/types/campaign/BattleUnitManifest';
  * pass the server's rules check. Standalone play keeps its recovery-first order.
  */
 import type { IGameSession } from '@/types/gameplay';
-import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 
 import {
   publishCombatOutcome,
@@ -18,20 +17,15 @@ import {
   completeEncounterSession,
 } from '@/services/encounter/encounterLifecycleClient';
 import { recordCampaignBattleUnitManifest } from '@/stores/campaign/campaignBattleUnitManifests';
+import { resultBeingSent } from '@/stores/campaign/campaignResultKeeping';
+import { battleNotStored } from '@/stores/campaign/campaignStorageFull';
+import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 import { GameSide } from '@/types/gameplay';
 import { logger } from '@/utils/logger';
 
+import { type IPreBattleLaunchLinkage, nonEmpty } from './gameSessionRoute';
+
 export type BattleMode = 'auto' | 'interactive' | 'spectator';
-
-export interface IPreBattleLaunchLinkage extends IBattleLaunchLinkage {
-  readonly missionId?: string | null;
-}
-
-function nonEmpty(value: string | null | undefined): string | null {
-  return typeof value === 'string' && value.trim().length > 0
-    ? value.trim()
-    : null;
-}
 
 function hasCampaignOutcomeLinkage(
   linkage: IPreBattleLaunchLinkage | undefined,
@@ -39,26 +33,6 @@ function hasCampaignOutcomeLinkage(
   return Boolean(
     nonEmpty(linkage?.contractId) || nonEmpty(linkage?.scenarioId),
   );
-}
-
-export function buildGameSessionRoute(
-  sessionId: string,
-  linkage?: IPreBattleLaunchLinkage,
-): string {
-  const campaignId = nonEmpty(linkage?.campaignId);
-  const missionId =
-    nonEmpty(linkage?.missionId) ??
-    nonEmpty(linkage?.contractId) ??
-    nonEmpty(linkage?.scenarioId);
-  if (!campaignId || !missionId) {
-    return `/gameplay/games/${sessionId}`;
-  }
-
-  const params = new URLSearchParams({
-    campaignId,
-    missionId,
-  });
-  return `/gameplay/games/${sessionId}?${params.toString()}`;
 }
 
 /**
@@ -118,6 +92,23 @@ export function publishAutoResolvedCampaignOutcome(
 }
 
 /**
+ * Publishes a settled battle's result. One that did not fit in the browser
+ * storage counts once the server has it; until then this throws, and the kept
+ * launch offers the same result again.
+ */
+async function storeAutoResolvedOutcome(
+  session: IGameSession,
+  linkage: IPreBattleLaunchLinkage | undefined,
+): Promise<boolean> {
+  if (publishAutoResolvedCampaignOutcome(session, linkage)) return true;
+  const sent = resultBeingSent(session.id);
+  if (!sent) return false;
+  const reason = await sent;
+  if (reason !== null) throw new Error(battleNotStored(reason));
+  return true;
+}
+
+/**
  * Keep the launch and advance only after each acknowledgement. This lets a
  * retry finish the original match, even if the next campaign's rules changed.
  */
@@ -134,6 +125,7 @@ export function createBattleLaunchCommit(
 ): () => Promise<void> {
   let linked = false;
   let prepared = false;
+  let completed = false;
   let activated = false;
   return async () => {
     if (!linked && linkage?.campaignId) {
@@ -141,14 +133,17 @@ export function createBattleLaunchCommit(
       linked = true;
     }
     if (!prepared) {
-      if (mode !== 'spectator' || linkage?.campaignId) {
-        await persistInteractiveLaunchRecoveryLog(
-          session,
-          undefined,
-          assignedCatalogUnits,
-        );
-      }
-      recordCampaignLaunchManifest(session, linkage, unitManifest);
+      await persistInteractiveLaunchRecoveryLog(
+        session,
+        undefined,
+        assignedCatalogUnits,
+        mode === 'spectator' || undefined,
+      );
+      const record = () =>
+        recordCampaignLaunchManifest(session, linkage, unitManifest);
+      // A settled battle is saved whole in a moment, on the server if need be.
+      if (mode === 'auto') writeIfRoom(record);
+      else record();
       prepared = true;
     }
     if (!linked) {
@@ -156,10 +151,13 @@ export function createBattleLaunchCommit(
       linked = true;
     }
     if (!activated) {
-      if (mode === 'auto') await completeEncounterSession(session);
-      const published =
-        mode === 'auto' && publishAutoResolvedCampaignOutcome(session, linkage);
-      activate(published);
+      if (mode === 'auto' && !completed) {
+        await completeEncounterSession(session);
+        completed = true;
+      }
+      activate(
+        mode === 'auto' && (await storeAutoResolvedOutcome(session, linkage)),
+      );
       activated = true;
     }
     await navigate();

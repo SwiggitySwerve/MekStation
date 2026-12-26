@@ -11,6 +11,7 @@ import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { Era } from '@/types/temporal/Era';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { createCalculatedEquipment } from '@/unit-editor/unitEquipmentAddition';
 import { getEquipmentPayloadWeight } from '@/utils/equipment/equipmentWeightAccounting';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
@@ -18,8 +19,8 @@ import type { RetainedEquipmentWeightInput } from '../retainedEquipmentWeight';
 
 import { calculateEngineWeight } from '../engineCalculations';
 import { JumpJetType } from '../movementCalculations';
-import { getRetainedEquipmentWeight } from '../retainedEquipmentWeight';
-import { getRetainedIndustrialWeight } from '../retainedIndustrialWeight';
+import { getRetainedEquipmentWeightBreakdown } from '../retainedEquipmentWeight';
+import { getRetainedIndustrialWeightBreakdown } from '../retainedIndustrialWeight';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
@@ -35,6 +36,12 @@ beforeAll(async () => {
   await getEquipmentRegistry().initialize();
   await getEquipmentLookupService().initialize();
 });
+
+/** Total tons the live breakdown charges for retained industrial equipment. */
+const industrialWeight = (input: RetainedEquipmentWeightInput) => {
+  const { miscEquipment, ammo } = getRetainedIndustrialWeightBreakdown(input);
+  return miscEquipment + ammo;
+};
 
 // The missing mass of each installed group, excluding already editable mounts.
 // MegaMek 48fcb2f64, TestEntity.java:1011–1032, MiscType.java:660–666,
@@ -90,13 +97,52 @@ it.each([
         criticalSlots: state.bvContext?.source.criticalSlots,
         sourceOnlySlots: state.bvContext?.sourceOnlySlots ?? [],
       };
-      expect(getRetainedIndustrialWeight(input)).toBe(expected);
-      expect(
-        getRetainedIndustrialWeight({ ...input, sourceOnlySlots: [] }),
-      ).toBe(0);
+      expect(industrialWeight(input)).toBe(expected);
+      expect(industrialWeight({ ...input, sourceOnlySlots: [] })).toBe(0);
     }
   },
 );
+
+// MiscType.java:724-730 (48fcb2f64), on a 55-ton 'Mech.
+it.each([
+  ['droneoperatingsystem', 6],
+  ['boobytrap', 5.5],
+])('a placed %s keeps its weight after saving', (id, expected) => {
+  const doc = JSON.parse(
+    readFileSync(
+      join(
+        process.cwd(),
+        'public/data/units/battlemechs/1-age-of-war/standard/Shadow Hawk SHD-2H.json',
+      ),
+      'utf8',
+    ),
+  );
+  const loader = new UnitLoaderService();
+  const state = loader.mapToUnitState(parseUnit(doc), true);
+  const item = getEquipmentLookupService().getById(id);
+  if (!item) throw new Error('Missing ' + id);
+  const saved = serializeCustomUnitState(
+    {
+      ...state,
+      equipment: [
+        ...state.equipment,
+        {
+          ...createCalculatedEquipment(item, 'added', state),
+          location: MechLocation.LEFT_TORSO,
+          slots: [11],
+        },
+      ],
+    },
+    { id: 'x', chassis: 'A', variant: 'B', era: Era.DARK_AGE },
+  );
+  const reopened = loader.mapToUnitState(
+    parseUnit(JSON.parse(JSON.stringify(saved))),
+    false,
+  );
+  expect(
+    reopened.equipment.find((mount) => mount.equipmentId === id)?.weight,
+  ).toBe(expected);
+});
 
 const { LEFT_ARM, RIGHT_ARM } = MechLocation;
 function cells(location: MechLocation, ...tokens: string[]) {
@@ -128,7 +174,7 @@ function weight(
   sourceOnlySlots: RetainedEquipmentWeightInput['sourceOnlySlots'],
   configuration = MechConfiguration.BIPED,
 ) {
-  return getRetainedIndustrialWeight(input(sourceOnlySlots, configuration));
+  return industrialWeight(input(sourceOnlySlots, configuration));
 }
 
 it('keeps incomplete installations in separate locations apart', () => {
@@ -146,8 +192,8 @@ it('packs three critical slots into two entries only on superheavies', () => {
   const retained = input(
     cells(LEFT_ARM, 'Lift Hoist', 'Lift Hoist', 'Cargo:SIZE:3', 'Cargo:SIZE:3'),
   );
-  expect(getRetainedIndustrialWeight({ ...retained, tonnage: 100 })).toBe(0);
-  expect(getRetainedIndustrialWeight({ ...retained, tonnage: 105 })).toBe(6);
+  expect(industrialWeight({ ...retained, tonnage: 100 })).toBe(0);
+  expect(industrialWeight({ ...retained, tonnage: 105 })).toBe(6);
 });
 
 it('charges two complete fractional containers and leaves unknown sizes unresolved', () => {
@@ -194,9 +240,7 @@ it('rounds the distributed ram plate and sealing separately, once per chassis', 
       'Environmental Sealing (Mech)',
     ),
   ]);
-  expect(getRetainedIndustrialWeight({ ...retained, tonnage: 55 })).toBe(
-    6 + 5.5,
-  );
+  expect(industrialWeight({ ...retained, tonnage: 55 })).toBe(6 + 5.5);
 });
 
 it('links a dumper to one cargo mount in the same location only', () => {
@@ -232,7 +276,7 @@ function liveMount(
 function combinedWeight(retained: RetainedEquipmentWeightInput) {
   return (
     getEquipmentPayloadWeight(retained.equipment) +
-    getRetainedEquipmentWeight(retained, 0, JumpJetType.STANDARD)
+    getRetainedEquipmentWeightBreakdown(retained, 0, JumpJetType.STANDARD)
       .retainedEquipmentWeight
   );
 }
@@ -274,11 +318,11 @@ it('charges a live replacement once and retains the neighboring installation', (
   const retained = input(cells(LEFT_ARM, 'MechSprayer', 'MechSprayer'));
   const equipment = [liveMount('sprayer-mech', LEFT_ARM, 0.5)];
   expect(
-    getRetainedEquipmentWeight(retained, 0, JumpJetType.STANDARD)
+    getRetainedEquipmentWeightBreakdown(retained, 0, JumpJetType.STANDARD)
       .retainedEquipmentWeight,
   ).toBe(1);
   expect(
-    getRetainedEquipmentWeight(
+    getRetainedEquipmentWeightBreakdown(
       { ...retained, equipment },
       0,
       JumpJetType.STANDARD,

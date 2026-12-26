@@ -79,7 +79,7 @@ describe('SoloBattleReview arrival', () => {
     expect(container.parentElement!.scrollTop).toBe(0);
     const heading = screen.getByRole('heading', {
       level: 1,
-      name: 'Battle complete',
+      name: 'Battle Complete',
     });
     expect(heading).toHaveFocus();
     expect(heading).toHaveAttribute('tabindex', '-1');
@@ -93,7 +93,7 @@ describe('SoloBattleReview arrival', () => {
     const view = render(<SoloBattleReview {...props()} />, { container });
     const main = container.parentElement!;
     main.scrollTop = 1400;
-    const next = screen.getByRole('button', { name: 'Next event' });
+    const next = screen.getByRole('button', { name: 'Next Event' });
     next.focus();
     fireEvent.click(next);
     view.rerender(

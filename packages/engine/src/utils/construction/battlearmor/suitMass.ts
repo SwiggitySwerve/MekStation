@@ -17,10 +17,11 @@
  * `48fcb2f64a1b3f2d575707ce5653dad64927b587`.
  */
 
+import type { BattleArmorBlkSource } from './sourceHeader';
+
 import { getBattleArmorMaxTrooperMassKg } from './mass';
 import {
   deriveBattleArmorSourceMass,
-  type BattleArmorBlkSource,
   type BattleArmorSourceMassFacts,
 } from './sourceMassAdapter';
 import {
@@ -63,26 +64,38 @@ export interface BattleArmorSuitMassReport {
   readonly unavailableReason?: string;
 }
 
-function makeUnavailableReport(input: {
-  readonly weightClass?: BattleArmorWeightClassLabel;
-  readonly squadSize?: number;
-  readonly reason: string;
-}): BattleArmorSuitMassReport {
+type SuitMassBudgets = Pick<
+  BattleArmorSuitMassReport,
+  'classBudgetPerSuitKg' | 'squadClassBudgetTons' | 'squadTransportTons'
+>;
+
+/** Class and transport budgets, known even when the actual mass is not. */
+function suitMassBudgets(
+  weightClass?: BattleArmorWeightClassLabel,
+  squadSize?: number,
+  facts?: BattleArmorSourceMassFacts,
+): SuitMassBudgets {
   const classBudgetPerSuitKg =
-    input.weightClass !== undefined
-      ? getBattleArmorMaxTrooperMassKg(input.weightClass)
+    weightClass !== undefined
+      ? getBattleArmorMaxTrooperMassKg(weightClass)
       : Number.NaN;
   const squadTransportTons =
-    input.squadSize !== undefined &&
-    Number.isInteger(input.squadSize) &&
-    input.squadSize > 0
-      ? input.squadSize
-      : Number.NaN;
-  const squadClassBudgetTons =
-    Number.isFinite(classBudgetPerSuitKg) && Number.isFinite(squadTransportTons)
-      ? (classBudgetPerSuitKg / 1000) * squadTransportTons
-      : Number.NaN;
+    squadSize !== undefined && Number.isInteger(squadSize) && squadSize > 0
+      ? squadSize
+      : facts?.troopers.length || Number.NaN;
+  return {
+    classBudgetPerSuitKg,
+    squadClassBudgetTons:
+      facts?.quantities.weightDesign ??
+      (classBudgetPerSuitKg / 1000) * squadTransportTons,
+    squadTransportTons,
+  };
+}
 
+function unavailableReport(
+  budgets: SuitMassBudgets,
+  unavailableReason: string,
+): BattleArmorSuitMassReport {
   return {
     available: false,
     perSuitMassKg: Number.NaN,
@@ -90,11 +103,9 @@ function makeUnavailableReport(input: {
     maxSuitMassKg: Number.NaN,
     trooperMassesKg: [],
     isHeterogeneous: false,
-    classBudgetPerSuitKg,
-    squadClassBudgetTons,
+    ...budgets,
     squadActualMassTons: Number.NaN,
-    squadTransportTons,
-    unavailableReason: input.reason,
+    unavailableReason,
   };
 }
 
@@ -103,22 +114,7 @@ function summarizeBattleArmorSourceMassFacts(
   weightClass?: BattleArmorWeightClassLabel,
   squadSize?: number,
 ): BattleArmorSuitMassReport {
-  const classBudgetPerSuitKg =
-    weightClass !== undefined
-      ? getBattleArmorMaxTrooperMassKg(weightClass)
-      : Number.NaN;
-  const squadTransportTons =
-    squadSize !== undefined && Number.isInteger(squadSize) && squadSize > 0
-      ? squadSize
-      : facts.troopers.length > 0
-        ? facts.troopers.length
-        : Number.NaN;
-  const squadClassBudgetTons =
-    facts.quantities.weightDesign ??
-    (Number.isFinite(classBudgetPerSuitKg) &&
-    Number.isFinite(squadTransportTons)
-      ? (classBudgetPerSuitKg / 1000) * squadTransportTons
-      : Number.NaN);
+  const budgets = suitMassBudgets(weightClass, squadSize, facts);
 
   const reasons = [
     ...new Set(
@@ -138,37 +134,18 @@ function summarizeBattleArmorSourceMassFacts(
     !Number.isFinite(facts.roundedTotal) ||
     facts.troopers.length === 0
   ) {
-    return {
-      available: false,
-      perSuitMassKg: Number.NaN,
-      minSuitMassKg: Number.NaN,
-      maxSuitMassKg: Number.NaN,
-      trooperMassesKg: [],
-      isHeterogeneous: false,
-      classBudgetPerSuitKg,
-      squadClassBudgetTons,
-      squadActualMassTons: Number.NaN,
-      squadTransportTons,
-      unavailableReason:
-        reasons.join('; ') || 'Battle Armor suit mass is unavailable',
-    };
+    return unavailableReport(
+      budgets,
+      reasons.join('; ') || 'Battle Armor suit mass is unavailable',
+    );
   }
 
   const trooperMassesKg = facts.troopers.map((t) => Math.round(t.total * 1000));
   if (trooperMassesKg.some((kg) => !Number.isFinite(kg) || kg <= 0)) {
-    return {
-      available: false,
-      perSuitMassKg: Number.NaN,
-      minSuitMassKg: Number.NaN,
-      maxSuitMassKg: Number.NaN,
-      trooperMassesKg: [],
-      isHeterogeneous: false,
-      classBudgetPerSuitKg,
-      squadClassBudgetTons,
-      squadActualMassTons: Number.NaN,
-      squadTransportTons,
-      unavailableReason: 'Derived Battle Armor per-suit mass is non-positive',
-    };
+    return unavailableReport(
+      budgets,
+      'Derived Battle Armor per-suit mass is non-positive',
+    );
   }
 
   const minSuitMassKg = Math.min(...trooperMassesKg);
@@ -181,10 +158,8 @@ function summarizeBattleArmorSourceMassFacts(
     maxSuitMassKg,
     trooperMassesKg,
     isHeterogeneous: minSuitMassKg !== maxSuitMassKg,
-    classBudgetPerSuitKg,
-    squadClassBudgetTons,
+    ...budgets,
     squadActualMassTons: facts.roundedTotal,
-    squadTransportTons,
   };
 }
 
@@ -215,11 +190,10 @@ export function deriveBattleArmorSuitMassFromState(
 ): BattleArmorSuitMassReport {
   const projected = projectBattleArmorStateToBlkSource(state);
   if (!projected.ok) {
-    return makeUnavailableReport({
-      weightClass: state.weightClass,
-      squadSize: state.squadSize,
-      reason: projected.reason,
-    });
+    return unavailableReport(
+      suitMassBudgets(state.weightClass, state.squadSize),
+      projected.reason,
+    );
   }
   const facts = deriveBattleArmorSourceMass(projected.source);
   return summarizeBattleArmorSourceMassFacts(

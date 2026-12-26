@@ -52,12 +52,3 @@ export function adaptAssignedConstruction(
   const design: IFullUnit = construction.design;
   return adaptUnitFromData(design, { ...options, family: reference.family });
 }
-
-/** Preserve custom snapshot validation and keep built-ins out of custom events. */
-export async function adaptAssignedDesign(
-  unitRef: string,
-  assignment: BoundAssignedDesign,
-  options: IAdaptUnitOptions = {},
-): Promise<IAdaptedUnit | null> {
-  return adaptAssignedConstruction(unitRef, assignment, options);
-}

@@ -63,10 +63,6 @@ export function impactLabel(impact: DemoImpact): string {
   return IMPACT_LABELS[impact];
 }
 
-export function moveLabel(mode: MovementAnimationMode): string {
-  return movementTypeLabel(mode);
-}
-
 function cueFor(step: IDemoStep, index: number): IDemoEffectCue | null {
   if (step.shot) {
     const { weaponName, impact } = step.shot;
@@ -95,7 +91,7 @@ function cueFor(step: IDemoStep, index: number): IDemoEffectCue | null {
       stepId: step.id,
       index,
       group: DemoEffectGroup.Movement,
-      label: moveLabel(step.move.mode),
+      label: movementTypeLabel(step.move.mode),
     };
   }
   return null;
@@ -259,7 +255,7 @@ export function demoReviewLabel(
 ): string | null {
   if (!step.review) return null;
   const { number, count } = step.review;
-  return `Shot review ${number} of ${count} · ${resolved ? 'after' : 'before'} impact`;
+  return `Shot Review ${number} of ${count} · ${resolved ? 'after' : 'before'} impact`;
 }
 
 /** All three presentations must agree, including before a shot lands. */

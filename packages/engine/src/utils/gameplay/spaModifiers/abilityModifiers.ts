@@ -1,7 +1,7 @@
 /**
  * General Ability Modifiers
  * Blood Stalker, Multi-Tasker, Jumping/Hopping Jack, Dodge, Melee Specialist,
- * Tactical Genius, Iron Man, Hot Dog, Cluster Hitter, and related abilities.
+ * Hot Dog, and related abilities.
  */
 
 import type { IToHitModifierDetail } from '@/types/gameplay';
@@ -16,10 +16,14 @@ import { movementModeForPath } from '@/utils/gameplay/movement/mode';
 
 import { hasSPA } from './canonicalize';
 
+function normalizedUnitType(unitType: string): string {
+  return unitType.replace(/[\s_-]/g, '').toLowerCase();
+}
+
 function isMekTargetUnitType(unitType?: string): boolean {
   if (!unitType) return true;
 
-  const normalized = unitType.replace(/[\s_-]/g, '').toLowerCase();
+  const normalized = normalizedUnitType(unitType);
   return (
     normalized === 'battlemech' ||
     normalized === 'omnimech' ||
@@ -28,14 +32,9 @@ function isMekTargetUnitType(unitType?: string): boolean {
 }
 
 function isMekOrProtoMekUnitType(unitType?: string): boolean {
-  if (!unitType) return true;
-
-  const normalized = unitType.replace(/[\s_-]/g, '').toLowerCase();
   return (
-    normalized === 'battlemech' ||
-    normalized === 'omnimech' ||
-    normalized === 'industrialmech' ||
-    normalized === 'protomech'
+    isMekTargetUnitType(unitType) ||
+    normalizedUnitType(unitType ?? '') === 'protomech'
   );
 }
 
@@ -77,15 +76,6 @@ export function calculateMultiTaskerModifier(
     source: 'spa',
     description: 'Multi-Tasker: -1 secondary target penalty',
   };
-}
-
-/**
- * Cluster Hitter: +1 column shift on cluster hit table.
- * This doesn't return a to-hit modifier — it's a damage modifier.
- * Used when resolving cluster weapon hits.
- */
-export function getClusterHitterBonus(abilities: readonly string[]): number {
-  return hasSPA(abilities, 'cluster_hitter') ? 1 : 0;
 }
 
 /**
@@ -161,6 +151,7 @@ export function calculateTerrainMasterDefensiveToHitModifier(
     hasAnyTerrain(targetTerrainFeatures, [
       TerrainType.LightWoods,
       TerrainType.HeavyWoods,
+      TerrainType.Jungle,
     ])
   ) {
     return {
@@ -352,15 +343,6 @@ export function getMeleeSpecialistDamageBonus(
   return hasSPA(abilities, 'melee_specialist') ? 1 : 0;
 }
 
-/**
- * Melee Master grants an additional physical attack, not flat damage.
- */
-export function getMeleeMasterDamageBonus(
-  _abilities: readonly string[],
-): number {
-  return 0;
-}
-
 interface IHeavyLifterGroundObjectCapacityInput {
   readonly unitTonnage: number;
   readonly abilities?: readonly string[];
@@ -485,51 +467,24 @@ export function calculateNeuralInterfacePilotingModifier(
   if (hasSPA(abilities, 'proto_dni')) {
     return { name: 'Prototype DNI', value: -3 };
   }
-  if (hasSPA(abilities, 'bvdni')) return null;
-
-  return hasSPA(abilities, 'vdni') ? { name: 'VDNI', value: -1 } : null;
+  return drivesWithVdni(abilities, neuralInterfaceActive)
+    ? { name: 'VDNI', value: -1 }
+    : null;
 }
 
 /**
- * Legacy numeric wrapper for callers that only need the PSR modifier value.
+ * A working VDNI helps to pilot or drive; a buffered one does not
+ * (Tank.java:1517-1525).
  */
-export function getVdniPilotingModifier(
+export function drivesWithVdni(
   abilities: readonly string[],
-  unitType?: string,
   neuralInterfaceActive = true,
-): number {
+): boolean {
   return (
-    calculateNeuralInterfacePilotingModifier(
-      abilities,
-      unitType,
-      neuralInterfaceActive,
-    )?.value ?? 0
+    hasRepresentedActiveDNI(abilities, neuralInterfaceActive) &&
+    hasSPA(abilities, 'vdni') &&
+    !hasSPA(abilities, 'bvdni')
   );
-}
-
-/**
- * Tactical Genius is an initiative reroll gate, not a flat initiative bonus.
- */
-export function getTacticalGeniusBonus(_abilities: readonly string[]): number {
-  return 0;
-}
-
-/**
- * MegaMek uses Pain Resistance for consciousness/wake-up rolls and
- * ammunition-explosion pilot damage, not ranged to-hit wound relief.
- */
-export function getEffectiveWounds(
-  _abilities: readonly string[],
-  pilotWounds: number,
-): number {
-  return pilotWounds;
-}
-
-/**
- * MegaMek Iron Man reduces ammunition-explosion pilot damage only.
- */
-export function getIronManModifier(_abilities: readonly string[]): number {
-  return 0;
 }
 
 /**
@@ -547,8 +502,5 @@ export function getHotDogHeatTargetNumberModifier(
 export function getSomeLikeItHotHeatPenaltyReduction(
   abilities: readonly string[],
 ): number {
-  return hasSPA(abilities, 'some_like_it_hot') ||
-    hasSPA(abilities, 'some-like-it-hot')
-    ? 1
-    : 0;
+  return hasSPA(abilities, 'some_like_it_hot') ? 1 : 0;
 }

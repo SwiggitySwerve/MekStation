@@ -1,60 +1,16 @@
 import React from 'react';
 
-import {
-  getArmorStatusColor,
-  getTorsoFrontStatusColor,
-  getTorsoRearStatusColor,
-  darkenColor,
-} from '@/utils/armor/armorColors';
+import { darkenColor } from '@/utils/armor/armorColors';
 
 import type { LocationContentProps } from './LocationTypes';
 
-import { NumberBadge, DotIndicator } from './LocationRenderer';
+import { getArmorFaceStatus } from './armorFaceStatus';
+import { NumberBadge } from './LocationRenderer';
 
 type ArmorPosition = LocationContentProps['pos'];
 
-function getFillPercent(value: number, maximum: number): number {
-  return maximum > 0 ? Math.min(100, Math.max(0, (value / maximum) * 100)) : 0;
-}
-
-function getPremiumSplitPercents({
-  current,
-  maximum,
-  rear,
-  showRear,
-}: {
-  current: number;
-  maximum: number;
-  rear: number;
-  showRear: boolean;
-}): { frontPercent: number; rearPercent: number } {
-  const expectedFrontMax = showRear ? Math.round(maximum * 0.75) : maximum;
-  const expectedRearMax = showRear ? Math.round(maximum * 0.25) : 1;
-
-  return {
-    frontPercent: getFillPercent(current, expectedFrontMax),
-    rearPercent: getFillPercent(rear, expectedRearMax),
-  };
-}
-
-function getPremiumLocationColors({
-  current,
-  maximum,
-  rear,
-  showRear,
-}: {
-  current: number;
-  maximum: number;
-  rear: number;
-  showRear: boolean;
-}): { frontColor: string; rearColor: string } {
-  return {
-    frontColor: showRear
-      ? getTorsoFrontStatusColor(current, maximum)
-      : getArmorStatusColor(current, maximum),
-    rearColor: getTorsoRearStatusColor(rear, maximum),
-  };
-}
+/** Distance from the rear section's top to the baseline of its label. */
+const REAR_LABEL_BASELINE = 10;
 
 function getPremiumSections(
   pos: ArmorPosition,
@@ -75,8 +31,27 @@ function getPremiumSections(
     rearSectionHeight,
     dividerY,
     frontCenterY: pos.y + frontSectionHeight / 2,
-    rearCenterY: dividerY + rearSectionHeight / 2,
+    // Between the foot of the "REAR" label and that of the plate.
+    rearCenterY: dividerY + (REAR_LABEL_BASELINE + rearSectionHeight) / 2,
   };
+}
+
+/** Distance from a plate's top to the baseline of its label. */
+const LABEL_BASELINE = 12;
+
+/**
+ * Place and size of the front number. A plate too short for the usual badge
+ * under its label (the head of a quad or tripod) gets a smaller, lower one.
+ */
+function getFrontBadge(
+  pos: ArmorPosition,
+  showRear: boolean,
+  frontCenterY: number,
+): { y: number; size: number } {
+  if (showRear) return { y: frontCenterY + 2, size: pos.width < 50 ? 18 : 22 };
+  if (pos.height <= 50)
+    return { y: pos.y + (LABEL_BASELINE + pos.height) / 2, size: 22 };
+  return { y: frontCenterY + 2, size: pos.width < 50 ? 20 : 28 };
 }
 
 export function PremiumLocationContent({
@@ -89,18 +64,8 @@ export function PremiumLocationContent({
 }: LocationContentProps): React.ReactElement {
   const { current, maximum, rear = 0 } = data;
   const center = { x: pos.x + pos.width / 2, y: pos.y + pos.height / 2 };
-  const { frontPercent, rearPercent } = getPremiumSplitPercents({
-    current,
-    maximum,
-    rear,
-    showRear,
-  });
-  const { frontColor, rearColor } = getPremiumLocationColors({
-    current,
-    maximum,
-    rear,
-    showRear,
-  });
+  const { frontPercent, rearPercent, frontColor, rearColor } =
+    getArmorFaceStatus({ current, maximum, rear, showRear });
   const liftOffset = isHovered ? -2 : 0;
   const {
     frontSectionHeight,
@@ -109,6 +74,7 @@ export function PremiumLocationContent({
     frontCenterY,
     rearCenterY,
   } = getPremiumSections(pos, showRear);
+  const frontBadge = getFrontBadge(pos, showRear, frontCenterY);
 
   return (
     <>
@@ -163,7 +129,7 @@ export function PremiumLocationContent({
         />
         <text
           x={center.x}
-          y={pos.y + 12}
+          y={pos.y + LABEL_BASELINE}
           textAnchor="middle"
           fontSize={showRear ? '7' : '9'}
           fill="rgba(255,255,255,0.8)"
@@ -174,20 +140,10 @@ export function PremiumLocationContent({
         </text>
         <NumberBadge
           x={center.x}
-          y={frontCenterY + 2}
+          y={frontBadge.y}
           value={current}
           color={frontColor}
-          size={
-            showRear ? (pos.width < 50 ? 18 : 22) : pos.width < 50 ? 20 : 28
-          }
-        />
-        <DotIndicator
-          x={center.x}
-          y={pos.y + frontSectionHeight - 10}
-          fillPercent={frontPercent}
-          color={frontColor}
-          dots={showRear ? 4 : 5}
-          dotSize={showRear ? 3 : pos.width < 50 ? 3 : 4}
+          size={frontBadge.size}
         />
       </g>
 
@@ -237,7 +193,7 @@ export function PremiumLocationContent({
           />
           <text
             x={center.x}
-            y={dividerY + 10}
+            y={dividerY + REAR_LABEL_BASELINE}
             textAnchor="middle"
             fontSize="7"
             fill="rgba(255,255,255,0.7)"
@@ -247,18 +203,10 @@ export function PremiumLocationContent({
           </text>
           <NumberBadge
             x={center.x}
-            y={rearCenterY + 2}
+            y={rearCenterY}
             value={rear}
             color={rearColor}
             size={pos.width < 50 ? 14 : 18}
-          />
-          <DotIndicator
-            x={center.x}
-            y={dividerY + rearSectionHeight - 8}
-            fillPercent={rearPercent}
-            color={rearColor}
-            dots={4}
-            dotSize={2.5}
           />
         </>
       )}

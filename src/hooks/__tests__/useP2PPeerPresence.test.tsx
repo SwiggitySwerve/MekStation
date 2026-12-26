@@ -29,12 +29,6 @@ jest.mock('@/lib/p2p/gameSessionRoles', () => ({
   ),
   getGameSessionAwarenessStates: jest.fn(() => []),
 }));
-jest.mock('@/lib/p2p/SyncProvider', () => ({
-  ...jest.requireActual<typeof import('@/lib/p2p/SyncProvider')>(
-    '@/lib/p2p/SyncProvider',
-  ),
-  getConnectedPeerCount: jest.fn(() => 0),
-}));
 jest.mock('@/lib/p2p/useSyncRoomStore', () => ({
   ...jest.requireActual<typeof import('@/lib/p2p/useSyncRoomStore')>(
     '@/lib/p2p/useSyncRoomStore',
@@ -97,17 +91,6 @@ describe('useP2PPeerPresence', () => {
     jest.restoreAllMocks();
     jest.useRealTimers();
     useGameplayStore.getState().resetLocalMatchStatus();
-  });
-
-  it('lands on hostPending when the guest sees the host disappear', () => {
-    const { unmount } = mountDetector(
-      P2P_MATCH,
-      [[HOST, GUEST], [GUEST]],
-      GUEST.peerId,
-    );
-    tick(1000);
-    expect(useGameplayStore.getState().localMatchStatus).toBe('hostPending');
-    unmount();
   });
 
   it('lands on guestPending when the host sees the guest disappear', () => {

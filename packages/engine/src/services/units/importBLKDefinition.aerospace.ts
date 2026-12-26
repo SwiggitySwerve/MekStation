@@ -20,8 +20,8 @@ import { resolveFwsBlkImportArmor } from '@/utils/construction/aerospace/fwsArmo
 
 import {
   BlkProjectionError,
-  CONTRACT_MAX_ENGINE_RATING,
   findRawTag,
+  isContractEngineRating,
   parseStrictInt,
   parseStrictNonNegativeNumber,
   resolveContractArmorType,
@@ -103,12 +103,7 @@ function resolveAerospaceEngineRating(
       ? { primitiveCockpit: cockpit === 'PRIMITIVE' }
       : {}),
   });
-  return rating !== undefined &&
-    Number.isFinite(rating) &&
-    rating >= 0 &&
-    rating <= CONTRACT_MAX_ENGINE_RATING
-    ? rating
-    : undefined;
+  return isContractEngineRating(rating) ? rating : undefined;
 }
 
 function projectAerospaceEquipment(

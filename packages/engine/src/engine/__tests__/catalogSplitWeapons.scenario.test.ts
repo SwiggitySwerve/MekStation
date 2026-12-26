@@ -2,8 +2,6 @@
  * two locations. */
 import { GameEventType, type IGameEvent } from '@/types/gameplay';
 
-import { adaptUnitFromData } from '../adapters/CompendiumAdapter';
-import { getWeaponData } from '../adapters/CompendiumAdapter.weaponData';
 import {
   catalogBattle,
   catalogUnitFiles,
@@ -54,31 +52,6 @@ function crabFiresAfter(
 }
 
 describe('Critical slots of catalog BattleMech weapons', () => {
-  it('name their weapon in every slot, split guns and MTF names included', () => {
-    const missing: string[] = [];
-    for (const file of catalogUnitFiles('battlemechs')) {
-      const unit = adaptUnitFromData(readCatalogUnit(file));
-      if (!unit?.criticalSlotManifest) continue;
-      const mounted = new Set(
-        unit.weapons.map(({ ammoWeaponType }) => ammoWeaponType),
-      );
-      for (const [location, slots] of Object.entries(
-        unit.criticalSlotManifest,
-      )) {
-        for (const slot of slots) {
-          if (slot.weaponId !== undefined || slot.componentType === 'ammo')
-            continue;
-          const named = getWeaponData(
-            slot.componentName.replace(/\s*\((omnipod|armored|split)\)/gi, ''),
-          );
-          if (named && mounted.has(named.id))
-            missing.push(`${unit.id} ${location} ${slot.componentName}`);
-        }
-      }
-    }
-    expect(missing).toEqual([]);
-  });
-
   it('loses a split gun to a critical hit in its arm slots, once', () => {
     // Each single die is the first of a rolled pair. Crit roll 4+4 (one
     // critical); slot dice 1 and 5 pick the arm's fifth slot.

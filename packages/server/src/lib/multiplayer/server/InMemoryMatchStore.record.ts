@@ -30,7 +30,7 @@ export interface IMatchRecord {
    */
   supersededReceipts: IMatchCommandReceipt[];
   /**
-   * Publication outbox rows by authority sequence (umbrella task 7.1);
+   * Publication outbox rows by authority sequence;
    * `publishedAt` null means "still owed to recipients". Written inside
    * `appendCommandBatch` beside the events, so a refused batch leaves
    * nothing here.
@@ -48,7 +48,6 @@ export interface IMatchRecord {
   >;
   started: IMatchJournalAuthorityStarted | null;
   baseline: IMatchJournalAuthorityBaseline | null;
-  importedLegacy: boolean;
   // Set of sequences we've already stored — avoids O(n) scan on every
   // append for a duplicate-sequence check (matches can run hundreds of
   // events in a long fight).

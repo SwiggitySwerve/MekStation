@@ -9,6 +9,7 @@ import type { ShieldMode } from '@/types/gameplay/GameSessionStatusEvents';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import { entryAt } from '@/utils/indexed';
 
+import { usesCoreShieldBlows } from './coreRules';
 import { isCriticalSlotRearMarked } from './criticalSlotMarkers';
 import { normalizeWeaponMountLocation } from './hullDownRestrictions';
 import { withWalkMP } from './movement/movementCapability';
@@ -185,6 +186,45 @@ function armsHolding(
 /** The arms whose shield is raised. */
 export function raisedShieldArms(unit: HoldingUnit): readonly ShieldArm[] {
   return Array.from(armsHolding(unit, 'active'));
+}
+
+/**
+ * What each working shield adds to a punch of its arm under the Core house rule
+ * (CoreRulesPhysical.getShieldDamageBoost). `undefined` when none adds anything.
+ */
+export function shieldPunchBonus(
+  unit: ShieldedUnit,
+): Readonly<Partial<Record<ShieldArm, number>>> | undefined {
+  const working = armShields(unit).filter(
+    (shield) =>
+      shieldAbsorption(unit, shield) > 0 && shieldCapacity(unit, shield) > 0,
+  );
+  return working.length === 0
+    ? undefined
+    : Object.fromEntries(
+        working.map(({ arm, size }) => [arm, PUNCH_BONUS[size]]),
+      );
+}
+
+const PUNCH_BONUS: Readonly<Record<ShieldSize, number>> = {
+  small: 1,
+  medium: 2,
+  large: 3,
+};
+
+/**
+ * Where a charger's own damage lands. Under the Core house rule the arm of its
+ * raised shield takes it all, the left one first
+ * (CoreRulesPhysical.shieldChargeDamage).
+ */
+export function chargerHitLocation<Location extends string>(
+  unit: HoldingUnit,
+  rolled: Location,
+  { optionalRules }: { readonly optionalRules?: readonly string[] },
+): Location | ShieldArm {
+  return usesCoreShieldBlows(optionalRules)
+    ? (raisedShieldArms(unit)[0] ?? rolled)
+    : rolled;
 }
 
 const SIDE_ARM: Readonly<Partial<Record<string, ShieldArm>>> = {

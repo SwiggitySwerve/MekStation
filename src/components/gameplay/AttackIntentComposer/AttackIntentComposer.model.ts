@@ -7,9 +7,7 @@
  * / resolver components stay dumb and the models are unit-testable
  * without React. Rules values are consumed verbatim:
  *   - toggle legality → `deriveWeaponLegalityForTarget` (phase 1, twist-aware);
- *   - forecast rows → `buildToHitForecast` with the composer's
- *     `ISecondaryTarget` context injected through
- *     `buildWeaponAttackAttackerToHitState`;
+ *   - forecast rows → `projectComposerAssignments`;
  *   - threshold chips → `getShutdownTN` / `getAmmoExplosionTN`
  *     (`packages/engine/src/constants/heat.ts`, the heat SSOT);
  *   - ledger totals → `deriveVolleyLedgerTotals` (phase 1).
@@ -25,14 +23,19 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 
-import { getAmmoExplosionTN, getShutdownTN } from '@/constants/heat';
+import {
+  HEAT_THRESHOLDS,
+  getAmmoExplosionTN,
+  getShutdownTN,
+} from '@/constants/heat';
 import {
   composedWeaponIds,
+  firedTargetsOf,
+  primaryTargetOf,
   projectComposerAssignments,
   projectFocusedTargetPreview,
 } from '@/lib/battle-session/planning/attackForecast';
 import {
-  selectPrimaryTargetId,
   assignmentAim,
   selectVolleyGroups,
 } from '@/lib/battle-session/planning/attackIntent';
@@ -49,9 +52,15 @@ import {
   type AimedLocation,
 } from '@/types/gameplay/CombatLocationTypes';
 import { aimableLocations, aimedLocationOf } from '@/utils/gameplay/aimedShots';
-import { isAMSMount } from '@/utils/gameplay/amsEligibility';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
+import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
 import { fireModeHeat, shotsOfMode } from '@/utils/gameplay/autocannonModes';
 import { callableShots, calledShotCover } from '@/utils/gameplay/calledShots';
+import { coolantPodUse } from '@/utils/gameplay/coolantPods';
+import {
+  primaryTargetLimit,
+  techOfficerHeatModifier,
+} from '@/utils/gameplay/crewSeats';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import { getTwistedFacing } from '@/utils/gameplay/firingArc';
 import { standingHeat } from '@/utils/gameplay/heat';
@@ -60,8 +69,8 @@ import {
   loadedStatus,
   mmlOutOfIndirectRounds,
 } from '@/utils/gameplay/mmlRounds';
-import { proneFireBlockedReason } from '@/utils/gameplay/proneFire';
 import { combatComputerCooling } from '@/utils/gameplay/quirkModifiers';
+import { getHotDogHeatTargetNumberModifier } from '@/utils/gameplay/spaModifiers';
 import { hasTwoTurrets } from '@/utils/gameplay/vehicleFiringArc';
 import {
   turretFacingOf,
@@ -69,11 +78,15 @@ import {
   type VehicleTurret,
 } from '@/utils/gameplay/vehicleTurretLifecycle';
 import { viewerKnownCombatState } from '@/utils/gameplay/viewerTokenVisibility';
+import { volleyFireBlockedReason } from '@/utils/gameplay/volleyFire';
 import {
   resolveWeaponFireMode,
   weaponFireModes,
 } from '@/utils/gameplay/weaponAttackBuilder';
-import { isVehicleTurretMount } from '@/utils/gameplay/weaponMountFiringArc';
+import {
+  isVehicleTurretMount,
+  type torsoTwistRange,
+} from '@/utils/gameplay/weaponMountFiringArc';
 
 import type {
   IAimControl,
@@ -83,7 +96,11 @@ import type {
   IWeaponPaletteRow,
 } from './composer.types';
 
-import { recordSheetWeaponLocationLabels } from '../recordSheetLiveFacts';
+import {
+  recordSheetWeaponLocationLabels,
+  recordSheetWorkingHeatSinks,
+} from '../recordSheetLiveFacts';
+import { unaimedMount } from '../unaimedMount';
 
 function unitName(
   context: IAttackComposerContext,
@@ -103,15 +120,6 @@ function viewerKnownState(
   return context.viewerTokens
     ? viewerKnownCombatState(session.currentState, context.viewerTokens)
     : session.currentState;
-}
-
-type SecondaryTargetContext = ReturnType<typeof deriveSecondaryTargetContext>;
-
-function secondaryPenalty(
-  secondaryContext: SecondaryTargetContext | undefined,
-): number | null {
-  if (!secondaryContext) return null;
-  return secondaryContext.inFrontArc ? 1 : 2;
 }
 
 function toggleDisabledReason({
@@ -187,18 +195,16 @@ function buildWeaponPaletteRow(
 ): IWeaponPaletteRow {
   const { intent, context, geometry, viewState, primaryTargetId } = rowContext;
   const assignment = rowContext.assignmentByWeaponId.get(weapon.id);
-  const isSecondary =
-    assignment !== undefined &&
-    primaryTargetId !== null &&
-    assignment.targetId !== primaryTargetId;
   const secondaryContext =
-    assignment && isSecondary
+    assignment && assignment.targetId !== primaryTargetId
       ? deriveSecondaryTargetContext(
           intent,
           assignment.targetId,
           geometry.attacker,
           viewState.units[assignment.targetId]?.position ??
             geometry.attacker.position,
+          primaryTargetLimit(context.unit!),
+          firedTargetsOf(intent, context),
         )
       : undefined;
   const legality = rowContext.legalityByWeaponId.get(weapon.id);
@@ -208,10 +214,9 @@ function buildWeaponPaletteRow(
   // illegal at source, never auto-deselect).
   const togglesOff =
     assignment !== undefined && assignment.targetId === intent.focusedTargetId;
-  // An anti-missile system answers missiles by itself; nobody aims it.
-  const automatic = isAMSMount(weapon.id, weapon.name);
+  const automatic = unaimedMount(weapon.id, weapon.name);
   const toggleDisabled =
-    automatic ||
+    automatic !== undefined ||
     (!togglesOff &&
       (intent.focusedTargetId === null || legality?.available !== true));
   const previewForecast =
@@ -236,15 +241,17 @@ function buildWeaponPaletteRow(
     { ...weapon, mode },
     assignment && assignmentAim(intent, assignment),
   );
-  const { ammoState } = context.unit!;
+  const ammoState = usableAmmo(context.unit);
   return {
     weaponId: weapon.id,
     weaponName: weapon.name,
     location: weapon.location,
     assignedTargetId: assignment?.targetId ?? null,
     assignedTargetName: unitName(context, assignment?.targetId ?? null),
-    isSecondaryAssignment: isSecondary,
-    secondaryPenalty: secondaryPenalty(secondaryContext),
+    isSecondaryAssignment: secondaryContext !== undefined,
+    secondaryPenalty: secondaryContext
+      ? (forecast?.secondaryPenalty ?? null)
+      : null,
     finalToHit: forecast?.finalToHit ?? null,
     hitProbability: forecast?.hitProbability ?? null,
     preview: previewForecast
@@ -254,17 +261,17 @@ function buildWeaponPaletteRow(
         }
       : null,
     toggleDisabled,
-    toggleDisabledReason: automatic
-      ? 'Fires automatically'
-      : toggleDisabledReason({
-          toggleDisabled,
-          focusedTargetId: intent.focusedTargetId,
-          blockedReason: turretHint(
-            legality?.blockedReason,
-            weapon,
-            rowContext.turrets,
-          ),
-        }),
+    toggleDisabledReason:
+      automatic?.reason ??
+      toggleDisabledReason({
+        toggleDisabled,
+        focusedTargetId: intent.focusedTargetId,
+        blockedReason: turretHint(
+          legality?.blockedReason,
+          weapon,
+          rowContext.turrets,
+        ),
+      }),
     awaitingTarget:
       !automatic && toggleDisabled && intent.focusedTargetId === null,
     blockedDestinationName:
@@ -277,9 +284,12 @@ function buildWeaponPaletteRow(
       rowContext.turrets,
     ),
     mode,
-    fireModes: mmlOutOfIndirectRounds(weapon.id, weapon.name, ammoState)
-      ? []
-      : weaponFireModes(weapon.id, weapon.name, context.unit!),
+    // A cannon shoots at hexes and lobs by itself where it has no sight.
+    fireModes:
+      artilleryWeapon(weapon.id, weapon.name) ||
+      mmlOutOfIndirectRounds(weapon.id, weapon.name, ammoState)
+        ? []
+        : weaponFireModes(weapon.id, weapon.name, context.unit!),
     aimedAt: aimedLocation
       ? recordSheetWeaponLocationLabels(aimedLocation, target?.isQuad).full
       : null,
@@ -334,7 +344,7 @@ export function buildWeaponPaletteRows(
     focusedUnit && grid
       ? deriveWeaponLegalityForTarget({
           weapons: weapons.map((weapon) =>
-            loadedStatus(weapon, unit.ammoState),
+            loadedStatus(weapon, usableAmmo(unit)),
           ),
           ...geometry.forTarget(focusedUnit),
           composedTwist: intent.composedTwist,
@@ -348,7 +358,7 @@ export function buildWeaponPaletteRows(
     .filter(
       (weapon) =>
         isMultiMissileLauncher(weapon.id, weapon.name) &&
-        !mmlOutOfIndirectRounds(weapon.id, weapon.name, unit.ammoState),
+        !mmlOutOfIndirectRounds(weapon.id, weapon.name, usableAmmo(unit)),
     )
     .map((weapon) => ({ ...weapon, mode: 'Indirect' as const }));
   const proneFire = {
@@ -365,7 +375,7 @@ export function buildWeaponPaletteRows(
       ...inReach(context.weapons),
       ...inReach(lobbed).filter((option) => option.available),
     ].map((option) => {
-      const prone = proneFireBlockedReason(
+      const prone = volleyFireBlockedReason(
         unit,
         context.weapons.find(({ id }) => id === option.weaponId) ?? {},
         proneFire,
@@ -376,7 +386,7 @@ export function buildWeaponPaletteRows(
       ];
     }),
   );
-  const primaryTargetId = selectPrimaryTargetId(intent);
+  const primaryTargetId = primaryTargetOf(intent, context) ?? null;
   const turrets = buildTurretControls(unit, session, intent);
   const assignmentByWeaponId = new Map(
     intent.assignments.map((assignment) => [assignment.weaponId, assignment]),
@@ -457,6 +467,8 @@ export interface ILedgerModel {
    * for a unit without a heat scale, such as a vehicle.
    */
   readonly projectedHeat: number | undefined;
+  /** What the coolant pod that the heat phase will spend cools, if it does. */
+  readonly coolantPod?: number;
   /** Threshold chips of a unit with a heat scale — state changes, never absence. */
   readonly chips: readonly IThresholdChip[];
 }
@@ -494,21 +506,36 @@ export function buildLedgerModel(
   if (context.unit && !tracksHeat(context.unit)) {
     return { totals, projectedHeat: undefined, chips: [] };
   }
-  const projectedHeat = Math.max(
-    0,
-    // Movement heat is already included in the runtime unit heat.
+  const heatLeft =
     (context.unit?.heat ?? 0) +
-      standing +
-      totals.weaponHeat -
-      combatComputerCooling(
-        context.unit ?? {},
-        context.movementHeat + standing + totals.weaponHeat,
-      ) -
-      context.heatDissipation,
-  );
+    context.movementHeat +
+    standing +
+    totals.weaponHeat -
+    combatComputerCooling(
+      context.unit ?? {},
+      context.movementHeat + standing + totals.weaponHeat,
+    ) -
+    context.heatDissipation;
+  const coolantPod = context.unit
+    ? coolantPodUse(
+        context.unit,
+        heatLeft,
+        recordSheetWorkingHeatSinks(
+          context.session?.units.find(({ id }) => id === context.attackerId)
+            ?.heatSinks,
+          context.unit,
+        ),
+      )?.cooling
+    : undefined;
+  const projectedHeat = Math.max(0, heatLeft - (coolantPod ?? 0));
 
-  const shutdownTN = getShutdownTN(projectedHeat);
-  const ammoTN = getAmmoExplosionTN(projectedHeat);
+  // The modifier the heat phase rolls both checks with.
+  const heatCheckModifier = context.unit
+    ? getHotDogHeatTargetNumberModifier(context.unit.abilities ?? []) +
+      techOfficerHeatModifier(context.unit)
+    : 0;
+  const shutdownTN = getShutdownTN(projectedHeat, heatCheckModifier);
+  const ammoTN = getAmmoExplosionTN(projectedHeat, heatCheckModifier);
   const chips: IThresholdChip[] = [
     {
       id: 'shutdown',
@@ -521,7 +548,7 @@ export function buildLedgerModel(
           ? 'Automatic shutdown'
           : shutdownTN > 0
             ? `TN ${shutdownTN} to avoid`
-            : `Safe below heat 14 (at ${projectedHeat})`,
+            : `Safe below heat ${HEAT_THRESHOLDS.SHUTDOWN_CHECK} (at ${projectedHeat})`,
     },
     {
       id: 'ammo',
@@ -533,10 +560,15 @@ export function buildLedgerModel(
           ? 'Automatic explosion'
           : ammoTN > 0
             ? `TN ${ammoTN} to avoid explosion`
-            : `Safe below heat 19 (at ${projectedHeat})`,
+            : `Safe below heat ${HEAT_THRESHOLDS.AMMO_EXPLOSION_1} (at ${projectedHeat})`,
     },
   ];
-  return { totals, projectedHeat, chips };
+  return {
+    totals: { ...totals, netHeat: totals.netHeat - (coolantPod ?? 0) },
+    projectedHeat,
+    chips,
+    ...(coolantPod !== undefined && { coolantPod }),
+  };
 }
 
 /**
@@ -547,7 +579,7 @@ export function buildResolverGroupLines(
   intent: IAttackIntentState,
   context: IAttackComposerContext,
 ): readonly IResolverGroupLine[] {
-  const primary = selectPrimaryTargetId(intent);
+  const primary = primaryTargetOf(intent, context);
   return selectVolleyGroups(intent).map((group) => ({
     targetId: group.targetId,
     targetName: unitName(context, group.targetId) ?? group.targetId,
@@ -601,12 +633,16 @@ export interface ITwistOption {
 /**
  * The three twist states (D7). Facing values come from the canonical
  * `getTwistedFacing` so the composed intent matches what `torsoTwist`
- * will declare at Fire exactly; left is the unit's own left.
+ * will declare at Fire exactly; left is the unit's own left. A main gun that
+ * turns to any side (`range` 3) gets the turret's dial.
  */
 export function buildTwistOptions(
   baseFacing: Facing,
   composedTwist: Facing | null,
+  range: ReturnType<typeof torsoTwistRange> = 1,
 ): readonly ITwistOption[] {
+  if (range === 3)
+    return dialOptions(baseFacing, baseFacing, composedTwist ?? baseFacing);
   const left = getTwistedFacing(baseFacing, 'left');
   const right = getTwistedFacing(baseFacing, 'right');
   return [
@@ -649,6 +685,24 @@ const TURRET_DIAL = [
   ['right-rear', 'Right Rear', 2],
 ] as const;
 
+/** The six facings round `front`; the one it has now drafts no turn. */
+function dialOptions(
+  front: Facing,
+  current: Facing,
+  chosen: Facing,
+): readonly ITwistOption[] {
+  return TURRET_DIAL.map(([key, label, hexsides]) => {
+    const facing = ((front + hexsides) % 6) as Facing;
+    return {
+      key,
+      label,
+      facing: facing === current ? null : facing,
+      points: facing,
+      active: facing === chosen,
+    };
+  });
+}
+
 /**
  * The turret controls of a vehicle: none for a turret that cannot turn now.
  * Choosing the facing it already has drafts no turn.
@@ -674,16 +728,7 @@ export function buildTurretControls(
         label:
           turret === 'front' ? 'Front Turret' : dual ? 'Rear Turret' : 'Turret',
         testId: turret === 'front' ? 'front-turret' : 'turret',
-        options: TURRET_DIAL.map(([key, label, hexsides]) => {
-          const facing = ((unit.facing + hexsides) % 6) as Facing;
-          return {
-            key,
-            label,
-            facing: facing === current ? null : facing,
-            points: facing,
-            active: facing === chosen,
-          };
-        }),
+        options: dialOptions(unit.facing, current, chosen),
       };
     });
 }
