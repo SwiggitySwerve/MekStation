@@ -60,7 +60,7 @@ const NO_BODY_CALLS: Record<string, readonly string[]> = {
   'lib/campaign/hooks/useCampaignActivityFeed.ts': ['/activity?'],
   'lib/campaign/encounter/requestLaunchAuthority.ts': ['/launch-authority`'],
   'lib/campaign/encounter/readCampaignLaunchHead.ts': ['/head`'],
-  // Unit names out, Battle Values in.
+  // Unit references out, Battle Values in.
   'lib/campaign/encounter/materializeCampaignMissionEncounter.rest.ts': [
     '/battle-value`',
   ],
