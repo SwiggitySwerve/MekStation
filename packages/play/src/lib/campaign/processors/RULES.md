@@ -15,6 +15,8 @@
 
 [Repair credit](../../../../../server/src/services/campaignPersistence/campaignRepairPilots.ts) follows the shared pilot. A backup can contain a waiting result that the pilot has already spent on training. Carry the paid amount forward and return only the unspent earnings the repair took back. The copy records its inherited waiting matches and the roster totals when the last one counts. A later repair can then reuse that credit after deletion without taking credit for new battles on the copy.
 
+A correction or second repair uses only the [receipt revisions in its own journal](../../../../../server/src/lib/campaign/battle/campaignBattleCorrection.ts). The repaired campaign records which pending battles already contributed salvage to its first snapshot and which pilots brought paid credit above their starting roster totals. A recount can then change the result without paying for the same wreck or refunding a skill purchase.
+
 ## Pilot tallies
 
 - The roster entry holds campaign kills and missions. Each resolved participating pilot can gain a campaign tally, including a roster-only pilot. Award checks read these tallies.

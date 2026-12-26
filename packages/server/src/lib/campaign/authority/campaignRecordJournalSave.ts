@@ -193,9 +193,8 @@ export async function saveCampaignRecordThroughJournal(
      * `before` wrote are the copy's.
      */
     readonly copy?: {
-      readonly repairOf: ICampaignRepairOrigin;
       readonly journalState: ICampaignAuthoritativeState;
-      readonly before: () => void;
+      readonly before: () => ICampaignRepairOrigin;
     };
   },
 ): Promise<CampaignRecordJournalSaveResult> {
@@ -285,7 +284,8 @@ export async function saveCampaignRecordThroughJournal(
       };
     },
     (db, { record, pin, battles }, append) => {
-      (input.goingBack ?? input.copy)?.before();
+      input.goingBack?.before();
+      const repairOf = input.copy?.before();
       if (!pin)
         campaignRecordRow.write(db, record, input.copy ? 'copy' : 'save');
       input.alongside?.();
@@ -296,7 +296,7 @@ export async function saveCampaignRecordThroughJournal(
           writeCampaignMigrationMarker(
             {
               ...createJournalNativeMarker(campaignId),
-              ...(input.copy && { repairOf: input.copy.repairOf }),
+              ...(repairOf && { repairOf }),
             },
             db,
           );

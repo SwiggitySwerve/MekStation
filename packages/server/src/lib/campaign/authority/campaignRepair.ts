@@ -48,7 +48,7 @@ import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceS
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 
-import { salvageChange, savedBody } from '../battle/campaignBattleCorrection';
+import { salvageAtSave, savedBody } from '../battle/campaignBattleCorrection';
 import { readBattlePilots } from '../battle/creditBattlePilots';
 import { validateBattleRecount } from '../battle/validateBattleRecount';
 import {
@@ -261,25 +261,21 @@ function planRepair(
     source === 'record'
       ? log
       : readIntactJournal(db, campaignId, save.journalRevision);
-  const journalState =
-    source === 'record'
-      ? { ...latest, houseRules: saved.houseRules ?? latest.houseRules }
-      : earlierJournalState();
-  /** What only the log holds, as it was at the save. */
-  function earlierJournalState(): typeof latest {
-    const then = atSave.state;
-    const change = salvageChange(
-      db,
-      { ...save.record, body: { ...body, id: campaignId } },
-      save,
-      [],
-    );
-    return {
-      ...then,
-      houseRules: latest.houseRules ?? saved.houseRules,
-      salvagePool: Math.max(0, then.salvagePool + change),
-    };
-  }
+  const salvage = salvageAtSave(
+    db,
+    { ...save.record, body: { ...body, id: campaignId } },
+    save,
+    [],
+    atSave.revision,
+  );
+  const journalState = {
+    ...atSave.state,
+    houseRules:
+      source === 'record'
+        ? (saved.houseRules ?? latest.houseRules)
+        : (latest.houseRules ?? saved.houseRules),
+    salvagePool: Math.max(0, atSave.state.salvagePool + salvage.change),
+  };
 
   const designs = repairDesigns(
     db,
@@ -298,7 +294,7 @@ function planRepair(
           ?.unitName ?? 'Unknown unit',
     ),
   };
-  return { body, journalState, designs, lost };
+  return { body, journalState, designs, lost, salvage: salvage.included };
 }
 
 /**
@@ -371,7 +367,7 @@ export async function repairCampaign(
 
   const nowIso = new Date().toISOString();
   const repairedId = `campaign-${randomUUID()}`;
-  const { body, journalState, designs } = planRepair(
+  const { body, journalState, designs, salvage } = planRepair(
     db,
     good,
     columns,
@@ -384,7 +380,7 @@ export async function repairCampaign(
     savedAt: nowIso,
     body,
   };
-  const origin = repairOrigin(save.record, body);
+  const origin = repairOrigin(save.record, body, salvage);
   try {
     const result = await saveCampaignRecordThroughJournal(openJournal(db), {
       purpose: 'genesis',
@@ -393,7 +389,6 @@ export async function repairCampaign(
       hostInstanceId: getOrCreateHostInstanceId(db),
       occurredAt: nowIso,
       copy: {
-        repairOf: origin,
         journalState,
         before: () => {
           const earlier = repairOf(db, campaignId);
@@ -403,7 +398,7 @@ export async function repairCampaign(
               ...design,
               campaignId: repairedId,
             });
-          creditRepairPilots(db, origin, body, source, save.pilots);
+          return creditRepairPilots(db, origin, body, source, save.pilots);
         },
       },
     });

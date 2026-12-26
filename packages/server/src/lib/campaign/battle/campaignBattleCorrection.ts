@@ -41,6 +41,7 @@ import {
   restorePilots,
   type ICampaignBattleSave,
 } from '@/services/campaignPersistence/CampaignBattleSaves';
+import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import {
   campaignRecordRow,
   type CampaignSaveResult,
@@ -157,41 +158,52 @@ export function correctableBattles(
 }
 
 /**
- * What going back to `save` changes in the salvage pool the players share. The
- * battles that will count again have their receipt and add nothing then, so
- * what they bring is added here. The log the campaign goes back to already
- * holds a battle that was logged ahead of its save, as hosted battles were
- * before the save carried them; that is taken out, also for a battle in
- * `gone`, as long as the campaign keeps the save with its result.
+ * A receipted result will not pay again when it is counted. Bring its
+ * salvage into the restored pool now, less what that save already holds.
+ * A journal revision is meaningful only in the stream that wrote it. A
+ * copy starts its own stream with the inherited shares in its first snapshot.
  */
-export function salvageChange(
+export function salvageAtSave(
   db: Database.Database,
   { campaignId, body }: SerializedCampaign,
   save: ICampaignBattleSave,
   gone: readonly string[],
-): number {
-  const waiting = body.pendingBattleOutcomes ?? [];
+  revision = save.journalRevision,
+): { change: number; included: string[] } {
+  const marker = readCampaignMigrationMarker(campaignId, db);
+  const inherited = new Set(
+    marker.kind === 'ok' ? marker.marker.repairOf?.salvage : undefined,
+  );
+  const payment = (id: string) => {
+    if (inherited.has(id)) return revision > 0 ? 'held' : 'due';
+    const receipt = readCombatOutcomeReceipt(db, id);
+    if (receipt?.campaignId !== campaignId) return 'none';
+    return receipt.lastStreamRevision <= revision ? 'held' : 'due';
+  };
   const salvageOf = (outcome: ICombatOutcome): number =>
     battleConsequences(campaignId, body, outcome).salvageValue;
   const resultOf = (id: string, from: ICampaignBattleSave | null) =>
-    from?.outcomes.find(({ matchId }) => matchId === id);
-  const held = (outcome: ICombatOutcome | undefined): number => {
-    const receipt = outcome && readCombatOutcomeReceipt(db, outcome.matchId);
-    return receipt && receipt.lastStreamRevision <= save.journalRevision
-      ? salvageOf(outcome)
-      : 0;
-  };
-  const counted = save.outcomes.reduce((sum, before) => {
-    const again = waiting.find(({ matchId }) => matchId === before.matchId);
-    return again && readCombatOutcomeReceipt(db, before.matchId)
-      ? sum + salvageOf(again) - held(before)
-      : sum;
-  }, 0);
-  return gone.reduce(
-    (sum, id) =>
-      sum - held(resultOf(id, readSaveBeforeBattle(db, campaignId, id))),
-    counted,
-  );
+    from?.outcomes.find(({ matchId }) => matchId === id) ??
+    from?.record.body.pendingBattleOutcomes?.find(
+      ({ matchId }) => matchId === id,
+    );
+  const included: string[] = [];
+  let change = 0;
+  // A backup keeps its waiting results in the body, with no applied outcomes.
+  for (const again of body.pendingBattleOutcomes ?? []) {
+    const paid = payment(again.matchId);
+    if (paid === 'none') continue;
+    included.push(again.matchId);
+    change += salvageOf(again);
+    if (paid === 'held')
+      change -= salvageOf(resultOf(again.matchId, save) ?? again);
+  }
+  for (const id of gone) {
+    if (included.includes(id) || payment(id) !== 'held') continue;
+    const result = resultOf(id, readSaveBeforeBattle(db, campaignId, id));
+    if (result) change -= salvageOf(result);
+  }
+  return { change, included };
 }
 
 /**
@@ -259,7 +271,7 @@ export async function goBackToSave({
       goingBack: {
         journalRevision: save.journalRevision,
         before,
-        salvageChange: salvageChange(
+        salvageChange: salvageAtSave(
           db,
           envelope,
           save,
@@ -268,7 +280,7 @@ export async function goBackToSave({
             current.body,
             save.outcomes.map((one) => one.matchId),
           ),
-        ),
+        ).change,
       },
       alongside: after,
     });

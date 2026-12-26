@@ -34,9 +34,13 @@ import {
 } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { resolveCampaignSeed } from '@/lib/campaign/utils/campaignRng';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
-import { writableCoopRecord } from '@/lib/multiplayer/server/coopCampaignRecord';
+import {
+  saveCoopRecord,
+  writableCoopRecord,
+} from '@/lib/multiplayer/server/coopCampaignRecord';
 import idHandler from '@/pages/api/campaigns/[id]';
 import adoptHandler from '@/pages/api/campaigns/[id]/adopt';
+import correctionHandler from '@/pages/api/campaigns/[id]/battle-corrections';
 import repairHandler from '@/pages/api/campaigns/[id]/repair';
 import sharedHandler from '@/pages/api/campaigns/[id]/shared-log';
 import pilotHandler from '@/pages/api/pilots/[id]';
@@ -46,6 +50,7 @@ import { campaignSaveNow } from '@/services/campaignPersistence/CampaignBattleSa
 import {
   readCampaign,
   listCampaignSummaries,
+  saveCampaign,
   storeRedeemedReplica,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { readCampaignUnitConstruction } from '@/services/campaignPersistence/CampaignUnitConstructionStore';
@@ -307,12 +312,17 @@ const look = async (id = ID) =>
     .body.repair;
 
 /** Repairs from the save the player was shown; the new campaign. */
-async function repair(): Promise<SerializedCampaign> {
-  const save = (await look())!.save!;
-  const made = await call<{ campaignId: string }>(repairHandler, 'POST', {
-    source: save.source,
-    version: save.version,
-  });
+async function repair(id = ID): Promise<SerializedCampaign> {
+  const save = (await look(id))!.save!;
+  const made = await call<{ campaignId: string }>(
+    repairHandler,
+    'POST',
+    {
+      source: save.source,
+      version: save.version,
+    },
+    id,
+  );
   expect(made).toMatchObject({ status: 200 });
   return record(made.body.campaignId);
 }
@@ -325,12 +335,12 @@ const saveOver = (now: SerializedCampaign) =>
   });
 
 /** A saved record of which the end is missing, as after a full disk. */
-function cutOff(): void {
+function cutOff(id = ID): void {
   db()
     .prepare(
       'UPDATE campaigns SET payload = substr(payload, 1, length(payload) / 2) WHERE id = ?',
     )
-    .run(ID);
+    .run(id);
 }
 
 /** Changes a stored step of the log, past the trigger that forbids it. */
@@ -1955,5 +1965,205 @@ it('never substitutes a different design with the same unit ID', async () => {
   expect(readCampaignUnitConstruction(db(), a.campaignId, 'unit-a')).toBeNull();
   expect(readCampaignUnitConstruction(db(), ID, 'unit-a')?.unitRef).toBe(
     'locust-lct-1v',
+  );
+});
+
+describe('recounting a repaired battle after correction', () => {
+  const matchId = 'won';
+  const receipts = () =>
+    db()
+      .prepare(
+        'SELECT * FROM campaign_combat_outcome_inbox WHERE campaign_id=?',
+      )
+      .all(ID);
+  const original = () => [stored(), history(), xpRows(), receipts()];
+  const pool = (id: string) => readCampaignJournalState(db(), id).salvagePool;
+  const career = () => {
+    const { career, skills } = vaultPilot();
+    return {
+      xp: career!.xp,
+      total: career!.totalXpEarned,
+      gunnery: skills.gunnery,
+    };
+  };
+  const launch = () => ({
+    [matchId]: {
+      units: { 'unit-a': { rosterUnitId: 'unit-a' } },
+      complete: true,
+      recordedOn: first().body.currentDate,
+    },
+  });
+
+  function won(): ICombatOutcome {
+    const battle = wounded(matchId);
+    return {
+      ...battle,
+      report: { ...battle.report, winner: GameSide.Player },
+      unitDeltas: battle.unitDeltas
+        .filter((d) => !d.playedBy)
+        .map((delta) => {
+          const destroyed = delta.side === GameSide.Opponent;
+          return {
+            ...delta,
+            destroyed,
+            finalStatus: destroyed
+              ? UnitFinalStatus.Destroyed
+              : UnitFinalStatus.Intact,
+            armorRemaining: destroyed ? { CT: 0, LT: 0 } : WHOLE,
+            internalsRemaining: destroyed ? { CT: 0, LT: 0 } : WHOLE,
+            destroyedLocations: destroyed ? ['CT'] : [],
+          };
+        }),
+    };
+  }
+
+  async function settle(id: string, outcome: ICombatOutcome) {
+    const saved = record(id);
+    const pilots = [vaultPilot()];
+    const plan = saved.body.coopSession ? planCoopBattle : planSavedBattle;
+    const settled = plan(saved, outcome, pilots, saved.savedAt);
+    creditBattlePilots(
+      getPilotRepository(),
+      pilots,
+      settled.plan,
+      settled.roster,
+    );
+    const credit = campaignPilotRecords(id, settled.roster);
+    if (saved.body.coopSession) {
+      applyCampaignPilotRecords(db(), credit);
+      await saveCoopRecord(
+        writableCoopRecord(id)!,
+        settled.body,
+        saved.savedAt,
+      );
+    } else {
+      expect(
+        (
+          await call(rosterHandler, 'POST', {
+            ...credit,
+            corrections: saved.body.battleCorrections?.length ?? 0,
+          })
+        ).status,
+      ).toBe(200);
+      await put(settled.body, id);
+    }
+  }
+
+  async function correct(id: string) {
+    const result = await call(
+      correctionHandler,
+      'POST',
+      {
+        matchId,
+        baseVersion: record(id).version,
+        reason: 'Another pilot hit',
+        correction: { pilotHits: { 'unit-a': 2 } },
+      },
+      id,
+    );
+    expect(result.status).toBe(200);
+    const pending = record(id).body.pendingBattleOutcomes![0]!;
+    expect(pending.unitDeltas[0]!.pilotState.wounds).toBe(2);
+    return pending;
+  }
+
+  it.each([false, true])(
+    'keeps pilot credit after a correction, paid training %s',
+    async (paid) => {
+      const { cost } = getPilotService().canImproveGunnery(vaultPilot());
+      if (cost === null) throw new Error('No training');
+      getPilotRepository().addXp(pilotId, cost - 1);
+      await put({ ...first().body, battleUnitManifests: launch() });
+      await settle(ID, won());
+      expect(career().xp).toBe(cost);
+      if (paid)
+        expect(
+          (await call(trainHandler, 'POST', { purchaseId: 'gunnery' }, pilotId))
+            .status,
+        ).toBe(200);
+      const expected = career();
+      cutOff();
+      const source = original();
+      const copy = await repair();
+      const id = copy.campaignId;
+      await settle(id, copy.body.pendingBattleOutcomes![0]!);
+      expect(career()).toEqual(expected);
+      for (let i = 0; i < 2; i++) {
+        await settle(id, await correct(id));
+        expect(original()).toEqual(source);
+        expect(career()).toEqual(expected);
+      }
+      await count(wounded('fresh'), id);
+      expect(career().xp).toBe(expected.xp + 1);
+    },
+  );
+
+  it.each(['plain', 'copy', 'backup', 'twice'])(
+    'keeps one share of co-op salvage through %s',
+    async (kind) => {
+      const coopSession = { mode: 'host' as const, matchId: 'session' };
+      if (kind === 'backup') {
+        const old = first();
+        expect(
+          saveCampaign(
+            {
+              ...old,
+              body: {
+                ...old.body,
+                battleUnitManifests: launch(),
+                pendingBattleOutcomes: [won()],
+              },
+            },
+            0,
+          ).kind,
+        ).toBe('ok');
+        expect(
+          (await call(sharedHandler, 'POST', { action: 'add' })).status,
+        ).toBe(200);
+        await put({ ...record().body, coopSession });
+      } else await put({ ...first().body, coopSession });
+      await settle(ID, won());
+      const expected = pool(ID);
+      expect(expected).toBeGreaterThan(0);
+      expect(receipts()).toHaveLength(1);
+      if (kind === 'plain') {
+        await settle(ID, await correct(ID));
+        expect(pool(ID)).toBe(expected);
+        return;
+      }
+      cutOff();
+      if (kind === 'backup')
+        db()
+          .prepare(
+            "UPDATE campaign_battle_saves SET save=X'00' WHERE campaign_id=?",
+          )
+          .run(ID);
+      const source = original();
+      const info = await look();
+      const copy = await repair();
+      const id = copy.campaignId;
+      await settle(id, copy.body.pendingBattleOutcomes![0]!);
+      const firstPool = pool(id);
+      const balance = record(id).body.finances.balance;
+      if (kind === 'twice') {
+        cutOff(id);
+        const preview = await look(id);
+        const second = await repair(id);
+        await settle(second.campaignId, second.body.pendingBattleOutcomes![0]!);
+        expect([
+          preview?.save?.lost.salvagePool,
+          pool(second.campaignId),
+        ]).toEqual([expected, expected]);
+      } else {
+        await settle(id, await correct(id));
+        expect(record(id).body.finances.balance).toBe(balance);
+        expect([info?.save?.lost.salvagePool, firstPool, pool(id)]).toEqual([
+          expected,
+          expected,
+          expected,
+        ]);
+      }
+      expect(original()).toEqual(source);
+    },
   );
 });

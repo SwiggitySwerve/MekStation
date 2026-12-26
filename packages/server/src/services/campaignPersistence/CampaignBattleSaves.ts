@@ -18,6 +18,7 @@ import type { IPilotBattleRecord } from '@/types/pilot';
 import { pilotHeldBySoloWorkspace } from '@/api-routes/legacySoloWorkspaceGuard';
 import { newlyCountedBattles } from '@/lib/campaign/battle/battleCorrection';
 
+import { readCampaignMigrationMarker } from './CampaignMigrationMarkerStore';
 import { recordRepairRecount } from './campaignRepairPilots';
 import { deleteCampaignUnitConstructions } from './CampaignUnitConstructionStore';
 import { findSoloWorkspace } from './SoloWorkspaceStore';
@@ -328,6 +329,8 @@ export function restorePilots(
   rosterNow: readonly string[],
 ): void {
   const { campaignId } = record;
+  const marker = readCampaignMigrationMarker(campaignId, db);
+  const origin = marker.kind === 'ok' ? marker.marker.repairOf : undefined;
   const cleaned = (row: Row) => {
     const records = JSON.parse(
       String(row.battle_records),
@@ -362,7 +365,16 @@ export function restorePilots(
       record.body.rosterProjection?.pilots.find(
         (entry) => entry.pilotId === pilotId,
       )?.campaignXpEarned ?? 0;
-    const earnedThen = Math.min(saved?.credited ?? onRoster, onRoster);
+    // A repaired roster can lag a paid receipt until the first recount.
+    // Correcting that result must not return the price of a pilot's training.
+    const prepaid = Math.min(
+      origin?.prepaid?.[pilotId] ?? 0,
+      origin?.earned?.[pilotId] ?? Infinity,
+    );
+    const earnedThen = Math.min(
+      saved?.credited ?? onRoster,
+      Math.max(onRoster, prepaid),
+    );
     // The copy to put back; without one the pilot's record of now is cleaned.
     const back =
       saved && elsewhere(now.pilot) === elsewhere(saved.pilot) ? saved : null;

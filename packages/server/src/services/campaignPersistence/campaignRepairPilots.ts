@@ -37,6 +37,7 @@ const earnedByPilot = (body: SerializedCampaignBody) =>
 export function repairOrigin(
   { campaignId, version }: SerializedCampaign,
   body: SerializedCampaignBody,
+  salvage: readonly string[],
 ): ICampaignRepairOrigin {
   // A result waiting in a backup may be counted for the first time on
   // this copy. Its receipt must survive deleting the copy too.
@@ -44,6 +45,7 @@ export function repairOrigin(
   return {
     campaignId,
     version,
+    ...(salvage.length && { salvage }),
     ...(waiting?.length ? { waiting } : { earned: earnedByPilot(body) }),
   };
 }
@@ -98,7 +100,8 @@ export function creditRepairPilots(
   body: SerializedCampaignBody,
   source: IRepairSave['source'],
   savedPilots: ICampaignBattleSave['pilots'],
-): void {
+): ICampaignRepairOrigin {
+  const prepaid = new Map<string, number>();
   const previous = latestCampaignRepair(
     db,
     origin.campaignId,
@@ -175,6 +178,12 @@ export function creditRepairPilots(
         (origin.waiting?.length && !loss?.battleIds.length);
       kept = inherited ? credited - reclaimed : retained;
     }
-    if (Object.hasOwn(roster, pilotId)) carry.run(pilotId, body.id, kept);
+    if (Object.hasOwn(roster, pilotId)) {
+      carry.run(pilotId, body.id, kept);
+      if (kept > (roster[pilotId] ?? 0)) prepaid.set(pilotId, kept);
+    }
   }
+  return prepaid.size
+    ? { ...origin, prepaid: Object.fromEntries(prepaid) }
+    : origin;
 }
