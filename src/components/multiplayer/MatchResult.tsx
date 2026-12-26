@@ -55,7 +55,6 @@ export function MatchResult({
     <div
       data-testid="match-result"
       data-battle-result={overBoard || undefined}
-      data-map-label-inset={overBoard || undefined}
       className={`flex flex-col items-center text-center ${
         overBoard
           ? 'bg-tactical-surface mx-auto w-fit rounded-md px-4 py-2'

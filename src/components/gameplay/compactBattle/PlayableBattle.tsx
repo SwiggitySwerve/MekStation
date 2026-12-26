@@ -166,7 +166,10 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
   const hud = (
     <>
       {/* Let the nameplates avoid the notice stack without moving the camera. */}
-      <div className={styles.serviceNotice} data-map-label-inset>
+      <div
+        className={styles.serviceNotice}
+        data-map-label-inset={finished ? 'group' : true}
+      >
         {controls.arrival && (
           <ArrivalPickPrompt
             arrival={controls.arrival}

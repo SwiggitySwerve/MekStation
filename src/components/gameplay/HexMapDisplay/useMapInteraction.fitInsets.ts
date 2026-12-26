@@ -72,8 +72,8 @@ function controlParts(group: Element): Element[] {
   );
 }
 
-function fitElements(element: Element): Element[] {
-  return element.getAttribute('data-map-fit-inset') === 'group'
+function insetElements(element: Element, kind: 'fit' | 'label'): Element[] {
+  return element.getAttribute(`data-map-${kind}-inset`) === 'group'
     ? controlParts(element)
     : [element];
 }
@@ -91,8 +91,8 @@ function relativeFrame(
   };
 }
 
-/** The finished result and inspector are siblings of the map. Their
- * footprints, like the minimap's, move labels without fitting the camera. */
+/** A finished roster or inspector sits outside the map. Like the notices
+ * inside it, the panel displaces labels without fitting the camera. */
 function labelOverlays(root: Element) {
   const scope = root.closest('[data-battle-root][data-finished]') ?? root;
   return scope.querySelectorAll(LABEL_INSET_SELECTOR);
@@ -104,6 +104,7 @@ export function measureLabelInsets(
   controls: readonly ViewportFrame[],
 ): readonly ViewportFrame[] {
   const overlays = Array.from(labelOverlays(root))
+    .flatMap((el) => insetElements(el, 'label'))
     .filter((el) => el.getAttribute('aria-hidden') !== 'true')
     .map((el) => relativeFrame(el, viewport));
   return overlays.length ? [...controls, ...overlays] : controls;
@@ -119,7 +120,7 @@ export function measureFitInsets(
 ): ViewportFrame[] {
   if (!root) return [];
   return Array.from(root.querySelectorAll(FIT_INSET_SELECTOR))
-    .flatMap(fitElements)
+    .flatMap((el) => insetElements(el, 'fit'))
     .map((el) => relativeFrame(el, viewport));
 }
 
@@ -154,9 +155,14 @@ export function observeFitInsets(
       });
     }
     for (const overlay of labelOverlays(root)) {
+      const group = overlay.getAttribute('data-map-label-inset') === 'group';
       sizes?.observe(overlay);
-      // The overview can yield or move below the phase pill at the same size.
-      children?.observe(overlay, { attributeFilter: ['aria-hidden', 'style'] });
+      if (group) for (const part of controlParts(overlay)) sizes?.observe(part);
+      // A notice can be replaced, or the minimap moved at the same size.
+      children?.observe(overlay, {
+        childList: group,
+        attributeFilter: ['aria-hidden', 'style'],
+      });
     }
     for (const element of root.querySelectorAll(FIT_INSET_SELECTOR)) {
       sizes?.observe(element);
