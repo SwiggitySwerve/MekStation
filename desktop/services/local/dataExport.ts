@@ -56,6 +56,9 @@ const SECRETS: Readonly<Record<string, string>> = {
   mp_away_games: `UPDATE mp_away_games SET session = ''`,
 };
 
+/** Every table with sign-in material. */
+export const SECRET_TABLES = Object.keys(SECRETS);
+
 const ALWAYS_LEFT_OUT = [
   'Private keys of vault identities, local seats and their operation history',
   'Share link codes',
@@ -288,9 +291,8 @@ const RESTORES: Readonly<Record<string, (columns: string) => string>> = {
 /**
  * A seat and the operations claiming its generations belong to this computer.
  * Older exports kept the sender's operations. Replace both sets together, even
- * on a retry, and bring over missing tables and their unique indexes. An
- * altered file can also hold triggers that write seats. The app has none, so
- * they are removed first.
+ * on a retry, and bring over missing tables and their unique indexes. The
+ * tables in the file are the app's own: `stageImport` refuses any other.
  */
 export function restoreLocalSeats(
   replaced: string | null,
@@ -300,18 +302,10 @@ export function restoreLocalSeats(
   try {
     if (replaced) db.prepare('ATTACH DATABASE ? AS before').run(replaced);
     db.exec('BEGIN');
-    const triggers = db
-      .prepare(
-        `SELECT name FROM main.sqlite_master
-         WHERE type = 'trigger' AND instr(lower(sql), 'local_seat_credential')`,
-      )
-      .all();
-    for (const { name } of triggers)
-      db.exec(`DROP TRIGGER main."${String(name).replace(/"/g, '""')}"`);
     for (const [table, remove] of Object.entries(LOCAL_SEATS)) {
       const present = db
         .prepare(
-          "SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = ? COLLATE NOCASE",
+          "SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = ?",
         )
         .get(table);
       if (present) db.exec(remove);
@@ -325,7 +319,14 @@ export function restoreLocalSeats(
       if (!present) {
         for (const row of schema) db.exec(String(row.sql));
       }
-      db.exec(`INSERT INTO main.${table} SELECT * FROM before.${table}`);
+      const columns = db
+        .prepare('SELECT name FROM pragma_table_info(?, ?)')
+        .all(table, 'before')
+        .map((row) => String(row.name))
+        .join(', ');
+      db.exec(
+        `INSERT INTO main.${table} (${columns}) SELECT ${columns} FROM before.${table}`,
+      );
     }
     db.exec('COMMIT');
   } finally {

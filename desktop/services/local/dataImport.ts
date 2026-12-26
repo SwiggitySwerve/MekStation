@@ -4,6 +4,7 @@
  * part is checked there. Nothing of the player's is touched here; `dataSwap.ts`
  * puts the staged files in place.
  */
+import { createHash } from 'crypto';
 import * as fs from 'fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import * as path from 'path';
@@ -14,6 +15,7 @@ import {
   REPLAY_FILE,
   REPLAYS_DIR,
   replayFiles,
+  SECRET_TABLES,
   SIDECAR,
 } from './dataExport';
 import {
@@ -111,16 +113,20 @@ export async function stageImport(
     await readJson(path.join(staging, STAGED_SETTINGS));
 
     const files = path.join(staging, STAGED_FILES);
+    const databases: string[] = [];
     for (const [, target] of targets) {
       const file = path.join(staging, target);
       if (file.endsWith('.db') && !isUserFile(files, file)) {
         checkDatabase(file);
+        databases.push(file);
       } else if (isUserFile(files, file) && (await isDatabase(file))) {
         throw new Error(DAMAGED_ZIP);
       }
     }
     const refusal = await versionRefusal(await databaseVersions(files));
     if (refusal) throw new Error(refusal);
+    // After the version, so that a newer app's file is not called damaged.
+    for (const file of databases) assertOwnDefinitions(file);
 
     return {
       appVersion: String(info.appVersion),
@@ -219,9 +225,74 @@ function checkDatabase(file: string): void {
     database = new DatabaseSync(file, { readOnly: true });
     assertIntact(database);
   } catch {
-    throw new Error('A database in the export is damaged.');
+    throw new Error(ALTERED);
   } finally {
     database?.close();
+  }
+}
+
+/** One text for all, because details could repeat what the file or a key says. */
+const ALTERED = 'This file was changed or is damaged. Nothing was imported.';
+
+/**
+ * Tables that must be the app's own to the letter, by the start of their names:
+ * the SHA-256 of all their entries in `sqlite_master`, for every version the
+ * app has written. A change to such a table adds a digest and keeps the old.
+ */
+const OWN_DEFINITIONS: Readonly<Record<string, readonly string[]>> = {
+  // Migration 33, in `SQLiteService.localSeatCredentials.migration.ts`.
+  local_seat_credential: [
+    '8d5f23314e99a59a2bc6cf8fabb80cf0187e7792b4d3cd89a1926bfc650abee7',
+  ],
+};
+
+/** The app's own trigger `revoke_deleted_solo_owner` names this table. */
+const WITH_TRIGGER = 'solo_campaign_owners';
+
+/**
+ * Refuses a database whose definitions could bring in a sign-in, or change or
+ * reveal the ones of this computer: a table, view or trigger that only looks
+ * like the app's. Emptying such a table would not make it safe.
+ */
+function assertOwnDefinitions(file: string): void {
+  try {
+    const database = new DatabaseSync(file, { readOnly: true });
+    try {
+      const entries = database
+        .prepare(
+          `SELECT json_array(type, name, tbl_name, CAST(sql AS TEXT)) AS entry
+             FROM sqlite_master`,
+        )
+        .all()
+        .map((row) => String(row.entry))
+        .sort();
+      // SQLite ignores the case of names, and `type` says nothing reliable.
+      const naming = (table: string) =>
+        entries.filter((entry) => entry.toLowerCase().includes(table));
+      for (const [table, digests] of Object.entries(OWN_DEFINITIONS)) {
+        const found = naming(table);
+        const digest = createHash('sha256')
+          .update(found.join('\n'))
+          .digest('hex');
+        if (found.length > 0 && !digests.includes(digest)) {
+          throw new Error(table);
+        }
+      }
+      for (const table of SECRET_TABLES) {
+        if (table === WITH_TRIGGER) continue;
+        for (const entry of naming(table)) {
+          const sql = (JSON.parse(entry) as (string | null)[])[3];
+          // Without a text it is the index SQLite makes for a key.
+          if (sql && !/^CREATE (TABLE|INDEX|UNIQUE INDEX) /.test(sql)) {
+            throw new Error(table);
+          }
+        }
+      }
+    } finally {
+      database.close();
+    }
+  } catch {
+    throw new Error(ALTERED);
   }
 }
 

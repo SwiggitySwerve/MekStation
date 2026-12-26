@@ -322,16 +322,25 @@ describe('data import', () => {
     expect((await countStored(mine)).replays).toBe(1);
   });
 
+  /** The app's own seat tables; `tsc` keeps this project to its own folder. */
+  const { LOCAL_SEAT_CREDENTIALS_MIGRATION: seatTables } = jest.requireActual<{
+    LOCAL_SEAT_CREDENTIALS_MIGRATION: { up: string };
+  }>(
+    '../../../../packages/server/src/services/persistence/SQLiteService.localSeatCredentials.migration',
+  );
+  const key = (owner: string) =>
+    `{"ciphertext":"${owner}-key","iv":"i","salt":"s","algorithm":"a"}`;
+  const operation = (id: string, kind: string, generation: number) =>
+    `INSERT INTO local_seat_credential_operations
+     VALUES ('${id}', 'local-seat-1', '${kind}', '${'a'.repeat(64)}', ${generation}, 'now')`;
+
   function addSeat(file: string, owner: string) {
     const db = new DatabaseSync(file);
     try {
-      db.exec(`
-        CREATE TABLE local_seat_credentials (seat_id TEXT PRIMARY KEY, encrypted_private_key TEXT);
-        CREATE TABLE local_seat_credential_operations (operation_id TEXT PRIMARY KEY, seat_id TEXT, result_generation INTEGER);
-        CREATE UNIQUE INDEX seat_generation ON local_seat_credential_operations (seat_id, result_generation);
-        INSERT INTO local_seat_credentials VALUES ('one', '${owner}-key');
-        INSERT INTO local_seat_credential_operations VALUES ('${owner}-create', 'one', 1);
-      `);
+      db.exec(`${seatTables.up};
+        INSERT INTO local_seat_credentials
+        VALUES ('local-seat-1', 'Seat', 'public', '${key(owner)}', 1, NULL, 0, 0, 'now');
+        ${operation(`${owner}-create`, 'provision', 1)};`);
     } finally {
       db.close();
     }
@@ -350,10 +359,7 @@ describe('data import', () => {
       const source = (await sourcesOf(from)).databases.main;
       if (incoming === 'legacy seat history') {
         addSeat(source, 'their');
-        query(
-          source,
-          "INSERT INTO local_seat_credential_operations VALUES ('their-revoke', 'one', 2)",
-        );
+        query(source, operation('their-revoke', 'revoke', 2));
       }
       await writeZip(zip, {
         ...BASICS,
@@ -372,20 +378,14 @@ describe('data import', () => {
       await swapIn(mine, journal);
       expect(
         query(file, 'SELECT encrypted_private_key FROM local_seat_credentials'),
-      ).toEqual([{ encrypted_private_key: 'mine-key' }]);
+      ).toEqual([{ encrypted_private_key: key('mine') }]);
       expect(query(file, operations)).toEqual([
         { operation_id: 'mine-create' },
       ]);
-      query(
-        file,
-        "INSERT INTO local_seat_credential_operations VALUES ('mine-revoke', 'one', 2)",
+      query(file, operation('mine-revoke', 'revoke', 2));
+      expect(() => query(file, operation('duplicate', 'revoke', 2))).toThrow(
+        /UNIQUE/,
       );
-      expect(() =>
-        query(
-          file,
-          "INSERT INTO local_seat_credential_operations VALUES ('duplicate', 'one', 2)",
-        ),
-      ).toThrow(/UNIQUE/);
       if (incoming !== 'no database')
         expect(units(mine)).toEqual([{ id: 'atlas' }]);
     },
@@ -397,20 +397,17 @@ describe('data import', () => {
     const file = sources.databases.main;
     addSeat(file, 'mine');
     await exportUserData(sources, zip, { ownBackup: true });
+    query(file, operation('mine-revoke', 'revoke', 2));
     query(
       file,
-      "INSERT INTO local_seat_credential_operations VALUES ('mine-revoke', 'one', 2)",
-    );
-    query(
-      file,
-      "UPDATE local_seat_credentials SET encrypted_private_key = 'new-key'",
+      `UPDATE local_seat_credentials SET encrypted_private_key = '${key('new')}'`,
     );
     for (const previous of ['first', 'second']) {
       await stageImport(zip, stagingOf(mine), { versionRefusal: anyVersion });
       await swapIn(mine, { ...(await journalFor(mine)), previous });
       expect(
         query(file, 'SELECT encrypted_private_key FROM local_seat_credentials'),
-      ).toEqual([{ encrypted_private_key: 'new-key' }]);
+      ).toEqual([{ encrypted_private_key: key('new') }]);
       expect(query(file, operations + ' ORDER BY result_generation')).toEqual([
         { operation_id: 'mine-create' },
         { operation_id: 'mine-revoke' },
@@ -431,10 +428,7 @@ describe('data import', () => {
     await stageImport(zip, stagingOf(empty), { versionRefusal: anyVersion });
     await swapIn(empty, await journalFor(empty));
     const file = (await sourcesOf(empty)).databases.main;
-    query(
-      file,
-      "INSERT INTO local_seat_credential_operations VALUES ('mine-create', 'one', 1)",
-    );
+    query(file, operation('mine-create', 'provision', 1));
     expect(query(file, operations)).toEqual([{ operation_id: 'mine-create' }]);
   });
 
@@ -451,7 +445,11 @@ describe('data import', () => {
       'its seat table named in capitals',
       'ALTER TABLE local_seat_credentials RENAME TO other; ALTER TABLE other RENAME TO LOCAL_SEAT_CREDENTIALS',
     ],
-  ])('takes no seat from an altered file with %s', async (_what, change) => {
+    [
+      'only one of the two seat tables',
+      'DROP TABLE local_seat_credential_operations',
+    ],
+  ])('refuses an altered file with %s', async (_what, change) => {
     const from = await profile('from', 'atlas', 's');
     const source = (await sourcesOf(from)).databases.main;
     addSeat(source, 'their');
@@ -464,20 +462,13 @@ describe('data import', () => {
     });
     const mine = await profile('mine', 'locust', 's');
     addSeat((await sourcesOf(mine)).databases.main, 'mine');
-    for (const [userData, seats] of [
-      [path.join(root, 'empty'), []],
-      [mine, [{ encrypted_private_key: 'mine-key' }]],
-    ] as const) {
-      await stageImport(zip, stagingOf(userData), {
-        versionRefusal: anyVersion,
-      });
-      await swapIn(userData, await journalFor(userData));
-      const file = (await sourcesOf(userData)).databases.main;
-      query(file, "INSERT INTO custom_units VALUES ('later')");
-      expect(
-        query(file, 'SELECT encrypted_private_key FROM local_seat_credentials'),
-      ).toEqual(seats);
-    }
+    const before = await snapshot(mine);
+    await expect(
+      stageImport(zip, stagingOf(mine), { versionRefusal: anyVersion }),
+    ).rejects.toThrow(
+      /^This file was changed or is damaged\. Nothing was imported\.$/,
+    );
+    expect(await snapshot(mine)).toEqual(before);
   });
 
   it('keeps the keys of friends for a game both sides hold', async () => {
@@ -599,7 +590,7 @@ describe('data import', () => {
     });
     await refuse(/newer version/);
     await writeZip(zip, { ...BASICS, 'databases/mekstation.db': 'not sqlite' });
-    await refuse(/database in the export is damaged/);
+    await refuse(/changed or is damaged/);
     await fs.writeFile(zip, 'not a zip at all, but long enough to hold one');
     await refuse(/damaged or is not/);
 
