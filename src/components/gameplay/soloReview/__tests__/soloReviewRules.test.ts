@@ -51,6 +51,7 @@ describe('readSoloReviewRules', () => {
     expect(readSoloReviewRules(session.events)).toEqual({
       kind: 'recorded',
       rules: houseRules,
+      chosen: ['terrain:clear'],
     });
   });
 

@@ -41,6 +41,9 @@ export function ReplayBattleRules({
       ) : (
         <BattleRulesSummary
           title={BATTLE_RULES_TITLE}
+          chosen={
+            battleRules.kind === 'recorded' ? battleRules.chosen : undefined
+          }
           rules={
             battleRules.kind === 'recorded' ? battleRules.rules : undefined
           }

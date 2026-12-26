@@ -501,8 +501,25 @@ it('settles a battle the player had begun, whose own result then no longer count
   expect(await listed()).toEqual([begun]);
 
   mockPush.mockClear();
+  // While the check fails, the page offers no second fight.
+  const readsRecords = jest.mocked(globalThis.fetch).getMockImplementation()!;
+  jest.mocked(globalThis.fetch).mockImplementation(async (input, init) => {
+    if (!init?.method && String(input).includes('/api/encounters/'))
+      throw new TypeError('Failed to fetch');
+    return readsRecords(input, init);
+  });
   renderCard(campaignId, contract);
+  const again = await screen.findByRole('button', { name: 'Try Again' });
+  expect(screen.queryByText('Fight')).toBeNull();
+  await openSettle();
+  expect(
+    screen.getByText(/If you have started this battle, it ends/),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  jest.mocked(globalThis.fetch).mockImplementation(readsRecords);
+  fireEvent.click(again);
   expect(await screen.findByText('Continue Battle')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Try Again' })).toBeNull();
   await openSettle();
   expect(
     screen.getByText(/The battle you started ends and does not count/),

@@ -40,16 +40,19 @@ import { SettleUnitList } from './SettleUnitList';
 /** What becomes of a battle under way when another answer decides it. */
 export const GIVES_UP_RUNNING =
   'The battle you started ends and does not count.';
+/** The same while nobody can tell whether the player has started it. */
+export const MAY_GIVE_UP_RUNNING =
+  'If you have started this battle, it ends and does not count.';
 
 export function SettleBattleButton({
   contract,
   battle,
-  running = false,
+  givesUp,
 }: {
   readonly contract: IContract;
   readonly battle: IContractBattle;
-  /** The player has begun to play it. */
-  readonly running?: boolean;
+  /** What becomes of the battle the player has, or may have, begun to play. */
+  readonly givesUp?: string;
 }): React.ReactElement | null {
   const store = useCampaignStore();
   const campaign = useStore(store, (state) => state.campaign);
@@ -186,8 +189,7 @@ export function SettleBattleButton({
       >
         <p>
           The computer fights both sides. Send up to twelve units of the force
-          assigned to this battle. The result is final.{' '}
-          {running && GIVES_UP_RUNNING}
+          assigned to this battle. The result is final. {givesUp}
         </p>
         {projection ? (
           <SettleUnitList
