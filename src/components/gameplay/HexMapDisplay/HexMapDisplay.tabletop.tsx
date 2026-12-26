@@ -33,6 +33,7 @@ import {
   type BoardSurroundLayerProps,
 } from './HexMapDisplay.boardSurroundLayer';
 import {
+  MovementMarkBounds,
   TabletopWaypointContext,
   useCompactTabletop,
   useTabletopOccupied,
@@ -101,6 +102,7 @@ export function MapHeadingPlates({
     () => (moving.size ? tokens.filter((t) => !moving.has(t.unitId)) : tokens),
     [tokens, moving],
   );
+  const marks = React.useContext(MovementMarkBounds);
   const controls = useMemo(() => {
     if (!visibleRect || !controlInsets?.length) return [];
     // The fixed controls are relative to the viewport. Labels and movement
@@ -162,8 +164,8 @@ export function MapHeadingPlates({
     reserved,
   ]);
   const overlayKeepouts = useMemo(
-    () => (tip ? [...reserved, tip.rect] : reserved),
-    [reserved, tip],
+    () => [...reserved, ...marks, ...(tip ? [tip.rect] : [])],
+    [reserved, marks, tip],
   );
   const foreground = (
     <TabletopWaypointContext.Provider value={tip}>

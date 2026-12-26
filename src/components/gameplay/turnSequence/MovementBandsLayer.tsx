@@ -7,8 +7,10 @@ import type {
 
 import { HEX_COLORS, HEX_SIZE } from '@/constants/hexMap';
 
+import { projectMapPoint } from '../HexMapDisplay/projection';
 import { hexToPixel } from '../HexMapDisplay/renderHelpers';
 import {
+  PublishMovementMarks,
   useTabletopOccupied,
   useTabletopProjection,
   useTabletopScale,
@@ -102,8 +104,64 @@ export const MovementBands = React.memo(function MovementBands({
   const scale = useTabletopScale();
   const viewport = useTabletopVisibleRect();
   const occupied = useTabletopOccupied();
-  if (!cells.length) return null;
+  const publish = React.useContext(PublishMovementMarks);
   const center = projection?.center ?? hexToPixel;
+  const markFont = cameraWorldSize(MARK_FONT, scale, MARK_FONT_BOUNDS);
+  const markSize = React.useCallback(
+    (evasion: number) => ({
+      width: markFont * (0.62 * ('+' + evasion).length + 0.7),
+      height: markFont * 1.1,
+    }),
+    [markFont],
+  );
+  const marks = React.useMemo(
+    () =>
+      placeThresholdMarks(cells, {
+        center,
+        scale,
+        occupied,
+        markSize,
+        traces,
+        viewport,
+        ...(projection ? { rotationStep: projection.rotationStep } : {}),
+      }).map(({ at, key, evasion }) => {
+        // Round once for both the SVG and the screen-space keepout.
+        const { width, height } = markSize(evasion);
+        return {
+          key,
+          evasion,
+          at: { x: fmt(at.x), y: fmt(at.y) },
+          rect: {
+            x: fmt(-width / 2),
+            y: fmt(-height / 2),
+            width: fmt(width),
+            height: fmt(height),
+            rx: fmt(height / 2),
+          },
+        };
+      }),
+    [cells, center, scale, occupied, markSize, traces, viewport, projection],
+  );
+  const stroke = fmt(markFont * 0.1);
+  // The overlay and headings are siblings. Share precisely the rendered
+  // positions before paint, including the keyline and a small clear margin.
+  React.useLayoutEffect(() => {
+    if (!publish || !projection || !marks.length) return;
+    publish(
+      marks.map(({ at, rect }) => {
+        const xy = projectMapPoint(at, 'tabletop', projection.rotationStep);
+        const inset = (stroke * scale) / 2 + 2;
+        return {
+          x: (xy.x + rect.x) * scale - inset,
+          y: (xy.y + rect.y) * scale - inset,
+          width: rect.width * scale + 2 * inset,
+          height: rect.height * scale + 2 * inset,
+        };
+      }),
+    );
+    return () => publish([]);
+  }, [publish, projection, marks, scale, stroke]);
+  if (!cells.length) return null;
   const width = (kind: MovementBandEdgeKind) => {
     const style = CONTOUR[kind];
     return {
@@ -148,20 +206,6 @@ export const MovementBands = React.memo(function MovementBands({
     }
   }
   const d = (kind: MovementBandEdgeKind) => paths[kind].join('');
-  const markFont = cameraWorldSize(MARK_FONT, scale, MARK_FONT_BOUNDS);
-  const markSize = (evasion: number) => ({
-    width: markFont * (0.62 * ('+' + evasion).length + 0.7),
-    height: markFont * 1.1,
-  });
-  const marks = placeThresholdMarks(cells, {
-    center,
-    scale,
-    occupied,
-    markSize,
-    traces,
-    viewport,
-    ...(projection ? { rotationStep: projection.rotationStep } : {}),
-  });
   return (
     <g
       data-testid="movement-bands"
@@ -201,26 +245,21 @@ export const MovementBands = React.memo(function MovementBands({
       })}
       {marks.map((mark) => {
         const label = '+' + mark.evasion;
-        const { width: badgeWidth, height } = markSize(mark.evasion);
         return (
           <g
             key={mark.evasion}
             data-testid="movement-band-mark"
             data-evasion={mark.evasion}
             data-hex={mark.key}
-            transform={`translate(${fmt(mark.at.x)} ${fmt(mark.at.y)})${projection ? ' ' + projection.upright : ''}`}
+            transform={`translate(${mark.at.x} ${mark.at.y})${projection ? ' ' + projection.upright : ''}`}
           >
             <rect
-              x={fmt(-badgeWidth / 2)}
-              y={fmt(-height / 2)}
-              width={fmt(badgeWidth)}
-              height={fmt(height)}
-              rx={fmt(height / 2)}
+              {...mark.rect}
               fill={HEX_COLORS.movementBandKeyline}
               fillOpacity={1}
               stroke={HEX_COLORS.movementBandEvasionEdge}
               strokeOpacity={1}
-              strokeWidth={fmt(markFont * 0.1)}
+              strokeWidth={stroke}
             />
             <text
               textAnchor="middle"

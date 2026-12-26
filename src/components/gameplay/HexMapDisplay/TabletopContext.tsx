@@ -29,6 +29,13 @@ import {
   type ViewBox,
 } from './useMapInteraction.camera';
 
+// The ground layer and heading plates are siblings. Publish the bounds
+// that were actually painted, scoped to this board and camera.
+export const MovementMarkBounds = createContext<readonly ILabelRect[]>([]);
+export const PublishMovementMarks = createContext<
+  ((rects: readonly ILabelRect[]) => void) | null
+>(null);
+
 export const TabletopProjectionContext =
   createContext<ITabletopProjection | null>(null);
 export const TabletopOccupiedContext = createContext<ReadonlySet<string>>(
@@ -124,6 +131,7 @@ export function BoardProjectionProvider({
   readonly children: React.ReactNode;
 }): React.ReactElement {
   const { tabletop, viewportSize, viewBox, zoom, pan } = interaction;
+  const [marks, setMarks] = React.useState<readonly ILabelRect[]>([]);
   const stackKey = hexStackKey(tokens, moving);
   const stack = useMemo(() => {
     const stacks = hexStacks(stackKey);
@@ -166,7 +174,13 @@ export function BoardProjectionProvider({
             <TabletopSpacingContext.Provider value={spacing}>
               <TabletopCompactContext.Provider value={compactTabletop}>
                 <HexStackContext.Provider value={stack}>
-                  {children}
+                  <PublishMovementMarks.Provider
+                    value={compactTabletop ? setMarks : null}
+                  >
+                    <MovementMarkBounds.Provider value={marks}>
+                      {children}
+                    </MovementMarkBounds.Provider>
+                  </PublishMovementMarks.Provider>
                 </HexStackContext.Provider>
               </TabletopCompactContext.Provider>
             </TabletopSpacingContext.Provider>

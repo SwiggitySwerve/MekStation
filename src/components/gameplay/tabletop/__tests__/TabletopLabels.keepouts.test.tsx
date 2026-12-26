@@ -5,6 +5,7 @@ import type {
   IHexCoordinate,
   IMechToken,
   IMovementRangeHex,
+  IMovementCapability,
   IUnitToken,
 } from '@/types/gameplay';
 
@@ -12,6 +13,10 @@ import {
   createTabletopProjection,
   tabletopFrontNeighbour,
 } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
+import { buildMovementBands } from '@/lib/battle-session/planning/movementBands';
+import { INITIAL_MOVEMENT_INTENT_STATE } from '@/lib/battle-session/planning/movementIntent';
+import { buildIntentEnvelopeHexes } from '@/lib/battle-session/planning/movementIntentRoutes';
+import { createMinimalUnitState } from '@/simulation/runner/SimulationRunnerSupport';
 import { WeightClass } from '@/types/enums/WeightClass';
 import {
   Facing,
@@ -19,16 +24,24 @@ import {
   MovementType,
   TokenUnitType,
 } from '@/types/gameplay';
+import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import {
   coordToKey,
   hexDistance,
   hexesInRange,
 } from '@/utils/gameplay/hexMath';
+import { gridWithUnitOccupants } from '@/utils/gameplay/movement';
+
+import type { MapInteractionState } from '../../HexMapDisplay/useMapInteraction';
 
 import {
   BattleSurface,
   type IBattleSurface,
 } from '../../compactBattle/BattleSurface';
+import { MapHeadingPlates } from '../../HexMapDisplay/HexMapDisplay.tabletop';
+import { projectMapPoint } from '../../HexMapDisplay/projection';
+import { BoardProjectionProvider } from '../../HexMapDisplay/TabletopContext';
+import { MovementBands } from '../../turnSequence/MovementBandsLayer';
 import {
   movementChipKeepouts,
   type ILabelMovementSource,
@@ -44,6 +57,13 @@ import { leaderSpans, rectsIntersect, rectInside } from '../labelSlots';
 import { TabletopLabels } from '../TabletopLabels';
 import { tabletopLabelModelBounds } from '../TabletopLabels.modelBounds';
 import { tabletopSpacing } from '../tabletopSpacing';
+
+// Advances of the rendered 11px and 13px names.
+const widths: Record<string, number[]> = {
+  Atlas: [27, 32],
+  Locust: [37, 43],
+  Marauder: [50, 59],
+};
 
 const projection = createTabletopProjection(
   hexesInRange({ q: 0, r: 0 }, 4),
@@ -84,6 +104,7 @@ function tagRect(
   container: HTMLElement,
   token: IUnitToken,
   scale: number,
+  map = projection,
 ): ILabelRect {
   const tag = container.querySelector(
     `[data-testid="tabletop-label"][data-unit-id="${token.unitId}"]`,
@@ -95,7 +116,7 @@ function tagRect(
     .map(Number);
   const plate = inner.querySelector(':scope > rect');
   const size = Number(tag.getAttribute('data-well-size'));
-  const at = projection.screen(token.position);
+  const at = map.screen(token.position);
   return {
     x: at.x * scale + x,
     y: at.y * scale + y,
@@ -752,12 +773,6 @@ describe.each([390, 1440])('full Locust range at %i px', (width) => {
           shortText: 'A',
         };
       });
-      // Advances of the rendered 11px and 13px names.
-      const widths: Record<string, number[]> = {
-        Atlas: [27, 32],
-        Locust: [37, 43],
-        Marauder: [50, 59],
-      };
       const { placements, modelRects } = layoutTabletopScene(items, {
         scale,
         viewport,
@@ -825,6 +840,226 @@ describe.each([390, 1440])('full Locust range at %i px', (width) => {
           expect(Math.abs(box.y - tag.rect.y - tag.rect.height)).toBeLessThan(
             6,
           );
+        }
+      }
+    },
+  );
+});
+
+// Exercise the real planner and both sibling SVG layers. Replacing the
+// envelope with distance + 1 changes the width and location of the prices.
+describe('hosted planner geometry', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+  it.each([
+    [0, 1, -2, -195, -383],
+    [0, 1, -1, -195, -738],
+    [0, 3, -2, -195, -738],
+    [1, 3, -2, -207, -389],
+    [3, 3, -2, -207, -389],
+    [4, 3, -2, -207, -389],
+    [4, 3, -2, -178, -374],
+  ] as const)(
+    'keeps names connected and prices clear at turn %i hex %i,%i origin %i,%i',
+    (step, q, r, x, y) => {
+      const scale = 390 / 688;
+      const width = 390,
+        height = 766;
+      const board = hexesInRange({ q: 0, r: 0 }, 5);
+      const map = createTabletopProjection(board, new Map(), step);
+      const units = [
+        mech({
+          unitId: 'blue',
+          name: 'Atlas',
+          weightClass: WeightClass.ASSAULT,
+          position: { q: -2, r: 5 },
+        }),
+        mech({
+          unitId: 'locust',
+          name: 'Locust',
+          weightClass: WeightClass.LIGHT,
+          position: { q: -1, r: 5 },
+          isSelected: true,
+        }),
+        mech({
+          unitId: 'red1',
+          name: 'Marauder',
+          weightClass: WeightClass.HEAVY,
+          side: GameSide.Opponent,
+          position: { q: 2, r: -5 },
+          facing: Facing.South,
+        }),
+        mech({
+          unitId: 'red2',
+          name: 'Atlas',
+          weightClass: WeightClass.ASSAULT,
+          side: GameSide.Opponent,
+          position: { q, r },
+          facing: Facing.South,
+        }),
+      ];
+      const states = units.map((u) => ({
+        ...createMinimalUnitState(u.unitId, u.side, u.position),
+        facing: u.facing,
+      }));
+      const unit = states[1];
+      const capability: IMovementCapability = {
+        walkMP: 8,
+        runMP: 12,
+        jumpMP: 0,
+        movementMode: 'walk',
+        movementHeatProfile: 'mek',
+      };
+      const grid = gridWithUnitOccupants(
+        createHexGrid({ radius: 5 }),
+        states,
+        unit,
+        () => capability,
+        { sequencedTurns: true },
+      );
+      const range = buildIntentEnvelopeHexes({
+        intent: INITIAL_MOVEMENT_INTENT_STATE,
+        environmentalConditions: undefined,
+        unit,
+        capability,
+        grid,
+        budgetContext: {
+          unit,
+          unitId: unit.id,
+          capability,
+          currentHeat: 0,
+          movementHeatProfile: 'mek',
+        },
+        optionalRules: [],
+      });
+      expect(range).toHaveLength(87);
+      const lookup = lookupOf(range);
+      const surface = {
+        serverMode: 'hosted',
+        movementActor: 'locust',
+        canFocus: (id: string) => id === 'blue' || id === 'locust',
+      } as unknown as IBattleSurface;
+      const interaction = {
+        tabletop: map,
+        zoom: 1,
+        pan: { x: 0, y: 0 },
+        viewBox: {
+          x: x / scale,
+          y: y / scale,
+          width: width / scale,
+          height: height / scale,
+        },
+        viewportSize: { width, height },
+      } as unknown as MapInteractionState;
+      const controls = [
+        [8, 8, 44, 182],
+        [338, 8, 44, 182],
+        [76, 8, 236, 44],
+        [8, height - 96, 140, 44],
+        [149, height - 52, 92, 44],
+        [256, height - 52, 126, 44],
+        [8, height - 146, 88, 44],
+        [338, height - 98, 44, 44],
+      ].map(([x, y, width, height]) => ({ x, y, width, height }));
+      const canvas = {
+        font: '',
+        measureText(text: string) {
+          return {
+            width: widths[text]?.[this.font.includes('11px') ? 0 : 1] ?? 7,
+          };
+        },
+      };
+      jest
+        .spyOn(HTMLCanvasElement.prototype, 'getContext')
+        .mockImplementation(
+          (() => canvas) as unknown as HTMLCanvasElement['getContext'],
+        );
+      const { container, getAllByTestId } = render(
+        <BattleSurface.Provider value={surface}>
+          <svg>
+            <BoardProjectionProvider
+              compactTabletop
+              tokens={units}
+              interaction={interaction}
+            >
+              <MovementBands cells={buildMovementBands(range, unit.position)} />
+              <MapHeadingPlates
+                tokens={units}
+                moving={new Map()}
+                controlInsets={controls}
+                movementLookup={lookup}
+              />
+            </BoardProjectionProvider>
+          </svg>
+        </BattleSurface.Provider>,
+      );
+      const marks = getAllByTestId('movement-band-mark');
+      expect(marks.map((m) => m.textContent)).toEqual(['+1', '+2', '+3', '+4']);
+      const occupied = new Set(units.map((u) => coordToKey(u.position)));
+      const obstacles = movementChipKeepouts(
+        units.map((u) => u.position),
+        lookup,
+        map.screen,
+        scale,
+        { rotationStep: step, occupied, protectTaps: true },
+      );
+      obstacles.push(
+        ...controls.map((rect) => ({ ...rect, x: x + rect.x, y: y + rect.y })),
+      );
+      for (const mark of marks) {
+        const [mx, my] = mark
+          .getAttribute('transform')!
+          .match(/-?[\d.]+/g)!
+          .map(Number);
+        const at = projectMapPoint({ x: mx, y: my }, 'tabletop', step);
+        const box = mark.querySelector('rect')!;
+        const w = Number(box.getAttribute('width')) * scale,
+          h = Number(box.getAttribute('height')) * scale;
+        obstacles.push({
+          x: at.x * scale - w / 2,
+          y: at.y * scale - h / 2,
+          width: w,
+          height: h,
+        });
+      }
+      const spacing = tabletopSpacing(units, map, new Map());
+      for (const token of units) {
+        const at = map.screen(token.position);
+        const shift = spacing.get(token.unitId) ?? 0;
+        const ax = (at.x + shift) * scale,
+          ay = at.y * scale;
+        if (ax < x || ax > x + width || ay < y || ay > y + height) continue;
+        const group = container.querySelector(
+          `[data-unit-id="${token.unitId}"]`,
+        )!;
+        expect(group.querySelector('text')).toHaveTextContent(token.name);
+        const rect = tagRect(container, token, scale, map);
+        const plate = { ...rect, x: rect.x + shift * scale };
+        expect(obstacles.filter((o) => rectsIntersect(plate, o))).toEqual([]);
+        const line = group.querySelector(
+          '[data-testid="tabletop-label-leader"]',
+        );
+        if (!line) {
+          const top = ay + tabletopLabelModelBounds(token, step).top * scale;
+          expect(Math.abs(top - plate.y - plate.height)).toBeLessThan(6);
+        } else {
+          const points = line
+            .getAttribute('points')
+            ?.split(' ')
+            .map((pair) => {
+              const [dx, dy] = pair.split(',').map(Number);
+              return { x: ax + dx, y: ay + dy };
+            });
+          const end = (n: number) => ({
+            x: ax + Number(line.getAttribute('x' + n)),
+            y: ay + Number(line.getAttribute('y' + n)),
+          });
+          const leader = points
+            ? { from: points[0], bend: points[1], to: points[2] }
+            : { from: end(1), to: end(2) };
+          for (const leg of leaderSpans(leader))
+            expect(obstacles.filter((o) => rectsIntersect(leg, o))).toEqual([]);
         }
       }
     },

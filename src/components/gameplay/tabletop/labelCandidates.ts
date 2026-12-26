@@ -74,14 +74,14 @@ export function candidatesFor(
   return candidates;
 }
 
-// Half-plate steps, nearest first. A bounded search keeps a live name near
-// its piece even when a straight line of costs runs across the whole board.
+// Search nearest first. The finer pass runs only when a narrow lane or a
+// clipped edge leaves no connected placement on the ordinary grid.
 const step = LABEL_PLATE_COMPACT.height / 2;
-const offsets = (rows: number) =>
+const offsets = (rows: number, resolution = 1) =>
   Array.from({ length: rows }, (_, row) =>
-    Array.from({ length: 19 }, (_, column) => ({
-      dx: (column - 9) * step,
-      dy: row * step,
+    Array.from({ length: 18 * resolution + 1 }, (_, column) => ({
+      dx: (column / resolution - 9) * step,
+      dy: (row * step) / resolution,
     })),
   )
     .flat()
@@ -89,8 +89,9 @@ const offsets = (rows: number) =>
 
 // Keep focus buttons within easy reach of their own piece. Passive
 // names can follow a free lane all the way to the range perimeter.
-const nearbyOffsets = offsets(6);
+const nearbyOffsets = offsets(11, 2);
 const perimeterOffsets = offsets(21);
+const fineOffsets = offsets(81, 4);
 
 /**
  * Keep-out pass for names: each named candidate first takes a slot that
@@ -106,15 +107,18 @@ export function preferredNamedPlacement(
     candidate: ICandidate,
     slot: LabelSlot,
     rect: ILabelRect,
+    refine?: boolean,
   ) => ILabelPlacement,
   searchFurther = false,
   nearbyNames = false,
 ): ILabelPlacement | null {
   for (const candidate of candidates) {
-    if (candidate.detail === LabelDetail.Arrow) continue;
+    if (candidate.detail === LabelDetail.Arrow && !nearbyNames) continue;
     for (const slot of candidate.slots) {
       const rect = rectFor(candidate, slot);
-      if (clear(rect, candidate.detail)) return place(candidate, slot, rect);
+      if (!clear(rect, candidate.detail)) continue;
+      const tag = place(candidate, slot, rect);
+      if (!nearbyNames || isHeadSlot(slot) || tag.leader) return tag;
     }
     for (const slot of candidate.slots) {
       if (!isHeadSlot(slot)) continue;
@@ -133,32 +137,33 @@ export function preferredNamedPlacement(
       // the plate would be closer stacked underneath a neighbour's name.
       let best: ILabelPlacement | null = null;
       let distance = Infinity;
-      const search =
+      const initial =
         candidate.plate === TOUCH_PLATE ? nearbyOffsets : perimeterOffsets;
-      for (const { dx, dy } of search) {
-        const gap = Math.hypot(
-          Math.max(0, Math.abs(dx) - candidate.width / 2),
-          dy,
-        );
-        if (gap >= distance) continue;
-        for (const slot of [LabelSlot.Below, LabelSlot.AboveHigh]) {
-          const lower = slot === LabelSlot.Below;
-          const start = lower ? below : above;
-          const rect = {
-            ...start,
-            x: start.x + dx,
-            y: start.y + (lower ? dy : -dy),
-          };
-          if (!clear(rect, candidate.detail)) continue;
-          const tag = place(candidate, slot, rect);
-          best ??= tag;
-          if (!tag.leader) continue;
-          best = tag;
-          distance = gap;
-          break;
+      for (const search of [initial, fineOffsets]) {
+        for (const { dx, dy } of search) {
+          const gap = Math.hypot(
+            Math.max(0, Math.abs(dx) - candidate.width / 2),
+            dy,
+          );
+          if (gap >= distance) continue;
+          for (const slot of [LabelSlot.Below, LabelSlot.AboveHigh]) {
+            const lower = slot === LabelSlot.Below;
+            const start = lower ? below : above;
+            const rect = {
+              ...start,
+              x: start.x + dx,
+              y: start.y + (lower ? dy : -dy),
+            };
+            if (!clear(rect, candidate.detail)) continue;
+            const tag = place(candidate, slot, rect, search === fineOffsets);
+            if (!tag.leader) continue;
+            best = tag;
+            distance = gap;
+            break;
+          }
         }
+        if (best) return best;
       }
-      if (best) return best;
     }
   }
   if (searchFurther && !nearbyNames) {
