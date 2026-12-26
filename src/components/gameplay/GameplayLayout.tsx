@@ -44,7 +44,6 @@ import {
 
 import type { IAttackComposerContext } from './AttackIntentComposer';
 import type { GameplayLayoutProps } from './GameplayLayout.types';
-import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 import type { IMovementComposerContext } from './MovementIntentComposer';
 
 import { useArrivalPick } from './ArrivalOrders';
@@ -54,7 +53,10 @@ import { fogContactFromToken } from './fogVisibility';
 import { buildTacticalActionContext } from './GameplayLayout.actionContext';
 import { useBoardTerrain } from './GameplayLayout.boardTerrain';
 import { buildCommandPreviewInputs } from './GameplayLayout.commandPreview';
-import { useGameplayLayoutControls } from './GameplayLayout.controls';
+import {
+  useGameplayLayoutControls,
+  useMapActions,
+} from './GameplayLayout.controls';
 import {
   eventsForViewer,
   withoutEnemySecrets,
@@ -185,8 +187,7 @@ export function GameplayLayout({
   );
   const { layout, containerRef, startDragging, handleEventLogCollapsedChange } =
     useGameplayLayoutPanelState(currentState.phase);
-  const [mapInteraction, setMapInteraction] =
-    useState<MapInteractionState | null>(null);
+  const [mapInteraction, reportMapInteraction] = useMapActions();
   const { isNarrow, drawerOpen, handleToggleDrawer } =
     useResponsiveRecordSheet();
 
@@ -832,7 +833,7 @@ export function GameplayLayout({
           ? { ...intentComposer, previewMode: pendingMode ?? undefined }
           : undefined
       }
-      onInteractionReady={setMapInteraction}
+      onInteractionReady={reportMapInteraction}
       controls={controls}
       physicalAttackIntent={
         physicalAttackPlan.targetUnitId && !physicalTargetId

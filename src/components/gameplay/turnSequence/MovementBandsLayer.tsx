@@ -10,7 +10,6 @@ import { HEX_COLORS, HEX_SIZE } from '@/constants/hexMap';
 import { hexToPixel } from '../HexMapDisplay/renderHelpers';
 import {
   PlacedMovementMarks,
-  PublishMovementBands,
   useTabletopOccupied,
   useTabletopProjection,
   useTabletopScale,
@@ -90,7 +89,6 @@ export const MovementBands = React.memo(function MovementBands({
 }): React.ReactElement | null {
   const projection = useTabletopProjection();
   const scale = useTabletopScale();
-  const publish = React.useContext(PublishMovementBands);
   const center = projection?.center ?? hexToPixel;
   const viewport = useTabletopVisibleRect();
   const occupied = useTabletopOccupied();
@@ -110,13 +108,6 @@ export const MovementBands = React.memo(function MovementBands({
     [known, cells, traces, projection, scale, occupied, viewport],
   );
   const { marks, font, stroke } = own ?? placed!;
-  // The unit names are siblings and keep off these marks. Hand over the
-  // cells, not the drawn marks: a camera move then needs no second pass.
-  React.useLayoutEffect(() => {
-    if (!publish || !cells.length) return;
-    publish({ cells, traces });
-    return () => publish(null);
-  }, [publish, cells, traces]);
   if (!cells.length) return null;
   const width = (kind: MovementBandEdgeKind) => {
     const style = CONTOUR[kind];

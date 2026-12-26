@@ -115,7 +115,11 @@ export function useBattlePanels(
     const trigger = opener.current;
     opener.current = null;
     if (!restoreFocus) return;
+    const held = document.activeElement;
     requestAnimationFrame(() => {
+      // By then the player may have opened another panel, or moved on.
+      const now = document.activeElement;
+      if (opener.current || (now !== held && now !== document.body)) return;
       if (trigger?.isConnected && !trigger.disabled)
         trigger.focus({ preventScroll: true });
       else

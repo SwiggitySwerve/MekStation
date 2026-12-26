@@ -4,6 +4,7 @@
  * count here is the count of cells with new props.
  */
 import { render } from '@testing-library/react';
+import { Profiler } from 'react';
 import '@testing-library/jest-dom';
 import type {
   IGameSession,
@@ -232,5 +233,23 @@ describe('hexes redrawn by the play page in the movement phase', () => {
     mockDrawn.length = 0;
     rerender(page('second'));
     expect(mockDrawn).toEqual([]);
+  });
+});
+
+describe('the play page and the camera', () => {
+  it('draws once for a zoom, and the minimap follows in the same draw', () => {
+    let commits = 0;
+    render(
+      <Profiler id="page" onRender={() => (commits += 1)}>
+        <H.GameplayLayout {...shared} selectedUnitId="unit-player-1" />
+      </Profiler>,
+    );
+    const frame = () =>
+      H.screen.getByTestId('minimap-viewport-rect').getAttribute('width');
+    const before = frame();
+    commits = 0;
+    H.fireEvent.click(H.screen.getByRole('button', { name: /^zoom in$/i }));
+    expect(frame()).not.toBe(before);
+    expect(commits).toBe(1);
   });
 });

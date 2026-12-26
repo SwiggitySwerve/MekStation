@@ -123,6 +123,7 @@ describe('label layouts per camera change', () => {
         selectedHex={null}
         projectionMode="tabletop"
         movementRange={range}
+        movementBands={bands}
         svgOverlayChildren={<MovementBands cells={bands} />}
         onInteractionReady={(next) => {
           latest = next;

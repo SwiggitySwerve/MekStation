@@ -27,19 +27,19 @@ it('holds framing as target and price widths change but keeps labels clear of th
       },
     },
   );
-  const original = result.current.fitInsets;
+  const original = result.current.fitInsets();
   expect(original?.[0].width).toBe(90);
   width = 110;
   rerender({ rect: portrait, key: 'actor1' });
   expect(result.current.controlInsets?.[0].width).toBe(110);
-  expect(result.current.fitInsets).toBe(original);
+  expect(result.current.fitInsets()).toBe(original);
   expect(result.current.insetsForFit(portrait)).toBe(original);
   rerender({ rect: landscape, key: 'actor1' });
-  expect(result.current.fitInsets?.[0].width).toBe(110);
+  expect(result.current.fitInsets()?.[0].width).toBe(110);
   width = 80;
   rerender({ rect: landscape, key: 'actor2' });
-  expect(result.current.fitInsets?.[0].width).toBe(80);
+  expect(result.current.fitInsets()?.[0].width).toBe(80);
   width = 65;
   rerender({ rect: landscape });
-  expect(result.current.fitInsets?.[0].width).toBe(65);
+  expect(result.current.fitInsets()?.[0].width).toBe(65);
 });

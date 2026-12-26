@@ -265,11 +265,9 @@ export function useMapInteraction(
   fitHexesRef.current = fitHexes;
   const { viewportRect, viewportSize } = preview;
   const { layerInteractionRef, panRef, viewBoxRef, zoomRef } = refs;
-  const { controlInsets, fitInsets, insetsForFit } = useMapControlInsets(
-    preview,
-    fitHexes.length > 0,
-    insetOptions,
-  );
+  const refitRef = useRef<() => void>(() => undefined);
+  const { controlInsets, fitInsets, insetsForFit, measureControls } =
+    useMapControlInsets(preview, fitHexes.length > 0, insetOptions, refitRef);
 
   const fittedCamera = useCallback(
     (isometricRotationStep: MapIsometricRotationStep, reset = false) => {
@@ -328,7 +326,7 @@ export function useMapInteraction(
       defaultFitRef.current = {
         camera: target,
         key: fitInputs.current.defaultFrameKey,
-        insets: fitInputs.current.fitInsets,
+        insets: fitInputs.current.fitInsets(),
         projectionMode: layerInteractionRef.current.projectionMode,
         rotation,
         width: rect.width,
@@ -340,6 +338,44 @@ export function useMapInteraction(
   );
   // A camera the player moved turns about its subject. An untouched fit reframes.
   const headingTurn = useHeadingPivot(hexes, refs, easeRafRef, setCamera);
+  const reframe = useCallback(() => {
+    const rect = viewportRect();
+    const fit = fittedCamera(isometricRotationStep);
+    if (!fit || !rect) return;
+    if (lastFocus.current !== focusId && easeRafRef.current !== null) {
+      cancelAnimationFrame(easeRafRef.current);
+      easeRafRef.current = null;
+    }
+    lastFocus.current = focusId;
+    fittedOnceRef.current = true;
+    if (fit.rotation !== isometricRotationStep) fitHeading(fit.rotation);
+    applyFit(fit.target, rect, fit.rotation);
+  }, [
+    viewportRect,
+    fittedCamera,
+    isometricRotationStep,
+    focusId,
+    easeRafRef,
+    fitHeading,
+    applyFit,
+  ]);
+  // The controls changed size under a camera that is still the default: fit
+  // it now, so that the draw with the new sizes already has it. Whatever else
+  // changed at the same time is for the effect below to decide.
+  refitRef.current = () => {
+    const fit = defaultFitRef.current;
+    if (
+      fit &&
+      fit.insets !== fitInsets() &&
+      lastFocus.current === focusId &&
+      fit.key === defaultFrameKey &&
+      fit.projectionMode === projectionMode &&
+      fit.rotation === isometricRotationStep &&
+      panRef.current === fit.camera.pan &&
+      zoomRef.current === fit.camera.zoom
+    )
+      reframe();
+  };
   useLayoutEffect(() => {
     const keepCamera = headingTurn(projectionMode, isometricRotationStep);
     // Tapping a named piece or a roster entry is an explicit framing request.
@@ -353,7 +389,7 @@ export function useMapInteraction(
       }
       if (
         fit.key === defaultFrameKey &&
-        fit.insets === fitInsets &&
+        fit.insets === fitInsets() &&
         fit.projectionMode === projectionMode &&
         fit.rotation === isometricRotationStep
       ) {
@@ -389,34 +425,23 @@ export function useMapInteraction(
       keepCamera();
       return;
     }
-    const rect = viewportRect();
-    const fit = fittedCamera(isometricRotationStep);
-    if (!fit || !rect) return;
-    if (focusChanged && easeRafRef.current !== null) {
-      cancelAnimationFrame(easeRafRef.current);
-      easeRafRef.current = null;
-    }
-    lastFocus.current = focusId;
-    fittedOnceRef.current = true;
-    if (fit.rotation !== isometricRotationStep) fitHeading(fit.rotation);
-    applyFit(fit.target, rect, fit.rotation);
+    // The draw that brought these units often brought other controls too.
+    measureControls();
+    reframe();
   }, [
     focusId,
     fitInsets,
     defaultFrameKey,
-    easeRafRef,
     fitHexes,
     isometricRotationStep,
     projectionMode,
     viewportSize,
     viewportRect,
-    fittedCamera,
-    layerInteractionRef,
-    applyFit,
+    measureControls,
+    reframe,
     panRef,
     zoomRef,
     headingTurn,
-    fitHeading,
   ]);
 
   const resetView = useCallback(() => {

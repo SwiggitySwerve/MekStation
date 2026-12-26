@@ -67,7 +67,11 @@ export function BattleFullscreenButton({
         </button>
       )}
       {fullscreenMessage && (
-        <p role="status" className="text-tactical-text-secondary px-1 text-xs">
+        <p
+          role="status"
+          data-fullscreen-refused
+          className="text-tactical-text-secondary px-1 text-xs"
+        >
           {fullscreenMessage}
         </p>
       )}
