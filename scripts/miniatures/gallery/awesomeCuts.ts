@@ -1,4 +1,4 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
+/** @spec docs/miniature-weapon-mounts.md */
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 
 import { shellCuts } from './shellCuts';
@@ -12,9 +12,9 @@ export const awesomeCuts = shellCuts(
       case S.HEAD:
         return [above(75, 6.5, -6)];
       case S.LEFT_TORSO:
-        return [out(-9), out(-7, undefined, [65, 101])];
+        return [out(-9), out(-7, undefined, [72, 101])];
       case S.RIGHT_TORSO:
-        return [out(9), out(7, undefined, [65, 101])];
+        return [out(9), out(7, undefined, [72, 101])];
       case S.LEFT_UPPER_ARM:
         return [out(-24.4)];
       case S.RIGHT_UPPER_ARM:
@@ -25,7 +25,7 @@ export const awesomeCuts = shellCuts(
         return [out(24.4, undefined, [0, 63])];
       case S.LEFT_HAND:
         // The first knuckle sits beside the wrist band, behind the palm.
-        return [out(-25, [15.5, 100]), out(-32, [11, 100])];
+        return [out(-25, [15.5, 100]), out(-31.35, [11, 100])];
       case S.LEFT_THIGH:
         return [out(-5, undefined, [-1, 43])];
       case S.RIGHT_THIGH:
@@ -34,7 +34,7 @@ export const awesomeCuts = shellCuts(
         return [
           out(-5, undefined, [-1, 27.4]),
           out(-5, [6.1, 100], [-1, 33]),
-          out(-21, undefined, [-1, 33]),
+          out(-21, undefined, [-1, 34]),
           out(-5, [1.5, 5], [31.2, 33]),
         ];
       case S.RIGHT_SHIN:

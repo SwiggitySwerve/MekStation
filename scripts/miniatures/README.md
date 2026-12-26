@@ -222,6 +222,10 @@ The Commando, Rifleman, Shadow Hawk and Spider build from code alone. [plates.ts
 
 Use `useSourceOrigin: true` for a body built around its own waist axis. Check the converted board and studio bodies for loose fittings, including after each section loss. If simplification breaks a contact, pass the names of the affected parts as the third argument to `sculptedBody`. The converter keeps those complete parts and spends the remaining triangle budget on the rest of the body. Check the result at both sizes because the new allocation can affect other small parts.
 
+For a dense body with a separate closed solid per part, pass `'parts'` as the fourth argument to `sculptedBody`. Each solid needs independent corners. The board converter reduces edges within each solid, preserving the original corners used for paint. It rejects collapses that pinch a hole, reverse a face or pierce another wall. It stops with an error if it cannot reach the board budget. For a recessed socket, keep the seat, rim and surrounding cutout together.
+
+Use the `display` option of `describeBodyLosses` to check the decoded GLB at the stock tonnage. Cast rays from outside and check the first face, including its direction. Check inside each recess as well as along the firing path. Repeat the check after losing any neighboring section that covers the surface.
+
 Tests of the real body read the STL from the folder in `MEKSTATION_MINIATURE_BODIES`, for example `<models repository>/bodies`. A missing or changed file there fails them. Without the variable they are skipped, or fail with `MEKSTATION_REQUIRE_MODELS=1`. Start the tests of a new body with `describeSoundBody` from [bodyFiles.test-support.ts](__tests__/bodyFiles.test-support.ts), which checks what holds for every body, and pin the number of its parts. `describeBodyLosses` from [bodyLosses.test-support.ts](__tests__/bodyLosses.test-support.ts) checks the section cuts: it needs the parts that leave with each section. A part's name starts with its section: `ct`, `lt`, `rt`, `hd`, `la`, `ra`, `ll` or `rl`.
 
 Download these prints yourself and pass their folder to the builder. They are never committed:

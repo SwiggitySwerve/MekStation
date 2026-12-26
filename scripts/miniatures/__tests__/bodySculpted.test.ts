@@ -10,11 +10,13 @@ import {
 
 import type { Mesh, Vec3 } from '../bodies/mesh';
 
+import { simplifyBoardParts, splitBoardParts } from '../boardParts';
 import { partFinishes, sculptedBody, splitParts } from '../bodies/sculpted';
 import { SCULPTED } from '../bodies/sculptedBodies';
-import { place } from '../bodies/solids';
+import { lathe, place } from '../bodies/solids';
 import { encodeStl, readTriangles } from '../bodies/stlFile';
 import { prepareSculpture } from '../convert';
+import { tallyEdges } from '../gallery/edgeTally';
 import { modelTreatment, type IRecipe } from '../recipes';
 import { readStl } from '../stl';
 import { bodyFile } from './bodyFiles.test-support';
@@ -259,6 +261,47 @@ describe('board simplification by part', () => {
     await expect(prepareSculpture(readStl(bytes), profile, 20)).rejects.toThrow(
       'board part',
     );
+  });
+
+  const rim = lathe(
+    [
+      [4, 0],
+      [4.7, 0],
+      [4.7, 0.8],
+      [4, 0.8],
+      [4, 0],
+    ],
+    24,
+  );
+  it('spends spare panel faces on a hollow rim without pinching it shut', () => {
+    const panel = gridBox([-10, -4, -10], [10, -1, 10], () => 4);
+    const { positions, indices } = readStl(encodeStl([...rim, ...panel]).bytes);
+    const pieces = splitBoardParts(
+      indices,
+      [rim.length, panel.length],
+      undefined,
+    );
+    const reduced = simplifyBoardParts(positions, pieces, 60);
+    expect(reduced.length).toBeLessThanOrEqual(3 * 60);
+    const ringIds = new Set(pieces[0].corners);
+    const tube = reduced.filter((i) => ringIds.has(i));
+    const edges = tallyEdges(
+      tube,
+      Array.from({ length: tube.length / 3 }, (_, i) => i),
+      positions.length / 3,
+    );
+    expect(
+      edges.filter((e) => e.balance !== 0 || e.faces.length !== 2),
+    ).toEqual([]);
+    // A closed ring has Euler characteristic zero. A filled cap changes it.
+    expect(tube.length).toBeGreaterThan(0);
+    expect(new Set(tube).size - edges.length + tube.length / 3).toBe(0);
+  });
+
+  it('refuses to trade a hole for a collapsed sheet when the budget is exhausted', () => {
+    const { positions, indices } = readStl(encodeStl(rim).bytes);
+    const parts = splitBoardParts(indices, [rim.length], undefined);
+    expect(() => simplifyBoardParts(positions, parts, 16)).toThrow(/budget/);
   });
 });
 
