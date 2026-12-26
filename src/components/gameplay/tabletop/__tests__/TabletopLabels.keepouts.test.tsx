@@ -901,6 +901,39 @@ it.each([
   },
 );
 
+it('keeps the name of a finished unit that a notice hides completely', () => {
+  const surface = {
+    serverMode: 'hosted',
+    panel: 'details',
+    spectating: false,
+    finished: {},
+    canFocus: () => false,
+    focusedId: null,
+  } as unknown as IBattleSurface;
+  const notice = { x: -200, y: -40, width: 400, height: 80 };
+  const { getByTestId, getByText } = render(
+    <BattleSurface.Provider value={surface}>
+      <svg>
+        <TabletopLabels
+          tokens={[
+            mech({
+              unitId: 'atlas',
+              name: 'Atlas AS7-D',
+              position: { q: 0, r: 0 },
+            }),
+          ]}
+          projection={projection}
+          scale={0.36}
+          visibleRect={{ x: -1170, y: -540, width: 2340, height: 1080 }}
+          overlayKeepouts={[notice]}
+        />
+      </svg>
+    </BattleSurface.Provider>,
+  );
+  expect(getByTestId('tabletop-label')).toHaveAttribute('data-detail', 'full');
+  expect(getByText('Atlas')).toBeInTheDocument();
+});
+
 // Exercise the real planner and both sibling SVG layers. Replacing the
 // envelope with distance + 1 changes the width and location of the prices.
 describe('hosted planner geometry', () => {

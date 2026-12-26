@@ -111,6 +111,8 @@ export function preferredNamedPlacement(
   ) => ILabelPlacement,
   searchFurther = false,
   nearbyNames = false,
+  /** A control or notice hides the whole piece, so no leader can reach it. */
+  hidden = false,
 ): ILabelPlacement | null {
   for (const candidate of candidates) {
     if (candidate.detail === LabelDetail.Arrow && !nearbyNames) continue;
@@ -136,6 +138,7 @@ export function preferredNamedPlacement(
       // The near edge can sit beside a piece even when the centre of
       // the plate would be closer stacked underneath a neighbour's name.
       let best: ILabelPlacement | null = null;
+      let loose: ILabelPlacement | null = null;
       let distance = Infinity;
       const initial =
         candidate.plate === TOUCH_PLATE ? nearbyOffsets : perimeterOffsets;
@@ -156,13 +159,18 @@ export function preferredNamedPlacement(
             };
             if (!clear(rect, candidate.detail)) continue;
             const tag = place(candidate, slot, rect, search === fineOffsets);
-            if (!tag.leader) continue;
+            if (!tag.leader) {
+              loose ??= tag;
+              continue;
+            }
             best = tag;
             distance = gap;
             break;
           }
         }
         if (best) return best;
+        // Keep the name beside the control instead of losing the piece.
+        if (hidden && loose) return loose;
       }
     }
   }

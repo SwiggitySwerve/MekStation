@@ -274,6 +274,16 @@ export function layoutTabletopScene(
 
     let placement: ILabelPlacement | null = null;
     if (keepouts.length > 0) {
+      const box = modelRects.get(item.id);
+      const hidden =
+        !!box &&
+        keepouts.some(
+          (k) =>
+            k.x <= box.x &&
+            k.y <= box.y &&
+            k.x + k.width >= box.x + box.width &&
+            k.y + k.height >= box.y + box.height,
+        );
       placement = preferredNamedPlacement(
         candidates,
         rectFor,
@@ -283,6 +293,7 @@ export function layoutTabletopScene(
         (!!item.protectCosts || (!!item.focused && !!item.interactive)) &&
           viewport !== null,
         metrics.nearbyNames,
+        hidden,
       );
     }
     // The live search already tried clear direction chips. If even a chip
