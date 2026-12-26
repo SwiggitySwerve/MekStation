@@ -14,7 +14,8 @@ import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { attachedGroups } from '../bodies/attach';
 import { fromIndexed, weldKey } from '../bodies/mesh';
 import { partFinishes } from '../bodies/sculpted';
-import { prepareSculpture } from '../convert';
+import { prepareSculpture, TRIANGLE_TARGETS } from '../convert';
+import { encodeMiniature } from '../encode';
 import { finalizeLimbCuts } from '../gallery/finalizeLimbCuts';
 import { describeBody, type IBodyUnderTest } from './bodyFiles.test-support';
 
@@ -95,10 +96,32 @@ export function describeBodyLosses(
 ): void {
   describeBody(name, (loaded) => {
     const { parts } = loaded;
-    it.each([8800, 42000])(
+    it.each(Object.values(TRIANGLE_TARGETS))(
       'keeps complete panes and removes whole named parts at target %i',
       async (target) => {
         const { surfaces, owners } = await converted(loaded, waist, target);
+        if (
+          target === TRIANGLE_TARGETS.studio &&
+          loaded.body.keepFaces.size &&
+          loaded.raw.indices.length > target * 3
+        ) {
+          const ordinary = await converted(
+            { ...loaded, body: { ...loaded.body, keepFaces: new Set() } },
+            waist,
+            target,
+          );
+          const identity = {
+            id: chassisId,
+            level: 'studio' as const,
+            sourceHash: loaded.body.sha256,
+            credit: name,
+          };
+          expect(
+            encodeMiniature(surfaces, identity).equals(
+              encodeMiniature(ordinary.surfaces, identity),
+            ),
+          ).toBe(true);
+        }
         // Simplification can open a gap where the source solids intersect.
         const groups = attachedGroups(surfaces.flatMap(fromIndexed));
         expect(groups.map((g) => g.length)).toHaveLength(1);

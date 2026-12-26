@@ -20,6 +20,8 @@ import { connectedVertices } from './articulation';
 import { partition } from './partition';
 export { readStl } from './stl';
 
+export const TRIANGLE_TARGETS = { board: 8800, studio: 42000 } as const;
+
 export interface IPaintRegion {
   readonly material: M;
   readonly min: Vec3;
@@ -166,7 +168,11 @@ function simplify(
       : indices.slice();
   // Keep the original contact faces of thin fittings. Simplify the rest
   // together with the remaining budget and the same source vertex numbers.
-  if (keepFaces?.size && input.indices.length > target * 3) {
+  if (
+    keepFaces?.size &&
+    target <= TRIANGLE_TARGETS.board &&
+    input.indices.length > target * 3
+  ) {
     if (keepFaces.size >= target)
       throw Error('No triangle budget left after retaining attachment faces');
     const fixed = new Uint32Array(3 * keepFaces.size);
