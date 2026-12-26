@@ -511,7 +511,11 @@ export default function LobbyPage(): React.ReactElement {
   }
 
   const guestMatch =
-    resolution?.matchId ?? readMultiplayerMatchId(roomCode) ?? undefined;
+    (typeof router.query.game === 'string' ? router.query.game : undefined) ??
+    (isMatchId(roomCode) ? roomCode : undefined) ??
+    resolution?.matchId ??
+    readMultiplayerMatchId(roomCode) ??
+    undefined;
   if (doorProblem)
     return <HomeDoorReturn matchId={guestMatch} reason={doorProblem} />;
   if (atDoor && (refused || resolveError))
@@ -526,7 +530,7 @@ export default function LobbyPage(): React.ReactElement {
       return <LoadingState message="Waiting for the host..." />;
     if (atDoor)
       return (
-        <Notice className="m-4" action={<BackToGame />}>
+        <Notice className="m-4" action={<BackToGame matchId={guestMatch} />}>
           {authError ?? 'Reconnect through the home network.'}
         </Notice>
       );

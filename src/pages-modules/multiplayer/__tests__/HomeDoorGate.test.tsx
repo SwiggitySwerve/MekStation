@@ -1,4 +1,10 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { joinCoopCampaign } from '@/pages-modules/gameplay/campaigns/joinCoopCampaign';
@@ -6,6 +12,11 @@ import { encodeTokenForWire } from '@/types/multiplayer/Player';
 import { RECONNECT_MAX_MS } from '@/types/multiplayer/Protocol';
 
 import { HomeDoorGate } from '../HomeDoorGate';
+import { navigateHomeEntry } from '../HomeDoorReturn';
+jest.mock('../HomeDoorReturn', () => ({
+  ...jest.requireActual('../HomeDoorReturn'),
+  navigateHomeEntry: jest.fn(),
+}));
 import { readMultiplayerToken } from '../multiplayerAuthTokenStore';
 
 const mockRouter = {
@@ -132,6 +143,40 @@ it.each<Record<string, string>>([
     }
   },
 );
+
+it('returns by game when the interrupted lobby resumes under its running URL', async () => {
+  document.cookie = 'mekstation_door=1; Path=/';
+  mockRouter.query = { roomCode: 'ABC234', game: running };
+  jest.useFakeTimers();
+  try {
+    fetchMock
+      .mockRejectedValueOnce(new Error('host restarting'))
+      .mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          token,
+          displayName: 'Robin',
+          matchId: running,
+          roomCode: running,
+        }),
+      });
+    render(page());
+    await screen.findByText('Waiting for the Host');
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(RECONNECT_MAX_MS);
+    });
+    expect(screen.queryByText('the page')).toBeNull();
+    expect(navigateHomeEntry).toHaveBeenCalledWith(
+      '/?game=' + running,
+      'replace',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the Game' }));
+    expect(navigateHomeEntry).toHaveBeenLastCalledWith('/?game=' + running);
+    expect(readMultiplayerToken('ABC234')).toBeNull();
+  } finally {
+    jest.useRealTimers();
+  }
+});
 
 it('stops the initial retry when a different game answers a running bookmark', async () => {
   document.cookie = 'mekstation_door=1; Path=/';

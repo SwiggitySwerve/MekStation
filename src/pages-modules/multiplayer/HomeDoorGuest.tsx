@@ -14,6 +14,7 @@ import {
   readCoopCampaignToken,
   storeCoopCampaignToken,
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import { homeEntry } from '@/lib/multiplayer/homeDoorStatus';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { getCoopMatchId } from '@/types/campaign/CoopSession';
 import { RECONNECT_MAX_MS } from '@/types/multiplayer/Protocol';
@@ -22,7 +23,7 @@ import { isValidUUID } from '@/utils/uuid';
 import { joinCoopCampaign } from '../gameplay/campaigns/joinCoopCampaign';
 import { BackToGame } from './BackToGame';
 import { guestSeat, type IGuestSeat } from './homeDoorIdentity';
-import { HomeDoorReturn } from './HomeDoorReturn';
+import { HomeDoorReturn, navigateHomeEntry } from './HomeDoorReturn';
 import { storeMultiplayerToken } from './multiplayerAuthTokenStore';
 
 /** A guest's token lives six hours; a new one is taken well before that. */
@@ -144,14 +145,34 @@ export function HomeDoorGuest({
     };
   }, [store, router.isReady, confirmed]);
 
+  // A restart can promote a lobby to a battle URL while the first read is in flight.
+  // Resolve the new page through the door. The old room's storage is unrelated.
+  const moved =
+    router.isReady &&
+    !problem &&
+    seat &&
+    !seat.campaignId &&
+    router.pathname === '/multiplayer/lobby/[roomCode]' &&
+    seat.matchId === confirmed &&
+    seat.roomCode !== roomCode;
+  useEffect(() => {
+    if (moved && confirmed) navigateHomeEntry(homeEntry(confirmed), 'replace');
+  }, [moved, confirmed]);
+
   if (problem) return <HomeDoorReturn reason={problem} matchId={confirmed} />;
   if (!seat || !router.isReady || (confirmed && seat.matchId !== confirmed)) {
     return <LoadingState message="Joining the game..." />;
   }
   if (!isGamePage(seat, router)) {
     return (
-      <Notice tone="info" className="m-4" action={<BackToGame />}>
-        From another computer you can only play the game you were invited to.
+      <Notice
+        tone="info"
+        className="m-4"
+        action={<BackToGame matchId={confirmed ?? seat.matchId} />}
+      >
+        {moved
+          ? 'Opening your battle…'
+          : 'From another computer you can only play the game you were invited to.'}
       </Notice>
     );
   }
