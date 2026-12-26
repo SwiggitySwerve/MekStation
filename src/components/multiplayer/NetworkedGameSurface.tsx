@@ -364,6 +364,7 @@ function NetworkedBattle({
   // Map-selection state owned here so the action bar stays a controlled
   // presentational component (D3 — the surface is the single source of
   // selection truth).
+  const [voteRow, setVoteRow] = useState<HTMLDivElement | null>(null);
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   // Somebody who watches and holds the whole record is the game master of a
   // match with hidden information. For them nothing on the board is hidden.
@@ -1059,7 +1060,7 @@ function NetworkedBattle({
                   <SharedTurn side={shared.turnOf} />
                 )}
                 <BoardStatus quiet={quiet}>{lifecycle}</BoardStatus>
-                {openVote}
+                <MenuOutlet host={voteRow}>{openVote}</MenuOutlet>
                 {results.notice}
                 {/* The board and Match Details share a single description.
                     The live banner announces stream interruptions and the
@@ -1085,6 +1086,12 @@ function NetworkedBattle({
                 {error}
               </>
             }
+          />
+          {/* Keep the inline decision in the battle context while reserving
+              its own row below the map, clear of units and movement costs. */}
+          <div
+            ref={setVoteRow}
+            className="mx-auto max-h-[40svh] w-full max-w-lg overflow-y-auto"
           />
         </div>
         {pauseOverlay || handoff}

@@ -266,7 +266,7 @@ export function MatchPauseOverlay({
       )}
       {(others.length > 0 ||
         (!seatsPending && info.reason === 'peer-pending')) && (
-        <p className="text-text-theme-primary mt-2 max-w-sm text-base [overflow-wrap:anywhere]">
+        <p className="text-text-theme-primary mt-2 max-w-sm text-sm font-medium [overflow-wrap:anywhere]">
           Waiting for{' '}
           <span className="font-semibold text-amber-300">{slotLabel}</span> to
           {hosted ? ' come back' : ' reconnect'}.
@@ -274,7 +274,7 @@ export function MatchPauseOverlay({
       )}
       {hosted && (
         <p className="text-text-theme-secondary mt-2 max-w-sm text-sm">
-          You can keep waiting. Nobody loses for being away.
+          There is no time limit, and nobody loses for being away.
         </p>
       )}
       {counting && (
@@ -291,6 +291,9 @@ export function MatchPauseOverlay({
           units until they return.
         </p>
       )}
+      <p className="text-text-theme-secondary mt-1 text-sm">
+        Battle controls are paused.
+      </p>
       {rejoin}
       {children}
     </div>

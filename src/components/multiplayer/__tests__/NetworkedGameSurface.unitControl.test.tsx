@@ -578,6 +578,15 @@ describe('two players on one side of a hosted match', () => {
 
     it('replaces the inline vote choices and returns focus when cancelled', () => {
       show('pid_bea', battle, null, votes('pid_dana'));
+      const notice = screen.getByTestId('concession-notice');
+      const board = screen
+        .getByTestId('compact-menu')
+        .closest<HTMLElement>('[data-battle-root]')!;
+      expect(board).not.toContainElement(notice);
+      expect(board).toAppearBefore(notice);
+      expect(screen.getByTestId('networked-map-viewport')).toContainElement(
+        notice,
+      );
       const agree = button('Agree to Concede')!;
       expect(button('Decline')).toAppearBefore(agree);
       expect(agree).toHaveClass(buttonClasses('danger'));
