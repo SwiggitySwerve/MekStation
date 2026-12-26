@@ -253,10 +253,12 @@ test('the active mover sees its range, pending gait and locked route without res
   // The cost ledger and the map key sit behind the same Orders button.
   await panel.getByRole('button', { name: 'More movement options' }).click();
   await panel
-    .getByRole('button', { name: 'Movement cost', exact: true })
+    .getByRole('button', { name: 'Movement Cost', exact: true })
     .click();
   await expect(page.getByTestId('ledger-row-0')).toBeVisible();
-  await panel.getByRole('button', { name: 'Map key', exact: true }).click();
+  await panel
+    .getByRole('button', { name: 'Movement Key', exact: true })
+    .click();
   await expect(page.getByTestId('mp-legend')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
@@ -737,15 +739,15 @@ test('keeps history, order tools and site navigation in the edge menus of a desk
   await expect(run).toHaveAttribute('aria-pressed', 'true');
   await panel.getByRole('button', { name: 'More movement options' }).click();
   for (const [name, id] of [
-    ['Movement cost', 'movement-cost-ledger'],
+    ['Movement Cost', 'movement-cost-ledger'],
     ['Posture', 'movement-posture-palette'],
-    ['Map key', 'mp-legend'],
+    ['Movement Key', 'mp-legend'],
   ]) {
     const tool = panel.getByRole('button', { name, exact: true });
     await tool.click();
     await expect(tool).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByTestId(id)).toBeVisible();
-    if (name === 'Movement cost')
+    if (name === 'Movement Cost')
       await expect(page.getByTestId('ledger-row-0')).toBeVisible();
   }
   await page.screenshot({ path: info.outputPath('desktop-orders.png') });

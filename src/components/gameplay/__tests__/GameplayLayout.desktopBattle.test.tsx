@@ -209,7 +209,7 @@ describe('Wide battle uses the shared edge controls', () => {
     expect(ledger).not.toBeVisible();
     fireEvent.click(more);
     fireEvent.click(
-      within(panel()).getByRole('button', { name: 'Movement cost' }),
+      within(panel()).getByRole('button', { name: 'Movement Cost' }),
     );
     expect(panel()).toContainElement(ledger);
     expect(ledger).toBeVisible();

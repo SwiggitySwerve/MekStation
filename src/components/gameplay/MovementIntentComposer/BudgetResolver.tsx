@@ -140,7 +140,14 @@ function BudgetOptionRow({
               }`
         }
       >
-        {compact && <MovementSpeed budget={budget} />}
+        {compact && (
+          <>
+            <MovementSpeed budget={budget} />
+            <span data-button-word aria-hidden="true">
+              {MOVEMENT_TYPE_LABEL[budget.mode]}
+            </span>
+          </>
+        )}
         <span
           className={
             compact ? 'sr-only' : 'flex items-center gap-1.5 font-semibold'
@@ -370,8 +377,8 @@ export function BudgetResolver({
             aria-disabled={lockInDisabled}
             aria-describedby={lockInDescribedBy}
             aria-label={lockInLabel}
-            // Where the board has room only for a round button, its name is
-            // left out (MoveTools.module.css, CompactBattle.module.css).
+            // A round button shows only the first word of a long name
+            // (CompactBattle.module.css); the tooltip has all of it.
             title={effortStops ? lockInLabel : undefined}
             // Override the global button fade. A newly enabled commit must
             // show its actionable state on the same frame as the chosen mode.
@@ -388,7 +395,13 @@ export function BudgetResolver({
               />
             )}
             <span data-commit-name>
-              {stationaryLockIn ? 'Hold Position' : 'Lock In'}
+              {stationaryLockIn ? (
+                <>
+                  Hold<span data-long-name> Position</span>
+                </>
+              ) : (
+                'Lock In'
+              )}
             </span>
           </button>
         </BattleOutlet>
