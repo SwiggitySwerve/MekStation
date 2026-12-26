@@ -34,6 +34,12 @@ export interface IContractTerms {
   readonly locked?: readonly ContractTerm[];
   /** The campaign's multipliers when the offer was made; one left out is 1. */
   readonly multipliers?: Readonly<Partial<Record<ScaledContractShare, number>>>;
+  /**
+   * Only on an offer made under the option Real Journey Costs: what the
+   * employer pays for the journey at signing on the best transport terms, in
+   * whole C-bills. Without it the travel price of before counts.
+   */
+  readonly journeyPay?: number;
   /** The one haggling attempt, once it is spent. */
   readonly haggle?: IContractHaggle;
 }

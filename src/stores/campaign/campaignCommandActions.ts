@@ -410,7 +410,7 @@ export function acceptContractOffer(contractId: string): ICommandActionResult {
 
     // Route through the existing mission-contracts acceptance logic
     // (design D5) — it returns a campaign with the contract added to
-    // `missions`. We only need the updated `missions` map.
+    // `missions` and the employer's journey money in the books.
     const accepted: ICampaign = acceptContractEngine(
       campaign,
       signedContract(campaign, offer),
@@ -434,6 +434,7 @@ export function acceptContractOffer(contractId: string): ICommandActionResult {
     });
     return {
       missions: accepted.missions,
+      finances: accepted.finances,
       factionStandings: standingsAfterAccept(
         campaign,
         offer,

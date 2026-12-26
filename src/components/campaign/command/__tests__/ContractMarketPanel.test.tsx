@@ -9,6 +9,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
+import type { IContract } from '@/types/campaign/Mission';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import { SAMPLE_OFFERS } from '@/stores/campaign/__fixtures__/commandFixtures';
@@ -64,6 +65,58 @@ describe('ContractMarketPanel', () => {
     expect(
       screen.getByText('On Terra: Normal Gravity and Air'),
     ).toBeInTheDocument();
+  });
+
+  it('shows what the journey costs and warns before a signature that ends in debt', async () => {
+    useCampaignRosterStore.setState({
+      units: [{ unitId: 'mech', unitName: 'Locust' } as IRosterUnitProjection],
+      pilots: [],
+    });
+    const steps = { pay: 7, support: 5, transport: 7, salvage: 9, command: 7 };
+    const plain: IContract = { ...SAMPLE_OFFERS[0]!, systemId: 'Dieron' };
+    const market = (offer: IContract, startingFunds: number) => {
+      const campaign = createCampaign('Gray Dawn', 'mercenary', {
+        startingFunds,
+      });
+      return (
+        <ContractMarketPanel
+          offers={[offer]}
+          campaign={{
+            ...campaign,
+            currentDate: new Date('3025-01-02T00:00:00.000Z'),
+            currentSystemId: 'terra',
+          }}
+          onAccept={() => {}}
+          onDecline={() => {}}
+        />
+      );
+    };
+    const real: IContract = {
+      ...plain,
+      terms: {
+        offered: steps,
+        agreed: steps,
+        fullPay: 1_000_000,
+        journeyPay: 500_000,
+      },
+    };
+    const { rerender } = render(market(real, 1_000_000));
+    const journey = await screen.findByTestId(`offer-journey-${plain.id}`);
+    // One jump and 18 days of a 'Mech bay (1,643) and a collar (14,286).
+    expect(journey).toHaveTextContent('Journey There386,722');
+    expect(journey).toHaveTextContent('Employer Pays at Signing250,000');
+    expect(journey).toHaveTextContent('Lowest Cash on the Way863,278');
+    expect(journey).not.toHaveTextContent('debt');
+
+    rerender(market(real, 100_000));
+    expect(
+      screen.getByText(
+        'Your cash does not cover the way there. You would arrive in debt.',
+      ),
+    ).toBeInTheDocument();
+
+    rerender(market(plain, 1_000_000));
+    expect(screen.queryByTestId(`offer-journey-${plain.id}`)).toBeNull();
   });
 
   it('says how far the offer is and when it would start', async () => {

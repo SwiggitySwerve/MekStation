@@ -204,8 +204,20 @@ Solo operations close after one battle and keep the old rules.
     it would have sold for before the battle.
   - Repair support is taken off the price of parts an open repair lacks, never
     of spares, and transport off a journey to the contract's system
-    (`employerSupport.ts`). MekHQ pays its support on repair costs; repairs here
+    (`employerSupport.ts`), unless the offer was made under Real Journey Costs. MekHQ pays its support on repair costs; repairs here
     cost parts instead.
+  - **Real Journey Costs** (option `realJourneyCosts`, off by default and in a
+    save without it). A journey then costs what MekHQ asks for the ships that
+    carry every unit and person (`starmap/journeyPrice.ts`), without cargo. An
+    offer made under it saves `terms.journeyPay`: 500,000 C-bills a jump times
+    the company's scale (`companyScale.ts`), doubled from a hiring hall. The
+    share the transport term gives of it is paid once, at signing, whatever the
+    journey costs (`journeyPay.ts`; MekHQ AbstractContractDeterminationPay.java
+    :190-216). It stands in the ledger, not in `paymentTerms`, which the
+    settlement pays. An offer without the field keeps the old price and share,
+    also after the option is switched on, and one with it keeps the real price
+    after the option is off (`isRealJourneyTo`). A journey to a system without a
+    contract costs what the option says that day.
   - From step 9, support also offers part of a lost unit's purchase price (10,
     20, 30, 40, 50, 75 and then 100%) from the contract of that battle, once per
     match and unit (`battleLossCompensation.ts`). Only a unit beyond repair

@@ -51,7 +51,7 @@ const FULL_VALUE_UNITS = 72;
 const SLOPE = 0.1233;
 const LEAST_SHARE = 0.1;
 
-function combatUnitIds({ forces, rootForceId }: ICampaign): string[] {
+export function combatUnitIds({ forces, rootForceId }: ICampaign): string[] {
   const root = forces.get(rootForceId);
   if (!root) return [];
   const ids = [root, ...getAllSubForces(root, forces)]

@@ -36,7 +36,8 @@ export function soloContracts(
     ({ followUpOf }) => followUpOf !== undefined && followUpOf === last,
   );
   const rolled = generateAtBContracts(
-    campaign,
+    // The desk's work needs no journey, so nobody pays for one.
+    { ...campaign, options: { ...campaign.options, realJourneyCosts: false } },
     3,
     undefined,
     undefined,

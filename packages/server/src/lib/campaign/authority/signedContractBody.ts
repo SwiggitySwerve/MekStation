@@ -8,8 +8,12 @@ import type { IContract } from '@/types/campaign/Mission';
 import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign';
 
 import { signedContract } from '@/lib/campaign/contracts/contractArrival';
+import { withJourneyPay } from '@/lib/campaign/contracts/journeyPay';
 import { standingsAfterAccept } from '@/lib/campaign/factionStanding/contractStanding';
-import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
+import {
+  deserializeCampaignBody,
+  serializeFinances,
+} from '@/lib/campaign/persistence/serializeCampaign';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 
 /** The saved standings once `offer` is signed; nothing without a clock. */
@@ -32,7 +36,8 @@ function standingsPatch(
 /**
  * `body` with `offer`, as the saved market holds it, moved to the missions:
  * the stored offer plus what signing adds, which is `status: ACTIVE`, the
- * contract rules and the dates from the company's arrival, as the browser's
+ * contract rules, the dates from the company's arrival and the employer's money
+ * for the journey, as the browser's
  * `acceptContractOffer` does. The market
  * keeps everything else, `declinedOfferIds` included. A mission already saved
  * under the id is replaced, because the missions are a Map's entries.
@@ -41,12 +46,17 @@ export function bodyWithSignedContract(
   body: SerializedCampaignBody,
   offer: IContract,
 ): SerializedCampaignBody {
+  const campaign = deserializeCampaignBody(body);
   const signed: IContract = {
-    ...signedContract(deserializeCampaignBody(body), offer),
+    ...signedContract(campaign, offer),
     status: MissionStatus.ACTIVE,
   };
+  const finances = withJourneyPay(campaign, signed);
   return {
     ...body,
+    ...(finances !== campaign.finances && {
+      finances: serializeFinances(finances),
+    }),
     missions: [
       ...(body.missions ?? []).filter(([id]) => id !== offer.id),
       [offer.id, signed],

@@ -40,7 +40,11 @@ import { journeyAdvance } from './campaignJourney';
 import { MAKE_ROOM, whatIsKept } from './campaignStorageFull';
 import { captureDayAdvanceSnapshot } from './dayAdvanceSnapshot';
 import { isPromiseLike } from './maybePromise';
-import { daysNeedStarMap, withStarMap } from './withStarMap';
+import {
+  daysNeedStarMap,
+  loadBattleValuesForDays,
+  withStarMap,
+} from './withStarMap';
 
 /**
  * The host has the day, but its work was not saved here: the campaign shows
@@ -108,18 +112,19 @@ export function finishOwedDays(
 ): MaybePromise<DayReport | null> | undefined {
   const owed = campaign.owedDayWork;
   if (!owed?.length) return undefined;
-  const needsMap =
-    campaign.owedJourney ||
-    daysNeedStarMap(
-      campaign,
-      owed.map((day) => new Date(day)),
-    );
+  const days = owed.map((day) => new Date(day));
+  const needsMap = campaign.owedJourney || daysNeedStarMap(campaign, days);
   if (needsMap && !isStarMapLoaded()) {
     return withStarMap(
       null,
       () => finishOwedDays(set, get, get().campaign ?? campaign, run) ?? null,
     );
   }
+  const values = loadBattleValuesForDays(campaign, days);
+  if (values)
+    return values.then(
+      () => finishOwedDays(set, get, get().campaign ?? campaign, run) ?? null,
+    );
   let finished: DayReport | null = null;
   const after = (report: DayReport | null): MaybePromise<DayReport | null> => {
     let saved = report;

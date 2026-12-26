@@ -62,6 +62,8 @@ import {
   contractEnemyEquipment,
   contractEnemySkill,
 } from './contracts/enemySkill';
+import { hasRealJourneys } from './contracts/journeyOption';
+import { fullJourneyPay, withJourneyPay } from './contracts/journeyPay';
 import {
   getContractNegotiationModifier,
   getContractPayMultiplier,
@@ -172,7 +174,17 @@ export function generateAtBContracts(
       enemyEquipment: contractEnemyEquipment(campaign.currentDate, rated),
     };
 
-    contracts.push(atbContract);
+    contracts.push(
+      hasRealJourneys(campaign.options)
+        ? {
+            ...atbContract,
+            terms: {
+              ...terms.terms,
+              journeyPay: fullJourneyPay(campaign, atbContract),
+            },
+          }
+        : atbContract,
+    );
   }
 
   return contracts;
@@ -182,7 +194,8 @@ export function generateAtBContracts(
  * Accept a contract and add it to the campaign.
  *
  * Sets the contract status to ACTIVE and adds it to the campaign's
- * missions Map. Returns a new campaign instance (immutable update).
+ * missions Map, and books the employer's money for the journey, if the offer
+ * has any. Returns a new campaign instance (immutable update).
  *
  * @param campaign - Campaign to add contract to
  * @param contract - Contract to accept
@@ -248,5 +261,6 @@ export function acceptContract(
   return {
     ...campaign,
     missions: updatedMissions,
+    finances: withJourneyPay(campaign, updatedContract),
   };
 }

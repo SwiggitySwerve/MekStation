@@ -110,6 +110,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     trainingCostsMoney: false,
     trainingCostMultiplier: 1,
     payForTransport: true,
+    realJourneyCosts: false,
     contractBasePayMultiplier: 1,
     contractSupportMultiplier: 1,
     contractBattleLossMultiplier: 1,

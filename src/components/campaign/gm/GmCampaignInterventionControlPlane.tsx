@@ -61,6 +61,7 @@ const READS: Readonly<Record<ITimeJumpWait['what'], string>> = {
   'star map': 'star map',
   pilots: 'pilots',
   salvage: 'salvage of the last battle',
+  values: 'Battle Values',
 };
 
 /** A preview not on the screen: it waits for what its days read, or it failed. */
