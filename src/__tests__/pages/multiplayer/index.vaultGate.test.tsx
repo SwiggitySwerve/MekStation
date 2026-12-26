@@ -254,6 +254,7 @@ describe('MultiplayerHubPage without a password', () => {
       answers[create] = [201, { roomCode: 'ROOM02', matchId: 'match-a' }];
     });
     afterEach(() => {
+      mockCode = 'ROOM02';
       act(() => updateMatchDraft({ hiddenInformation: undefined }));
       window.sessionStorage.clear();
     });
@@ -320,6 +321,80 @@ describe('MultiplayerHubPage without a password', () => {
       },
     );
 
+    it.each([200, 404])(
+      'respects a later Join when sign-in recovers and the invite returns %i',
+      async (status) => {
+        const { post, token } = await startBoth(true);
+        await act(async () => post.resolve());
+        await act(async () => token.resolve());
+        await screen.findByText(/Service unavailable/);
+        answers[signIn] = [200, renamed];
+        mockCode = 'ROOM03';
+        answers['GET /api/multiplayer/invites/ROOM03'] = [
+          status,
+          { matchId: 'match-b' },
+        ];
+        await act(async () => fireEvent.click(screen.getByText('Submit Code')));
+        expect(router.push.mock.calls).toEqual(
+          status === 200 ? [['/multiplayer/lobby/ROOM03']] : [],
+        );
+        expect(readMultiplayerToken('ROOM02')).toBeNull();
+        expect(screen.getByText(/ROOM02/)).toBeVisible();
+        if (status === 404) {
+          await act(async () =>
+            fireEvent.click(screen.getByRole('button', { name: 'Open Lobby' })),
+          );
+          expect(router.push.mock.calls).toEqual([[LOBBY]]);
+        }
+        expect(creates()).toHaveLength(1);
+      },
+    );
+
+    it('keeps Create pending through a failed Join and only opens the late room on request', async () => {
+      const { post, token } = await startBoth(true);
+      await act(async () => token.resolve());
+      await screen.findByText(/Service unavailable/);
+      answers[signIn] = [200, renamed];
+      mockCode = 'ROOM03';
+      await act(async () => fireEvent.click(screen.getByText('Submit Code')));
+      expect(asked).toContain('GET /api/multiplayer/invites/ROOM03');
+      fireEvent.click(screen.getByText('Submit Form'));
+      await act(async () => post.resolve());
+      expect(creates()).toHaveLength(1);
+      expect(router.push).not.toHaveBeenCalled();
+      await act(async () =>
+        fireEvent.click(screen.getByRole('button', { name: 'Open Lobby' })),
+      );
+      expect(router.push.mock.calls).toEqual([[LOBBY]]);
+    });
+
+    it('ignores an outstanding invite after Open Lobby becomes the latest choice', async () => {
+      const { post, token } = await startBoth(true);
+      await act(async () => post.resolve());
+      await act(async () => token.resolve());
+      await screen.findByText(/Service unavailable/);
+      answers[signIn] = [200, renamed];
+      mockCode = 'ROOM03';
+      const invite = '/api/multiplayer/invites/ROOM03';
+      answers['GET ' + invite] = [200, { matchId: 'match-b' }];
+      const pending = Promise.withResolvers<void>();
+      const real = global.fetch;
+      global.fetch = jest.fn(async (...args: Parameters<typeof fetch>) => {
+        const response = await real(...args);
+        if (args[0] === invite) await pending.promise;
+        return response;
+      }) as typeof fetch;
+      await act(async () => fireEvent.click(screen.getByText('Submit Code')));
+      expect(asked).toContain('GET ' + invite);
+      expect(router.push).not.toHaveBeenCalled();
+      await act(async () =>
+        fireEvent.click(screen.getByRole('button', { name: 'Open Lobby' })),
+      );
+      await act(async () => pending.resolve());
+      expect(router.push.mock.calls).toEqual([[LOBBY]]);
+      expect(readMultiplayerToken('ROOM03')).toBeNull();
+    });
+
     it('retries sign-in and navigation without creating another match', async () => {
       const { post, token } = await startBoth(true);
       await act(async () => post.resolve());
@@ -360,7 +435,7 @@ describe('MultiplayerHubPage without a password', () => {
       'POST /api/multiplayer/auth/token',
     ]);
   });
-  it('keeps renaming secondary and cancels without submitting a new name', async () => {
+  it('cancels without submitting a new name', async () => {
     render(<MultiplayerHubPage />);
     await screen.findByTestId('match-history');
     asked.length = 0;
@@ -372,7 +447,6 @@ describe('MultiplayerHubPage without a password', () => {
     expect(cancel).toHaveAttribute('type', 'button');
     const save = screen.getByRole('button', { name: 'Save Name' });
     expect(save).toHaveAttribute('type', 'submit');
-    expect(save).not.toHaveClass('bg-accent');
     fireEvent.click(cancel);
     expect(screen.getByRole('button', { name: 'Change Name' })).toHaveFocus();
     expect(asked).toEqual([]);

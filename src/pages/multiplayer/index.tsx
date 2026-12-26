@@ -73,6 +73,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
   const router = useRouter();
   const [tokenState, setTokenState] = usePlayerSession();
   const [nameRevision, setNameRevision] = useState(0);
+  const [editingName, setEditingName] = useState(false);
   // A manual Join or Create may still be waiting when a rename signs us in again.
   const latest = useRef({ revision: 0, auth: tokenState });
   const remember = useCallback(
@@ -100,8 +101,13 @@ export default function MultiplayerHubPage(): React.ReactElement {
   const passwordField = useRef<HTMLInputElement>(null);
   /** The path of the lobby that is opening, if any. */
   const openingLobby = useRef<string | null>(null);
-  const [createdRoom, setCreatedRoom] = useState<string | null>(null);
-  const [busy, setBusy] = useState<Step | null>(null);
+  // A later Join supersedes the destination, but cannot undo a pending POST.
+  const destination = useRef(0);
+  const [createdRoom, setCreatedRoom] = useState<{
+    readonly code: string;
+    readonly choice: number;
+  } | null>(null);
+  const [busy, setBusy] = useState<Partial<Record<Step, boolean>>>({});
   const [failure, setFailure] = useState<{
     readonly step: Step;
     readonly reason: string;
@@ -118,10 +124,13 @@ export default function MultiplayerHubPage(): React.ReactElement {
    */
   async function withAuth(
     step: Step,
-    fn?: (auth: MultiplayerTokenState) => Promise<void>,
+    fn?: (auth: MultiplayerTokenState, choice: number) => Promise<void>,
   ): Promise<void> {
+    if (busy[step]) return;
+    const choice =
+      step === 'auth' ? destination.current : ++destination.current;
     setFailure(null);
-    setBusy(step);
+    setBusy((steps) => ({ ...steps, [step]: true }));
     let failing: Step = step;
     try {
       let auth = tokenState;
@@ -131,19 +140,21 @@ export default function MultiplayerHubPage(): React.ReactElement {
           password ||
             (await ensureNoPassword('Enter your vault password first.')),
         );
+        if (choice !== destination.current) return;
         auth = currentAuth(auth);
         remember(auth);
         failing = step;
       }
-      await fn?.(auth);
+      await fn?.(auth, choice);
     } catch (e) {
+      if (choice !== destination.current) return;
       setFailure({
         step: failing,
         reason: e instanceof Error ? e.message : 'Unknown error',
       });
       if (failing === 'auth') passwordField.current?.focus();
     } finally {
-      setBusy(null);
+      setBusy((steps) => ({ ...steps, [step]: false }));
     }
   }
 
@@ -186,19 +197,20 @@ export default function MultiplayerHubPage(): React.ReactElement {
   // Creation and a rename's replacement sign-in can finish in either order.
   // Once the server has created a room, retry only sign-in or navigation.
   function enterCreatedLobby(roomCode: string): void {
-    void withAuth(
-      'create',
-      tokenState ? (auth) => openLobby(roomCode, auth) : undefined,
-    );
+    void withAuth('create', (auth) => openLobby(roomCode, auth));
   }
-  const enterWhenReady = useEffectEvent(enterCreatedLobby);
+  const enterWhenReady = useEffectEvent(() => {
+    if (createdRoom?.choice === destination.current) {
+      enterCreatedLobby(createdRoom.code);
+    }
+  });
   useEffect(() => {
-    if (createdRoom && tokenState) enterWhenReady(createdRoom);
-  }, [createdRoom, tokenState]);
+    if (createdRoom && tokenState && !busy.create) enterWhenReady();
+  }, [createdRoom, tokenState, busy.create]);
 
   function handleCreate(): void {
-    if (busy === 'create' || createdRoom) return;
-    void withAuth('create', async (auth) => {
+    if (createdRoom) return;
+    void withAuth('create', async (auth, choice) => {
       if (!hidesInformation(draft)) {
         await router.push('/multiplayer/create');
         return;
@@ -206,7 +218,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
       const result = await createMatch(draft, auth);
       if ('refused' in result)
         throw new Error('The server refused this match.');
-      setCreatedRoom(result.roomCode);
+      setCreatedRoom({ code: result.roomCode, choice });
     });
   }
 
@@ -216,7 +228,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
    * surface inline so the user can retype.
    */
   async function handleJoin(roomCode: string): Promise<void> {
-    await withAuth('join', async (auth) => {
+    await withAuth('join', async (auth, choice) => {
       const failed = 'The match could not be joined';
       const res = await sendRequest(
         failed,
@@ -235,7 +247,8 @@ export default function MultiplayerHubPage(): React.ReactElement {
       // identifier; the lobby page resolves it again via the same
       // endpoint to fetch matchId).
       await readJson(failed, res);
-      void openLobby(roomCode, currentAuth(auth));
+      if (choice === destination.current)
+        void openLobby(roomCode, currentAuth(auth));
     });
   }
 
@@ -258,6 +271,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 md:mb-5">
         {asksPassword === false && (
           <DeviceName
+            onEditingChange={setEditingName}
             onRenamed={() => {
               latest.current = { revision: nameRevision + 1, auth: null };
               setTokenState(null);
@@ -344,9 +358,9 @@ export default function MultiplayerHubPage(): React.ReactElement {
               aria-describedby="password-reason"
               variant="primary"
               className="shrink-0 md:mt-6 md:self-start md:pointer-fine:min-h-9"
-              disabled={busy === 'auth' || !password}
+              disabled={busy.auth || !password}
             >
-              {busy === 'auth' ? 'Signing In…' : 'Sign In'}
+              {busy.auth ? 'Signing In…' : 'Sign In'}
             </Button>
           </form>
         </Card>
@@ -360,9 +374,9 @@ export default function MultiplayerHubPage(): React.ReactElement {
             </h2>
             <JoinMatchForm
               onSubmit={handleJoin}
-              busy={busy === 'join'}
+              busy={busy.join}
               error={errorOf('join')}
-              secondary={showSignIn || !!createdRoom}
+              secondary={showSignIn || editingName || !!createdRoom}
             />
           </section>
           <section className="border-border-theme-subtle mt-5 border-t pt-5">
@@ -385,19 +399,20 @@ export default function MultiplayerHubPage(): React.ReactElement {
                 id="created-room"
                 className="text-text-theme-secondary text-sm"
               >
-                Your match is ready. Room code <strong>{createdRoom}</strong>.
+                Your match is ready. Room code{' '}
+                <strong>{createdRoom.code}</strong>.
               </p>
               <Notice>{errorOf('create')}</Notice>
               <Button
-                variant={showSignIn ? 'secondary' : 'primary'}
+                variant={showSignIn || editingName ? 'secondary' : 'primary'}
                 fullWidth
                 aria-describedby="created-room"
-                disabled={waitingForSignIn || busy === 'create'}
-                onClick={() => enterCreatedLobby(createdRoom)}
+                disabled={waitingForSignIn || busy.create}
+                onClick={() => enterCreatedLobby(createdRoom.code)}
               >
                 {waitingForSignIn
                   ? 'Signing In…'
-                  : busy === 'create'
+                  : busy.create
                     ? 'Opening…'
                     : 'Open Lobby'}
               </Button>
@@ -411,7 +426,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
                 draft={draft}
                 onChange={updateMatchDraft}
                 onSubmit={handleCreate}
-                busy={busy === 'create'}
+                busy={busy.create}
                 error={errorOf('create')}
                 defaultName={tokenState?.displayName}
                 secondary
@@ -424,7 +439,9 @@ export default function MultiplayerHubPage(): React.ReactElement {
             <MatchBrowser
               wireToken={tokenState?.wireToken ?? null}
               onJoinLobby={(roomCode) => {
-                if (tokenState) void openLobby(roomCode, tokenState);
+                if (!tokenState) return;
+                destination.current++;
+                void openLobby(roomCode, tokenState);
               }}
             />
           </Card>

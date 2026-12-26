@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import { Button, Input, Notice } from '@/components/ui';
 import { DISPLAY_NAME_MAX_LENGTH } from '@/services/vault/identityLimits';
@@ -14,9 +14,11 @@ import {
 export function DeviceName({
   className = '',
   onRenamed,
+  onEditingChange,
 }: {
   readonly className?: string;
   readonly onRenamed?: () => void;
+  readonly onEditingChange?: (editing: boolean) => void;
 }): React.ReactElement | null {
   useAsksPassword();
   const name = useIdentitySelector(
@@ -29,6 +31,13 @@ export function DeviceName({
   const changeButton = useRef<HTMLButtonElement>(null);
   const wasChanging = useRef(false);
   const changing = draft !== null;
+  const hintId = useId();
+  const editing = changing && name !== null;
+  useEffect(() => {
+    if (!editing || !onEditingChange) return;
+    onEditingChange(true);
+    return () => onEditingChange(false);
+  }, [editing, onEditingChange]);
   // The form is gone with what had the focus.
   useEffect(() => {
     if (wasChanging.current && !changing) changeButton.current?.focus();
@@ -70,6 +79,7 @@ export function DeviceName({
         <div className="min-w-0 flex-1 basis-full sm:basis-48">
           <Input
             label="Name on This Device"
+            aria-describedby={onEditingChange ? hintId : undefined}
             variant="compact"
             value={draft}
             maxLength={DISPLAY_NAME_MAX_LENGTH}
@@ -81,10 +91,20 @@ export function DeviceName({
         <Button type="button" variant="ghost" onClick={() => setDraft(null)}>
           Cancel
         </Button>
-        <Button type="submit" disabled={!typed || loading}>
+        <Button
+          type="submit"
+          variant={onEditingChange ? 'primary' : 'secondary'}
+          disabled={!typed || loading}
+        >
           Save Name
         </Button>
       </div>
+      {onEditingChange && (
+        <p id={hintId} className="text-text-theme-secondary mt-2 text-sm">
+          Saving updates your default name for joining and hosting. Names you
+          typed stay as entered.
+        </p>
+      )}
       <Notice className="mt-2">{error}</Notice>
     </form>
   );
