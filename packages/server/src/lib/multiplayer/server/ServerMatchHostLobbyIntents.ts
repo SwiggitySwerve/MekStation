@@ -20,7 +20,6 @@ import {
   setHumanSlot,
   setReady,
 } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
-import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import {
   isLobbyIntentKind,
   lobbyIntentAllowedInStatus,
@@ -52,6 +51,7 @@ import {
   LAUNCH_WAITS_FOR_DISCONNECTED,
 } from './lobby/lobbyPresence';
 import { LobbyRefusal } from './lobby/lobbyRefusal';
+import { seatsAtLaunch } from './lobby/matchRoles';
 import {
   assertPickAdmitted,
   assertUnitPicked,
@@ -197,14 +197,8 @@ const LOBBY_INTENT_HANDLERS: LobbyIntentHandlers = {
         'Cannot launch: every seat must be filled and ready, with at least one player',
       );
     }
-    // A host who took no side runs the battle: the seat keeps them a member.
-    const leads = !nextSeats.some(
-      ({ occupant }) => occupant?.playerId === envelope.playerId,
-    );
     return {
-      seats: leads
-        ? addSpectatorSeat(nextSeats, senderRef(ctx.playerRefs, envelope))
-        : nextSeats,
+      seats: seatsAtLaunch(nextSeats, senderRef(ctx.playerRefs, envelope)),
       status: 'active',
       clearRoomCode: true,
     };
@@ -493,6 +487,7 @@ export async function handleLobbyIntent(
     result.meta,
     ctx.session.getSession(),
     ctx.isConnected,
+    ctx.playerRefs,
     envelope.intentId,
   );
   ctx.broadcast(update);

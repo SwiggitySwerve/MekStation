@@ -24,6 +24,7 @@ import { isPlayingSeat } from '@/types/multiplayer/Lobby';
 
 import { MatchActionBar } from './MatchActionBar';
 import { MatchFacts } from './MatchFacts';
+import { MatchRoles } from './MatchRoles';
 import { SeatRow } from './SeatRow';
 import { SidePanel } from './SidePanel';
 import { teamSize } from './teamSize';
@@ -291,9 +292,6 @@ function MatchSummary({ seats, match }: ILobbyUpdated): React.ReactElement {
   const facts = [
     severalUnits ? `${teamSize(seats)} Units` : teamSize(seats),
     `${filled.length} of ${playing.length} Seats Filled`,
-    ...(severalUnits
-      ? [`Up to ${match?.unitsPerPlayer} Units per Player`]
-      : []),
     ...(match
       ? [`Map Radius ${match.mapRadius} Hexes`, match.goal, ...match.rules]
       : []),
@@ -308,9 +306,6 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
   const seats = lobbyState.seats.filter(isPlayingSeat);
   const isHost = hostPlayerId === myPlayerId;
   const ownSeats = seats.filter(
-    (seat) => seat.occupant?.playerId === myPlayerId,
-  );
-  const hasSeat = lobbyState.seats.some(
     (seat) => seat.occupant?.playerId === myPlayerId,
   );
   const grouped = groupSeatsBySide(seats);
@@ -333,6 +328,7 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
   return (
     <div className="flex flex-1 flex-col gap-4">
       <MatchSummary {...lobbyState} />
+      <MatchRoles {...lobbyState} />
       {match && (match.terrain ?? match.mission) && (
         <Disclosure
           title="Map"
@@ -411,11 +407,10 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
           </SidePanel>
         ))}
       </div>
-      {isHost && match?.hiddenInformation && (
+      {isHost && match?.hiddenInformation && ownSeats.length > 0 && (
         <p className="text-text-theme-secondary text-sm">
-          {hasSeat
-            ? 'To run the battle as game master, leave your seat. You then see everything and can reveal units to any side.'
-            : 'You have no seat, so you run the battle as game master: you see everything and can reveal units to any side.'}
+          To run the battle as game master, leave your seat. You then see
+          everything and can reveal units to any side.
         </p>
       )}
       {unitPicks.dialog}

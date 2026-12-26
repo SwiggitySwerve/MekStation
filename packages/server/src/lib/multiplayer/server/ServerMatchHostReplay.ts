@@ -10,6 +10,7 @@ import type {
   IGameEvent,
   IGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
+import type { IPlayerRef } from '@/types/multiplayer/Player';
 import type {
   IMatchPaused,
   IServerMessage,
@@ -85,6 +86,7 @@ export interface IServerMatchHostReplayContext {
   readonly pauseSnapshot: () => IMatchPaused | null;
   /** Whether the player has an open connection to this match. */
   readonly isConnected: (playerId: string) => boolean;
+  readonly playerRefs: ReadonlyMap<string, IPlayerRef>;
   readonly viewerResolver: AuthorizedViewerResolver;
   readonly deliveryCursors: ViewerDeliveryCursors;
   readonly fogFrames: FogFrames;
@@ -498,7 +500,12 @@ function sendLobbyBaseline(
   viewer: IAuthorizedViewer,
   meta: IMatchMeta,
 ): boolean {
-  const update = lobbyUpdate(meta, ctx.session.getSession(), ctx.isConnected);
+  const update = lobbyUpdate(
+    meta,
+    ctx.session.getSession(),
+    ctx.isConnected,
+    ctx.playerRefs,
+  );
   const guarded = MATCH_WIRE_PUBLICATION_BOUNDARY.guardBaseline(viewer, update);
   if (guarded.kind === 'failure') {
     closeUnprojectableSocket(ctx, socket);

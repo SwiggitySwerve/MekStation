@@ -96,7 +96,7 @@ describe('a match with hidden information', () => {
 
   it('tells a host without a seat that they run the battle', () => {
     renderLobby('host', ready, hidden);
-    expect(screen.getByText(/You have no seat/)).toBeInTheDocument();
+    expect(screen.queryByText(/leave your seat/)).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(
       'Everybody is ready. You run the battle as game master.',
     );
@@ -108,6 +108,82 @@ describe('a match with hidden information', () => {
     expect(screen.queryByText(/game master/)).not.toBeInTheDocument();
     renderLobby('host', duel({}));
     expect(screen.queryByText(/game master/)).not.toBeInTheDocument();
+  });
+});
+
+describe('who does what', () => {
+  const hana = { playerId: 'host', displayName: 'Hana' };
+  const match = { mapRadius: 8, goal: 'Destroy All', rules: [], units: {} };
+  const said = () =>
+    within(screen.getByTestId('match-roles'))
+      .getAllByRole('definition')
+      .map(({ textContent }) => textContent);
+
+  it('names the app as the referee when nobody leads', () => {
+    renderLobby('guest', duel({}, { occupant: guest }), {
+      ...match,
+      hiddenInformation: true,
+      roles: { reveals: [], goesBack: [], secrets: { computerOf: hana } },
+    });
+    expect(said()).toEqual([
+      'The App as Referee',
+      'Only the Rules',
+      'Nobody',
+      'Everyone Their Own Unit',
+    ]);
+    expect(
+      screen.getByText('Secrets are stored on Hana’s computer until the end.'),
+    ).toBeInTheDocument();
+  });
+
+  it('names the game master', () => {
+    const seatless = duel({ occupant: null, kind: 'ai' }, { occupant: guest });
+    renderLobby('guest', seatless, {
+      ...match,
+      hiddenInformation: true,
+      roles: { reveals: [hana], goesBack: [hana] },
+    });
+    expect(said().slice(0, 3)).toEqual([
+      'Hana as Game Master',
+      'The Rules and Hana',
+      'Hana',
+    ]);
+    expect(screen.queryByText(/computer until/)).not.toBeInTheDocument();
+  });
+
+  it('names the host who plays an open battle, and how many units each has', () => {
+    renderLobby('guest', duel({}, { occupant: guest }), {
+      ...match,
+      unitsPerPlayer: 2,
+      roles: { reveals: [], goesBack: [hana] },
+    });
+    expect(said()).toEqual([
+      'Hana',
+      'Nothing Is Hidden',
+      'Hana',
+      'Everyone Their Own, up to 2 Units',
+    ]);
+  });
+
+  it('warns when the battle exists on one computer alone', () => {
+    renderLobby('host', duel({}, { occupant: guest }), {
+      ...match,
+      hiddenInformation: true,
+      roles: {
+        reveals: [],
+        goesBack: [],
+        secrets: { computerOf: hana, onlyThere: true },
+      },
+    });
+    expect(screen.getByTestId('match-roles')).toHaveTextContent(
+      'The battle and its secrets exist only on Hana’s computer. If it fails, the battle is lost.',
+    );
+    expect(screen.queryByText(/Secrets are stored/)).not.toBeInTheDocument();
+  });
+
+  it('says nothing where the server says nothing', () => {
+    renderLobby('host', duel({}), match);
+    expect(screen.queryByTestId('match-roles')).not.toBeInTheDocument();
   });
 });
 

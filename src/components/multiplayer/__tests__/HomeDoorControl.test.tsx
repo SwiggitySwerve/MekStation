@@ -14,7 +14,14 @@ const openState = {
     url: 'http://192.168.1.20:3816',
     code: 'ABCDEFGH',
     matchId: 'match-1',
-    guests: [{ displayName: 'Robin', playerId: 'pid_robin', connected: true }],
+    guests: [
+      {
+        displayName: 'Robin',
+        playerId: 'pid_robin',
+        connected: true,
+        ownMekStation: false,
+      },
+    ],
     designs: [],
   },
 };

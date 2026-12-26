@@ -36,14 +36,13 @@ The requirements are in the owner's [order of work](OWNER-DECISIONS.md#order-of-
 - **R4, partly.** "Resume Battle" brings a hosted battle back after a restart or a week, and everybody who played gets the same seat without a new code, phones included.
 - **R5, missing.** When the host presses Allow, a new device takes over a seat, the old device's connection, token and waiting orders end, and everybody sees a note that is also in the history.
 - **R6, missing.** A latecomer whom the host allows watches what both sides know or takes a unit that the computer or an absent player holds; no units are added during a battle.
-- **R8, missing.** Before the start everybody sees who leads and who may reveal, go back and command.
 - **R9, partly.** After a reload a player sees what became of their last order, and nothing happens twice.
 - **R10, partly.** A friend who missed the end can fetch the finished battle later; today the home connection closes ten minutes after the end.
 - **R11, partly.** A phone can play, and comes back after its screen was locked.
 
 ### Hidden battles and reveals
 
-- **R12, partly.** With the app as referee, nothing on the host's computer (screens, history, logs, downloads) shows the other side before the end, and the lobby says once where the secrets are stored, with the extra warning when only phones join.
+- **R12, partly.** With the app as referee, nothing on the host's computer (screens, history, logs, downloads) shows the other side before the end. Left: in a battle with a custom objective a host who plays can still rule the result alone, which ends the battle and opens its record; the decision asks for every player's yes. _Where:_ `DeclareResult` in `packages/server/src/lib/multiplayer/server/ServerMatchHostIntent.ts`.
 - **R13, partly.** Every player notices every reveal, also after a reload.
 - **R14, missing.** With everybody's yes, also the yes of an absent player, the battle goes back to the start of a phase; old moves are marked as taken back, undone enemy moves stay hidden until the end, a warning says that nobody can forget what they saw, and dice are rolled again. After a battle the last phase can be taken back until a campaign has the result.
 - **R15, partly** (only who created the match can lead). A spare person can lead as game master, whoever's computer runs the battle.

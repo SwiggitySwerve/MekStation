@@ -72,6 +72,8 @@ export interface IDoorGuests {
   pass(session: string): string;
   /** The session of a pass that is fresh and was not used before. */
   redeem(pass: string): string | undefined;
+  /** Whether a MekStation of the guest's own opened the game for them. */
+  hasMekStation(playerId: string): boolean;
   all(): IDoorGuest[];
   /** The wire token of this guest, bound to `scope` when one is given. */
   token(
@@ -114,6 +116,8 @@ export function createDoorGuests({
   const wrongByAddress = new Map<string, number>();
   let wrongInAll = 0;
   const sessions = new Map<string, IDoorGuest>();
+  /** Only a MekStation asks for a pass. */
+  const withMekStation = new Set<string>();
   /** One pass for each session: a newer one replaces it. */
   const passes = new Map<string, { digest: Buffer; until: number }>();
   /** What the guest book holds for this session. */
@@ -143,6 +147,8 @@ export function createDoorGuests({
       )?.[0];
       if (earlier === undefined && sessions.size >= MAX_SESSIONS) return null;
       const { playerId, publicKey, privateKey } = kept ?? newIdentity();
+      // They may be back with a browser alone.
+      withMekStation.delete(playerId);
       const session = randomBytes(32).toString('base64url');
       book.keep(matchId, {
         playerId,
@@ -195,7 +201,14 @@ export function createDoorGuests({
         ) ?? [];
       if (session === undefined || !held) return undefined;
       passes.delete(session);
-      return held.until >= Date.now() ? session : undefined;
+      if (held.until < Date.now()) return undefined;
+      const guest = sessions.get(session);
+      if (guest) withMekStation.add(guest.playerId);
+      return session;
+    },
+
+    hasMekStation(playerId) {
+      return withMekStation.has(playerId);
     },
 
     all() {

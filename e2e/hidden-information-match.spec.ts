@@ -260,6 +260,16 @@ test('each side and a watcher learn of the enemy only by finding it', async ({
       await expect(
         seat.page.locator(`[data-slot-id="${enemy}"]`),
       ).not.toContainText(/unit|chosen/i);
+    // Both read the same: nobody leads, and only browsers have joined.
+    for (const { page } of [host, guest]) {
+      const roles = page.getByTestId('match-roles');
+      await expect(roles).toContainText('The App as Referee');
+      await expect(roles).toContainText('Only the Rules');
+      await expect(roles).toContainText('Nobody');
+      await expect(roles).toContainText(
+        'The battle and its secrets exist only on Hidden Host’s computer.',
+      );
+    }
     await both(host.page, 'lobby-host');
     await both(guest.page, 'lobby-guest');
 
@@ -397,10 +407,15 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
 
     await master.page.getByRole('button', { name: 'Leave Seat' }).click();
     await master.page.getByRole('button', { name: /^Set AI: Alpha/ }).click();
-    await expect(master.page.getByText(/You have no seat/)).toBeVisible();
+    for (const { page } of [master, guest]) {
+      const roles = page.getByTestId('match-roles');
+      await expect(roles).toContainText('Game Master as Game Master');
+      await expect(roles).toContainText('The Rules and Game Master');
+      await expect(roles).not.toContainText('secrets');
+    }
     await chooseUnit(master.page, 'Alpha 1', 'Warhammer WHM-6R');
     expect(told(master)).not.toMatch(/battlemaster/i);
-    await shot(master.page, 'game-master-lobby-1440');
+    await pictures(info, master.page, 'game-master-lobby');
     await master.page.getByRole('button', { name: 'Launch match' }).click();
 
     for (const id of [MINE, THEIRS])

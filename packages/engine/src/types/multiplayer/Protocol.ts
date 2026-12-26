@@ -55,6 +55,7 @@ import {
 } from './CampaignGrantProtocol';
 import { MatchSeatSchema } from './Lobby';
 import { MATCH_STATUSES } from './MatchStatus';
+import { PlayerRefSchema } from './Player';
 import { UnitPickSchema } from './UnitPick';
 
 export {
@@ -1141,6 +1142,23 @@ const CloseSchema = z.object({
  * `InteractiveSession` yet but still need to render the lobby grid, so
  * this envelope is intentionally separate from `Event`.
  */
+/** Who does what in the battle, as the server judges it before the start. */
+const MatchRolesSchema = z.object({
+  /** Who may show a side a hidden unit by hand. */
+  reveals: z.array(PlayerRefSchema),
+  /** Who may take the battle back, and so leads it. Nobody: the app referees. */
+  goesBack: z.array(PlayerRefSchema),
+  /** Set when the secrets are on the computer of somebody who plays. */
+  secrets: z
+    .object({
+      computerOf: PlayerRefSchema,
+      /** Friends have joined, none of them from a MekStation of their own. */
+      onlyThere: z.literal(true).optional(),
+    })
+    .optional(),
+});
+export type IMatchRoles = z.infer<typeof MatchRolesSchema>;
+
 export const LobbyUpdatedSchema = z.object({
   kind: z.literal('LobbyUpdated'),
   matchId: matchIdSchema,
@@ -1173,6 +1191,8 @@ export const LobbyUpdatedSchema = z.object({
        * and that they did, goes only to them (`OwnPicks`).
        */
       choosesUnits: z.literal(true).optional(),
+      /** Absent in co-op play. */
+      roles: MatchRolesSchema.optional(),
       /** How many units one player may bring. Absent: one. */
       unitsPerPlayer: z.number().int().positive().optional(),
     })

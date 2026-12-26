@@ -514,8 +514,18 @@ describe('home door session', () => {
     expect(accepted).toEqual(['match-1']);
     const status = door.status();
     expect(status.open && status.guests).toEqual([
-      { displayName: 'Robin', playerId: mine.playerId, connected: true },
-      { displayName: 'Sam', playerId: theirs.playerId, connected: false },
+      {
+        displayName: 'Robin',
+        playerId: mine.playerId,
+        connected: true,
+        ownMekStation: false,
+      },
+      {
+        displayName: 'Sam',
+        playerId: theirs.playerId,
+        connected: false,
+        ownMekStation: false,
+      },
     ]);
   });
 
