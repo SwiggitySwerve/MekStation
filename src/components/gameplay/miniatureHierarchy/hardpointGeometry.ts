@@ -126,6 +126,18 @@ function profileFitsSeat(
   return true;
 }
 
+/** See IDrumGap. */
+function isDrumGap(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  const { gap, rise, ...others } = value;
+  return (
+    isPositiveFinite(gap) &&
+    isPositiveFinite(rise) &&
+    rise <= gap &&
+    !Object.keys(others).length
+  );
+}
+
 /** An extra point states the largest gun measured clear there. */
 function validateExtraPoint(
   hp: Record<string, unknown>,
@@ -150,12 +162,10 @@ function validateExtraPoint(
     errors.push(`${where}: extraPoint names an unknown side of the gun`);
   else if (
     room.drum !== undefined &&
-    (room.side !== GunSide.Bottom ||
-      !isRecord(room.drum) ||
-      ![room.drum.gap, room.drum.rise].every(isPositiveFinite))
+    (room.side !== GunSide.Bottom || !isDrumGap(room.drum))
   )
     errors.push(
-      `${where}: a round housing needs a point under the gun and the two edges beside it`,
+      `${where}: a round housing needs a point under the gun and the gap and rise of the two edges beside it, no higher than the gap is wide`,
     );
 }
 
