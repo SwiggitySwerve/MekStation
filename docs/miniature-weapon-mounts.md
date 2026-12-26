@@ -160,6 +160,12 @@ The code follows these; their reasons stand only here. "SHALL" means the tests h
 
 The batch preparation command SHALL enumerate the installed gallery by Workshop body, preserve all groups with reviewed mounts, and account for each selected unprepared stock ID exactly once. It SHALL validate the selected artist print's identity, byte count and SHA-256 for each detail level before measuring it. It SHALL use only installed converted models and local canonical metadata. It SHALL report invalid and missing inputs without approving or publishing any output.
 
+#### Scenario: Painted plates on a sculpted body
+
+- **WHEN** two parts have different paint finishes
+- **THEN** their visible faces SHALL NOT share the same plane over an area that would cause flicker
+- **AND** the [shared body checks](../scripts/miniatures/__tests__/bodyFiles.test-support.ts) SHALL use the pinned sculpt and the [surface measurement](../scripts/miniatures/__tests__/bodySurface.test-support.ts) to verify this, excluding hidden soles unless the sculpt also checks its underside
+
 #### Scenario: A group has multiple appearances and variants
 
 - **WHEN** the command prepares a group with several artist appearances
