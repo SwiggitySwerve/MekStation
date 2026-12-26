@@ -12,11 +12,11 @@ const draw = {
 };
 const screens = (status: string) => [status, status, status];
 test('three agreeing labels still have to match the actual result', () => {
-  checkResult(draw, screens('Round 5 Draw'), true);
+  checkResult(draw, screens('Round 5 · Draw'), true);
   for (const label of [
-    'Round 4 Draw',
+    'Round 4 · Draw',
     'Round 5 Shooting',
-    'Round 5 Alpha wins',
+    'Round 5 · Alpha wins',
   ])
     assert.throws(() => checkResult(draw, screens(label), true));
   const win = {
@@ -24,12 +24,12 @@ test('three agreeing labels still have to match the actual result', () => {
     turn: 4,
     payload: { winner: 'player', reason: 'destruction', turns: 4 },
   };
-  checkResult(win, screens('Round 4 Alpha wins'), false);
-  assert.throws(() => checkResult(win, screens('Round 4 Alpha wins'), true));
+  checkResult(win, screens('Round 4 · Alpha wins'), false);
+  assert.throws(() => checkResult(win, screens('Round 4 · Alpha wins'), true));
   assert.throws(() =>
     checkResult(
       { ...draw, payload: { ...draw.payload, reason: 'destruction' } },
-      screens('Round 5 Draw'),
+      screens('Round 5 · Draw'),
       true,
     ),
   );
