@@ -63,6 +63,8 @@ export function applyPreset(
     useAtBScenarios: true,
     // The same for units that arrive later.
     reinforcementsArriveLater: true,
+    // The same for enemy fighters, which no older save had.
+    enemyAirSupport: 10,
     // The same for maintenance and the unit market, which older saves never had.
     checkMaintenance: true,
     unitMarketMethod: 'atb_monthly',
