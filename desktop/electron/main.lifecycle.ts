@@ -2,8 +2,8 @@ import { app, BrowserWindow, dialog } from 'electron';
 
 import { stopEmbeddedServer } from './main.server';
 
-const CLEANUP_TIMEOUT_MS = 10_000;
-const CLOSE_TIMEOUT_MS = 5_000;
+/** How long quitting may take before the player hears of it. */
+const SLOW_QUIT_MS = 5_000;
 
 interface IAppEventContext {
   readonly cleanup: () => Promise<void>;
@@ -31,6 +31,41 @@ function closesBattle(contents: Electron.WebContents): boolean {
   return answer === 1;
 }
 
+/**
+ * While quitting takes long, asks whether to wait on, so that nothing unsaved
+ * is lost without a word. Returns what ends the wait once the work is done.
+ */
+function askWhenSlow(giveUp: () => void): () => void {
+  const done = new AbortController();
+  const { signal } = done;
+  let timer: NodeJS.Timeout;
+  const wait = (): void => {
+    timer = setTimeout(() => void ask(), SLOW_QUIT_MS);
+  };
+  const ask = async (): Promise<void> => {
+    const { response } = await dialog.showMessageBox({
+      type: 'warning',
+      title: 'MekStation',
+      message: 'MekStation Is Still Saving',
+      detail:
+        'Quitting now can lose your last changes. This message closes by itself once everything is saved.',
+      buttons: ['Keep Waiting', 'Quit Anyway'],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+      signal,
+    });
+    if (signal.aborted) return;
+    if (response === 1) giveUp();
+    else wait();
+  };
+  wait();
+  return () => {
+    clearTimeout(timer);
+    done.abort();
+  };
+}
+
 export function registerAppEvents({
   cleanup,
   createMainWindow,
@@ -51,6 +86,7 @@ export function registerAppEvents({
   });
 
   let quit: 'idle' | 'closing' | 'stopping' | 'done' = 'idle';
+  let windowsClosed: (() => void) | undefined;
 
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin' || quit !== 'idle') {
@@ -67,7 +103,7 @@ export function registerAppEvents({
   // A page saves its last change as it closes, so the windows close while the
   // server still runs. The last of them quits again.
   // Electron does not await async before-quit handlers, so hold the quit,
-  // finish cleanup (bounded), then quit for real. Cancelling will-quit while
+  // finish cleanup, then quit for real. Cancelling will-quit while
   // cleanup ran used to abort the quit and leave the app + server running.
   app.on('before-quit', (event: Electron.Event) => {
     if (quit === 'done') return;
@@ -77,21 +113,24 @@ export function registerAppEvents({
     if (windows.length > 0) {
       if (quit === 'closing') return;
       quit = 'closing';
-      setTimeout(() => {
+      windowsClosed = askWhenSlow(() => {
         for (const window of BrowserWindow.getAllWindows()) window.destroy();
-      }, CLOSE_TIMEOUT_MS).unref?.();
+      });
       for (const window of windows) window.close();
       return;
     }
+    windowsClosed?.();
     quit = 'stopping';
-    const timeout = new Promise<void>((resolve) =>
-      setTimeout(resolve, CLEANUP_TIMEOUT_MS).unref?.(),
-    );
-    void Promise.race([cleanup(), timeout])
+    const leave = (): void => {
+      quit = 'done';
+      app.quit();
+    };
+    const cleanedUp = askWhenSlow(leave);
+    void cleanup()
       .catch((error: unknown) => console.error('Cleanup failed:', error))
       .finally(() => {
-        quit = 'done';
-        app.quit();
+        cleanedUp();
+        leave();
       });
   });
 

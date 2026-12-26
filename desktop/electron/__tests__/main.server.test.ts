@@ -22,6 +22,7 @@ class FakeChild extends EventEmitter {
   exitCode: number | null = null;
   signalCode: string | null = null;
   readonly kill = jest.fn();
+  readonly send = jest.fn();
   constructor(readonly pid: number) {
     super();
   }
@@ -82,6 +83,31 @@ describe('embedded server readiness', () => {
     const second = embedded.waitUntilReady();
     say(children[1], `${SERVER_READY_MARKER} {}\n`);
     await expect(second).resolves.toBeUndefined();
+  });
+
+  it('lets a ready server finish what it was asked, however long that takes', async () => {
+    const embedded = server();
+    const ready = embedded.waitUntilReady();
+    say(children[0], SERVER_READY_MARKER);
+    await ready;
+    const left = jest.fn();
+    const finished = embedded.finish().then(left);
+    expect(children[0].send).toHaveBeenCalledWith('stop', expect.anything());
+    await jest.advanceTimersByTimeAsync(60_000);
+    expect(left).not.toHaveBeenCalled();
+    expect(children[0].kill).not.toHaveBeenCalled();
+    children[0].emit('exit', 0, null);
+    await finished;
+    await embedded.finish();
+  });
+
+  it('kills a server that is still starting, which has nothing to save', () => {
+    Object.defineProperty(process, 'platform', { value: 'linux' });
+    const embedded = server();
+    void embedded.waitUntilReady().catch(() => undefined);
+    void embedded.finish();
+    expect(children[0].send).not.toHaveBeenCalled();
+    expect(children[0].kill).toHaveBeenCalledWith('SIGTERM');
   });
 
   it('kills the whole process tree on stop, once', () => {

@@ -64,6 +64,21 @@ export class EmbeddedServer {
     });
   }
 
+  /**
+   * Lets the server answer and save what was begun, and resolves once it has
+   * left. It takes as long as it needs; stop() ends it meanwhile.
+   */
+  finish(): Promise<void> {
+    const { child } = this;
+    if (!child) return Promise.resolve();
+    return new Promise((resolve) => {
+      child.once('exit', () => resolve());
+      // One still starting holds nothing to save.
+      if (!this.ready) this.stop();
+      else child.send('stop', (error) => error && killProcessTree(child));
+    });
+  }
+
   /** Terminates the server process tree. Idempotent. */
   stop(): void {
     const child = this.child;
@@ -104,6 +119,7 @@ export class EmbeddedServer {
       {
         cwd: this.options.cwd,
         env: this.options.env,
+        stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
         windowsHide: true,
       },
     );
@@ -157,6 +173,10 @@ export function getEmbeddedServer(
 ): EmbeddedServer {
   embeddedServer ??= new EmbeddedServer(options);
   return embeddedServer;
+}
+
+export async function finishEmbeddedServer(): Promise<void> {
+  await embeddedServer?.finish();
 }
 
 export function stopEmbeddedServer(): void {
