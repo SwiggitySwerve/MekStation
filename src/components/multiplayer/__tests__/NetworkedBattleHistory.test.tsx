@@ -117,18 +117,34 @@ const matchCount = () =>
   screen.getByTestId('event-log-search-count').textContent;
 
 describe('NetworkedBattleHistory', () => {
-  it('records the same public notice for a watcher under fog', () => {
-    const session = startSession(true);
-    const note = createPlayerDeviceChangedEvent(session, 'Bea');
-    render(
-      <NetworkedBattleHistory
-        session={session}
-        events={[...session.events, note]}
-      />,
-    );
-    fireEvent.click(trigger());
-    expect(rowsText()).toContain('Bea switched devices');
-  });
+  it.each(['Bea', 'Passed', 'Initiative 5 vs 3'])(
+    'records one public device change for %s under fog',
+    (name) => {
+      const session = startSession(true);
+      const note = createPlayerDeviceChangedEvent(session, name);
+      render(
+        <NetworkedBattleHistory
+          session={session}
+          events={[...session.events, note]}
+        />,
+      );
+      fireEvent.click(trigger());
+      const text = `${name} switched devices. Their seat moved with them`;
+      const rows = screen
+        .getAllByTestId('event-row')
+        .filter((row) => row.dataset.eventId === note.id);
+      expect(rows).toHaveLength(1);
+      const [row] = rows;
+      expect(row).not.toHaveAttribute('data-unit-id');
+      expect(row).toHaveAttribute('title', text);
+      expect(row.textContent?.trim()).toBe(text);
+      expect(row.querySelector('.sr-only')).toBeNull();
+      for (const query of [`${name} switched devices`, 'seat moved']) {
+        searchFor(query);
+        expect(matchCount()).toBe('1 of 1');
+      }
+    },
+  );
 
   it('renders an icon-only, collapsed trigger that opens its own drawer', () => {
     const { session, delivered } = fixture(true);

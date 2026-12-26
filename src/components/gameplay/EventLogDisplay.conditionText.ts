@@ -276,6 +276,9 @@ const FOUND: Record<IUnitRevealedPayload['detail'], string> = {
   exact: 'Fully known',
 };
 
+export const DEVICE_CHANGE_TEXT =
+  'switched devices. Their seat moved with them';
+
 export const COMMAND_RETURNED_TEXT = 'Command changed: player is back';
 
 const COMMAND_CHANGED_BY: Record<IUnitControlChangedPayload['reason'], string> =
@@ -779,8 +782,8 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     (p, unitName, sides) => `${gmCorrectionText(p, unitName, sides)} (GM)`,
   ),
   [GameEventType.PlayerDeviceChanged]: condition<IPlayerDeviceChangedPayload>(
-    'A player switched devices',
-    ({ displayName }) => `${displayName || 'A player'} switched devices`,
+    `A player ${DEVICE_CHANGE_TEXT}`,
+    ({ displayName }) => `${displayName || 'A player'} ${DEVICE_CHANGE_TEXT}`,
   ),
   [GameEventType.UnitControlChanged]: condition<IUnitControlChangedPayload>(
     'Command changed',

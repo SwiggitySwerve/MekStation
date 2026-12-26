@@ -8,10 +8,11 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import React, { useState } from 'react';
 
 import { EventLogDisplay } from '@/components/gameplay/EventLogDisplay';
-import { GameSide } from '@/types/gameplay';
+import { Facing, GameSide, MovementType } from '@/types/gameplay';
 import {
   createGameStartedEvent,
   createInitiativeOrderSetEvent,
+  createMovementDeclaredEvent,
 } from '@/utils/gameplay/gameEvents';
 
 import { ACTORS, makeLog } from './EventLogDisplay.windowing.test-helpers';
@@ -149,6 +150,34 @@ describe('EventLogDisplay floating drawer', () => {
     ]);
   });
 
+  it('shows a held position beside the pause icon and keeps the full movement sentence searchable', () => {
+    const hold = createMovementDeclaredEvent({
+      gameId: 'evwin',
+      sequence: 1,
+      turn: 1,
+      unitId: 'atlas',
+      from: { q: 0, r: 0 },
+      to: { q: 0, r: 0 },
+      facing: Facing.Northeast,
+      movementType: MovementType.Stationary,
+      mpUsed: 0,
+      heatGenerated: 0,
+    });
+    renderFloating(0, { events: [hold] });
+    fireEvent.click(trigger());
+    const row = screen.getByTestId('event-row');
+    expect(row.querySelector('[data-icon-name="pause"]')).toBeInTheDocument();
+    expect(visibleText(row)).toBe('ATL-7K Held position');
+    expect(row).toHaveAttribute('title', 'ATL-7K Stood still (0 MP)');
+    for (const value of ['stood still', 'held position']) {
+      fireEvent.change(search(), { target: { value } });
+      expect(screen.getByTestId('event-log-search-count')).toHaveTextContent(
+        '1 of 1',
+      );
+    }
+    expect(visibleText(row)).toBe('ATL-7K Held position');
+  });
+
   it('names the recorded winner and first mover beside their icons, even when visible dice suggest otherwise', () => {
     const [roll] = makeLog(1);
     const order = createInitiativeOrderSetEvent(
@@ -170,8 +199,16 @@ describe('EventLogDisplay floating drawer', () => {
       'Initiative Player 9 vs Opponent 4 Opponent wins · Player goes first',
     );
     expect(row).toHaveAttribute('data-initiative-order');
-    expect(row.querySelector('[data-icon-name="first"]')).toBeInTheDocument();
-    expect(row.querySelector('[data-icon-name="trophy"]')).toBeInTheDocument();
+    for (const [icon, caption] of [
+      ['first', 'Player goes first'],
+      ['trophy', 'Opponent wins'],
+    ]) {
+      const group = screen.getByText(caption).parentElement;
+      expect(group).toHaveClass('inline-flex', 'whitespace-nowrap');
+      expect(group).toContainElement(
+        row.querySelector(`[data-icon-name="${icon}"]`),
+      );
+    }
     fireEvent.change(search(), { target: { value: 'goes first' } });
     expect(screen.getByTestId('event-log-search-count')).toHaveTextContent(
       '1 of 1',

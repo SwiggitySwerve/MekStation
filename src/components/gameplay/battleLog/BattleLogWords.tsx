@@ -38,6 +38,7 @@ const OPENING_SIGNS: Readonly<Record<string, ISign>> = {
   Ran: { icon: 'chevrons-right', className: MOVE },
   Jumped: { icon: 'jump', className: MOVE },
   'Stood still': { icon: 'pause', className: MOVE },
+  'Held position': { icon: 'pause', className: MOVE, caption: true },
   Heat: { icon: 'flame', className: 'text-orange-400' },
   Placed: { icon: 'pin', className: MOVE },
   Damaged: { icon: 'impact', className: 'text-red-400' },
@@ -359,7 +360,7 @@ export function initiativeResult(
     return (
       <React.Fragment key={caption}>
         {index > 0 && ' · '}
-        <span className="inline-flex items-center gap-1 align-middle">
+        <span className="inline-flex items-center gap-1 align-middle whitespace-nowrap">
           {sign && <LogSign {...sign} word="" title={caption} />}
           <span>{highlight ? markMatches(caption, highlight) : caption}</span>
         </span>

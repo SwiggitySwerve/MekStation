@@ -178,6 +178,9 @@ function describedBy(control: HTMLElement): string | null {
     : (document.getElementById(id)?.textContent ?? null);
 }
 
+const DEVICE_CHANGE = 'Bea switched devices. Their seat moved with them';
+const DEVICE_NOTICE = `${DEVICE_CHANGE}.`;
+
 it('leaves the switch in the log and keeps the live error visible', () => {
   const session = movementSession();
   render(
@@ -194,12 +197,12 @@ it('leaves the switch in the log and keeps the live error visible', () => {
   );
   fireEvent.click(screen.getByTestId('event-log-toggle'));
   expect(screen.getByTestId('event-log-content')).toHaveTextContent(
-    'Bea switched devices',
+    DEVICE_CHANGE,
   );
-  expect(screen.queryByText('Bea switched devices.')).toBeNull();
+  expect(screen.queryByText(DEVICE_NOTICE)).toBeNull();
   expect(screen.getByRole('alert')).toHaveTextContent('wrong phase');
   fireEvent.click(screen.getByTestId('event-log-close'));
-  expect(screen.getByText('Bea switched devices.')).toBeVisible();
+  expect(screen.getByText(DEVICE_NOTICE)).toBeVisible();
 });
 
 it.each([false, true])(
@@ -213,7 +216,7 @@ it.each([false, true])(
         events: [...session.events, note],
       }),
     );
-    const text = screen.getByText('Bea switched devices.');
+    const text = screen.getByText(DEVICE_NOTICE);
     expect(isVisuallyHidden(text)).toBe(false);
     expect(text.closest('[inert]')).toBeNull();
     expect(text.closest('[role="status"]')).not.toBeNull();

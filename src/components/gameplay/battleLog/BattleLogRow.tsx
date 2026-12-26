@@ -7,6 +7,7 @@ import { type ILogParty, LogRow, LogSign } from '@/components/ui/Log';
 
 import type { IReplayLogRow, IReplayLogUnit } from './replayLogRows';
 
+import { DEVICE_CHANGE_TEXT } from '../EventLogDisplay.conditionText';
 import { getIconColor } from '../EventLogDisplay.formatters';
 import { tabletopSideColor } from '../tabletop/TabletopLabels.headingTag';
 import {
@@ -63,10 +64,13 @@ export function BattleLogRow({
   React.ComponentProps<typeof LogRow>,
   'text' | 'icon' | 'actor' | 'target' | 'detail' | 'result' | 'muted'
 >): React.ReactElement {
-  const show: LogText = (text) => (
-    <BattleLogWords text={text} highlight={highlight} />
-  );
-  const sign = openingSign(row.text);
+  // A public player name can itself be a log word, such as “Passed”.
+  const deviceChange = row.text.endsWith(DEVICE_CHANGE_TEXT);
+  const show: LogText = (text) => {
+    if (deviceChange) return highlight ? markMatches(text, highlight) : text;
+    return <BattleLogWords text={text} highlight={highlight} />;
+  };
+  const sign = deviceChange ? undefined : openingSign(row.text);
   const labelledOrder =
     sign?.caption && sign.word === 'Initiative' && !!row.result;
   const found = highlight && sign?.word.toLowerCase().includes(highlight);

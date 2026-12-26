@@ -167,6 +167,9 @@ function renderFor(
 
 const notice = () => screen.getByTestId('unit-control-notice');
 
+const DEVICE_CHANGE = 'Bea switched devices. Their seat moved with them';
+const DEVICE_NOTICE = `${DEVICE_CHANGE}.`;
+
 describe('co-op unit control on the battle screen', () => {
   const battle = crewBattle();
   const taken = control(battle, 'pid_host', 'owner-disconnected');
@@ -180,11 +183,11 @@ describe('co-op unit control on the battle screen', () => {
     fireEvent.click(screen.getByTestId('compact-menu'));
     fireEvent.click(screen.getByTestId('event-log-toggle'));
     expect(screen.getByTestId('event-log-content')).toHaveTextContent(
-      'Bea switched devices',
+      DEVICE_CHANGE,
     );
-    expect(screen.queryByText('Bea switched devices.')).toBeNull();
+    expect(screen.queryByText(DEVICE_NOTICE)).toBeNull();
     fireEvent.click(screen.getByTestId('event-log-close'));
-    expect(screen.getByText('Bea switched devices.')).toBeVisible();
+    expect(screen.getByText(DEVICE_NOTICE)).toBeVisible();
   });
 
   it('keeps the last switch off the result when play ends in the same phase', () => {
@@ -206,11 +209,11 @@ describe('co-op unit control on the battle screen', () => {
         ),
       ),
     );
-    expect(screen.queryByText('Bea switched devices.')).toBeNull();
+    expect(screen.queryByText(DEVICE_NOTICE)).toBeNull();
     fireEvent.click(screen.getByTestId('compact-menu'));
     fireEvent.click(screen.getByTestId('event-log-toggle'));
     expect(screen.getByTestId('event-log-content')).toHaveTextContent(
-      'Bea switched devices',
+      DEVICE_CHANGE,
     );
   });
 
@@ -220,7 +223,7 @@ describe('co-op unit control on the battle screen', () => {
       createPlayerDeviceChangedEvent(battle, 'Bea'),
     );
     renderFor('pid_host', changed);
-    expect(screen.getByText('Bea switched devices.')).toBeVisible();
+    expect(screen.getByText(DEVICE_NOTICE)).toBeVisible();
     cleanup();
     renderFor(
       'pid_host',
@@ -235,7 +238,7 @@ describe('co-op unit control on the battle screen', () => {
         ),
       ),
     );
-    expect(screen.queryByText('Bea switched devices.')).toBeNull();
+    expect(screen.queryByText(DEVICE_NOTICE)).toBeNull();
   });
 
   it('starts with one of the crew active and nothing to announce', () => {

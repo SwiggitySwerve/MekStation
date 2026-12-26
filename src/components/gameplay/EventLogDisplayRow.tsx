@@ -33,6 +33,10 @@ export function drawerRow(
   row: IReplayLogRow,
   event: IGameEvent | undefined,
 ): IReplayLogRow {
+  if (event?.type === GameEventType.PlayerDeviceChanged) return row;
+  if (row.icon === 'movement' && row.text === 'Stood still' && !row.result) {
+    return { ...row, text: 'Held position' };
+  }
   if (row.icon === 'movement' && row.result?.endsWith(' MP')) {
     const points = Number(row.result.slice(0, -3));
     if (!Number.isFinite(points)) return row;
