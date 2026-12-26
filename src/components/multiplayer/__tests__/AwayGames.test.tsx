@@ -40,9 +40,26 @@ const posted: unknown[] = [];
 const opened: string[] = [];
 const tabs: ReturnType<typeof blankTab>[] = [];
 
+type Post = (...args: unknown[]) => void;
+/** The tab whose own script is running; none while this page's runs. */
+let running: unknown = null;
+
 /** What a browser gives for `window.open('')` during a click. */
 function blankTab() {
   const tab = {
+    /** Whether a policy lets a script run in the tab. */
+    scripts: true,
+    /** The function that a script put in the tab, run as the tab's own. */
+    get post(): Post | undefined {
+      const text = tab.document.querySelector('script')?.text;
+      if (!text || !tab.scripts) return undefined;
+      const post = new Function(`${text}; return post;`)() as Post;
+      return (...args) => {
+        running = tab;
+        post(...args);
+        running = null;
+      };
+    },
     closed: false,
     opener: window as Window | null,
     document: document.implementation.createHTMLDocument(),
@@ -51,6 +68,7 @@ function blankTab() {
     /** Whether a page of the game is there to answer. */
     answers: true,
     asked: [] as unknown[],
+    askedBy: [] as unknown[],
     location: {
       get href() {
         if (tab.elsewhere) throw new DOMException('Blocked', 'SecurityError');
@@ -65,6 +83,7 @@ function blankTab() {
     },
     postMessage(message: unknown, origin: string, [port]: [MessagePort]) {
       tab.asked.push([message, origin]);
+      tab.askedBy.push(running);
       if (tab.answers) port.postMessage(true);
     },
     close() {
@@ -1525,6 +1544,8 @@ describe('the tab of the game', () => {
           'http://192.168.1.20:3816',
         ],
       ]);
+      // A message names its sender, so this page must not send it itself.
+      expect(tabs[0]!.askedBy).toEqual([tabs[1]]);
       expect(tabs.map((tab) => tab.closed)).toEqual([false, true]);
       expect(opened).toHaveLength(1);
       tabs[0]!.close();
@@ -1540,13 +1561,16 @@ describe('the tab of the game', () => {
     fireEvent.click(open);
     await waitFor(() => expect(opened).toHaveLength(1));
     tabs[0]!.answers = false;
-    const later = Date.now() + 60_000;
-    const clock = jest.spyOn(Date, 'now').mockReturnValue(later);
+    const later = performance.now() + 60_000;
+    const clock = jest.spyOn(performance, 'now').mockReturnValue(later);
+    // Setting the computer's clock back does not make the tab a new one.
+    const wall = jest.spyOn(Date, 'now').mockReturnValue(0);
     try {
       fireEvent.click(open);
       await waitFor(() => expect(opened).toHaveLength(2), { timeout: 3000 });
     } finally {
       clock.mockRestore();
+      wall.mockRestore();
     }
     expect(tabs.map((tab) => tab.closed)).toEqual([false, false]);
     expect(screen.queryByText(/was already open/)).toBeNull();
@@ -1567,23 +1591,55 @@ describe('the tab of the game', () => {
     expect(opened).toHaveLength(1);
   });
 
-  it('sends the game page nothing when no frame can send it unnamed', async () => {
+  it('is a new one when the player closes the first during the question', async () => {
     games = [game];
     render(<AwayGames />);
     const open = await screen.findByRole('button', { name: 'Open as Robin' });
     fireEvent.click(open);
     await waitFor(() => expect(opened).toHaveLength(1));
-    const blocked = jest
-      .spyOn(HTMLIFrameElement.prototype, 'contentWindow', 'get')
-      .mockReturnValue(null);
-    try {
-      fireEvent.click(open);
+    tabs[0]!.answers = false;
+    fireEvent.click(open);
+    await waitFor(() => expect(tabs[0]!.asked).toHaveLength(1));
+    tabs[0]!.close();
+    await waitFor(() => expect(opened).toHaveLength(2), { timeout: 3000 });
+    expect(tabs[1]!.closed).toBe(false);
+    expect(screen.queryByText(/was already open/)).toBeNull();
+  });
+
+  it('closes the tab that asked, even when the game page moved it', async () => {
+    games = [game];
+    render(<AwayGames />);
+    const open = await screen.findByRole('button', { name: 'Open as Robin' });
+    fireEvent.click(open);
+    await waitFor(() => expect(opened).toHaveLength(1));
+    const answer = tabs[0]!.postMessage;
+    tabs[0]!.postMessage = (...message) => {
+      tabs[1]!.elsewhere = true;
+      answer(...message);
+    };
+    fireEvent.click(open);
+    expect(await screen.findByText(/was already open/)).toBeVisible();
+    expect(tabs[1]!.closed).toBe(true);
+  });
+
+  it.each([
+    'the browser blocks the tab',
+    'a policy forbids its script',
+  ] as const)('gets no message when %s', async (reason) => {
+    games = [game];
+    render(<AwayGames />);
+    const open = await screen.findByRole('button', { name: 'Open as Robin' });
+    fireEvent.click(open);
+    await waitFor(() => expect(opened).toHaveLength(1));
+    if (reason === 'the browser blocks the tab') blockTabs();
+    fireEvent.click(open);
+    if (reason === 'the browser blocks the tab')
+      expect(await screen.findByText(/did not open a tab/)).toBeVisible();
+    else {
+      tabs[1]!.scripts = false;
       await waitFor(() => expect(opened).toHaveLength(2));
-    } finally {
-      blocked.mockRestore();
     }
     expect(tabs[0]!.asked).toEqual([]);
-    expect(document.querySelector('iframe')).toBeNull();
   });
 
   it('leaves the desktop app to open the game in the browser', async () => {

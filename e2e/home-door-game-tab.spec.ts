@@ -117,12 +117,20 @@ test('the game opens after a slow Allow and a slow return, once each', async ({}
       if (route === 'Join With Code')
         await form().getByLabel('Invitation Code').fill(door.code);
     }
-    // The host's page must get no handle on the friend's own MekStation.
+    // The message must not lead the host's page to the friend's own MekStation.
+    // This cannot see a race that Firefox alone had with a sending frame.
     await tab.evaluate(() => {
       sessionStorage.removeItem('source');
       window.addEventListener('message', ({ data, source }) => {
         if (data?.type === 'mekstation:open-game')
-          sessionStorage.setItem('source', String(source && 'a window'));
+          sessionStorage.setItem(
+            'source',
+            source === null ||
+              ((source as Window).parent === source &&
+                (source as Window).opener === null)
+              ? 'leads nowhere'
+              : 'leads on',
+          );
       });
     });
     await form().getByRole('button', { name: route }).click();
@@ -134,7 +142,7 @@ test('the game opens after a slow Allow and a slow return, once each', async ({}
       timeout: 20_000,
     });
     expect(await tab.evaluate(() => sessionStorage.getItem('source'))).toBe(
-      'null',
+      'leads nowhere',
     );
   }
   await picture(friend, info, 'game-tab-already-open', open);

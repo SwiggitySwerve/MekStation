@@ -13,56 +13,55 @@ const ANSWER_MS = 1500;
 const LOADING_MS = 10_000;
 
 /**
- * Posts from an empty frame that is gone before the message arrives. A message
- * names the window it came from, and the game's page, another computer's, must
- * not get hold of this one. False when a policy forbids the frame its script.
- */
-function postUnnamed(
-  ...message: [tab: Window, data: unknown, origin: string, port: MessagePort]
-): boolean {
-  const frame = document.createElement('iframe');
-  document.body.append(frame);
-  try {
-    const page = frame.contentWindow as unknown as {
-      document: Document;
-      post(...args: typeof message): void;
-    };
-    const script = page.document.createElement('script');
-    script.text =
-      'function post(tab, data, origin, port) { tab.postMessage(data, origin, [port]); }';
-    page.document.body.append(script);
-    page.post(...message);
-    return true;
-  } catch {
-    return false;
-  } finally {
-    frame.remove();
-  }
-}
-
-/**
  * Asks the tab that got this game to open its new address, and resolves to
  * whether the game stays in that tab. Only a page of that same door hears it.
  * Nobody answers when the tab shows something else or is still loading, or when
  * the host has an older MekStation.
+ *
+ * A message names the window whose script sent it, and the game's page, another
+ * computer's, must not get hold of this one. So `waiting` sends it: it has no
+ * parent and no opener. An empty frame would not do, because in Firefox its
+ * parent can still be read after its removal.
  */
-function reuse(matchId: string, url: string): Promise<boolean> {
+function reuse(
+  matchId: string,
+  url: string,
+  waiting: Window,
+): Promise<boolean> {
   const game = opened.get(matchId);
   if (!game || game.tab.closed) return Promise.resolve(false);
   return new Promise((resolve) => {
     const { port1, port2 } = new MessageChannel();
     port1.onmessage = () => {
       clearTimeout(timer);
-      game.sentAt = Date.now();
+      game.sentAt = performance.now();
       resolve(true);
     };
-    const loading = Date.now() - game.sentAt < LOADING_MS;
+    const loading = performance.now() - game.sentAt < LOADING_MS;
     const timer = setTimeout(
       () => resolve(loading && !game.tab.closed),
       ANSWER_MS,
     );
-    const data = { type: OPEN_GAME, url };
-    if (postUnnamed(game.tab, data, new URL(url).origin, port2)) return;
+    const script = waiting.document.createElement('script');
+    script.text =
+      'function post(tab, data, origin, port) { tab.postMessage(data, origin, [port]); }';
+    waiting.document.head.append(script);
+    const { post } = waiting as unknown as {
+      post?: (
+        tab: Window,
+        data: object,
+        origin: string,
+        port: MessagePort,
+      ) => void;
+    };
+    if (post)
+      return post(
+        game.tab,
+        { type: OPEN_GAME, url },
+        new URL(url).origin,
+        port2,
+      );
+    // A policy forbids the script.
     clearTimeout(timer);
     resolve(false);
   });
@@ -124,11 +123,17 @@ export function openGameTab(): IGameTab {
   return {
     body: tab?.document.body ?? null,
     async go(matchId, url) {
-      if (await reuse(matchId, url)) return 'reused';
+      const waiting = unused();
+      if (waiting && !waiting.closed && (await reuse(matchId, url, waiting))) {
+        // The page that was asked may have moved it, so not through `unused`.
+        waiting.close();
+        tab = null;
+        return 'reused';
+      }
       const free = unused();
       if (!free || free.closed) return 'no-tab';
       free.location.replace(url);
-      opened.set(matchId, { tab: free, sentAt: Date.now() });
+      opened.set(matchId, { tab: free, sentAt: performance.now() });
       tab = null;
       return 'opened';
     },
