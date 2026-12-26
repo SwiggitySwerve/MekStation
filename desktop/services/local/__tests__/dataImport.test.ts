@@ -304,6 +304,38 @@ describe('data import', () => {
     expect(await fs.readFile(zip)).toEqual(exported);
   });
 
+  it.each([
+    [
+      'puts a device back',
+      "AFTER DELETE ON mp_home_devices WHEN old.device_id = 'friend' BEGIN INSERT INTO mp_home_devices VALUES ('again', 'x'); END",
+    ],
+    [
+      'keeps a device',
+      'BEFORE DELETE ON MP_HOME_DEVICES BEGIN SELECT RAISE(IGNORE); END',
+    ],
+    [
+      'adds a device later',
+      "AFTER INSERT ON mp_matches BEGIN INSERT INTO mp_home_devices VALUES ('later', 'x'); END",
+    ],
+  ])('refuses an export with a trigger that %s', async (_, trigger) => {
+    const sources = await sourcesOf(await profile('from', 'atlas', 'secret'));
+    const altered = new DatabaseSync(sources.databases.matches);
+    altered.exec(`CREATE TRIGGER extra ${trigger}`);
+    altered.close();
+    await writeZip(zip, {
+      ...BASICS,
+      'databases/multiplayer-matches.db': await fs.readFile(
+        sources.databases.matches,
+      ),
+    });
+    const mine = await profile('mine', 'locust', 'secret');
+    await expect(
+      stageImport(zip, stagingOf(mine), { versionRefusal: anyVersion }),
+    ).rejects.toThrow('The export contains home network device permissions.');
+    await expect(fs.access(stagingOf(mine))).rejects.toThrow();
+    expect(devices(mine)).toEqual([{ proof: 'proof of mine' }]);
+  });
+
   /** A replay library holding these files, each with its owner's name. */
   async function saveReplays(userData: string, names: readonly string[]) {
     for (const name of names) {

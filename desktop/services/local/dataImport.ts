@@ -232,17 +232,27 @@ function checkDatabase(file: string): void {
  * unpacked copy; the export itself is not changed.
  */
 function removeDeviceGrants(file: string): void {
+  const refused = 'The export contains home network device permissions.';
   const database = new DatabaseSync(file);
   try {
+    // No version of the app has such a trigger. It could keep a row, put one
+    // back or add one after the import, so it is refused before the delete.
+    const trigger = database
+      .prepare(
+        "SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND instr(lower(sql), 'mp_home_devices')",
+      )
+      .get();
+    if (trigger) throw new Error(refused);
     const devices = database
       .prepare(
         "SELECT type FROM sqlite_master WHERE name = 'mp_home_devices' COLLATE NOCASE",
       )
       .get();
     if (!devices) return;
-    if (devices.type !== 'table')
-      throw new Error('The export contains home network device permissions.');
+    if (devices.type !== 'table') throw new Error(refused);
     database.exec('PRAGMA secure_delete = ON; DELETE FROM mp_home_devices');
+    if (database.prepare('SELECT 1 FROM mp_home_devices LIMIT 1').get())
+      throw new Error(refused);
   } finally {
     database.close();
   }
