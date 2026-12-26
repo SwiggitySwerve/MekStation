@@ -19,17 +19,11 @@ import type { IModelTreatment, IVertexFinish } from './convert';
 import type { IIndexedMesh } from './stl';
 
 import { capContours, hangingArms, type IContourPoint } from './articulation';
+import { areaVector } from './bodies/mesh';
 import { createPainter, type ICorner, lerp } from './paintRegions';
 
-function normal(a: Vec3, b: Vec3, c: Vec3): V3 {
-  const x = b[0] - a[0],
-    y = b[1] - a[1],
-    z = b[2] - a[2];
-  const u = c[0] - a[0],
-    v = c[1] - a[1],
-    w = c[2] - a[2];
-  return normalize([y * w - z * v, z * u - x * w, x * v - y * u]);
-}
+const normal = (a: Vec3, b: Vec3, c: Vec3): V3 =>
+  normalize([...areaVector([a, b, c])]);
 class Surface {
   private readonly ids = new Map<number, number>();
   private readonly positions: number[] = [];
@@ -104,12 +98,17 @@ export function partition(
   const edges: [IContourPoint, IContourPoint][] = [];
   const incident = verts.map(() => [] as number[]);
   const normals: V3[] = [];
+  // On a body painted by part a large plate outweighs the narrow borders around
+  // it, so its light stays flat. Printed models count every triangle alike.
+  const weights: number[] = [];
   for (let i = 0; i < indices.length; i += 3) {
     const a = indices[i],
       b = indices[i + 1],
       c = indices[i + 2];
-    const n = normal(verts[a], verts[b], verts[c]);
+    const area = areaVector([verts[a], verts[b], verts[c]]);
+    const n = normalize([...area]);
     const face = normals.push(n) - 1;
+    weights.push(finishes ? Math.hypot(...area) : 1);
     if (dot(n, n) < 0.99) continue;
     incident[a].push(face);
     incident[b].push(face);
@@ -129,7 +128,7 @@ export function partition(
     for (const f of incident[id]) {
       const neighbour = normals[f];
       if (dot(neighbour, n) < 0.73) continue;
-      for (let j = 0; j < 3; j++) sum[j] += neighbour[j];
+      for (let j = 0; j < 3; j++) sum[j] += weights[f] * neighbour[j];
     }
     const smooth = normalize(sum);
     const prior = nearby.find((c) => dot(c.smooth, smooth) > 0.99999);
