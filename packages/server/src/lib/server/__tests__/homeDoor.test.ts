@@ -841,6 +841,9 @@ describe('Allow on the home network', () => {
     expect(admitted.status).toBe(303);
     const held = cookies(admitted);
     const { token } = await identity(port, held);
+    const again = await post('ask', { name: 'Bea' }, Cookie + '; ' + held);
+    expect(cookies(again)).toBe(held);
+    expect(status().guests).toHaveLength(1);
     const ws = new WebSocket(
       `ws://127.0.0.1:${port}/api/multiplayer/socket?matchId=${matchId}`,
       [...credentialProtocols(token)],
@@ -1015,6 +1018,10 @@ describe('Allow on the home network', () => {
     expect(granted.status).toBe(303);
     expect((await post('check', { ticket })).status).toBe(403);
     expect((await identity(port, cookies(granted))).displayName).toBe(name);
+    // The friend's app sends its saved cookies with a new signed request.
+    const retry = await post('request', await signRequest(), cookies(granted));
+    expect(cookies(retry)).toBe(cookies(granted));
+    expect(status().guests).toHaveLength(1);
     const another = await signRequest();
     expect((await post('request', another)).status).toBe(303);
     expect(status().requests).toEqual([]);

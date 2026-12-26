@@ -10,11 +10,18 @@ import {
 import { verifySignature } from '@/services/vault/IdentityService';
 
 import type { IDeviceRequests, DoorAdmission } from './homeDoorDevices';
+import type { IDoorGuests } from './homeDoorGuests';
 
-import { cookieOf, seatCookies, SESSION_AGE_MS } from './homeDoorCookies';
+import {
+  cookieOf,
+  seatCookies,
+  sessionOf,
+  SESSION_AGE_MS,
+} from './homeDoorCookies';
 import { readDoorForm, doorName } from './homeDoorEntry';
 import { redirect, writeJson } from './homeDoorHttp';
 import { writeEntryPage, writePage, writeRefusal } from './homeDoorPages';
+import { returningGuest } from './homeDoorPlayers';
 import { doorGamePage, type IDoorGame } from './homeDoorPolicy';
 
 const DEVICE = 'mekstation_home_device';
@@ -98,7 +105,11 @@ export function deviceRoute(req: IncomingMessage): boolean {
 }
 
 export async function deviceRequest(
-  { devices, game }: { devices: IDeviceRequests; game: IDoorGame },
+  {
+    devices,
+    game,
+    guests,
+  }: { devices: IDeviceRequests; game: IDoorGame; guests: IDoorGuests },
   req: IncomingMessage,
   res: ServerResponse,
   address: string,
@@ -141,10 +152,21 @@ export async function deviceRequest(
     return writeEntryPage(res, 400, 'Type a name of up to 64 characters.');
   if (req.url === '/door/challenge')
     return writeJson(res, 200, devices.challenge(name));
-  if (req.url === '/door/request') {
-    // Host already matched the listener's exact bound address and port.
-    const proof = await verify(devices, game, req.headers.host!, form, name);
-    if (!proof) return writeRefusal(res);
+  // Host already matched the listener's exact bound address and port.
+  const signed = req.url === '/door/request';
+  const proof = signed
+    ? await verify(devices, game, req.headers.host!, form, name)
+    : null;
+  if (signed && !proof) return writeRefusal(res);
+
+  // Asking twice with the same game's valid cookie must not spend a second seat.
+  const session = sessionOf(req, game);
+  if (session) {
+    const guest = await returningGuest({ game, guests }, session);
+    if (guest && guest !== 'not-playing')
+      return answer(res, game, { kind: 'joined', session });
+  }
+  if (proof) {
     return answer(
       res,
       game,

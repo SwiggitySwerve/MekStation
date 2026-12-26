@@ -42,32 +42,35 @@ export const WARM_RECONNECT_MATCH_ID = 'warm-reconnect-1';
 const DICE_SEED = 42;
 const config = { mapRadius: 5, turnLimit: 5 };
 
-export const warmReconnectMeta: IMatchMeta = {
-  unitBootstrap: buildDefaultMatchUnitBootstrap('1v1', config.mapRadius),
-  matchId: WARM_RECONNECT_MATCH_ID,
-  hostPlayerId: WARM_RECONNECT_GM,
-  playerIds: [WARM_RECONNECT_GM, WARM_RECONNECT_GUEST],
-  sideAssignments: [
-    { playerId: WARM_RECONNECT_GM, side: 'player' },
-    { playerId: WARM_RECONNECT_GUEST, side: 'opponent' },
-  ],
-  status: 'active',
-  createdAt: WARM_RECONNECT_AT,
-  updatedAt: WARM_RECONNECT_AT,
-  config,
-  layout: '1v1',
-  seats: defaultSeats('1v1').map((seat) => {
-    const gm = seat.slotId === 'alpha-1';
-    return {
-      ...seat,
-      occupant: {
-        playerId: gm ? WARM_RECONNECT_GM : WARM_RECONNECT_GUEST,
-        displayName: gm ? 'Host' : 'Guest',
-      },
-      ready: true,
-    };
-  }),
-};
+function duelMeta(guestId: string): IMatchMeta {
+  return {
+    unitBootstrap: buildDefaultMatchUnitBootstrap('1v1', config.mapRadius),
+    matchId: WARM_RECONNECT_MATCH_ID,
+    hostPlayerId: WARM_RECONNECT_GM,
+    playerIds: [WARM_RECONNECT_GM, guestId],
+    sideAssignments: [
+      { playerId: WARM_RECONNECT_GM, side: 'player' },
+      { playerId: guestId, side: 'opponent' },
+    ],
+    status: 'active',
+    createdAt: WARM_RECONNECT_AT,
+    updatedAt: WARM_RECONNECT_AT,
+    config,
+    layout: '1v1',
+    seats: defaultSeats('1v1').map((seat) => {
+      const gm = seat.slotId === 'alpha-1';
+      return {
+        ...seat,
+        occupant: {
+          playerId: gm ? WARM_RECONNECT_GM : guestId,
+          displayName: gm ? 'Host' : 'Guest',
+        },
+        ready: true,
+      };
+    }),
+  };
+}
+export const warmReconnectMeta = duelMeta(WARM_RECONNECT_GUEST);
 
 /** Catalog reads only: any path that resolves outside public/ throws. */
 function catalogOnlyFetch(): typeof fetch {
@@ -124,10 +127,12 @@ afterAll(() => {
 export async function startRewindableDuel(
   store: DurableMatchStore,
   journalAuthority: boolean,
+  guestId = WARM_RECONNECT_GUEST,
 ): Promise<IRewindableDuel> {
-  await store.createMatch(warmReconnectMeta);
+  const meta = duelMeta(guestId);
+  await store.createMatch(meta);
   const bootstrap = await withCatalogFetch(() =>
-    buildMatchHostBootstrapFromMeta(warmReconnectMeta, {
+    buildMatchHostBootstrapFromMeta(meta, {
       diceSeed: DICE_SEED,
     }),
   );
@@ -144,7 +149,10 @@ export async function startRewindableDuel(
   expect(readReplayFidelityVersion(opening.events[0].payload)).toBe(4);
   const targetRevision = opening.events.length;
 
-  const turns = createHostedTurnDriver(WARM_RECONNECT_MATCH_ID);
+  const turns = createHostedTurnDriver(WARM_RECONNECT_MATCH_ID, {
+    player: WARM_RECONNECT_GM,
+    opponent: guestId,
+  });
   await turns.driveTo(host, 'play', GamePhase.Movement);
   await turns.step(host, 'play');
   await turns.step(host, 'play');

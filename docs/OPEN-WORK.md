@@ -30,9 +30,9 @@ The requirements are in the owner's [order of work](OWNER-DECISIONS.md#order-of-
 ### A smooth evening
 
 - **R1, built for local play.** Hosts and friends can play without a vault password. Setting or removing one keeps the same player, campaigns and seats. [Set a password before going back to an older version](../README.md#before-using-an-older-version). Desktop imports have separate ownership limits below.
-- **R2, partly.** A code or picture code lets a friend in once. The same browser or MekStation can return to that game without another code. Still missing is Allow for a new computer.
+- **R2, built for home play.** A friend can ask to join. Compare the word on both screens and press Allow once. That browser or MekStation can join later lobbies until the host presses Forget. A code or picture code still lets a friend into one game.
 - **R4, built for the same network and device.** Resume Battle reopens the connection left on before a restart. The same browser or MekStation keeps its seat for 60 days from joining. If the interface, address or subnet changes, the host chooses a network again. A browser does not send its cookie to a new address. See R5 for a lost sign-in.
-- **R5, missing.** When the host presses Allow, a new device takes over a seat, the old device's connection, token and waiting orders end, and everybody sees a note that is also in the history.
+- **R5, built for an away guest in a home battle.** The host chooses the away player and presses Allow. The old device loses its connection and sign-in, and its waiting orders are cancelled. The guest keeps the same seat. Everybody sees the change in play and in the history. Host seats and players sharing one computer are excluded.
 - **R6, missing.** A latecomer whom the host allows watches what both sides know or takes a unit that the computer or an absent player holds; no units are added during a battle.
 - **R8, missing.** Before the start everybody sees who leads and who may reveal, go back and command.
 - **R9, partly.** After a reload a player sees what became of their last order, and nothing happens twice.

@@ -78,11 +78,13 @@ function DeviceRequest({
           <span>No guest is away.</span>
         ))}
       <div className="ml-auto flex items-center gap-2">
-        <Button onClick={() => decide({ action: 'decline', requestId })}>
+        <Button
+          variant="ghost"
+          onClick={() => decide({ action: 'decline', requestId })}
+        >
           Decline
         </Button>
         <Button
-          variant="primary"
           disabled={inBattle && !player}
           onClick={() => {
             if (inBattle && !player) return;
