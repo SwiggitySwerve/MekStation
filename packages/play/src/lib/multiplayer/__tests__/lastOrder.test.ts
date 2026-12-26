@@ -1,4 +1,5 @@
 /** What a player is told of the last order after a reload or a lost line. */
+import { GamePhase } from '@/types/gameplay';
 import { nowIso, RECONNECT_INITIAL_MS } from '@/types/multiplayer/Protocol';
 
 import { connect, type IClientWebSocket } from '../client';
@@ -176,6 +177,39 @@ describe('the last order after a reload', () => {
       expect(back.told).toMatchObject([{ answer: { result: 'undone' } }]);
     },
   );
+
+  it('keeps an acknowledged End Phase on a fresh projection of the same history', () => {
+    const page = openPage();
+    page.join();
+    page.client.send({
+      kind: 'AdvancePhase',
+      from: { turn: 1, phase: GamePhase.Movement },
+    });
+    const [{ intentId }] = page.orders();
+    page.inject(ack(intentId));
+    page.client.close();
+    const back = openPage();
+    back.join(GENERATION, { replacesStream: true });
+    expect(back.inquiries()).toEqual([]);
+    expect(back.told).toMatchObject([{ answer: { result: 'accepted' } }]);
+  });
+
+  it('checks an acknowledged End Phase against the new history on a cold reload', () => {
+    const page = openPage();
+    page.join();
+    page.client.send({
+      kind: 'AdvancePhase',
+      from: { turn: 1, phase: GamePhase.Movement },
+    });
+    const [{ intentId }] = page.orders();
+    page.inject(ack(intentId));
+    page.client.close();
+    const back = openPage();
+    back.join(AFTER_REWIND);
+    expect(back.inquiries()).toEqual([intentId]);
+    back.inject({ kind: 'OrderStatus', intentId, result: 'undone' });
+    expect(back.told).toMatchObject([{ answer: { result: 'undone' } }]);
+  });
 
   it('keeps nothing of the lobby', () => {
     const page = openPage();

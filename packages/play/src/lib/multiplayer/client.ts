@@ -1776,7 +1776,7 @@ function resendPendingIntents(
         settlePendingIntent(runtime.state, id);
         orders.answer(id, { result: 'unconfirmed' }, tell);
       })
-    : orders.recover(historyChanged, tell);
+    : orders.recover(historyChanged, tell, runtime.state.streamGeneration);
   if (!scope) {
     runtime.state.historyChanged = false;
     // The join resumed any publication the old connection was waiting for.

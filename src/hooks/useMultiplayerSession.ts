@@ -278,12 +278,15 @@ export function useMultiplayerSession(
     setOrders([]);
     return connectMultiplayerSession({
       onOrder: (item) =>
-        setOrders((previous) => [
-          ...previous.filter(
-            (other) => other.order.intentId !== item.order.intentId,
-          ),
-          item,
-        ]),
+        setOrders((previous) => {
+          const index = previous.findIndex(
+            (other) => other.order.intentId === item.order.intentId,
+          );
+          if (index < 0) return [...previous, item];
+          const updated = [...previous];
+          updated[index] = item;
+          return updated;
+        }),
       auth,
       clientRef,
       lobbyStateRef,
