@@ -1,3 +1,5 @@
+import type { ILeaderLanes } from './labelRoute';
+
 /**
  * Tag candidates for one unit, in fallback order (full name on a normal
  * plate, full on a compact plate, abbreviation, bare chip), and the keep-out
@@ -80,6 +82,7 @@ const step = LABEL_PLATE_COMPACT.height / 2;
 const offsets = (rows: number, resolution = 1) =>
   Array.from({ length: rows }, (_, row) =>
     Array.from({ length: 18 * resolution + 1 }, (_, column) => ({
+      column,
       dx: (column / resolution - 9) * step,
       dy: (row * step) / resolution,
     })),
@@ -114,6 +117,7 @@ export function preferredNamedPlacement(
   routed?: (candidate: ICandidate) => ILabelPlacement | null,
   /** One control or notice hides the whole piece: no line can reach it. */
   hidden = false,
+  lanes?: ILeaderLanes,
 ): ILabelPlacement | null {
   const connected = (tag: ILabelPlacement) => hidden || tag.leader !== null;
   for (const candidate of candidates) {
@@ -152,25 +156,33 @@ export function preferredNamedPlacement(
       const initial =
         candidate.plate === TOUCH_PLATE ? nearbyOffsets : perimeterOffsets;
       for (const search of [initial, fineOffsets]) {
-        for (const { dx, dy } of search) {
-          const gap = Math.hypot(
-            Math.max(0, Math.abs(dx) - candidate.width / 2),
-            dy,
-          );
+        // How far a connector gets from each column, asked once per column.
+        // Most columns are closed, and that rules out a plate at any height.
+        const reach: number[] = [];
+        for (const { column, dx, dy } of search) {
+          const gap = best
+            ? Math.hypot(Math.max(0, Math.abs(dx) - candidate.width / 2), dy)
+            : 0;
           if (gap >= distance) continue;
           for (const slot of [LabelSlot.Below, LabelSlot.AboveHigh]) {
             const lower = slot === LabelSlot.Below;
             const start = lower ? below : above;
-            const rect = {
-              ...start,
-              x: start.x + dx,
-              y: start.y + (lower ? dy : -dy),
-            };
+            const x = start.x + dx;
+            const y = start.y + (lower ? dy : -dy);
+            if (lanes && !hidden) {
+              const end = (reach[2 * column + (lower ? 0 : 1)] ??=
+                lanes.farthest(x, x + start.width, lower));
+              if (lower ? y > end : y + start.height < end) continue;
+            }
+            const rect = { ...start, x, y };
             if (!clear(rect, candidate.detail)) continue;
             const tag = place(candidate, slot, rect, search === fineOffsets);
             if (!connected(tag)) continue;
             best = tag;
-            distance = gap;
+            distance = Math.hypot(
+              Math.max(0, Math.abs(dx) - candidate.width / 2),
+              dy,
+            );
             break;
           }
         }

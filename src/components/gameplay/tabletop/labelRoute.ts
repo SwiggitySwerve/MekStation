@@ -6,7 +6,7 @@
  * so both searches only visit those edges. That finds lanes a fixed step
  * would miss.
  */
-import type { ILabelPoint, ILabelRect } from './labelTypes';
+import type { ILabelModelBounds, ILabelPoint, ILabelRect } from './labelTypes';
 
 /** Turns a connector may take before its unit is no longer obvious. */
 const MAX_TURNS = 3;
@@ -44,6 +44,107 @@ const boxOf = (r: ILabelRect, pad = 0): Box => [
   r.x + r.width + pad,
   r.y + r.height + pad,
 ];
+
+/** Index of the first value that is not below `limit`; the length if none. */
+function firstAtLeast(values: readonly number[], limit: number): number {
+  let from = 0;
+  let to = values.length;
+  while (from < to) {
+    const middle = (from + to) >> 1;
+    if (values[middle] < limit) from = middle + 1;
+    else to = middle;
+  }
+  return from;
+}
+
+/** Slack that keeps rounding from ever closing a lane that is open. */
+const SLACK = 1e-6;
+
+export interface ILeaderLanes {
+  /** False when no vertical connector at `x` can get out to `edge`. */
+  reaches(x: number, edge: number, below: boolean): boolean;
+  /**
+   * The farthest y a vertical connector anywhere from `left` to `right` can
+   * get to; the infinity on the model's side when none leaves it at all.
+   */
+  farthest(left: number, right: number, below: boolean): number;
+}
+
+/**
+ * How far a vertical connector can get out of one model, for every x at
+ * once. A search tries thousands of plates, and most have no open lane at
+ * all; this answers that from the obstacles' own edges. It may call a closed
+ * lane open but never the reverse, so `verticalLeader` still decides.
+ */
+export function leaderLanes(
+  anchor: ILabelPoint,
+  model: ILabelModelBounds,
+  obstacles: readonly ILabelRect[],
+): ILeaderLanes {
+  const walls = obstacles.map((o) => boxOf(o, LINE_PAD - SLACK));
+  const build = (below: boolean) => {
+    const sign = below ? 1 : -1;
+    const height = below ? model.bottom : model.top;
+    // Measured outward, so both directions read the same.
+    const near = (w: Box) => (below ? w[1] : -w[3]);
+    const far = (w: Box) => (below ? w[3] : -w[1]);
+    // The leg along the model runs at its centre, its near end or its rim.
+    const levels = [0, height * 0.7, height - sign].map(
+      (y) => sign * (anchor.y + y),
+    );
+    const start = Math.max(...levels);
+    const reachX = (side: 1 | -1) => {
+      const hip = side * anchor.x + model.halfWidth * 0.8;
+      return Math.max(
+        ...levels.map((level) =>
+          walls.reduce((limit, w) => {
+            if (near(w) >= level || far(w) <= level) return limit;
+            const [from, to] = side > 0 ? [w[0], w[2]] : [-w[2], -w[0]];
+            return to > hip ? Math.min(limit, Math.max(from, hip)) : limit;
+          }, Infinity),
+        ),
+      );
+    };
+    const low = -reachX(-1);
+    const high = reachX(1);
+    const outer = walls.filter((w) => far(w) > start);
+    const stops = [...new Set(outer.flatMap((w) => [w[0], w[2]]))].sort(
+      (a, b) => a - b,
+    );
+    // Cell i lies left of stop i; the last one lies right of every stop.
+    const ends = Array.from({ length: stops.length + 1 }, (_, i) => {
+      const left = i === 0 ? -Infinity : stops[i - 1];
+      const right = i === stops.length ? Infinity : stops[i];
+      if (right < low || left > high) return -Infinity;
+      return outer.reduce(
+        (end, w) =>
+          w[0] < right && w[2] > left ? Math.min(end, near(w)) : end,
+        Infinity,
+      );
+    });
+    const cell = (x: number) => firstAtLeast(stops, x);
+    return { sign, stops, ends, cell };
+  };
+  type Side = ReturnType<typeof build>;
+  const sides: { above?: Side; below?: Side } = {};
+  const side = (below: boolean) =>
+    below ? (sides.below ??= build(true)) : (sides.above ??= build(false));
+  return {
+    reaches(x, edge, below) {
+      const { sign, ends, cell } = side(below);
+      return sign * edge <= ends[cell(x)];
+    },
+    farthest(left, right, below) {
+      const { sign, stops, ends, cell } = side(below);
+      let end = -Infinity;
+      for (let i = cell(left); i < ends.length; i++) {
+        end = Math.max(end, ends[i]);
+        if (i < stops.length && stops[i] > right) break;
+      }
+      return sign * end;
+    },
+  };
+}
 
 /** Distinct coordinates within the limits, ascending. */
 function lines(values: readonly number[], low: number, high: number): number[] {
@@ -209,20 +310,22 @@ export function labelRoutes(
       const side = vertical ? 0 : 1;
       const step = vertical ? columns : 1;
       const blocked = vertical ? down : right;
-      for (let i = 0; i < across.length; i++) {
-        if (across[i] < plate[side] + CORNER) continue;
+      // The nearest line outside each of the two edges is the same for every
+      // connector that enters there.
+      const edges = [true, false].flatMap((before) => {
+        const edge = plate[1 - side + (before ? 0 : 2)];
+        const from = firstAtLeast(along, edge);
+        const k = before && along[from] !== edge ? from - 1 : from;
+        const gate = before ? k : k - 1;
+        return k >= 0 && gate >= 0 && gate + 1 < along.length
+          ? [{ edge, k, gate }]
+          : [];
+      });
+      const start = firstAtLeast(across, plate[side] + CORNER);
+      for (let i = start; i < across.length; i++) {
         if (across[i] > plate[side + 2] - CORNER) break;
         const first = vertical ? i : i * columns;
-        for (const before of [true, false]) {
-          // The nearest crossing outside this edge, with a free last run.
-          const edge = plate[1 - side + (before ? 0 : 2)];
-          let k = -1;
-          if (before) {
-            for (let j = 0; j < along.length && along[j] <= edge; j++) k = j;
-          } else k = along.findIndex((v) => v >= edge);
-          if (k < 0) continue;
-          const gate = before ? k : k - 1;
-          if (gate < 0 || gate + 1 >= along.length) continue;
+        for (const { edge, k, gate } of edges) {
           if (along[k] !== edge && blocked[first + gate * step]) continue;
           const node = first + k * step;
           for (let run = 0; run < levels.length; run++) {
@@ -260,8 +363,16 @@ export function labelRoutes(
           view[side + 2] - length,
         );
       const tops = spots(1, height);
+      // `clear` refuses a plate that touches an obstacle. Ask each column once
+      // which obstacles stand in it, not every plate about every obstacle.
+      const taken = near.map((o) => boxOf(o, 1 - SLACK));
       const plates = spots(0, width)
-        .flatMap((x) => tops.map((y) => ({ x, y, width, height })))
+        .flatMap((x) => {
+          const inColumn = taken.filter((w) => w[0] < x + width && w[2] > x);
+          return tops
+            .filter((y) => !inColumn.some((w) => w[1] < y + height && w[3] > y))
+            .map((y) => ({ x, y, width, height }));
+        })
         .map((rect) => {
           const [l, t, r, b] = boxOf(rect);
           const dx = Math.max(0, own[0] - r, l - own[2]);

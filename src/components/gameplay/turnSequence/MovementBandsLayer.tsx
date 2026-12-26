@@ -7,21 +7,18 @@ import type {
 
 import { HEX_COLORS, HEX_SIZE } from '@/constants/hexMap';
 
-import { projectMapPoint } from '../HexMapDisplay/projection';
 import { hexToPixel } from '../HexMapDisplay/renderHelpers';
 import {
-  PublishMovementMarks,
+  PlacedMovementMarks,
+  PublishMovementBands,
   useTabletopOccupied,
   useTabletopProjection,
   useTabletopScale,
   useTabletopVisibleRect,
 } from '../HexMapDisplay/TabletopContext';
-import {
-  placeThresholdMarks,
-  sharedSide,
-  type IMarkView,
-} from './movementBandMarks';
+import { sharedSide, type IMarkView } from './movementBandMarks';
 import { cameraWorldSize, type IScreenSizeBounds } from './movementTraceModel';
+import { fmt, layoutThresholdMarks } from './thresholdMarks';
 
 const STROKE_CAP = HEX_SIZE * 0.2;
 
@@ -78,15 +75,6 @@ const CONTOUR: Readonly<Record<MovementBandEdgeKind, IContourStyle>> = {
   },
 };
 
-const MARK_FONT = 11;
-const MARK_FONT_BOUNDS: IScreenSizeBounds = {
-  min: 11,
-  max: 13,
-  maxWorld: HEX_SIZE * 0.8,
-};
-
-const fmt = (n: number) => Math.round(n * 1000) / 1000;
-
 /**
  * Ground contours for the selected unit's legal movement: a walk perimeter,
  * the outer run perimeter and nearly black evasion thresholds with +N marks.
@@ -102,65 +90,33 @@ export const MovementBands = React.memo(function MovementBands({
 }): React.ReactElement | null {
   const projection = useTabletopProjection();
   const scale = useTabletopScale();
+  const publish = React.useContext(PublishMovementBands);
+  const center = projection?.center ?? hexToPixel;
   const viewport = useTabletopVisibleRect();
   const occupied = useTabletopOccupied();
-  const publish = React.useContext(PublishMovementMarks);
-  const center = projection?.center ?? hexToPixel;
-  const markFont = cameraWorldSize(MARK_FONT, scale, MARK_FONT_BOUNDS);
-  const markSize = React.useCallback(
-    (evasion: number) => ({
-      width: markFont * (0.62 * ('+' + evasion).length + 0.7),
-      height: markFont * 1.1,
-    }),
-    [markFont],
-  );
-  const marks = React.useMemo(
+  // The provider places the marks of the bands it knows. New bands, and a map
+  // that publishes nothing, are placed here.
+  const placed = React.useContext(PlacedMovementMarks);
+  const known =
+    placed?.source.cells === cells && placed.source.traces === traces;
+  const own = React.useMemo(
     () =>
-      placeThresholdMarks(cells, {
-        center,
-        scale,
-        occupied,
-        markSize,
-        traces,
-        viewport,
-        ...(projection ? { rotationStep: projection.rotationStep } : {}),
-      }).map(({ at, key, evasion }) => {
-        // Round once for both the SVG and the screen-space keepout.
-        const { width, height } = markSize(evasion);
-        return {
-          key,
-          evasion,
-          at: { x: fmt(at.x), y: fmt(at.y) },
-          rect: {
-            x: fmt(-width / 2),
-            y: fmt(-height / 2),
-            width: fmt(width),
-            height: fmt(height),
-            rx: fmt(height / 2),
-          },
-        };
-      }),
-    [cells, center, scale, occupied, markSize, traces, viewport, projection],
+      known
+        ? null
+        : layoutThresholdMarks(
+            { cells, traces },
+            { projection, scale, occupied, viewport },
+          ),
+    [known, cells, traces, projection, scale, occupied, viewport],
   );
-  const stroke = fmt(markFont * 0.1);
-  // The overlay and headings are siblings. Share precisely the rendered
-  // positions before paint, including the keyline and a small clear margin.
+  const { marks, font, stroke } = own ?? placed!;
+  // The unit names are siblings and keep off these marks. Hand over the
+  // cells, not the drawn marks: a camera move then needs no second pass.
   React.useLayoutEffect(() => {
-    if (!publish || !projection || !marks.length) return;
-    publish(
-      marks.map(({ at, rect }) => {
-        const xy = projectMapPoint(at, 'tabletop', projection.rotationStep);
-        const inset = (stroke * scale) / 2 + 2;
-        return {
-          x: (xy.x + rect.x) * scale - inset,
-          y: (xy.y + rect.y) * scale - inset,
-          width: rect.width * scale + 2 * inset,
-          height: rect.height * scale + 2 * inset,
-        };
-      }),
-    );
-    return () => publish([]);
-  }, [publish, projection, marks, scale, stroke]);
+    if (!publish || !cells.length) return;
+    publish({ cells, traces });
+    return () => publish(null);
+  }, [publish, cells, traces]);
   if (!cells.length) return null;
   const width = (kind: MovementBandEdgeKind) => {
     const style = CONTOUR[kind];
@@ -264,7 +220,7 @@ export const MovementBands = React.memo(function MovementBands({
             <text
               textAnchor="middle"
               dominantBaseline="central"
-              fontSize={fmt(markFont)}
+              fontSize={fmt(font)}
               fontWeight={700}
               fill={HEX_COLORS.movementBandEvasionEdge}
             >

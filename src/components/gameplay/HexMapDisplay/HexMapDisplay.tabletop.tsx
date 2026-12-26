@@ -1,9 +1,9 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 
 import type { GameSide, IUnitToken } from '@/types/gameplay';
 
+import type { ILabelRect } from '../tabletop/labelTypes';
 import type { IBoardSurroundSceneryRequest } from './HexMapDisplay.boardSurroundTabletop';
-import type { ViewportFrame } from './useMapInteraction.fitInsets';
 
 import {
   showTipBadge,
@@ -41,6 +41,10 @@ import {
   useTabletopScale,
   useTabletopVisibleRect,
 } from './TabletopContext';
+import {
+  sameFitInsets,
+  type ViewportFrame,
+} from './useMapInteraction.fitInsets';
 
 export function MapSurround(
   props: Pick<BoardSurroundLayerProps, 'hexes' | 'terrainLookup' | 'viewBox'>,
@@ -163,10 +167,16 @@ export function MapHeadingPlates({
     occupied,
     reserved,
   ]);
-  const overlayKeepouts = useMemo(
-    () => [...reserved, ...marks, ...(tip ? [tip.rect] : [])],
-    [reserved, marks, tip],
-  );
+  // The screen around the map renders again after a camera change, with new
+  // objects for the same route. Equal rectangles need no second layout.
+  const lastKeepouts = useRef<readonly ILabelRect[]>([]);
+  const overlayKeepouts = useMemo(() => {
+    const next = [...reserved, ...marks, ...(tip ? [tip.rect] : [])];
+    return sameFitInsets(lastKeepouts.current, next)
+      ? lastKeepouts.current
+      : next;
+  }, [reserved, marks, tip]);
+  lastKeepouts.current = overlayKeepouts;
   const foreground = (
     <TabletopWaypointContext.Provider value={tip}>
       {waypoints && <WaypointLayer {...waypoints} />}

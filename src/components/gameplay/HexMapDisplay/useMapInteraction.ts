@@ -61,6 +61,7 @@ import {
   overscanViewBox,
   transformedViewBoxForCamera,
   type CameraPoint,
+  type CameraState,
   type ViewBox,
 } from './useMapInteraction.camera';
 import { COMPACT_ZOOM_MAX, ZOOM_MAX } from './useMapInteraction.constants';
@@ -113,6 +114,8 @@ export interface MapInteractionState
   viewBox: ViewBox;
   zoom: number;
   pan: CameraPoint;
+  /** The camera an ease to a hex left from, while it runs. */
+  easeFrom?: CameraState | null;
   /**
    * Set the camera directly (map buttons). An updater receives the live
    * value, which a gesture in flight may have moved ahead of `zoom`/`pan`;
@@ -219,6 +222,7 @@ export function useMapInteraction(
     panRef: refs.panRef,
     zoomRef: refs.zoomRef,
     viewBoxRef: refs.viewBoxRef,
+    easeRafRef,
     setPan: setPanState,
     setZoom: setZoomState,
   });
@@ -446,7 +450,7 @@ export function useMapInteraction(
   const transformedViewBox = useMemo(() => {
     return transformedViewBoxForCamera({ pan, viewBox, zoom });
   }, [viewBox, zoom, pan]);
-  const { overscan } = preview;
+  const { easeFrom, overscan } = preview;
   const renderedViewBox = useMemo(
     () =>
       overscan > 0 && viewportSize && viewBox.width > 0 && viewBox.height > 0
@@ -483,6 +487,7 @@ export function useMapInteraction(
       viewBox,
       zoom,
       pan,
+      easeFrom,
       setZoom,
       setPan,
       ...layerInteraction,
@@ -504,6 +509,7 @@ export function useMapInteraction(
       viewBox,
       zoom,
       pan,
+      easeFrom,
       setZoom,
       setPan,
       layerInteraction,
