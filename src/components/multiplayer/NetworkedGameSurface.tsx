@@ -163,6 +163,8 @@ export interface INetworkedGameSurfaceProps {
   readonly fitViewport?: boolean;
   /** Hub navigation and room identity stay available before and during play. */
   readonly roomHeader?: React.ReactNode;
+  /** Host controls beside the paused board's waiting message. */
+  readonly rejoin?: React.ReactNode;
   readonly compactAvailability?: boolean;
   /** Read-only client mirror session; `null` until the seed event lands. */
   readonly mirrorSession: IGameSession | null;
@@ -313,6 +315,7 @@ function NetworkedBattle({
   mirrorSession: receivedSession,
   fitViewport = false,
   roomHeader,
+  rejoin,
   compactAvailability,
   mirrorEvents,
   seats,
@@ -655,6 +658,7 @@ function NetworkedBattle({
   const pauseOverlay = pauseNotice && (
     <MatchPauseOverlay
       info={pauseNotice}
+      rejoin={rejoin}
       seats={seats}
       markedPlayerId={away?.marked.includes(playerId) ? playerId : undefined}
     >
@@ -776,7 +780,6 @@ function NetworkedBattle({
     seats,
     mission: !!unitOwners,
     enabled: !paused && !crew.offline,
-    concedeRefusal: crew.concedeRefusal,
     onSend: onSendGameIntent,
   });
   const orders = (menuHost?: HTMLElement | null, detailsOnly = false) => (
@@ -856,7 +859,9 @@ function NetworkedBattle({
       {canRewind && (
         <NetworkedGmRewindControls rewind={rewind} paused={paused} />
       )}
-      {playsAsHost && !paused && results.ruling}
+      {(playsAsHost || (runsBattle && !crew.leadsMission)) &&
+        !paused &&
+        results.ruling}
       {(playsAsHost || (runsBattle && !completed)) && (
         <NetworkedGmCorrection
           session={mirrorSession}
@@ -891,6 +896,17 @@ function NetworkedBattle({
     const boardSide = localSide ?? GameSide.Player;
     const peer = mirrorSession.sideOwners?.[boardSide] ?? boardSide;
     const quiet = quietBattleStatus(tacticalLifecycle);
+    const choosingResult = !!state.customVictory && !completed && !spectator;
+    const battleStatus = (
+      <>
+        {guidance && <p>{guidance}</p>}
+        {quiet && (
+          <p className="text-text-theme-secondary text-xs">
+            {tacticalLifecycle.message}
+          </p>
+        )}
+      </>
+    );
     return (
       <section
         data-testid="networked-game-surface"
@@ -939,18 +955,16 @@ function NetworkedBattle({
             details={
               <aside
                 data-testid="networked-surface-side"
-                className="flex flex-col gap-3"
+                className={
+                  choosingResult ? styles.resultDetails : 'flex flex-col gap-3'
+                }
               >
                 {!paused && roomHeader}
-                {guidance && <p>{guidance}</p>}
-                {quiet && (
-                  <p className="text-text-theme-secondary text-xs">
-                    {tacticalLifecycle.message}
-                  </p>
-                )}
+                {!choosingResult && battleStatus}
                 {!completed && !spectator && orders(undefined, true)}
                 {revealPanel}
                 {details}
+                {choosingResult && battleStatus}
               </aside>
             }
             notice={

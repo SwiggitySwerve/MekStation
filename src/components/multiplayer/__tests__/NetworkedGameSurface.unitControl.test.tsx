@@ -63,14 +63,14 @@ const unit = (id: string, name: string, side: GameSide) => ({
 });
 
 /** Movement, with one of the crew's units active. */
-function crewBattle(): IGameSession {
+function crewBattle(condition = 'elimination'): IGameSession {
   const created = createGameSession(
     {
       // Rows two from the middle keep every unit inside a radius 4 board.
       mapRadius: 4,
       deployRow: 2,
       turnLimit: 0,
-      victoryConditions: ['elimination'],
+      victoryConditions: [condition],
       optionalRules: [],
     },
     [
@@ -426,6 +426,49 @@ describe('two players on one side of a hosted match', () => {
     expect(notice()).toHaveTextContent(
       'Bea is away. Dana now commands Locust until they return.',
     );
+  });
+
+  it('puts the result and concession ahead of routine sync status', () => {
+    show('pid_dana', crewBattle('custom:Hold the bridge.'));
+    openDetails();
+    const details = within(screen.getByTestId('networked-surface-side'));
+    const status = details.getByText('Tactical match is up to date.');
+    expect(details.getByTestId('declare-result')).toAppearBefore(status);
+    expect(details.getByTestId('concede-button')).toAppearBefore(status);
+  });
+
+  it('keeps the team refusal next to Concede and outside the proposal', () => {
+    show('pid_dana', crewBattle('custom:Hold the bridge.'));
+    openDetails();
+    const proposal = screen.getByTestId('declare-result');
+    fireEvent.click(within(proposal).getByText('Propose Result'));
+    const concession = screen.getByRole('group', { name: 'Concession' });
+    const concede = within(concession).getByRole('button', { name: 'Concede' });
+    expect(proposal).not.toContainElement(concede);
+    expect(concede).toBeDisabled();
+    const reason = within(concession).getByText(/A teammate still fights/);
+    expect(reason).toBeVisible();
+    // Keep the reason beside the button, with wrapping for very narrow panels.
+    expect(concession).toHaveClass('flex', 'flex-wrap', 'items-center');
+    expect(reason).not.toHaveClass('basis-full');
+    expect(reason).toAppearBefore(concede);
+    expect(concede).toHaveAccessibleDescription(reason.textContent!);
+    expect(
+      within(proposal).getByRole('button', { name: 'Propose Win' }),
+    ).toBeEnabled();
+    expect(onSendGameIntent).not.toHaveBeenCalled();
+  });
+
+  it('explains the loss before a player opens the separate confirmation', () => {
+    show('pid_cal', crewBattle('custom:Hold the bridge.'));
+    openDetails();
+    const concede = screen.getByRole('button', { name: 'Concede' });
+    expect(concede).toHaveAccessibleDescription(
+      'Your side loses if you confirm.',
+    );
+    fireEvent.click(concede);
+    expect(screen.getByTestId('concede-button-cancel')).toHaveFocus();
+    expect(onSendGameIntent).not.toHaveBeenCalled();
   });
 
   it('does not let one player concede while a teammate still fights', () => {

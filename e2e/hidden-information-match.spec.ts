@@ -134,6 +134,12 @@ async function pictures(
 ): Promise<void> {
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    if (name === 'declare-result') {
+      await expect(page.getByTestId('networked-gm-correction')).toBeInViewport({
+        ratio: 1,
+      });
+      await page.getByTestId('reset-view-btn').click({ trial: true });
+    }
     if (name === 'both-notices' || name === 'told-after-reload') {
       await info.attach(`${name}-${width}-measurements`, {
         body: JSON.stringify(await page.evaluate(measurePage)),
@@ -283,6 +289,16 @@ test('each side and a watcher learn of the enemy only by finding it', async ({
       await expect(
         seat.page.locator(`[data-slot-id="${enemy}"]`),
       ).not.toContainText(/unit|chosen/i);
+    // Both see who leads and where the running record is kept.
+    for (const { page } of [host, guest]) {
+      const roles = page.getByTestId('match-roles');
+      await expect(roles).toContainText('The App');
+      await expect(roles).toContainText('Only the Rules');
+      await expect(roles).toContainText('Nobody');
+      await expect(roles).toContainText(
+        'The battle and its secrets exist only on Hidden Host’s computer.',
+      );
+    }
     await both(host.page, 'lobby-host');
     await both(guest.page, 'lobby-guest');
 
@@ -420,10 +436,29 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
 
     await master.page.getByRole('button', { name: 'Leave Seat' }).click();
     await master.page.getByRole('button', { name: /^Set AI: Alpha/ }).click();
-    await expect(master.page.getByText(/You have no seat/)).toBeVisible();
+    for (const { page } of [master, guest]) {
+      const roles = page.getByTestId('match-roles');
+      await expect(roles).toContainText(
+        page === master.page
+          ? 'You are the game master.'
+          : 'Game Master runs the battle.',
+      );
+      await expect(page.getByTestId('lobby-actions')).toContainText(
+        'The rules decide the result.',
+      );
+      await expect(roles).toContainText(
+        page === master.page
+          ? 'You and the Rules'
+          : 'The Rules and Game Master',
+      );
+      await expect(roles).toContainText(
+        'The battle exists only on Game Master’s computer.',
+      );
+      await expect(roles).not.toContainText('secrets');
+    }
     await chooseUnit(master.page, 'Alpha 1', 'Warhammer WHM-6R');
     expect(told(master)).not.toMatch(/battlemaster/i);
-    await shot(master.page, 'game-master-lobby-1440');
+    await pictures(info, master.page, 'game-master-lobby');
     await master.page.getByRole('button', { name: 'Launch match' }).click();
 
     for (const id of [MINE, THEIRS])
@@ -969,6 +1004,83 @@ test('a host who only watches an open battle goes back, and everybody is told', 
     for (const page of [again.first, again.winner]) await walkForward(page);
   } finally {
     await Promise.all(seats.map(({ page }) => page.context().close()));
+    if (identities.length > 0)
+      await request.delete('/api/e2e/vault-identity', {
+        headers: HEADERS,
+        data: { ids: identities },
+      });
+  }
+});
+
+test('a playing host proposes a result and the other side can decline or agree', async ({
+  browser,
+  request,
+}, info) => {
+  const host = await openSeat(browser);
+  const guest = await openSeat(browser);
+  const identities: string[] = [];
+  try {
+    identities.push(await identity(request, 'Proposing Host'));
+    const roomCode = await hostMatch(host.page, 'Proposing Host', async () => {
+      await host.page.locator('#cm-objective').selectOption('custom');
+      await host.page
+        .getByLabel('Objective Description')
+        .fill('Hold the gate.');
+    });
+    await host.page.getByRole('button', { name: /^Set AI: Bravo/ }).click();
+    const launch = host.page.getByRole('button', { name: 'Launch Match' });
+    await expect(launch).toBeDisabled();
+    await expect(launch).toHaveAccessibleDescription(
+      /custom objective needs a player on each side.*leave your seat to become game master/i,
+    );
+    await pictures(info, host.page, 'custom-against-ai');
+    await host.page.getByRole('button', { name: 'Remove AI' }).click();
+    await expect(
+      host.page.getByRole('button', { name: /^Set AI: Bravo/ }),
+    ).toBeVisible();
+    identities.push(await identity(request, 'Answering Guest'));
+    await joinMatch(guest.page, roomCode);
+    await chooseUnit(host.page, 'Alpha 1', 'Warhammer WHM-6R');
+    await chooseUnit(guest.page, 'Bravo 1', 'BattleMaster BLR-1G');
+    await ready(host.page, 'alpha-1');
+    await ready(guest.page, 'bravo-1');
+    await host.page.getByRole('button', { name: 'Launch match' }).click();
+    await expect(unit(host.page, MINE)).toBeVisible({ timeout: 30000 });
+    await openBattleDetails(host.page, 'Match Details');
+    await expect(host.page.getByTestId('ruling')).toHaveCount(0);
+    await host.page.getByTestId('declare-result').locator('summary').click();
+    await pictures(info, host.page, 'declare-result');
+    const propose = async () => {
+      const control = host.page.getByTestId('declare-result');
+      if ((await control.getAttribute('open')) === null)
+        await control.locator('summary').click();
+      await host.page.getByTestId('declare-result-player').click();
+      await host.page.getByTestId('declare-result-player-confirm').click();
+      await expect(guest.page.getByTestId('result-proposal')).toContainText(
+        'Your opponent proposes that you lose. Accepting ends the battle.',
+      );
+    };
+    await propose();
+    await pictures(info, guest.page, 'answer-result');
+    await expect
+      .poll(() =>
+        guest.page
+          .getByTestId('battle-goal')
+          .evaluate((goal) => goal.scrollWidth <= goal.clientWidth),
+      )
+      .toBe(true);
+    await guest.page
+      .getByRole('button', { name: 'Decline', exact: true })
+      .click();
+    await expect(host.page.getByTestId('result-proposal')).toHaveCount(0);
+    expect(told(host)).not.toMatch(/battlemaster/i);
+    await propose();
+    await guest.page
+      .getByRole('button', { name: 'Accept Defeat', exact: true })
+      .click();
+    await expect.poll(() => battle(host)).toMatch(/"record":/);
+  } finally {
+    await Promise.all([host, guest].map(({ page }) => page.context().close()));
     if (identities.length > 0)
       await request.delete('/api/e2e/vault-identity', {
         headers: HEADERS,
