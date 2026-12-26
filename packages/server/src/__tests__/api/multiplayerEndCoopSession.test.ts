@@ -24,6 +24,7 @@ import {
   _resetDefaultMatchStore,
   getDefaultMatchStore,
 } from '@/lib/multiplayer/server/getDefaultMatchStore';
+import repairHandler from '@/pages/api/campaigns/[id]/repair';
 import createHandler from '@/pages/api/multiplayer/matches';
 import matchHandler from '@/pages/api/multiplayer/matches/[id]';
 import { writeCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
@@ -102,19 +103,21 @@ async function savedCampaign(): Promise<string> {
   return campaign.id;
 }
 
+const hosting = (campaignId: string) => ({
+  config: { mapRadius: 8, turnLimit: 20, fogOfWar: false },
+  layout: '1v1',
+  hostSeatKind: 'spectator',
+  displayName: 'Host',
+  coopCampaign: {
+    campaignId,
+    state: createEmptyCampaignState(campaignId),
+    arbitrationMode: 'host-review',
+  },
+});
+
 async function hostSession(campaignId: string): Promise<string> {
   const created = await call(createHandler, 'POST', {
-    body: {
-      config: { mapRadius: 8, turnLimit: 20, fogOfWar: false },
-      layout: '1v1',
-      hostSeatKind: 'spectator',
-      displayName: 'Host',
-      coopCampaign: {
-        campaignId,
-        state: createEmptyCampaignState(campaignId),
-        arbitrationMode: 'host-review',
-      },
-    },
+    body: hosting(campaignId),
   });
   expect(created.status).toBe(201);
   return String(created.json.matchId);
@@ -188,6 +191,41 @@ describe('DELETE /api/multiplayer/matches/:id on a co-op campaign session', () =
 
     const second = await hostSession(campaignId);
     expect(registry.get(second)?.host.getState().balance).toBe(balance);
+  });
+
+  it('nobody goes on in a damaged campaign once it is repaired', async () => {
+    const campaignId = await savedCampaign();
+    const old = await hostSession(campaignId);
+    const db = getSQLiteService().getDatabase();
+    // The marker still names a log, and its only step is gone.
+    db.pragma('foreign_keys = OFF');
+    db.exec('DROP TRIGGER event_journal_events_no_delete');
+    db.prepare('DELETE FROM event_journal_events WHERE stream_id = ?').run(
+      campaignId,
+    );
+    const stored = readCampaign(campaignId);
+    if (stored.kind !== 'ok') throw new Error(stored.kind);
+    const repair = () =>
+      call(repairHandler, 'POST', {
+        id: campaignId,
+        body: { source: 'record', version: stored.record.version },
+      });
+    expect((await repair()).status).toBe(409);
+
+    // MekStation started again: the session is stored, and nobody is in it.
+    _resetCampaignHostRegistry();
+    const repaired = await repair();
+    expect(repaired.status).toBe(200);
+    // A friend's device that comes back finds the old session over.
+    expect(await getCampaignHostRegistry().getOrCreate(old)).toBeNull();
+    const again = await call(createHandler, 'POST', {
+      body: hosting(campaignId),
+    });
+    expect(again).toMatchObject({
+      status: 409,
+      json: { code: 'CAMPAIGN_DAMAGED' },
+    });
+    await hostSession(String(repaired.json.campaignId));
   });
 
   it('refuses anybody but the host', async () => {

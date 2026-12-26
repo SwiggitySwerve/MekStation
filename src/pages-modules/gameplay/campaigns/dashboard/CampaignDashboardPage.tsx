@@ -549,7 +549,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
         contracts={liveCampaign?.missions}
       />
 
-      <HostOnly>
+      <HostOnly evenDamaged>
         <CampaignSaveStatusCard
           onResynced={() => setResyncs((count) => count + 1)}
         />
@@ -565,7 +565,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
         <p className="text-text-theme-secondary text-sm">
           Created {new Date(campaign.createdAt).toLocaleDateString()}
         </p>
-        <HostOnly to="delete this campaign">
+        <HostOnly to="delete this campaign" evenDamaged>
           <Button
             variant="danger"
             onClick={() => setShowDeleteConfirm(true)}

@@ -1,12 +1,20 @@
 import { act, render, screen } from '@testing-library/react';
 
 import { CampaignHeaderContent } from '@/pages-modules/gameplay/campaigns/dashboard/CampaignDashboardPage.sections';
+import {
+  noteCampaignBlocked,
+  useCampaignDamageStore,
+} from '@/stores/campaign/campaignRepair';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import {
   createGuestCoopSession,
   createHostCoopSession,
   type ICoopSession,
 } from '@/types/campaign/CoopSession';
+
+import { HostOnly } from '../HostOnly';
+
+afterEach(() => useCampaignDamageStore.setState({ damaged: {} }));
 
 /** The dashboard's day buttons, seen by somebody with this session. */
 function showDayButtons(coopSession: ICoopSession | undefined): void {
@@ -40,4 +48,13 @@ it.each([
   showDayButtons(session);
   expect(screen.getAllByRole('button')).toHaveLength(3);
   expect(screen.queryByTestId('host-only')).toBeNull();
+});
+
+it('shows a damaged campaign without what would change it', () => {
+  showDayButtons(undefined);
+  const { campaign } = useCampaignStore().getState();
+  act(() => noteCampaignBlocked(campaign!.id));
+  expect(screen.queryByRole('button')).toBeNull();
+  render(<HostOnly evenDamaged>Delete Campaign</HostOnly>);
+  expect(screen.getByText('Delete Campaign')).toBeInTheDocument();
 });

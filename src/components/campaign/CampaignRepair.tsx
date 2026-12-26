@@ -264,6 +264,7 @@ export function DamagedCampaignPage({
       {info === undefined && !error && <LoadingCards />}
       {info && (
         <CampaignPanel
+          className="max-w-xl"
           title={repaired ? 'Already Repaired' : 'Repair This Campaign'}
           note={`${info.detail} It is kept as it is and takes no changes.`}
           footer={
@@ -332,7 +333,7 @@ export function DamagedCampaignPage({
         error={error}
       >
         <p>
-          {name} and its saves are gone for good.{' '}
+          {name} and its saves will be gone for good.{' '}
           {repaired
             ? 'The repaired campaign stays.'
             : 'It cannot be repaired after that.'}
