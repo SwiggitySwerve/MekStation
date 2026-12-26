@@ -6,6 +6,7 @@ import type { GalleryTable } from './refine';
 
 import { archerCutLeftovers } from './archerCutLeftovers';
 import { atlasDishCuts } from './atlasDishCuts';
+import { cicadaCuts } from './cicadaCuts';
 import { clintHipCrownCuts } from './clintHipCrownCuts';
 import { crusaderCuts } from './crusaderCuts';
 import { cyclopsCuts } from './cyclopsCuts';
@@ -73,6 +74,7 @@ export function finalizeLimbCuts(
     orionCuts,
     jagermechTorsoCuts,
     jagermechWaistTrim,
+    cicadaCuts,
     crusaderCuts,
     enforcerCuts,
     griffinCuts,
