@@ -12,7 +12,6 @@ import {
   fieldedVehicleTable,
   type IUnitTable,
 } from '@/lib/campaign/factionUnitTables';
-import { OPFOR_BV_TOLERANCE } from '@/services/generators/OpForGeneratorService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { isContract, type IMission } from '@/types/campaign/Mission';
 
@@ -23,8 +22,9 @@ import { stableStringHash } from './materializeCampaignMissionEncounter.forceUni
 /** Forces drawn before the one closest to the wanted strength is taken. */
 const DRAWS = 40;
 /**
- * With vehicles, the kinds of the lances are rolled again when no draw comes this
- * near to the wanted strength, and so often at most.
+ * A draw adds units until it comes this near to the wanted strength. With
+ * vehicles, the kinds of the lances are rolled again when no draw does, and so
+ * often at most.
  */
 const NEAR = 0.05;
 const ROLLS = 8;
@@ -88,7 +88,7 @@ export function selectBattleOpponents({
   readonly airSupport?: boolean;
   readonly playerBV: number;
   readonly playerUnits: number;
-  /** The most units the map can hold, where that is known. */
+  /** The most units the map or the formation can hold, where that is known. */
   readonly unitLimit?: number;
   readonly seed: string;
   /** Whether a design can fight in this battle; others are never drawn. */
@@ -117,7 +117,7 @@ export function selectBattleOpponents({
         Array.from({ length: DRAWS }, () =>
           selectUnitsFromRAT(table, target, {
             maxUnits,
-            bvTolerance: OPFOR_BV_TOLERANCE,
+            bvTolerance: NEAR,
             randomFn: random,
           }),
         ),
