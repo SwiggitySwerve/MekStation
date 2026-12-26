@@ -28,6 +28,7 @@ import {
 } from '@/lib/events/journal/EventJournalContract';
 import {
   hydrateSQLiteEventRow,
+  sqliteStreamFingerprint,
   scanSQLiteStreamPage,
 } from '@/lib/events/journal/SQLiteEventJournalHydration';
 
@@ -37,7 +38,6 @@ import {
   JournalCampaignEventStore,
   type ICampaignJournalEnvelope,
 } from '../sync/JournalCampaignEventStore';
-import { hashSoloJournalRowTuple } from './soloJournalProofCache';
 
 /** The marker store's read result, narrowed to what authority needs. */
 export type CampaignMarkerRead =
@@ -50,13 +50,16 @@ export interface IResolveCampaignAuthorityDeps {
   readonly journal: () => IEventJournal<ICampaignJournalEnvelope>;
 }
 
-/**
- * Fingerprints of the stored events that passed the journal's check in this
- * process: every column and relation the check reads. The check depends on
- * nothing else, so an event with a known fingerprint would pass again. Kept
- * until the process ends, one short key per event.
- */
-const intactEvents = new Set<string>();
+interface ICheckedPrefix {
+  readonly revision: number;
+  readonly digest: unknown;
+  readonly content: string;
+}
+
+const checkedPrefixes = new WeakMap<
+  Database.Database,
+  Map<string, ICheckedPrefix>
+>();
 
 /** What a stored log is, and for a damaged one what is wrong with it. */
 interface ICheckedLog {
@@ -87,23 +90,37 @@ function streamHead(db: Database.Database, campaignId: string) {
 }
 
 /**
- * Checks the campaign's stored log. Every stored event is read on every call,
- * but only those whose stored content has not passed before are parsed and
- * hashed again. The events must also follow each other without a gap, each
- * naming the digest of the one before, up to the recorded head: that finds an
- * event that was deleted, or moved out of the log.
+ * Re-read the entire prefix in the same transaction as the tail and head.
+ * Only an exact content match can reuse validation up to the stored digest.
+ * A rollback or even a file replacement invisible to SQLite's change counters
+ * therefore needs no special invalidation.
  */
 function checkStoredLog(
   db: Database.Database,
   campaignId: string,
 ): ICheckedLog {
-  const stream = [CAMPAIGN_STREAM_TYPE, campaignId, ROOT_EVENT_BRANCH_ID];
+  const stream = [
+    CAMPAIGN_STREAM_TYPE,
+    campaignId,
+    ROOT_EVENT_BRANCH_ID,
+  ] as const;
   // One transaction: an append by another process between two reads would
   // look like a missing event.
   return db.transaction((): ICheckedLog => {
     const head = streamHead(db, campaignId);
-    let revision = 0;
-    let digest: unknown = null;
+    const prefixes =
+      checkedPrefixes.get(db) ?? new Map<string, ICheckedPrefix>();
+    const prior = prefixes.get(campaignId);
+    const fingerprint = sqliteStreamFingerprint(db, stream);
+    const verified =
+      prior &&
+      head &&
+      head.revision >= prior.revision &&
+      fingerprint(prior.revision) === prior.content
+        ? prior
+        : null;
+    let revision = verified?.revision ?? 0;
+    let digest: unknown = verified?.digest ?? null;
     try {
       let count: number;
       do {
@@ -116,16 +133,12 @@ function checkStoredLog(
             afterRevision: revision,
             limit: EVENT_JOURNAL_MAX_PAGE_SIZE,
           },
-          (row, relations, hydrate) => {
+          (row, _relations, hydrate) => {
             const step = revision + 1;
-            const content = hashSoloJournalRowTuple(row, relations, 'intact');
-            if (!intactEvents.has(content)) {
-              try {
-                hydrate();
-              } catch {
-                throw new DamagedLog(step, false);
-              }
-              intactEvents.add(content);
+            try {
+              hydrate();
+            } catch {
+              throw new DamagedLog(step, false);
             }
             if (row.streamRevision !== step) throw new DamagedLog(step, true);
             if (row.previousStreamEventDigest !== digest)
@@ -155,6 +168,14 @@ function checkStoredLog(
         hasStream: true,
         damage: damageSentence(error, stored, head?.revision ?? last ?? 0),
       };
+    }
+    if (revision > (verified?.revision ?? 0)) {
+      prefixes.set(campaignId, {
+        revision,
+        digest,
+        content: fingerprint(revision),
+      });
+      checkedPrefixes.set(db, prefixes);
     }
     return { hasStream: revision > 0 };
   })();
