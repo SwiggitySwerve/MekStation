@@ -3,6 +3,9 @@
  * host's screen.
  */
 
+/** Time for the players to read the result and for a friend's copy to finish. */
+export const HOME_DOOR_LINGER_MINUTES = 10;
+
 export interface IHomeDoorGuestStatus {
   readonly displayName: string;
   readonly playerId: string;

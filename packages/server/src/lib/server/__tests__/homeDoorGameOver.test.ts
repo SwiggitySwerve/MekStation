@@ -1,6 +1,7 @@
 /**
  * @jest-environment node
  */
+import { HOME_DOOR_LINGER_MINUTES } from '@/lib/multiplayer/homeDoorStatus';
 import { MatchNotFoundError } from '@/lib/multiplayer/server/IMatchStore';
 
 import { watchGameOver } from '../homeDoorGameOver';
@@ -27,8 +28,14 @@ afterEach(() => {
 it('waits ten minutes after the end, and tells once', async () => {
   await jest.advanceTimersByTimeAsync(60 * MINUTE);
   mockMeta.mockResolvedValue({ status: 'completed' });
-  await jest.advanceTimersByTimeAsync(9 * MINUTE);
+  expect(HOME_DOOR_LINGER_MINUTES).toBe(10);
+  // The next poll sees completion. Give guests the full advertised interval.
+  await jest.advanceTimersByTimeAsync(
+    30_000 + HOME_DOOR_LINGER_MINUTES * MINUTE - 1,
+  );
   expect(onOver).not.toHaveBeenCalled();
+  await jest.advanceTimersByTimeAsync(1);
+  expect(onOver).toHaveBeenCalledTimes(1);
   await jest.advanceTimersByTimeAsync(20 * MINUTE);
   expect(onOver).toHaveBeenCalledTimes(1);
 });
