@@ -305,7 +305,10 @@ export interface ILocationDestroyedPayload {
   readonly location: string;
   readonly cascadedTo?: string;
   readonly viaTransfer?: boolean;
-  /** An arm or leg blown off whole, which stays lying in the hex. */
+  /**
+   * An arm, leg or head blown off whole, whatever it had left. Absent on a head
+   * in older records.
+   */
   readonly blownOff?: true;
 }
 

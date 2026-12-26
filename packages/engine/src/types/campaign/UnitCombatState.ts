@@ -57,7 +57,10 @@ export interface IUnitCombatState {
   readonly currentArmorPerLocation: Readonly<Record<string, number>>;
   /** Current internal structure remaining per location. */
   readonly currentStructurePerLocation: Readonly<Record<string, number>>;
-  /** Locations whose internal structure has reached zero. */
+  /**
+   * Locations the unit has lost. A limb on this list with structure left was
+   * blown off whole (`repair/blownOffLimb.ts`).
+   */
   readonly destroyedLocations: readonly string[];
   /** Components destroyed across all battles (deduped by location+slot). */
   readonly destroyedComponents: readonly IDestroyedComponent[];

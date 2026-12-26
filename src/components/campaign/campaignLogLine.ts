@@ -101,6 +101,7 @@ const MESSAGE_KINDS: readonly (readonly [
   [/^Could not restock /, 'warning'],
   [/^Repair completed for /, 'repair', 'done'],
   [/^Repair blocked for /, 'repair', 'failed'],
+  [/^Repairs of .+: \d+ jobs joined into \d+$/, 'repair'],
   [/^Maintenance check of [^:]+: rolled \d/, 'maintenance'],
   [/^Maintenance (?:raised|lowered) the quality of /, 'maintenance'],
   [/^No technician had time to maintain /, 'maintenance'],
@@ -298,6 +299,7 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     [/^Restocked /, 'restocked'],
     [/^Could not restock /, 'warning', 'not restocked:'],
     [/^Repair (?:completed|blocked) for /, 'repair'],
+    [/^Repairs of (?=.+: \d+ jobs joined into \d+$)/, 'repair'],
     [/^Maintenance check of (?=[^:]+: rolled \d)/, 'maintenance'],
     [/(?<=^Maintenance check of [^:]+): rolled (?=\d)/, 'roll'],
     [/(?<=^Maintenance check of [^:]+: rolled \d+), needed (?=\d)/, 'target'],
@@ -325,7 +327,7 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
       'quality',
     ],
     [
-      /(?<=^Maintenance (?:check of .*; quality (?:rose|fell)|(?:raised|lowered) the quality of .+) from [A-F]|^No technician had time to maintain .+\. Maintenance lowered the quality of .+ from [A-F]) to (?=[A-F]\.)/,
+      /(?<=^Maintenance (?:check of .*; quality (?:rose|fell)|(?:raised|lowered) the quality of .+) from [A-F]|^No technician had time to maintain .+\. Maintenance (?:raised|lowered) the quality of .+ from [A-F]) to (?=[A-F]\.)/,
       undefined,
       ' →',
     ],
@@ -337,9 +339,14 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     [/^No technician had time to maintain /, 'maintenance'],
     [
       // What came of it can follow in the same line; a name can hold a period.
-      /(?<=^No technician had time to maintain (?:(?!\. (?:Maintenance lowered|A bad maintenance check) ).)+)\.(?=$| (?:Maintenance lowered|A bad maintenance check) )/,
+      /(?<=^No technician had time to maintain (?:(?!\. (?:Maintenance (?:raised|lowered)|A bad maintenance check) ).)+)\.(?=$| (?:Maintenance (?:raised|lowered)|A bad maintenance check) )/,
       'failed',
       'no technician time',
+    ],
+    [
+      /(?<=^No technician had time to maintain .+\.) Maintenance raised the quality of .+ from (?=[A-F] to [A-F]\.)/,
+      'better',
+      'quality',
     ],
     [
       /(?<=^No technician had time to maintain .+\.) Maintenance lowered the quality of .+ from (?=[A-F] to [A-F]\.)/,
