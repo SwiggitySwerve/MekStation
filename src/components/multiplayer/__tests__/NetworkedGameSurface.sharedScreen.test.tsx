@@ -49,7 +49,7 @@ const SEATS: readonly IMatchSeat[] = defaultSeats('1v1').map((seat) => ({
 }));
 
 /** A battle at the first order of the phase, Alpha to go first. */
-function battleAt(phase: GamePhase): IGameSession {
+function battleAt(phase: GamePhase, teams = false): IGameSession {
   const dice = [6, 6, 1, 1];
   const unit = (id: string, side: GameSide) => ({
     id,
@@ -70,7 +70,12 @@ function battleAt(phase: GamePhase): IGameSession {
             victoryConditions: ['elimination'],
             optionalRules: [],
           },
-          [unit(ALPHA, GameSide.Player), unit(BRAVO, GameSide.Opponent)],
+          [
+            unit(ALPHA, GameSide.Player),
+            ...(teams ? [unit('ally', GameSide.Player)] : []),
+            unit(BRAVO, GameSide.Opponent),
+            ...(teams ? [unit('rival', GameSide.Opponent)] : []),
+          ],
           {
             sequencedTurns: true,
             id: 'one-computer',
@@ -284,3 +289,83 @@ it('shows a player with one side none of this', () => {
   expect(cover()).toBeNull();
   expect(screen.queryByTestId('shared-turn')).toBeNull();
 });
+
+it.each(['Alpha', 'Bravo'])(
+  'keeps a paused %s vote private until Continue',
+  (side) => {
+    const alpha = side === 'Alpha';
+    const start = battleAt(GamePhase.WeaponAttack, true);
+    const session = alpha ? start : passPhaseActivation(start, ALPHA);
+    const seats = defaultSeats('2v2').map((seat, i) => ({
+      ...seat,
+      ready: true,
+      occupant: {
+        playerId: [HOST, 'pid_bea', HOST, 'pid_cal'][i],
+        displayName: ['Hana', 'Bea', 'Hana', 'Cal'][i],
+      },
+    }));
+    const pending = alpha ? 'bravo-2' : 'alpha-2';
+    const send = jest.fn(() => true);
+    const answer = jest.fn();
+    render(
+      <NetworkedGameSurface
+        mirrorSession={session}
+        mirrorEvents={session.events}
+        seats={seats}
+        playerId={HOST}
+        hostPlayerId={HOST}
+        status="paused"
+        fitViewport
+        pausedInfo={{
+          reason: 'peer-pending',
+          pendingSlots: [pending],
+          graceRemainingMs: 0,
+          pendingExpiresAtMs: null,
+        }}
+        closedInfo={null}
+        intentError={null}
+        onClearIntentError={jest.fn()}
+        onSendGameIntent={send}
+        onAway={answer}
+        disconnectedSlots={[pending]}
+        away={{
+          marked: [],
+          votes: [
+            {
+              slotId: alpha ? 'alpha-2' : 'bravo-2',
+              by: alpha ? 'pid_bea' : 'pid_cal',
+              standIn: 'gives-up',
+              proposalNumber: 2,
+            },
+          ],
+        }}
+      />,
+    );
+    const pause = () => screen.getByTestId('match-pause-overlay');
+    expect(pause()).toHaveTextContent(
+      alpha ? 'Waiting for Cal' : 'Waiting for Bea',
+    );
+    expect(screen.queryByText(/wants to concede/)).toBeNull();
+    expect(
+      screen.queryByRole('button', {
+        name: /Decline|Concede|Take Over|Computer/,
+      }),
+    ).toBeNull();
+    expect(pause()).toContainElement(cover());
+    expect(board()).toHaveAttribute('inert');
+    expect(send).not.toHaveBeenCalled();
+    expect(answer).not.toHaveBeenCalled();
+    takeOver(side);
+    expect(cover()).toBeNull();
+    expect(pause()).toHaveFocus();
+    expect(pause()).toHaveTextContent(
+      alpha ? 'Bea wants to concede' : 'Cal wants to concede',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
+    expect(answer).toHaveBeenCalledWith({
+      kind: 'DeclineConcede',
+      side: alpha ? 'player' : 'opponent',
+      proposalNumber: 2,
+    });
+  },
+);

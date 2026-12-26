@@ -344,7 +344,7 @@ describe('two players on one side of a hosted match', () => {
     pausedInfo: IMatchPausedInfo | null = null,
     away?: IAwayState,
   ) {
-    render(
+    const page = (state = away) => (
       <NetworkedGameSurface
         fitViewport
         mirrorSession={buildMirrorSession(session.events)}
@@ -359,10 +359,12 @@ describe('two players on one side of a hosted match', () => {
         onClearIntentError={jest.fn()}
         onSendGameIntent={onSendGameIntent}
         onAway={onAway}
-        away={away}
+        away={state}
         disconnectedSlots={pausedInfo?.pendingSlots}
-      />,
+      />
     );
+    const view = render(page());
+    return (next: IAwayState) => view.rerender(page(next));
   }
 
   function expectAboveMap(element: HTMLElement) {
@@ -479,6 +481,7 @@ describe('two players on one side of a hosted match', () => {
         fireEvent.click(button(label)!);
         expect(onAway).toHaveBeenCalledWith({
           kind: 'DeclineConcede',
+          proposalNumber: 1,
           side: 'player',
         });
       },
@@ -504,7 +507,9 @@ describe('two players on one side of a hosted match', () => {
       expect(onSendGameIntent).not.toHaveBeenCalled();
       fireEvent.click(screen.getByTestId('concede-button-confirm'));
       expect(onSendGameIntent).toHaveBeenCalledWith(
-        expect.objectContaining({ payload: { side: 'player' } }),
+        expect.objectContaining({
+          payload: { side: 'player', proposalNumber: 1 },
+        }),
       );
     });
 
@@ -552,6 +557,35 @@ describe('two players on one side of a hosted match', () => {
       expect(onAway).not.toHaveBeenCalled();
     });
 
+    it.each([null, pausedFor('bravo-1')])(
+      'disarms a replaced proposal and answers only its successor (%j)',
+      (pause) => {
+        const first = votes('pid_dana');
+        const update = show('pid_bea', battle, pause, first);
+        fireEvent.click(button('Agree to Concede')!);
+        expect(screen.getByTestId('concede-button-confirm')).toBeVisible();
+        update({
+          ...first,
+          votes: first.votes.map((vote) => ({ ...vote, proposalNumber: 2 })),
+        });
+        expect(screen.queryByTestId('concede-button-confirm')).toBeNull();
+        expect(onSendGameIntent).not.toHaveBeenCalled();
+        fireEvent.click(button('Decline')!);
+        expect(onAway).toHaveBeenCalledWith({
+          kind: 'DeclineConcede',
+          side: 'player',
+          proposalNumber: 2,
+        });
+        fireEvent.click(button('Agree to Concede')!);
+        fireEvent.click(screen.getByTestId('concede-button-confirm'));
+        expect(onSendGameIntent).toHaveBeenCalledWith(
+          expect.objectContaining({
+            payload: { side: 'player', proposalNumber: 2 },
+          }),
+        );
+      },
+    );
+
     it('starts with a proposal', () => {
       show('pid_dana');
       openDetails();
@@ -581,6 +615,7 @@ describe('two players on one side of a hosted match', () => {
       fireEvent.click(button('Decline')!);
       expect(onAway).toHaveBeenLastCalledWith({
         kind: 'DeclineConcede',
+        proposalNumber: 1,
         side: 'player',
       });
       const agree = button('Agree to Concede')!;
@@ -612,6 +647,7 @@ describe('two players on one side of a hosted match', () => {
       fireEvent.click(button('Take Back')!);
       expect(onAway).toHaveBeenLastCalledWith({
         kind: 'DeclineConcede',
+        proposalNumber: 1,
         side: 'player',
       });
     });
