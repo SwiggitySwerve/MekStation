@@ -131,6 +131,17 @@ export function coopMissionEncounterSettings(
             },
           ]),
       ...(config.forceRetreat ? [{ type: VictoryConditionType.Retreat }] : []),
+      ...(config.mission
+        ? [{ type: VictoryConditionType.Mission, mission: config.mission }]
+        : []),
+      ...(config.customObjective === undefined
+        ? []
+        : [
+            {
+              type: VictoryConditionType.Custom,
+              description: config.customObjective,
+            },
+          ]),
       // No condition reads back as the default turn limit.
       ...(defaultLimit
         ? []
