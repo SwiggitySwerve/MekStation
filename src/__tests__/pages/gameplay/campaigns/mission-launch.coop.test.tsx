@@ -520,6 +520,13 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
         await act(async () => {
           screen.getByTestId(`participation-${choice}`).click();
         });
+        expect(
+          screen.getByTestId('coop-join-mission'),
+        ).toHaveAccessibleDescription(
+          choice === 'deploy'
+            ? /join opens the battle if it’s ready/i
+            : /join returns you to the campaign/i,
+        );
         await act(async () => {
           screen.getByTestId('coop-join-mission').click();
         });
@@ -2121,7 +2128,29 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
       const socket = sockets[0];
       socket.open();
       await act(async () => socket.inject(ownPick('force-host', 'deploy')));
-      expect(forces).toHaveTextContent('Hana (Host): Force force-host');
+      expect(forces).toHaveTextContent(
+        'Hana (Host): Deploying with Force force-host',
+      );
+      expect(forces).toHaveTextContent(
+        /the host chooses visibility before launch/i,
+      );
+      const goal = screen.getByText('Destroy All');
+      expect(goal).toBeVisible();
+      expect(
+        goal.compareDocumentPosition(screen.getByTestId('coop-join-mission')),
+      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(screen.getByTestId('coop-launch-battle')).not.toHaveTextContent(
+        'Goal',
+      );
+      expect(screen.getByTestId('coop-launch-battle')).toHaveTextContent(
+        'If Refused',
+      );
+      expect(
+        screen.getByText('In open play,').closest('p'),
+      ).not.toHaveTextContent(/nobody can rewind/i);
+      expect(
+        screen.getByText('With hidden information,').closest('p'),
+      ).toHaveTextContent(/nobody can rewind/i);
       expect(forces).not.toHaveTextContent(/game master|custom objective/i);
       expect(forces).toHaveTextContent(
         /in open play, only the host can rewind/i,
@@ -2138,6 +2167,10 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
         }),
       );
       expect(forces).toHaveTextContent('Hana (Host): Command HQ');
+      expect(forces).toHaveTextContent(
+        /the host chooses visibility before launch/i,
+      );
+      expect(goal).toBeVisible();
       expect(forces).toHaveTextContent(
         /the host is the game master.*can rewind/i,
       );
@@ -2285,6 +2318,9 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     await act(async () => sockets[0].inject(hostPick(1)));
     expect(mockLoadPersistedCampaign).toHaveBeenCalledTimes(1);
     view.rerender(<CoopMissionLaunchPage />);
+    expect(screen.getByTestId('coop-join-mission')).toHaveAccessibleDescription(
+      /join returns you to the campaign/i,
+    );
     expect(screen.getByTestId('coop-reinforcements')).toHaveTextContent(
       /turned back/i,
     );
@@ -2444,6 +2480,48 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
 
     expect(screen.queryByTestId('coop-participation-refusal')).toBeNull();
     expect(screen.getByTestId('coop-launch-mission')).not.toBeDisabled();
+  });
+
+  it('keeps the mission choices and refusal consequence beside the reviewed rules summary', async () => {
+    const fetchRules = jest.spyOn(global, 'fetch').mockImplementation(
+      async (url) =>
+        ({
+          ok: String(url).includes('/battle-rules?'),
+          status: 200,
+          json: async () => ({
+            campaignId: CAMPAIGN,
+            sessionId: MATCH,
+            editHead: null,
+            selection: {
+              baseId: 'mekstation',
+              baseVersion: 1,
+              overrides: {},
+              revision: 1,
+            },
+            status: 'active',
+            offerId: '6f1c7a52-6a4e-4d43-9b7a-3c1f0e2d9a11',
+            reviewed: true,
+            awaitingCount: 0,
+          }),
+        }) as Response,
+    );
+    mockGetCampaign.mockReturnValue(makeTravelCampaign());
+    try {
+      await act(async () => render(<CoopMissionLaunchPage />));
+      const rules = screen.getByTestId('shared-battle-rules');
+      expect(rules.querySelector('summary')).toHaveTextContent(
+        /Battle Rules.*Using defaults/,
+      );
+      expect(screen.getByText('Refresh Rules')).not.toBeVisible();
+      expect(screen.getByTestId('participation-deploy')).toBeVisible();
+      expect(screen.getByTestId('participation-command-hq')).toBeVisible();
+      expect(screen.getByTestId('coop-launch-battle')).toHaveTextContent(
+        /If Refused.*Counts as Lost/,
+      );
+      expect(screen.getByTestId('coop-launch-mission')).toBeVisible();
+    } finally {
+      fetchRules.mockRestore();
+    }
   });
 
   it('reads the rules again when the server says a member reviewed them', async () => {

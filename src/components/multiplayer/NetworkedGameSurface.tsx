@@ -168,6 +168,8 @@ export interface INetworkedGameSurfaceProps {
   readonly fitViewport?: boolean;
   /** Hub navigation and room identity stay available before and during play. */
   readonly roomHeader?: React.ReactNode;
+  /** Host controls beside the paused board's waiting message. */
+  readonly rejoin?: React.ReactNode;
   readonly compactAvailability?: boolean;
   /** Read-only client mirror session; `null` until the seed event lands. */
   readonly mirrorSession: IGameSession | null;
@@ -329,6 +331,7 @@ function NetworkedBattle({
   mirrorSession: receivedSession,
   fitViewport = false,
   roomHeader,
+  rejoin,
   compactAvailability,
   mirrorEvents,
   seats,
@@ -721,6 +724,7 @@ function NetworkedBattle({
     <MatchPauseOverlay
       key={handoff ? 'handoff' : 'pause'}
       info={pauseNotice}
+      rejoin={rejoin}
       seats={seats}
       markedPlayerId={away?.marked.includes(playerId) ? playerId : undefined}
     >
@@ -967,6 +971,13 @@ function NetworkedBattle({
         onReconnect={onReconnect}
       />
     );
+    const choosingResult = !!state.customVictory && !completed && !spectator;
+    const battleStatus = (
+      <>
+        {guidance && <p>{guidance}</p>}
+        {quiet && lifecycle}
+      </>
+    );
     return (
       <section
         data-testid="networked-game-surface"
@@ -1020,15 +1031,17 @@ function NetworkedBattle({
             details={
               <aside
                 data-testid="networked-surface-side"
-                className="flex flex-col gap-3"
+                className={
+                  choosingResult ? styles.resultDetails : 'flex flex-col gap-3'
+                }
               >
                 {!paused && roomHeader}
                 {presenceCheck}
-                {guidance && <p>{guidance}</p>}
-                {quiet && lifecycle}
+                {!choosingResult && battleStatus}
                 {!completed && !spectator && orders(undefined, true)}
                 {revealPanel}
                 {details}
+                {choosingResult && battleStatus}
               </aside>
             }
             notice={

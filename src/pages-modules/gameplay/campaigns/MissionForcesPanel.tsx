@@ -129,7 +129,7 @@ export function MissionForcesPanel({
   const reasonAtDeploy = !canDeploy && held.size > 0;
 
   return (
-    <div className="space-y-4" data-testid="mission-forces">
+    <div className="space-y-3" data-testid="mission-forces">
       <CoopParticipationPicker
         playerName={isGameMaster ? 'You (Host)' : 'You (Guest)'}
         hostHiddenInformation={isGameMaster ? hidden : undefined}
@@ -231,19 +231,25 @@ function GuestBattleRoles({
 }): React.ReactElement {
   return (
     <div className="text-text-theme-secondary mt-1 space-y-1 text-sm">
+      <p>
+        The host chooses visibility before launch. Only the host sees that
+        choice here.
+      </p>
       {choice === 'command-hq' ? (
-        <p>
-          The host is the game master, sees both sides and can rewind. With
-          hidden information, the rules and the host can reveal units.
-        </p>
+        <p>The host is the game master, sees both sides and can rewind.</p>
       ) : (
         <p>
-          In open play, only the host can rewind.{' '}
-          {customObjective
-            ? 'With hidden information, the host must stay in Command HQ, where they can reveal units and rewind.'
-            : 'With hidden information, the app referees. Only the rules reveal units. Nobody can rewind.'}
+          <strong>In open play,</strong> only the host can rewind.
         </p>
       )}
+      <p>
+        <strong>With hidden information,</strong>{' '}
+        {choice === 'command-hq'
+          ? 'the rules and the host can reveal units.'
+          : customObjective
+            ? 'the host must stay in Command HQ, where they can reveal units and rewind.'
+            : 'the app referees. Only the rules reveal units. Nobody can rewind.'}
+      </p>
       <p>
         {customObjective
           ? 'The host decides the result of the custom objective.'
@@ -264,7 +270,9 @@ function pickText(
     (record.role === 'host' && hostChoice === 'command-hq')
   )
     return 'Command HQ';
-  return (
-    forces.find((force) => force.id === record.forceId)?.name ?? 'Deploying'
-  );
+  const force = forces.find((entry) => entry.id === record.forceId);
+  if (!force) return 'Deploying';
+  return record.role === 'host' && hostChoice === 'deploy'
+    ? `Deploying with ${force.name}`
+    : force.name;
 }

@@ -187,6 +187,7 @@ function adaptConstruction(
     fullUnit,
     { side, position, facing },
     initialDamage,
+    options.secret,
   );
   if (smallUnit) return smallUnit;
   const isVehicle = isVehicleDefinition(fullUnit);
@@ -233,18 +234,17 @@ function adaptConstruction(
   const criticalSlots = criticalSlotsFromFullUnit(fullUnit);
   const weapons = chassisIdentity
     ? mountMekWeapons(
-        extractWeapons(
-          rawEquipment,
-          fullUnit.id,
-          unitData,
-          mekWeaponTechnology(unitData.techBase, criticalSlots),
-        ),
+        extractWeapons(rawEquipment, fullUnit.id, unitData, {
+          technologyOf: mekWeaponTechnology(unitData.techBase, criticalSlots),
+          secret: options.secret,
+        }),
         criticalSlots,
       )
     : extractWeapons(
         rawEquipment,
         fullUnit.id,
         vehicle ? { ...unitData, ...vehicle } : unitData,
+        { secret: options.secret },
       );
   const pods = vehicle ? vehiclePods(vehicle.equipment, fullUnit.id) : [];
   const initiativeEquipment = hydrateInitiativeEquipmentFromFullUnit(fullUnit);
@@ -335,12 +335,14 @@ function adaptSmallUnit(
   fullUnit: IFullUnit,
   placement: Pick<IAdaptedUnit, 'side' | 'position' | 'facing'>,
   initialDamage: Readonly<Record<string, number>>,
+  secret = false,
 ): IAdaptedUnit | undefined {
   const protoMech = isProtoMechDefinition(fullUnit)
-    ? adaptProtoMechConstruction(fullUnit)
+    ? adaptProtoMechConstruction(fullUnit, secret)
     : undefined;
   if (protoMech) applyInitialDamageToArmor(protoMech.armor, initialDamage);
-  const construction = protoMech ?? adaptSmallUnitConstruction(fullUnit);
+  const construction =
+    protoMech ?? adaptSmallUnitConstruction(fullUnit, secret);
   if (!construction) return undefined;
   const { weapons, ...facts } = construction;
   const movement = {

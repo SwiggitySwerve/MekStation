@@ -18,6 +18,7 @@ import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
 
 import { LobbyMenu } from '../LobbyMenu';
 import { LobbyPanel } from '../LobbyPanel';
+import { RoomCode } from '../RoomCode';
 
 /** A 2v2 lobby: the host and a guest seated, one computer seat, one empty. */
 const seats: IMatchSeat[] = defaultSeats('2v2').map((seat) => {
@@ -209,6 +210,48 @@ describe('who does what', () => {
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
+  it('fits a lone launch action beside readiness on phones without omitting either seat or sharing', () => {
+    const { onIntent } = renderLobby(
+      'host',
+      duel(
+        { occupant: null, kind: 'ai', ready: true },
+        { occupant: guest, ready: true },
+      ),
+      {
+        ...match,
+        hiddenInformation: true,
+        roles: {
+          reveals: [hana],
+          goesBack: [hana],
+          onlyCopyOn: hana,
+          result: 'rules',
+        },
+      },
+      undefined,
+      <div>Home Network</div>,
+    );
+    const actions = within(screen.getByTestId('lobby-actions'));
+    const launch = actions.getByRole('button', { name: 'Launch Match' });
+    expect(actions.getAllByRole('button')).toEqual([launch]);
+    expect(launch).toHaveAccessibleDescription(
+      /The rules decide the result.*Everybody is ready/,
+    );
+    // A full-width button forces a second sticky row over Alpha at 390 px.
+    expect(launch.parentElement).not.toHaveClass('w-full');
+    expect(launch.parentElement).toHaveClass('shrink-0');
+    expect(screen.getByText('Home Network')).toBeVisible();
+    for (const side of ['Alpha', 'Bravo']) {
+      const seat = within(screen.getByRole('region', { name: side }));
+      expect(seat.getByText('Ready')).toBeVisible();
+      expect(
+        seat.getByRole('button', { name: `Manage ${side} Seat` }),
+      ).toBeEnabled();
+    }
+    expect(said()[3]).toEqual(['AI · 1 Unit', 'Gil · 1 Unit']);
+    fireEvent.click(launch);
+    expect(onIntent).toHaveBeenCalledWith({ kind: 'LaunchMatch' });
+  });
+
   it('names the app as the referee when nobody leads', () => {
     renderLobby('guest', duel({}, { occupant: guest }), {
       ...match,
@@ -219,7 +262,7 @@ describe('who does what', () => {
       'The App',
       'Only the Rules',
       'Nobody',
-      ['Hana 1 Unit', 'Gil 1 Unit'],
+      ['Hana · 1 Unit', 'Gil · 1 Unit'],
     ]);
     expect(
       screen.getByText('Secrets are stored on Hana’s computer until the end.'),
@@ -237,8 +280,8 @@ describe('who does what', () => {
     );
     const roles = within(screen.getByTestId('match-roles'));
     expect(roles.getByText('Can Rewind')).toBeVisible();
-    expect(roles.getByText('Hana 1 Unit')).toBeVisible();
-    expect(roles.getByText('Gil 1 Unit')).toBeVisible();
+    expect(roles.getByText('Hana · 1 Unit')).toBeVisible();
+    expect(roles.getByText('Gil · 1 Unit')).toBeVisible();
     expect(screen.getByTestId('lobby-actions')).toHaveTextContent(
       'The rules decide the result.',
     );
@@ -320,7 +363,7 @@ describe('who does what', () => {
       ...match,
       roles: { reveals: [], goesBack: [hana] },
     });
-    expect(said()[3]).toEqual(['Hana 2 Units']);
+    expect(said()[3]).toEqual(['Hana · 2 Units']);
   });
 
   it('names the game master', () => {
@@ -349,7 +392,7 @@ describe('who does what', () => {
       'Hana',
       'No Hidden Units',
       'Hana',
-      ['Hana 1 Unit', 'Gil 1 Unit', 'Up to 2 Units per Player'],
+      ['Hana · 1 Unit', 'Gil · 1 Unit', 'Up to 2 Units per Player'],
     ]);
   });
 
@@ -668,6 +711,81 @@ describe('seats', () => {
       screen.getByRole('button', { name: 'Take Seat: Bravo Seat' }),
     ).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'Ready' })).toBeNull();
+  });
+});
+
+describe('the local room code', () => {
+  function showCode() {
+    render(<LobbyMenu roomCode="ROOM01" onEndLobby={jest.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Room Code' }));
+    return within(
+      screen.getByRole('dialog', { name: 'Join on This Computer' }),
+    );
+  }
+
+  it('makes copying the local code primary and keeps dismissal quiet', async () => {
+    const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    const writeText = jest.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+    try {
+      const dialog = showCode();
+      const copy = dialog.getByRole('button', { name: 'Copy Code' });
+      const close = dialog.getByRole('button', { name: 'Close' });
+      expect(copy).toHaveClass('bg-accent');
+      expect(close).toHaveClass('border-transparent');
+      expect(close).not.toHaveClass('bg-accent');
+      expect(
+        dialog.getByText('For another device, use Home Network.'),
+      ).toAppearBefore(copy);
+      expect(dialog.queryByRole('link', { name: 'Home Network' })).toBeNull();
+      fireEvent.click(copy);
+      expect(
+        await dialog.findByRole('button', { name: 'Copied' }),
+      ).toBeVisible();
+      expect(writeText).toHaveBeenCalledWith('ROOM01');
+      fireEvent.click(close);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+      if (original) Object.defineProperty(navigator, 'clipboard', original);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+
+  it('takes another device to the existing network control without starting sharing', async () => {
+    const share = jest.fn();
+    renderLobby(
+      'host',
+      seats,
+      undefined,
+      undefined,
+      <details>
+        <summary>Home Network</summary>
+        <button onClick={share}>Let a Friend Join</button>
+      </details>,
+    );
+    const dialog = showCode();
+    const network = dialog.getByRole('link', { name: 'Home Network' });
+    const target = document.getElementById(
+      network.getAttribute('href')?.slice(1) ?? '',
+    );
+    expect(target).toContainElement(screen.getByText('Let a Friend Join'));
+    fireEvent.click(network);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(target).toHaveFocus());
+    expect(screen.getByText('Let a Friend Join')).toBeVisible();
+    expect(share).not.toHaveBeenCalled();
+  });
+
+  it('keeps Copy Code secondary alongside sign-in and selects the code if copying fails', async () => {
+    render(<RoomCode code="ROOM01" />);
+    const copy = screen.getByRole('button', { name: 'Copy Code' });
+    expect(copy).not.toHaveClass('bg-accent');
+    fireEvent.click(copy);
+    expect(await screen.findByText(/Copy it by hand/)).toBeVisible();
+    expect(window.getSelection()?.toString()).toBe('ROOM01');
   });
 });
 

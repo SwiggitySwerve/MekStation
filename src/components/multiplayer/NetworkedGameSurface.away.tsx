@@ -155,12 +155,9 @@ function MarkAwayButton({
 /** One awaited player: who decides, their answers, and this player's choice. */
 function AwaitedPlayer({
   seat,
-  leading,
   ...props
 }: IAwayProps & {
   readonly seat: IMatchSeat;
-  /** Whether its first button is the one yellow button of the screen. */
-  readonly leading: boolean;
 }): React.ReactElement {
   const { seats, playerId, onAway } = props;
   const { deciders, votes, decides, own, unanswered } = questionAbout(
@@ -220,15 +217,15 @@ function AwaitedPlayer({
           .filter(
             (standIn) => standIn !== own?.standIn || unanswered.length === 0,
           )
-          .map((standIn, index) => (
+          .map((standIn) => (
             <Button
               key={standIn}
               className="w-full max-w-xs"
               type="button"
               variant={
-                leading &&
-                index === 0 &&
-                (standIn === playerId || choices.length === 1)
+                !own &&
+                standIn === COMPUTER_CONTROLLER &&
+                votes.some((vote) => vote.standIn === COMPUTER_CONTROLLER)
                   ? 'primary'
                   : 'secondary'
               }
@@ -285,20 +282,15 @@ export function AwaitedPlayers({
   return (
     <>
       <AwayNotices {...props} />
-      {asked.map((seat, index) => (
-        <AwaitedPlayer
-          key={seat.slotId}
-          {...props}
-          seat={seat}
-          leading={index === 0 && !isAsked(props)}
-        />
+      {asked.map((seat) => (
+        <AwaitedPlayer key={seat.slotId} {...props} seat={seat} />
       ))}
       {asked.length > 0 && (
-        <p className="text-text-theme-secondary my-3 max-w-sm text-sm text-balance">
+        <p className="text-text-theme-secondary my-3 max-w-sm text-sm text-balance [overflow-wrap:anywhere]">
           {asked.length === 1
-            ? `${seatPlayerLabel(asked[0], props.seats)} regains`
-            : 'Players regain'}{' '}
-          command at the start of the next phase after returning.
+            ? seatPlayerLabel(asked[0], props.seats)
+            : 'Each player'}{' '}
+          regains control next phase after returning.
         </p>
       )}
     </>

@@ -54,13 +54,9 @@ import {
 
 jest.mock('next/link', () => ({
   __esModule: true,
-  default: ({
-    children,
-    href,
-  }: {
-    children: React.ReactNode;
-    href: string;
-  }) => <a href={href}>{children}</a>,
+  default: ({ children, ...props }: React.ComponentProps<'a'>) => (
+    <a {...props}>{children}</a>
+  ),
 }));
 
 const mockReload = jest.fn();
@@ -368,9 +364,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveAccessibleName('Join on This Computer');
     expect(within(dialog).getByTestId('room-code')).toHaveTextContent('ROOM01');
-    expect(dialog).toHaveTextContent(
-      'It works only on this computer. A friend on another device joins with the code under Home Network.',
-    );
+    expect(dialog).toHaveTextContent('For another device, use Home Network.');
   });
 
   describe('without a password', () => {
@@ -1462,7 +1456,60 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
     expect(screen.queryByText(/MATCH_PAUSED/)).toBeNull();
   });
 
-  it('shows the home network code above the board only until they are back', async () => {
+  it.each(['teammate', 'opponent'])(
+    'puts one rejoin control with the %s wait, ahead of the substitute choice',
+    async (role) => {
+      const server = global.fetch;
+      global.fetch = jest.fn(async (input: RequestInfo | URL) =>
+        String(input) === '/api/multiplayer/home-door'
+          ? ({
+              ok: true,
+              json: async () => ({
+                addresses: [{ name: 'eno1', address: '192.168.1.20' }],
+                status: { open: false },
+              }),
+            } as Response)
+          : server(input),
+      ) as unknown as typeof fetch;
+      mockSession = paused(PLAYER_ID);
+      if (role === 'teammate') {
+        const lobby = mockSession.lobbyState!;
+        mockSession = {
+          ...mockSession,
+          lobbyState: {
+            ...lobby,
+            seats: lobby.seats.map((seat) =>
+              seat.slotId === 'bravo-1' ? { ...seat, side: 'Alpha' } : seat,
+            ),
+          },
+        };
+      }
+      render(<LobbyPage />);
+      await unlockVault();
+      const overlay = await screen.findByTestId('match-pause-overlay');
+      const door = await screen.findByTestId('home-door-control');
+      expect(overlay).toContainElement(door);
+      expect(screen.getAllByTestId('home-door-control')).toHaveLength(1);
+      expect(overlay).toHaveTextContent(
+        /Waiting for Guest to come back.*Help Friends Rejoin.*Let The Computer Play For Guest/,
+      );
+      if (role === 'teammate')
+        expect(
+          within(overlay).getByRole('button', { name: 'Take Over For Guest' }),
+        ).toBeEnabled();
+      expect(overlay).toHaveTextContent(
+        'Guest regains control next phase after returning.',
+      );
+      expect(overlay).toHaveTextContent('Battle controls are paused');
+      expect(overlay).not.toHaveTextContent('Controls are disabled');
+      expect(overlay).toHaveTextContent(/no time limit.*nobody loses/);
+      expect([...overlay.querySelectorAll('button.bg-accent')]).toEqual([
+        within(door).getByRole('button', { name: 'Let Friends Back In' }),
+      ]);
+    },
+  );
+
+  it('moves the open home network from the pause to the menu when they are back', async () => {
     mockFetch();
     const server = global.fetch;
     global.fetch = jest.fn(async (input: RequestInfo | URL) =>
@@ -1486,7 +1533,9 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
     mockSession = paused(PLAYER_ID);
     const { rerender } = render(<LobbyPage />);
     await unlockVault();
-    expect(await screen.findByText('ABCD EFGH')).toBeVisible();
+    const overlay = await screen.findByTestId('match-pause-overlay');
+    expect(await within(overlay).findByText('ABCD EFGH')).toBeVisible();
+    expect(screen.getAllByTestId('home-door-control')).toHaveLength(1);
 
     mockSession = baseSession('active');
     rerender(<LobbyPage />);

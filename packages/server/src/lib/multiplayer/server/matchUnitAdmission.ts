@@ -88,11 +88,15 @@ async function refusal(
     assertCombatFamily(family);
     let adapted;
     if (isCustomCombatReference(unitRef)) {
-      adapted = await adaptUnit(unitRef, {}, readServerCustomCombatDefinition);
+      adapted = await adaptUnit(
+        unitRef,
+        { secret },
+        readServerCustomCombatDefinition,
+      );
     } else {
       const unit = getNodeCanonicalUnitService().getByIdSync(unitRef);
       if (!unit) return NOT_IN_CATALOG;
-      adapted = adaptUnitFromData(unit, family ? { family } : {});
+      adapted = adaptUnitFromData(unit, { secret, family });
     }
     if (adapted) assertSurvivesAir(name, adapted, conditions);
     return undefined;

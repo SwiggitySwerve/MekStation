@@ -1,7 +1,6 @@
 /**
- * The custom objective's controls: "Declare Result" and the proposed result
- * waiting for an answer. Both show nothing outside a running battle that
- * records the objective, and offer only what `customVictory.ts` accepts.
+ * Players propose or declare a custom objective result and answer open
+ * proposals. Offer only what `customVictory.ts` accepts in a running battle.
  */
 import React from 'react';
 
@@ -13,6 +12,7 @@ import { Disclosure } from '@/components/ui/Disclosure';
 import { Notice } from '@/components/ui/Notice';
 import { GameSide, GameStatus } from '@/types/gameplay';
 import {
+  customResultEnds,
   customResultRefusal,
   type VictoryWinner,
 } from '@/utils/gameplay/objectives/customVictory';
@@ -47,6 +47,7 @@ export function DeclareResultControl({
   const state = session.currentState;
   if (!state.customVictory || state.status !== GameStatus.Active) return null;
   const ruling = authority === 'ruling';
+  const by = authority === 'claim' ? side : undefined;
   const [own, enemy] =
     side === GameSide.Player
       ? ([GameSide.Player, GameSide.Opponent] as const)
@@ -56,24 +57,31 @@ export function DeclareResultControl({
     [enemy, ruling ? 'Opposing Side Won' : 'Enemy Won'],
     ['draw', 'Draw'],
   ];
-  const open = choices.filter(
-    ([winner]) =>
-      !customResultRefusal(
-        state,
-        authority === 'claim' ? side : undefined,
-        winner,
-      ) &&
-      (offers?.(winner) ?? true),
-  );
+  const open = choices
+    .filter(
+      ([winner]) =>
+        !customResultRefusal(state, by, winner) && (offers?.(winner) ?? true),
+    )
+    .map(([winner, outcome]) => {
+      const proposal = !customResultEnds(state, by, winner);
+      const label = proposal
+        ? winner === 'draw'
+          ? 'Propose Draw'
+          : 'Propose Win'
+        : outcome;
+      return { winner, label, proposal };
+    });
   if (open.length === 0) return null;
-  const title = ruling ? 'Declare Result as Game Master' : 'Declare Result';
-  const waits = (winner: VictoryWinner) =>
-    authority === 'claim' &&
-    winner !== enemy &&
-    state.victoryProposal?.winner !== winner;
+  const proposing = open.some(({ proposal }) => proposal);
+  const title = ruling
+    ? 'Declare Result as Game Master'
+    : proposing
+      ? 'Propose Result'
+      : 'Declare Result';
   return (
     <Disclosure
       title={title}
+      className="border-border-theme-subtle [&>summary]:text-text-theme-primary w-full min-w-0 rounded border [&>summary]:min-h-11 [&>summary]:font-semibold"
       data-testid={ruling ? 'ruling' : 'declare-result'}
     >
       {state.customVictory.description && (
@@ -84,9 +92,11 @@ export function DeclareResultControl({
       <p id={guidanceId} className="text-text-theme-secondary mb-2 text-sm">
         {ruling
           ? 'Your ruling ends the battle.'
-          : authority === 'claim'
+          : proposing
             ? 'The other side must agree to a win or draw.'
-            : 'Record who met the objective. Concede ends the battle early.'}
+            : by
+              ? 'Confirming this result ends the battle.'
+              : 'Record who met the objective. Concede ends the battle early.'}
       </p>
       <div
         role="group"
@@ -98,23 +108,23 @@ export function DeclareResultControl({
             : 'grid grid-cols-1 gap-2'
         }
       >
-        {open.map(([winner, label]) => (
+        {open.map(({ winner, label, proposal }) => (
           <ConfirmedOrder
             key={winner}
             testId={`${ruling ? 'ruling' : 'declare-result'}-${winner}`}
             label={label}
             triggerClassName={buttonClasses('secondary')}
-            harmless={waits(winner)}
+            harmless={proposal}
             enabled={enabled}
-            describedBy={undefined}
+            describedBy={proposal ? guidanceId : undefined}
             authorityKey={`${session.id}:${side}:${authority}`}
             title={`${label}?`}
             body={
-              waits(winner)
+              proposal
                 ? 'The battle goes on until the other side agrees.'
                 : 'The battle ends now with this result. This cannot be undone.'
             }
-            confirmLabel={waits(winner) ? 'Send Proposal' : 'Declare Result'}
+            confirmLabel={proposal ? 'Send Proposal' : 'Declare Result'}
             onConfirm={() => onDeclare(winner)}
           />
         ))}

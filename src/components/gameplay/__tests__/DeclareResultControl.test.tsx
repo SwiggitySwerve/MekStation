@@ -52,7 +52,7 @@ it('shows nothing in a battle without the objective', () => {
 
 it.each<[ResultAuthority, readonly string[]]>([
   ['alone', ['Your Side Won', 'Enemy Won', 'Draw']],
-  ['claim', ['Your Side Won', 'Enemy Won', 'Draw']],
+  ['claim', ['Propose Win', 'Enemy Won', 'Propose Draw']],
   ['ruling', ['Player Side Won', 'Opposing Side Won', 'Draw']],
 ])('sends a choice only once confirmed (%s)', (authority, labels) => {
   const onDeclare = jest.fn();
@@ -64,6 +64,12 @@ it.each<[ResultAuthority, readonly string[]]>([
       onDeclare={onDeclare}
     />,
   );
+  const title = {
+    alone: 'Declare Result',
+    claim: 'Propose Result',
+    ruling: 'Declare Result as Game Master',
+  }[authority];
+  expect(screen.getByText(title, { selector: 'summary' })).toBeVisible();
   const hint = {
     alone: 'Record who met the objective. Concede ends the battle early.',
     claim: 'The other side must agree to a win or draw.',
@@ -83,7 +89,9 @@ it.each<[ResultAuthority, readonly string[]]>([
   fireEvent.click(screen.getByRole('button', { name: labels[1] }));
   expect(onDeclare).not.toHaveBeenCalled();
   const prefix = authority === 'ruling' ? 'ruling' : 'declare-result';
-  fireEvent.click(screen.getByTestId(`${prefix}-opponent-confirm`));
+  const confirm = screen.getByTestId(`${prefix}-opponent-confirm`);
+  expect(confirm).toHaveTextContent('Declare Result');
+  fireEvent.click(confirm);
   expect(onDeclare).toHaveBeenCalledWith(Opponent);
 });
 

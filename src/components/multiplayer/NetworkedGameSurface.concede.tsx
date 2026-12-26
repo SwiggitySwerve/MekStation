@@ -27,6 +27,8 @@ export type IConcession =
 interface IConcedeControlProps {
   readonly enabled: boolean;
   readonly describedBy?: string | undefined;
+  /** The local reason or consequence shown beside the button in Match Details. */
+  readonly explanation?: string | undefined;
   /** Session and seat the forfeit is sent for; a change closes the dialog. */
   readonly authorityKey: string;
   /** The side, by name, for a player who holds several. */
@@ -50,6 +52,7 @@ const STEP_LABELS = {
 export function ConcedeControl({
   enabled,
   describedBy,
+  explanation,
   authorityKey,
   sideName,
   step,
@@ -61,14 +64,15 @@ export function ConcedeControl({
     : sideName
       ? `Concede for ${sideName}`
       : 'Concede';
-  return (
+  const explanationId = React.useId();
+  const control = (
     <ConfirmedOrder
       testId="concede-button"
       label={label}
       replaceInline
       alternative={alternative}
       enabled={enabled}
-      describedBy={describedBy}
+      describedBy={explanation ? explanationId : describedBy}
       authorityKey={authorityKey + ':' + (step ?? 'alone')}
       title={
         step
@@ -101,6 +105,22 @@ export function ConcedeControl({
       }
       onConfirm={onConcede}
     />
+  );
+  if (!explanation) return control;
+  return (
+    <div
+      role="group"
+      aria-label="Concession"
+      className="flex min-w-0 basis-full flex-wrap items-center gap-2"
+    >
+      <p
+        id={explanationId}
+        className="text-text-theme-secondary flex-1 basis-44 text-sm"
+      >
+        {explanation}
+      </p>
+      {control}
+    </div>
   );
 }
 

@@ -109,10 +109,24 @@ it('lets two players on one device agree', () => {
   });
 });
 
-it('keeps surrender separate from an answer to a proposal', () => {
-  show(['host', 'guest'], Player, false);
-  expect(screen.getByRole('button', { name: 'Your Side Won' })).toBeEnabled();
-  expect(screen.queryByRole('button', { name: 'Enemy Won' })).toBeNull();
+it.each([
+  [['host', 'guest'], Player],
+  [['guest', 'host'], Opponent],
+  [['guest', 'host', 'ally'], Opponent],
+] as const)('offers only proposals to %s on side %s', (players, side) => {
+  show([...players], side, false);
+  const result = screen.getByTestId('declare-result');
+  expect(result.querySelector('summary')).toHaveTextContent('Propose Result');
+  expect(result).toHaveTextContent('Hold the gate.');
+  expect(screen.queryByTestId('ruling')).toBeNull();
+  expect(screen.getAllByRole('button')).toHaveLength(2);
+  for (const name of ['Propose Win', 'Propose Draw']) {
+    const choice = screen.getByRole('button', { name });
+    expect(choice).toBeEnabled();
+    expect(choice).toHaveAccessibleDescription(
+      'The other side must agree to a win or draw.',
+    );
+  }
 });
 
 it('marks a new draw proposal so it cannot answer a simultaneous offer', () => {
@@ -123,7 +137,14 @@ it('marks a new draw proposal so it cannot answer a simultaneous offer', () => {
     this.open = false;
   };
   const send = show(['host', 'guest'], Player, false);
-  fireEvent.click(screen.getByRole('button', { name: 'Draw' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Propose Draw' }));
+  expect(send).not.toHaveBeenCalled();
+  expect(screen.getByRole('dialog')).toHaveTextContent(
+    'The battle goes on until the other side agrees.',
+  );
+  expect(screen.getByTestId('declare-result-draw-confirm')).toHaveTextContent(
+    'Send Proposal',
+  );
   fireEvent.click(screen.getByTestId('declare-result-draw-confirm'));
   expect(toServerIntent(send.mock.calls[0][0])).toEqual({
     kind: 'DeclareResult',
