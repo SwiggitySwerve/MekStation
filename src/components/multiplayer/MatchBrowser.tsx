@@ -52,11 +52,13 @@ export interface IMatchBrowserProps {
    */
   readonly wireToken: string | null;
   /**
-   * Navigate the player into a lobby by room code. Wired to
-   * `router.push('/multiplayer/lobby/<code>')` by the hub page; injected
-   * so the component is trivially testable without a router.
+   * Choose a lobby immediately. The hub waits for any home connection
+   * before navigating, and only opens the player's latest choice.
    */
-  readonly onJoinLobby: (roomCode: string) => void;
+  readonly onJoinLobby: (
+    roomCode: string,
+    prepare?: () => Promise<unknown>,
+  ) => void | Promise<void>;
   /** Override the auto-refresh cadence; `0` disables the interval. */
   readonly refreshMs?: number;
 }
@@ -142,15 +144,16 @@ export function MatchBrowser({
     setUnavailable(null);
     const failed = 'The home connection could not be reopened';
     try {
-      await requestOk(failed, '/api/multiplayer/home-door', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${wireToken}`,
-        },
-        body: JSON.stringify({ matchId, resume: true }),
-      });
-      onJoinLobby(matchId);
+      await onJoinLobby(matchId, () =>
+        requestOk(failed, '/api/multiplayer/home-door', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${wireToken}`,
+          },
+          body: JSON.stringify({ matchId, resume: true }),
+        }),
+      );
     } catch (error) {
       setUnavailable({
         matchId,
