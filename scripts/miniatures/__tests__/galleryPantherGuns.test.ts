@@ -40,12 +40,12 @@ import {
   rack,
   row,
   sections,
-  trianglesOnlyIn,
 } from './galleryGuns.test-support';
 import {
   extractBareBody,
   preparedBodyModels,
 } from './preparedBody.test-support';
+import { sectionArmor } from './sectionArmor.test-support';
 
 jest.mock('three/examples/jsm/loaders/GLTFLoader.js', () => ({
   GLTFLoader: class {},
@@ -143,26 +143,7 @@ for (const level of LEVELS)
         table.sectionCuts,
       ).surfaces;
       const torso = meshTree(stripped);
-      // The armor of one arm section alone: what its own cut takes away, less
-      // what the cuts further down the arm take.
-      const without = (section: SectionId) =>
-        segmentBodySurfaces(
-          body,
-          sectionSubtree(section, table.configuration),
-          table.sectionCuts,
-        ).surfaces;
-      const arms = new Map(
-        [
-          [SectionId.LEFT_UPPER_ARM, SectionId.LEFT_FOREARM],
-          [SectionId.RIGHT_UPPER_ARM, SectionId.RIGHT_FOREARM],
-        ].flatMap(([upper, forearm]) => {
-          const upperOnly = without(forearm);
-          return [
-            [forearm, meshTree(trianglesOnlyIn(body, upperOnly))],
-            [upper, meshTree(trianglesOnlyIn(upperOnly, without(upper)))],
-          ] as const;
-        }),
-      );
+      const own = sectionArmor(body, table);
       const size = gunExtents('laser.s2', level, { tonnage });
       const { placements } = assembleCustomMount(
         { ...options, loadout: full },
@@ -190,7 +171,7 @@ for (const level of LEVELS)
           }
           if (seat.location === L.LEFT_ARM || seat.location === L.RIGHT_ARM) {
             const part = meshTree([...gun, ...hardware.supports]);
-            const held = crosses(part, arms.get(seat.section)!);
+            const held = crosses(part, own(seat.section).tree);
             expect([seat.id, held]).toEqual([seat.id, true]);
           }
           return hardware;

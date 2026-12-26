@@ -215,7 +215,9 @@ function buildSeat(
   const weapons: IMiniatureSurface[][] = [];
   const build = (draw: (f: Sculpt) => void) =>
     surfaces(sculpt(level, draw), seat.group);
-  /** The seat's paint goes on every support but one which states its own. */
+  /** The paint named here, or else the seat's, goes over the whole support.
+   * So a seat with a paint also repaints the bearing of a weapon layout and
+   * the insert of a paired pod, which are drawn in a paint of their own. */
   const support = (draw: (f: Sculpt) => void, frame: IFrame, own?: M) => {
     const material = own ?? supportMaterial;
     const drawn = transformByFrame(build(draw), frame);
