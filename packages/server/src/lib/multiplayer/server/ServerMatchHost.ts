@@ -35,6 +35,7 @@ import type {
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 
 import {
+  recordIsClosed,
   refuseFogSocket,
   socketRefusal,
 } from '@/lib/multiplayer/server/fogMatchAdmission';
@@ -1384,6 +1385,12 @@ export class ServerMatchHost {
       return false;
     }
   }
+
+  /** Whether this battle hides something and is not over; yes if unreadable. */
+  recordIsClosed = async (): Promise<boolean> =>
+    recordIsClosed(
+      await this.store.getMatchMeta(this.matchId).catch(() => undefined),
+    );
 
   /**
    * Bookkeeping called by the upgrade handler whenever ANY message

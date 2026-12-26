@@ -90,6 +90,9 @@ describe('Export Data', () => {
     expect(
       await screen.findByText('Your data was saved to /home/pilot/mine.zip'),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(/hidden information is left out until it is over/),
+    ).toBeInTheDocument();
     // The list of what is not in the file is there to open, not in the way.
     const leftOut = screen.getByText('Share link codes').closest('details');
     expect(leftOut).not.toHaveAttribute('open');

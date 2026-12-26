@@ -26,6 +26,7 @@ export const trainCommandSkillRoute = (
   res: NextApiResponse,
 ): void =>
   spendPilotXp(req, res, {
+    what: 'command-skill',
     schema,
     invalid: 'Invalid command skill request',
     price: ({ skill, level, campaign }) =>

@@ -104,10 +104,13 @@ it('gives the level when the record was charged but the answer was lost', async 
   const before = serverPilot(world.pilotId)!.career!.xp;
   const fetchMock = jest.mocked(global.fetch);
   const send = fetchMock.getMockImplementation()!;
+  let lost = false;
   fetchMock.mockImplementation(async (url, init) => {
     const answer = await send(url, init);
-    if (String(url).endsWith('/train-command-skill'))
+    if (!lost && String(url).endsWith('/train-command-skill')) {
+      lost = true;
       throw new TypeError('Failed to fetch');
+    }
     return answer;
   });
 
