@@ -141,6 +141,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     ...input.weaponData,
     damage: weaponDamage,
   };
+  const round = attacker.ammoState?.[input.ammoBinIdForResolved ?? ''];
   const inAir = airAttackValue(
     {
       ...input.weaponData,
@@ -148,6 +149,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
       weaponName: input.weaponName,
       shotsFired: input.shotsFired,
       clusterRound: input.clusterRound,
+      bin: round,
     },
     input.targetState,
     distance,
@@ -156,7 +158,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
   const smallUnitGroups = smallUnitDamageGroups({
     attacker,
     target: input.targetState,
-    round: attacker.ammoState?.[input.ammoBinIdForResolved ?? ''],
+    round,
     facts: attacker.smallUnitWeaponsById?.[input.weaponId],
     weapon: {
       ...input.weaponData,
