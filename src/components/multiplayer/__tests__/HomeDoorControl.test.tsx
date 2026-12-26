@@ -607,7 +607,7 @@ it('tells the host when the connection closes with Close Guest Access beside it'
   const stop = await screen.findByRole('button', {
     name: 'Close Guest Access',
   });
-  expect(screen.getByText('Guest access is open.')).toBeVisible();
+  expect(screen.getByText('Guest access open.')).toBeVisible();
   expect(stop).toHaveClass('text-danger', 'bg-transparent');
   expect(stop).toHaveAccessibleDescription(
     `Guest access is open. Closes automatically about ${HOME_DOOR_LINGER_MINUTES} minutes after battle.`,
@@ -615,7 +615,7 @@ it('tells the host when the connection closes with Close Guest Access beside it'
   expect(screen.queryByText('ABCD EFGH')).not.toBeInTheDocument();
   fireEvent.click(stop);
   await waitFor(() => expect(stop).not.toBeInTheDocument());
-  expect(screen.queryByText('Guest access is open.')).toBeNull();
+  expect(screen.queryByText('Guest access open.')).toBeNull();
   expect(fetchMock).toHaveBeenCalledWith(
     '/api/multiplayer/home-door',
     expect.objectContaining({ method: 'DELETE' }),

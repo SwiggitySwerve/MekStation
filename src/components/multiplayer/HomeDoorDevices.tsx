@@ -85,9 +85,13 @@ function DeviceRequest({
       data-testid="home-door-request"
       role="group"
       aria-label={`Request from ${request.displayName}`}
-      className="flex min-w-0 flex-wrap items-center gap-2 py-2 [overflow-wrap:anywhere]"
+      className={`min-w-0 [overflow-wrap:anywhere] ${inBattle ? 'flex flex-wrap items-center gap-2 py-2' : 'grid grid-cols-1 gap-x-3 gap-y-1 pb-2 @lg:grid-cols-[19rem_auto] @lg:justify-start'}`}
     >
-      <div className="max-w-sm min-w-0 flex-1 basis-80 space-y-1">
+      <div
+        className={
+          inBattle ? 'max-w-sm min-w-0 flex-1 basis-80 space-y-1' : 'contents'
+        }
+      >
         <div id={check} className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <div className="min-w-0">
             <h3 className="text-text-theme-primary font-semibold">
@@ -97,7 +101,7 @@ function DeviceRequest({
           </div>
           <strong
             data-testid="home-door-check-word"
-            className={`text-accent font-mono text-2xl ${inBattle ? '' : 'sm:ml-auto'}`}
+            className={`text-accent font-mono text-2xl ${inBattle ? '' : '@lg:ml-auto'}`}
           >
             {word}
           </strong>
@@ -117,7 +121,7 @@ function DeviceRequest({
             options={options}
           />
         )}
-        <div id={reason} className="space-y-1">
+        <div id={reason} className="col-span-full space-y-1 text-pretty">
           {blocked ? (
             <p>No guest is away. Decline or wait.</p>
           ) : (
@@ -148,7 +152,7 @@ function DeviceRequest({
         </div>
       </div>
       <div
-        className={`flex items-center gap-2 max-sm:w-full ${inBattle ? 'ml-auto' : ''}`}
+        className={`flex items-center gap-2 ${inBattle ? 'ml-auto max-sm:w-full' : '@lg:col-start-2 @lg:row-start-1 @lg:mt-1 @lg:self-start'}`}
       >
         <Button
           variant={blocked ? 'secondary' : 'ghost'}
@@ -205,7 +209,7 @@ export function HomeDoorDevices({
       className="my-2 min-w-0 space-y-2 max-md:[&_button]:scroll-mb-36"
     >
       {requests.length > 0 && (
-        <div className="border-border-theme divide-border-theme divide-y border-b">
+        <div className="border-border-theme divide-border-theme @container divide-y border-b">
           {requests.map((request) => (
             <DeviceRequest
               key={request.requestId}

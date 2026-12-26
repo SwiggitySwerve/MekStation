@@ -1,11 +1,14 @@
 /** @spec docs/OPEN-WORK.md R2, R5 — the host can see what each decision grants. */
 import {
+  act,
   fireEvent,
   render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
+
+import type { IHomeDoorStatus } from '@/lib/multiplayer/homeDoorStatus';
 
 import { HomeDoorPanel } from '../HomeDoorControl';
 import { HomeDoorDevices } from '../HomeDoorDevices';
@@ -194,6 +197,22 @@ it('puts the pending decision before setup and hands priority back after Decline
     const allow = await screen.findByRole('button', { name: 'Allow' });
     expect(allow).toAppearBefore(screen.getByText(status.url));
     expect(allow).toHaveClass('bg-accent');
+    const invitation = screen.getByRole('group', { name: 'Lobby Invitation' });
+    const controls = within(invitation).getByRole('group', {
+      name: 'Network Controls',
+    });
+    expect(
+      within(controls).getByRole('button', { name: 'Turn Off' }),
+    ).toBeVisible();
+    expect(within(controls).getByText('Network Help')).toBeVisible();
+    expect(screen.getByText('Invitation Code')).toAppearBefore(controls);
+    expect(screen.getByText(status.url)).toAppearBefore(controls);
+    expect(controls).toHaveClass('basis-full');
+    const picture = within(invitation).getByRole('img');
+    expect(picture).toBeVisible();
+    expect(picture.closest('figure')).toHaveClass(
+      'max-md:[&>svg]:scroll-mb-24',
+    );
     expect(priority).toHaveBeenLastCalledWith(true);
     fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
     await waitFor(() => expect(priority).toHaveBeenLastCalledWith(false));
@@ -227,11 +246,15 @@ it('identifies the current game as the destination for a new arrival', () => {
   render(
     <HomeDoorDevices status={status} inBattle={false} onDecide={decide} />,
   );
-  expect(
-    screen.getByRole('button', { name: 'Allow' }),
-  ).toHaveAccessibleDescription(
+  const allow = screen.getByRole('button', { name: 'Allow' });
+  expect(allow).toHaveAccessibleDescription(
     /Sky · Browser.*Grape.*join this game.*future lobbies without a code/,
   );
+  // On a wide panel the buttons sit beside the word. Permission uses both columns.
+  expect(allow.parentElement).toHaveClass('@lg:row-start-1', '@lg:col-start-2');
+  expect(
+    screen.getByText(/join this game and future lobbies/).parentElement,
+  ).toHaveClass('col-span-full');
 });
 
 it('explains that a forgotten device needs host approval to rejoin a running battle', () => {
@@ -275,4 +298,46 @@ it('identifies each remembered device in its own Forget description even when na
   expect(browser).toHaveAccessibleDescription(/Pat · Browser.*disconnects/);
   expect(app).toHaveAccessibleDescription(/Pat · MekStation.*disconnects/);
   expect(app).not.toHaveAccessibleDescription(/private|Browser/);
+});
+
+it('leads with sharing between requests and keeps the open device list through a decision', async () => {
+  const original = global.fetch;
+  const device = {
+    displayName: 'Pat',
+    deviceId: 'phone',
+    kind: 'browser',
+  } as const;
+  const idle = { ...status, requests: [], devices: [device] };
+  let current: IHomeDoorStatus = idle;
+  global.fetch = jest.fn(async () => ({
+    ok: true,
+    json: async () => ({ addresses: [], status: current }),
+  })) as unknown as typeof fetch;
+  jest.useFakeTimers();
+  try {
+    render(<HomeDoorPanel matchId="battle" auth={{ wireToken: 'wire' }} />);
+    const summary = await screen.findByText('Remembered Devices');
+    const share = screen.getByRole('group', { name: 'Lobby Invitation' });
+    expect(share).toAppearBefore(summary);
+    fireEvent.click(summary);
+    current = { ...status, devices: [device] };
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(2100);
+    });
+    const decline = screen.getByRole('button', { name: 'Decline' });
+    expect(decline).toAppearBefore(share);
+    current = idle;
+    fireEvent.click(decline);
+    await waitFor(() => expect(share).toAppearBefore(summary));
+    const forget = screen.getByRole('button', { name: 'Forget' });
+    expect(forget).toBeVisible();
+    current = { ...idle, devices: [] };
+    fireEvent.click(forget);
+    const confirmation = await screen.findByText(/Forgot a device for Pat/);
+    expect(confirmation).toAppearBefore(share);
+    expect(confirmation).toHaveTextContent(/permission to join again/);
+  } finally {
+    jest.useRealTimers();
+    global.fetch = original;
+  }
 });
