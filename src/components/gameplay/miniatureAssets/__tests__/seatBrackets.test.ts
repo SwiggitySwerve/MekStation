@@ -195,6 +195,16 @@ describe('a cradle for two guns on one center socket', () => {
       [{ ...middle, facing: HardpointFacing.REAR }, beside],
       [middle, seat('ct-second', 0, { extraPoint: room, saddle: half })],
       [middle, { ...beside, extraPoint: { ...room, side: GunSide.Bottom } }],
+      // Two points beside one seat would each move its gun.
+      [
+        middle,
+        beside,
+        seat('ct-third', -1.5, { extraPoint: room, saddle: half }),
+      ],
+      [middle, { ...beside, saddle: { ...half, rake: [0.1, 0] as const } }],
+      // A cradle moves its guns off a printed bay or barrel.
+      [{ ...middle, podFace: { width: 2, height: 2, front: 0.5 } }, beside],
+      [{ ...middle, muzzle: 8 }, beside],
     ])
       expect(errors(...seats)).toMatch(/ct-second: a shared cradle needs/);
   });

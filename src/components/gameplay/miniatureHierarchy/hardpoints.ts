@@ -379,7 +379,7 @@ export function hardpointTableErrors(value: unknown): string[] {
         !isCradlePoint(hp, value.hardpoints)
       )
         errors.push(
-          `${where}: a shared cradle needs a saddle, a place beside the center line and an ordinary seat on it`,
+          `${where}: a shared cradle needs a square saddle, a place beside the center line and a plain seat on it which no other point shares`,
         );
     }
   }

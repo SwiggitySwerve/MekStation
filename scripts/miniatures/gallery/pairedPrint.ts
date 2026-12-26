@@ -127,8 +127,7 @@ function stripPrint({
   status,
 }: IPrintInput) {
   const strip = (surfaces: IStripResult['surfaces']): IStripResult =>
-    // Fingers, ribs and lenses of a bare body can look like small barrels.
-    geometry.bare || (identified && status.unarmed)
+    identified && status.unarmed
       ? { surfaces, removals: [], warnings: [] }
       : stripGalleryWeapons(surfaces, geometry, roster.loadout);
   const split = identified
@@ -280,10 +279,22 @@ function stripPrint({
   };
 }
 
+/** A bare body has no gun to strip or pair. Its fingers, ribs and lenses can
+ * look like small barrels, so none of the measurements below may see it. */
+function barePrint(original: IStripResult['surfaces']): IPairedPrint['studio'] {
+  return {
+    original,
+    strip: { surfaces: original, removals: [], warnings: [] },
+    paired: [],
+  };
+}
+
 /** The replacement plate or barrel has to register on both stripped meshes.
  * Retain each level's raw measurements separately for diagnostics. */
 export function pairPrint(input: IPrintInput): IPairedPrint {
   const { studio, board, geometry, identified, status, variants } = input;
+  if (geometry.bare)
+    return { studio: barePrint(studio), board: barePrint(board) };
   const {
     stripped: base,
     hull,

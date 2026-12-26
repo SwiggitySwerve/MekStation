@@ -270,7 +270,9 @@ export function takesForearmLayouts(hp: Record<string, unknown>): boolean {
 
 /** A cradle opens evenly from the center line, so the point which names it
  * stands to one side with the saddle of a half, and its partner is an ordinary
- * seat in the middle, on the same section and facing the same way. */
+ * seat in the middle, on the same section and facing the same way. The halves
+ * move their guns, so the partner has no printed bay or barrel to keep and no
+ * other point shares it. Neither half follows a slope. */
 export function isCradlePoint(
   hp: Record<string, unknown>,
   seats: readonly unknown[],
@@ -282,9 +284,22 @@ export function isCradlePoint(
       : undefined;
   };
   const room = hp.extraPoint;
-  if (!isRecord(room) || room.side !== undefined || !hp.saddle) return false;
+  if (
+    !isRecord(room) ||
+    room.side !== undefined ||
+    !isRecord(hp.saddle) ||
+    hp.saddle.rake !== undefined
+  )
+    return false;
+  const sharing = seats.filter(
+    (s) =>
+      isRecord(s) &&
+      isRecord(s.extraPoint) &&
+      s.extraPoint.cradle === room.cradle,
+  );
   return (
     !!across(hp) &&
+    sharing.length === 1 &&
     seats.some(
       (s) =>
         isRecord(s) &&
@@ -293,6 +308,9 @@ export function isCradlePoint(
         s.facing === hp.facing &&
         s.extraPoint === undefined &&
         s.weaponLayouts === undefined &&
+        s.podFace === undefined &&
+        s.barrelFit === undefined &&
+        s.muzzle === undefined &&
         across(s) === 0,
     )
   );

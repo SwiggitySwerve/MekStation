@@ -14,7 +14,7 @@ import {
 import type { ModuleStyle } from './styles';
 
 import { DRUM_ROWS } from './layout';
-import { DEFAULT_BORE } from './rackCells';
+import { CELL_END_RADIUS, cellSideCount, DEFAULT_BORE } from './rackCells';
 
 const { Armor: armor, Frame: graphite, Weapon: steel } = M;
 
@@ -135,7 +135,7 @@ export function drumRack(
     mouth / (2 * DEFAULT_BORE),
     (R * 1.76 - mouth) / (Math.max(...rows) - 1),
   );
-  const bore = f.close ? 16 : 8;
+  const bore = cellSideCount(f.close);
   const wall = pitch / 2;
   for (const [i, n] of rows.entries())
     for (let k = 0; k < n; k++) {
@@ -164,8 +164,8 @@ export function drumRack(
         'well' + tag,
         graphite,
         [
-          [floor - 0.2, r * 0.9],
-          [front - 0.38, r * 0.9],
+          [floor - 0.2, r * CELL_END_RADIUS],
+          [front - 0.38, r * CELL_END_RADIUS],
         ],
         bore,
         at,

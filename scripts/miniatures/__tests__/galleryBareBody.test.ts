@@ -15,11 +15,15 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 
-itWithModels(
-  'cuts nothing out of a body whose source row says it is bare',
-  async () => {
-    const id = 'lightray-lgh-4y';
-    const { job, recipes, directory } = exactGalleryPrint(id, id);
+itWithModels.each([
+  ['lightray-lgh-4y', 'lightray-lgh-4y'],
+  // The stock guns of these two split over an arm, which strips them early.
+  ['thunder-thr-1l', 'thunder-thr-3l'],
+  ['deva-c-dva-o-invictus', 'deva-c-dva-oc-comminus'],
+])(
+  'cuts nothing out of %s when the source row of %s says it is bare',
+  async (reference, id) => {
+    const { job, recipes, directory } = exactGalleryPrint(reference, id);
     const rosters = new Map<string, IGalleryRoster>();
     for (const v of job.body.variantIds)
       rosters.set(v, await readGalleryRoster(v, MechConfiguration.BIPED));

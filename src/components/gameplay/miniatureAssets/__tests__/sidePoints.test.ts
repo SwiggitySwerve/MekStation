@@ -283,6 +283,17 @@ describe('a point which asks for a round housing', () => {
       expect(spread(other, level).far).toBeGreaterThan(1.15);
   });
 
+  it.each(LEVELS)('lies in a cradle narrower than the drum on %s', (level) => {
+    const { supports, weapons } = seatHardware(round, [style], level, sizing);
+    const drum = groupBounds(weapons[0], G.Upper);
+    const cradle = groupBounds(supports.flat(), G.Upper);
+    expect(cradle.lo[2]).toBeLessThan(drum.lo[2]);
+    expect(cradle.hi[2]).toBeGreaterThan(drum.lo[2]);
+    expect(cradle.hi[2]).toBeLessThan((drum.lo[2] + drum.hi[2]) / 2);
+    expect(cradle.lo[0]).toBeGreaterThan(drum.lo[0]);
+    expect(cradle.hi[0]).toBeLessThan(drum.hi[0]);
+  });
+
   it('opens ten round tubes of the table size in an armored shell', () => {
     const [mesh] = seatHardware(
       round,
