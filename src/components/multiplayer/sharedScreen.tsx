@@ -86,6 +86,7 @@ export function useSharedScreen({
   );
   const several = heldSides.length > 1;
   const [atScreen, setAtScreen] = useState<GameSide | null>(null);
+  const [waitingFor, setWaitingFor] = useState<GameSide | null>(null);
 
   const view = useMemo(
     () =>
@@ -98,9 +99,14 @@ export function useSharedScreen({
   // The first seat is only a fallback while the battle is loading.
   const changingHands =
     atScreen !== side && state?.status === GameStatus.Active;
+  // A teammate can pass from another computer. Ending the last activation
+  // does not answer a handoff still waiting for Continue on this screen.
   const covered =
     changingHands &&
-    ((turnOf !== null && ordersAreSealed(state)) || holdsSecrets(view));
+    ((turnOf === null ? waitingFor === side : ordersAreSealed(state)) ||
+      holdsSecrets(view));
+  const nextWaitingFor = covered ? side : null;
+  if (waitingFor !== nextWaitingFor) setWaitingFor(nextWaitingFor);
   // In the open phases the screen changes hands without a word.
   if (changingHands && !covered) setAtScreen(side);
   return {
