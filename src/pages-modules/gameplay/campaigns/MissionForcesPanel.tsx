@@ -27,6 +27,8 @@ interface IMissionForcesPanelProps {
   readonly localPick: MissionForcePick;
   readonly others: readonly IMissionPlayer[];
   readonly isGameMaster: boolean;
+  /** The host's effective pick before launch, including a force kept at HQ. */
+  readonly hostChoice?: MissionForcePick['choice'];
   readonly hidden: string;
   readonly customObjective: boolean;
   /** "Name: why" for a unit that damage or the battle's air keeps home. */
@@ -52,6 +54,7 @@ export function MissionForcesPanel({
   localPick,
   others,
   isGameMaster,
+  hostChoice,
   hidden,
   customObjective,
   whyStaysHome,
@@ -197,9 +200,17 @@ export function MissionForcesPanel({
                     }}
                   />
                 ) : (
-                  <p className="text-text-theme-primary text-sm">
-                    {name}: {pickText(record, forces)}
-                  </p>
+                  <>
+                    <p className="text-text-theme-primary text-sm [overflow-wrap:anywhere]">
+                      {name}: {pickText(record, forces, hostChoice)}
+                    </p>
+                    {record?.role === 'host' && hostChoice && (
+                      <GuestBattleRoles
+                        choice={hostChoice}
+                        customObjective={customObjective}
+                      />
+                    )}
+                  </>
                 )}
               </li>
             ))}
@@ -210,12 +221,49 @@ export function MissionForcesPanel({
   );
 }
 
+/** The host's visibility setting stays in their tab until the battle starts. */
+function GuestBattleRoles({
+  choice,
+  customObjective,
+}: {
+  readonly choice: MissionForcePick['choice'];
+  readonly customObjective: boolean;
+}): React.ReactElement {
+  return (
+    <div className="text-text-theme-secondary mt-1 space-y-1 text-sm">
+      {choice === 'command-hq' ? (
+        <p>
+          The host is the game master, sees both sides and can rewind. With
+          hidden information, the rules and the host can reveal units.
+        </p>
+      ) : (
+        <p>
+          In open play, only the host can rewind.{' '}
+          {customObjective
+            ? 'With hidden information, the host must stay in Command HQ, where they can reveal units and rewind.'
+            : 'With hidden information, the app referees. Only the rules reveal units. Nobody can rewind.'}
+        </p>
+      )}
+      <p>
+        {customObjective
+          ? 'The host decides the result of the custom objective.'
+          : 'The rules decide the result.'}
+      </p>
+    </div>
+  );
+}
+
 function pickText(
   record: ICoopParticipationRecord | undefined,
   forces: readonly IForce[],
+  hostChoice?: MissionForcePick['choice'],
 ): string {
   if (!record) return 'Not Picked Yet';
-  if (record.choice === 'command-hq') return 'Command HQ';
+  if (
+    record.choice === 'command-hq' ||
+    (record.role === 'host' && hostChoice === 'command-hq')
+  )
+    return 'Command HQ';
   return (
     forces.find((force) => force.id === record.forceId)?.name ?? 'Deploying'
   );

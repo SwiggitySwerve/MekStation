@@ -359,7 +359,7 @@ export function CoopMissionLaunchSurface({
             {!allChosen ? (
               <p
                 data-testid="coop-launch-waiting"
-                className="text-text-theme-secondary text-sm"
+                className="text-text-theme-secondary text-sm [overflow-wrap:anywhere]"
               >
                 Waiting for {waitingFor ?? 'the other player'}&apos;s pick - the
                 launch button enables once every player chooses.

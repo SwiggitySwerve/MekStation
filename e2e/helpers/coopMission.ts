@@ -185,7 +185,7 @@ export async function pickForces(
   // The host opens with the main force; until the guest hears of it, that
   // force looks free and Deploy would take it.
   await expect(guest.getByTestId('mission-forces')).toContainText(
-    /The Game Master: (?!Not Picked Yet)/,
+    /Mission Host \(Host\): (?!Not Picked Yet)/,
   );
   await deploy(guest, 'Second Lance');
   if (ally) {
