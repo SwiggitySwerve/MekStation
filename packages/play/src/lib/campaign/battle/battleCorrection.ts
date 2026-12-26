@@ -431,3 +431,50 @@ export function campaignBeforeBattle(input: {
     battleCorrections: [...(current.battleCorrections ?? []), record],
   };
 }
+
+/** The results that waited in `saved`: they wait again after going back. */
+const waitingIds = (saved: SerializedCampaignBody): readonly string[] =>
+  (saved.pendingBattleOutcomes ?? []).map(({ matchId }) => matchId);
+
+/** What going from `current` back to the backup `saved` takes away. */
+export function lossOfBackup(
+  saved: SerializedCampaignBody,
+  current: SerializedCampaignBody,
+): IBattleCorrectionLoss {
+  const lost = battleCorrectionLoss(saved, current, waitingIds(saved), '');
+  return { ...lost, recountedBattleIds: [] };
+}
+
+/**
+ * The campaign to go on with after going back to the backup `saved`. Battles
+ * since then stay closed to a late result. The co-op session and the list of
+ * corrections are the current ones.
+ */
+export function campaignFromBackup({
+  saved,
+  current,
+  nowIso,
+}: {
+  readonly saved: SerializedCampaignBody;
+  readonly current: SerializedCampaignBody;
+  readonly nowIso: string;
+}): SerializedCampaignBody {
+  const { coopSession: _session, ...body } = saved;
+  const gone = battlesGone(saved, current, waitingIds(saved));
+  return {
+    ...body,
+    battleUnitManifests:
+      saved.battleUnitManifests &&
+      Object.fromEntries(
+        Object.entries(saved.battleUnitManifests).filter(
+          ([id]) => !gone.includes(id),
+        ),
+      ),
+    ...(current.coopSession && { coopSession: current.coopSession }),
+    processedBattleIds: [...(saved.processedBattleIds ?? []), ...gone],
+    battleCorrections: [
+      ...(current.battleCorrections ?? []),
+      { correctedAt: nowIso, lost: lossOfBackup(saved, current) },
+    ],
+  };
+}

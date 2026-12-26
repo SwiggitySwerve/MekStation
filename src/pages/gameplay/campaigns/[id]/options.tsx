@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import type { ICommandActionResult } from '@/stores/campaign/campaignCommandActions';
 import type { CampaignOptionValue } from '@/types/campaign/options/workingOptions';
 
+import { CampaignBackupPanel } from '@/components/campaign/CampaignBackupNotice';
 import { CampaignOptionsPanel } from '@/components/campaign/command/CampaignOptionsPanel';
 import { CampaignPresetFileControls } from '@/components/campaign/command/CampaignPresetFileControls';
 import { HomeFactionPanel } from '@/components/campaign/command/HomeFactionPanel';
@@ -78,6 +79,10 @@ export default function CampaignOptionsPage(): React.ReactElement {
         <div className="[&>*]:!max-w-none">
           <CampaignPresetFileControls />
         </div>
+        {/* The backup is the host's, and a guest may not ask for it. */}
+        {campaign.coopSession?.mode !== 'guest' && (
+          <CampaignBackupPanel campaignId={campaign.id} />
+        )}
       </CampaignCommandBody>
     </CampaignPageFrameFromShell>
   );

@@ -59,12 +59,22 @@ export interface IBattleCorrectionRecord {
   readonly lost: IBattleCorrectionLoss;
 }
 
+/** Going back to the campaign's backup, kept beside the corrections. */
+export interface IBackupRestoreRecord {
+  /** Wall clock, ISO 8601. */
+  readonly correctedAt: string;
+  readonly lost: IBattleCorrectionLoss;
+}
+
+/** Each time the campaign went back to an earlier save. */
+export type CampaignGoneBack = IBattleCorrectionRecord | IBackupRestoreRecord;
+
 /**
  * The battles that corrections took off the campaign. They are over and count
  * for nothing, so neither their match nor their encounter is opened again.
  */
 export function lostBattleIds(campaign: {
-  readonly battleCorrections?: readonly IBattleCorrectionRecord[];
+  readonly battleCorrections?: readonly CampaignGoneBack[];
 }): readonly string[] {
   return (campaign.battleCorrections ?? []).flatMap(
     ({ lost }) => lost.battleIds,

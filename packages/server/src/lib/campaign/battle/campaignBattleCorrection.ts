@@ -58,7 +58,9 @@ import { readCombatOutcomeReceipt } from '../sync/campaignCombatOutcomeInbox';
 import { battleConsequences } from './countedBattles';
 
 /** The kept record as this version reads it. */
-function savedBody({ record }: ICampaignBattleSave): SerializedCampaignBody {
+export function savedBody({
+  record,
+}: ICampaignBattleSave): SerializedCampaignBody {
   const hydrated = hydrateCampaignRecord(record, record.instanceId);
   if (hydrated.kind === 'failed')
     throw new BattleCorrectionError('The save before the battle is damaged.');
@@ -162,33 +164,27 @@ function salvageChange(
   );
 }
 
-export interface ICorrectBattleRequest {
-  readonly campaignId: string;
-  readonly matchId: string;
-  /** Version of the campaign the game master saw. */
-  readonly baseVersion: number;
-  readonly correction: IBattleCorrection;
-  readonly reason: string;
-}
-
 /**
- * Goes back and stores the corrected result. The battle counts again when the
- * waiting result is applied, like any finished battle. A campaign saved since
- * the game master looked answers `conflict` and nothing is written.
+ * Stores `body`, made from `save`, as the campaign's newest state and brings
+ * the pilots' records and the units' designs of `save` back with it, all or
+ * nothing. The log keeps its entries and goes on from the new state. A
+ * campaign saved since `baseVersion` answers `conflict`.
  */
-export async function correctCountedBattle({
-  campaignId,
-  matchId,
+export async function goBackToSave({
+  current,
+  save,
+  body,
   baseVersion,
-  correction,
-  reason,
-}: ICorrectBattleRequest): Promise<CampaignSaveResult> {
+  nowIso,
+}: {
+  readonly current: SerializedCampaign;
+  readonly save: ICampaignBattleSave;
+  readonly body: SerializedCampaignBody;
+  readonly baseVersion: number;
+  readonly nowIso: string;
+}): Promise<CampaignSaveResult> {
   const db = getSQLiteService().getDatabase();
-  const stored = readCampaign(campaignId);
-  if (stored.kind !== 'ok')
-    throw new BattleCorrectionError('This campaign cannot be read.');
-  const current = stored.record;
-  if (current.version !== baseVersion) return { kind: 'conflict', current };
+  const { campaignId } = current;
   const journal = new SQLiteEventJournal<ICampaignJournalEnvelope>(db, () =>
     new Date().toISOString(),
   );
@@ -201,26 +197,8 @@ export async function correctCountedBattle({
   );
   if (authority.kind === 'blocked')
     throw new BattleCorrectionError(
-      "The campaign's log is damaged, so its battles cannot be corrected.",
+      "The campaign's log is damaged, so the campaign cannot go back to an earlier save.",
     );
-  const save = current.body.processedBattleIds?.includes(matchId)
-    ? readSaveBeforeBattle(db, campaignId, matchId)
-    : null;
-  if (!save)
-    throw new BattleCorrectionError(
-      'There is no save from before this battle.',
-    );
-  const nowIso = new Date().toISOString();
-  const saved = savedBody(save);
-  const body = campaignBeforeBattle({
-    saved,
-    current: current.body,
-    outcomes: save.outcomes,
-    matchId,
-    correction,
-    reason,
-    nowIso,
-  });
   const envelope: SerializedCampaign = { ...current, savedAt: nowIso, body };
   const before = () => restoreAssignedDesigns(db, save);
   const after = () => {
@@ -253,7 +231,7 @@ export async function correctCountedBattle({
           envelope,
           save,
           battlesGone(
-            saved,
+            savedBody(save),
             current.body,
             save.outcomes.map((one) => one.matchId),
           ),
@@ -280,4 +258,52 @@ export async function correctCountedBattle({
       return plan;
     })
     .immediate();
+}
+
+export interface ICorrectBattleRequest {
+  readonly campaignId: string;
+  readonly matchId: string;
+  /** Version of the campaign the game master saw. */
+  readonly baseVersion: number;
+  readonly correction: IBattleCorrection;
+  readonly reason: string;
+}
+
+/**
+ * Goes back and stores the corrected result. The battle counts again when the
+ * waiting result is applied, like any finished battle. A campaign saved since
+ * the game master looked answers `conflict` and nothing is written.
+ */
+export async function correctCountedBattle({
+  campaignId,
+  matchId,
+  baseVersion,
+  correction,
+  reason,
+}: ICorrectBattleRequest): Promise<CampaignSaveResult> {
+  const db = getSQLiteService().getDatabase();
+  const stored = readCampaign(campaignId);
+  if (stored.kind !== 'ok')
+    throw new BattleCorrectionError('This campaign cannot be read.');
+  const current = stored.record;
+  if (current.version !== baseVersion) return { kind: 'conflict', current };
+  const save = current.body.processedBattleIds?.includes(matchId)
+    ? readSaveBeforeBattle(db, campaignId, matchId)
+    : null;
+  if (!save)
+    throw new BattleCorrectionError(
+      'There is no save from before this battle.',
+    );
+  const nowIso = new Date().toISOString();
+  const saved = savedBody(save);
+  const body = campaignBeforeBattle({
+    saved,
+    current: current.body,
+    outcomes: save.outcomes,
+    matchId,
+    correction,
+    reason,
+    nowIso,
+  });
+  return goBackToSave({ current, save, body, baseVersion, nowIso });
 }

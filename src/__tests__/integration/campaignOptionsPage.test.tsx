@@ -2,7 +2,7 @@
  * The Campaign Options page: every option once, searched, filtered and reset
  * through the live store; a guest reads it and changes nothing.
  */
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
 import type { ICampaign, ICampaignOptions } from '@/types/campaign/Campaign';
 
@@ -514,6 +514,34 @@ describe('the page', () => {
     expect(resetCampaignOptions([PRICE_GROUPS_RESET_ID])).toEqual({
       applied: true,
     });
+  });
+
+  it('asks for the backup of the own campaign, never as a guest', async () => {
+    const before = global.fetch;
+    const asked = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ backup: null }),
+    });
+    global.fetch = asked;
+    const backupRequests = () =>
+      asked.mock.calls.filter(([url]) => String(url).endsWith('/shared-log'));
+    try {
+      useCampaignPersistenceStore.setState({ dirty: false });
+      const own = render(<CampaignOptionsPage />);
+      await act(async () => undefined);
+      expect(backupRequests()).toHaveLength(1);
+      own.unmount();
+
+      campaignStore()
+        .getState()
+        .updateCampaign({ coopSession: createGuestCoopSession('s', 'ROOM') });
+      useCampaignPersistenceStore.setState({ dirty: false });
+      render(<CampaignOptionsPage />);
+      await act(async () => undefined);
+      expect(backupRequests()).toHaveLength(1);
+    } finally {
+      global.fetch = before;
+    }
   });
 
   it('lets a guest read everything and change nothing, and says why', () => {

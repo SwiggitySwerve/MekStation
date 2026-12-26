@@ -20,6 +20,10 @@ export function guestCampaign(req: IAsker): string | undefined {
   return value === undefined ? undefined : decodeURIComponent(String(value));
 }
 
+/** Whether a friend at the home door asks, not this computer. */
+export const isDoorGuest = (req: IAsker): boolean =>
+  guestCampaign(req) !== undefined;
+
 /**
  * Which encounters this asker may read, by id: a door guest only the ones the
  * campaign's own missions name.
