@@ -29,6 +29,7 @@ import {
   Select,
 } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { useAddressFilters } from '@/hooks/useAddressFilters';
 import { IUnitEntry } from '@/types/pages';
 import { isUnitFamily, UNIT_FAMILIES } from '@/types/unit/UnitIndex';
 import { battleValueInRange } from '@/utils/battleValueList';
@@ -161,7 +162,7 @@ export default function CanonicalUnitsListPage(): React.ReactElement {
   const [attempt, setAttempt] = useState(0);
   const [bvStatus, setBvStatus] = useState<BattleValueStatus>('pending');
   const [currentPage, setCurrentPage] = useState(1);
-  const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
+  const [filters, setFilters] = useAddressFilters(EMPTY_FILTERS);
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [sort, setSort] = useState<SortState>({
     column: 'chassis',

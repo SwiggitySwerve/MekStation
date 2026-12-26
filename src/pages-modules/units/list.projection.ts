@@ -20,6 +20,8 @@
 
 import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
 
+import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
+import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { computeSerializedMechBV } from '@/services/units/UnitFactoryService.bv';
 import { isMechUnit } from '@/types/unit/BaseUnitInterfaces';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
@@ -144,6 +146,22 @@ function projectCustomUnitListMovement(design: unknown): string | null {
   }
 
   return null;
+}
+
+/**
+ * The card of a saved design once the equipment catalog is loaded, which some
+ * designs need for their Battle Value. A catalog that cannot load leaves the
+ * Battle Value unavailable.
+ */
+export async function loadCustomUnitListCard(
+  design: unknown,
+): Promise<CustomUnitListCardProjection> {
+  const outcome = await getEquipmentRegistry().initialize();
+  await getEquipmentLookupService().initialize();
+  const card = projectCustomUnitListCard(design);
+  return outcome === 'ready'
+    ? card
+    : { ...card, battleValue: { status: 'unavailable' } };
 }
 
 export function projectCustomUnitListCard(

@@ -15,7 +15,9 @@ import {
 
 useNativeDialogStub();
 
-jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
+jest.mock('next/router', () => ({
+  useRouter: () => ({ push: jest.fn(), query: {}, isReady: true }),
+}));
 
 afterEach(() => {
   jest.restoreAllMocks();

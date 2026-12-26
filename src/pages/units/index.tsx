@@ -23,6 +23,7 @@ import {
   UnitImportDialog,
 } from '@/components/units/UnitImportDialog';
 import { UnitSelectionBar } from '@/components/units/UnitSelectionBar';
+import { useAddressFilters } from '@/hooks/useAddressFilters';
 import { ITEMS_PER_PAGE } from '@/pages-modules/units/list.constants';
 import { filterUnits } from '@/pages-modules/units/list.filter';
 import {
@@ -114,7 +115,7 @@ export default function CustomUnitsListPage(): React.ReactElement {
   const [currentPage, setCurrentPage] = useState(1);
   const [viewMode, setViewMode] = useState<ViewMode>('table');
   const [showFilters, setShowFilters] = useState(false);
-  const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
+  const [filters, setFilters] = useAddressFilters(EMPTY_FILTERS);
   const [selectedIds, setSelectedIds] = useState(NO_SELECTION);
   /** The designs of the chosen folder view; null shows all of them. */
   const [folderIds, setFolderIds] = useState<ReadonlySet<string> | null>(null);
