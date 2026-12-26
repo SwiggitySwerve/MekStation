@@ -293,7 +293,7 @@ export function AwayGames({
       : 'Check the address and use the host’s current Home Network code.'
     : lacksPassword
       ? 'Use the address and code from Home Network on your friend’s computer.'
-      : 'Find the address under Home Network on your friend’s computer. Ask to join or use the code.';
+      : 'Find the address and code under Home Network on your friend’s computer. You can also ask to join without a code.';
   const progress = retried ? 'Retrying…' : 'Joining…';
   const joinLabel = selected
     ? `${mismatch ? 'Retry' : 'Join Game'} as ${form.name.trim() || selected.displayName}`

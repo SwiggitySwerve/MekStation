@@ -892,6 +892,29 @@ describe('Allow on the home network', () => {
     },
   );
 
+  it('keeps a selected battle on the request after code entry finds it in progress', async () => {
+    const cookie = await session(port, status().code, 'Visitor');
+    await getDefaultMatchStore().updateMatchMeta(matchId, {
+      status: 'active',
+      roomCode: null,
+    });
+    const byCode = await post('return', {
+      name: 'Robin',
+      code: status().code,
+      returnMatchId: matchId,
+    });
+    const byLink = await send(port, 'GET', '/?game=earlier', {
+      Cookie: cookie,
+    });
+    for (const [reply, expected] of [
+      [byCode, matchId],
+      [byLink, 'earlier'],
+    ] as const) {
+      expect(reply.status).toBe(409);
+      expect(reply.body).toContain(`name="returnMatchId" value="${expected}"`);
+    }
+  });
+
   it('keeps the selected game on every approval retry and code link', async () => {
     const form = { name: 'Robin', returnMatchId: matchId };
     const empty = await post('ask', { ...form, name: '' });

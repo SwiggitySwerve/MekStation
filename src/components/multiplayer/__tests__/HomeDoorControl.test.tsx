@@ -596,6 +596,7 @@ describe('allowing a device at home', () => {
       screen.getAllByRole('option').map((option) => option.textContent),
     ).toEqual(['Choose Away Player', 'Robin']);
     expect(allow()).toBeDisabled();
+    expect(allow()).toHaveAccessibleDescription(/choose.*away player/i);
     fireEvent.change(select, { target: { value: away.playerId } });
     expect(allow()).toBeEnabled();
     expect(screen.getByText(/old device/)).toBeVisible();
@@ -615,6 +616,7 @@ describe('allowing a device at home', () => {
     const decline = await screen.findByRole('button', { name: 'Decline' });
     expect(allow()).toBeDisabled();
     expect(screen.getByText(/No guest is away/)).toBeVisible();
+    expect(allow()).toHaveAccessibleDescription(/no guest is away/i);
     fireEvent.click(decline);
     await waitFor(() => expect(decline).not.toBeInTheDocument());
     expect(action()).toEqual({

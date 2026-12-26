@@ -198,7 +198,7 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
       );
     const guest = await returningGuest(seats, session);
     if (guest === 'not-playing')
-      return writeEntryPage(res, 409, BATTLE_STARTED);
+      return writeEntryPage(res, 409, BATTLE_STARTED, '', entry?.matchId);
     if (!guest || !session) {
       return target?.path === '/' && isGet
         ? writeEntryPage(

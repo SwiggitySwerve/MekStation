@@ -1,5 +1,5 @@
 /** The host checks the word with the friend before allowing their device. */
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 import type {
   HomeDoorDeviceAction,
@@ -63,6 +63,7 @@ function DeviceRequest({
   readonly decide: (decision: HomeDoorDeviceAction) => void;
 }) {
   const { requestId, word } = request;
+  const reason = useId();
   const [picked, setPicked] = useState('');
   // Only the server knows which guest seats can move. Clear a choice on
   // return, even if that player goes away again during the same request.
@@ -89,6 +90,7 @@ function DeviceRequest({
         (awayPlayers.length ? (
           <div className="w-48 max-w-full">
             <Select
+              id={reason}
               variant="compact"
               aria-label="Away Player"
               placeholder="Choose Away Player"
@@ -98,7 +100,7 @@ function DeviceRequest({
             />
           </div>
         ) : (
-          <span>No guest is away.</span>
+          <span id={reason}>No guest is away.</span>
         ))}
       <div className="ml-auto flex items-center gap-2">
         <Button
@@ -109,6 +111,7 @@ function DeviceRequest({
         </Button>
         <Button
           disabled={inBattle && !player}
+          aria-describedby={inBattle && !player ? reason : undefined}
           onClick={() => {
             if (inBattle && !player) return;
             decide({
