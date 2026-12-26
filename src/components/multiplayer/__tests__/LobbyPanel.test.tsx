@@ -89,6 +89,25 @@ describe('a match with hidden information', () => {
     { occupant: guest, ready: true },
   );
 
+  it('explains a blocked custom objective beside Launch Match', () => {
+    const launchRefusal =
+      'A custom objective needs a player on each side or a game master.';
+    const { onIntent } = renderLobby(
+      'host',
+      duel({ ready: true }, { kind: 'ai', ready: true }),
+      {
+        ...hidden,
+        goal: 'Custom Objective',
+        roles: { reveals: [], goesBack: [], launchRefusal },
+      },
+    );
+    const launch = screen.getByRole('button', { name: 'Launch Match' });
+    expect(launch).toBeDisabled();
+    expect(launch).toHaveAccessibleDescription(launchRefusal);
+    fireEvent.click(launch);
+    expect(onIntent).not.toHaveBeenCalled();
+  });
+
   it('tells a host with a seat how to run the battle instead', () => {
     renderLobby('host', duel({}), hidden);
     expect(screen.getByText(/leave your seat/)).toBeInTheDocument();

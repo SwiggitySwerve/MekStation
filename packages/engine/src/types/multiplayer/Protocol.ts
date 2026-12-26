@@ -419,6 +419,8 @@ export const GmCorrectionIntentSchema = z.object({
 /** A custom objective's result (`objectives/customVictory.ts`). */
 export const DeclareResultIntentSchema = z.object({
   kind: z.literal('DeclareResult'),
+  /** An Agree must still match the proposal. Older guests omit this flag. */
+  answer: z.literal(true).optional(),
   /** The side answering. Absent: a game master's ruling, or one person alone. */
   side: z.enum(['player', 'opponent']).optional(),
   /** Null refuses the other side's claim or takes back one's own. */
@@ -1189,7 +1191,9 @@ const MatchRolesSchema = z.object({
   goesBack: z.array(PlayerRefSchema),
   /** Set when the secrets are on the computer of somebody who plays. */
   secrets: z.object({ computerOf: PlayerRefSchema }).optional(),
-  /** Friends have joined, none of them from a MekStation of their own. */
+  /** Why this setup needs a change before the host can launch. */
+  launchRefusal: z.string().optional(),
+  /** Only this computer keeps the running battle. */
   onlyCopyOn: PlayerRefSchema.optional(),
 });
 export type IMatchRoles = z.infer<typeof MatchRolesSchema>;

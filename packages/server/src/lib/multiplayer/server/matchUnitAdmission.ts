@@ -99,8 +99,8 @@ async function refusal(
   } catch (error) {
     if (error instanceof UnsupportedBattleUnitError) return error.message;
     // The log is on the computer of a host who may play against this unit.
-    if (secret) logger.warn('[matchUnitAdmission] a hidden unit cannot battle');
-    else logger.warn(`[matchUnitAdmission] '${unitRef}' cannot battle`, error);
+    if (!secret)
+      logger.warn(`[matchUnitAdmission] '${unitRef}' cannot battle`, error);
     return `${name} cannot be used in a hosted battle yet. Choose another one.`;
   }
 }
@@ -109,7 +109,7 @@ async function refusal(
  * The units of a new match, named by their designs. Throws
  * `MatchUnitsRefusedError` with every unit that does not exist or cannot be
  * used in a battle of this temperature and air, so the player hears it before the
- * match exists. With `secret` the log names no unit.
+ * match exists. With `secret` the log records no attempt.
  */
 export async function admitMatchUnits(
   entries: readonly IMatchUnitBootstrapEntry[],

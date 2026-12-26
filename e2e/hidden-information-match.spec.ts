@@ -260,7 +260,7 @@ test('each side and a watcher learn of the enemy only by finding it', async ({
       await expect(
         seat.page.locator(`[data-slot-id="${enemy}"]`),
       ).not.toContainText(/unit|chosen/i);
-    // Both read the same: nobody leads, and only browsers have joined.
+    // Both see who leads and where the running record is kept.
     for (const { page } of [host, guest]) {
       const roles = page.getByTestId('match-roles');
       await expect(roles).toContainText('The App as Referee');
@@ -916,6 +916,18 @@ test('a playing host proposes a result and the other side can decline or agree',
         .getByLabel('Objective Description')
         .fill('Hold the gate.');
     });
+    await host.page.getByRole('button', { name: /^Set AI: Bravo/ }).click();
+    const launch = host.page.getByRole('button', { name: 'Launch Match' });
+    await expect(launch).toBeDisabled();
+    await expect(launch).toHaveAccessibleDescription(
+      /custom objective needs a player on each side or a game master/i,
+    );
+    await pictures(info, host.page, 'custom-against-ai');
+    await host.page.getByRole('button', { name: 'Manage Bravo Seat' }).click();
+    await host.page.getByRole('menuitem', { name: 'Remove AI' }).click();
+    await expect(
+      host.page.getByRole('button', { name: /^Set AI: Bravo/ }),
+    ).toBeVisible();
     identities.push(await identity(request, 'Answering Guest'));
     await joinMatch(guest.page, roomCode);
     await chooseUnit(host.page, 'Alpha 1', 'Warhammer WHM-6R');

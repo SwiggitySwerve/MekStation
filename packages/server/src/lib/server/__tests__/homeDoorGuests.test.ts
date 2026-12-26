@@ -110,23 +110,6 @@ describe('home door guests', () => {
     expect(third.guest.playerId).toBe(first.guest.playerId);
   });
 
-  it('knows who came from a MekStation of their own, while they do', async () => {
-    const door = openDoor();
-    const phone = await join(door, 'Robin');
-    const desk = await join(door, 'Sam');
-    const { playerId } = desk.guest;
-    const pass = door.pass(desk.session);
-    expect(door.hasMekStation(playerId)).toBe(false);
-    expect(door.redeem('x'.repeat(43))).toBeUndefined();
-    expect(door.redeem(pass)).toBe(desk.session);
-
-    expect(door.hasMekStation(playerId)).toBe(true);
-    expect(door.hasMekStation(phone.guest.playerId)).toBe(false);
-    // Back with the code typed into a browser alone.
-    await join(door, 'Sam', desk.session);
-    expect(door.hasMekStation(playerId)).toBe(false);
-  });
-
   it('never stores the session secret', async () => {
     const { session } = await join(openDoor(), 'Sam');
     const rows = store

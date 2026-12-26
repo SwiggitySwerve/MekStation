@@ -42,7 +42,11 @@ import {
   LAUNCH_WAITS_FOR_DISCONNECTED,
 } from './lobby/lobbyPresence';
 import { LobbyRefusal } from './lobby/lobbyRefusal';
-import { seatsAtLaunch } from './lobby/matchRoles';
+import {
+  lobbyPlayer,
+  resultLaunchRefusal,
+  seatsAtLaunch,
+} from './lobby/matchRoles';
 import {
   assertPickAdmitted,
   assertUnitPicked,
@@ -142,12 +146,12 @@ type LobbyIntentHandlers = {
 };
 
 const LOBBY_INTENT_HANDLERS: LobbyIntentHandlers = {
-  OccupySeat: (ctx, seats, envelope, intent, { config }) => ({
+  OccupySeat: (ctx, seats, envelope, intent, meta) => ({
     seats: occupySeat(
       seats,
       intent.slotId,
-      senderRef(ctx.playerRefs, envelope),
-      config.unitsPerPlayer,
+      lobbyPlayer(meta, ctx.playerRefs, envelope.playerId),
+      meta.config.unitsPerPlayer,
     ),
   }),
   LeaveSeat: (_ctx, seats, envelope, intent) => ({
@@ -182,15 +186,20 @@ const LOBBY_INTENT_HANDLERS: LobbyIntentHandlers = {
     seats: seats.slice(),
     sealedPicks: withPick(meta, envelope.playerId, intent),
   }),
-  LaunchMatch: (ctx, seats, envelope) => {
+  LaunchMatch: (ctx, seats, envelope, _intent, meta) => {
     const nextSeats = seats.slice();
     if (!canLaunch(nextSeats)) {
       throw new LobbyStateError(
         'Cannot launch: every seat must be filled and ready, with at least one player',
       );
     }
+    const refusal = resultLaunchRefusal(meta);
+    if (refusal) throw new LobbyRefusal(refusal);
     return {
-      seats: seatsAtLaunch(nextSeats, senderRef(ctx.playerRefs, envelope)),
+      seats: seatsAtLaunch(
+        nextSeats,
+        lobbyPlayer(meta, ctx.playerRefs, envelope.playerId),
+      ),
       status: 'active',
       clearRoomCode: true,
     };
@@ -366,8 +375,16 @@ export async function handleLobbyIntent(
         seats: mutation.seats,
         sealedPicks: mutation.sealedPicks ?? current.sealedPicks,
       });
+      // Save the name with the same guarded write that releases the last
+      // host seat. On taking a seat or launching, the seat holds it again.
+      const holdsHost = (seat: IMatchSeat) =>
+        seat.occupant?.playerId === current.hostPlayerId;
+      const priorHost = current.seats?.find(holdsHost)?.occupant;
+      const seated = mutation.seats.some(holdsHost);
       return {
         seats: mutation.seats,
+        ...(!seated && priorHost && { lobbyHost: priorHost }),
+        ...(seated && current.lobbyHost && { lobbyHost: undefined }),
         playerIds: lobbyPlayerIds(mutation.seats),
         sideAssignments: sideAssignmentsOfSeats(
           mutation.seats,
@@ -469,7 +486,7 @@ async function handleMissionForfeit(
     : [];
   if (sides.length === 0) {
     const err = intentRefusalMessage(
-      ctx.matchId,
+      ctx,
       'INVALID_INTENT',
       meta.coopMission ? 'side-not-played' : 'only-a-mission-is-forfeited',
       intentId,
@@ -490,7 +507,7 @@ async function handleMissionForfeit(
     concedeSides(ctx.session, sides);
   } catch (e) {
     const err = intentRefusalMessage(
-      ctx.matchId,
+      ctx,
       'INVALID_INTENT',
       e instanceof Error ? e.message : 'Forfeit rejected by engine',
       intentId,
@@ -505,7 +522,7 @@ async function handleMissionForfeit(
       await ctx.store.appendEvent(ctx.matchId, event);
     } catch (e) {
       const err = intentRefusalMessage(
-        ctx.matchId,
+        ctx,
         'STORE_FAILURE',
         e instanceof Error ? e.message : 'Store append failed',
         intentId,
@@ -536,13 +553,6 @@ export function concedeSides(
   sides.forEach((side, index) => {
     if (index === 0 || !session.isGameOver()) session.concede(side);
   });
-}
-
-function senderRef(
-  playerRefs: ReadonlyMap<string, IPlayerRef>,
-  { playerId }: IIntent,
-): IPlayerRef {
-  return playerRefs.get(playerId) ?? { playerId, displayName: playerId };
 }
 
 function handleSetReady(

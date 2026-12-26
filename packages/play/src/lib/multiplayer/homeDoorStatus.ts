@@ -7,8 +7,6 @@ export interface IHomeDoorGuestStatus {
   readonly displayName: string;
   readonly playerId: string;
   readonly connected: boolean;
-  /** Came in from a MekStation of their own, not from a browser alone. */
-  readonly ownMekStation: boolean;
 }
 
 export interface ISharedDesign {

@@ -1,6 +1,8 @@
 /** Hosted matches with a custom objective: who may say it is met. */
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
+import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
+import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import {
   CrewBattle,
@@ -18,6 +20,7 @@ jest.mock('@/lib/p2p/matchLogStorage', () => {
     matchLogStorage: {
       ...actual.matchLogStorage,
       appendEvent: jest.fn(async () => undefined),
+      markMatchCompleted: jest.fn(async () => undefined),
     },
   };
 });
@@ -151,12 +154,28 @@ describe('who may say it', () => {
     expect(await battle.store.getEvents(battle.host.matchId)).toEqual(before);
   });
 
-  it('does not accept an answer from an absent player', async () => {
+  it('refuses the disconnected player even once a stand-in has lifted the pause', async () => {
     await open({ teams: true });
     expect(refusals(await say('host', 'player', 'draw'))).toEqual([]);
-    await battle.drop('guest');
-    expect(refusals(await say('guest', 'opponent', 'draw'))).toHaveLength(1);
+    // Let reconnect grace expire before the stand-in asks for the seat.
+    jest.useFakeTimers({
+      doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
+    });
+    try {
+      await battle.lose('rival');
+    } finally {
+      jest.useRealTimers();
+    }
+    expect(
+      refusals(
+        await battle.order('guest', { kind: 'TakeOver', slotId: 'bravo-2' }),
+      ),
+    ).toEqual([]);
+    expect(battle.host.isPausedForReconnect()).toBe(false);
+    expect(refusals(await say('rival', 'opponent', 'draw'))).toHaveLength(1);
     expect(await battle.ended()).toBe(false);
+    expect(refusals(await say('guest', 'opponent', 'draw'))).toEqual([]);
+    expect(battle.state.result?.winner).toBe('draw');
   });
 
   it('takes one present opponent’s agreement even with a teammate', async () => {
@@ -193,4 +212,102 @@ describe('who may say it', () => {
       reason: 'objective',
     });
   });
+});
+
+const endings = async () =>
+  (await battle.store.getEvents(battle.host.matchId)).filter(
+    (event) => event.type === GameEventType.GameEnded,
+  );
+
+it('never turns a late Agree into surrender on a pre-journal save', async () => {
+  await open({ versus: true, authority: false });
+  _setCombatJournalAuthorityModeForTests('enabled');
+  await battle.restart();
+  await battle.join('guest');
+  await battle.join('host');
+  expect(battle.host.isJournalAuthorityEnabled()).toBe(false);
+  expect(refusals(await say('host', 'player', 'player'))).toEqual([]);
+  const answer = {
+    kind: 'DeclareResult',
+    side: 'opponent',
+    winner: 'player',
+  } as const;
+  expect(refusals(await say('host', 'player', null))).toEqual([]);
+  expect(battle.state.victoryProposal).toBeUndefined();
+  const reply = await battle.host.handleIntent(
+    {
+      kind: 'Intent',
+      ts: new Date().toISOString(),
+      playerId: 'guest',
+      matchId: battle.host.matchId,
+      intentId: 'late-answer',
+      intent: answer,
+    },
+    'guest-connection',
+    'guest',
+    'socket',
+  );
+  expect(refusals(reply)).toHaveLength(1);
+  expect(await endings()).toHaveLength(0);
+  expect(battle.state.result).toBeUndefined();
+  expect(
+    refusals(
+      await battle.order('guest', { kind: 'Concede', side: 'opponent' }),
+    ),
+  ).toEqual([]);
+  expect(battle.state.result).toMatchObject({
+    winner: 'player',
+    reason: 'concede',
+  });
+  expect(await endings()).toHaveLength(1);
+});
+
+it.each([true, false])(
+  'the turn limit still ends a game with a pending result, journal=%s',
+  async (authority) => {
+    await open({ teams: true, authority, turnLimit: 1 });
+    expect(refusals(await say('host', 'player', 'player'))).toEqual([]);
+    for (let i = 0; i < 25 && !(await battle.ended()); i++)
+      await battle.nextPhase('host');
+    expect(await endings()).toHaveLength(1);
+    expect(battle.state.result?.reason).toBe('turn_limit');
+    expect(refusals(await say('guest', 'opponent', 'player'))).toHaveLength(1);
+    expect(await endings()).toHaveLength(1);
+  },
+);
+
+it('refuses a late answer to a draw instead of opening another proposal', async () => {
+  await open({ versus: true, authority: false });
+  expect(refusals(await say('host', 'player', 'draw'))).toEqual([]);
+  expect(refusals(await say('host', 'player', null))).toEqual([]);
+  expect(
+    refusals(
+      await battle.order('guest', {
+        kind: 'DeclareResult',
+        side: 'opponent',
+        winner: 'draw',
+        answer: true,
+      }),
+    ),
+  ).toHaveLength(1);
+  expect(battle.state.victoryProposal).toBeUndefined();
+  expect(await endings()).toHaveLength(0);
+});
+
+it('still takes a claim and agreement after reopening a record without seats', async () => {
+  battle = await CrewBattle.open({
+    versus: true,
+    meta: (meta) => ({
+      ...meta,
+      seats: undefined,
+      config: { ...meta.config, customObjective: 'Hold the gate.' },
+    }),
+  });
+  await battle.restart();
+  await battle.join('guest');
+  await battle.join('host');
+  expect(refusals(await say('host', undefined, 'draw'))).toHaveLength(1);
+  expect(refusals(await say('host', 'player', 'draw'))).toEqual([]);
+  expect(refusals(await say('guest', 'opponent', 'draw'))).toEqual([]);
+  expect(await endings()).toHaveLength(1);
 });

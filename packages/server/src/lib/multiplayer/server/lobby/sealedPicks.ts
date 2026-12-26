@@ -26,7 +26,6 @@ import {
   parseUnitReference,
   type UnitFamily,
 } from '@/types/unit/UnitIndex';
-import { logger } from '@/utils/logger';
 
 import { concealedRoster } from '../concealedRoster';
 import { admitMatchUnits, MatchUnitsRefusedError } from '../matchUnitAdmission';
@@ -209,8 +208,7 @@ function savedDesignValue(unitRef: string): readonly number[] {
     const stats = calculateUnitStats(unitRef);
     return 'missingUnit' in stats ? [] : [stats.bv];
   } catch {
-    // Not which one: the host may play against it and can read the log.
-    logger.warn('[sealedPicks] a saved design has no Battle Value');
+    // Even an anonymous warning would tell the host a saved design was picked.
     return [];
   }
 }

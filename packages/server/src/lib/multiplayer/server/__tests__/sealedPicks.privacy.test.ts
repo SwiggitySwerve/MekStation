@@ -23,6 +23,10 @@ import { rulesFingerprint } from '@/constants/appVersion';
 import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+import {
+  getDefaultPlayerStore,
+  _resetDefaultPlayerStore,
+} from '@/lib/multiplayer/server/InMemoryPlayerStore';
 import { setHomeDoor, type IHomeDoor } from '@/lib/server/homeDoorRegistry';
 import matchLogsRoute from '@/pages/api/matches';
 import exportRoute from '@/pages/api/matches/[id]/export';
@@ -168,6 +172,7 @@ beforeEach(() => {
 afterEach(() => {
   _resetMatchHostRegistry();
   _resetDefaultMatchStore();
+  _resetDefaultPlayerStore();
   resetSQLiteService();
   jest.restoreAllMocks();
   rmSync(directory, { recursive: true, force: true });
@@ -1013,6 +1018,20 @@ describe('who does what, as the lobby says it', () => {
             headOfPage(host),
           ),
         ).toBeDefined();
+        const warn = jest
+          .spyOn(logger, 'warn')
+          .mockImplementation(() => undefined);
+        const mark = host.sent.length;
+        expect(
+          await send(
+            guest,
+            GUEST,
+            { ...ruling, side: 'opponent', winner: 'player' },
+            headOfPage(guest),
+          ),
+        ).toBeDefined();
+        expect(host.sent.slice(mark)).toEqual([]);
+        expect(warn.mock.calls).toEqual([]);
         const propose = () =>
           send(host, HOST, { ...ruling, side: 'player' }, headOfPage(host));
         const answer = (winner: 'draw' | null) =>
@@ -1035,6 +1054,104 @@ describe('who does what, as the lobby says it', () => {
     },
   );
 
+  it('keeps the chosen seat name when the host becomes game master, even on restart', async () => {
+    const profiles = getDefaultPlayerStore();
+    await profiles.getOrCreatePlayer({
+      playerId: HOST,
+      publicKey: 'key',
+      displayName: 'Previous Name',
+    });
+    await profiles.updateProfile(HOST, { displayName: 'Previous Name' });
+    await createLobby();
+    const host = await connect(HOST);
+    const guest = await connect(GUEST);
+    await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+    expect(rolesOf(guest)?.secrets?.computerOf.displayName).toBe('Hana');
+    expect(
+      await send(host, HOST, { kind: 'LeaveSeat', slotId: 'alpha-1' }),
+    ).toBeUndefined();
+    expect(rolesOf(guest)?.goesBack[0]?.displayName).toBe('Hana');
+    await restart();
+    const back = await connect(HOST);
+    expect(rolesOf(back)?.goesBack[0]?.displayName).toBe('Hana');
+    expect(
+      await send(back, HOST, { kind: 'OccupySeat', slotId: 'alpha-1' }),
+    ).toBeUndefined();
+    expect(rolesOf(back)?.secrets?.computerOf.displayName).toBe('Hana');
+  });
+
+  it('keeps a hidden custom objective in the lobby until a person can answer', async () => {
+    await createLobby({
+      config: {
+        mapRadius: 8,
+        turnLimit: 20,
+        fogOfWar: true,
+        customObjective: 'Hold the gate.',
+      },
+    });
+    const host = await connect(HOST);
+    await send(host, HOST, { kind: 'SetAiSlot', slotId: 'bravo-1' });
+    await pick(host, HOST, 'alpha-1', WARHAMMER);
+    await ready(host, HOST, 'alpha-1');
+    const refusal = await send(host, HOST, { kind: 'LaunchMatch' });
+    expect(refusal).toMatch(
+      /custom objective.*player on each side.*game master/i,
+    );
+    expect(rolesOf(host)?.launchRefusal).toBe(refusal);
+    expect((await getDefaultMatchStore().getMatchMeta(matchId)).status).toBe(
+      'lobby',
+    );
+    await send(host, HOST, { kind: 'SetHumanSlot', slotId: 'bravo-1' });
+    const guest = await connect(GUEST);
+    await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+    await pick(guest, GUEST, 'bravo-1', GRIFFIN);
+    await ready(guest, GUEST, 'bravo-1');
+    expect(rolesOf(host)?.launchRefusal).toBeUndefined();
+    expect(await send(host, HOST, { kind: 'LaunchMatch' })).toBeUndefined();
+  });
+
+  it.each(['player', 'draw'] as const)(
+    'a shared host waits for the other Bravo player to confirm %s',
+    async (winner) => {
+      await createLobby({
+        layout: '1v2',
+        hostSlots: ['alpha-1', 'bravo-1'],
+        config: { ...OPEN.config, customObjective: 'Hold the gate.' },
+        unitBootstrap: [
+          ...OPEN.unitBootstrap,
+          { unitId: 'opponent-2', unitRef: GRIFFIN.unitRef, side: 'opponent' },
+        ],
+      });
+      const host = await connect(HOST);
+      const guest = await connect(GUEST);
+      expect(
+        await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-2' }),
+      ).toBeUndefined();
+      await ready(host, HOST, 'alpha-1');
+      await ready(host, HOST, 'bravo-1');
+      await ready(guest, GUEST, 'bravo-2');
+      expect(await send(host, HOST, { kind: 'LaunchMatch' })).toBeUndefined();
+      const proposal = {
+        kind: 'DeclareResult',
+        side: 'player',
+        winner,
+      } as const;
+      const answer = { ...proposal, side: 'opponent' } as const;
+      expect(
+        await send(host, HOST, proposal, headOfPage(host)),
+      ).toBeUndefined();
+      expect(await send(host, HOST, answer, headOfPage(host))).toBeDefined();
+      const running = getMatchHostRegistry().get(matchId)!;
+      expect(running.getSessionForTests().currentState.result).toBeUndefined();
+      expect(
+        await send(guest, GUEST, answer, headOfPage(guest)),
+      ).toBeUndefined();
+      expect(running.getSessionForTests().currentState.result?.winner).toBe(
+        winner,
+      );
+    },
+  );
+
   it('uses the name in the seat before the profile name', async () => {
     await createLobby();
     const meta = await getDefaultMatchStore().getMatchMeta(matchId);
@@ -1046,7 +1163,7 @@ describe('who does what, as the lobby says it', () => {
     ).toBe('Hana');
   });
 
-  it('says where the secrets are, and when nobody else can keep the battle', async () => {
+  it('warns even a guest with MekStation that only the host keeps the running battle', async () => {
     await createLobby();
     const host = await connect(HOST);
     const computer = { playerId: HOST, displayName: 'Hana' };
@@ -1071,7 +1188,7 @@ describe('who does what, as the lobby says it', () => {
       await send(guest, GUEST, { kind: 'LeaveSeat', slotId: 'bravo-1' });
       await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
       expect(rolesOf(host)?.secrets).toEqual({ computerOf: computer });
-      expect(rolesOf(host)?.onlyCopyOn).toBeUndefined();
+      expect(rolesOf(host)?.onlyCopyOn).toEqual(computer);
     } finally {
       setHomeDoor(undefined);
     }
@@ -1097,11 +1214,17 @@ describe('the log of the hosting computer', () => {
     const guest = await connect(GUEST);
     await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
     await pick(host, HOST, 'alpha-1', WARHAMMER);
+    const before = host.sent.length;
+    const logged = said.length;
     const reason = await pick(guest, GUEST, 'bravo-1', {
       unitRef: 'custom-gone-design',
     });
     expect(reason).toContain('Choose another one');
-    expect(logger.warn).toHaveBeenCalledWith('[multiplayer] intent refused');
+    expect(
+      await pick(guest, GUEST, 'bravo-1', { unitRef: 'no-such-unit' }),
+    ).toBeDefined();
+    expect(host.sent.slice(before)).toEqual([]);
+    expect(said.slice(logged)).toEqual([]);
     jest
       .spyOn(getNodeCanonicalUnitService(), 'getIndexEntrySync')
       .mockImplementationOnce(() => {
@@ -1129,7 +1252,7 @@ describe('the log of the hosting computer', () => {
     await restart();
     await connect(HOST);
 
-    expect(said.join('\n')).toContain('cannot battle');
+    expect(said.join('\n')).not.toContain('cannot battle');
     expect(said.join('\n')).not.toMatch(/gone-design/);
     expect(said.join('\n')).not.toMatch(GUESTS_CHOICE);
     const heard = socketLog.log.mock.calls.join('\n');

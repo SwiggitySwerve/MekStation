@@ -39,6 +39,7 @@ import type { IEventHistoryEffectiveHead } from '@/lib/events/journal/EventHisto
  */
 import type { StreamRebuildRefusal } from '@/lib/events/journal/EventHistoryCommandAdmission';
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
+import type { IRefusalContext } from '@/lib/multiplayer/server/intentRefusal';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
@@ -73,8 +74,7 @@ export type LiveBranchAdmissionCode =
 
 const ACCEPTED_FOR_GM_REVIEW = 'accepted-for-gm-review' as const;
 
-export interface IBranchAdmissionHost {
-  readonly matchId: string;
+export interface IBranchAdmissionHost extends IRefusalContext {
   readonly store: IMatchStore;
   readonly sendRefusal: (message: IServerMessage) => void;
   /** Null = host still serves the root/baseline live-path identity. */
@@ -205,7 +205,7 @@ export function refuseDuringHistoryRebuild(
   }
   if (rebuilding === null) return null;
   const err = errorMessage(
-    ctx.matchId,
+    ctx,
     rebuilding.code,
     rebuilding.action,
     envelope.intentId,
@@ -258,7 +258,7 @@ function refuse(
 ): readonly IServerMessage[] {
   const err: Extract<IServerMessage, { kind: 'Error' }> = {
     ...errorMessage(
-      ctx.matchId,
+      ctx,
       code,
       LIVE_BRANCH_ADMISSION_PHRASING[code],
       envelope.intentId,
@@ -279,7 +279,7 @@ function answerAcceptedForGmReview(
   // derives no event and keeps its existing private response.
   // Private-record write is not wired from this host (non-claim).
   const err = errorMessage(
-    ctx.matchId,
+    ctx,
     'INVALID_INTENT',
     ACCEPTED_FOR_GM_REVIEW,
     envelope.intentId,

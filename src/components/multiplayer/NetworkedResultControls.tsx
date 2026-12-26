@@ -14,7 +14,7 @@ import {
 } from '@/components/gameplay/DeclareResultControl';
 import { isExtraSide } from '@/components/gameplay/sideLook';
 import { declareResultIntent } from '@/lib/multiplayer/gameIntentMap';
-import { localSidesFromSeats } from '@/lib/multiplayer/turnOwnership';
+import { hostedResultOptions } from '@/lib/multiplayer/hostedResult';
 import { GameSide } from '@/types/gameplay';
 
 export interface INetworkedResultInput {
@@ -28,8 +28,6 @@ export interface INetworkedResultInput {
   /** A co-op mission, whose other side is the computer. */
   readonly mission: boolean;
   readonly enabled: boolean;
-  /** Why this player cannot give up for the side; naming the enemy does. */
-  readonly concedeRefusal: string | undefined;
   readonly onSend: (intent: IGameIntent) => void;
 }
 
@@ -45,7 +43,6 @@ export function networkedResultControls({
   seats,
   mission,
   enabled,
-  concedeRefusal,
   onSend,
 }: INetworkedResultInput): {
   readonly claim: React.ReactNode;
@@ -65,50 +62,49 @@ export function networkedResultControls({
   );
   if (side === null || isExtraSide(side))
     return { claim: null, notice: null, ruling };
-  const answerAs = (speaker: typeof side) => (winner: VictoryWinner | null) =>
-    onSend(
-      declareResultIntent(playerId, {
-        side: `${speaker}`,
-        winner: winner === null ? null : `${winner}`,
-      }),
-    );
-  const rivalAnswers =
-    !mission &&
-    seats.some(
-      (seat) =>
-        seat.kind === 'human' &&
-        seat.occupant &&
-        localSidesFromSeats(seats, seat.occupant.playerId).some(
-          (other) => other !== side,
-        ),
-    );
-  // A claim is answered at once by the friend at the same computer.
+  const options = hostedResultOptions(playerId, {
+    seats,
+    mission,
+    hidden: session.config.fogOfWar,
+  });
+  const declare =
+    (speaker: typeof side, answer = false) =>
+    (winner: VictoryWinner | null) =>
+      onSend(
+        declareResultIntent(playerId, {
+          side: `${speaker}`,
+          winner: winner === null ? null : `${winner}`,
+          ...(answer && winner !== null && { answer: true as const }),
+        }),
+      );
   const by = session.currentState.victoryProposal?.by;
   const other = side === GameSide.Player ? GameSide.Opponent : GameSide.Player;
-  const answerer = by === side && heldSides.includes(other) ? other : side;
+  // The shared screen may have switched turns since the proposal arrived.
+  const answerer =
+    heldSides.includes(other) &&
+    options.speaksFor(other) &&
+    (by === side || !options.speaksFor(side))
+      ? other
+      : side;
   return {
-    claim: rivalAnswers && (
+    claim: options.both && options.speaksFor(side) && !by && (
       <DeclareResultControl
         session={session}
         side={side}
         authority="claim"
         enabled={enabled}
-        offers={(winner) =>
-          (!session.config.fogOfWar && !concedeRefusal) ||
-          winner === side ||
-          winner === 'draw'
-        }
-        onDeclare={answerAs(side)}
+        offers={(winner) => winner === side || winner === 'draw'}
+        onDeclare={declare(side)}
       />
     ),
-    notice: (
+    notice: options.speaksFor(answerer) && (
       <ResultProposalNotice
         session={session}
         side={answerer}
         enabled={enabled}
-        onAnswer={answerAs(answerer)}
+        onAnswer={declare(answerer, true)}
       />
     ),
-    ruling: rivalAnswers || session.config.fogOfWar ? null : ruling,
+    ruling: options.alone ? ruling : null,
   };
 }

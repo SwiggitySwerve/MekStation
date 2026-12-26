@@ -137,6 +137,7 @@ function nextStep(
   picks: IOwnPicks | null | undefined,
 ): string {
   const isHost = hostPlayerId === myPlayerId;
+  if (isHost && match?.roles?.launchRefusal) return match.roles.launchRefusal;
   const people = seats.filter((seat) => seat.kind === 'human');
   const open = people.filter((seat) => !seat.occupant);
   const own = people.filter((seat) => seat.occupant?.playerId === myPlayerId);
@@ -270,7 +271,11 @@ function ActionBar({
           {isHost && (
             <Button
               variant="primary"
-              disabled={!canLaunch(seats) || disconnectedSlots.length > 0}
+              disabled={
+                !canLaunch(seats) ||
+                disconnectedSlots.length > 0 ||
+                !!match?.roles?.launchRefusal
+              }
               className={wide}
               aria-describedby="lobby-next-step"
               onClick={() => onIntent({ kind: 'LaunchMatch' })}
@@ -412,6 +417,7 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
       </div>
       {isHost &&
         match?.hiddenInformation &&
+        !match.roles?.launchRefusal &&
         (ownSeats.length > 0 || !match.roles) && (
           <p className="text-text-theme-secondary text-sm">
             {ownSeats.length > 0

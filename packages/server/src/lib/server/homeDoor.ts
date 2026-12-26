@@ -439,7 +439,6 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
           displayName,
           playerId,
           connected: playing.has(playerId),
-          ownMekStation: guests?.hasMekStation(playerId) ?? false,
         })),
         designs: shelf.list().map(({ token, ...design }) => ({
           ...design,

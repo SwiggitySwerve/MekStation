@@ -47,6 +47,7 @@ import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 import type { IMatchSeat, TeamLayout } from '@/types/multiplayer/Lobby';
 import type { MatchStatus } from '@/types/multiplayer/MatchStatus';
+import type { IPlayerRef } from '@/types/multiplayer/Player';
 import type { IAwayState } from '@/types/multiplayer/Protocol';
 import type { IUnitPick } from '@/types/multiplayer/UnitPick';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
@@ -225,6 +226,8 @@ export interface IMatchMeta {
   readonly roomCode?: string;
   readonly layout?: TeamLayout;
   readonly seats?: readonly IMatchSeat[];
+  /** The host's chosen name while no seat in the lobby holds it. */
+  readonly lobbyHost?: IPlayerRef;
   readonly unitBootstrap?: readonly IMatchUnitBootstrapEntry[];
   /**
    * With hidden information: what the players chose so far, until the launch
@@ -290,6 +293,7 @@ export type IMatchMetaPatch = Partial<
     | 'status'
     | 'config'
     | 'seats'
+    | 'lobbyHost'
     | 'layout'
     | 'unitBootstrap'
     | 'sealedPicks'

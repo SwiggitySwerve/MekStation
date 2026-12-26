@@ -75,6 +75,7 @@ import type { BoundAssignedDesign } from './coopMissionAssignedDesign';
 import type { IMatchHostBootstrap } from './ServerMatchHostBootstrap';
 
 import { readRecordedCatalogDesigns } from './coopMissionAssignedDesign';
+import { hidesInformation } from './fogMatchAdmission';
 import { nameMatchUnits } from './matchUnitAdmission';
 
 export const DEFAULT_SERVER_RANDOM_SEED = 0xc0ffee;
@@ -458,10 +459,11 @@ export async function deriveServerAdaptedUnits(
     }
     const fullUnit = catalog.getByIdSync(gameUnit.unitRef);
     if (fullUnit === null) {
-      logger.warn(
-        `[matchUnitBootstrap] unit '${gameUnit.id}' ` +
-          'not found in the server canonical catalog - skipping',
-      );
+      if (!hidesInformation(session.config))
+        logger.warn(
+          `[matchUnitBootstrap] unit '${gameUnit.id}' ` +
+            'not found in the server canonical catalog - skipping',
+        );
       continue;
     }
     adapted.push({

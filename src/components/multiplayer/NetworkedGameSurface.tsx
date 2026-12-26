@@ -774,7 +774,6 @@ function NetworkedBattle({
     seats,
     mission: !!unitOwners,
     enabled: !paused && !crew.offline,
-    concedeRefusal: crew.concedeRefusal,
     onSend: onSendGameIntent,
   });
   const orders = (menuHost?: HTMLElement | null, detailsOnly = false) => (

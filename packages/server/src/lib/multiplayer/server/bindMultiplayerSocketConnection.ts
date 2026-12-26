@@ -252,15 +252,13 @@ async function handleInbound({
 
   const clientRollsRefusal = rawClientRollsRefusal(parsedJson.value);
   if (clientRollsRefusal !== null) {
-    logger.warn(
-      `[mp-socket] refused intent matchId=${matchId} reason=client-rolls-forbidden`,
-    );
+    const closed = await host.recordIsClosed();
     send(
       socket,
       intentRefusalMessage(
         matchId,
         'INVALID_INTENT',
-        'client-rolls-forbidden',
+        closed ? undefined : 'client-rolls-forbidden',
         clientRollsRefusal.intentId,
       ),
     );

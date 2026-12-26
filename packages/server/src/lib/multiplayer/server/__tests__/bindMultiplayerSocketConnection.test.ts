@@ -5,6 +5,8 @@ import type {
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
+import { logger } from '@/utils/logger';
+
 import type { IMatchSocket } from '../ServerMatchSocketTypes';
 
 import {
@@ -349,6 +351,43 @@ describe('bindMultiplayerSocketConnection', () => {
       !hidden,
     );
     expect(lines.includes('AdvancePhase')).toBe(!hidden);
+  });
+
+  it('keeps a hidden order refused before dispatch out of both logs', async () => {
+    const socket = new MockWireSocket();
+    const host = makeHost();
+    host.recordIsClosed.mockResolvedValue(true);
+    const warn = jest.fn();
+    const diagnostic = jest
+      .spyOn(logger, 'warn')
+      .mockImplementation(() => undefined);
+    try {
+      await bindMultiplayerSocketConnection({
+        socket,
+        registry: makeRegistry(host),
+        matchId: 'match-live',
+        verifiedPlayerId: 'pid_guest',
+        logger: { ...quietLogger, warn },
+      });
+      socket.inbound(
+        JSON.stringify({
+          kind: 'Intent',
+          matchId: 'match-live',
+          ts: new Date().toISOString(),
+          playerId: 'pid_guest',
+          intentId: 'hidden-order',
+          intent: { kind: 'AdvancePhase', roll: 6 },
+        }),
+      );
+      await flushAsyncHandlers();
+      expect(socket.sent).toContainEqual(
+        expect.objectContaining({ kind: 'Error', intentId: 'hidden-order' }),
+      );
+      expect(warn).not.toHaveBeenCalled();
+      expect(diagnostic).not.toHaveBeenCalled();
+    } finally {
+      diagnostic.mockRestore();
+    }
   });
 
   it('refuses an Intent that smuggles a client roll at the door, with the intentId, and dispatches nothing', async () => {

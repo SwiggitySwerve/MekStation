@@ -54,12 +54,16 @@ tell that the other side has entries.
   up: its owner is told that it is lit, not by whom or from where.
 - Orders and plans are the owner's alone until the battle rules reveal them.
   A sealed order of the other side gives no frame until then. The host's
-  socket log omits orders and their delivery receipts. A refused pick tells
-  only its sender why the unit cannot fight.
+  logs omit orders, receipts, sealed picks and refusals, even anonymous
+  warnings that could reveal the timing or number of attempts. Only the
+  sender hears why a pick failed. Only the host keeps the running record,
+  even when a guest has MekStation installed.
 - A custom objective has two sides. A host who plays proposes a win or a
   draw. One present player on the other side can agree or decline. Only a
   game master without a side may rule alone. A proposal leaves the record
-  closed until the battle ends.
+  closed until the battle ends. A computer cannot agree, so with hidden
+  information the lobby needs either a player on each side or a game
+  master. Agree requires a matching proposal. Concede is a separate order.
 - Artillery that lands on a later turn is ordered in secret, and the turn it
   lands is not told. Where the shell comes down is told to everyone, without
   who fired it unless that unit is in sight.
