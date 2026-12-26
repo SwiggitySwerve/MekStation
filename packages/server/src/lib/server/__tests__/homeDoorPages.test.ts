@@ -32,6 +32,13 @@ function expectPrimary(action: Element): void {
   expect(style.color).toBe('rgb(7, 18, 28)');
 }
 
+function expectIncomplete(form: HTMLFormElement): void {
+  const submit = form.querySelector('button:not([formaction])')!;
+  expect(form.checkValidity()).toBe(false);
+  expect(submit).toBeEnabled();
+  expect(getComputedStyle(submit).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+}
+
 it('gives the code form a touch-sized primary action without changing submission', () => {
   show((res) => writeEntryPage(res, 200, '', 'ABCD1234'));
   const form = document.querySelector('form')!;
@@ -45,8 +52,7 @@ it('gives the code form a touch-sized primary action without changing submission
     'Enter your name to join.',
   );
   const submit = form.querySelector('button[type="submit"]')!;
-  expect(form.checkValidity()).toBe(false);
-  expectPrimary(submit);
+  expectIncomplete(form);
   form.querySelector('input[name="name"]')!.setAttribute('value', 'Robin');
   expect(form.checkValidity()).toBe(true);
   expectPrimary(submit);
@@ -58,6 +64,10 @@ it('explains how to return before asking for the code and name', () => {
     /browser you joined with[\s\S]+Code[\s\S]+Your Name/,
   );
   expect(document.querySelectorAll('input:required')).toHaveLength(2);
+  const form = document.querySelector('form')!;
+  expectIncomplete(form);
+  form.querySelector<HTMLInputElement>('#name')!.value = 'Robin';
+  expectIncomplete(form);
   expect(document.querySelector('[autofocus]')).toBe(
     document.querySelector('#code'),
   );
@@ -126,7 +136,9 @@ it('puts a rejected code beside its correction and preserves the selected game',
   show((res) => writeEntryPage(res, 401, 'That code is not right.', '', 'a'));
   const alert = document.querySelector('[role="alert"]')!;
   const code = document.querySelector('#code')!;
-  expect(code.previousElementSibling).toBe(alert);
+  expect(code.nextElementSibling).toBe(alert);
+  expect(alert.nextElementSibling).toHaveTextContent(/Home Network/);
+  expectIncomplete(document.querySelector('form')!);
   expect(code).toHaveAttribute('aria-invalid', 'true');
   expect(code).toHaveAttribute('autofocus');
   expect(code).toHaveAccessibleDescription(
@@ -157,9 +169,18 @@ it.each([undefined, 'a'])(
       document.body.textContent?.match(/browser you joined with/g),
     ).toHaveLength(1);
     expect(document.body).toHaveTextContent(/contact the host/i);
-    expect(document.querySelector('summary')).toHaveTextContent(/lobby code/i);
+    expect(document.querySelector('summary')).toHaveTextContent(
+      'Enter Code for an Open Lobby',
+    );
+    expect(document.querySelector('details')).toHaveTextContent(
+      /cannot restore your seat/i,
+    );
     const form = document.querySelector('form')!;
     expect(form.closest('details:not([open])')).not.toBeNull();
+    expect(form.querySelector('button:not([formaction])')).toHaveTextContent(
+      'Join Open Lobby',
+    );
+    expectIncomplete(form);
     expect(form.querySelector('[autofocus]')).toBeNull();
     expect(form.getAttribute('action')).toBe(match ? '/door/return' : '/door');
     expect(new FormData(form).get('returnMatchId')).toBe(match ?? null);

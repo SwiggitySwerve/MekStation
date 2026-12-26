@@ -127,7 +127,7 @@ export function HomeDoorPanel({
       }
       onClick={() => void ask({ method: 'DELETE' })}
     >
-      Turn Off
+      {completed ? 'Close Now' : inBattle ? 'Turn Off Network' : 'Turn Off'}
     </Button>
   );
   if (completed)
@@ -145,9 +145,7 @@ export function HomeDoorPanel({
               </strong>{' '}
               {designs ? 'Battle' : 'Guest'} access closes automatically about{' '}
               {HOME_DOOR_LINGER_MINUTES} minutes after the battle ends.{' '}
-              {designs
-                ? 'Shared designs stay available.'
-                : 'Turn Off closes it now.'}
+              {designs > 0 && 'Shared designs stay available.'}
             </span>{' '}
             {designWarning}
           </div>
@@ -193,6 +191,27 @@ export function HomeDoorPanel({
       : folded
         ? 'max-w-full rounded-lg'
         : 'w-full rounded-lg p-3';
+  const browserAdvice = showGuidance && (
+    <p>Friends rejoin in the same browser.</p>
+  );
+  const invitation = isOpen && (
+    <>
+      <span className="min-w-0 [overflow-wrap:anywhere]">
+        Address{' '}
+        <span className="text-text-theme-primary font-mono select-all">
+          {status.url}
+        </span>
+      </span>
+      <span>
+        {inBattle ? 'Invitation Code' : 'Code'}{' '}
+        <span
+          className={`text-text-theme-primary font-mono text-base select-all ${inBattle ? 'font-semibold' : ''}`}
+        >
+          {`${status.code.slice(0, 4)} ${status.code.slice(4)}`}
+        </span>
+      </span>
+    </>
+  );
   const content = (
     <>
       {!inBattle && (
@@ -202,45 +221,32 @@ export function HomeDoorPanel({
       )}
       {isOpen ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-left">
-          {inBattle && (
-            <div className="flex min-w-0 grow items-center justify-between gap-2">
-              <div className="text-text-theme-primary min-w-0">
-                <div
-                  id={connectionId}
-                  className="flex flex-wrap items-center gap-x-2"
-                >
+          {inBattle ? (
+            <div className="min-w-0 grow">
+              <div className="text-text-theme-primary flex flex-wrap items-baseline justify-between gap-x-2">
+                <div id={connectionId} className="flex items-baseline gap-2">
                   <h2 className="font-semibold">{title}</h2>
                   <span className="text-emerald-300">Open</span>
                 </div>
-                {guests}
+                <div className="min-w-0">{guests}</div>
               </div>
-              {stop}
+              {friendAway && browserAdvice}
+              <Disclosure
+                title="Invitation for Other Devices"
+                className="[&>summary]:text-text-theme-primary [&>div]:px-0 [&>summary]:px-0"
+              >
+                {!friendAway && browserAdvice}
+                <p>Share the address and invitation code only if asked.</p>
+                <div className="mt-1 grid gap-1">{invitation}</div>
+              </Disclosure>
+              <div className="border-border-theme flex items-center justify-between gap-2 border-t pt-1">
+                <span id={reasonId}>Disconnects home network guests.</span>
+                {stop}
+              </div>
             </div>
+          ) : (
+            invitation
           )}
-          {inBattle && (
-            <span id={reasonId} className="basis-full">
-              Turning off disconnects guests using this address.
-            </span>
-          )}
-          {showGuidance && (
-            <p className="basis-full">
-              Friends rejoin in the same browser. Share the address and
-              invitation code only if asked. The local room code works only on
-              this computer.
-            </p>
-          )}
-          <span className="min-w-0 [overflow-wrap:anywhere]">
-            Address{' '}
-            <span className="text-text-theme-primary font-mono select-all">
-              {status.url}
-            </span>
-          </span>
-          <span>
-            {inBattle ? 'Invitation Code' : 'Code'}{' '}
-            <span className="text-text-theme-primary font-mono text-base select-all">
-              {`${status.code.slice(0, 4)} ${status.code.slice(4)}`}
-            </span>
-          </span>
           {!inBattle && guests}
           {designWarning}
           {!inBattle && status.guests.length === 0 && (
@@ -274,7 +280,10 @@ export function HomeDoorPanel({
             <p className="text-text-theme-primary">
               Reopen the network for other devices.
               {addresses.length === 1 && (
-                <strong className="block font-mono">{address}</strong>
+                <span className="block">
+                  Network Address{' '}
+                  <strong className="font-mono">{address}</strong>
+                </span>
               )}
             </p>
           )}
@@ -294,10 +303,7 @@ export function HomeDoorPanel({
                 {address && 'Check that your friends use this network. '}
                 You’ll get a new code if they need one.
               </p>
-              <p>
-                Friends rejoin in the same browser. The local room code works
-                only on this computer.
-              </p>
+              {browserAdvice}
             </Disclosure>
           ) : (
             addresses.length > 1 &&
