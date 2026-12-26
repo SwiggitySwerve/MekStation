@@ -63,13 +63,14 @@ export async function combatOrder(
 }
 
 // Friendly units have a record sheet. The opponent inspector deliberately
-// reports a condition band. Destroyed units have disabled roster entries.
+// reports a condition band. The pointer trial inspects every loss too.
 async function readRoster(page: Page, ids: string[], pointer: boolean) {
   const units: Record<string, string[]> = {};
   for (const id of ids) {
     const { rail, panel } = await openBattleRoster(page);
     const entry = rail.getByTestId('rail-unit-' + id);
-    if ((await entry.getAttribute('data-status')) === 'destroyed') {
+    const destroyed = (await entry.getAttribute('data-status')) === 'destroyed';
+    if (destroyed && !pointer) {
       units[id] = ['destroyed'];
     } else {
       const hit = await entry.evaluate((node) => {
@@ -93,8 +94,17 @@ async function readRoster(page: Page, ids: string[], pointer: boolean) {
       await expect(panel).toHaveAttribute('data-battle-panel', 'unit');
       const band = panel.getByTestId('inspector-damage-band');
       if (await band.isVisible()) {
+        await expect(panel.getByTestId('location-armor-head')).toHaveCount(0);
+        if (destroyed)
+          await expect(
+            panel.getByTestId('inspector-status-flags'),
+          ).toContainText('Destroyed');
         units[id] = [await band.innerText()];
       } else {
+        if (destroyed)
+          await expect(
+            panel.getByTestId('record-sheet-destroyed'),
+          ).toBeVisible();
         const fields = panel.locator(
           '[data-testid^="location-armor-"], [data-testid^="location-structure-"], [data-testid="heat-value"]',
         );
@@ -109,6 +119,7 @@ async function readRoster(page: Page, ids: string[], pointer: boolean) {
             .sort(),
         );
       }
+      if (destroyed) units[id].unshift('destroyed');
     }
     console.log('Roster', id, units[id]);
     await page.keyboard.press('Escape');
@@ -133,6 +144,8 @@ export async function verifySheets(
   const views = await Promise.all(
     players.map((p) => readRoster(p, ids, pointer)),
   );
+  expect(views).toHaveLength(3);
+  for (const view of views) expect(Object.keys(view)).toEqual(ids);
   expect(views[1]).toEqual(views[0]);
   for (const unit of units) {
     const { id } = unit;
@@ -140,7 +153,7 @@ export async function verifySheets(
     const destroyed = history.some((e) => e.type === 'unit_destroyed');
     for (const view of views)
       expect(view[id][0] === 'destroyed').toBe(destroyed);
-    if (destroyed) continue;
+    if (destroyed && !pointer) continue;
     // Compare the displayed current values to recorded post-event totals.
     // No rerolls or client-side combat resolution.
     const sheets = views

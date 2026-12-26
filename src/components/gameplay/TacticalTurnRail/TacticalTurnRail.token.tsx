@@ -46,7 +46,7 @@ interface RailTokenProps {
   readonly unit: IRailUnit;
   readonly tone: ForceTone;
   readonly isSelected: boolean;
-  readonly onClick: (unitId: string) => void;
+  readonly onClick?: (unitId: string) => void;
   readonly shellMode: TacticalTurnRailProps['shellMode'];
   /** Phase the unit's status was derived for; names a finished activation. */
   readonly phase: GamePhase;
@@ -107,7 +107,7 @@ export function RailToken({
 }: RailTokenProps): React.ReactElement {
   const statusLabel = railStatusLabel(unit, phase);
   const availability = STATUS_AVAILABILITY[unit.status];
-  const isInteractive = unit.status !== 'destroyed';
+  const isInteractive = !!onClick;
   const isActive = unit.status === 'active';
   const owesTurn = isActive || unit.status === 'upcoming';
   const shortName = unit.shortName ?? unit.name;
@@ -125,7 +125,7 @@ export function RailToken({
     <button
       type="button"
       disabled={!isInteractive}
-      onClick={() => isInteractive && onClick(unit.id)}
+      onClick={() => onClick?.(unit.id)}
       className={[
         // Override the unlayered button styles. Animating all properties
         // would briefly clip the focus outline while scrolling to a unit.

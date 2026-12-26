@@ -108,13 +108,8 @@ export function tabletopLabelPriority(token: IUnitToken): number {
 }
 
 /** True when this token's tag carries the chosen-target marker. */
-function isChosenTarget(
-  token: IUnitToken,
-  targetUnitId: string | null,
-): boolean {
-  return (
-    targetUnitId !== null && token.unitId === targetUnitId && !token.isDestroyed
-  );
+function isChosenTarget(token: IUnitToken, id: string | null): boolean {
+  return id !== null && token.unitId === id && !token.isDestroyed;
 }
 
 /** Tokens that get a tag: visible to the viewer and standing on the map. */
@@ -303,6 +298,8 @@ export function TabletopLabels({
   const surface = useBattleSurface();
   const focus = surface?.focusedId;
   const shooting = !!surface?.shooting;
+  // The final shot review can occupy all nearby label slots on short boards.
+  const finalReview = !!surface?.finished && surface.panel === 'log';
   const canFocus = focus ? surface.canFocus : undefined;
   // A hosted actor has no separate camera focus. Its name still needs
   // the same long placement search when move costs fill its nearby slots.
@@ -355,7 +352,8 @@ export function TabletopLabels({
         namesAllowed: scale >= LABEL_NAME_MIN_SCALE || priority <= 3,
         interactive: canFocus?.(token.unitId),
         focused: focus === token.unitId,
-        protectCosts: (protectTaps || shooting) && token.isSelected,
+        protectCosts:
+          finalReview || ((protectTaps || shooting) && token.isSelected),
         model: tabletopLabelModelBounds(
           token,
           projection.rotationStep,
@@ -393,6 +391,7 @@ export function TabletopLabels({
     overlayKeepouts,
     targetUnitId,
     protectTaps,
+    finalReview,
     shooting,
     focus,
     canFocus,

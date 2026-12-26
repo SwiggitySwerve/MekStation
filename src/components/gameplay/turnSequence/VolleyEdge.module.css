@@ -73,7 +73,7 @@
 /* Page as a pair alongside the count, clear of the shot and camera buttons. */
 @container battle (orientation: landscape) {
   .edge {
-    width: min(315px, 48cqw);
+    width: var(--volley-width);
     padding-top: 46px;
   }
   .edge [aria-live] + div {

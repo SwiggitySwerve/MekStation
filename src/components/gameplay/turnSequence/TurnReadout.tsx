@@ -233,6 +233,9 @@ export function VolleyReview({
   return (
     <section
       aria-label="Shooting Results"
+      data-map-label-inset={
+        (edge && state.status === GameStatus.Completed) || undefined
+      }
       data-layout={edge ? 'edge' : undefined}
       className={edge ? styles.edge : collapsed ? 'w-fit' : strip}
       data-collapsed={collapsed || undefined}

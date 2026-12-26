@@ -95,7 +95,7 @@ function sideBadgeClasses(side: GameSide): readonly [string, string] {
 
 function SideBadge({ side }: { readonly side: GameSide }): React.ReactElement {
   const sides = useBattleSides();
-  const names = useBattleSurface()?.finishedSideNames;
+  const names = useBattleSurface()?.finished?.sideNames;
   const [badge, dot] = sideBadgeClasses(side);
   return (
     <span

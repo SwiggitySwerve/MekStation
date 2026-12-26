@@ -80,6 +80,11 @@ function BattleRoster({
       isHiddenFromViewer={view.isHiddenFromViewer}
       selectedUnitId={view.selectedUnitId}
       onUnitSelect={selectFromRoster}
+      onInspectDestroyed={
+        session.currentState.status === GameStatus.Completed
+          ? inspect
+          : undefined
+      }
       isNarrow={false}
       drawerOpen={false}
       onToggleDrawer={view.onToggleDrawer}
@@ -224,7 +229,9 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
         desktop: !compact,
         gmTools: view.shellMode === 'gm',
         serverMode: view.serverBattle?.mode,
-        finishedSideNames: finished ? view.serverBattle?.sideNames : undefined,
+        finished: finished
+          ? { sideNames: view.serverBattle?.sideNames }
+          : undefined,
         commandGate: view.commandGate,
         fullscreen: game.fullscreen,
         directSummaryId: direct ? summaryId : undefined,

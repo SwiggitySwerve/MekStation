@@ -14,7 +14,13 @@
   --unit-name-width: clamp(132px, 36cqw, 148px);
   --panel-left: max(var(--edge), env(safe-area-inset-left));
   --sheet-width: 26rem;
-  --inspection-width: min(var(--sheet-width), 56cqw);
+  --notice-inset: calc(var(--edge) + var(--tool-step) + 4px);
+  --inspection-width: min(
+    var(--sheet-width),
+    56cqw,
+    100cqw - var(--panel-left) - 8px - var(--notice-inset) - 10.5rem
+  );
+  --volley-width: min(315px, 48cqw);
   --tool-glass: color-mix(in srgb, var(--tactical-surface) 58%, transparent);
   --button-rim:
     inset 0 0 0 1px color-mix(in srgb, var(--tactical-text) 22%, transparent),
@@ -173,7 +179,6 @@
 }
 .serviceNotice {
   position: absolute;
-  --notice-inset: calc(var(--edge) + var(--tool-step) + 4px);
   top: 58px;
   left: 50%;
   transform: translateX(-50%);
@@ -1404,7 +1409,7 @@ section.panel[data-battle-panel='roster'] {
 }
 /* Keep the result above a phone sheet. With room for two columns, give
    the sheet the left edge and centre the result in the space beside it. */
-@container battle (width < 540px) {
+@container battle (width < 480px) {
   .battle[data-finished] .panel[data-battle-panel='unit'] {
     max-height: min(
       var(--panel-room),
@@ -1412,19 +1417,89 @@ section.panel[data-battle-panel='roster'] {
     );
   }
 }
-@container battle (540px <= width < 82rem) {
+@container battle (480px <= width < 82rem) {
   .battle[data-finished] .panel[data-battle-panel='unit'] {
     width: var(--inspection-width);
   }
-  .battle[data-panel='unit'] .serviceNotice:has(> [data-battle-result]) {
-    left: calc(var(--panel-left) + var(--inspection-width) + 8px);
+  .battle[data-panel='log'] .serviceNotice {
+    --review-width: var(--volley-width);
+  }
+  .battle:is([data-panel='unit'], [data-panel='log'])
+    .serviceNotice:has(> [data-battle-result]) {
+    left: calc(
+      var(--panel-left) + var(--review-width, var(--inspection-width)) + 8px
+    );
     right: var(--notice-inset);
     transform: none;
     width: auto;
   }
 }
+/* A short phone leaves little space for the result beside the sheet.
+   Keep the replay action on one line and the location headings distinct. */
+@container battle (480px <= width < 664px) {
+  .serviceNotice > [data-battle-result] {
+    padding-inline: 8px;
+  }
+  .battle[data-finished] .panel [data-armor-table] [role='row'] {
+    padding: 2px 5px;
+    letter-spacing: normal;
+  }
+  .battle[data-finished]
+    .panel
+    [data-armor-table]
+    :is([role='row'], [role='row'] > div):has(> span:nth-child(4)) {
+    grid-template-columns: minmax(0, 1fr) 2.75rem 2.5rem 4.25rem;
+  }
+}
 /* The record shares one scroller. A short screen can go directly to
    the armor table. Contacts and small units have no location rows. */
+.header .sheetIdentity {
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.sheetIdentity small {
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--tactical-text);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.sheetIdentity b {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.sheetIdentity b[data-side='opponent'] {
+  color: var(--tactical-opposing);
+}
+.sheetIdentity b[data-side='player'] {
+  color: var(--tactical-allied);
+}
+.battle[data-finished] .panel [data-testid='record-sheet'] {
+  overflow: visible;
+}
+.battle[data-finished] .panel [data-armor-table] [role='table'] {
+  overflow: clip;
+}
+.battle[data-finished] .panel [data-armor-table] [role='rowgroup']:first-child {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--tactical-surface-raised);
+  color: var(--tactical-text);
+}
+.battle[data-finished]
+  .panel
+  [data-testid='record-sheet-side-badge'][data-side='opponent']
+  > span {
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
 .header .jumpArmor {
   display: none;
 }
@@ -1434,12 +1509,15 @@ section.panel[data-battle-panel='roster'] {
   gap: 4px;
   margin-left: auto;
   font-weight: 600;
+  color: var(--tactical-text-strong);
+  box-shadow: inset 0 0 0 1px var(--hud-edge);
+  border-radius: 6px;
 }
 .battle[data-finished] .panel [data-testid='heat-threshold-labels'] {
   font-size: 12px;
   height: 18px;
 }
-@container battle (width < 370px) or (540px <= width < 664px) {
+@container battle (width < 370px) or (480px <= width < 664px) {
   .battle[data-finished] .panel [data-testid='heat-threshold-labels'] {
     font-size: 10px;
   }
@@ -1554,6 +1632,7 @@ section.panel[data-battle-panel='roster'] {
 }
 /* The viewer's force comes first. Its mark and morale keep the map's
    side colour and shape, regardless of which player opened Turn Order. */
+.sheetIdentity b:where([data-side='player'], [data-side='opponent'])::before,
 .roster [data-side]::before {
   content: '';
   width: 7px;
@@ -1562,6 +1641,7 @@ section.panel[data-battle-panel='roster'] {
   border-radius: 50%;
   background: var(--side-color, var(--tactical-allied));
 }
+.sheetIdentity b[data-side='opponent']::before,
 .roster [data-side='opponent']::before {
   background: var(--tactical-opposing);
   border-radius: 1px;

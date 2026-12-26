@@ -1,5 +1,19 @@
 /** @spec docs/features/playing-a-battle.md#the-battle-screen */
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import {
+  expect,
+  test,
+  type Locator,
+  type Page,
+  type TestInfo,
+} from '@playwright/test';
+
+import { GamePhase, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
+import {
+  createAttackResolvedEvent,
+  createGameEndedEvent,
+  createPhaseChangedEvent,
+  createUnitDestroyedEvent,
+} from '@/utils/gameplay/gameEvents';
 
 import { expectBattleRoster, expectReadableRoster } from './helpers/battleRail';
 import {
@@ -18,14 +32,14 @@ import {
 
 const DESKTOP = { width: 1440, height: 900 };
 
-async function expectClearUnitNames(page: Page, roster: boolean) {
+async function expectClearUnitNames(page: Page, overlay?: Locator) {
   const labels = page.getByTestId('tabletop-label');
   await expect(labels).toHaveCount(2);
   await expect(async () => {
     await expectNoOverlap(
       [
         { label: 'Result', locator: page.getByTestId('match-result') },
-        ...(roster ? [{ label: 'Roster', locator: battlePanel(page) }] : []),
+        ...(overlay ? [{ label: 'Open panel', locator: overlay }] : []),
         ...[0, 1].map((i) => ({
           label: 'Unit ' + i,
           locator: labels.nth(i).locator(':scope > g > rect').first(),
@@ -57,12 +71,12 @@ async function checkRoster(
   const name = panel.getByTestId('record-sheet-unit-name');
   if (await panel.isVisible()) await closeBattlePanel(page);
   const activate = phoneViewport ? 'tap' : 'click';
-  await expectClearUnitNames(page, false);
+  await expectClearUnitNames(page);
   await expect(battlePhase(page).getByText('Inspect Units')).toBeVisible();
   await battlePhase(page)[activate]();
   await expect(ally).toHaveAccessibleName(new RegExp(unit));
   await expectReadableRoster(page);
-  await expectClearUnitNames(page, true);
+  await expectClearUnitNames(page, panel);
   await expect(panel.getByText('Morale', { exact: true })).toBeVisible();
   await expect(panel).not.toContainText('Battle complete.');
   const unitId = (await ally.getAttribute('data-testid'))!.slice(
@@ -122,9 +136,52 @@ async function checkRoster(
       ratio: 1,
       timeout: 2000,
     });
+    const heading = panel.locator('header').first();
+    const back = heading.getByRole('button', { name: 'Back to Pilot' });
+    await expect(back).toBeInViewport({ ratio: 1, timeout: 2000 });
+    await expect(heading).toContainText(unit);
+    await expect(heading.locator('[data-side="opponent"]')).toHaveText('Bravo');
+    await expect(heading.locator('[data-side="opponent"]')).toHaveCSS(
+      'color',
+      marker,
+    );
+    if (width !== 390) {
+      await expect(heading).toContainText('1–4 of 8 ↓');
+      await expect(panel.getByRole('rowheader').nth(3)).toBeInViewport({
+        ratio: 1,
+      });
+    }
     await page.screenshot({
       path: info.outputPath(`armor-${unit}-${width}.png`),
     });
+    const headings = panel.getByRole('columnheader');
+    expect(
+      await headings.evaluateAll((nodes) =>
+        nodes
+          .filter((el) => el.scrollWidth > el.clientWidth + 1)
+          .map((el) => el.textContent),
+      ),
+    ).toEqual([]);
+    if (width !== 390) {
+      const last = panel.getByRole('rowheader').last();
+      // Scroll the actual sheet by the distance to the last location.
+      await panel.getByRole('rowheader').first().hover();
+      const end = (await last.boundingBox())!;
+      const frame = (await panel.boundingBox())!;
+      await page.mouse.wheel(
+        0,
+        Math.ceil(end.y + end.height - frame.y - frame.height + 5),
+      );
+      await expect(last).toBeInViewport({ ratio: 1 });
+      await expect(heading).toContainText(/–8 of 8/);
+      await expect(headings.first()).toBeInViewport({ ratio: 1 });
+      await page.screenshot({
+        path: info.outputPath(`last-rows-${unit}-${width}.png`),
+      });
+    }
+    await back.tap();
+    await expect(name).toBeInViewport({ ratio: 1 });
+    await expect(heading.getByRole('button', { name: 'Armor' })).toBeVisible();
     await panel.getByTestId('compact-panel-close').tap();
     await expect(panel).toBeHidden();
   } else {
@@ -149,7 +206,165 @@ async function checkRoster(
   await replay.click({ trial: true, timeout: 5000 });
 }
 
+// Play two public shots and the loss into the browser mirrors only. The hosted
+// match ends by concession so no roll or damage seed can make the test flaky.
+async function finishWithVolley(page: Page, units: Map<string, string>) {
+  await page.routeWebSocket(
+    (url) => url.pathname === '/api/multiplayer/socket',
+    (route) => {
+      const server = route.connectToServer();
+      server.onMessage((data) => {
+        const frame = JSON.parse(data.toString());
+        if (frame.kind !== 'Event' || frame.event.type !== 'game_ended') {
+          route.send(data);
+          return;
+        }
+        const { gameId, turn } = frame.event;
+        const atlas = units.get('Atlas')!;
+        const marauder = units.get('Marauder')!;
+        const phase = GamePhase.WeaponAttack;
+        const events = [
+          createPhaseChangedEvent(gameId, 0, turn, GamePhase.Movement, phase),
+          createAttackResolvedEvent(
+            gameId,
+            1,
+            turn,
+            marauder,
+            atlas,
+            'PPC',
+            4,
+            7,
+            false,
+          ),
+          createAttackResolvedEvent(
+            gameId,
+            2,
+            turn,
+            atlas,
+            marauder,
+            'AC/20',
+            10,
+            6,
+            true,
+            'center_torso',
+            20,
+          ),
+          createUnitDestroyedEvent(
+            gameId,
+            3,
+            turn,
+            phase,
+            marauder,
+            'ct_destroyed',
+            { killerUnitId: atlas },
+          ),
+          createGameEndedEvent(
+            gameId,
+            4,
+            turn,
+            phase,
+            GameSide.Player,
+            'destruction',
+          ),
+        ];
+        for (const { sequence, visibility, side, ...event } of events) {
+          route.send(
+            JSON.stringify({
+              ...frame,
+              deliverySequence: frame.deliverySequence + sequence,
+              event,
+            }),
+          );
+        }
+      });
+    },
+  );
+}
+
+async function checkLoss(page: Page, friendly: boolean, info: TestInfo) {
+  const width = page.viewportSize()!.width;
+  const result = page.getByTestId('match-result');
+  await expect(result.getByRole('heading')).toHaveText(
+    friendly ? 'DEFEAT' : 'VICTORY',
+  );
+  for (const keyboard of [false, true]) {
+    const { panel } = await expectBattleRoster(page);
+    const unit = panel.getByRole('button', { name: /Marauder.*Eliminated/ });
+    await expect(unit).toHaveAttribute('data-status', 'destroyed');
+    await expect(unit).toBeEnabled();
+    if (keyboard) await unit.press('Enter');
+    else {
+      await page.screenshot({
+        path: info.outputPath(`eliminated-${friendly}-${width}.png`),
+      });
+      if (width === DESKTOP.width) await unit.click();
+      else await unit.tap();
+    }
+    await expect(panel).toHaveAttribute('data-battle-panel', 'unit');
+    if (friendly) {
+      await expect(panel.getByTestId('record-sheet-unit-name')).toHaveText(
+        'Marauder MAD-3R',
+      );
+      await expect(panel.getByTestId('record-sheet-destroyed')).toBeVisible();
+      await expect(panel.getByTestId('location-armor-head')).toBeVisible();
+    } else {
+      await expect(panel.getByTestId('inspector-unit-name')).toContainText(
+        'Marauder',
+      );
+      await expect(panel.getByTestId('inspector-damage-band')).toBeVisible();
+      await expect(panel.getByTestId('inspector-status-flags')).toContainText(
+        'Destroyed',
+      );
+      await expect(panel.getByTestId('location-armor-head')).toHaveCount(0);
+      await expect(panel.getByTestId('inspector-armor')).toHaveCount(0);
+    }
+    await expectNoOverlap(
+      [
+        { label: 'Loss', locator: panel },
+        { label: 'Result', locator: result },
+      ],
+      'Destroyed unit at ' + width,
+    );
+    if (!keyboard)
+      await page.screenshot({
+        path: info.outputPath(`loss-${friendly}-${width}.png`),
+      });
+    await closeBattlePanel(page);
+  }
+}
+
+async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
+  await checkLoss(host, false, info);
+  await checkLoss(guest, true, info);
+  for (const width of [568, 520, 390]) {
+    await guest.setViewportSize({ width, height: width === 390 ? 844 : 320 });
+    const review = guest.getByRole('button', { name: 'Review 2 shots' });
+    await review.tap();
+    const shots = guest.getByRole('region', { name: 'Shooting Results' });
+    for (const first of [true, false]) {
+      await expect(shots).toContainText(
+        first ? /1 of 2.*missed/i : /2 of 2.*destroyed/i,
+      );
+      const result = guest.getByTestId('match-result');
+      await expectClearUnitNames(guest, shots);
+      await guest.screenshot({
+        path: info.outputPath(`volley-${first}-${width}.png`),
+      });
+      await result
+        .getByRole('link', { name: 'Watch Replay' })
+        .tap({ trial: true });
+      await shots
+        .getByRole('button', { name: first ? 'Next Shot' : 'Previous Shot' })
+        .tap({ timeout: 3500 });
+    }
+    await expect(shots).toContainText(/1 of 2/);
+    await review.tap();
+    await checkLoss(guest, true, info);
+  }
+}
+
 for (const [ending, hostOutcome, guestOutcome] of [
+  ['finished volley', 'VICTORY', 'DEFEAT'],
   ['draw', 'DRAW', 'DRAW'],
   ['host concedes', 'DEFEAT', 'VICTORY'],
   ['guest concedes', 'VICTORY', 'DEFEAT'],
@@ -163,6 +378,11 @@ for (const [ending, hostOutcome, guestOutcome] of [
     const guest = await browser.newPage({ viewport: DESKTOP, hasTouch: true });
     let ids: readonly string[] = [];
     try {
+      const units = new Map<string, string>();
+      if (ending === 'finished volley')
+        await Promise.all(
+          [host, guest].map((page) => finishWithVolley(page, units)),
+        );
       const { identityIds, match } = await launchOneVersusOne({
         browser,
         request,
@@ -175,6 +395,14 @@ for (const [ending, hostOutcome, guestOutcome] of [
         turnLimit: '5',
       });
       ids = identityIds;
+      if (ending === 'finished volley') {
+        for (const name of ['Atlas', 'Marauder']) {
+          const label = host
+            .getByTestId('tabletop-label')
+            .filter({ hasText: name });
+          units.set(name, (await label.getAttribute('data-unit-id'))!);
+        }
+      }
       if (ending === 'draw') {
         // Up to six phases per round. Both players pass every activation.
         for (let step = 0; step < 5 * 6; step++) {
@@ -187,11 +415,14 @@ for (const [ending, hostOutcome, guestOutcome] of [
         await conceding.getByTestId('concede-button').click();
         await conceding.getByTestId('concede-button-confirm').click();
       }
+      if (ending === 'finished volley')
+        return await checkFinishedVolley(host, guest, info);
       await checkRoster(host, 'Atlas AS7-D', hostOutcome, info);
       for (const viewport of [
         undefined,
         { width: 390, height: 844 },
         { width: 568, height: 320 },
+        { width: 520, height: 320 },
       ]) {
         await checkRoster(
           guest,

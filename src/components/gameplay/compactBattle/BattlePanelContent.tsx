@@ -20,6 +20,7 @@ import { BattleLayoutToggle } from './BattleLayoutToggle';
 import { BattleMenu } from './BattleMenu';
 import { COMPACT_MAP_GROUPS, PANEL_TITLES } from './BattleSurface';
 import styles from './CompactBattle.module.css';
+import { FinishedSheetNavigation } from './FinishedSheetNavigation';
 import mapStyles from './MapTools.module.css';
 import move from './MoveTools.module.css';
 import { TeamList } from './TeamList';
@@ -147,6 +148,8 @@ export function BattlePanelContent({
                 <span data-button-word>{quick ? 'More' : 'Back'}</span>
               </button>
             </>
+          ) : finished && panel === 'unit' ? (
+            <FinishedSheetNavigation key={selected} scrollBody={scrollBody} />
           ) : (
             <>
               <h2>{title}</h2>
@@ -154,28 +157,6 @@ export function BattlePanelContent({
                 <span>{view.eventActorLookup[named]}</span>
               )}
             </>
-          )}
-          {finished && panel === 'unit' && (
-            <button
-              type="button"
-              className={styles.jumpArmor}
-              onClick={() => {
-                const body = scrollBody.current;
-                const armor =
-                  body?.querySelector<HTMLElement>('[data-armor-table]');
-                if (!body || !armor) return;
-                // Scroll only the sheet. scrollIntoView also scrolls the
-                // clipped panel and takes its close button off screen.
-                body.scrollTop +=
-                  armor.getBoundingClientRect().top -
-                  body.getBoundingClientRect().top -
-                  6;
-                armor.focus({ preventScroll: true });
-              }}
-            >
-              Armor{' '}
-              <AppIcon name="arrow-down" size="inline" aria-hidden="true" />
-            </button>
           )}
           {!movement && (
             <button
