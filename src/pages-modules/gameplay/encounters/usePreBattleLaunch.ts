@@ -2,6 +2,7 @@ import type { NextRouter } from 'next/router';
 
 import { useCallback, useRef } from 'react';
 
+import type { ToastConfig } from '@/components/shared/Toast';
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { SpectatorMode } from '@/stores/useGameplayStore';
 import type { IMapConfiguration } from '@/types/encounter';
@@ -25,6 +26,7 @@ import {
   buildGameSessionRoute,
   type IPreBattleLaunchLinkage,
 } from './gameSessionRoute';
+import { battleFailureToast } from './openCampaignConflict';
 import {
   createBattleLaunchCommit,
   type BattleMode,
@@ -67,6 +69,7 @@ export interface IPreBattleLaunchOptions {
     message: string;
     variant: 'success' | 'error';
     duration?: number;
+    action?: ToastConfig['action'];
   }) => void;
   /**
    * Debug `?seed=N` override parsed by the pre-battle page (design D5).
@@ -276,10 +279,7 @@ export async function launchPreBattle(
       const { encounterId, mode: original } = pending.current;
       onRetryChange?.({ encounterId, mode: original });
     }
-    showToast({
-      message: err instanceof Error ? err.message : getLaunchErrorMessage(mode),
-      variant: 'error',
-    });
+    showToast(battleFailureToast(err, getLaunchErrorMessage(mode), router));
   } finally {
     setIsResolving(false);
   }

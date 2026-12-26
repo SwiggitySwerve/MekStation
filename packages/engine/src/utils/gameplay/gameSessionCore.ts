@@ -316,7 +316,7 @@ export function endGame(
 export { appendEvent } from './gameSessionEvents';
 
 export function advancePhase(session: IGameSession): IGameSession {
-  const { phase, turn } = session.currentState;
+  const { phase } = session.currentState;
   if (session.currentState.sequencedTurns && !canAdvancePhase(session)) {
     throw new Error(
       phase === GamePhase.Initiative
@@ -324,6 +324,16 @@ export function advancePhase(session: IGameSession): IGameSession {
         : 'Unit activations pending',
     );
   }
+  return enterNextPhase(session);
+}
+
+/**
+ * Changes the phase without asking who still has a turn. For the end of a phase
+ * that was checked before its closing effects ran: a unit they set free, such as
+ * a squad whose host left the field, gets no turn in the phase that is over.
+ */
+export function enterNextPhase(session: IGameSession): IGameSession {
+  const { phase, turn } = session.currentState;
   const nextPhase = nextPhaseInOrder(phase, session);
   const startsTurn = isTurnBoundary(phase, nextPhase);
   const nextTurn = startsTurn ? turn + 1 : turn;

@@ -169,6 +169,16 @@ const SIMULATION = [
   /^scripts\/qc\/validate-combat-simulation-coverage\.mjs$/,
 ];
 
+/**
+ * Whether the app that Simulation Checks and Linux Pack builds can hold `file`.
+ * SIMULATION and PACKAGING leave these to main, so a push that repeats a pull
+ * request's run still packs them (tested-tree.mjs).
+ */
+export const isInApp = (file) =>
+  /^(src|packages|public|config)\//.test(file) &&
+  !/^config\/(jest|playwright)\//.test(file) &&
+  !/(^|\/)__(tests|mocks)__\/|\.(test|spec)\.[jt]sx?$|\.md$/.test(file);
+
 // Files outside the packages that no engine, play or server test reads, apart
 // from a few that check the repository itself; main runs those. Any other file
 // outside the packages, `public/data` and `config` first, runs every package.

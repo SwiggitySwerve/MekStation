@@ -480,6 +480,8 @@ describe('usePreBattleLaunch campaign revision binding', () => {
       ['custom', DESIGN, 'neither'],
       ['custom', DESIGN, 'campaign'],
       ['custom', DESIGN, 'roster'],
+      ['custom', DESIGN, 'another campaign'],
+      ['custom', DESIGN, 'another roster'],
     ] as const)(
       'loads the missing %s roster before launch (ref %s, cached %s)',
       async (unitSource, unitRef, cached) => {
@@ -503,6 +505,11 @@ describe('usePreBattleLaunch campaign revision binding', () => {
               revision: saved.version,
             },
           });
+        if (cached === 'another campaign')
+          useCampaignStore().setState({
+            campaign: { ...buildPopulatedCampaign(), id: 'other' },
+          });
+        if (cached.startsWith('another')) loadRoster('other');
         const fetch = jest.spyOn(global, 'fetch').mockResolvedValue({
           ok: true,
           status: 200,
@@ -646,6 +653,37 @@ describe('usePreBattleLaunch campaign revision binding', () => {
       variant: 'error',
     });
     expect(customUnitApiService.getById).not.toHaveBeenCalled();
+  });
+
+  it('says which changes keep another campaign open and leads to its save card', async () => {
+    const other = { ...buildPopulatedCampaign(), id: 'other', name: 'Other' };
+    useCampaignStore().setState({ campaign: other });
+    loadRoster('other');
+    useCampaignPersistenceStore.getState().markDirty();
+    jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: false,
+      status: 409,
+      json: async () => ({
+        kind: 'conflict',
+        record: buildSerializedCampaign(other, 'elsewhere', 5),
+      }),
+    } as Response);
+    const hook = launchHook({ campaignId: CAMPAIGN, scenarioId: 'scn-1' });
+
+    await act(async () => hook.result.current('auto'));
+
+    expect(hook.launched()).toBeUndefined();
+    const toast = hook.showToast.mock.lastCall?.[0];
+    expect(toast).toMatchObject({
+      message: expect.stringMatching(
+        /“Other” has unsaved changes that conflict with a newer version/,
+      ),
+      variant: 'error',
+    });
+    toast.action.onClick();
+    expect(hook.push).toHaveBeenCalledWith(
+      '/gameplay/campaigns/other#campaign-save-status',
+    );
   });
 
   it('keeps a launch with no campaign link on the current save', async () => {

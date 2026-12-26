@@ -16,7 +16,7 @@ import type { IForceSummary } from '@/utils/gameplay/forceSummary';
 
 import { ForceComparisonPanel } from '@/components/gameplay/ForceComparisonPanel';
 import { useToast } from '@/components/shared/Toast';
-import { Card, PageLayout, Notice } from '@/components/ui';
+import { Button, Card, PageLayout, Notice } from '@/components/ui';
 import { useBattleWorkerEarly } from '@/hooks/useBattleWorkerEarly';
 import { encounterAllies } from '@/lib/campaign/contracts/contractBattles';
 import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
@@ -60,6 +60,7 @@ import { useIsContractBattle } from '@/pages-modules/gameplay/encounters/useIsCo
 import {
   usePreBattleLaunch,
   type ILaunchRetry,
+  type IPreBattleLaunchOptions,
 } from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
 import { usePreBattleSkirmish } from '@/pages-modules/gameplay/encounters/usePreBattleSkirmish';
 import { useStartRides } from '@/pages-modules/gameplay/encounters/useStartRides';
@@ -236,16 +237,19 @@ export function useNetworked1v1Launch({
   return { networked1v1Error, startNetworked1v1 };
 }
 
+type LaunchToast = Parameters<IPreBattleLaunchOptions['showToast']>[0];
+
 export default function PreBattlePage(): React.ReactElement {
   const router = useRouter();
   const { seed } = router.query;
   const { encounterId, campaignId, missionId } =
     encounterRouteIdentityFromRouter(router);
   const { showToast } = useToast();
-  const [launchError, setLaunchError] = useState<string | null>(null);
+  const [launchError, setLaunchError] = useState<LaunchToast | null>(null);
   const showLaunchToast = useCallback(
-    (toast: { message: string; variant: 'success' | 'error' }) => {
-      setLaunchError(toast.variant === 'error' ? toast.message : null);
+    ({ action, ...toast }: LaunchToast) => {
+      // The page keeps the way out; the toast is soon gone.
+      setLaunchError(toast.variant === 'error' ? { ...toast, action } : null);
       showToast(toast);
     },
     [showToast],
@@ -600,8 +604,18 @@ export default function PreBattlePage(): React.ReactElement {
           </div>
         )}
 
-        <Notice className="mb-6" data-testid="pre-battle-launch-error">
-          {launchError}
+        <Notice
+          className="mb-6"
+          data-testid="pre-battle-launch-error"
+          action={
+            launchError?.action && (
+              <Button onClick={launchError.action.onClick}>
+                {launchError.action.label}
+              </Button>
+            )
+          }
+        >
+          {launchError?.message}
         </Notice>
         {retry && (
           <div className="mb-6 text-sm">

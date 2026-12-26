@@ -77,7 +77,7 @@ const DRAFT_HELD = {
     "needs.detect-changes.outputs.suites == 'true' && needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'",
   e2e: "needs.detect-changes.outputs.browser == 'true' && needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'",
   'simulation-checks':
-    "needs.detect-changes.outputs.simulation == 'true' && needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'",
+    "needs.detect-changes.outputs.simulation == 'true' && needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.pack-tests == 'true'",
   'web-build':
     "needs.detect-changes.outputs.pr-desktop == 'true' && needs.detect-changes.outputs.ready == 'true'",
   'build-test':
@@ -483,6 +483,7 @@ test('a draft never passes under the required name; a ready run needs the held j
     'pr-mac': 'true',
     ready: 'false',
     tests: 'true',
+    'pack-tests': 'true',
   };
   const readyPr = { ...draft, ready: 'true' };
   const push = { ...readyPr, 'pr-desktop': 'false', 'pr-mac': 'false' };
@@ -514,8 +515,13 @@ test('a draft never passes under the required name; a ready run needs the held j
     assert.throws(() => run(push, [id]), new RegExp(`${id}=skipped`));
   // A push that repeats a finished pull request run turns `tests` off: the test
   // jobs may skip, Static Checks and Detect Changes may not.
-  const repeat = { ...push, tests: 'false' };
+  const repeat = { ...push, tests: 'false', 'pack-tests': 'false' };
   assert.equal(run(repeat, [...tested, ...packs]), false);
+  // The pack job may not, once the finished run left it to this push.
+  assert.throws(
+    () => run({ ...repeat, 'pack-tests': 'true' }, [...tested, ...packs]),
+    /simulation-checks=skipped/,
+  );
   for (const id of ['detect-changes', 'static-checks'])
     assert.throws(
       () => run(repeat, [...tested, ...packs, id]),
@@ -525,7 +531,7 @@ test('a draft never passes under the required name; a ready run needs the held j
   for (const tests of [undefined, '', 'False', 'unknown'])
     for (const id of tested)
       assert.throws(
-        () => run({ ...push, tests }, [...packs, id]),
+        () => run({ ...push, tests, 'pack-tests': tests }, [...packs, id]),
         new RegExp(`${id}=skipped`),
       );
   // A missing or malformed draft fact never excuses a skipped E2E.

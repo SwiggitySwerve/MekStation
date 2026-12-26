@@ -15,7 +15,8 @@ on:
   # including the checks pull requests path-gate or leave to main
   # (scripts/ci/ci-changes.mjs turns every gate on outside pull requests). A
   # push whose code a pull request's complete run already tested runs Static
-  # Checks only (scripts/ci/tested-tree.mjs); the daily run never skips.
+  # Checks, and the Linux pack if that run left it out and the app may have
+  # changed (scripts/ci/tested-tree.mjs); the daily run never skips.
   push:
     branches:
       - main
@@ -82,6 +83,9 @@ jobs:
       # docs/ci/tests.md says how to turn on. A manual run always does. Off on
       # a push to main that repeats a pull request's complete run.
       tests: ${{ steps.repeat.outputs.repeat == 'true' && 'false' || steps.filter.outputs.tests }}
+      # The same for Simulation Checks and Linux Pack, which such a push still
+      # runs when that run left it out and the app may have changed.
+      pack-tests: ${{ steps.repeat.outputs.repeat == 'true' && steps.repeat.outputs.pack || steps.filter.outputs.tests }}
       tested-name: ${{ steps.tested.outputs.name }}
       browser: ${{ steps.filter.outputs.browser }}
       simulation: ${{ steps.filter.outputs.simulation }}
@@ -253,7 +257,7 @@ jobs:
   simulation-checks:
     name: Simulation Checks and Linux Pack
     needs: detect-changes
-    if: needs.detect-changes.outputs.simulation == 'true' && needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'
+    if: needs.detect-changes.outputs.simulation == 'true' && needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.pack-tests == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 14
     # Read-only token, not persisted: this job runs pinned third-party
@@ -1101,7 +1105,7 @@ jobs:
           NEEDS_JSON: ${{ toJSON(needs) }}
           # Job id -> the detect-changes gates its `if:` requires; any one
           # 'false' allows a skip.
-          GATES_JSON: '{"simulation-checks":["simulation","ready","tests"],"engine-tests":["engine","ready","tests"],"server-tests":["server","ready","tests"],"web-tests":["web","ready","tests"],"catalog-and-model-tests":["suites","ready","tests"],"e2e":["browser","ready","tests"],"web-build":["pr-desktop","ready"],"build-test":["pr-desktop","ready"],"build-test-mac":["pr-mac","ready"],"build-test-mac-retry":["pr-mac","ready"]}'
+          GATES_JSON: '{"simulation-checks":["simulation","ready","pack-tests"],"engine-tests":["engine","ready","tests"],"server-tests":["server","ready","tests"],"web-tests":["web","ready","tests"],"catalog-and-model-tests":["suites","ready","tests"],"e2e":["browser","ready","tests"],"web-build":["pr-desktop","ready"],"build-test":["pr-desktop","ready"],"build-test-mac":["pr-mac","ready"],"build-test-mac-retry":["pr-mac","ready"]}'
           # Retry job id -> the job it retries. The pair passes when the job
           # succeeds and its retry skips, or when the job was cancelled and
           # the retry succeeds; nothing else.

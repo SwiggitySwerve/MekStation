@@ -46,11 +46,14 @@ export function useCoopBattles(
   session: ICoopSession | undefined,
 ): {
   readonly battles: readonly CoopBattle[];
+  /** The last read failed, so a battle may run that is not on the list. */
+  readonly unchecked: boolean;
   readonly refresh: () => Promise<void>;
 } {
   const matchId = getCoopMatchId(session);
   const guest = session?.mode === 'guest';
   const [battles, setBattles] = useState<readonly CoopBattle[]>([]);
+  const [unchecked, setUnchecked] = useState(false);
   const seen = useRef<readonly CoopBattle[] | null>(null);
   const shownMatch = useRef<string | undefined>(undefined);
 
@@ -62,6 +65,9 @@ export function useCoopBattles(
         async (signal): Promise<void> => {
           const token = matchId ? readCoopCampaignToken(matchId) : null;
           if (!campaignId || !matchId || !token) return;
+          const failed = (): void => {
+            if (shownMatch.current === matchId) setUnchecked(true);
+          };
           try {
             const response = await fetch(
               `/api/multiplayer/matches/${encodeURIComponent(matchId)}/battles`,
@@ -70,9 +76,16 @@ export function useCoopBattles(
                 signal,
               },
             );
-            if (!response.ok) return;
+            // Not an open session: no battle of it runs.
+            if (response.status === 404) {
+              if (shownMatch.current === matchId) setUnchecked(false);
+              return;
+            }
+            if (!response.ok) return failed();
             const parsed = coopBattlesSchema.safeParse(await response.json());
-            if (!parsed.success || shownMatch.current !== matchId) return;
+            if (!parsed.success) return failed();
+            if (shownMatch.current !== matchId) return;
+            setUnchecked(false);
             const next = parsed.data.battles;
             const counted =
               !seen.current ||
@@ -83,11 +96,13 @@ export function useCoopBattles(
             seen.current = next;
             setBattles(next);
             if (!counted) return;
-            await (guest
-              ? readGuestCampaignAgain(campaignId)
-              : readSavedCampaignAgain(campaignId));
+            await (
+              guest
+                ? readGuestCampaignAgain(campaignId)
+                : readSavedCampaignAgain(campaignId)
+            ).catch(() => undefined);
           } catch {
-            return;
+            failed();
           }
         },
         () => shownMatch.current === matchId,
@@ -99,6 +114,7 @@ export function useCoopBattles(
     shownMatch.current = matchId;
     seen.current = null;
     setBattles([]);
+    setUnchecked(false);
     void refresh();
     return () => {
       shownMatch.current = undefined;
@@ -127,5 +143,5 @@ export function useCoopBattles(
     return () => clearTimeout(timer);
   }, [refresh, unlinked]);
 
-  return { battles, refresh };
+  return { battles, unchecked, refresh };
 }

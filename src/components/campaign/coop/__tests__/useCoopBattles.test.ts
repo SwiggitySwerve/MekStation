@@ -99,6 +99,25 @@ it('keeps the first answer when the read after it fails', async () => {
   expect(result.current.battles).toEqual([LINKED]);
 });
 
+it.each([
+  ['fails', () => Promise.reject(new Error('offline')), true],
+  ['is refused', async () => ({ ok: false, status: 503 }) as Response, true],
+  ['makes no sense', async () => answer([{} as CoopBattle]), true],
+  // The server answered: this session is not open, so nothing runs in it.
+  ['finds none', async () => ({ ok: false, status: 404 }) as Response, false],
+])(
+  'says that it could not check when a read %s',
+  async (_, reply, unchecked) => {
+    read.mockImplementationOnce(reply);
+    const { result } = open();
+    expect(result.current.unchecked).toBe(false);
+    await pass(0);
+    expect(result.current.unchecked).toBe(unchecked);
+    await act(() => result.current.refresh());
+    expect(result.current.unchecked).toBe(false);
+  },
+);
+
 it('gives up a read that never gets an answer, and asks again', async () => {
   const limit = new AbortController();
   jest.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(limit.signal);
