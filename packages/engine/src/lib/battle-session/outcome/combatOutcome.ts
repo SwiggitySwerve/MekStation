@@ -63,6 +63,7 @@ import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 import { battleUnit } from '@/utils/gameplay/gameState/reinforcementState';
 import { hitsTakenBack } from '@/utils/gameplay/gmEquipmentCorrection';
 import { canonicalWeaponMountLocation } from '@/utils/gameplay/hullDownRestrictions';
+import { isSmallUnitRecord } from '@/utils/gameplay/infantry/smallUnitLocations';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 import { lostLocationsByName } from '@/utils/gameplay/torsoLoss';
 import { getUnitExitReason } from '@/utils/gameplay/unitOperability';
@@ -377,6 +378,12 @@ function unitToDelta(
     armor[limb] = left.armor;
     structure[limb] = left.structure;
   }
+  // Nobody is left of a lost platoon or squad (MekHQ e7adc2c6f
+  // ResolveScenarioTracker.java:931-934), also when it was lost as a whole, as
+  // in the wreck of the vehicle around it, and no trooper was hit.
+  if (state?.destroyed && isSmallUnitRecord(structure))
+    for (const values of [armor, structure])
+      for (const location of Object.keys(values)) values[location] = 0;
   const ammoState = { ...usableAmmo(state) };
   // The rounds in a limb that came off whole are still in it, except in a bin
   // that was already lost.

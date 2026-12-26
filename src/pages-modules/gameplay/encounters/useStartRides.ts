@@ -13,7 +13,10 @@ export type StartRides = Readonly<Record<string, readonly string[]>>;
 const NO_UNITS: readonly IGameUnit[] = [];
 
 /** One force as the battle would open with it, each unit under its slot id. */
-async function openingUnits(force: IForce): Promise<readonly IGameUnit[]> {
+async function openingUnits(
+  force: IForce,
+  arrivals: IMapConfiguration['arrivals'],
+): Promise<readonly IGameUnit[]> {
   const [{ buildPreparedBattleData }, { gameUnitsWithAdaptedCombatSeeds }] =
     await Promise.all([
       import('@/lib/battle-session/preBattleSessionBuilder'),
@@ -30,6 +33,7 @@ async function openingUnits(force: IForce): Promise<readonly IGameUnit[]> {
     },
     opponentForce: undefined,
     pilots: [],
+    arrivals,
   });
   const slots = force.assignments.filter(({ unitId }) => unitId);
   return gameUnitsWithAdaptedCombatSeeds(gameUnits, playerAdapted, []).flatMap(
@@ -42,11 +46,14 @@ async function openingUnits(force: IForce): Promise<readonly IGameUnit[]> {
 
 /**
  * Who of a force may start in which of its vehicles, by the battle's own rule.
- * No force where it is not the player's to choose.
+ * No force where it is not the player's to choose. With `fixedArrivals`, the
+ * turns a campaign has worked out, nobody rides in a vehicle that comes on
+ * another turn: a late unit would come early that way.
  */
 export function useStartRides(
   force: IForce | undefined,
   aboard: IMapConfiguration['aboard'],
+  fixedArrivals?: IMapConfiguration['arrivals'],
 ): StartRides {
   const [units, setUnits] = useState(NO_UNITS);
   useEffect(() => {
@@ -55,7 +62,7 @@ export function useStartRides(
       setUnits(NO_UNITS);
       return undefined;
     }
-    openingUnits(force).then(
+    openingUnits(force, fixedArrivals).then(
       (next) => {
         if (!cancelled) setUnits(next);
       },
@@ -65,7 +72,7 @@ export function useStartRides(
     return () => {
       cancelled = true;
     };
-  }, [force]);
+  }, [force, fixedArrivals]);
   return useMemo(() => {
     const wishes = units.map((unit) => ({
       ...unit,

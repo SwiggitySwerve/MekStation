@@ -21,10 +21,7 @@ export function withPassengersAboard({
   config,
 }: {
   readonly units: readonly IGameUnit[];
-  readonly config: Pick<
-    IGameConfig,
-    'campaignId' | 'contractId' | 'neuralInterfaceMode'
-  >;
+  readonly config: Pick<IGameConfig, 'neuralInterfaceMode'>;
 }): readonly IGameUnit[] {
   if (units.every(({ startAboard }) => startAboard === undefined)) return units;
   const stateOf = (unit: IGameUnit) =>
@@ -47,7 +44,7 @@ export function withPassengersAboard({
     )
       return unit;
     const vehicle = stateOf(carrier);
-    if (carriesNobody(vehicle, config)) return unit;
+    if (carriesNobody(vehicle)) return unit;
     const state = stateOf(unit);
     const place = freeRoomFor(seated, vehicle, state);
     if (!place) return unit;

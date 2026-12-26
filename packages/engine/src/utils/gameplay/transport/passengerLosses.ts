@@ -219,14 +219,14 @@ function leaveWreck(
  * (`findLegalDismount`, TWGameManager.java:24346-24430).
  */
 function wayOut(
-  { currentState, config }: IGameSession,
+  { currentState }: IGameSession,
   carrier: IUnitGameState,
   unit: IUnitGameState,
-  { grid, movementByUnit }: IScene,
+  scene: IScene,
 ): IHexCoordinate | undefined {
-  const field = { grid, movementByUnit, config };
+  const { grid, movementByUnit } = scene;
   const standsAt = (position: IHexCoordinate): boolean =>
-    getOffRefusal(currentState, { ...carrier, position }, unit.id, field) ===
+    getOffRefusal(currentState, { ...carrier, position }, unit.id, scene) ===
     undefined;
   if (standsAt(carrier.position)) return carrier.position;
   const capability = movementByUnit.get(unit.id);

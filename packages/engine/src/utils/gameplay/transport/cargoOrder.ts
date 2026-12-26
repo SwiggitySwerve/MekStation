@@ -6,7 +6,6 @@
  */
 import type {
   Facing,
-  IGameConfig,
   IGameSession,
   IGameState,
   IHexCoordinate,
@@ -52,15 +51,11 @@ export interface ICargoField {
     ReadonlyMap<string, IMovementCapability>,
     'get'
   >;
-  readonly config: Pick<IGameConfig, 'campaignId' | 'contractId'>;
 }
 
 /** Why no unit gets on or off this carrier now, whoever it is. */
-function carrierRefusal(
-  carrier: IUnitGameState,
-  { config }: Pick<ICargoField, 'config'>,
-): string | undefined {
-  const refusal = carriesNobody(carrier, config);
+function carrierRefusal(carrier: IUnitGameState): string | undefined {
+  const refusal = carriesNobody(carrier);
   if (refusal) return refusal;
   if (!getUnitOperability(carrier).canAct) return 'The vehicle cannot act';
   const { combatState } = carrier;
@@ -159,7 +154,7 @@ function cargoSteps(
   for (const unitId of unitIds) {
     const carrier = now.units[carrierId];
     if (!carrier) return 'This unit carries no infantry';
-    const refusal = carrierRefusal(carrier, field);
+    const refusal = carrierRefusal(carrier);
     if (refusal) return refusal;
     if (kind === 'load') {
       const unit = now.units[unitId];
@@ -192,12 +187,6 @@ interface ICargoMove extends Pick<ICargoField, 'grid' | 'movementByUnit'> {
   readonly unitId: string;
   readonly to: IHexCoordinate;
 }
-
-const fieldOf = ({ session, grid, movementByUnit }: ICargoMove) => ({
-  grid,
-  movementByUnit,
-  config: session.config,
-});
 
 function mpOf(
   { unitId, movementByUnit }: ICargoMove,
@@ -256,13 +245,7 @@ export function cargoMoveRefusal(
   const cost = cargoMpCost(order);
   if (cost > 0 && driveMp + cost > mpOf(move, unit, MovementType.Run))
     return `Loading takes ${cost} MP more than the drive leaves`;
-  return cargoOrderRefusal(
-    currentState,
-    move.unitId,
-    move.to,
-    order,
-    fieldOf(move),
-  );
+  return cargoOrderRefusal(currentState, move.unitId, move.to, order, move);
 }
 
 /** Why the carrier could not give the order once it stands at `to`. */
@@ -295,12 +278,7 @@ export function appendCargoOrder(
   const { unitId: carrierId, to } = move;
   const carrier = session.currentState.units[carrierId];
   if (!carrier || hexDistance(carrier.position, to) > 0) return session;
-  const steps = cargoSteps(
-    session.currentState,
-    carrierId,
-    order,
-    fieldOf(move),
-  );
+  const steps = cargoSteps(session.currentState, carrierId, order, move);
   if (typeof steps === 'string') return session;
   return steps.reduce(
     (log, { type, payload }) =>

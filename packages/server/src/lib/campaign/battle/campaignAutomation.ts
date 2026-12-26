@@ -17,6 +17,7 @@ import {
   shouldAIDodge,
 } from '@/engine/aiPhysicalAttack';
 import { chooseAIShakeOffOrder } from '@/engine/aiShakeOffSwarm';
+import { chooseAIUnload } from '@/engine/aiUnload';
 import { withRetreats } from '@/engine/GameEngine.retreat';
 import {
   buildEnemyAIUnits,
@@ -41,6 +42,7 @@ import {
   GameStatus,
   MovementType,
   type IGameSession,
+  type IHexCoordinate,
   type IRetreatTriggeredPayload,
 } from '@/types/gameplay';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
@@ -157,7 +159,25 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
         shakeOffSwarm: true,
       };
     }
-    if (!proposal) return pass;
+    const cargoAt = (to: IHexCoordinate) => {
+      const cargo = chooseAIUnload(session, turn, to);
+      return cargo && { cargo: { ...cargo, unitIds: [...cargo.unitIds] } };
+    };
+    if (!proposal) {
+      // Who stays where it is may still let its infantry out.
+      const { position: to, facing } = unit;
+      const order = cargoAt(to);
+      return order
+        ? {
+            kind: 'Move',
+            unitId,
+            to,
+            facing,
+            movementType: MovementType.Stationary,
+            ...order,
+          }
+        : pass;
+    }
     const { to, facing, movementType, backward, avoidsBuildings, avoidsIce } =
       proposal.payload;
     // The shortest way would lead through a wall or over ice.
@@ -173,6 +193,7 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
       movementType,
       ...(backward ? { backward } : {}),
       ...(path ? { path: [...path] } : {}),
+      ...cargoAt(to),
     };
   }
   if (holdsFireToLeave({ ...session, ...maps, grid }, unitId))
