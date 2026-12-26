@@ -145,7 +145,7 @@ describe('MultiplayerHubPage without a password', () => {
       { token: 'new', playerId: 'p1', displayName: 'Rook' },
     ];
     fireEvent.click(screen.getByRole('button', { name: 'Change Name' }));
-    fireEvent.change(screen.getByLabelText('Your Name'), {
+    fireEvent.change(screen.getByLabelText('Name on This Device'), {
       target: { value: 'Rook' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save Name' }));
@@ -214,7 +214,7 @@ describe('MultiplayerHubPage without a password', () => {
         { token: 'new', playerId: 'p1', displayName: 'Rook' },
       ];
       fireEvent.click(screen.getByRole('button', { name: 'Change Name' }));
-      fireEvent.change(screen.getByLabelText('Your Name'), {
+      fireEvent.change(screen.getByLabelText('Name on This Device'), {
         target: { value: 'Rook' },
       });
       fireEvent.click(screen.getByRole('button', { name: 'Save Name' }));
@@ -284,7 +284,7 @@ describe('MultiplayerHubPage without a password', () => {
         ? [503, { error: 'Service unavailable' }]
         : [200, renamed];
       fireEvent.click(screen.getByRole('button', { name: 'Change Name' }));
-      fireEvent.change(screen.getByLabelText('Your Name'), {
+      fireEvent.change(screen.getByLabelText('Name on This Device'), {
         target: { value: 'Rook' },
       });
       fireEvent.click(screen.getByRole('button', { name: 'Save Name' }));
@@ -365,7 +365,7 @@ describe('MultiplayerHubPage without a password', () => {
     await screen.findByTestId('match-history');
     asked.length = 0;
     fireEvent.click(screen.getByRole('button', { name: 'Change Name' }));
-    fireEvent.change(screen.getByLabelText('Your Name'), {
+    fireEvent.change(screen.getByLabelText('Name on This Device'), {
       target: { value: 'Discard this name' },
     });
     const cancel = screen.getByRole('button', { name: 'Cancel' });
@@ -383,7 +383,7 @@ describe('MultiplayerHubPage without a password', () => {
     await screen.findByTestId('match-history');
     asked.length = 0;
     fireEvent.click(screen.getByRole('button', { name: 'Change Name' }));
-    fireEvent.change(screen.getByLabelText('Your Name'), {
+    fireEvent.change(screen.getByLabelText('Name on This Device'), {
       target: { value: ' Rook ' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save Name' }));
