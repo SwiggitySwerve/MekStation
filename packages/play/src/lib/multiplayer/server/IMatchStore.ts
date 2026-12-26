@@ -155,8 +155,8 @@ export interface ISealedPick {
   /** The computer seat it is for; absent for the player's own seats. */
   readonly slotId?: string;
   /**
-   * The own seat it was made for. A choice whose seat its player has left
-   * goes with them to another one. Absent in a lobby stored before a player
+   * The own seat it counts for. A choice whose seat its player has left goes
+   * with them to another one and then counts for that one. Absent in a lobby stored before a player
    * could bring several units.
    */
   readonly ownSlotId?: string;

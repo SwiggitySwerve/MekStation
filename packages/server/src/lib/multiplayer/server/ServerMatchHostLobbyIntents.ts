@@ -56,6 +56,7 @@ import {
   assertPickAdmitted,
   assertUnitPicked,
   picksUnitsInLobby,
+  settledPicks,
   withPick,
 } from './lobby/sealedPicks';
 import { updateMatchSeats, type SeatUpdateResult } from './lobby/seatUpdate';
@@ -408,6 +409,11 @@ export async function handleLobbyIntent(
         return null;
       }
       attempt.mutation = mutation;
+      const sealedPicks = settledPicks({
+        ...current,
+        seats: mutation.seats,
+        sealedPicks: mutation.sealedPicks ?? current.sealedPicks,
+      });
       return {
         seats: mutation.seats,
         playerIds: lobbyPlayerIds(mutation.seats),
@@ -416,7 +422,7 @@ export async function handleLobbyIntent(
           battle?.units ?? meta.unitBootstrap,
         ),
         status: mutation.status ?? current.status,
-        ...(mutation.sealedPicks && { sealedPicks: mutation.sealedPicks }),
+        ...(sealedPicks && { sealedPicks }),
         ...(battle && { unitBootstrap: battle.units, sealedPicks: undefined }),
         ...(mutation.clearRoomCode ? { roomCode: null } : {}),
       };

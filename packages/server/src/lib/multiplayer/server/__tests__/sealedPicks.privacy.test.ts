@@ -768,6 +768,28 @@ describe('two units for each player, one player against two', () => {
     ]);
   });
 
+  it('never changes the unit of a seat that is ready', async () => {
+    await open('4v2');
+    const host = await connect(HOST);
+    const seat = (kind: 'OccupySeat' | 'LeaveSeat', slotId: string) =>
+      send(host, HOST, { kind, slotId });
+    await pick(host, HOST, 'alpha-1', GRIFFIN);
+    await pick(host, HOST, 'alpha-2', LOCUST);
+    await seat('LeaveSeat', 'alpha-1');
+    await seat('OccupySeat', 'alpha-3');
+    expect(lastOwnPicks(host)?.units['alpha-3']).toEqual(GRIFFIN);
+    expect(await ready(host, HOST, 'alpha-3')).toBeUndefined();
+
+    await seat('LeaveSeat', 'alpha-2');
+    expect(await seat('OccupySeat', 'alpha-1')).toBeUndefined();
+    expect(lastOwnPicks(host)?.units).toEqual({
+      'alpha-1': LOCUST,
+      'alpha-3': GRIFFIN,
+    });
+    const { seats } = await getDefaultMatchStore().getMatchMeta(matchId);
+    expect(seats?.find(({ slotId }) => slotId === 'alpha-3')?.ready).toBe(true);
+  });
+
   it('moves a player to the other side with every unit, or not at all', async () => {
     await open('4v2');
     const host = await connect(HOST);
