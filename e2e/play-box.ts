@@ -227,7 +227,7 @@ async function run() {
         ).toBeVisible();
         await other.game.getByRole('link', { name: 'Not Now' }).click();
         await expect(
-          other.game.getByRole('heading', { name: 'Not Opened' }),
+          other.game.getByRole('heading', { name: 'Game Not Opened' }),
         ).toBeVisible();
         await other.game
           .getByRole('link', { name: 'Back to Check the Battle' })

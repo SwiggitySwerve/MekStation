@@ -35,17 +35,18 @@ import {
 } from './useMapInteraction.camera';
 
 // The ground layer and heading plates are siblings, and both use the marks
-// placed here for the same camera. A map told its bands up front places them
-// in the render that brings them. Otherwise the ground layer hands them over,
-// which costs a second render each time they change.
-export const PublishMovementBands = createContext<
-  ((source: IMovementBandSource | null) => void) | null
->(null);
+// placed here for the same camera, in the render that brings the bands.
 export const PlacedMovementMarks = createContext<
   (IThresholdMarks & { readonly source: IMovementBandSource }) | null
 >(null);
 /** The screen rectangles the placed marks cover. */
 export const MovementMarkBounds = createContext<readonly ILabelRect[]>([]);
+
+/** The committed camera, for what is drawn on or over the map. The page that
+ * holds the map does not follow it: that would draw the map twice. */
+export const MapCameraContext = createContext<
+  Pick<MapInteractionState, 'zoom' | 'pan'>
+>({ zoom: 1, pan: { x: 0, y: 0 } });
 
 export const TabletopProjectionContext =
   createContext<ITabletopProjection | null>(null);
@@ -150,16 +151,13 @@ export function BoardProjectionProvider({
   readonly children: React.ReactNode;
 }): React.ReactElement {
   const { tabletop, viewportSize, viewBox, zoom, pan, easeFrom } = interaction;
-  const [handedOver, setHandedOver] =
-    React.useState<IMovementBandSource | null>(null);
-  const told = useMemo(
+  const bands = useMemo(
     () =>
       compactTabletop && movementBands?.length
         ? { cells: movementBands, traces: movementTraces }
         : null,
     [compactTabletop, movementBands, movementTraces],
   );
-  const bands = told ?? handedOver;
   const stackKey = hexStackKey(tokens, moving);
   const stack = useMemo(() => {
     const stacks = hexStacks(stackKey);
@@ -213,18 +211,14 @@ export function BoardProjectionProvider({
     [bands, tabletop, scale, occupied, visible],
   );
   return (
-    <TabletopProjectionContext.Provider value={tabletop ?? null}>
-      <TabletopScaleContext.Provider value={scale}>
-        <TabletopVisibleRectContext.Provider value={visible}>
-          <TabletopOccupiedContext.Provider value={occupied}>
-            <TabletopSpacingContext.Provider value={spacing}>
-              <TabletopCompactContext.Provider value={compactTabletop}>
-                <HexStackContext.Provider value={stack}>
-                  <PublishMovementBands.Provider
-                    value={
-                      compactTabletop && !movementBands ? setHandedOver : null
-                    }
-                  >
+    <MapCameraContext.Provider value={interaction}>
+      <TabletopProjectionContext.Provider value={tabletop ?? null}>
+        <TabletopScaleContext.Provider value={scale}>
+          <TabletopVisibleRectContext.Provider value={visible}>
+            <TabletopOccupiedContext.Provider value={occupied}>
+              <TabletopSpacingContext.Provider value={spacing}>
+                <TabletopCompactContext.Provider value={compactTabletop}>
+                  <HexStackContext.Provider value={stack}>
                     <PlacedMovementMarks.Provider value={marks}>
                       <MovementMarkBounds.Provider
                         value={marks?.bounds ?? NO_BOUNDS}
@@ -232,13 +226,13 @@ export function BoardProjectionProvider({
                         {children}
                       </MovementMarkBounds.Provider>
                     </PlacedMovementMarks.Provider>
-                  </PublishMovementBands.Provider>
-                </HexStackContext.Provider>
-              </TabletopCompactContext.Provider>
-            </TabletopSpacingContext.Provider>
-          </TabletopOccupiedContext.Provider>
-        </TabletopVisibleRectContext.Provider>
-      </TabletopScaleContext.Provider>
-    </TabletopProjectionContext.Provider>
+                  </HexStackContext.Provider>
+                </TabletopCompactContext.Provider>
+              </TabletopSpacingContext.Provider>
+            </TabletopOccupiedContext.Provider>
+          </TabletopVisibleRectContext.Provider>
+        </TabletopScaleContext.Provider>
+      </TabletopProjectionContext.Provider>
+    </MapCameraContext.Provider>
   );
 }

@@ -47,6 +47,7 @@ const page = () => (
 
 beforeEach(() => {
   window.sessionStorage.clear();
+  jest.mocked(navigateHomeEntry).mockClear();
   fetchMock.mockReset().mockResolvedValue({
     ok: true,
     json: async () => ({
@@ -100,7 +101,7 @@ it('requires the game the guest confirmed even if the listener changes while the
   document.cookie = 'mekstation_door=1; Path=/';
   mockRouter.query.game = 'previous-game';
   render(page());
-  expect(await screen.findByText(/Ask the host/)).toBeVisible();
+  expect(await screen.findByText(/choose Ask to Join/i)).toBeVisible();
   expect(screen.queryByText('the page')).toBeNull();
   expect(readMultiplayerToken('ABC234')).toBeNull();
 });
@@ -108,11 +109,11 @@ it('requires the game the guest confirmed even if the listener changes while the
 const running = 'd61952a7-49e4-4be6-924a-cff0968b8527';
 
 it.each<Record<string, string>>([
-  { roomCode: running },
-  { roomCode: 'ABC234', game: running },
+  { roomCode: running, link: 'Ask to Join' },
+  { roomCode: 'ABC234', game: running, link: 'Back to Join Options' },
 ])(
   'keeps the chosen battle across an interrupted first load at $roomCode',
-  async (query) => {
+  async ({ link, ...query }) => {
     document.cookie = 'mekstation_door=1; Path=/';
     mockRouter.query = query;
     jest.useFakeTimers();
@@ -129,7 +130,7 @@ it.each<Record<string, string>>([
           }),
         });
       render(page());
-      const retry = await screen.findByRole('link', { name: 'Enter Code' });
+      const retry = await screen.findByRole('link', { name: link });
       expect(retry).toHaveAttribute('href', '/?game=' + running);
       expect(screen.getByText('Waiting for the Host')).toBeVisible();
       expect(screen.queryByText('the page')).toBeNull();
@@ -185,12 +186,12 @@ it('stops the initial retry when a different game answers a running bookmark', a
   try {
     fetchMock.mockRejectedValueOnce(new Error('host restarting'));
     render(page());
-    await screen.findByRole('link', { name: 'Enter Code' });
+    await screen.findByRole('link', { name: 'Ask to Join' });
     await act(async () => {
       await jest.advanceTimersByTimeAsync(RECONNECT_MAX_MS * 3);
     });
-    expect(screen.getByText('Invitation Needed')).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Enter Code' })).toHaveAttribute(
+    expect(screen.getByText('Join Again')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Ask to Join' })).toHaveAttribute(
       'href',
       '/?game=' + running,
     );
@@ -260,6 +261,79 @@ it('joins the co-op campaign before one of its pages mounts', async () => {
   expect(await screen.findByText('the page')).toBeInTheDocument();
 });
 
+it.each([
+  ['/gameplay/campaigns/[id]', { id: 'camp-1' }],
+  ['/gameplay/encounters/[id]', { id: 'mission-1' }],
+])(
+  'waits out a network fault on %s and returns by itself',
+  async (pathname, query) => {
+    document.cookie = 'mekstation_door=1; Path=/';
+    mockRouter.pathname = pathname;
+    mockRouter.query = query;
+    jest.useFakeTimers();
+    try {
+      fetchMock.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          token,
+          displayName: 'Robin',
+          matchId: 'session-1',
+          roomCode: 'ABC234',
+          campaignId: 'camp-1',
+        }),
+      });
+      render(page());
+      expect(
+        await screen.findByRole('heading', { name: 'Waiting for the Host' }),
+      ).toBeVisible();
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(RECONNECT_MAX_MS - 100);
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(100);
+      });
+      expect(screen.getByText('the page')).toBeVisible();
+    } finally {
+      jest.useRealTimers();
+    }
+  },
+);
+
+it('goes to a new address of the game when the friend’s own MekStation asks', async () => {
+  document.cookie = 'mekstation_door=1; Path=/';
+  // A forgotten device: the tab still says Join Again.
+  fetchMock.mockResolvedValue({ ok: false, status: 403 });
+  const { unmount } = render(page());
+  await screen.findByRole('heading', { name: 'Join Again' });
+  const answer = jest.fn();
+  const send = (data: unknown) =>
+    fireEvent(
+      window,
+      Object.assign(new Event('message'), {
+        data,
+        ports: [{ postMessage: answer }],
+      }),
+    );
+  const type = 'mekstation:open-game';
+  const pass = '/door/enter?pass=x&game=match-1';
+  send({ type, url: 'http://elsewhere.test' + pass });
+  send({ type, url: window.location.origin + '/api/door/identity' });
+  send({ type, url: 'no address' });
+  send(null);
+  expect(answer).not.toHaveBeenCalled();
+  expect(navigateHomeEntry).not.toHaveBeenCalled();
+  send({ type, url: window.location.origin + pass });
+  expect(answer).toHaveBeenCalledTimes(1);
+  expect(navigateHomeEntry).toHaveBeenCalledWith(
+    window.location.origin + pass,
+    'replace',
+  );
+  unmount();
+  send({ type, url: window.location.origin + pass });
+  expect(answer).toHaveBeenCalledTimes(1);
+});
+
 it('refuses another campaign than the one the door is open for', async () => {
   document.cookie = 'mekstation_door=1; Path=/';
   fetchMock.mockResolvedValue({
@@ -285,23 +359,27 @@ it('says so when the host has closed the door', async () => {
   fetchMock.mockRejectedValue(new Error('offline'));
   render(page());
   await waitFor(() =>
-    expect(screen.getByText(/Ask the host/)).toBeInTheDocument(),
+    expect(screen.getByText(/choose Ask to Join/i)).toBeInTheDocument(),
   );
   expect(screen.queryByText('the page')).not.toBeInTheDocument();
 });
 
-it('gives a guest refused during page load a way to enter the code', async () => {
+it('gives a guest refused during page load both ways to join again', async () => {
   document.cookie = 'mekstation_door=1; Path=/';
   fetchMock.mockResolvedValue({ ok: false, status: 403 });
   render(page());
   expect(
-    await screen.findByRole('heading', { name: 'Invitation Needed' }),
+    await screen.findByRole('heading', { name: 'Join Again' }),
   ).toBeVisible();
-  expect(screen.getByText(/code under Home Network/)).toBeVisible();
-  expect(screen.getByRole('link', { name: 'Enter Code' })).toHaveAttribute(
-    'href',
-    '/',
-  );
+  expect(
+    screen.getByText(
+      /may have removed this device, opened another game or started the battle/,
+    ),
+  ).toBeVisible();
+  expect(screen.getByText(/works only while the lobby is open/)).toBeVisible();
+  expect(
+    screen.getByRole('link', { name: 'Back to Join Options' }),
+  ).toHaveAttribute('href', '/');
   expect(screen.queryByText('the page')).not.toBeInTheDocument();
 });
 

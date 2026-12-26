@@ -178,8 +178,10 @@ export function sessionErrorNotice(
  */
 export function LobbyMatchHeader({
   roomCode,
+  finished,
   finishedGuest,
 }: {
+  readonly finished?: boolean;
   /** The home address returns guests to this board, even after the game. */
   readonly finishedGuest?: 'result' | 'header';
   /** Only a local room has a code to share on this computer. */
@@ -210,7 +212,8 @@ export function LobbyMatchHeader({
             className="text-text-theme-secondary hover:text-text-theme-primary flex min-h-11 cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden"
           >
             <span>
-              Hosted <span>{notice.label}</span>
+              <span>{notice.label}</span>
+              {!finished && ' · May Stop Early'}
             </span>
             <AppIcon
               name="chevron-down"

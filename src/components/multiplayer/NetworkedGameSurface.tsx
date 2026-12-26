@@ -1234,6 +1234,7 @@ function NetworkedBattle({
           mission={state.mission}
           events={mirrorEvents}
           movementRange={planner.context ? planner.range : undefined}
+          movementBands={planner.bands}
           svgOverlayChildren={
             <NetworkedMoveOverlay
               state={state}

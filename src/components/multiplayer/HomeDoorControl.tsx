@@ -176,31 +176,6 @@ export function HomeDoorPanel({
           : 'Turn Off'}
     </Button>
   );
-  if (completed)
-    return isOpen ? (
-      <section
-        data-testid="home-door-control"
-        aria-label="Home Network"
-        className="border-border-theme bg-surface-deep text-text-theme-secondary shrink-0 border-b px-2 py-1 text-sm"
-      >
-        <div className="flex items-center justify-center gap-2 leading-tight">
-          <div className="min-w-0">
-            <span id={connectionId}>
-              <strong className="text-emerald-300">
-                Guest access <span className="sr-only">is </span>open.
-              </strong>{' '}
-              {designs ? 'Battle access closes' : 'Closes'}{' '}
-              <span className="sr-only">automatically </span>about{' '}
-              {HOME_DOOR_LINGER_MINUTES} minutes after battle.{' '}
-              {designs > 0 && 'Shared designs stay available.'}
-            </span>{' '}
-            {designWarning}
-          </div>
-          {stop}
-        </div>
-        <Notice>{error}</Notice>
-      </section>
-    ) : null;
   const post = async (action: { address: string } | HomeDoorDeviceAction) => {
     const confirmForget = forgotten.begin();
     const response = await ask({
@@ -224,6 +199,37 @@ export function HomeDoorPanel({
     }
     return response;
   };
+  if (completed)
+    return isOpen ? (
+      <section
+        data-testid="home-door-control"
+        aria-label="Home Network"
+        className="border-border-theme bg-surface-deep text-text-theme-secondary shrink-0 border-b px-2 py-1 text-sm"
+      >
+        <div className="flex items-center justify-center gap-2 leading-tight">
+          <div className="min-w-0">
+            <span id={connectionId}>
+              <strong className="text-emerald-300">
+                Guest access <span className="sr-only">is </span>open.
+              </strong>{' '}
+              {designs ? 'Battle access closes' : 'Closes'}{' '}
+              <span className="sr-only">automatically </span>about{' '}
+              {HOME_DOOR_LINGER_MINUTES} minutes after battle.{' '}
+              {designs > 0 && 'Shared designs stay available.'}
+            </span>{' '}
+            {designWarning}
+          </div>
+          {stop}
+        </div>
+        <HomeDoorDevices
+          status={{ ...status, requests: [] }}
+          inBattle
+          completed
+          onDecide={post}
+        />
+        <Notice>{error}</Notice>
+      </section>
+    ) : null;
   // While a substitute plays the control stays compact above the board.
   const showGuidance = inBattle && !completed && (!friendAway || waiting);
   const address = homeAddress(addresses, picked);

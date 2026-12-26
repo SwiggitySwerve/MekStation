@@ -149,6 +149,40 @@ it('refuses anyone else, a missing battle and one battle of a campaign', async (
   expect(door.open).not.toHaveBeenCalled();
 });
 
+it('lets only the host, or the first host, forget a device after the battle', async () => {
+  const forget = { matchId: 'match-1', action: 'forget', deviceId: 'd' };
+  const over = { ...meta, status: 'completed', roomCode: undefined };
+  door.decide.mockResolvedValue({ ok: true });
+  for (const ended of [
+    over,
+    {
+      ...over,
+      hostPlayerId: 'pid_friend',
+      firstHost: { playerId: 'pid_host' },
+    },
+  ]) {
+    mockGetMeta.mockResolvedValue(ended);
+    expect((await call('POST', undefined, forget)).status).toBe(200);
+  }
+  expect(door.decide).toHaveBeenCalledTimes(2);
+  // Nobody gets in any more, and nobody else decides.
+  for (const action of ['allow', 'decline'])
+    expect(
+      (
+        await call('POST', undefined, {
+          matchId: 'match-1',
+          action,
+          requestId: 'r',
+        })
+      ).status,
+    ).toBe(404);
+  expect((await call('POST')).status).toBe(404);
+  mockGetMeta.mockResolvedValue({ ...over, hostPlayerId: 'other' });
+  expect((await call('POST', undefined, forget)).status).toBe(403);
+  expect(door.decide).toHaveBeenCalledTimes(2);
+  expect(door.open).not.toHaveBeenCalled();
+});
+
 it('turns off without a sign-in, and refuses other methods', async () => {
   expect((await call('DELETE')).status).toBe(200);
   expect(door.close).toHaveBeenCalledTimes(1);

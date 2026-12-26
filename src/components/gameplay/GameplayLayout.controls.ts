@@ -15,6 +15,39 @@ import { useBattleView3dMode } from './BattleView3D';
 import { viewerKnownTokenPosition } from './fogVisibility';
 import { noopInteraction } from './GameplayLayout.sections';
 
+const MAP_ACTIONS = [
+  'panBy',
+  'zoomBy',
+  'centerOn',
+  'setShowFiringArcOverlay',
+  'setShowLOSOverlay',
+] as const satisfies readonly (keyof MapInteractionState)[];
+
+/** What the page asks of the map. The camera itself stays with the map. */
+export type MapActions = Pick<
+  MapInteractionState,
+  (typeof MAP_ACTIONS)[number]
+>;
+
+/**
+ * The map's actions, null until it is ready. The map reports each camera
+ * change, and the page holds the map: it draws again only for a new action.
+ */
+export function useMapActions(): readonly [
+  MapActions | null,
+  (interaction: MapInteractionState) => void,
+] {
+  const [actions, setActions] = useState<MapActions | null>(null);
+  const held = useRef(actions);
+  const report = useCallback((next: MapInteractionState) => {
+    const last = held.current;
+    if (last && MAP_ACTIONS.every((key) => last[key] === next[key])) return;
+    held.current = next;
+    setActions(next);
+  }, []);
+  return [actions, report];
+}
+
 interface UseGameplayLayoutControlsParams {
   readonly battleLayout?: IBattleLayoutToggle;
   readonly arrival?: IArrivalPick;
@@ -25,7 +58,7 @@ interface UseGameplayLayoutControlsParams {
    */
   readonly tokens: readonly IUnitToken[];
   readonly selectedUnitId: string | null;
-  readonly mapInteraction: MapInteractionState | null;
+  readonly mapInteraction: MapActions | null;
   readonly onUnitSelect: (unitId: string | null) => void;
   readonly onHexClick?: (hex: { q: number; r: number }) => void;
 }

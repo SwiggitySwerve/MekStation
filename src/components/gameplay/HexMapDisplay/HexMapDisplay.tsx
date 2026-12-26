@@ -146,6 +146,12 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
       tabletopReachPrices(tacticalMapProjectionLookup, props.waypoints?.legs),
     [tacticalMapProjectionLookup, props.waypoints?.legs],
   );
+  // The largest layer by far. The same element for the same cells lets a
+  // redraw of the names, the camera or the page pass over all of them at once.
+  const hexLayer = React.useMemo(
+    () => !isIsometricView && <g>{renderedHexes.map(renderHexCell)}</g>,
+    [isIsometricView, renderedHexes, renderHexCell],
+  );
   usePausedSvgAnimations(interaction.svgRef, boardOverridden);
   const layerAvailability = useLayerAvailability(
     objectives,
@@ -276,7 +282,7 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
                   }
                 />
               ) : (
-                <g>{renderedHexes.map(renderHexCell)}</g>
+                hexLayer
               )}
 
               <MapSightLayers
@@ -354,7 +360,6 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
                 waypoints={
                   props.waypoints && {
                     ...props.waypoints,
-                    // The parent learns of a zoom one render later.
                     zoom: interaction.zoom,
                   }
                 }

@@ -547,6 +547,21 @@ test('lanes run every planned test exactly once, keep data files whole and share
   });
 });
 
+test('the home network specs of a shard share one lane, because they open the same port', () => {
+  const files = ['alpha', 'home-door', 'home-door-tab', 'home-door-own'].map(
+    (name) => `${name}.spec.ts`,
+  );
+  const tests = rows(files, 2);
+  const suite = suitesForDataSpecs(files.map((file) => `e2e/${file}`)).at(-1);
+  const lanes = planLanes({ tests }, suite, seed(tests));
+  assert.deepEqual(
+    lanes
+      .map((lane) => [...new Set(lane.map(({ file }) => file))].sort())
+      .sort((a, b) => a.length - b.length),
+    [files.slice(0, 1), files.slice(1).sort()],
+  );
+});
+
 test('a shard is weighed by all its suites, and only the split data file spreads over shards', () => {
   const files = ['customizer.spec.ts', 'zz-data.spec.ts'];
   const tests = [...census(), ...rows(files, 8)];

@@ -30,6 +30,7 @@ import {
 } from './homeDoorEntry';
 import { redirect, writeJson } from './homeDoorHttp';
 import {
+  writeDeclined,
   writeEntryPage,
   writeRefusal,
   writeWaitingPage,
@@ -106,6 +107,10 @@ function answer(
       '',
       browserSecret ? game.matchId : undefined,
     );
+  if (result.kind === 'declined')
+    return browserSecret
+      ? writeDeclined(res, returnMatchId)
+      : writeJson(res, 403, { declined: true });
   if (result.kind !== 'waiting') return writeRefusal(res, returnMatchId);
   const { ticket, word } = result;
   if (!browserSecret) return writeJson(res, 202, { ticket, word });

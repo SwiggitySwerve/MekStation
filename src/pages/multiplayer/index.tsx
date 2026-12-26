@@ -59,7 +59,7 @@ type Step = 'auth' | 'create' | 'join';
 
 const shortcuts = [
   { id: 'join-match', label: 'Room Code' },
-  { id: 'join-at-home', label: 'Address and Code' },
+  { id: 'join-at-home', label: 'Invitation Code' },
   { id: 'create-match', label: 'Create Match' },
 ];
 const sectionHeading =
