@@ -145,7 +145,7 @@ export function ChassisBrowser({
         ref={found}
         tabIndex={-1}
         role="status"
-        className="text-text-theme-secondary mb-4 text-sm"
+        className="text-text-theme-secondary mb-4 w-fit text-sm"
       >
         {filtered.length} chassis found
         {!query && !weightClass
