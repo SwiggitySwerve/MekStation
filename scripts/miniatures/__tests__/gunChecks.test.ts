@@ -229,6 +229,15 @@ describe('the muzzles', () => {
     ]);
   });
 
+  it('are hidden by the bracket of another gun', () => {
+    const far = seat('far', [30, 1.5, 50], {
+      saddle: { center: [-14, 15, 0], size: [4, 0.5, 4] },
+    });
+    expect(hiddenMuzzles(view([FREE, far]))).toContainEqual(
+      expect.stringMatching(/^stock: free laser\.s2, /),
+    );
+  });
+
   it('are looked at from behind on a rear gun', () => {
     const back = seat('back', [16, -5.5, 50], { facing: HardpointFacing.REAR });
     const { rest } = back.anchor as Extract<
@@ -250,11 +259,40 @@ describe('the muzzles', () => {
     ).toHaveLength(1);
   });
 
+  describe('of a launcher in a round housing', () => {
+    const lying = seat('lying', [16, 0, 60], {
+      extraPoint: {
+        ...{ width: 9, height: 9, length: 9 },
+        side: GunSide.Bottom,
+        drum: { gap: 3, rise: 0 },
+      },
+    });
+    const [{ guns }] = fittedGuns(view([lying], LRM));
+    const [drum] = guns;
+    // Its front ends at y 9, and its rim is lowest over the point.
+    const lip = (top: number) => part([15, 17], [7, 9.5], [59.5, top]);
+
+    it('may touch the rim with its own cradle', () => {
+      expect(hiddenShare({ ...drum, supports: [lip(60.3)] }, BODY)).toBe(0);
+    });
+
+    it('may not cover a part of a tube with it', () => {
+      const covered = { ...drum, supports: [lip(61.2)] };
+      expect(hiddenShare(covered, BODY)).toBeGreaterThan(0);
+    });
+
+    it('may not be touched there by anything else', () => {
+      expect(hiddenShare(drum, [...BODY, lip(60.3)])).toBeGreaterThan(0);
+    });
+  });
+
   describe('of a gun with a part ahead of its face', () => {
     // The face lies at y 5, and a sight on its rim reaches 3 farther.
     const drawn = (style: ModuleStyle, sight: Span) => ({
       seat: FREE,
       style,
+      supports: [],
+      sizing: { tonnage: 50 },
       surfaces: [
         part([10, 20], [0, 5], [40, 50]),
         part([10, 12], [0, 8], sight),
@@ -287,10 +325,9 @@ describe('the muzzles', () => {
       part([0, 100], [0, 1], [0, 1]),
       part([0, 1], [5, 6], [0, 9]),
     ];
-    const gun = { seat: FREE, style: 'laser.s2' as const, surfaces: speck };
-    expect(() =>
-      hiddenShare({ ...gun, style: 'missile.lrm.s2.r10' }, BODY),
-    ).toThrow('No muzzle to see on free');
+    const [{ guns }] = fittedGuns(view([FREE], LRM));
+    const gun = { ...guns[0], surfaces: speck };
+    expect(() => hiddenShare(gun, BODY)).toThrow('No muzzle to see on free');
     expect(() => hiddenMuzzles({ ...view([FREE]), surfaces: [] })).toThrow(
       'plain has no body',
     );
@@ -322,8 +359,14 @@ describe('the bracket of a gun', () => {
   const gun = [part([15, 17], [2.5, 8], [49, 51])];
   const plate = (y: number, z = 50) =>
     part([15, 17], [y, y + 1.5], [z - 1, z + 1]);
+  // It crosses each of the brackets below, so that only their rest differs.
+  const tall = [part([15.5, 16.5], [0, 8], [45, 65])];
   const held = (supports: IMiniatureSurface[], at = FREE) =>
-    heldShares(at, { supports, weapons: [gun] }, armor);
+    heldShares(
+      at,
+      { supports, weapons: [supports.length ? tall : gun] },
+      armor,
+    );
 
   it('rests on the armor, and not on a gap or beyond the edge', () => {
     expect(held([plate(1.5)])).toEqual([1]);
@@ -366,6 +409,41 @@ describe('the bracket of a gun', () => {
       );
     expect(share(at(0.6))).toEqual([1]);
     expect(share(at(3))).toEqual([0]);
+  });
+
+  it('is a post which rests on its foot, not on the plate it carries', () => {
+    const post = seat('post', [16, 0, 60], {
+      extraPoint: { width: 9, height: 9, length: 9, side: GunSide.Bottom },
+      saddle: { center: [0, 0, 1], size: [2, 2, 2] },
+    });
+    // The plate on top of it reaches past the edge of the arm.
+    const support = surface(
+      G.Upper,
+      box([15, 17], [-2, 1], [59.5, 62]),
+      box([15, 27], [-2, 1], [61, 62]),
+    );
+    const above = [part([15, 17], [-2, 6], [61.5, 64])];
+    const hardware = { supports: [support], weapons: [above] };
+    expect(heldShares(post, hardware, armor)).toEqual([1]);
+  });
+
+  it('counts the flat back of a bare gun, not a flange farther ahead', () => {
+    const flanged = [
+      part([15, 17], [1.5, 8], [49, 51]),
+      part([15, 27], [2.5, 3], [49, 51]),
+    ];
+    const bare = { supports: [], weapons: [flanged] };
+    expect(heldShares(FREE, bare, armor)).toEqual([1]);
+  });
+
+  it('rests on nothing where it starts behind the armor', () => {
+    expect(held([part([15, 17], [-8, 3], [49, 51])])).toEqual([0]);
+  });
+
+  it('has to carry the gun', () => {
+    const loose = [part([15, 17], [12, 18], [49, 51])];
+    const hardware = { supports: [plate(1.5)], weapons: [gun, loose] };
+    expect(heldShares(FREE, hardware, armor)).toEqual([1, 0]);
   });
 
   it('has to be there', () => {

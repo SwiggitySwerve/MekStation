@@ -5,6 +5,7 @@
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons';
+import type { IGunSizing } from '@/components/gameplay/miniatureAssets/weaponSize';
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
@@ -30,12 +31,15 @@ export interface IDrawnGun {
   readonly seat: ISeatHardpoint;
   readonly style: ModuleStyle;
   readonly surfaces: readonly IMiniatureSurface[];
+  /** What carries this gun, and any other on the same seat. */
+  readonly supports: readonly IMiniatureSurface[];
+  readonly sizing: IGunSizing;
 }
 
 export interface IFittedGuns {
   readonly id: string;
   readonly guns: readonly IDrawnGun[];
-  /** What carries the guns. */
+  /** What carries all of them. */
   readonly supports: readonly IMiniatureSurface[];
 }
 
@@ -55,11 +59,17 @@ export function fittedGuns({
     const supports: IMiniatureSurface[] = [];
     const { placements, leftOff } = assembleCustomMount(
       { assetId, level, tonnage, table, loadout, bodySurfaces: [] },
-      (seat, styles, at, size) => {
-        const hardware = seatHardware(seat, styles, at, size);
+      (seat, styles, at, sizing) => {
+        const hardware = seatHardware(seat, styles, at, sizing);
         supports.push(...hardware.supports);
         hardware.weapons.forEach((surfaces, i) =>
-          guns.push({ seat, style: styles[i], surfaces }),
+          guns.push({
+            seat,
+            style: styles[i],
+            surfaces,
+            supports: hardware.supports,
+            sizing,
+          }),
         );
         return hardware;
       },

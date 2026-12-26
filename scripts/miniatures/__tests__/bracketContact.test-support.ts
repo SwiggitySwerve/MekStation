@@ -12,8 +12,8 @@ import { transformByFrame } from '@/components/gameplay/miniatureAssets/weaponGe
 import { invertFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import { GunSide } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
-import { meshTree } from '../mounts/checks';
-import { depth, shellsAround, type Tree } from './meshRays.test-support';
+import { crosses, firstHit, meshTree } from '../mounts/checks';
+import { shellsAround, type Tree } from './meshRays.test-support';
 
 /** The share of a bracket which has to rest on the armor of its section. */
 export const HELD = 0.8;
@@ -59,7 +59,7 @@ function heldShare(
         (sign < 0 ? max : min).getComponent(axis) - sign * 0.1,
       );
       ray.direction.set(0, 0, 0).setComponent(axis, sign);
-      const back = depth(part, ray, hit);
+      const back = firstHit(part, ray, hit);
       if (!Number.isFinite(back) || back - 0.1 > within) continue;
       samples++;
       ray.origin.addScaledVector(ray.direction, back - TOUCH);
@@ -70,7 +70,8 @@ function heldShare(
 }
 
 /** The share of each bracket of a seat that rests on the armor, or of the gun
- * itself where nothing carries it. `side` is where the armor lies when that is
+ * itself where nothing carries it. A gun which its bracket does not touch adds
+ * a share of 0. `side` is where the armor lies when that is
  * neither behind the gun nor stated by the seat. */
 export function heldShares(
   seat: ISeatHardpoint,
@@ -88,5 +89,9 @@ export function heldShares(
     return weapons.map((gun) => share(gun, FLAT));
   }
   const post = seat.extraPoint?.side && seat.saddle;
-  return supports.map((plate) => share([plate], post ? FOOT : Infinity));
+  const bracket = meshTree(supports);
+  return [
+    ...supports.map((plate) => share([plate], post ? FOOT : Infinity)),
+    ...weapons.filter((gun) => !crosses(meshTree(gun), bracket)).map(() => 0),
+  ];
 }

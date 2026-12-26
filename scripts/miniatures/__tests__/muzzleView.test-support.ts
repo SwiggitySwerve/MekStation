@@ -7,15 +7,20 @@ import { Ray, Vector3 } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
-import { isLauncherStyle } from '@/components/gameplay/miniatureAssets/weapons/layout';
+import {
+  DRUM_RISE,
+  drumReach,
+  drumRows,
+  isLauncherStyle,
+} from '@/components/gameplay/miniatureAssets/weapons/layout';
+import { gunFactors } from '@/components/gameplay/miniatureAssets/weaponSize';
 
-import { meshTree } from '../mounts/checks';
+import { firstHit, meshTree } from '../mounts/checks';
 import {
   fittedGuns,
   type IDrawnGun,
   type IFittedView,
 } from './fittedGuns.test-support';
-import { depth } from './meshRays.test-support';
 
 /** Farther out than any part of a model at either detail level. */
 const AHEAD = 200;
@@ -29,14 +34,26 @@ const BARREL = { ahead: 0.06, deep: 1.2, face: 0.06 };
 const LAUNCHER = { ahead: 0.35, deep: 1, face: 0.6 };
 const STEPS = 40;
 
-/** The share of a gun's muzzle which lies behind something else. */
+/** How far the tubes of a launcher reach from the middle of its round housing,
+ * walls included. Only the rim lies farther out. */
+function tubeReach({ seat, style, sizing }: IDrawnGun): number {
+  const rows = seat.extraPoint?.drum && drumRows(style);
+  if (!rows) return Infinity;
+  return (drumReach(rows) + DRUM_RISE / 2) * gunFactors(style, sizing).mouth!;
+}
+
+/** The share of a gun's muzzle which lies behind its own bracket or behind
+ * something else. The cradle under a round housing may touch its rim, but not
+ * cover any part of a tube. */
 export function hiddenShare(
-  { seat, style, surfaces }: IDrawnGun,
+  drawn: IDrawnGun,
   others: readonly IMiniatureSurface[],
 ): number {
+  const { seat, style, surfaces, supports } = drawn;
   // A gun may fire back as well as ahead.
   const sign = Math.sign(seat.anchor.rest.forward[1]);
-  const [gun, rest] = [meshTree(surfaces), meshTree(others)];
+  const [gun, rest, own] = [surfaces, others, supports].map(meshTree);
+  const reach = tubeReach(drawn);
   const { min, max } = gun.box;
   const ray = new Ray(new Vector3(), new Vector3(0, -sign, 0));
   const hit = new Vector3();
@@ -48,9 +65,18 @@ export function hiddenShare(
         sign * AHEAD,
         min.z + ((max.z - min.z) * (j + 0.5)) / STEPS,
       );
-      const away = depth(gun, ray, hit);
-      if (Number.isFinite(away))
-        points.push({ away, hidden: depth(rest, ray, hit) < away });
+      const away = firstHit(gun, ray, hit);
+      if (Number.isFinite(away)) {
+        const rim =
+          Math.hypot(
+            ray.origin.x - (min.x + max.x) / 2,
+            ray.origin.z - (min.z + max.z) / 2,
+          ) > reach;
+        const hidden =
+          firstHit(rest, ray, hit) < away ||
+          (!rim && firstHit(own, ray, hit) < away);
+        points.push({ away, hidden });
+      }
     }
   const kind = isLauncherStyle(style) ? LAUNCHER : BARREL;
   points.sort((a, b) => a.away - b.away);
@@ -64,10 +90,12 @@ export function hiddenShare(
 /** Every gun whose muzzle is partly hidden along its line of fire. */
 export function hiddenMuzzles({ surfaces: body, ...view }: IFittedView) {
   if (!body.length) throw Error(`${view.assetId} has no body`);
-  return fittedGuns(view).flatMap(({ id, guns, supports }) =>
+  return fittedGuns(view).flatMap(({ id, guns }) =>
     guns.flatMap((gun) => {
-      const others = guns.filter((g) => g !== gun).flatMap((g) => g.surfaces);
-      const share = hiddenShare(gun, [...body, ...supports, ...others]);
+      const others = guns
+        .filter((g) => g !== gun)
+        .flatMap((g) => [...g.surfaces, ...g.supports]);
+      const share = hiddenShare(gun, [...body, ...others]);
       return share
         ? [
             `${id}: ${gun.seat.id} ${gun.style}, ${(share * 100).toFixed(1)}% hidden`,
