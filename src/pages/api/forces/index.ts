@@ -103,7 +103,7 @@ function handlePost(
     }
 
     const { units = [] } = body;
-    if (!Array.isArray(units)) {
+    if (!Array.isArray(units) || units.includes(null)) {
       return res.status(400).json({ error: 'Invalid list of units' });
     }
     const force = createForceWithUnits(forceService, body, units);

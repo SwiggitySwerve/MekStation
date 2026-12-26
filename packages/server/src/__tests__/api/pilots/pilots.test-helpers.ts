@@ -11,6 +11,8 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import Database from 'better-sqlite3';
+
 import idHandler from '@/pages/api/pilots/[id]';
 import improveGunneryHandler from '@/pages/api/pilots/[id]/improve-gunnery';
 import improvePilotingHandler from '@/pages/api/pilots/[id]/improve-piloting';
@@ -37,9 +39,12 @@ jest.mock('@/api-routes/legacySoloWorkspaceGuard', () => ({
   ...jest.requireActual('@/api-routes/legacySoloWorkspaceGuard'),
   pilotHeldBySoloWorkspace: () => false,
 }));
+/** Real, so a creation runs in a real transaction. */
+const database = new Database(':memory:');
+afterAll(() => database.close());
 const mockSQLiteService = {
   initialize: jest.fn(),
-  getDatabase: jest.fn(),
+  getDatabase: jest.fn(() => database),
 };
 
 const mockPilotService = {

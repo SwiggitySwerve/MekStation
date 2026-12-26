@@ -143,7 +143,8 @@ function handlePost(
   try {
     const { pilots } = req.body as { readonly pilots?: unknown };
     const bodies = pilots === undefined ? [req.body] : pilots;
-    if (!Array.isArray(bodies)) return refuse('Invalid list of pilots');
+    if (!Array.isArray(bodies) || bodies.includes(null))
+      return refuse('Invalid list of pilots');
     const created = getSQLiteService()
       .getDatabase()
       .transaction(() => {

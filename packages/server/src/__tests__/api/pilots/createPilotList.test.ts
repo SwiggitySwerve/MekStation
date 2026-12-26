@@ -213,6 +213,14 @@ it('stores nobody when the server fails halfway, and all of them on a retry', as
   ).toEqual(ids);
 });
 
+it.each([null, 'Anna', 7])(
+  'refuses the whole list for %j in place of a pilot',
+  async (entry) => {
+    expect((await post({ pilots: [full('A'), entry] })).status).toBe(400);
+    expect(getPilotRepository().list()).toEqual([]);
+  },
+);
+
 it.each(['Anna', null, { 0: full('A') }])(
   'refuses %j in place of the list',
   async (pilots) => {

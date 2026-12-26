@@ -284,6 +284,17 @@ it.each(['force-1', 'pilot-1', '', null, 7])(
   },
 );
 
+it.each([null, 'atlas-as7-d', 7])(
+  'refuses the force for %j in place of a unit',
+  async (entry) => {
+    const { status } = await create({
+      units: [{ unitId: 'atlas-as7-d' }, entry],
+    });
+    expect(status).toBe(400);
+    expect(storedCount()).toEqual(NOTHING);
+  },
+);
+
 it.each(['atlas-as7-d', null, { 0: { unitId: 'atlas-as7-d' } }])(
   'refuses %j in place of the units',
   async (units) => {

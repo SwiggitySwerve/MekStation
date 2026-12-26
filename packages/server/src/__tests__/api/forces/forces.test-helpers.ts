@@ -12,6 +12,7 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import Database from 'better-sqlite3';
 import { createMocks } from 'node-mocks-http';
 
 import {
@@ -103,10 +104,11 @@ const mockGetForceService = getForceService as jest.MockedFunction<
 >;
 
 /**
- * An empty database: no solo workspace registry and no force tables, so
- * the routes' enrolled-workspace guards find nothing to protect.
+ * A real database without a solo workspace registry or any force, so the
+ * routes' enrolled-workspace guards find nothing to protect.
  */
-const emptyDatabase = { prepare: () => ({ get: () => undefined }) };
+const emptyDatabase = new Database(':memory:');
+afterAll(() => emptyDatabase.close());
 
 // =============================================================================
 // Test Data
@@ -260,7 +262,8 @@ describe('Forces API Routes', () => {
         success: true,
         id: 'force-3',
       });
-      mockForceService.getForce.mockReturnValue(mockForce);
+      const force = { ...mockForce, id: 'force-3' };
+      mockForceService.getForce.mockReturnValue(force);
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'POST',
@@ -273,7 +276,7 @@ describe('Forces API Routes', () => {
       const data = parseApiResponse<ForceCreateResponse>(res);
       expect(data.success).toBe(true);
       expect(data.id).toBe('force-3');
-      expect(data.force).toEqual(mockForce);
+      expect(data.force).toEqual(force);
     });
 
     it('should reject missing name', async () => {
