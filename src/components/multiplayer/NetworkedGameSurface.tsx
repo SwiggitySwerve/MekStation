@@ -639,6 +639,7 @@ function NetworkedBattle({
         {roomHeader}
         <MatchClosedPanel
           info={closedInfo}
+          showHubLink={!roomHeader}
           result={
             mirrorSession?.currentState.result && (
               <MatchResult
@@ -919,7 +920,10 @@ function NetworkedBattle({
     <MarkAwayList {...awayProps} awaited={awaited} />
   );
   const authority = !runsBattle && (
-    <NetworkedAuthorityStrip projection={authorityProjection} />
+    <NetworkedAuthorityStrip
+      projection={authorityProjection}
+      completed={completed}
+    />
   );
   // Keep the same projected permissions in the shared and standalone panels.
   const canCorrect = playsAsHost || (runsBattle && !completed);
@@ -977,6 +981,7 @@ function NetworkedBattle({
     const boardSide = localSide ?? GameSide.Player;
     const peer = mirrorSession.sideOwners?.[boardSide] ?? boardSide;
     const quiet = quietBattleStatus(feedback);
+    const showStatus = !completed || feedback.state !== 'live';
     const lifecycle = (
       <TacticalLifecycleStateBanner
         posture={feedback}
@@ -1050,7 +1055,9 @@ function NetworkedBattle({
                 {revealPanel}
                 {details}
                 {choosingResult && guidance && <p>{guidance}</p>}
-                {quiet && <div className={styles.quietStatus}>{lifecycle}</div>}
+                {quiet && showStatus && (
+                  <div className={styles.quietStatus}>{lifecycle}</div>
+                )}
               </aside>
             }
             notice={
@@ -1067,7 +1074,9 @@ function NetworkedBattle({
                 {shared?.turnOf && !completed && (
                   <SharedTurn side={shared.turnOf} />
                 )}
-                <BoardStatus quiet={quiet}>{lifecycle}</BoardStatus>
+                {showStatus && (
+                  <BoardStatus quiet={quiet}>{lifecycle}</BoardStatus>
+                )}
                 <MenuOutlet host={voteRow}>{openVote}</MenuOutlet>
                 {results.notice}
                 {/* The board and Match Details share a single description.

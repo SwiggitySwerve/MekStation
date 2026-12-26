@@ -360,6 +360,8 @@ export function MissionTakeOver({
 
 export interface IMatchClosedPanelProps {
   readonly info: IMatchClosedInfo;
+  /** A room header already provides the appropriate exit for this device. */
+  readonly showHubLink?: boolean;
   /** How the battle ended, in place of the server's plain word. */
   readonly result?: React.ReactNode;
 }
@@ -407,6 +409,7 @@ function closedText(info: IMatchClosedInfo): {
  */
 export function MatchClosedPanel({
   info,
+  showHubLink = true,
   result,
 }: IMatchClosedPanelProps): React.ReactElement {
   const { title, text } = closedText(info);
@@ -425,13 +428,15 @@ export function MatchClosedPanel({
           </p>
         </>
       )}
-      <Link
-        href="/multiplayer"
-        data-testid="match-closed-hub-link"
-        className="mt-5 inline-block rounded bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500"
-      >
-        Back to Multiplayer
-      </Link>
+      {showHubLink && (
+        <Link
+          href="/multiplayer"
+          data-testid="match-closed-hub-link"
+          className="mt-5 inline-block rounded bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500"
+        >
+          Back to Multiplayer
+        </Link>
+      )}
     </section>
   );
 }

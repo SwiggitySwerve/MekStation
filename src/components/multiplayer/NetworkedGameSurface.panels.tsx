@@ -144,8 +144,10 @@ const VIEWER_ROLE_LABELS: Readonly<Record<CommandScreenViewerRole, string>> = {
  */
 export function NetworkedAuthorityStrip({
   projection,
+  completed = false,
 }: {
   readonly projection: ICommandAuthorityProjection;
+  readonly completed?: boolean;
 }): React.ReactElement {
   return (
     <div
@@ -162,15 +164,25 @@ export function NetworkedAuthorityStrip({
       >
         {VIEWER_ROLE_LABELS[projection.viewerRole] ?? 'Player'}
       </span>
-      <span data-testid="network-command-authority-summary" className="sr-only">
-        {projection.summary}
-      </span>
-      <span
-        data-testid="network-command-authority-path"
-        data-command-path={projection.commandPath}
-      >
-        {COMMAND_PATH_LABELS[projection.commandPath] ?? 'Orders unavailable'}
-      </span>
+      {completed ? (
+        <span>Battle complete</span>
+      ) : (
+        <>
+          <span
+            data-testid="network-command-authority-summary"
+            className="sr-only"
+          >
+            {projection.summary}
+          </span>
+          <span
+            data-testid="network-command-authority-path"
+            data-command-path={projection.commandPath}
+          >
+            {COMMAND_PATH_LABELS[projection.commandPath] ??
+              'Orders unavailable'}
+          </span>
+        </>
+      )}
       {projection.publicResultOnly && (
         <span
           data-testid="network-command-authority-public-only"

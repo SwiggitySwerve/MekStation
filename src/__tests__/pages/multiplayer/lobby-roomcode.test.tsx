@@ -1280,6 +1280,35 @@ describe('a friend returning at the home door', () => {
     },
   );
 
+  it('lets a guest close the finished game without a link back to the same board', async () => {
+    const active = baseSession('active');
+    const mirror = active.mirrorSession!;
+    mockSession = {
+      ...active,
+      mirrorSession: {
+        ...mirror,
+        currentState: { ...mirror.currentState, status: GameStatus.Completed },
+      },
+    };
+    const { rerender } = render(<LobbyPage />);
+    const menu = await openBattleMenu();
+    expect(within(menu).getByText('You can close this tab.')).toBeVisible();
+    expect(
+      within(menu).queryByRole('link', { name: 'Back to Multiplayer' }),
+    ).toBeNull();
+    mockSession = {
+      ...mockSession,
+      status: 'closed',
+      closedInfo: { reason: 'Match closed' },
+    };
+    rerender(<LobbyPage />);
+    expect(screen.getByTestId('match-closed-panel')).toBeVisible();
+    expect(
+      screen.queryByRole('link', { name: 'Back to Multiplayer' }),
+    ).toBeNull();
+    expect(screen.getByText('You can close this tab.')).toBeVisible();
+  });
+
   it('gives a guest of an ended lobby a way back through the door', async () => {
     mockSession = {
       ...baseSession('lobby'),
