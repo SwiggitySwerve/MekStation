@@ -402,6 +402,57 @@ describe('two players on one side of a hosted match', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Match Details' }));
   };
 
+  it.each([
+    ['pid_dana', 'Host GM', 'You resolve orders', 'GM-private'],
+    ['pid_cal', 'Guest player', 'Host validates your orders', 'Public results'],
+  ])(
+    'shows %s their authority before result choices',
+    (player, role, path, access) => {
+      show(player, crewBattle('custom:Hold the bridge.'));
+      openDetails();
+      const details = within(screen.getByTestId('networked-surface-side'));
+      const authority = details.getByRole('group', {
+        name: 'Command authority',
+      });
+      for (const fact of [role, path, access]) {
+        expect(within(authority).getByText(fact)).toBeVisible();
+      }
+      expect(authority).toAppearBefore(details.getByTestId('declare-result'));
+      if (player === 'pid_cal') {
+        expect(details.queryByText('GM-private')).toBeNull();
+        expect(details.queryByText('GM Tools')).toBeNull();
+        expect(details.queryByTestId('networked-gm-correction')).toBeNull();
+        expect(
+          details.queryByTestId('networked-gm-rewind-controls'),
+        ).toBeNull();
+      }
+    },
+  );
+
+  it('keeps GM tools together after player actions and before routine sync', () => {
+    show('pid_dana');
+    openDetails();
+    const tools = screen.getByRole('group', { name: 'GM Tools' });
+    expect(screen.getByTestId('concede-button')).toAppearBefore(tools);
+    expect(
+      within(tools).getByRole('button', { name: 'Rewind Battle…' }),
+    ).toBeVisible();
+    expect(within(tools).getByText('Correct a Value')).toBeVisible();
+    expect(tools).toAppearBefore(
+      screen.getByTestId('tactical-lifecycle-state'),
+    );
+  });
+
+  it('marks Eject as a loss and asks before sending the order', () => {
+    show('pid_dana');
+    openDetails();
+    const eject = screen.getByRole('button', { name: 'Eject' });
+    expect(eject).toHaveClass(buttonClasses('danger'));
+    fireEvent.click(eject);
+    expect(screen.getByTestId('eject-button-cancel')).toHaveFocus();
+    expect(onSendGameIntent).not.toHaveBeenCalled();
+  });
+
   it('keeps one live synchronization message when Match Details opens', () => {
     show('pid_dana');
     const status = () => screen.getByTestId('tactical-lifecycle-state');

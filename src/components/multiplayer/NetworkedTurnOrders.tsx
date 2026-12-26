@@ -164,9 +164,11 @@ export function NetworkedTurnOrders({
 export function EjectOrder({
   context,
   id,
+  triggerClassName = ejectTrigger,
 }: {
   readonly context: IActionControlContext;
   readonly id: string;
+  readonly triggerClassName?: string;
 }): React.ReactElement | null {
   const { session, authorPeerId, onSendIntent, enabled, describedBy } = context;
   if (!hasEjectionSystem(session.currentState.units[id])) return null;
@@ -180,7 +182,7 @@ export function EjectOrder({
       title={`Eject ${unitName(session, id)}?`}
       body="The pilot abandons this unit for the rest of the battle. This cannot be undone."
       confirmLabel="Eject pilot"
-      triggerClassName={ejectTrigger}
+      triggerClassName={triggerClassName}
       onConfirm={() => onSendIntent(ejectIntent(authorPeerId, { unitId: id }))}
     />
   );

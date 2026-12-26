@@ -132,6 +132,7 @@ import {
   SpectatorIndicator,
 } from './NetworkedGameSurface.overlays';
 import {
+  MatchGmTools,
   NetworkedAuthorityStrip,
   NetworkedCommandResultFeed,
   SelectionSummary,
@@ -915,26 +916,20 @@ function NetworkedBattle({
   const presenceCheck = !completed && !paused && (
     <MarkAwayList {...awayProps} awaited={awaited} />
   );
-  const details = (
+  const authority = !runsBattle && (
+    <NetworkedAuthorityStrip projection={authorityProjection} />
+  );
+  // Keep the same projected permissions in the shared and standalone panels.
+  const canCorrect = playsAsHost || (runsBattle && !completed);
+  const gmTools = (
     <>
-      {!playerSession && presenceCheck}
-      {!roomHeader && (
-        <ModeAvailabilityNotice mode="hosted" compact={compactAvailability} />
-      )}
-      {!runsBattle && (
-        <NetworkedAuthorityStrip projection={authorityProjection} />
-      )}
-
-      {/* GM authority controls are gated by the PROJECTION's role, not by
-            the raw player id - a spectator holding the host's id is still a
-            spectator, who may correct a value and take the battle back. */}
       {canRewind && (
         <NetworkedGmRewindControls rewind={rewind} paused={paused} />
       )}
       {(playsAsHost || (runsBattle && !crew.leadsMission)) &&
         !paused &&
         results.ruling}
-      {(playsAsHost || (runsBattle && !completed)) && (
+      {canCorrect && (
         <NetworkedGmCorrection
           session={mirrorSession}
           unitNames={unitNames}
@@ -946,7 +941,20 @@ function NetworkedBattle({
           }
         />
       )}
-
+    </>
+  );
+  const details = (
+    <>
+      {!playerSession && presenceCheck}
+      {!roomHeader && (
+        <ModeAvailabilityNotice mode="hosted" compact={compactAvailability} />
+      )}
+      {!playerSession && authority}
+      {playerSession && (canRewind || canCorrect) ? (
+        <MatchGmTools>{gmTools}</MatchGmTools>
+      ) : (
+        gmTools
+      )}
       <NetworkedCommandResultFeed results={commandResults} />
     </>
   );
@@ -973,12 +981,6 @@ function NetworkedBattle({
       />
     );
     const choosingResult = !!state.customVictory && !completed && !spectator;
-    const battleStatus = (
-      <>
-        {guidance && <p>{guidance}</p>}
-        {quiet && lifecycle}
-      </>
-    );
     return (
       <section
         data-testid="networked-game-surface"
@@ -1032,17 +1034,17 @@ function NetworkedBattle({
             details={
               <aside
                 data-testid="networked-surface-side"
-                className={
-                  choosingResult ? styles.resultDetails : 'flex flex-col gap-3'
-                }
+                className={styles.matchDetails}
               >
                 {!paused && roomHeader}
+                {authority}
                 {presenceCheck}
-                {!choosingResult && battleStatus}
+                {!choosingResult && guidance && <p>{guidance}</p>}
                 {!completed && !spectator && orders(undefined, true)}
                 {revealPanel}
                 {details}
-                {choosingResult && battleStatus}
+                {choosingResult && guidance && <p>{guidance}</p>}
+                {quiet && <div className={styles.quietStatus}>{lifecycle}</div>}
               </aside>
             }
             notice={
