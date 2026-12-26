@@ -133,6 +133,7 @@ function processShape(row) {
     busy:
       next ||
       server ||
+      entry === 'start-standalone.mjs' ||
       entry === 'relaunching-server.mjs' ||
       playwright ||
       jest ||

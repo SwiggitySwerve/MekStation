@@ -195,6 +195,33 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
     expect(fs.lstatSync(alias).isSymbolicLink()).toBe(true);
   });
 
+  it('packs no saves: those of a player go to the project folder first', () => {
+    const root = makeTempRoot();
+    prepareStandaloneFixture(root);
+    const image = path.join(root, '.next/standalone');
+    writeFile(path.join(image, 'simulation-reports/pvp/match-1.jsonl'), 'won');
+    // What Next traced from the builder's own data folder.
+    writeFile(path.join(image, 'data/mekstation.db-wal'), 'private');
+
+    const result = runHydrator(root);
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+    expect(
+      fs.readFileSync(
+        path.join(root, 'simulation-reports/pvp/match-1.jsonl'),
+        'utf8',
+      ),
+    ).toBe('won');
+    expect(fs.existsSync(path.join(image, 'simulation-reports'))).toBe(false);
+    expect(fs.existsSync(path.join(image, 'data'))).toBe(false);
+    expect(
+      fs.existsSync(
+        path.join(image, 'public/data/units/battlemechs/index.json'),
+      ),
+    ).toBe(true);
+  });
+
   it('hydrates a relative Turbopack alias copied into the standalone package tree', () => {
     const root = makeTempRoot();
     prepareStandaloneFixture(root);

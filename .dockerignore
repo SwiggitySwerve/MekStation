@@ -96,6 +96,9 @@ temp-*
 *.sqlite
 *.db
 data/
+data.partial/
+simulation-reports
+simulation-reports.partial
 
 # Backups
 backups/

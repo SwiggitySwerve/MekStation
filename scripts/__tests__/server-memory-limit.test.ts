@@ -30,7 +30,9 @@ function heapLimit(...flags: string[]): number {
 describe('memory limit of the shipped server', () => {
   it('is in the start command of npm start and of the Docker image', () => {
     const { scripts } = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-    expect(scripts.start).toBe(`node ${LIMIT} .next/standalone/server.js`);
+    expect(scripts.start).toBe(
+      `node ${LIMIT} scripts/next/start-standalone.mjs`,
+    );
     expect(fs.readFileSync('Dockerfile', 'utf8')).toContain(
       `CMD ["node", "${LIMIT}", "server.js"]`,
     );
