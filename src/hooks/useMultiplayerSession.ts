@@ -34,6 +34,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { IReplaySurfaceBlockedEvent } from '@/lib/events/replay/ReplaySurfaceGate';
 import type {
   IClientAuth,
+  IClientLifecycleSnapshot,
   IClientLifecycleState,
   IConnectOptions,
   IMultiplayerClient,
@@ -68,6 +69,7 @@ import { lastOrderNotice, ordersForSide } from './multiplayerNotices';
 import { useBoardSide } from './useBoardSide';
 import {
   connectMultiplayerSession,
+  type IProjectionNotice,
   resetMultiplayerConnectionState,
 } from './useMultiplayerSession.helpers';
 
@@ -246,11 +248,12 @@ export function useMultiplayerSession(
   const [pausedInfo, setPausedInfo] = useState<IMatchPausedInfo | null>(null);
   const [closedInfo, setClosedInfo] = useState<IMatchClosedInfo | null>(null);
   const [offersReconnect, setOffersReconnect] = useState(false);
-  const [clientLifecycle, setClientLifecycle] = useState<IClientLifecycleState>(
+  const [snapshot, setClientLifecycle] = useState<IClientLifecycleSnapshot>(
     EMPTY_CLIENT_LIFECYCLE,
   );
-  const [projectionSignal, setProjectionSignal] =
-    useState<TacticalLifecycleProjectionSignal | null>(null);
+  const [projection, setProjectionSignal] = useState<IProjectionNotice | null>(
+    null,
+  );
   // The full, uncapped game-event log the mirror is rebuilt from. Kept
   // in React state (not just a ref) so a new event triggers a rebuild +
   // re-render; kept SEPARATE from the capped `events` tail because the
@@ -378,14 +381,28 @@ export function useMultiplayerSession(
     lobbyState?.seats ?? [],
     auth?.playerId,
   );
-  const visibleOrders = ordersForSide(
-    orders,
+  const noticeSide =
     !lobbyState && auth && auth.playerId === options.verifiedMissionHostId
       ? GameSide.Player
       : heldSides.includes(side)
         ? side
-        : null,
-  );
+        : null;
+  const visibleOrders = ordersForSide(orders, noticeSide);
+  const background =
+    projection?.side !== undefined && projection.side !== noticeSide;
+  const projectionSignal = background ? null : (projection?.signal ?? null);
+  const clientLifecycle = useMemo(() => {
+    const { pendingVoteSides = [], ...transport } = snapshot;
+    const hidden = pendingVoteSides.filter((owner) => owner !== noticeSide);
+    return {
+      ...transport,
+      pendingIntentCount: transport.pendingIntentCount - hidden.length,
+      ...(background &&
+        (status === 'ready' || status === 'paused') && {
+          backgroundRecovery: true,
+        }),
+    };
+  }, [snapshot, noticeSide, background, status]);
   const firstOrder = visibleOrders[0];
   const clearIntentError = useCallback(() => {
     if (intentError || !firstOrder) {

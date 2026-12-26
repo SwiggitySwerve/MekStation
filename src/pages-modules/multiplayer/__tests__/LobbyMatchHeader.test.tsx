@@ -6,8 +6,8 @@ import { LobbyMatchHeader } from '../LobbyMatchFrame';
 
 it('labels the room code in view and keeps the preview warning available', () => {
   render(<LobbyMatchHeader roomCode="J6UTTY" />);
-  expect(screen.getByLabelText('Room code J6UTTY')).toHaveTextContent(
-    'Room Code J6UTTY',
+  expect(screen.getByLabelText('Local room code J6UTTY')).toHaveTextContent(
+    'Local Room Code J6UTTY',
   );
   expect(
     screen.getByRole('link', { name: 'Back to Multiplayer' }),

@@ -204,9 +204,9 @@ test('three friends at one computer fight until one side is left', async ({
     await expect(battleAdvance(page)).toBeEnabled({ timeout: 20_000 });
     await expect(cover).toHaveCount(0);
     await picture('shots-given');
-    await battleAdvance(page).click();
-
-    await expect(battlePhase(page)).toContainText('Melee');
+    // Keep all three sides alive for the two concessions. Resolving fire
+    // here can kill a pilot and leave just two sides before the first vote.
+    const phaseBeforeReturn = await battlePhase(page).innerText();
 
     // The browser is closed. The battle waits, and Running Matches in a new
     // one leads back to it.
@@ -220,7 +220,9 @@ test('three friends at one computer fight until one side is left', async ({
     await expect(back).toBeVisible();
     await picture('return', back);
     await back.click();
-    await expect(battlePhase(page)).toContainText('Melee', { timeout: 30_000 });
+    await expect(battlePhase(page)).toHaveText(phaseBeforeReturn, {
+      timeout: 30_000,
+    });
 
     // Two concede, each for the side whose board it is.
     await concede(page);

@@ -1441,7 +1441,7 @@ describe('Multiplayer lobby page — in-match header', () => {
     for (const node of screen.queryAllByText(hostedWarning)) {
       expect(node).not.toBeVisible();
     }
-    expect(screen.getByLabelText('Room code ROOM01')).not.toBeVisible();
+    expect(screen.getByLabelText('Local room code ROOM01')).not.toBeVisible();
 
     const side = await openBattleMenu();
     const header = within(side).getByTestId('lobby-match-header');
@@ -1465,8 +1465,8 @@ describe('Multiplayer lobby page — in-match header', () => {
     expect(details).not.toHaveAttribute('open');
     expect(details).toHaveTextContent(hostedWarning);
 
-    const code = within(side).getByLabelText('Room code ROOM01');
-    expect(code).toHaveTextContent('Room Code ROOM01');
+    const code = within(side).getByLabelText('Local room code ROOM01');
+    expect(code).toHaveTextContent('Local Room Code ROOM01');
     expect(code).toBeVisible();
     expect(header).toContainElement(code);
   });
@@ -1520,7 +1520,9 @@ describe('Multiplayer lobby page — in-match header', () => {
       expect(
         within(header).getByRole('link', { name: 'Back to Multiplayer' }),
       ).toHaveAttribute('href', '/multiplayer');
-      expect(within(header).getByLabelText('Room code ROOM01')).toBeVisible();
+      expect(
+        within(header).getByLabelText('Local room code ROOM01'),
+      ).toBeVisible();
     },
   );
 });

@@ -54,6 +54,14 @@ const LOOPBACK = {
 };
 const BATTLE = { matchId: 'match-1', roomCode: 'ABC234' };
 
+const sharedDesign = {
+  unitId: 'a',
+  version: 1,
+  name: 'Archer',
+  filename: 'Archer.mtf',
+  text: 'chassis:Archer\n',
+};
+
 interface IReply {
   status: number;
   headers: IncomingMessage['headers'];
@@ -743,13 +751,6 @@ describe('designs shared with a link', () => {
 });
 
 describe('when the game is over', () => {
-  const design = {
-    unitId: 'a',
-    version: 1,
-    name: 'Archer',
-    filename: 'Archer.mtf',
-    text: 'chassis:Archer\n',
-  };
   const end = async () => {
     mockGameOver?.();
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -767,7 +768,7 @@ describe('when the game is over', () => {
   it('stays open for shared designs, with nothing to join', async () => {
     const { port, code } = await open();
     const cookie = await session(port, code);
-    await door.share(design, '');
+    await door.share(sharedDesign, '');
     await end();
     expect(door.status()).toMatchObject({ open: true, code: '', guests: [] });
     const page = await send(port, 'GET', '/', { Cookie: cookie });
@@ -841,6 +842,55 @@ describe('Allow on the home network', () => {
     expect(current.status).toBe(303);
     expect(status().requests).toHaveLength(1);
   });
+
+  it.each(['Ask to Join', 'waiting page'])(
+    'keeps the selected battle while only designs are shared (%s)',
+    async (page) => {
+      const askFrom = (reply: IReply) => {
+        const selected = /name="returnMatchId" value="([^"]+)"/.exec(
+          reply.body,
+        )?.[1];
+        return post('ask', {
+          name: 'Bea',
+          ...(selected && { returnMatchId: selected }),
+        });
+      };
+      const initial = await send(port, 'GET', `/?game=${matchId}`);
+      expect(initial.body).toContain(`name="returnMatchId" value="${matchId}"`);
+      const pending = page === 'waiting page' ? await askFrom(initial) : null;
+      if (pending)
+        expect(pending.headers.location).toBe(`/door/wait?game=${matchId}`);
+
+      await door.close();
+      await door.share(sharedDesign, LOOPBACK.address);
+      port = status().port;
+      const refused = pending
+        ? await send(port, 'GET', pending.headers.location!, {
+            Cookie: cookies(pending),
+          })
+        : await askFrom(initial);
+      expect(refused.status).toBe(403);
+      const link = /<a href="([^"]+)"/.exec(refused.body)?.[1];
+      if (!link) throw new Error('Missing return link');
+      expect((await send(port, 'GET', link)).body).toContain('No Game to Join');
+
+      const next = { matchId: 'match-2', roomCode: 'DEF567' };
+      await getDefaultMatchStore().createMatch({
+        ...warmReconnectMeta,
+        ...next,
+        status: 'lobby',
+      });
+      await door.open({ address: LOOPBACK.address, ...next });
+      port = status().port;
+      const retry = await send(port, 'GET', link);
+      const result = await askFrom(retry);
+      expect({ link, status: result.status }).toEqual({
+        link: `/?game=${matchId}`,
+        status: 412,
+      });
+      expect(status()).toMatchObject({ matchId: next.matchId, requests: [] });
+    },
+  );
 
   it('keeps the selected game on every approval retry and code link', async () => {
     const form = { name: 'Robin', returnMatchId: matchId };

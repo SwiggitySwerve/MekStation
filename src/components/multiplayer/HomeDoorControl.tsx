@@ -11,6 +11,7 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import { Button, Notice } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
 import {
+  HOME_DOOR_LINGER_MINUTES,
   scanLink,
   type HomeDoorDeviceAction,
   type IHomeDoorGuestStatus,
@@ -96,7 +97,6 @@ export function HomeDoorPanel({
   const designsId = useId();
   const panel = useRef<HTMLElement>(null);
   const [picked, setPicked] = useState('');
-  const [showHelp, setShowHelp] = useState(true);
   if (!state) return null;
   const { addresses, status } = state;
   // Open for designs only is shut as far as a game goes, and the address and
@@ -117,14 +117,18 @@ export function HomeDoorPanel({
       {`Turning off also ends ${designs === 1 ? 'the link' : 'the links'} to ${designs} shared ${designs === 1 ? 'design' : 'designs'}.`}
     </span>
   );
+  const describesConnection = completed
+    ? connectionId
+    : `${connectionId} ${reasonId}`;
   const stop = (
     <Button
+      variant={inBattle ? 'danger' : 'secondary'}
       className="shrink-0"
       aria-describedby={
         inBattle
           ? designs
-            ? `${connectionId} ${designsId}`
-            : connectionId
+            ? `${describesConnection} ${designsId}`
+            : describesConnection
           : undefined
       }
       onClick={() => void ask({ method: 'DELETE' })}
@@ -142,10 +146,14 @@ export function HomeDoorPanel({
         <div className="flex items-center justify-center gap-3">
           <div className="min-w-0">
             <span id={connectionId}>
-              <strong className="text-emerald-300">Still open.</strong>{' '}
+              <strong className="text-emerald-300">
+                Home network is open.
+              </strong>{' '}
+              {designs ? 'Battle' : 'Guest'} access closes automatically about{' '}
+              {HOME_DOOR_LINGER_MINUTES} minutes after the battle ends.{' '}
               {designs
-                ? 'Battle access closes automatically. Shared designs stay available.'
-                : 'The home connection closes by itself after the battle.'}
+                ? 'Shared designs stay available.'
+                : 'Turn Off closes it now.'}
             </span>{' '}
             {designWarning}
           </div>
@@ -163,20 +171,29 @@ export function HomeDoorPanel({
       },
       body: JSON.stringify({ ...action, matchId }),
     });
+  // While a substitute plays the control stays compact above the board.
+  const showGuidance = inBattle && !completed && (!friendAway || waiting);
   const address = homeAddress(addresses, picked);
   const pictured = isOpen && !inBattle;
 
+  // The paused host needs the reopening action even on a narrow screen.
+  const rejoining = inBattle && !isOpen;
   const folded = inBattle
-    ? friendAway && !isOpen
+    ? rejoining && !waiting
     : seatsFull && !status.open && !status.closedBecause && !error;
-  const title = folded && inBattle ? 'Help Friends Rejoin' : 'Home Network';
+  const title = rejoining ? 'Help Friends Rejoin' : 'Home Network';
+  const closedStatus = rejoining && (
+    <span className="ml-auto font-medium text-amber-200">
+      {elsewhere ? 'Closed for This Game' : 'Home Network Closed'}
+    </span>
+  );
   const guests = isOpen && (
-    <span className="min-w-0 [overflow-wrap:anywhere]">
+    <span className="block min-w-0 basis-full [overflow-wrap:anywhere]">
       {guestList(status.guests, playerIds, marked)}
     </span>
   );
   const layout = waiting
-    ? `mt-4 w-full max-w-md rounded-lg text-left [overflow-wrap:anywhere] ${folded ? '' : 'p-3'}`
+    ? 'mt-4 w-full max-w-md rounded-lg p-3 text-left [overflow-wrap:anywhere]'
     : inBattle
       ? 'max-h-[45dvh] overflow-y-auto overscroll-contain px-2 py-1'
       : folded
@@ -209,10 +226,16 @@ export function HomeDoorPanel({
               {stop}
             </div>
           )}
-          {waiting && (
+          {inBattle && (
+            <span id={reasonId} className="basis-full">
+              Turning off disconnects guests using this address.
+            </span>
+          )}
+          {showGuidance && (
             <p className="basis-full">
-              Friends can rejoin on the same device. Share the address and code
-              only if they’re asked for them.
+              Friends rejoin in the same browser. Share the address and
+              invitation code only if asked. The local room code works only on
+              this computer.
             </p>
           )}
           <span className="min-w-0 [overflow-wrap:anywhere]">
@@ -244,15 +267,24 @@ export function HomeDoorPanel({
               : 'flex flex-wrap items-center gap-2'
           }
         >
+          {waiting && (
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <h2 className="text-text-theme-primary font-semibold">{title}</h2>
+              {closedStatus}
+            </div>
+          )}
           {elsewhere && (
-            <span className="basis-full">
+            <span id={connectionId} className="basis-full">
               Your home network connection is still open for another game.
               Letting a friend join here closes it there.
             </span>
           )}
-          {waiting && (
-            <p className="text-text-theme-primary font-medium">
-              Home Network{addresses.length === 1 && ` · ${address}`}
+          {waiting && addresses.length > 0 && (
+            <p className="text-text-theme-primary">
+              Reopen the network for other devices.
+              {addresses.length === 1 && (
+                <strong className="block font-mono">{address}</strong>
+              )}
             </p>
           )}
           <HomeNetworkSelect
@@ -280,7 +312,13 @@ export function HomeDoorPanel({
           <Button
             variant={waiting ? 'primary' : 'secondary'}
             disabled={address === ''}
-            aria-describedby={waiting || !address ? reasonId : undefined}
+            aria-describedby={
+              waiting && elsewhere
+                ? `${connectionId} ${reasonId}`
+                : waiting || !address
+                  ? reasonId
+                  : undefined
+            }
             onClick={() => void post({ address })}
           >
             {inBattle ? 'Let Friends Back In' : 'Let a Friend Join'}
@@ -305,25 +343,13 @@ export function HomeDoorPanel({
         {folded ? (
           <Disclosure
             title={
-              inBattle ? (
-                <>
-                  {title}
-                  <span className="ml-auto font-medium text-amber-200">
-                    {elsewhere ? 'Closed for This Game' : 'Home Network Closed'}
-                  </span>
-                </>
-              ) : (
-                title
-              )
+              <>
+                {title}
+                {closedStatus}
+              </>
             }
-            open={waiting ? showHelp : undefined}
-            className={
-              waiting
-                ? '[&>summary]:text-text-theme-primary rounded-lg [&>summary]:font-semibold'
-                : 'rounded-lg'
-            }
+            className="rounded-lg"
             onOpenChange={(open) => {
-              if (waiting) setShowHelp(open);
               // Keep the invitation above the lobby's sticky launch bar.
               if (open && !inBattle)
                 panel.current?.scrollIntoView?.({ block: 'center' });

@@ -111,6 +111,7 @@ it('lets two players on one device agree', () => {
 
 it.each([
   [['host', 'guest'], Player],
+  [['host', 'guest', 'ally'], Player],
   [['guest', 'host'], Opponent],
   [['guest', 'host', 'ally'], Opponent],
 ] as const)('offers only proposals to %s on side %s', (players, side) => {
@@ -124,7 +125,7 @@ it.each([
     const choice = screen.getByRole('button', { name });
     expect(choice).toBeEnabled();
     expect(choice).toHaveAccessibleDescription(
-      'The other side must agree to a win or draw.',
+      'You can propose on your own. The battle ends if one opponent accepts.',
     );
   }
 });
@@ -140,7 +141,7 @@ it('marks a new draw proposal so it cannot answer a simultaneous offer', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Propose Draw' }));
   expect(send).not.toHaveBeenCalled();
   expect(screen.getByRole('dialog')).toHaveTextContent(
-    'The battle goes on until the other side agrees.',
+    'The battle ends if one opponent accepts.',
   );
   expect(screen.getByTestId('declare-result-draw-confirm')).toHaveTextContent(
     'Send Proposal',

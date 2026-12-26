@@ -20,6 +20,7 @@ import type { IUnitToken } from '@/types/gameplay';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { CommandAvailability } from '@/types/gameplay/TacticalCommandInterfaces';
 
+import { buttonClasses } from '@/components/ui/Button';
 import {
   ALL_AVAILABLE_WEAPONS,
   concedeIntent,
@@ -240,7 +241,13 @@ export function NetworkedActionBar({
     // The shared board keeps the description mounted after this panel closes.
     return (
       <div className="flex flex-wrap items-center gap-2">
-        {ownActorId && <EjectOrder context={controlContext} id={ownActorId} />}
+        {ownActorId && (
+          <EjectOrder
+            context={controlContext}
+            id={ownActorId}
+            triggerClassName={buttonClasses('danger')}
+          />
+        )}
         {concede}
         <BranchRecoveryInstruction
           recoveryAction={controlContext.recoveryAction}

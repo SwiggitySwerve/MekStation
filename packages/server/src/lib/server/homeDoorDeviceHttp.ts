@@ -38,6 +38,7 @@ import { doorGamePage, type IDoorGame } from './homeDoorPolicy';
 const DEVICE = 'mekstation_home_device';
 const TICKET = 'mekstation_home_request';
 const TRY_LATER = 'Too many requests. Try again in two minutes.';
+const ASK = '/door/ask';
 const WAIT = '/door/wait';
 const WAIT_GAME = WAIT + '?game=';
 
@@ -123,25 +124,29 @@ export function deviceRoute(req: IncomingMessage): boolean {
   return req.method === 'GET'
     ? waitTarget(req.url) !== null
     : req.method === 'POST' &&
-        [
-          '/door/ask',
-          '/door/challenge',
-          '/door/request',
-          '/door/check',
-        ].includes(req.url ?? '');
+        [ASK, '/door/challenge', '/door/request', '/door/check'].includes(
+          req.url ?? '',
+        );
 }
 
 export async function deviceRequest(
-  {
-    devices,
-    game,
-    guests,
-  }: { devices: IDeviceRequests; game: IDoorGame; guests: IDoorGuests },
+  seats:
+    | { devices: IDeviceRequests; game: IDoorGame; guests: IDoorGuests }
+    | undefined,
   req: IncomingMessage,
   res: ServerResponse,
   address: string,
 ): Promise<void> {
   const wait = waitTarget(req.url);
+  if (!seats) {
+    // While only designs are shared, a retry still belongs to the chosen game.
+    const selected =
+      req.url === ASK
+        ? (await readDoorForm(req))?.get('returnMatchId')
+        : wait?.matchId;
+    return writeRefusal(res, selected ?? undefined);
+  }
+  const { devices, game, guests } = seats;
   if (wait) {
     const value = browser(req);
     if (!value || (wait.matchId && wait.matchId !== game.matchId))

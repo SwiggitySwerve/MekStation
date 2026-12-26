@@ -176,12 +176,12 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
         );
     }
     if (!fromHome(at, req)) return writeRefusal(res);
+    if (deviceRoute(req))
+      return deviceRequest(seats, req, res, peerAddress(req) ?? '');
     if (!seats)
       return isGet && target?.path === '/'
         ? writeNoGame(res)
         : writeRefusal(res);
-    if (deviceRoute(req))
-      return deviceRequest(seats, req, res, peerAddress(req) ?? '');
     const { game, guests } = seats;
     const session = sessionOf(req, game);
     if (
