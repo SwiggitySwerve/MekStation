@@ -44,6 +44,7 @@ import {
   uninstallCampaignPersistenceWiring,
 } from '@/stores/campaign/campaignPersistenceWiring';
 import { installServerCampaign } from '@/stores/campaign/campaignStoreAccessor';
+import { matchesSavedDay } from '@/stores/campaign/dayAdvanceSnapshot';
 import { dropLostDayAwards } from '@/stores/campaign/lostDayAwards';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -1379,6 +1380,75 @@ describe('a record whose date moved without the work', () => {
 
     expectWorked(world, 1);
   });
+
+  it('confirms a partial catch-up only for the same remaining days', async () => {
+    const { host, store, id } = await buildWorld();
+    host.approveGuestDays(3);
+    await refresh(id);
+    const campaign = store.getState().campaign!;
+    const [first, second, third] = campaign.owedDayWork!;
+    const sent = { ...campaign, owedDayWork: [second, third] };
+
+    expect(
+      matchesSavedDay({ ...campaign, owedDayWork: [second, third] }, sent),
+    ).toBe(true);
+    expect(
+      matchesSavedDay({ ...campaign, owedDayWork: [first, third] }, sent),
+    ).toBe(false);
+  });
+
+  it.each(['conflict', 'later refresh', 'lost reply'])(
+    'confirms work before sending awards when two saves share a timestamp (%s)',
+    async (mode) => {
+      jest.useFakeTimers({
+        now: new Date('2026-12-25T10:00:00Z'),
+        doNotFake: ['setTimeout', 'clearTimeout'],
+      });
+      const world = await buildWorld([outcome('m-1')]);
+      const { store, server, host, id, startVersion } = world;
+      expect(await store.getState().advanceDay()).not.toBeNull();
+      await settle();
+      expectWorked(world, 1);
+      const previous = server.record!.body.updatedAt;
+
+      server.onDaySave = () => {
+        server.onDaySave = undefined;
+        if (mode === 'lost reply') return 'lose reply';
+        host.approveGuestDays();
+        if (mode === 'later refresh') {
+          server.getMode = 'fail';
+          throw new TypeError('network down');
+        }
+      };
+      const report = await store.getState().advanceDay();
+      await settle();
+      expect(server.record!.body.updatedAt).toBe(previous);
+      if (mode === 'later refresh') {
+        expect(report).toBeNull();
+        jest.setSystemTime(Date.now() + 60_000);
+        server.getMode = 'ok';
+        await refresh(id);
+        await settle();
+        expect(store.getState().campaign!.owedDayWork).toHaveLength(1);
+        expect(currentPilot().xp).toBe(10);
+        expect(vaultAwards()).toBe(1);
+        expect(pilotPuts(server)).toHaveLength(1);
+        expect(await store.getState().advanceDay()).not.toBeNull();
+        await settle();
+      } else {
+        expect(report).not.toBeNull();
+      }
+
+      expectWorked(world, 2);
+      expect(server.record!.version).toBe(
+        startVersion + (mode === 'lost reply' ? 2 : 3),
+      );
+      expect(server.pilots.get(VAULT_ID)?.awards).toHaveLength(2);
+      expect(pilotPuts(server)).toHaveLength(2);
+      expect(store.getState().processedBattleIds).toEqual(['m-1']);
+      expect(currentPilot().campaignMissions).toBe(1);
+    },
+  );
 
   it('gets it once when a guest change refuses the first try', async () => {
     const world = await buildWorld();

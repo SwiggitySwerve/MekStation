@@ -213,8 +213,9 @@ Outcomes are not carried over onto a moved row.
 
 The host confirms an unanswered day and releases its pilot awards with the
 same check in [matchesSavedDay](dayAdvanceSnapshot.ts). The campaign ID,
-campaign date and update timestamp must all match the attempted save. The
-previous day can have the same timestamp when both writes ran in a millisecond.
+campaign date, update timestamp and remaining days of work must match the
+attempted save. A guest can advance the date without changing the timestamp
+or doing the work. A save that finishes part of a backlog can still owe later days.
 A blocked journal requires a healthy read before another save can succeed.
 
 `campaignBattleOutcomeState.restoreBattleOutcomeState` owns the three-way
