@@ -99,6 +99,8 @@ export type IClientEventHandler = (payload: unknown) => void;
 export interface IClientLifecycleState {
   readonly blockedBySequenceCollision: boolean;
   readonly pendingIntentCount: number;
+  /** Keep the connection gate closed without announcing another board's refusal. */
+  readonly backgroundRecovery?: boolean;
   readonly ready: boolean;
   /** From a lost connection until a new one is open. */
   readonly reconnectScheduled: boolean;
@@ -114,6 +116,12 @@ export interface IClientLifecycleState {
 export type MatchLoadFailure = 'retrying' | 'damaged' | false;
 
 const UNREADABLE_ANSWERS_BEFORE_DAMAGED = 3;
+
+// Only the session binding sees the unprojected count and vote audiences.
+// Take both from one snapshot so a handoff never needs a second socket event.
+export interface IClientLifecycleSnapshot extends IClientLifecycleState {
+  readonly pendingVoteSides?: readonly string[];
+}
 
 export interface IMultiplayerClient {
   send(intent: IIntentPayload): void;
@@ -131,7 +139,7 @@ export interface IMultiplayerClient {
   /** True after `ReplayEnd` has fired for the current connection. */
   isReady(): boolean;
   /** Current public transport/delivery snapshot for persistent UI posture. */
-  lifecycle(): IClientLifecycleState;
+  lifecycle(): IClientLifecycleSnapshot;
 }
 
 /**
@@ -1540,8 +1548,14 @@ function emitLifecycle(runtime: IClientRuntime): void {
   emitClientEvent(runtime, 'lifecycle', lifecycleState(runtime.state));
 }
 
-function lifecycleState(state: IClientState): IClientLifecycleState {
+function lifecycleState(state: IClientState): IClientLifecycleSnapshot {
+  const pendingVoteSides: string[] = [];
+  for (const { envelope } of state.pendingIntents.values()) {
+    if (envelope.kind === 'Intent' && isPrivateVote(envelope.intent))
+      pendingVoteSides.push(envelope.intent.side);
+  }
   return {
+    ...(pendingVoteSides.length > 0 && { pendingVoteSides }),
     blockedBySequenceCollision: state.blockedBySequenceCollision,
     pendingIntentCount: state.pendingIntents.size,
     ready: state.ready,

@@ -69,7 +69,7 @@ import { type NetworkedMovementCapabilities } from '@/lib/multiplayer/hostedMove
 import { battleSidesOfSeats } from '@/lib/multiplayer/server/sideAssignments';
 import { tacticalCommandAvailability } from '@/lib/multiplayer/tacticalCommandGate';
 import {
-  deriveTacticalLifecyclePosture,
+  tacticalBoardLifecycle,
   deriveTacticalWireFacts,
 } from '@/lib/multiplayer/tacticalLifecycleState';
 import {
@@ -419,9 +419,9 @@ function NetworkedBattle({
     () => deriveTacticalWireFacts(mirrorEvents, localSide),
     [localSide, mirrorEvents],
   );
-  const tacticalLifecycle = useMemo(
+  const { tacticalLifecycle, feedback, backgroundRecovery } = useMemo(
     () =>
-      deriveTacticalLifecyclePosture({
+      tacticalBoardLifecycle({
         client: clientLifecycle,
         projectionSignal,
         ...tacticalWireFacts,
@@ -465,6 +465,7 @@ function NetworkedBattle({
     playerId,
     hostPlayerId: resolvedHostPlayerId,
     gate: commandGate,
+    backgroundRecovery,
     away,
     disconnectedSlots,
   });
@@ -959,6 +960,7 @@ function NetworkedBattle({
     </>
   );
   const gate = networkedOrderAvailability(crew.gate, paused);
+  const gateFeedback = crew.gate === commandGate ? tacticalLifecycle : feedback;
   const revealPanel = seesAll &&
     onRevealUnit &&
     receivedSession &&
@@ -973,10 +975,10 @@ function NetworkedBattle({
   if (playerSession && (localSide || sharedWatcher)) {
     const boardSide = localSide ?? GameSide.Player;
     const peer = mirrorSession.sideOwners?.[boardSide] ?? boardSide;
-    const quiet = quietBattleStatus(tacticalLifecycle);
+    const quiet = quietBattleStatus(feedback);
     const lifecycle = (
       <TacticalLifecycleStateBanner
-        posture={tacticalLifecycle}
+        posture={feedback}
         onReconnect={onReconnect}
       />
     );
@@ -1070,14 +1072,12 @@ function NetworkedBattle({
                 {!gate.available && !spectator && (
                   <p
                     id={NETWORKED_ACTION_REFUSAL_ID}
-                    role={
-                      tacticalLifecycle.commandsEnabled ? 'status' : undefined
-                    }
+                    role={gateFeedback.commandsEnabled ? 'status' : undefined}
                     className={
-                      tacticalLifecycle.commandsEnabled &&
+                      gateFeedback.commandsEnabled &&
                       !pauseNotice &&
                       !crew.explained &&
-                      !(crew.waitingFor && commandGate.available)
+                      !(crew.waitingFor && crew.gate !== commandGate)
                         ? 'bg-tactical-surface mt-2 rounded-md p-2 text-sm'
                         : 'sr-only'
                     }
@@ -1117,7 +1117,7 @@ function NetworkedBattle({
           wentBackTo={wentBackTo}
         />
       }
-      lifecycle={tacticalLifecycle}
+      lifecycle={feedback}
       onReconnect={onReconnect}
       error={error}
       header={pauseNotice ? null : roomHeader}
@@ -1220,7 +1220,7 @@ function NetworkedBattle({
             className="border-border-theme bg-surface-base/95 sticky bottom-0 z-20 flex max-h-[45svh] flex-col gap-2 overflow-y-auto rounded-lg border p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur sm:p-3"
           >
             <TacticalLifecycleStateBanner
-              posture={tacticalLifecycle}
+              posture={feedback}
               onReconnect={onReconnect}
             />
             {crewNotice}

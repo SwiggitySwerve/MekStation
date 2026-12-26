@@ -343,6 +343,7 @@ describe('two players on one side of a hosted match', () => {
     session: IGameSession = battle,
     pausedInfo: IMatchPausedInfo | null = null,
     away?: IAwayState,
+    backgroundRecovery = false,
   ) {
     const page = (state = away) => (
       <NetworkedGameSurface
@@ -352,6 +353,18 @@ describe('two players on one side of a hosted match', () => {
         seats={seats}
         playerId={playerId}
         hostPlayerId="pid_dana"
+        clientLifecycle={
+          backgroundRecovery
+            ? {
+                ready: false,
+                backgroundRecovery,
+                pendingIntentCount: 0,
+                blockedBySequenceCollision: false,
+                reconnectScheduled: false,
+                recoveringFromGap: false,
+              }
+            : undefined
+        }
         status={pausedInfo ? 'paused' : 'ready'}
         pausedInfo={pausedInfo}
         closedInfo={null}
@@ -384,18 +397,25 @@ describe('two players on one side of a hosted match', () => {
     expect(screen.queryByText('Waiting for Dana')).toBeNull();
   });
 
-  it('names the teammate whose unit is up and offers no orders for it', () => {
-    show('pid_bea');
-    expect(
-      screen
-        .getAllByRole('status')
-        .filter((each) => each.textContent === teammateActiveReason('Dana')),
-    ).toHaveLength(1);
-    expect(
-      screen.getAllByRole('button', { name: 'Waiting for Dana' })[0],
-    ).toBeDisabled();
-    expect(screen.queryByRole('button', { name: /pass/i })).toBeNull();
-  });
+  it.each([false, true])(
+    'keeps the active teammate’s explanation during background recovery (%s)',
+    (refreshing) => {
+      show('pid_bea', battle, null, undefined, refreshing);
+      expect(screen.queryByText(/Catching up|orders are paused/i)).toBeNull();
+      expect(
+        screen.getAllByRole('button', { name: 'Waiting for Dana' })[0],
+      ).toHaveAccessibleDescription(teammateActiveReason('Dana'));
+      expect(
+        screen
+          .getAllByRole('status')
+          .filter((each) => each.textContent === teammateActiveReason('Dana')),
+      ).toHaveLength(1);
+      expect(
+        screen.getAllByRole('button', { name: 'Waiting for Dana' })[0],
+      ).toBeDisabled();
+      expect(screen.queryByRole('button', { name: /pass/i })).toBeNull();
+    },
+  );
 
   const openDetails = () => {
     fireEvent.click(screen.getByTestId('compact-menu'));
