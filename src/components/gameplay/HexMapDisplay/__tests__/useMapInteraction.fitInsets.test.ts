@@ -6,6 +6,7 @@ import {
 } from '../useMapInteraction.camera';
 import {
   insetFitViewport,
+  measureFitFrame,
   measureFitInsets,
   measureLabelInsets,
 } from '../useMapInteraction.fitInsets';
@@ -217,6 +218,12 @@ it('reserves a finished phone Details sheet only where it covers the field', () 
   for (const role of ['host-gm', 'spectator']) {
     strip.dataset.viewerRole = role;
     expect(measureFitInsets(map, portrait)).toEqual([card]);
+    // A dock shortens the map and moves the rotation buttons up. Refresh
+    // the controls in that smaller viewport without subtracting the dock twice.
+    expect(measureFitFrame(map, { ...portrait, height: 615 })).toEqual({
+      insets: [card],
+      refitDetails: role === 'host-gm',
+    });
   }
   strip.dataset.viewerRole = 'guest-player';
   battle.dataset.panel = 'menu';

@@ -120,7 +120,8 @@ function HostedTurn({ view }: { readonly view: IGameplayLayoutViewProps }) {
   const { activeUnitId: id, activeSide } = view.phaseQueueProjection;
   const commander =
     id && activeSide === view.playerSide && view.commandedBy(id);
-  if (!commander) return <>Opponent’s Turn</>;
+  if (!commander)
+    return <span className={styles.opponentTurn}>Opponent’s Turn</span>;
   const allies = view.session.units.filter(
     (unit) =>
       unit.side === view.playerSide && !view.isHiddenFromViewer(unit.id),

@@ -70,8 +70,8 @@ export function useMapControlInsets(
     return observeFitInsets(root, () => {
       const rect = viewportRect();
       if (!rect || rect.width <= 0 || rect.height <= 0) return;
-      const { insets: next, floating } = measureFitFrame(root, rect);
-      const hold = holdFitInsets && !floating;
+      const { insets: next, refitDetails } = measureFitFrame(root, rect);
+      const hold = holdFitInsets && !refitDetails;
       const labels = measureLabelInsets(root, rect, next);
       // Re-measure on close so transient boxes never trigger a second fit.
       setInsets((previous) => {
