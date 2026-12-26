@@ -81,7 +81,11 @@ function AppContent({
 
   return (
     <ErrorBoundary key={pageKey} componentName={`App:${pageKey}`}>
-      <Layout pathname={router.pathname} topBarComponent={<TopBar />}>
+      <Layout
+        pathname={router.pathname}
+        topBarComponent={<TopBar />}
+        installPrompt={sw.isSupported && <InstallPrompt />}
+      >
         <HomeDoorGate>
           <Component
             key={pageKey}
@@ -92,9 +96,6 @@ function AppContent({
 
         {/* Awards a campaign day or battle review granted */}
         <AwardNotices />
-
-        {/* PWA Install Prompt */}
-        {sw.isSupported && <InstallPrompt />}
       </Layout>
     </ErrorBoundary>
   );

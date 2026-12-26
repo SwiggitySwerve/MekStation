@@ -11,10 +11,6 @@ import {
   recordContractResult,
 } from '@/lib/campaign/contracts/contractCompletion';
 import {
-  fieldedUnitTable,
-  fieldedVehicleTable,
-} from '@/lib/campaign/factionUnitTables';
-import {
   readCampaign,
   saveCampaign,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
@@ -27,6 +23,7 @@ import { getCampaignHostRegistry } from '../CampaignHostRegistry';
 import { missionRequest } from './coopMissionCreate.fixture';
 import {
   CreatedSchema,
+  drawnBV,
   launchedUnits,
   openRevisionFixture,
   post,
@@ -181,14 +178,7 @@ it.each([
       return;
     }
     const year = Number(battle.offeredOn.slice(0, 4));
-    const table = [fieldedUnitTable, fieldedVehicleTable].flatMap(
-      (fielded) => fielded(battle.enemy, year).entries,
-    );
-    const enemyBV = enemies.reduce((sum, { unitRef }) => {
-      const entry = table.find(({ sourceUnitId }) => sourceUnitId === unitRef);
-      assert.ok(entry, `${unitRef} is not a Kurita unit`);
-      return sum + entry.bv;
-    }, 0);
+    const enemyBV = drawnBV(enemies, battle.enemy, year);
     // Atlas AS7-D 1,897 and Marauder MAD-3R 1,363, at half strength.
     expect(enemyBV / 1630).toBeGreaterThan(0.85);
     expect(enemyBV / 1630).toBeLessThan(1.15);

@@ -92,7 +92,7 @@ it('plays a landed fighter that taxis at half its thrust while hot', () => {
     aerospaceInit: { ...fighter.aerospaceInit!, altitude: 0 },
   };
   // Too poor a pilot to dare a take-off.
-  const session = played([landed], force([ATLAS], GameSide.Opponent), 5, 6);
+  const session = played([landed], force([ATLAS], GameSide.Opponent), 8, 6);
   let heat = 0;
   const movedWhileHot: number[] = [];
   for (const { type, payload } of session.events) {
