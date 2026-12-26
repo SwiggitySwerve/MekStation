@@ -789,6 +789,14 @@ export interface IUnitRevealedPayload {
 }
 
 /**
+ * A public note, once per player regardless of seat count. Only the name
+ * already shown in the room belongs in the recording.
+ */
+export interface IPlayerDeviceChangedPayload {
+  readonly displayName: string;
+}
+
+/**
  * Names the player who commands a unit of a shared battle from this event
  * on. `ownerPlayerId` is the player it belongs to and never changes, so
  * campaign results stay with the owner's unit and pilot.
@@ -1177,6 +1185,7 @@ export type GameEventPayload =
   | IMoraleShiftedPayload
   | IWithdrawalDeclaredPayload
   | IForcedWithdrawalTriggeredPayload
+  | IPlayerDeviceChangedPayload
   | IUnitControlChangedPayload
   | IUnitRevealedPayload
   | IGmCorrectionAppliedPayload

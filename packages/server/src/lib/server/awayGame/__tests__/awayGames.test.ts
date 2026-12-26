@@ -10,6 +10,10 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { loadReplayLibraryNdjson } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
+import {
+  deviceChallenge,
+  DEVICE_WAIT_MS,
+} from '@/lib/multiplayer/homeDoorDevices';
 import { BATTLE_STARTED, RETURN_TO_GAME } from '@/lib/multiplayer/homeDoorGame';
 import { createHostedTurnDriver } from '@/lib/multiplayer/server/__tests__/hostedRecoveryTurn.test-helpers';
 import { storedRecord } from '@/lib/multiplayer/server/__tests__/storedMatchRecord.test-helpers';
@@ -26,6 +30,11 @@ import {
 } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { recoverActiveMatches } from '@/lib/multiplayer/server/MatchRecovery';
+import {
+  createIdentity,
+  unlockIdentity,
+  verifyMessage,
+} from '@/services/vault/IdentityService';
 import { GamePhase, GameSide } from '@/types/gameplay';
 import { createGameEndedEvent } from '@/utils/gameplay/gameEvents/lifecycle';
 import { logger } from '@/utils/logger';
@@ -804,6 +813,145 @@ it('refuses an address that is not at home and a wrong code', async () => {
     error: expect.stringContaining('not right'),
   });
   expect(games.list()).toEqual([]);
+});
+
+describe('a friend asks to join from their own installation', () => {
+  const form = { address: HOST, name: 'Robin' };
+  const nonce = 'a'.repeat(43);
+  const pending = {
+    kind: 'waiting',
+    ticket: 'b'.repeat(43),
+    word: 'Cedar',
+  } as const;
+
+  function installation() {
+    const client = connect({ host: HOST, port: 3816 });
+    const challenge = jest.fn(async () => ({
+      kind: 'answer' as const,
+      value: { nonce, matchId: MATCH },
+    }));
+    const request = jest.fn().mockResolvedValue(pending);
+    const check = jest.fn().mockResolvedValue(pending);
+    games = newGames(() => ({ ...client, challenge, request, check }));
+    const grant = () => client.join({ name: form.name, code: openDoor().code });
+    return { client, challenge, request, check, grant };
+  }
+
+  it('signs the challenge for this address, game and name, then keeps the same copy as a code join', async () => {
+    const { request, check, grant } = installation();
+    const device = await unlockIdentity(await createIdentity('Robin'));
+    const asked = await games.request(form, device);
+    if (!asked.ok || !('word' in asked.value))
+      throw new Error('Expected a check word');
+    const { requestId, word } = asked.value;
+    expect(word).toBe('Cedar');
+    expect(requestId).not.toBe(pending.ticket);
+    expect(asked.value).toEqual({ requestId, word });
+    expect(games.list()).toEqual([]);
+    const proof = request.mock.calls[0][0];
+    expect(proof).toEqual({
+      nonce,
+      name: form.name,
+      publicKey: device.publicKey,
+      signature: expect.any(String),
+    });
+    await expect(
+      verifyMessage(
+        deviceChallenge(nonce, HOST + ':3816', MATCH, form.name),
+        proof.signature,
+        device,
+      ),
+    ).resolves.toBe(true);
+    await expect(games.check(requestId)).resolves.toEqual(asked);
+    expect(check).toHaveBeenCalledWith(pending.ticket);
+    // The host can approve just before the two-minute decision deadline.
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 120_500);
+    check.mockImplementationOnce(grant);
+    await expect(games.check(requestId)).resolves.toMatchObject({
+      ok: true,
+      value: { game: { matchId: MATCH, displayName: 'Robin' } },
+    });
+    clock.mockRestore();
+    await expect(games.check(requestId)).resolves.toMatchObject({ ok: false });
+    expect((await appLink(MATCH)).searchParams.get('game')).toBe(MATCH);
+    setBattle('active', String(guestIds()[0]));
+    await endBattle();
+    await until(() => games.list()[0]?.state === 'finished');
+    expect(rows(friend)).toEqual(rows(leader));
+  });
+
+  it('never signs a request for a different host game when returning', async () => {
+    const { request } = installation();
+    const device = await unlockIdentity(await createIdentity('Robin'));
+    await expect(
+      games.request({ ...form, returnMatchId: 'another' }, device),
+    ).resolves.toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/different game/),
+    });
+    expect(request).not.toHaveBeenCalled();
+    expect(games.list()).toEqual([]);
+  });
+
+  it('admits a remembered device immediately', async () => {
+    const { request, check, grant } = installation();
+    request.mockImplementationOnce(grant);
+    const device = await unlockIdentity(await createIdentity('Robin'));
+    await expect(games.request(form, device)).resolves.toMatchObject({
+      ok: true,
+      value: { game: { matchId: MATCH } },
+    });
+    expect(check).not.toHaveBeenCalled();
+  });
+
+  it('refuses the grant when the host changes the game between the record and identity replies', async () => {
+    const { client, request, grant } = installation();
+    const identity = client.identity;
+    jest.spyOn(client, 'identity').mockImplementation(async () => {
+      const reply = await identity();
+      if (reply.kind === 'refused') return reply;
+      return { ...reply, value: { ...reply.value, matchId: 'another' } };
+    });
+    request.mockImplementationOnce(grant);
+    const device = await unlockIdentity(await createIdentity('Robin'));
+    await expect(games.request(form, device)).resolves.toMatchObject({
+      ok: false,
+    });
+    expect(games.list()).toEqual([]);
+  });
+
+  it('refuses a different check word instead of silently approving it', async () => {
+    const { check } = installation();
+    const device = await unlockIdentity(await createIdentity('Robin'));
+    const asked = await games.request(form, device);
+    if (!asked.ok || !('word' in asked.value))
+      throw new Error('Expected a check word');
+    check.mockResolvedValueOnce({ ...pending, word: 'Maple' });
+    await expect(games.check(asked.value.requestId)).resolves.toMatchObject({
+      ok: false,
+    });
+    await expect(games.check(asked.value.requestId)).resolves.toMatchObject({
+      ok: false,
+    });
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(games.list()).toEqual([]);
+  });
+
+  it('drops an expired request without sending the ticket again', async () => {
+    const { check } = installation();
+    const device = await unlockIdentity(await createIdentity('Robin'));
+    const asked = await games.request(form, device);
+    if (!asked.ok || !('word' in asked.value))
+      throw new Error('Expected a check word');
+    jest.useFakeTimers({ now: Date.now() + DEVICE_WAIT_MS });
+    await expect(games.check(asked.value.requestId)).resolves.toMatchObject({
+      ok: false,
+      error: expect.stringMatching(
+        /couldn’t confirm approval.*Ask to Join.*open lobby/,
+      ),
+    });
+    expect(check).not.toHaveBeenCalled();
+  });
 });
 
 /** Opens the app's browser destination on the loopback stand-in for HOST. */

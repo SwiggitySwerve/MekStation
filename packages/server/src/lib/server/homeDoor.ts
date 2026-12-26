@@ -5,7 +5,8 @@
  * listener and its same-host rule are not changed by it.
  *
  * It binds one private IPv4 address of this computer. Without a session it
- * answers only the code form; with one, only what homeDoorPolicy.ts lists.
+ * answers the join form and device requests. For a guest, homeDoorPolicy.ts
+ * lists the available routes.
  */
 
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
@@ -15,6 +16,7 @@ import type { Duplex } from 'node:stream';
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
 
+import { HOME_RECORD_FEATURE_HEADER } from '@/lib/multiplayer/homeDoorDevices';
 import { BATTLE_STARTED, RETURN_TO_GAME } from '@/lib/multiplayer/homeDoorGame';
 import { readHomeEntry } from '@/lib/multiplayer/homeDoorStatus';
 import { verifyPlayerToken } from '@/lib/multiplayer/server/auth';
@@ -35,19 +37,27 @@ import { DOOR_GUEST_HEADER } from './homeDoorCampaign';
 import { hasOtherGame, ownsBookmark, sessionOf } from './homeDoorCookies';
 import { answerDesign } from './homeDoorDesignPage';
 import { createDesignShelf } from './homeDoorDesigns';
-import { enter, join, sendToGame } from './homeDoorEntry';
+import { deviceRequest, deviceRoute } from './homeDoorDeviceHttp';
+import { createDeviceRequests, type IDeviceRequests } from './homeDoorDevices';
+import {
+  codeEntry,
+  enter,
+  join,
+  sendToGame,
+  withoutGame,
+} from './homeDoorEntry';
 import { watchGameOver } from './homeDoorGameOver';
 import { createDoorGuests, type IDoorGuests } from './homeDoorGuests';
 import { writeJson } from './homeDoorHttp';
 import {
   writeBookmarkChoice,
   writeEntryPage,
-  writeNoGame,
   writeRefusal,
 } from './homeDoorPages';
 import { returningGuest } from './homeDoorPlayers';
 import {
   allowedDoorRoute,
+  askAsThisComputer,
   bookmarkedGame,
   confirmedBattlePage,
   doorHeadersOk,
@@ -62,17 +72,12 @@ import {
   previousNetwork,
   rememberHomeBattle,
 } from './homeDoorResume';
-import { refuseUpgrade, socketMatch } from './homeDoorSocket';
+import { refuseUpgrade, tokenScope, upgradeGuest } from './homeDoorSocket';
 import { WELCOME_PATH } from './homeDoorWelcome';
 
 export type { IHomeDoor } from './homeDoorRegistry';
 
 const GAME_OVER = 'The game is over, so others can no longer join.';
-/** Headers Next or a proxy gives meaning to; a guest's are dropped. */
-const INTERNAL_HEADER = /^(x-|rsc$|next-|forwarded$)/;
-/** The one `x-` header a page sends: which campaign rules it can read. */
-const RULES_HEADER = LIFECYCLE_RULES_REQUEST_HEADER.toLowerCase();
-
 export interface IHomeDoorOptions {
   /** Local preference for the next launch, absent in a memory-only game. */
   readonly resumeFile?: string;
@@ -90,6 +95,7 @@ export interface IHomeDoorOptions {
     head: Buffer,
     matchId: string,
     wireToken: string,
+    sessionCurrent: () => boolean,
   ) => void;
   /** Replaced only by tests, which bind loopback. */
   readonly listAddresses?: () => readonly IHomeAddress[];
@@ -100,6 +106,7 @@ export interface IHomeDoorOptions {
 interface IDoorSeats {
   readonly game: IDoorGame;
   readonly guests: IDoorGuests;
+  readonly devices: IDeviceRequests;
   readonly stopWatching: () => void;
 }
 
@@ -112,29 +119,6 @@ interface IOpenDoor {
   readonly sockets: Set<Socket>;
   /** Player ids with a live match socket, one entry for each socket. */
   readonly playing: Map<Duplex, string>;
-}
-
-/**
- * A campaign guest's token carries no scope: the routes that answer for a
- * campaign's battles refuse a scoped one. The door only takes it for this game.
- */
-function tokenScope(game: IDoorGame) {
-  return game.campaignId
-    ? undefined
-    : ({ kind: 'match', id: game.matchId } as const);
-}
-
-/**
- * The door has judged Host and Origin by its own rule, which the app's
- * same-host rule would refuse. The app is asked as this computer asks it.
- */
-function askAsThisComputer(req: IncomingMessage, game: IDoorGame): void {
-  for (const header of Object.keys(req.headers))
-    if (INTERNAL_HEADER.test(header) && header !== RULES_HEADER)
-      delete req.headers[header];
-  req.headers.host = '127.0.0.1';
-  if (req.headers.origin) req.headers.origin = 'http://127.0.0.1';
-  req.headers[DOOR_GUEST_HEADER] = encodeURIComponent(game.campaignId ?? '');
 }
 
 export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
@@ -185,7 +169,8 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
       if (target.path === WELCOME_PATH) return enter(seats, res, target.query);
       // A scanner can open the form from outside the site. It cannot
       // use this exception to read a session or choose a different game.
-      if (seats && entry?.code && !fromHome(at, req))
+      if (entry?.code && !fromHome(at, req)) {
+        if (!seats) return writeRefusal(res, entry.matchId);
         return writeEntryPage(
           res,
           200,
@@ -195,21 +180,18 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
             : entry.code,
           entry.matchId,
         );
+      }
     }
     if (!fromHome(at, req)) return writeRefusal(res);
     const selected =
       entry?.matchId ??
       (isGet && target ? bookmarkedGame(target.path, target.query) : undefined);
-    if (!seats)
-      return isGet && target?.path === '/'
-        ? writeNoGame(res)
-        : writeRefusal(res, selected);
+    if (!seats) return withoutGame(req, res, target?.path, selected);
+    if (deviceRoute(req))
+      return deviceRequest(seats, req, res, peerAddress(req) ?? '');
     const { game, guests } = seats;
     const session = sessionOf(req, game);
-    if (
-      (target?.path === '/door' || target?.path === RETURN_TO_GAME) &&
-      req.method === 'POST'
-    )
+    if (target && codeEntry(target.path) && req.method === 'POST')
       return join(
         seats,
         req,
@@ -219,8 +201,7 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
         target.path === RETURN_TO_GAME,
       );
     const guest = await returningGuest(seats, session);
-    if (guest === 'not-playing') {
-      // A visitor can leave this form open while the host changes games.
+    if (guest === 'not-playing')
       return writeEntryPage(
         res,
         409,
@@ -228,7 +209,6 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
         '',
         selected ?? game.matchId,
       );
-    }
     if (!guest || !session) {
       return target?.path === '/' && isGet
         ? writeEntryPage(
@@ -279,7 +259,13 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
       return writeJson(res, 200, { pass: guests.pass(session) });
     if (route === 'game') return writeJson(res, 200, await doorGameInfo(game));
     const record =
-      route === 'record' && target ? await doorRecord(target.path, game) : null;
+      route === 'record' && target
+        ? await doorRecord(
+            target.path,
+            game,
+            req.headers[HOME_RECORD_FEATURE_HEADER.toLowerCase()],
+          )
+        : null;
     if (record) return writeJson(res, 200, record);
     if (route !== 'app') {
       logger.warn(`[home-door] refused ${req.method} ${req.url}`);
@@ -287,43 +273,6 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
     }
     askAsThisComputer(req, game);
     await options.handleRequest(req, res);
-  }
-
-  async function upgrade(
-    at: IOpenDoor,
-    req: IncomingMessage,
-    socket: Duplex,
-    head: Buffer,
-  ): Promise<void> {
-    socket.on('error', () => socket.destroy());
-    const { seats } = at;
-    if (!seats || !fromHome(at, req))
-      return refuseUpgrade(socket, '403 Forbidden');
-    const session = sessionOf(req, seats.game);
-    const guest = await returningGuest(seats, session);
-    if (!guest || guest === 'not-playing')
-      return refuseUpgrade(socket, '403 Forbidden');
-    const matchId = await socketMatch(req.url, seats.game, guest);
-    if (!matchId) return refuseUpgrade(socket, '403 Forbidden');
-    const wire = readCredentialProtocol(req.headers['sec-websocket-protocol']);
-    const token = wire ? decodeTokenFromWire(wire) : null;
-    const verdict = token
-      ? await verifyPlayerToken(token, Date.now(), tokenScope(seats.game))
-      : null;
-    // A valid token of anyone else, the host included, is not this session's.
-    if (!wire || !verdict?.ok || verdict.playerId !== guest.playerId)
-      return refuseUpgrade(socket, '401 Unauthorized');
-    // A restarted server has the guest book but no in-memory player profiles.
-    const { playerId, publicKey, displayName } = guest;
-    await getDefaultPlayerStore().getOrCreatePlayer({
-      playerId,
-      publicKey,
-      displayName,
-    });
-    if (door !== at) return void socket.destroy();
-    at.playing.set(socket, guest.playerId);
-    socket.on('close', () => at.playing.delete(socket));
-    options.acceptSocket(req, socket, head, matchId, wire);
   }
 
   function listen(at: IOpenDoor): Promise<number> {
@@ -335,7 +284,29 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
       });
     });
     server.on('upgrade', (req, socket, head) => {
-      void upgrade(at, req, socket, head).catch((error) => {
+      socket.on('error', () => socket.destroy());
+      const { seats } = at;
+      if (!seats || !fromHome(at, req))
+        return refuseUpgrade(socket, '403 Forbidden');
+      void upgradeGuest(
+        req,
+        socket,
+        seats,
+        (matchId, wire, playerId, sessionCurrent) => {
+          if (door !== at || at.seats !== seats || !sessionCurrent())
+            return void socket.destroy();
+          at.playing.set(socket, playerId);
+          socket.on('close', () => at.playing.delete(socket));
+          options.acceptSocket(
+            req,
+            socket,
+            head,
+            matchId,
+            wire,
+            sessionCurrent,
+          );
+        },
+      ).catch((error) => {
         logger.error('[home-door] upgrade failed', error);
         socket.destroy();
       });
@@ -399,6 +370,21 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
       await shut();
       const book =
         getDefaultMatchStore().homeGuests ?? new InMemoryHomeGuestBook();
+      const playing = new Map<Duplex, string>();
+      const guests =
+        game &&
+        createDoorGuests({
+          matchId: game.matchId,
+          book,
+          disconnect(playerId) {
+            for (const [socket, player] of playing) {
+              if (player !== playerId) continue;
+              // The decision returns a status snapshot before 'close' fires.
+              playing.delete(socket);
+              socket.destroy();
+            }
+          },
+        });
       at = {
         server: createServer({
           headersTimeout: 10_000,
@@ -406,15 +392,22 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
         }),
         bound,
         port: options.port,
-        seats: game && {
-          game,
-          guests: createDoorGuests({ matchId: game.matchId, book }),
-          stopWatching: watchGameOver(game.matchId, () =>
-            endGame(game.matchId),
-          ),
-        },
+        seats: game &&
+          guests && {
+            game,
+            guests,
+            devices: createDeviceRequests(
+              game,
+              guests,
+              book,
+              () => door === at && door?.seats?.game === game,
+            ),
+            stopWatching: watchGameOver(game.matchId, () =>
+              endGame(game.matchId),
+            ),
+          },
         sockets: new Set(),
-        playing: new Map(),
+        playing,
       };
       at.server.maxConnections = 128;
       const port = await listen(at);
@@ -457,6 +450,7 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
         code: guests?.code ?? '',
         matchId: game?.matchId ?? '',
         roomCode: game?.roomCode ?? '',
+        ...door.seats?.devices.status(),
         guests: (guests?.all() ?? []).map(({ displayName, playerId }) => ({
           displayName,
           playerId,
@@ -467,6 +461,12 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
           url: `${url}/design/${token}`,
         })),
       };
+    },
+
+    async decide(matchId, action) {
+      if (!door?.seats || door.seats.game.matchId !== matchId)
+        return { ok: false, error: 'This home game is no longer open.' };
+      return door.seats.devices.decide(action);
     },
 
     async open(input) {

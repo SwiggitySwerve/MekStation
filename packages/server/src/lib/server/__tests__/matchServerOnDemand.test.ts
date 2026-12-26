@@ -26,6 +26,7 @@ const { startMultiplayerHttpServer } = jest.requireActual(
 
 const open = jest.fn(async () => ({ ok: true }) as const);
 const realDoor = {
+  decide: jest.fn(),
   addresses: () => [],
   status: () => ({ open: false, closedBecause: 'real' }),
   open,

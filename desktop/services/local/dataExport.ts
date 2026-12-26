@@ -47,6 +47,7 @@ const SECRETS: Readonly<Record<string, string>> = {
     'UPDATE solo_campaign_owners SET credential_hash = NULL',
   mp_device_signing_key: 'DELETE FROM mp_device_signing_key',
   mp_home_guests: 'DELETE FROM mp_home_guests',
+  mp_home_devices: 'DELETE FROM mp_home_devices',
   mp_away_games: `UPDATE mp_away_games SET session = ''`,
 };
 
@@ -56,6 +57,7 @@ const ALWAYS_LEFT_OUT = [
   'Campaign sign-ins',
   'The key this computer signs battle records with',
   'Keys of friends who joined your games over the home network',
+  'Devices you allowed on the home network',
   'Your sign-ins to games on a friend’s computer',
   'Window position, folder locations and recent files',
 ];
@@ -227,15 +229,15 @@ export function carryOverSecrets(replaced: string, imported: string): void {
         .prepare('SELECT name FROM pragma_table_info(?, ?)')
         .all(table, schema)
         .map((row) => String(row.name));
-    // The server creates this table at the first use of an identity.
-    const identities = database
+    // These local tables may not exist yet in an older export.
+    const localTables = database
       .prepare(
         `SELECT sql FROM before.sqlite_master
-         WHERE name = 'vault_identities'
+         WHERE type = 'table' AND name IN ('vault_identities', 'mp_home_devices')
            AND name NOT IN (SELECT name FROM main.sqlite_master)`,
       )
-      .get();
-    if (identities) database.exec(String(identities.sql));
+      .all();
+    for (const table of localTables) database.exec(String(table.sql));
     for (const [table, restore] of Object.entries(RESTORES)) {
       const shared = columns('before', table).filter((name) =>
         columns('main', table).includes(name),
@@ -275,6 +277,9 @@ const RESTORES: Readonly<Record<string, (columns: string) => string>> = {
   mp_away_games: (columns) =>
     `INSERT OR REPLACE INTO main.mp_away_games (${columns})
      SELECT ${columns} FROM before.mp_away_games`,
+  mp_home_devices: (columns) =>
+    `INSERT OR REPLACE INTO main.mp_home_devices (${columns})
+     SELECT ${columns} FROM before.mp_home_devices`,
   // Only for games the imported data holds.
   mp_home_guests: (columns) =>
     `INSERT OR IGNORE INTO main.mp_home_guests (${columns})

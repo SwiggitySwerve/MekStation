@@ -41,6 +41,7 @@ import { BattleEventAnnouncer } from '@/components/gameplay/BattleEventAnnouncer
 import { BattleSidesProvider } from '@/components/gameplay/battleSidesContext';
 import { useBattleSurface } from '@/components/gameplay/compactBattle/BattleSurface';
 import { KeptLogContext } from '@/components/gameplay/effects/pastEvents';
+import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { PhaseBanner } from '@/components/gameplay/PhaseBanner';
 import { ServerBattle } from '@/components/gameplay/serverBattle/ServerBattle';
@@ -79,6 +80,7 @@ import {
   localSideFromSeats,
 } from '@/lib/multiplayer/turnOwnership';
 import {
+  GameEventType,
   canLocalPeerControlSide,
   GameSide,
   GameStatus,
@@ -317,6 +319,18 @@ export function NetworkedGameSurface(
   );
 }
 
+/** The switch already appears in the open event log. */
+function DeviceChangeNotice({
+  children,
+}: React.PropsWithChildren): React.ReactNode {
+  if (useBattleSurface()?.historyOpen) return null;
+  return (
+    <Notice tone="info" className="!bg-surface-base">
+      {children}
+    </Notice>
+  );
+}
+
 /** Match Details displays the live status while open. Keep it available
  * to screen readers on the board when the panel is closed. */
 function BoardStatus({
@@ -370,6 +384,7 @@ function NetworkedBattle({
   // Map-selection state owned here so the action bar stays a controlled
   // presentational component (D3 — the surface is the single source of
   // selection truth).
+  const [historyCollapsed, setHistoryCollapsed] = useState(true);
   const [voteRow, setVoteRow] = useState<HTMLDivElement | null>(null);
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   // Somebody who watches and holds the whole record is the game master of a
@@ -520,6 +535,25 @@ function NetworkedBattle({
     mirrorSession?.currentState,
   );
   const hexMapState = known ?? recorded;
+  // A transfer stays on the board through this phase, even across a pause
+  // or reconnect. The delivered log keeps it after that.
+  const deviceNews = useMemo(() => {
+    const state = mirrorSession?.currentState;
+    if (!state || state.status === GameStatus.Completed) return null;
+    const changes = mirrorEvents.filter(
+      (event) =>
+        event.type === GameEventType.PlayerDeviceChanged &&
+        event.turn === state.turn &&
+        event.phase === state.phase,
+    );
+    return (
+      changes.length > 0 && (
+        <DeviceChangeNotice>
+          {changes.map((event) => `${formatEvent(event).text}.`).join(' ')}
+        </DeviceChangeNotice>
+      )
+    );
+  }, [mirrorEvents, mirrorSession]);
   const commandResults = useMemo(
     () => extractPlayerSafeCommandResults(mirrorEvents),
     [mirrorEvents],
@@ -760,6 +794,7 @@ function NetworkedBattle({
       seats={seats}
       markedPlayerId={away?.marked.includes(playerId) ? playerId : undefined}
     >
+      {deviceNews}
       {hostNews && (
         <Notice tone="info" className="mt-2">
           {hostNews}
@@ -829,7 +864,7 @@ function NetworkedBattle({
     crew.gate === commandGate
       ? turnInstruction(state, localSide)
       : undefined;
-  const error = intentError && !hostNews && (
+  const errorToast = intentError && !hostNews && (
     <IntentErrorToast
       kind={intentError.kind}
       code={intentError.code}
@@ -840,6 +875,15 @@ function NetworkedBattle({
       onDismiss={onClearIntentError}
     />
   );
+  const boardNotices =
+    !pauseNotice && historyCollapsed && deviceNews ? (
+      <>
+        {deviceNews}
+        {errorToast}
+      </>
+    ) : (
+      errorToast
+    );
   const openVote = crew.owners.size > 0 && !paused && concession;
   // A fog watcher learns who stands in even when no units are visible.
   const showCrew = crew.owners.size > 0 || (spectator && !!state.fogView);
@@ -1115,7 +1159,7 @@ function NetworkedBattle({
                     {gate.reason}
                   </p>
                 )}
-                {error}
+                {boardNotices}
               </>
             }
           />
@@ -1140,6 +1184,8 @@ function NetworkedBattle({
       guidance={guidance}
       history={
         <NetworkedBattleHistory
+          collapsed={historyCollapsed}
+          onCollapsedChange={setHistoryCollapsed}
           session={mirrorSession}
           events={mirrorEvents}
           side={localSide}
@@ -1149,7 +1195,7 @@ function NetworkedBattle({
       }
       lifecycle={feedback}
       onReconnect={onReconnect}
-      error={error}
+      error={boardNotices}
       header={pauseNotice ? null : roomHeader}
       details={details}
       review={review}
@@ -1255,7 +1301,7 @@ function NetworkedBattle({
             />
             {crewNotice}
             {openVote}
-            {error}
+            {boardNotices}
             <div className="flex flex-wrap items-center justify-between gap-3">
               {orders()}
             </div>

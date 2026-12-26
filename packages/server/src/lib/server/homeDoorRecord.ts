@@ -13,7 +13,9 @@ import {
   catalogFingerprint,
   rulesFingerprint,
 } from '@/constants/appVersion';
+import { HOME_RECORD_FEATURE } from '@/lib/multiplayer/homeDoorDevices';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
+import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 
 import type { IDoorGame } from './homeDoorPolicy';
 
@@ -57,17 +59,36 @@ export async function doorGameInfo(game: IDoorGame): Promise<IDoorGameInfo> {
 export async function doorRecord(
   path: string,
   game: IDoorGame,
+  supported: string | string[] | undefined,
 ): Promise<DoorRecordAnswer | null> {
   const [, matchId, from] = RECORD.exec(path) ?? [];
   if (!matchId || !(await isGameBattle(matchId, game))) return null;
-  return (
-    getDefaultMatchStore().matchRecordPage?.(matchId, Number(from)) ?? {
+  const store = getDefaultMatchStore();
+  const page = store.matchRecordPage?.(matchId, Number(from));
+  if (!page)
+    return {
       kind: 'refused',
       reason: 'not-held',
       sequence: null,
       message: 'This computer keeps no signed record of the battle.',
-    }
-  );
+    };
+  // Never inspect a running or withheld record. An older reader needs the
+  // notice before storing even page one when a later page has the new note.
+  if (
+    page.kind === 'copy' &&
+    page.finished &&
+    supported !== HOME_RECORD_FEATURE &&
+    (await store.getEvents(matchId)).some(
+      (event) => event.type === GameEventType.PlayerDeviceChanged,
+    )
+  )
+    return {
+      kind: 'refused',
+      reason: 'other-record',
+      sequence: null,
+      message: 'Update MekStation to keep this battle.',
+    };
+  return page;
 }
 
 /** Whether the path asks for a record at all; which one is judged later. */

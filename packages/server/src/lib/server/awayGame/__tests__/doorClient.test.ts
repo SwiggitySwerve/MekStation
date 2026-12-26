@@ -394,6 +394,132 @@ describe('door client answers', () => {
   });
 });
 
+describe('asking the host to allow this device', () => {
+  const nonce = 'A'.repeat(43);
+  const waiting = { ticket: 'B'.repeat(43), word: 'Cedar' };
+  const proof = { name: 'Robin', publicKey: 'key+', nonce, signature: 'sig/=' };
+
+  it('posts the proof and checks only the ticket until it gets a real session', async () => {
+    const door = client();
+    answer = json({ nonce, matchId: GAME.matchId });
+    await expect(door.challenge('Robin')).resolves.toEqual({
+      kind: 'answer',
+      value: { nonce, matchId: GAME.matchId },
+    });
+    answer = reply(202, JSON.stringify(waiting));
+    await expect(door.request(proof)).resolves.toEqual({
+      kind: 'waiting',
+      ...waiting,
+    });
+    await expect(door.check(waiting.ticket)).resolves.toEqual({
+      kind: 'waiting',
+      ...waiting,
+    });
+    answer = joined;
+    await expect(door.check(waiting.ticket)).resolves.toEqual({
+      kind: 'joined',
+      session: SESSION,
+    });
+    answer = json(GAME);
+    await door.game();
+    expect(seen[4].headers.cookie).toBe(SESSION);
+    expect(
+      seen
+        .slice(0, 4)
+        .map(({ url, method, body }) => [
+          method,
+          url,
+          Object.fromEntries(new URLSearchParams(body)),
+        ]),
+    ).toEqual([
+      ['POST', '/door/challenge', { name: 'Robin' }],
+      ['POST', '/door/request', proof],
+      ['POST', '/door/check', { ticket: waiting.ticket }],
+      ['POST', '/door/check', { ticket: waiting.ticket }],
+    ]);
+  });
+
+  it('takes a remembered device straight in and gives a neutral reply after a missed pickup', async () => {
+    answer = joined;
+    const door = client();
+    await expect(door.request(proof)).resolves.toEqual({
+      kind: 'joined',
+      session: SESSION,
+    });
+    answer = json(GAME);
+    await door.game();
+    expect(seen[1].headers.cookie).toBe(SESSION);
+    answer = reply(403);
+    await expect(door.check(waiting.ticket)).resolves.toMatchObject({
+      kind: 'refused',
+      message:
+        'We couldn’t confirm approval. Choose Ask to Join again. A code only works in an open lobby.',
+    });
+  });
+
+  it.each([403, 429])(
+    'gives device guidance for %i without blaming a code or the host',
+    async (status) => {
+      answer = reply(status);
+      const door = client();
+      for (const attempt of [
+        door.challenge('Robin'),
+        door.request(proof),
+        door.check(waiting.ticket),
+      ]) {
+        await expect(attempt).resolves.toMatchObject({
+          kind: 'refused',
+          message:
+            status === 429
+              ? 'Too many requests. Try again in two minutes.'
+              : expect.stringMatching(
+                  /couldn’t confirm approval.*Ask to Join.*open lobby/,
+                ),
+        });
+      }
+    },
+  );
+
+  it('refuses a malformed challenge, check word, ticket or grant', async () => {
+    const door = client();
+    answer = json({ nonce: 'short', matchId: GAME.matchId });
+    await expect(door.challenge('Robin')).resolves.toMatchObject({
+      kind: 'refused',
+    });
+    for (const invalid of [
+      { ...waiting, word: '<input>' },
+      { ...waiting, ticket: 'short' },
+    ]) {
+      answer = reply(202, JSON.stringify(invalid));
+      await expect(door.request(proof)).resolves.toMatchObject({
+        kind: 'refused',
+      });
+    }
+    answer = reply(303);
+    await expect(door.check(waiting.ticket)).resolves.toMatchObject({
+      kind: 'refused',
+    });
+  });
+});
+
+it('names the seat transfer event it can read and accepts an update notice in one response', async () => {
+  const refusal = {
+    kind: 'refused',
+    reason: 'other-record',
+    sequence: null,
+    message: 'Update MekStation to keep this battle.',
+  };
+  answer = json(refusal);
+  await expect(client().record('match-1', 0)).resolves.toEqual({
+    kind: 'answer',
+    value: refusal,
+  });
+  expect(seen).toHaveLength(1);
+  expect(seen[0].headers['x-mekstation-record-features']).toBe(
+    'player_device_changed',
+  );
+});
+
 it('never falls back to an unbound join on an older host', async () => {
   answer = reply(403);
   const result = await client().join({

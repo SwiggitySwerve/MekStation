@@ -57,8 +57,8 @@ function deriveServerPlayerId(publicKeyBytes) {
   );
 }
 
-function canonicalPayload(playerId, issuedAt, expiresAt, scope) {
-  // Object key order MUST be alphabetical — matches TS auth.ts canonicalTokenPayload.
+function canonicalPayload(playerId, issuedAt, expiresAt, scope, homeSession) {
+  // Shared with auth.ts. Omitted fields preserve the original signed bytes.
   if (
     scope &&
     typeof scope === 'object' &&
@@ -68,6 +68,7 @@ function canonicalPayload(playerId, issuedAt, expiresAt, scope) {
   ) {
     return JSON.stringify({
       expiresAt,
+      homeSession,
       issuedAt,
       playerId,
       scope: { id: scope.id, kind: scope.kind },
@@ -126,6 +127,7 @@ function decodeWireToken(wire) {
     expiresAt,
     publicKey,
     signature,
+    homeSession: parsed.homeSession,
     ...(scope !== undefined
       ? { scope: { kind: scope.kind, id: scope.id } }
       : {}),
@@ -169,10 +171,18 @@ function readCredentialProtocol(header) {
  * Verify a wire-format token. Returns `{ ok: true, playerId }` on
  * success, or `{ ok: false, reason }` on failure.
  */
-function verifyWireToken(wire, nowMs = Date.now(), expectedScope) {
+function verifyWireToken(
+  wire,
+  nowMs = Date.now(),
+  expectedScope,
+  sessionCurrent,
+) {
   traceSocket('verify start');
   const token = decodeWireToken(wire);
   if (!token) return { ok: false, reason: 'malformed' };
+  // A home credential is usable only on an upgrade checked by the door.
+  if (token.homeSession !== undefined && (!sessionCurrent || !sessionCurrent()))
+    return { ok: false, reason: 'scope-mismatch' };
   traceSocket(`verify decoded playerId=${token.playerId}`);
 
   const expiresMs = Date.parse(token.expiresAt);
@@ -207,6 +217,7 @@ function verifyWireToken(wire, nowMs = Date.now(), expectedScope) {
     token.issuedAt,
     token.expiresAt,
     token.scope,
+    token.homeSession,
   );
   const payloadBytes = Buffer.from(payload, 'utf8');
   let verified = false;
@@ -242,6 +253,7 @@ function verifyWireToken(wire, nowMs = Date.now(), expectedScope) {
   return { ok: true, playerId: token.playerId };
 }
 
+exports.canonicalPayload = canonicalPayload;
 exports.WS_PROTOCOL_VERSION = WS_PROTOCOL_VERSION;
 exports.WS_SIGN_IN_REFUSED = WS_SIGN_IN_REFUSED;
 exports.readCredentialProtocol = readCredentialProtocol;

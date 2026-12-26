@@ -24,7 +24,6 @@ import {
   advanceToMovement,
   captureMatchCreation,
   deleteIdentities,
-  markReady,
   openContextPage,
   pass,
   seedIdentity,
@@ -35,11 +34,15 @@ import {
   openDoor,
   picture,
 } from './helpers/homeDoor';
+import {
+  HOME_PASSWORD,
+  hostHomeLobby,
+  launchHomeBattle,
+  matchingRequest,
+} from './helpers/homeDoorAllow';
 import { OWN_SERVER, startOwnServer } from './helpers/ownServer';
 import { resumeSeatAfterRestart } from './helpers/serverRestartEvidence';
 import { closeBattlePanel, openBattleDetails } from './helpers/sharedBattle';
-
-const PASSWORD = 'HomeDoorPassword123!';
 
 async function joinFromHome(friend: Page, door: { url: string; code: string }) {
   const join = friend.getByTestId('away-games');
@@ -51,16 +54,6 @@ async function joinFromHome(friend: Page, door: { url: string; code: string }) {
     join.getByRole('button', { name: 'Join Game' }).click(),
   ]);
   return { game, join };
-}
-
-async function launch(host: Page, game: Page) {
-  await markReady(host, 'alpha-1');
-  await markReady(game, 'bravo-1');
-  await host.getByRole('button', { name: 'Launch match' }).click();
-  for (const page of [host, game])
-    await expect(page.getByTestId('networked-game-surface')).toBeVisible({
-      timeout: 60_000,
-    });
 }
 
 async function finishAndKeepCopy(game: Page, join: Locator, matchId: string) {
@@ -93,19 +86,13 @@ test('a friend joins from their own MekStation and keeps the battle', async ({
     openContextPage(browser),
     openContextPage(browser),
   ]);
-  const { id } = await seedIdentity(request, 'Dana', PASSWORD);
+  const { id } = await seedIdentity(request, 'Dana', HOME_PASSWORD);
   let server: ChildProcess | undefined;
   try {
     const friends = await startOwnServer(dataDir);
     server = friends.server;
 
-    await host.goto('/multiplayer');
-    await host.getByLabel('Vault Password').fill(PASSWORD);
-    await host.getByLabel('Display name').fill('Dana');
-    const { match } = await captureMatchCreation(host, () => createMatch(host));
-    await host.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/);
-    const door = await openDoor(host);
-
+    const { match, door } = await hostHomeLobby(host);
     await friend.goto(`${friends.url}/multiplayer`);
     const { game, join } = await joinFromHome(friend, door);
     // The browser goes on by itself, with the seat this MekStation was given.
@@ -122,7 +109,7 @@ test('a friend joins from their own MekStation and keeps the battle', async ({
       join.getByRole('button', { name: 'Open the Game' }),
     );
 
-    await launch(host, game);
+    await launchHomeBattle(host, game);
     await finishAndKeepCopy(game, join, match.matchId);
     await friend.goto(`${friends.url}/replay-library`);
     const row = friend.getByTestId(`replay-row-${match.matchId}`);
@@ -224,7 +211,7 @@ async function restartBattle(
     if (mode === 'password') {
       const local = await apiRequest.newContext({ baseURL: own.url });
       try {
-        await seedIdentity(local, 'Dana', PASSWORD);
+        await seedIdentity(local, 'Dana', HOME_PASSWORD);
       } finally {
         await local.dispose();
       }
@@ -232,7 +219,7 @@ async function restartBattle(
     const { match, hostToken } = await captureMatchCreation(host, async () => {
       await host.goto(`${own.url}/multiplayer`);
       if (mode === 'password') {
-        await host.getByLabel('Vault Password').fill(PASSWORD);
+        await host.getByLabel('Vault Password').fill(HOME_PASSWORD);
         await host.getByLabel('Display name').fill('Dana');
       } else {
         await expect(host.getByTestId('device-name')).toBeVisible();
@@ -243,7 +230,7 @@ async function restartBattle(
     const door = await openDoor(host);
     await friend.goto('/multiplayer');
     const { game, join } = await joinFromHome(friend, door);
-    await launch(host, game);
+    await launchHomeBattle(host, game);
     // Put Robin first. Leave that activation waiting across the restart.
     await advanceToMovement(game, host);
     const before = savedBattle(dataDir, match.matchId);
@@ -267,7 +254,7 @@ async function restartBattle(
     const resumed = await host.context().newPage();
     await resumed.goto(`${own.url}/multiplayer`);
     if (mode === 'password') {
-      await resumed.getByLabel('Vault Password').fill(PASSWORD);
+      await resumed.getByLabel('Vault Password').fill(HOME_PASSWORD);
       await resumed.getByRole('button', { name: 'Sign In' }).click();
       await expect(resumed.getByLabel('Vault Password')).toHaveCount(0);
     }
@@ -332,10 +319,10 @@ async function restartBattle(
     // The friend's own MekStation also finds the host again and keeps the end.
     await finishAndKeepCopy(game, join, match.matchId);
     await expect(control).toContainText(
-      'Guest access closes automatically about 10 minutes after the battle ends.',
+      'Closes automatically about 10 minutes after battle.',
     );
     await expect(
-      control.getByRole('button', { name: 'Close Now' }),
+      control.getByRole('button', { name: 'Close Guest Access' }),
     ).toBeVisible();
     await picture(resumed, info, 'finished-home-network', control);
   } finally {
@@ -344,3 +331,92 @@ async function restartBattle(
     rmSync(dataDir, { recursive: true, force: true });
   }
 }
+
+/** End the previous invitation. The next lobby has a different match and code. */
+async function nextLobby(host: Page) {
+  await host.getByRole('button', { name: 'Turn Off' }).click();
+  await host.getByRole('button', { name: 'Lobby Actions' }).click();
+  await host.getByRole('menuitem', { name: 'End Lobby' }).click();
+  await host.getByRole('button', { name: 'End Lobby' }).click();
+  await host.waitForURL(/\/multiplayer$/);
+  await createMatch(host);
+  await host.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/);
+  return openDoor(host);
+}
+
+test('Allow remembers a friend’s own MekStation for another lobby until Forget', async ({
+  browser,
+  request,
+}, info) => {
+  test.skip(
+    !existsSync(OWN_SERVER),
+    'Needs a production build to start twice.',
+  );
+  test.setTimeout(180_000);
+  const dataDir = mkdtempSync(path.join(tmpdir(), 'remembered-friend-'));
+  const host = await openContextPage(browser);
+  const friend = await openContextPage(browser);
+  const { id } = await seedIdentity(request, 'Dana', HOME_PASSWORD);
+  let server: ChildProcess | undefined;
+  try {
+    const own = await startOwnServer(dataDir);
+    server = own.server;
+    const { door } = await hostHomeLobby(host);
+    await friend.goto(`${own.url}/multiplayer`);
+    const form = friend.getByTestId('away-games');
+    const word = form.getByTestId('away-check-word');
+    const ask = async (address: string) => {
+      await fillHomeAddress(form, address);
+      await form.getByLabel('Your Name').fill('Pat');
+      await form.getByRole('button', { name: 'Ask to Join' }).click();
+    };
+    await ask(door.url);
+    const invitation = await matchingRequest(host, 'Pat', word);
+    await picture(friend, info, 'own-check-word', word);
+    await picture(host, info, 'own-allow', invitation);
+    const [first] = await Promise.all([
+      friend.context().waitForEvent('page'),
+      invitation.getByRole('button', { name: 'Allow' }).click(),
+    ]);
+    await expect(first.locator('[data-slot-id="bravo-1"]')).toContainText(
+      'You',
+      { timeout: 20_000 },
+    );
+    await first.close();
+
+    // New browser cookies cannot be the evidence for this device.
+    await friend.context().clearCookies();
+    const second = await nextLobby(host);
+    const [again] = await Promise.all([
+      friend.context().waitForEvent('page'),
+      ask(second.url),
+    ]);
+    await expect(again.locator('[data-slot-id="bravo-1"]')).toContainText(
+      'You',
+      { timeout: 20_000 },
+    );
+    await expect(host.getByTestId('home-door-request')).toHaveCount(0);
+    await host.getByText('Remembered Devices').click();
+    const device = host
+      .getByTestId('home-door-device')
+      .filter({ hasText: 'Pat' });
+    await picture(host, info, 'own-forget', device);
+    const identity = `${second.url}/api/door/identity`;
+    expect((await again.request.post(identity)).status()).toBe(200);
+    await device.getByRole('button', { name: 'Forget' }).click();
+    await expect(device).toHaveCount(0);
+    expect((await again.request.post(identity)).status()).toBe(403);
+    await again.close();
+
+    const third = await nextLobby(host);
+    await ask(third.url);
+    const needsPermission = await matchingRequest(host, 'Pat', word);
+    await needsPermission.getByRole('button', { name: 'Decline' }).click();
+    await expect(needsPermission).toHaveCount(0);
+  } finally {
+    server?.kill();
+    await deleteIdentities(request, [id]);
+    await Promise.all([host.context().close(), friend.context().close()]);
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});

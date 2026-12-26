@@ -27,10 +27,10 @@ jest.mock('../../turnSequence/turnPresentation', () => ({
 const NAMES: Record<string, string> = {
   a: 'Atlas AS7-D',
   b: 'Blackjack BJ-1',
-  e: 'Enemy Locust',
+  e: 'Marauder MAD-3R',
 };
 
-function view(phoneLayout = false): IGameplayLayoutViewProps {
+function view(phoneLayout = false, hosted = false): IGameplayLayoutViewProps {
   return {
     session: {
       config: { turnLimit: 15 },
@@ -39,7 +39,11 @@ function view(phoneLayout = false): IGameplayLayoutViewProps {
         phase: GamePhase.Movement,
         crippleVictory: { threshold: 50, crippledAtStart: [] },
       },
-      units: Object.entries(NAMES).map(([id, name]) => ({ id, name })),
+      units: Object.entries(NAMES).map(([id, name]) => ({
+        id,
+        name,
+        side: id === 'e' ? GameSide.Opponent : GameSide.Player,
+      })),
     },
     phaseQueueProjection: {
       activeUnitId: 'a',
@@ -47,6 +51,15 @@ function view(phoneLayout = false): IGameplayLayoutViewProps {
       unresolvedUnits: ['a'],
     },
     playerSide: GameSide.Player,
+    serverBattle: hosted
+      ? {
+          mode: 'hosted',
+          sideNames: {
+            [GameSide.Player]: 'Alpha',
+            [GameSide.Opponent]: 'Bravo',
+          },
+        }
+      : undefined,
     eventActorLookup: NAMES,
     isHiddenFromViewer: () => false,
     commandedBy: () => undefined,
@@ -210,6 +223,43 @@ it('gives a wide name pill the full name, adjacent cycling and the team roster',
   expect(show).toHaveBeenCalledWith('team', pill);
   expect(pill).toHaveAttribute('aria-controls', 'compact-battle-panel');
 });
+
+it.each([false, true])(
+  'only identifies a visible enemy in the hosted chip when desktop=%s',
+  (desktop) => {
+    const base = view(!desktop, true);
+    const shown = {
+      ...base,
+      phaseQueueProjection: {
+        ...base.phaseQueueProjection,
+        activeUnitId: 'e',
+        activeSide: GameSide.Opponent,
+      },
+    };
+    const chip = (hidden: boolean) => (
+      <BattleSurface.Provider value={surface(desktop)}>
+        <BattleUnitChip
+          view={{ ...shown, isHiddenFromViewer: (id) => hidden && id === 'e' }}
+          panel={null}
+          show={jest.fn()}
+        />
+      </BattleSurface.Provider>
+    );
+    const { rerender } = render(chip(false));
+    const roster = screen.getByTestId('compact-focus');
+    expect(roster.querySelector('strong')?.textContent).toBe(
+      desktop ? NAMES.e : 'Marauder',
+    );
+    expect(roster).toHaveAccessibleName('Enemy Marauder MAD-3R, team roster');
+    expect(roster).toHaveAccessibleDescription('You · Alpha');
+
+    rerender(chip(true));
+    expect(roster).toHaveAccessibleName('Forces, team roster');
+    expect(roster).toHaveAccessibleDescription('You · Alpha');
+    expect(roster).not.toHaveTextContent(/Enemy|Marauder|Bravo/);
+    expect(screen.queryByTestId('compact-unit')).toBeNull();
+  },
+);
 
 it('leaves one roster opener in the unit corner when there is no unit to inspect', () => {
   const show = jest.fn();

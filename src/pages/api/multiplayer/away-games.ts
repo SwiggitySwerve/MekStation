@@ -5,11 +5,13 @@
  *          With `?campaign=<matchId>` the kept copy of that campaign.
  * `POST` - `{address, code, name}` joins through a friend's home door and
  *          begins to keep the record; `{matchId}` asks for the address that
- *          opens a joined game in the browser, once.
+ *          opens a joined game in the browser, once. Actions `ask` and `check`
+ *          request the host's approval and check the answer.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import { awayDeviceEntry } from '@/api-routes/awayDeviceEntry';
 import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
 import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
 import { applySecurityHeaders } from '@/lib/api/security';
@@ -43,6 +45,7 @@ export default async function handler(
     return;
   }
   const body = (req.body ?? {}) as Record<string, unknown>;
+  if (body.action !== undefined) return awayDeviceEntry(req, res, games);
   const { address, code, name, matchId, returnMatchId } = body;
   if (isText(matchId)) {
     const way = await games.wayIn(matchId);

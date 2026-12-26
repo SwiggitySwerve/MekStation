@@ -4,7 +4,7 @@
  * is connected, and Turn Off. It talks to `/api/multiplayer/home-door`, which
  * only answers this computer.
  */
-import { useContext, useId, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
 
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
@@ -13,17 +13,25 @@ import { Disclosure } from '@/components/ui/Disclosure';
 import {
   HOME_DOOR_LINGER_MINUTES,
   scanLink,
+  type HomeDoorDeviceAction,
   type IHomeDoorGuestStatus,
 } from '@/lib/multiplayer/homeDoorStatus';
 import { isAtHomeDoor } from '@/utils/browserPage';
 
+import { HomeDoorDevices } from './HomeDoorDevices';
 import { HomeNetworkSelect, homeAddress } from './HomeNetworkSelect';
 import { MenuOutlet, PauseRecoveryHost } from './NetworkedMenuOutlet';
 import { PictureCode } from './PictureCode';
-import { useHomeDoor } from './useHomeDoor';
+import {
+  type IForgetNotice,
+  useForgetNotice,
+  useHomeDoor,
+} from './useHomeDoor';
 
 export interface IHomeDoorControlProps {
   readonly matchId: string;
+  readonly forgetNotice?: IForgetNotice;
+  readonly onPendingChange?: (pending: boolean) => void;
   /**
    * The viewer's own sign-in. Only the host's is shown the control, and in a
    * battle also the first host's.
@@ -37,6 +45,7 @@ export interface IHomeDoorControlProps {
       readonly hostPlayerId: string;
       readonly firstHostPlayerId?: string;
       readonly status: string;
+      readonly away?: { readonly marked: readonly string[] };
       readonly seats: readonly Pick<IMatchSeat, 'occupant' | 'kind'>[];
     } | null;
   };
@@ -51,14 +60,15 @@ export interface IHomeDoorControlProps {
 function guestList(
   guests: readonly IHomeDoorGuestStatus[],
   playerIds?: readonly string[],
+  marked?: readonly string[],
 ): string {
-  if (!guests.length) return 'Nobody has joined yet.';
   const away: string[] = [];
   const others: string[] = [];
   for (const { displayName, playerId, connected } of guests) {
     if (playerIds && !playerIds.includes(playerId))
       others.push(`${displayName} (not in this battle)`);
-    else if (connected) others.push(`${displayName} (connected)`);
+    else if (connected && !marked?.includes(playerId))
+      others.push(`${displayName} (connected)`);
     else away.push(`${displayName} is away.`);
   }
   return [...away, others.join(', ')].join(' ').trim();
@@ -73,8 +83,13 @@ export function HomeDoorPanel({
   completed = false,
   waiting = false,
   playerIds,
+  marked,
+  onPendingChange,
+  forgetNotice,
 }: {
   readonly matchId: string;
+  readonly forgetNotice?: IForgetNotice;
+  readonly onPendingChange?: IHomeDoorControlProps['onPendingChange'];
   readonly auth: Pick<IHomeDoorControlProps['auth'], 'wireToken'>;
   /** Nothing while the door is shut and nobody is away. */
   readonly inBattle?: boolean;
@@ -84,6 +99,7 @@ export function HomeDoorPanel({
   readonly waiting?: boolean;
   /** Who has a seat in the running battle. */
   readonly playerIds?: readonly string[];
+  readonly marked?: readonly string[];
 }): React.ReactElement | null {
   const { state, error, ask } = useHomeDoor();
   const recovery = useContext(PauseRecoveryHost);
@@ -93,6 +109,17 @@ export function HomeDoorPanel({
   const designsId = useId();
   const panel = useRef<HTMLElement>(null);
   const [picked, setPicked] = useState('');
+  const localNotice = useForgetNotice(matchId, waiting);
+  const forgotten = forgetNotice ?? localNotice;
+  const pending = Boolean(
+    state?.status.open &&
+    state.status.matchId === matchId &&
+    state.status.requests?.length,
+  );
+  useEffect(() => {
+    onPendingChange?.(pending);
+    return () => onPendingChange?.(false);
+  }, [pending, onPendingChange]);
   if (!state) return null;
   const { addresses, status } = state;
   // Open for designs only is shut as far as a game goes, and the address and
@@ -119,7 +146,7 @@ export function HomeDoorPanel({
   const stop = (
     <Button
       variant={inBattle ? 'danger' : 'secondary'}
-      className="shrink-0"
+      className={inBattle ? 'shrink-0' : 'shrink-0 max-md:scroll-mb-56'}
       aria-describedby={
         inBattle
           ? designs
@@ -129,7 +156,11 @@ export function HomeDoorPanel({
       }
       onClick={() => void ask({ method: 'DELETE' })}
     >
-      {completed ? 'Close Now' : inBattle ? 'Turn Off Network' : 'Turn Off'}
+      {completed
+        ? 'Close Guest Access'
+        : inBattle
+          ? 'Turn Off Network'
+          : 'Turn Off'}
     </Button>
   );
   if (completed)
@@ -139,14 +170,14 @@ export function HomeDoorPanel({
         aria-label="Home Network"
         className="border-border-theme bg-surface-deep text-text-theme-secondary shrink-0 border-b px-2 py-1 text-sm"
       >
-        <div className="flex items-center justify-center gap-3">
+        <div className="flex items-center justify-center gap-2 leading-tight">
           <div className="min-w-0">
             <span id={connectionId}>
               <strong className="text-emerald-300">
-                Home network is open.
+                Guest access is open.
               </strong>{' '}
-              {designs ? 'Battle' : 'Guest'} access closes automatically about{' '}
-              {HOME_DOOR_LINGER_MINUTES} minutes after the battle ends.{' '}
+              {designs ? 'Battle access closes' : 'Closes'} automatically about{' '}
+              {HOME_DOOR_LINGER_MINUTES} minutes after battle.{' '}
               {designs > 0 && 'Shared designs stay available.'}
             </span>{' '}
             {designWarning}
@@ -156,10 +187,32 @@ export function HomeDoorPanel({
         <Notice>{error}</Notice>
       </section>
     ) : null;
+  const post = async (action: { address: string } | HomeDoorDeviceAction) => {
+    const confirmForget = forgotten.begin();
+    const response = await ask({
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${auth.wireToken}`,
+      },
+      body: JSON.stringify({ ...action, matchId }),
+    });
+    if (
+      response &&
+      isOpen &&
+      'action' in action &&
+      action.action === 'forget'
+    ) {
+      const device = status.devices?.find(
+        ({ deviceId }) => deviceId === action.deviceId,
+      );
+      if (device) confirmForget(device.displayName);
+    }
+    return response;
+  };
   // While a substitute plays the control stays compact above the board.
   const showGuidance = inBattle && !completed && (!friendAway || waiting);
   const address = homeAddress(addresses, picked);
-  const pictured = isOpen && !inBattle;
   const needsChoice = waiting && addresses.length > 1 && !address;
   const reopenDescription =
     [
@@ -181,15 +234,15 @@ export function HomeDoorPanel({
       {elsewhere ? 'Closed for This Game' : 'Home Network Closed'}
     </span>
   );
-  const guests = isOpen && (
+  const guests = isOpen && status.guests.length > 0 && (
     <span className="block min-w-0 basis-full [overflow-wrap:anywhere]">
-      {guestList(status.guests, playerIds)}
+      {guestList(status.guests, playerIds, marked)}
     </span>
   );
   const layout = waiting
     ? 'mt-3 w-full max-w-sm rounded-lg p-2 text-left [overflow-wrap:anywhere]'
     : inBattle
-      ? 'px-2 py-1'
+      ? 'max-h-[45dvh] overflow-y-auto overscroll-contain px-2 py-1'
       : folded
         ? 'max-w-full rounded-lg'
         : 'w-full rounded-lg p-3';
@@ -203,7 +256,7 @@ export function HomeDoorPanel({
         </span>
       </span>
       <span>
-        {inBattle ? 'Invitation Code' : 'Code'}{' '}
+        Invitation Code{' '}
         <span
           className={`text-text-theme-primary font-mono text-base select-all ${inBattle ? 'font-semibold' : ''}`}
         >
@@ -215,8 +268,10 @@ export function HomeDoorPanel({
   const content = (
     <>
       {!inBattle && (
-        <p className="mb-2">
-          Only people on your home network who have the code can join.
+        <p className="mb-1">
+          {isOpen && status.requests
+            ? 'Friends on your home network can ask to join or use the code.'
+            : 'Only people on your home network can join.'}
         </p>
       )}
       {isOpen ? (
@@ -233,31 +288,52 @@ export function HomeDoorPanel({
               </div>
               <Disclosure
                 title="Invitation for Other Devices"
-                className="peer [&>summary]:text-text-theme-primary min-w-0 open:col-span-full [&>div]:px-0 [&>div]:pb-1 [&>summary]:px-0 [&>summary]:py-0 [&>summary]:leading-tight [&>summary]:font-semibold"
+                className="border-border-theme-subtle [&>summary]:text-text-theme-primary col-span-full min-w-0 border-b [&>div]:px-0 [&>div]:pb-1 [&>summary]:px-0 [&>summary]:py-0 [&>summary]:leading-tight [&>summary]:font-semibold"
               >
                 {!friendAway && advice}
-                <p>Share the address and code only if asked.</p>
+                <p>
+                  {pending
+                    ? 'A code opens a lobby. Only the host can move a seat.'
+                    : 'Share the address and code only if asked.'}
+                </p>
                 <div className="mt-1 grid">{invitation}</div>
               </Disclosure>
-              <span
-                id={reasonId}
-                className="col-span-full row-start-3 text-right leading-tight peer-open:col-span-1 peer-open:text-left"
-              >
+              <span id={reasonId} className="pr-2 leading-tight">
                 Disconnects home network guests.
               </span>
               {stop}
             </div>
           ) : (
-            invitation
+            <div
+              role="group"
+              aria-label="Lobby Invitation"
+              className="flex w-full items-start gap-2"
+            >
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 md:[&>button]:ml-3">
+                {invitation}
+                {stop}
+                {!seatsFull && status.guests.length === 0 && (
+                  <Disclosure
+                    title="Network Help"
+                    className="open:basis-full max-md:scroll-mb-56 [&>div]:px-0 [&>summary]:px-1"
+                  >
+                    If the address does not open on the other device, let
+                    MekStation (port {status.port}) through this computer’s
+                    firewall.
+                  </Disclosure>
+                )}
+              </div>
+              <figure className="flex shrink-0 flex-col items-center gap-1 max-md:scroll-mb-56">
+                <PictureCode
+                  text={scanLink(status.url, status.code, status.matchId)}
+                  label="Picture code with the address and the code"
+                />
+                <figcaption className="text-xs">Scan to join.</figcaption>
+              </figure>
+            </div>
           )}
           {!inBattle && guests}
           {designWarning}
-          {!inBattle && status.guests.length === 0 && (
-            <span>
-              {`If the address does not open on the other device, let MekStation (port ${status.port}) through this computer’s firewall.`}
-            </span>
-          )}
-          {!inBattle && stop}
         </div>
       ) : (
         <div
@@ -304,16 +380,7 @@ export function HomeDoorPanel({
             variant={waiting ? 'primary' : 'secondary'}
             disabled={address === ''}
             aria-describedby={reopenDescription}
-            onClick={() =>
-              void ask({
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  Authorization: `Bearer ${auth.wireToken}`,
-                },
-                body: JSON.stringify({ address, matchId }),
-              })
-            }
+            onClick={() => void post({ address })}
           >
             {inBattle ? 'Let Friends Back In' : 'Let a Friend Join'}
           </Button>
@@ -339,17 +406,24 @@ export function HomeDoorPanel({
   );
 
   return (
-    <MenuOutlet host={waiting && rejoining ? recovery : undefined}>
+    <MenuOutlet host={waiting && (rejoining || pending) ? recovery : undefined}>
       <section
         ref={panel}
         data-testid="home-door-control"
         data-match-actions={inBattle || undefined}
         aria-label={title}
-        className={`border-border-theme bg-surface-deep text-text-theme-secondary shrink-0 border text-sm ${layout} ${pictured ? 'sm:flex sm:items-start sm:justify-between sm:gap-4' : ''}`}
+        className={`border-border-theme bg-surface-deep text-text-theme-secondary shrink-0 border text-sm ${layout}`}
       >
         <div className={inBattle && folded ? 'mx-auto max-w-3xl' : 'min-w-0'}>
           {!folded && !inBattle && (
             <h2 className="text-text-theme-primary font-semibold">{title}</h2>
+          )}
+          {isOpen && (
+            <HomeDoorDevices
+              status={status}
+              inBattle={inBattle}
+              onDecide={post}
+            />
           )}
           {folded ? (
             <Disclosure
@@ -371,22 +445,16 @@ export function HomeDoorPanel({
           ) : (
             content
           )}
+          {isOpen && forgotten.name && (
+            <Notice tone="success" className="mt-2">
+              Forgot a device for {forgotten.name}. It needs permission to join
+              again.
+            </Notice>
+          )}
           <Notice className="mt-2">
             {error ?? (status.open ? undefined : status.closedBecause)}
           </Notice>
         </div>
-        {/* Beside the text on a wide screen, so the seats stay in view. */}
-        {pictured && (
-          <figure className="flex shrink-0 flex-col gap-1 max-sm:mt-2 sm:w-32 sm:items-center">
-            <PictureCode
-              text={scanLink(status.url, status.code, status.matchId)}
-              label="Picture code with the address and the code"
-            />
-            <figcaption className="text-xs sm:text-center">
-              Or scan this with a phone&rsquo;s camera.
-            </figcaption>
-          </figure>
-        )}
       </section>
     </MenuOutlet>
   );
@@ -396,6 +464,8 @@ export function HomeDoorControl({
   matchId,
   auth,
   session,
+  onPendingChange,
+  forgetNotice,
   friendAway,
   completed,
   waiting,
@@ -414,12 +484,15 @@ export function HomeDoorControl({
     <HomeDoorPanel
       matchId={matchId}
       auth={auth}
+      onPendingChange={onPendingChange}
+      forgetNotice={forgetNotice}
       inBattle={inBattle}
       seatsFull={
         !lobby.seats.some((seat) => seat.kind === 'human' && !seat.occupant)
       }
       completed={completed || lobby.status === 'completed'}
       friendAway={friendAway && lobby.status === 'active'}
+      marked={lobby.away?.marked}
       waiting={waiting && friendAway && lobby.status === 'active'}
       playerIds={
         inBattle

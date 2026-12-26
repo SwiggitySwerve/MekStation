@@ -73,6 +73,7 @@ import {
   type ITrooperKilledPayload,
   type ITurretLockedPayload,
   type IGmCorrectionAppliedPayload,
+  type IPlayerDeviceChangedPayload,
   type IUnitControlChangedPayload,
   type IUnitRevealedPayload,
   type IUnitEjectedPayload,
@@ -776,6 +777,10 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.GmCorrectionApplied]: condition<IGmCorrectionAppliedPayload>(
     'GM correction',
     (p, unitName, sides) => `${gmCorrectionText(p, unitName, sides)} (GM)`,
+  ),
+  [GameEventType.PlayerDeviceChanged]: condition<IPlayerDeviceChangedPayload>(
+    'A player switched devices',
+    ({ displayName }) => `${displayName || 'A player'} switched devices`,
   ),
   [GameEventType.UnitControlChanged]: condition<IUnitControlChangedPayload>(
     'Command changed',

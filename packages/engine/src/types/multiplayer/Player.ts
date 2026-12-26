@@ -77,6 +77,8 @@ export interface IPlayerToken {
   readonly signature: string;
   /** Socket binding. Absent on identity tokens (REST) and during cutover. */
   readonly scope?: IPlayerTokenScope;
+  /** Opaque binding to the current home guest session. Never a cookie. */
+  readonly homeSession?: string;
 }
 
 export const PlayerTokenSchema = z.object({
@@ -88,6 +90,10 @@ export const PlayerTokenSchema = z.object({
   publicKey: z.string().min(1),
   signature: z.string().min(1),
   scope: PlayerTokenScopeSchema.optional(),
+  homeSession: z
+    .string()
+    .regex(/^[\w-]{43}$/)
+    .optional(),
 });
 
 /**

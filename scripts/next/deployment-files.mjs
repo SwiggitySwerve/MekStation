@@ -24,6 +24,8 @@ export const deploymentTraceExcludes = [
   './{data,simulation-reports}{,/**/*}',
   // Hydration owns the complete public copy; avoid tracing it for every route.
   './public/**/*',
+  // The home device backup uses SQLite helpers. Their guide is for operators.
+  './packages/server/src/services/persistence/cutover/sqlite/README.md',
   '**/*.nft.json',
   '**/*.map',
   '**/*.d.{ts,mts,cts}',

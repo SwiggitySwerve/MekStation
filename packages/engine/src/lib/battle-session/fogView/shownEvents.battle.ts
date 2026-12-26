@@ -18,6 +18,7 @@ import type {
   ITerrainChangedPayload,
   ITurnEndedPayload,
   ITurnStartedPayload,
+  IPlayerDeviceChangedPayload,
   IUnitControlChangedPayload,
   IUnitRevealedPayload,
   IVictoryPointsScoredPayload,
@@ -318,6 +319,9 @@ export const BATTLE_RULES = {
   } satisfies Record<keyof IObjectiveProgressPayload, Field>),
   // It rises when an enemy is lost, seen or not.
   [GameEventType.MoraleShifted]: null,
+  [GameEventType.PlayerDeviceChanged]: publicRule({
+    displayName: 'open',
+  } satisfies Record<keyof IPlayerDeviceChangedPayload, Field>),
   // Who plays for whom is agreed in the open; which units and how many is not.
   [GameEventType.UnitControlChanged]: {
     roles: UNIT,

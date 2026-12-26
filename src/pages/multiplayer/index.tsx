@@ -76,7 +76,12 @@ export default function MultiplayerHubPage(): React.ReactElement {
   const [editingName, setEditingName] = useState(false);
   const [hasResume, setHasResume] = useState(false);
   const hub = useRef<HTMLDivElement>(null);
+  // The saved game moves above the local join form after a successful join.
+  const showSavedGame = useCallback(() => {
+    hub.current?.scrollIntoView?.({ block: 'start' });
+  }, []);
   const [hasReturn, setHasReturn] = useState(false);
+  const [joiningFriend, setJoiningFriend] = useState(false);
   // A manual Join or Create may still be waiting when a rename signs us in again.
   const latest = useRef({ revision: 0, auth: tokenState });
   const remember = useCallback(
@@ -326,7 +331,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
         onSubmit={handleJoin}
         busy={busy.join}
         error={errorOf('join')}
-        secondary={secondary || hasResume || hasReturn}
+        secondary={secondary || hasResume || hasReturn || joiningFriend}
       />
     </section>
   );
@@ -337,9 +342,8 @@ export default function MultiplayerHubPage(): React.ReactElement {
       </h2>
       <AwayGames
         onHasReturn={setHasReturn}
-        // The saved game moves above the local join form. Leave the hub
-        // at its new starting point when the player returns from the game.
-        onJoined={() => hub.current?.scrollIntoView?.({ block: 'start' })}
+        onJoiningChange={setJoiningFriend}
+        onJoined={showSavedGame}
         secondary={secondary || hasResume}
       />
     </section>
@@ -365,7 +369,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 md:mb-5">
         {asksPassword === false && (
           <DeviceName
-            localProfile={hasReturn}
+            localProfile={hasReturn || joiningFriend}
             onEditingChange={setEditingName}
             onRenamed={() => {
               latest.current = { revision: nameRevision + 1, auth: null };

@@ -17,6 +17,7 @@ jest.mock('@/lib/multiplayer/server/auth', () => ({
 }));
 
 const door = {
+  decide: jest.fn(),
   addresses: jest.fn(() => [{ name: 'eno1', address: '192.168.1.20' }]),
   status: jest.fn(() => ({ open: false as const })),
   open: jest.fn(async () => ({ ok: true as const })),
@@ -175,4 +176,41 @@ it('resumes an active battle only as its host and never takes a client address f
     roomCode: meta.matchId,
     resume: true,
   });
+});
+
+it('accepts device decisions only from the signed-in host of the requested game', async () => {
+  const decide = jest.fn(async () => ({ ok: true as const }));
+  setHomeDoor({ ...door, decide });
+  const allow = {
+    matchId: meta.matchId,
+    action: 'allow',
+    requestId: 'a-request',
+    playerId: 'pid_away',
+  };
+  jest
+    .mocked(authenticateRequest)
+    .mockResolvedValueOnce({ ok: false, reason: 'expired' });
+  expect((await call('POST', undefined, allow)).status).toBe(401);
+  jest
+    .mocked(authenticateRequest)
+    .mockResolvedValueOnce({ ok: true, playerId: 'other' } as never);
+  expect((await call('POST', undefined, allow)).status).toBe(403);
+  for (const extra of [
+    { action: 'forget' },
+    { action: 'decline', playerId: 'pid_away' },
+    { playerId: 42 },
+    { address: '127.0.0.1' },
+  ]) {
+    expect((await call('POST', undefined, { ...allow, ...extra })).status).toBe(
+      400,
+    );
+  }
+  expect(decide).not.toHaveBeenCalled();
+  expect((await call('POST', undefined, allow)).status).toBe(200);
+  expect(decide).toHaveBeenCalledWith(meta.matchId, {
+    action: 'allow',
+    requestId: 'a-request',
+    playerId: 'pid_away',
+  });
+  expect(door.open).not.toHaveBeenCalled();
 });

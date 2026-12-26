@@ -14,6 +14,7 @@ jest.mock('@/api-routes/routeHelpers', () => ({
 }));
 
 const door = {
+  decide: jest.fn(),
   addresses: jest.fn(() => []),
   status: jest.fn(() => ({ open: false as const })),
   open: jest.fn(),

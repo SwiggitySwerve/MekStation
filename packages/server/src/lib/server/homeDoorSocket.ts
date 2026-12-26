@@ -1,11 +1,21 @@
 /** Which match a guest's socket may join, and how the door turns one away. */
 
+import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 
+import type { IPlayerTokenScope } from '@/types/multiplayer/Player';
+
+import { verifyPlayerToken } from '@/lib/multiplayer/server/auth';
+import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
+import { readCredentialProtocol } from '@/lib/multiplayer/socketCredentialProtocol';
+import { decodeTokenFromWire } from '@/types/multiplayer/Player';
 import { logger } from '@/utils/logger';
 
+import type { IDoorGuests } from './homeDoorGuests';
 import type { IDoorGame } from './homeDoorPolicy';
 
+import { sessionOf } from './homeDoorCookies';
+import { returningGuest } from './homeDoorPlayers';
 import { isGameBattle } from './homeDoorRecord';
 
 /**
@@ -39,4 +49,55 @@ export function refuseUpgrade(socket: Duplex, status: string): void {
   socket.end(`HTTP/1.1 ${status}\r\nContent-Length: 0\r\n\r\n`, () =>
     socket.destroy(),
   );
+}
+
+/**
+ * A campaign guest's token carries no scope: the routes that answer for a
+ * campaign's battles refuse a scoped one. The door only takes it for this game.
+ */
+export function tokenScope(game: IDoorGame): IPlayerTokenScope | undefined {
+  return game.campaignId
+    ? undefined
+    : ({ kind: 'match', id: game.matchId } as const);
+}
+
+export async function upgradeGuest(
+  req: IncomingMessage,
+  socket: Duplex,
+  seats: { game: IDoorGame; guests: IDoorGuests },
+  accept: (
+    matchId: string,
+    wire: string,
+    playerId: string,
+    sessionCurrent: () => boolean,
+  ) => void,
+): Promise<void> {
+  const session = sessionOf(req, seats.game);
+  const guest = await returningGuest(seats, session);
+  if (!session || !guest || guest === 'not-playing')
+    return refuseUpgrade(socket, '403 Forbidden');
+  const matchId = await socketMatch(req.url, seats.game, guest);
+  if (!matchId) return refuseUpgrade(socket, '403 Forbidden');
+  const wire = readCredentialProtocol(req.headers['sec-websocket-protocol']);
+  const token = wire ? decodeTokenFromWire(wire) : null;
+  const verdict = token
+    ? await verifyPlayerToken(token, Date.now(), tokenScope(seats.game))
+    : null;
+  // A valid token of anyone else, the host included, is not this session's.
+  if (
+    !wire ||
+    !verdict?.ok ||
+    verdict.playerId !== guest.playerId ||
+    (!seats.game.campaignId && verdict.token.homeSession !== guest.homeSession)
+  )
+    return refuseUpgrade(socket, '401 Unauthorized');
+  // A restarted server has the guest book but no in-memory player profiles.
+  const { playerId, publicKey, displayName } = guest;
+  await getDefaultPlayerStore().getOrCreatePlayer({
+    playerId,
+    publicKey,
+    displayName,
+  });
+  const sessionCurrent = seats.guests.sessionCheck(session, playerId);
+  accept(matchId, wire, playerId, sessionCurrent);
 }

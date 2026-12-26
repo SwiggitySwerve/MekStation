@@ -215,14 +215,28 @@ function isUserFile(files: string, file: string): boolean {
 
 function checkDatabase(file: string): void {
   let database: DatabaseSync | null = null;
+  let hasGrants = false;
   try {
     database = new DatabaseSync(file, { readOnly: true });
     assertIntact(database);
+    // A grant is for one host. Even an empty profile must never inherit one.
+    const devices = database
+      .prepare(
+        "SELECT type FROM sqlite_master WHERE name = 'mp_home_devices' COLLATE NOCASE",
+      )
+      .get();
+    if (devices) {
+      hasGrants =
+        devices.type !== 'table' ||
+        !!database.prepare('SELECT 1 FROM mp_home_devices LIMIT 1').get();
+    }
   } catch {
     throw new Error('A database in the export is damaged.');
   } finally {
     database?.close();
   }
+  if (hasGrants)
+    throw new Error('The export contains home network device permissions.');
 }
 
 async function isDatabase(file: string): Promise<boolean> {

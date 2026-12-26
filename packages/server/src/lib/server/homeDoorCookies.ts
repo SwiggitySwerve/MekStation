@@ -32,9 +32,16 @@ export function sessionOf(
   req: IncomingMessage,
   game: IDoorGame,
 ): string | undefined {
+  return cookieOf(req, gameCookie(SESSION_COOKIE, game.matchId));
+}
+
+export function cookieOf(
+  req: IncomingMessage,
+  key: string,
+): string | undefined {
   for (const part of (req.headers.cookie ?? '').split(';')) {
     const [name, value] = part.trim().split('=');
-    if (name === gameCookie(SESSION_COOKIE, game.matchId)) return value;
+    if (name === key) return value;
   }
   return undefined;
 }

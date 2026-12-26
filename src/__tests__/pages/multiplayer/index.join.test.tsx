@@ -77,3 +77,26 @@ it.each([false, true])(
     ]);
   },
 );
+
+it('prioritizes a valid home request and restores local joining when the address is cleared', () => {
+  const { container } = renderHub();
+  const primary = () => [...container.querySelectorAll('button.bg-accent')];
+  const address = screen.getByLabelText('Address');
+  const code = screen.getByLabelText('Code');
+  fireEvent.change(address, { target: { value: '192.168.1.20' } });
+  expect(primary()).toEqual([
+    screen.getByRole('button', { name: 'Ask to Join' }),
+  ]);
+  expect(screen.getByTestId('device-name')).toHaveTextContent(
+    'Local Profile · Dana',
+  );
+  fireEvent.change(code, { target: { value: 'ABCD EFGH' } });
+  expect(primary()).toEqual([
+    screen.getByRole('button', { name: 'Join Game' }),
+  ]);
+  fireEvent.change(address, { target: { value: '' } });
+  expect(primary()).toEqual([
+    screen.getByRole('button', { name: 'Join Match' }),
+  ]);
+  expect(code).toHaveValue('ABCD EFGH');
+});

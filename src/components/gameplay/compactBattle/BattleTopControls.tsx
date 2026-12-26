@@ -167,6 +167,7 @@ export function BattleTopControls({
         >
           <span>
             <small data-testid="turn-number">Round {state.turn}</small>{' '}
+            {finished && <span aria-hidden="true">· </span>}
             <strong data-testid="phase-name" title={instruction}>
               {stage}
             </strong>{' '}

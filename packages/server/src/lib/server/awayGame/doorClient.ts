@@ -1,6 +1,6 @@
 /**
- * This computer's side of a friend's home door (homeDoor.ts): join with the
- * code, then ask for the guest's token, the game and its record.
+ * This computer's side of a friend's home door (homeDoor.ts): ask to join or
+ * give the code, then ask for the guest's token, the game and its record.
  */
 
 import type { ClientRequest, IncomingMessage } from 'node:http';
@@ -15,6 +15,12 @@ import type {
 
 import { lifecycleRulesRequestHeaders } from '@/lib/campaign/persistence/lifecycleReaderGate';
 import {
+  DEVICE_APPROVAL_UNCONFIRMED,
+  DEVICE_TRY_LATER,
+  HOME_RECORD_FEATURE,
+  HOME_RECORD_FEATURE_HEADER,
+} from '@/lib/multiplayer/homeDoorDevices';
+import {
   BATTLE_STARTED,
   DIFFERENT_GAME,
   RETURN_TO_GAME,
@@ -24,11 +30,15 @@ import { welcomePath } from '../homeDoorWelcome';
 import { campaignRecordSchema, type ICampaignRecord } from './campaignCopy';
 import { isDoorAddress, type IDoorAddress } from './doorAddress';
 import {
+  challengeSchema,
   gameSchema,
   identitySchema,
   passSchema,
   recordSchema,
+  waitingSchema,
+  type IDoorChallenge,
   type IDoorIdentity,
+  type IDoorWaiting,
 } from './doorAnswers';
 
 export type { IDoorIdentity } from './doorAnswers';
@@ -50,8 +60,9 @@ const PROBLEMS = {
   started: BATTLE_STARTED,
   'different-game': DIFFERENT_GAME,
   'bad-name': 'Type a name of up to 64 characters.',
-  'not-joined':
-    'The host did not let you in. Join again with the code on their screen.',
+  'not-joined': 'We couldn’t confirm access to this game.',
+  unconfirmed: DEVICE_APPROVAL_UNCONFIRMED,
+  busy: DEVICE_TRY_LATER,
   'not-a-door': 'That address did not answer like a MekStation home door.',
   unreachable:
     'The host could not be reached. Check the address, that their home network connection is on, and that their firewall lets MekStation through.',
@@ -69,6 +80,10 @@ export interface IDoorRefusal {
 export type DoorJoin =
   | { readonly kind: 'joined'; readonly session: string }
   | IDoorRefusal;
+
+export type DoorAdmission =
+  | DoorJoin
+  | ({ readonly kind: 'waiting' } & IDoorWaiting);
 
 export type DoorReply<T> =
   | { readonly kind: 'answer'; readonly value: T }
@@ -95,6 +110,14 @@ export interface IDoorClient {
     name: string;
     returnMatchId?: string;
   }): Promise<DoorJoin>;
+  challenge(name: string): Promise<DoorReply<IDoorChallenge>>;
+  request(proof: {
+    nonce: string;
+    name: string;
+    publicKey: string;
+    signature: string;
+  }): Promise<DoorAdmission>;
+  check(ticket: string): Promise<DoorAdmission>;
   identity(): Promise<DoorReply<IDoorIdentity>>;
   game(): Promise<DoorReply<IDoorGameInfo>>;
   /** The address that opens the game in this friend's browser, once. */
@@ -130,13 +153,15 @@ function joinResult({ status, cookies }: IAnswer): DoorJoin {
     : refused('not-a-door');
 }
 
-/** A 200 whose JSON fits the schema; a 403 is the door not knowing us. */
+/** A successful reply must fit the schema; a 403 is the door not knowing us. */
 function jsonResult<T>(
   { status, body }: IAnswer,
   schema: z.ZodType<T>,
+  expected = 200,
 ): DoorReply<T> {
   if (status === 403) return refused('not-joined');
-  if (status !== 200) return refused('not-a-door');
+  if (status === 429) return refused('blocked');
+  if (status !== expected) return refused('not-a-door');
   let json: unknown;
   try {
     json = JSON.parse(body);
@@ -219,18 +244,65 @@ export function createDoorClient(options: IDoorClientOptions): IDoorClient {
     return 'kind' in answer ? answer : jsonResult(answer, schema);
   }
 
+  const post = (path: string, form: Record<string, string>) =>
+    send('POST', path, SMALL, new URLSearchParams(form).toString());
+
+  function enter(answer: IAnswer | IDoorRefusal): DoorJoin {
+    if ('kind' in answer) return answer;
+    const result = joinResult(answer);
+    if (result.kind === 'joined') sessions = [result.session];
+    return result;
+  }
+
+  // Device requests have no code. The host deliberately gives no reason
+  // when a decision or its pickup is no longer available.
+  async function devicePost(
+    path: string,
+    form: Record<string, string>,
+  ): Promise<IAnswer | IDoorRefusal> {
+    const answer = await post(path, form);
+    if ('kind' in answer) return answer;
+    if (answer.status === 403) return refused('unconfirmed');
+    if (answer.status === 429) return refused('busy');
+    return answer;
+  }
+
+  function admission(answer: IAnswer | IDoorRefusal): DoorAdmission {
+    if ('kind' in answer) return answer;
+    if (answer.status !== 202) return enter(answer);
+    const result = jsonResult(answer, waitingSchema, 202);
+    return result.kind === 'answer'
+      ? { kind: 'waiting', ...result.value }
+      : result;
+  }
+
   return {
     async join({ code, name, returnMatchId }) {
-      const form = new URLSearchParams({ code, name });
-      // Older hosts ignore extra fields on /door. A separate endpoint makes
-      // them refuse a saved return rather than join whichever game is open.
-      if (returnMatchId !== undefined) form.set('returnMatchId', returnMatchId);
-      const path = returnMatchId === undefined ? '/door' : RETURN_TO_GAME;
-      const answer = await send('POST', path, SMALL, form.toString());
-      if ('kind' in answer) return answer;
-      const result = joinResult(answer);
-      if (result.kind === 'joined') sessions = [result.session];
-      return result;
+      return enter(
+        returnMatchId === undefined
+          ? await post('/door', { code, name })
+          : await post(RETURN_TO_GAME, { code, name, returnMatchId }),
+      );
+    },
+
+    async challenge(name) {
+      const answer = await devicePost('/door/challenge', { name });
+      return 'kind' in answer ? answer : jsonResult(answer, challengeSchema);
+    },
+
+    async request({ nonce, name, publicKey, signature }) {
+      return admission(
+        await devicePost('/door/request', {
+          nonce,
+          name,
+          publicKey,
+          signature,
+        }),
+      );
+    },
+
+    async check(ticket) {
+      return admission(await devicePost('/door/check', { ticket }));
     },
 
     identity: () => ask('POST', '/api/door/identity', identitySchema),
@@ -253,6 +325,7 @@ export function createDoorClient(options: IDoorClientOptions): IDoorClient {
         `/api/door/record/${encodeURIComponent(matchId)}/${from}`,
         recordSchema,
         RECORD_PAGE,
+        { [HOME_RECORD_FEATURE_HEADER]: HOME_RECORD_FEATURE },
       ),
 
     campaign: (campaignId) =>

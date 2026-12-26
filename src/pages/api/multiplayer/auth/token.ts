@@ -24,27 +24,18 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import type { IVaultIdentity } from '@/types/vault';
-
 import { consumeE2ETokenTtlOverride } from '@/api-routes/e2eTokenTtlRoute';
-import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
-import { rejectMissingPassword } from '@/lib/api/passwordNeeded';
-import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
 import {
-  API_KDF_RATE_LIMIT,
-  API_OPEN_SIGN_IN_RATE_LIMIT,
-  applySecurityHeaders,
-  clientRateLimitKey,
-  parseBody,
-  rateLimit,
-  rejectRateLimited,
-} from '@/lib/api/security';
+  rejectLimitedSignIn,
+  unlockMultiplayerIdentity,
+} from '@/api-routes/multiplayerIdentity';
+import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
+import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
+import { applySecurityHeaders, parseBody } from '@/lib/api/security';
 import { TokenIssueBodySchema } from '@/lib/api/securitySchemas';
 import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
 import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
 import { playName } from '@/services/vault/identityLimits';
-import { getIdentityRepository } from '@/services/vault/IdentityRepository';
-import { isOpenKey, unlockIdentity } from '@/services/vault/IdentityService';
 import { encodeTokenForWire } from '@/types/multiplayer/Player';
 
 // =============================================================================
@@ -91,20 +82,7 @@ export default async function handler(
   if (!body) return;
   const { password, displayName, ttlMs } = body;
 
-  const limit =
-    password === undefined
-      ? rateLimit(
-          clientRateLimitKey(req, 'multiplayer-auth-token-open'),
-          API_OPEN_SIGN_IN_RATE_LIMIT,
-        )
-      : rateLimit(
-          clientRateLimitKey(req, 'multiplayer-auth-token'),
-          API_KDF_RATE_LIMIT,
-        );
-  if (!limit.ok) {
-    rejectRateLimited(res, limit);
-    return;
-  }
+  if (rejectLimitedSignIn(req, res, password)) return;
   // The E2E-only route may supply a short default for exactly one normal
   // vault mint. An explicit caller value always wins and production keeps
   // the one-hour default because no guarded route can arm an override.
@@ -113,28 +91,8 @@ export default async function handler(
     MAX_TTL_MS,
   );
 
-  // Load + unlock the active identity. We never persist the unlocked
-  // identity beyond this request — the decrypted private key lives in
-  // function scope and is GC'd after the token is signed.
-  const repository = getIdentityRepository();
-  const stored = await repository.getActive();
-  if (rejectMissingPassword(req, res, stored)) return;
-  if (!stored) {
-    res.status(404).json({ error: 'No vault identity configured' });
-    return;
-  }
-  if (password === undefined && !isOpenKey(stored.encryptedPrivateKey)) {
-    res.status(400).json({ error: 'Password is required' });
-    return;
-  }
-
-  let identity: IVaultIdentity;
-  try {
-    identity = await unlockIdentity(stored, password);
-  } catch {
-    res.status(401).json({ error: 'Wrong password. Check it and try again.' });
-    return;
-  }
+  const identity = await unlockMultiplayerIdentity(req, res, password);
+  if (!identity) return;
 
   try {
     const token = await issuePlayerToken(identity, { ttlMs: ttl });
