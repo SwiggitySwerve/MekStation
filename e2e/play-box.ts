@@ -225,6 +225,16 @@ async function run() {
         await expect(
           other.game.getByRole('heading', { name: 'Check the Battle' }),
         ).toBeVisible();
+        await other.game.getByRole('link', { name: 'Not Now' }).click();
+        await expect(
+          other.game.getByRole('heading', { name: 'Not Opened' }),
+        ).toBeVisible();
+        await other.game
+          .getByRole('link', { name: 'Back to Check the Battle' })
+          .click();
+        await expect(
+          other.game.getByRole('link', { name: 'Open the Current Game' }),
+        ).toBeVisible();
         console.log(
           'PROOF other lobby stayed put with 409',
           other.match.matchId,

@@ -228,6 +228,7 @@ describe('Layout', () => {
 
       expect(screen.getByRole('main')).toHaveClass(
         'scroll-pb-[calc(5rem+env(safe-area-inset-bottom,0px))]',
+        'max-md:has-[[data-action-bar]]:scroll-pb-[calc(13rem+env(safe-area-inset-bottom,0px))]',
         'md:scroll-pb-0',
       );
     });

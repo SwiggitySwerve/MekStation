@@ -159,7 +159,7 @@ export function HomeDoorPanel({
   const stop = (
     <Button
       variant={inBattle ? 'danger' : 'secondary'}
-      className={inBattle ? 'shrink-0' : 'shrink-0 max-md:scroll-mb-56'}
+      className="shrink-0"
       aria-describedby={
         inBattle
           ? designs
@@ -350,7 +350,7 @@ export function HomeDoorPanel({
                   {!seatsFull && status.guests.length === 0 && (
                     <Disclosure
                       title="Network Help"
-                      className="open:basis-full max-md:scroll-mb-56 [&>div]:px-0 [&>summary]:px-1"
+                      className="open:basis-full [&>div]:px-0 [&>summary]:px-1"
                     >
                       If the address does not open on the other device, let
                       MekStation (port {status.port}) through this computer’s
@@ -359,7 +359,7 @@ export function HomeDoorPanel({
                   )}
                 </div>
               </div>
-              <figure className="flex shrink-0 flex-col items-center gap-1 max-md:scroll-mb-56 max-md:[&>svg]:scroll-mb-24">
+              <figure className="flex shrink-0 flex-col items-center gap-1">
                 <PictureCode
                   text={scanLink(status.url, status.code, status.matchId)}
                   label="Picture code with the address and the code"
