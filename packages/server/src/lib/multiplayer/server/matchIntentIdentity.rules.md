@@ -16,7 +16,7 @@
 
 The host omits inquiries from socket logs. An inquiry without a reply gets one read-only retry on the next heartbeat. A second missed reply releases the queue with an unconfirmed answer. A later definitive answer replaces that notice in place until dismissal. When two players end the same phase, the second press receives a private acknowledgement without a second command. The tab retains that acknowledgement on the same history and checks the order again after a rewind. An absent receipt for a concession vote or an active decision routed through the lobby also means unconfirmed. These decisions can persist outside the journal. A failed shot resolved during End Phase belongs to an earlier declaration and cannot refuse the phase advance.
 
-Only lobby setup can be retried after replay. A battle order is never resubmitted on reload or reconnect. During live publication recovery only a confirmed commit can request an exact retry on a heartbeat.
+Only lobby setup can be retried at replay end. The client never resubmits an unanswered battle decision. A host-confirmed commit awaiting publication keeps its exact heartbeat retry across a reconnect on the same history. An unconfirmed status or a timeout cannot cancel it. A definitive answer or a history replacement stops the retry. A fresh page retains only the read-only inquiry.
 
 ## If persistence is interrupted
 
