@@ -2480,7 +2480,7 @@ test('aims a staged weapon from the ranked list, locks its torso and edits split
   await capture('wheel-320');
   await expectFiringRow(other);
   await other.tap();
-  await expect(grip).toHaveAttribute('aria-expanded', 'false');
+  await expect(grip).toHaveAttribute('aria-expanded', 'true');
   await expect(fire).toBeDisabled();
   await expect(other).toHaveAttribute('aria-pressed', 'true');
   expect((await draft(page)).attack.assignments).toEqual([]);
@@ -2737,7 +2737,7 @@ test('drags the weapon wheel and aims on the map without moving the camera or ch
     'weapon-toggle-'.length,
   );
   await laser.tap();
-  await expect(grip).toHaveAttribute('aria-expanded', 'false');
+  await expect(grip).toHaveAttribute('aria-expanded', 'true');
   await expect(enemy(/Thunderbolt/)).toHaveAttribute(
     'data-target-number',
     number!,

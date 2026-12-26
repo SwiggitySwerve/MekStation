@@ -53,6 +53,7 @@ export function WeaponWheel({
   );
   const wheel = useWeaponWheel(
     selected ? rows.indexOf(selected) : 0,
+    target,
     available,
     (index) => onAim(rows[index].weaponId),
   );

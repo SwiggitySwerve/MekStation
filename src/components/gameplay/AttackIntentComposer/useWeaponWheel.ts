@@ -1,7 +1,9 @@
 /**
  * Drag the edge up or down like a wheel, or slide left onto a visible
  * choice. A mouse may also scroll over the wheel and rest on a mount to
- * preview it. Browsing stays local. Only a completed pick starts aiming.
+ * preview it. Browsing stays local. Only a completed pick starts aiming. The
+ * open arc stays for more picks until a target is chosen, a press outside it,
+ * Escape or its grip.
  */
 import type React from 'react';
 
@@ -49,6 +51,7 @@ function wheelSlots(count: number, center: number): IWheelSlot[] {
 
 export function useWeaponWheel(
   selected: number,
+  target: string | null,
   available: readonly boolean[],
   pick: (index: number) => void,
 ): IWeaponWheel {
@@ -56,6 +59,8 @@ export function useWeaponWheel(
   const [pointed, setPointed] = useState<number | null>(null);
   const grip = useRef<HTMLButtonElement>(null);
   const drag = useRef<IDrag | null>(null);
+  // The last pick stays highlighted when the mouse leaves the arc.
+  const picked = useRef<number | null>(null);
   const suppress = useRef(false);
   const handledSpace = useRef(false);
   const count = available.length;
@@ -66,13 +71,21 @@ export function useWeaponWheel(
     ? wheelSlots(count, center)
     : [{ index: selected, offset: 0 }];
 
-  const close = useCallback((restoreFocus = true) => {
-    if (drag.current?.moved) suppress.current = true;
-    drag.current = null;
-    setPointed(null);
-    setPreview(null);
-    if (restoreFocus) grip.current?.focus({ preventScroll: true });
+  /** Turn the arc to a mount, or close it with null. */
+  const roll = useCallback((index: number | null, under?: number | null) => {
+    picked.current = null;
+    setPointed(under ?? null);
+    setPreview(index);
   }, []);
+  const close = useCallback(
+    (restoreFocus = true) => {
+      if (drag.current?.moved) suppress.current = true;
+      drag.current = null;
+      roll(null);
+      if (restoreFocus) grip.current?.focus({ preventScroll: true });
+    },
+    [roll],
+  );
 
   useEffect(() => {
     if (!expanded) return;
@@ -95,9 +108,17 @@ export function useWeaponWheel(
     };
   }, [expanded, close]);
 
+  // The picks went to this target; the arc would cover its shot's controls.
+  useEffect(() => {
+    if (target) close(false);
+  }, [target, close]);
+
+  /** Pick from the open arc, which stays where it is for the next pick. */
   function choose(index: number) {
-    close();
-    if (available[index]) pick(index);
+    if (!available[index]) return;
+    picked.current = index;
+    setPointed(index);
+    pick(index);
   }
   // Keep damaged and spent weapons inspectable in the arc, but skip them
   // when rolling to a ready mount. A complete revolution returns to start.
@@ -139,7 +160,7 @@ export function useWeaponWheel(
     const mount = (e.target as Element).closest('[data-wheel-offset]');
     const offset = Number(mount?.getAttribute('data-wheel-offset'));
     const slot = mount && slots.find((s) => s.offset === offset);
-    setPointed(slot ? slot.index : null);
+    setPointed(slot ? slot.index : picked.current);
   }
   const multiple = count > 1;
   // Scrolling opens the arc and rolls it, exactly like the arrow keys.
@@ -148,8 +169,7 @@ export function useWeaponWheel(
     multiple,
     (direction) => {
       if (drag.current) return;
-      setPointed(null);
-      setPreview(step(center, direction));
+      roll(step(center, direction));
     },
   );
 
@@ -198,8 +218,7 @@ export function useWeaponWheel(
         }
       }
       const next = position(e, d);
-      setPreview(next.center);
-      setPointed(next.pointed);
+      roll(next.center, next.pointed);
     },
     onPointerUp(e) {
       const d = drag.current;
@@ -209,18 +228,18 @@ export function useWeaponWheel(
       suppress.current = true;
       const next = position(e, d);
       const index = next.pointed ?? next.center;
-      if (
+      close();
+      const stayed =
         index === d.start &&
         Math.abs(e.clientY - d.y) < WEAPON_WHEEL_STEP / 2 &&
-        d.x - e.clientX <= 26
-      )
-        close();
-      else choose(index);
+        d.x - e.clientX <= 26;
+      if (!stayed && available[index]) pick(index);
     },
     onPointerCancel: cancel,
     onPointerOver: hover,
     onPointerLeave(e) {
-      if (e.pointerType === 'mouse' && !drag.current) setPointed(null);
+      if (e.pointerType === 'mouse' && !drag.current)
+        setPointed(picked.current);
     },
     onLostPointerCapture(e) {
       // Transferring from a button to the rail also emits lostcapture.
@@ -243,15 +262,11 @@ export function useWeaponWheel(
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       const key = e.key;
       handledSpace.current = false;
-      const turnTo = (index: number) => {
-        setPointed(null);
-        setPreview(index);
-      };
       if (key === 'Escape' && (expanded || drag.current)) close();
       else if (key === 'ArrowUp' || key === 'ArrowDown')
-        turnTo(step(center, key === 'ArrowUp' ? -1 : 1));
+        roll(step(center, key === 'ArrowUp' ? -1 : 1));
       else if (key === 'Home' || key === 'End')
-        turnTo(step(key === 'Home' ? count - 1 : 0, key === 'Home' ? 1 : -1));
+        roll(step(key === 'Home' ? count - 1 : 0, key === 'Home' ? 1 : -1));
       else if (
         (key === 'Enter' || key === ' ') &&
         expanded &&
@@ -273,10 +288,7 @@ export function useWeaponWheel(
     input: multiple ? input : {},
     slots,
     choose,
-    toggle: () => (expanded ? close() : setPreview(selected)),
-    turn: (delta: number) => {
-      setPointed(null);
-      setPreview(step(center, delta));
-    },
+    toggle: () => (expanded ? close() : roll(selected)),
+    turn: (delta: number) => roll(step(center, delta)),
   };
 }

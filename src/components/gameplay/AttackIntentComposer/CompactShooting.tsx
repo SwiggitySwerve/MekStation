@@ -62,27 +62,21 @@ interface ICompactShootingProps extends TwistControlProps {
   readonly refusal: string | null;
 }
 
-/** A deliberate tap on the closed mount pins it for a group shot. The
- * wheel contributes one replaceable choice. Apply either only when the
- * store accepts a visible target, using its fresh legality and forecasts. */
+/** Every pick, on the closed mount or in the open wheel, waits until a target
+ * is chosen; picking it again takes it off. Apply the waiting mounts only when
+ * the store accepts a visible target, using its fresh legality and forecasts. */
 function useStagedMounts(
   target: string | null,
   rows: readonly IWeaponPaletteRow[],
   onToggle: (id: string) => void,
 ) {
   const clearFocus = useGameplaySelector((s) => s.focusAttackTarget);
-  const [pinned, pin] = useState<readonly string[]>([]);
-  const [armed, arm] = useState<string | null>(null);
-  const waiting = React.useMemo(
-    () => (armed && !pinned.includes(armed) ? [...pinned, armed] : pinned),
-    [pinned, armed],
-  );
+  const [waiting, setWaiting] = useState<readonly string[]>([]);
   const applied = useRef<readonly string[] | null>(null);
   useEffect(() => {
     if (!target || !waiting.length || applied.current === waiting) return;
     applied.current = waiting;
-    pin([]);
-    arm(null);
+    setWaiting([]);
     for (const id of waiting) {
       const row = rows.find((r) => r.weaponId === id);
       if (
@@ -95,22 +89,18 @@ function useStagedMounts(
         onToggle(id);
     }
   }, [waiting, target, rows, onToggle]);
-  const toggle = (id: string) => {
-    if (target) onToggle(id);
-    else {
-      arm(null);
-      pin(
-        waiting.includes(id)
-          ? waiting.filter((old) => old !== id)
-          : [...waiting, id],
-      );
-    }
-  };
+  const stage = (id: string) =>
+    setWaiting(
+      waiting.includes(id)
+        ? waiting.filter((old) => old !== id)
+        : [...waiting, id],
+    );
+  const toggle = (id: string) => (target ? onToggle(id) : stage(id));
   const aim = (id: string) => {
     // A new wheel pick is an invitation to tap any enemy, including the
     // last one. Clearing only working focus keeps all assigned shots intact.
     clearFocus(null);
-    arm(id);
+    stage(id);
   };
   return { waiting, toggle, aim };
 }
