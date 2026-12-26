@@ -1465,6 +1465,34 @@ test('widening the window under the game master tools loses neither the selectio
   expect(await draft(page)).toEqual(staged);
 });
 
+test('a phone on its side shows the movement tools whole beside Hold Position @game', async ({
+  page,
+}) => {
+  await startMobile(page);
+  await page.setViewportSize(viewport(844, 390));
+  await orders(page).tap();
+  const area = panel(page);
+  await area.getByRole('button', { name: 'More movement options' }).tap();
+  const tool = (name: string) =>
+    area.getByRole('button', { name, exact: true }).tap();
+  await tool('Movement Cost');
+  const ledger = page.getByTestId('movement-cost-ledger');
+  const total = ledger.getByText('Total', { exact: true });
+  await expect(total).toBeInViewport({ ratio: 1 });
+  const hold = (await page.getByTestId('movement-lock-in-btn').boundingBox())!;
+  const cost = (await area
+    .getByRole('button', { name: 'Movement Cost' })
+    .boundingBox())!;
+  expect(hold.x + hold.width).toBeLessThanOrEqual(cost.x);
+  await tool('Unit Actions');
+  await expect(
+    area.getByRole('button', { name: 'Cancel', exact: true }),
+  ).toBeInViewport({ ratio: 1 });
+  await expect(
+    area.getByRole('button', { name: /^Dump Ammunition/ }).first(),
+  ).toBeInViewport({ ratio: 1 });
+});
+
 test('short viewports retain camera controls, guarded exit and navigation @game', async ({
   page,
 }, info) => {
