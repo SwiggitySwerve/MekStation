@@ -87,6 +87,7 @@ export type IClientEventName =
 /** What `streamReplaced` tells. */
 export interface IStreamReplaced {
   readonly matchId: string;
+  /** Orders safe to mention on every side of a shared screen. */
   readonly clearedPendingIntentCount: number;
   /** Present when a rewind this page had not heard of was the cause. */
   readonly wentBackTo?: IWentBackTo;
@@ -351,10 +352,14 @@ const SERVER_MESSAGE_HANDLERS: Record<
     if (wentBackTo) emit('wentBackTo', wentBackTo);
     if (start.replacesStream === true || changedGeneration) {
       forgetAppliedStream(state);
-      const clearedPendingIntentCount = sameGeneration
-        ? 0
-        : state.pendingIntents.size;
+      let clearedPendingIntentCount = 0;
       if (!sameGeneration) {
+        // Votes get side-specific answers. Even the generic warning would
+        // tell the next side that somebody had given an order.
+        for (const { envelope } of state.pendingIntents.values()) {
+          if (envelope.kind !== 'Intent' || !isPrivateVote(envelope.intent))
+            clearedPendingIntentCount++;
+        }
         state.pendingIntents.clear();
         state.historyChanged = true;
       }

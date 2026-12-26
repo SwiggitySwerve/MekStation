@@ -390,6 +390,29 @@ it.each([
   },
 );
 
+it.each([false, true])(
+  'excludes team votes from the public rewind notice (public order %s)',
+  (publicOrder) => {
+    const page = openPage();
+    const replaced = jest.fn();
+    page.client.on('streamReplaced', replaced);
+    page.join();
+    page.client.send({ kind: 'Concede', side: 'player', proposalOnly: true });
+    page.client.send({ kind: 'DeclineConcede', side: 'player' });
+    if (publicOrder) page.client.send({ kind: 'AdvancePhase' });
+    page.join(AFTER_REWIND, { replacesStream: true });
+    expect(replaced).toHaveBeenCalledWith(
+      expect.objectContaining({
+        clearedPendingIntentCount: publicOrder ? 1 : 0,
+      }),
+    );
+    expect(page.inquiries()).toEqual(
+      page.orders().map(({ intentId }) => intentId),
+    );
+    page.client.close();
+  },
+);
+
 it('does not claim a concession vote was missed without a journal receipt', () => {
   const page = openPage();
   page.join();
