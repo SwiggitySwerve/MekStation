@@ -28,12 +28,10 @@ export function hostedResultOptions(
     seats,
     sideAssignments = [],
     mission = false,
-    hidden = false,
   }: {
     readonly seats?: readonly IMatchSeat[];
     readonly sideAssignments?: readonly ISideAssignment[];
     readonly mission?: boolean;
-    readonly hidden?: boolean;
   },
 ): {
   readonly both: boolean;
@@ -44,7 +42,7 @@ export function hostedResultOptions(
     ? sideAssignmentsOfSeats(seats.filter(isPlayingSeat))
     : sideAssignments;
   const sides = sidesOfPlayer(players, playerId);
-  const both = !mission && new Set(players.map(({ side }) => side)).size === 2;
+  const humanSides = new Set(players.map(({ side }) => side)).size;
   const speaksFor = (side: string) =>
     sides.some((held) => held === side) &&
     (sides.length === 1 ||
@@ -52,11 +50,11 @@ export function hostedResultOptions(
         (other) => other.side === side && other.playerId !== playerId,
       ));
   return {
-    both,
+    both: !mission && humanSides === 2,
     speaksFor,
-    // New hidden missions require a nondeploying host at launch. Existing
-    // missions still need their host to rule against the computer.
-    alone: mission || (!hidden && !both && sides.length === 1),
+    // needsGameMaster guards new launches. In a running battle against the
+    // computer, even a hidden save from before that guard needs a ruling.
+    alone: mission || (humanSides === 1 && sides.length === 1),
   };
 }
 

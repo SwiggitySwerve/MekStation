@@ -449,3 +449,35 @@ it.each([true, false])(
     expect(await endings()).toHaveLength(1);
   },
 );
+
+it.each([true, false])(
+  'keeps the host ruling after reopening a hidden standalone battle against AI, journal=%s',
+  async (authority) => {
+    battle = await CrewBattle.open({
+      authority,
+      versus: true,
+      aiGuest: true,
+      neverJoined: ['guest'],
+      meta: (meta) => ({
+        ...meta,
+        config: {
+          ...meta.config,
+          customObjective: 'Hold the gate.',
+          fogOfWar: true,
+        },
+      }),
+    });
+    _setCombatJournalAuthorityModeForTests('enabled');
+    await battle.restart();
+    await battle.join('host');
+    expect(battle.host.isJournalAuthorityEnabled()).toBe(authority);
+    expect(refusals(await say('host', 'player', 'player'))).toHaveLength(1);
+    expect(refusals(await say('host', undefined, 'player'))).toEqual([]);
+    await battle.restart();
+    expect(battle.state.result).toMatchObject({
+      winner: 'player',
+      reason: 'objective',
+    });
+    expect(await endings()).toHaveLength(1);
+  },
+);

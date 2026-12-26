@@ -97,38 +97,47 @@ it('marks a new draw proposal so it cannot answer a simultaneous offer', () => {
   });
 });
 
-it('offers the host a ruling in an already running hidden co-op mission', () => {
-  const session = startGame(
-    createGameSession(
-      {
-        mapRadius: 8,
-        turnLimit: 20,
-        victoryConditions: ['custom:Hold the gate.'],
-        optionalRules: [],
-        fogOfWar: true,
-      },
-      [pilot('a', Player), pilot('b', Opponent)],
-    ),
-    Player,
-  );
-  const controls = networkedResultControls({
-    session,
-    playerId: 'host',
-    side: Player,
-    seats: [],
-    mission: true,
-    enabled: true,
-    onSend: jest.fn(),
-  });
-  render(
-    <>
-      {controls.ruling}
-      {controls.claim}
-    </>,
-  );
-  const ruling = screen.getByText('Declare Result as Game Master');
-  expect(ruling).toBeVisible();
-  fireEvent.click(ruling);
-  expect(screen.getByTestId('ruling-player')).toBeEnabled();
-  expect(screen.queryByTestId('declare-result')).toBeNull();
-});
+it.each([true, false])(
+  'offers a ruling in a running hidden battle against the computer, mission=%s',
+  (mission) => {
+    const session = startGame(
+      createGameSession(
+        {
+          mapRadius: 8,
+          turnLimit: 20,
+          victoryConditions: ['custom:Hold the gate.'],
+          optionalRules: [],
+          fogOfWar: true,
+        },
+        [pilot('a', Player), pilot('b', Opponent)],
+      ),
+      Player,
+    );
+    const controls = networkedResultControls({
+      session,
+      playerId: 'host',
+      side: Player,
+      seats: mission
+        ? []
+        : defaultSeats('1v1').map((seat, i) =>
+            i === 0
+              ? { ...seat, occupant: { playerId: 'host', displayName: 'Host' } }
+              : { ...seat, kind: 'ai' as const, occupant: null },
+          ),
+      mission,
+      enabled: true,
+      onSend: jest.fn(),
+    });
+    render(
+      <>
+        {controls.ruling}
+        {controls.claim}
+      </>,
+    );
+    const ruling = screen.getByText('Declare Result as Game Master');
+    expect(ruling).toBeVisible();
+    fireEvent.click(ruling);
+    expect(screen.getByTestId('ruling-player')).toBeEnabled();
+    expect(screen.queryByTestId('declare-result')).toBeNull();
+  },
+);

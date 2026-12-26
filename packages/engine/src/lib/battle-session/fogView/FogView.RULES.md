@@ -71,7 +71,9 @@ tell that the other side has entries.
   closed until the battle ends. A computer cannot agree, so with hidden
   information the lobby needs either a player on each side or a game
   master. In a hidden co-op mission with a custom objective the host must
-  stay in Command HQ. Concede is a separate order.
+  stay in Command HQ. A host already playing against the computer in a
+  saved battle or mission can still rule on its objective. Concede is a
+  separate order.
 - Agree applies only to the proposal the player saw. Both sides count how
   often that side has proposed that result, using only public proposals.
   Older guests can still answer with a current viewer head. Without either

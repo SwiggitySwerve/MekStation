@@ -742,7 +742,6 @@ async function refuseForeignUnitCommand(
       seats: meta.seats,
       sideAssignments,
       mission: !!coopMission,
-      hidden: meta.config.fogOfWar,
     });
     if (side === undefined) {
       if (intent.answer !== undefined || proposalNumber !== undefined)

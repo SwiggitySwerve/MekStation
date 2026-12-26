@@ -57,7 +57,6 @@ function resultAtLaunch({
   );
   const { both, alone } = hostedResultOptions(hostPlayerId, {
     seats,
-    hidden: config.fogOfWar,
   });
   if (needsGameMaster(config, hostPlays, both))
     return {

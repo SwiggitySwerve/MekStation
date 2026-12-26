@@ -68,7 +68,6 @@ export function networkedResultControls({
   const options = hostedResultOptions(playerId, {
     seats,
     mission,
-    hidden: session.config.fogOfWar,
   });
   const declare =
     (speaker: typeof side, answer = false) =>
