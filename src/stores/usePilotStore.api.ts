@@ -22,7 +22,12 @@ import {
   PilotStatus,
   PilotType,
 } from '@/types/pilot';
-import { loadJson, readJson, sendRequest } from '@/utils/loadJson';
+import {
+  loadJson,
+  NoAnswerError,
+  readJson,
+  sendRequest,
+} from '@/utils/loadJson';
 import { answerFrom, holds, sendOnce } from '@/utils/lostAnswer';
 import { newRecordId } from '@/utils/uuid';
 
@@ -40,6 +45,7 @@ import {
   type IPilotChange,
   type IPilotRead,
   jsonRequest,
+  unansweredPurchases,
   withVaultAwards,
 } from './pilotAnswers';
 import {
@@ -246,7 +252,7 @@ export async function refreshPilotLogic(
  *
  * When the answer is lost, the pilot is read again, as soon as the server
  * answers, and `stored` tells whether the change is in it. The change itself
- * is never sent twice.
+ * is never sent twice, except a purchase, which the server counts once.
  *
  * Nothing says in which order the server handled two requests that were out
  * together. So when anything touched the pilot in the vault while this one was
@@ -259,7 +265,7 @@ export async function refreshPilotLogic(
  * until it arrives `vaultLoaded` says the vault is not complete.
  */
 export async function sendPilotChange(
-  { id, path, init, removes = false, stored }: IPilotChange,
+  { id, path, init, removes = false, purchase, stored }: IPilotChange,
   set: PilotSetFn,
   get: PilotGetFn,
 ): Promise<PilotChangeResponse> {
@@ -271,7 +277,15 @@ export async function sendPilotChange(
     const answer = (await response.json()) as PilotChangeResponse;
     return { answer, status: response.status };
   };
+  const sendAgain = () =>
+    send().catch((error: Error) => {
+      // The server's own crash page is an answer, but not one about this.
+      throw error.name === 'SyntaxError'
+        ? new Error('The server could not store the change. Try again.')
+        : new NoAnswerError('The change got no answer');
+    });
   const readBack = async () => {
+    if (!stored) return sendAgain();
     const now = await readPilotAgain(id, set, get);
     const answer: PilotChangeResponse = answerFrom(stored(now, before));
     return { answer, status: 200 };
@@ -282,6 +296,7 @@ export async function sendPilotChange(
       set({ error });
     });
     if (lost) set({ error: null });
+    if (purchase) unansweredPurchases.delete(purchase);
     const unknown =
       status === 404 || answer.errorCode === PilotErrorCode.NotFound;
     if (unknown) {
@@ -294,7 +309,7 @@ export async function sendPilotChange(
     if (answer.pilots)
       for (const pilot of answer.pilots)
         showPilot(pilot.id, pilot, read, set, get);
-    else if (!lost)
+    else if (!lost || purchase)
       await showAnswer(answer, before, read, { id, removes }, set, get);
     if (!get().vaultLoaded && !listLoading()) void get().loadPilots();
     return answer;
@@ -589,6 +604,7 @@ export function clearUnsavedPilotAwards(ids: Iterable<string>): void {
  * moves on rather than back to 0, so no load still out counts as the latest.
  */
 export function resetPilotRequestsForTests(): void {
+  unansweredPurchases.clear();
   awardSaves.clear();
   readsInFlight.clear();
   loadsSent += 1;

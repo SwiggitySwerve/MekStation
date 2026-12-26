@@ -54,6 +54,7 @@ function makeHost() {
     detachSocket: jest.fn(),
     handleSessionJoin: jest.fn().mockResolvedValue(undefined),
     handleIntent: jest.fn().mockResolvedValue([]),
+    recordIsClosed: jest.fn().mockResolvedValue(false),
     noteHeartbeat: jest.fn(),
     noteInbound: jest.fn(),
     notePong: jest.fn(),
@@ -315,6 +316,37 @@ describe('bindMultiplayerSocketConnection', () => {
       'socket',
     );
     expect(socket.closes).toEqual([]);
+  });
+
+  it.each([
+    ['names', false],
+    ['does not name', true],
+  ])('%s the kind of an order in the log', async (_what, hidden) => {
+    const socket = new MockWireSocket();
+    const host = makeHost();
+    host.recordIsClosed.mockResolvedValue(hidden);
+    const log = jest.fn();
+    await bindMultiplayerSocketConnection({
+      socket,
+      registry: makeRegistry(host),
+      matchId: 'match-live',
+      verifiedPlayerId: 'pid_guest',
+      logger: { ...quietLogger, log },
+    });
+    socket.inbound({
+      kind: 'Intent',
+      matchId: 'match-live',
+      ts: new Date().toISOString(),
+      playerId: 'pid_guest',
+      intentId: 'intent-1',
+      intent: { kind: 'AdvancePhase' },
+    });
+    await flushAsyncHandlers();
+    await flushAsyncHandlers();
+
+    const lines = log.mock.calls.join('\n');
+    expect(lines).toContain('intent dispatched matchId=match-live');
+    expect(lines.includes('AdvancePhase')).toBe(!hidden);
   });
 
   it('refuses an Intent that smuggles a client roll at the door, with the intentId, and dispatches nothing', async () => {

@@ -1,8 +1,18 @@
 /** The stored match as one of its members may read it. */
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
-import { fogAccess } from './fogFrames';
+import { fogAccess, leadsFoggedMatch } from './fogFrames';
 import { recordIsClosed } from './fogMatchAdmission';
+
+/**
+ * Whether the full record stays closed to this player. The host of a battle
+ * with hidden information reads it before the end only without a side in it.
+ */
+export function recordIsClosedTo(meta: IMatchMeta, playerId: string): boolean {
+  return (
+    recordIsClosed(meta) && !(meta.config && leadsFoggedMatch(meta, playerId))
+  );
+}
 
 /**
  * While a match hides information, its list of units names every design and

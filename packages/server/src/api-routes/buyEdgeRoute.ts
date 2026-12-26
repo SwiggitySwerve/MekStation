@@ -23,6 +23,7 @@ const schema = z.object({
 
 export const buyEdgeRoute = (req: NextApiRequest, res: NextApiResponse): void =>
   spendPilotXp(req, res, {
+    what: 'edge',
     schema,
     invalid: 'Invalid Edge request',
     price: ({ edge, campaign }) =>

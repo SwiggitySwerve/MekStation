@@ -42,7 +42,7 @@ describe('EventLogDisplay movement animation sync', () => {
       <EventLogDisplay
         events={filterEventsForMovementAnimations(
           events,
-          [{ mapId: 'map-1', kind: 'movement', eventSequence: 1 }],
+          [{ mapId: 'map-1', kind: 'movement', eventId: 'event-1' }],
           'map-1',
         )}
       />,

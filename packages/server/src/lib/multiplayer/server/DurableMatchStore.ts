@@ -1753,8 +1753,25 @@ export class DurableMatchStore
   /** The public key this computer signs its records with. */
   recordKey = (): string => this.record.publicKey();
 
-  /** Deletes a kept copy; never a match that is led here. */
-  forgetKeptRecord = (matchId: string): void => this.exchange.forget(matchId);
+  /**
+   * Puts a whole record in place of the kept copy of the same match, in one
+   * transaction: when it is refused, the copy stays as it was.
+   */
+  replaceKeptRecord = (input: IAdoptedMatchRecord): MatchRecordCatchUp => {
+    let result: MatchRecordCatchUp | undefined;
+    try {
+      this.db
+        .transaction(() => {
+          this.exchange.forget(input.header.matchId);
+          result = this.adoptMatchRecord(input);
+          if (result.kind === 'refused') throw new Error(result.message);
+        })
+        .immediate();
+    } catch (error) {
+      if (result?.kind !== 'refused') throw error;
+    }
+    return result!;
+  };
 
   /** Where a kept record was taken from; null for a match led here. */
   keptFrom = (matchId: string): string | null => this.record.keptFrom(matchId);

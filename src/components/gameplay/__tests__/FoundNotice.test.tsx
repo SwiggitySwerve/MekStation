@@ -1,0 +1,86 @@
+import '@testing-library/jest-dom';
+import { act, render, screen } from '@testing-library/react';
+
+import type { FogDetail, IFogContact } from '@/types/gameplay/FogView';
+
+import { Facing, GameSide } from '@/types/gameplay';
+import { makeToken } from '@/utils/gameplay/__tests__/combatProjectionShared/fixtures';
+
+import { FOUND_NOTICE_MS, FoundNotice } from '../FoundNotice';
+
+type Contacts = Readonly<Record<string, IFogContact>>;
+
+const contact = (
+  detail: FogDetail,
+  more: Partial<IFogContact> = {},
+): IFogContact => ({
+  detail,
+  seen: true,
+  turn: 2,
+  lastKnown: { position: { q: 1, r: 0 }, facing: Facing.North },
+  ...more,
+});
+const token = (unitId: string, name: string) =>
+  makeToken({ unitId, name, side: GameSide.Opponent });
+const TOKENS = [
+  token('red-1', 'Warhammer WHM-6R'),
+  token('red-2', 'Locust LCT-1V'),
+  token('red-3', 'Atlas AS7-D'),
+];
+
+function show(contacts: Contacts = {}) {
+  const notice = (now: Contacts) => (
+    <FoundNotice contacts={now} tokens={TOKENS} />
+  );
+  const { rerender } = render(notice(contacts));
+  return (now: Contacts) => rerender(notice(now));
+}
+const notice = () => screen.queryByTestId('found-notice');
+
+describe('the notice that the own side found a unit', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('tells each step, and names the unit only once it is identified', () => {
+    const look = show();
+    expect(notice()).not.toBeInTheDocument();
+    look({ 'red-1': contact('contact') });
+    expect(notice()).toHaveTextContent('New Contact');
+    expect(notice()).not.toHaveTextContent('Warhammer');
+    look({ 'red-1': contact('identified') });
+    expect(notice()).toHaveTextContent('Identified: Warhammer');
+    look({ 'red-1': contact('exact') });
+    expect(notice()).toHaveTextContent('Fully Known: Warhammer');
+  });
+
+  it('goes by itself, and is not repeated', () => {
+    const look = show();
+    look({ 'red-1': contact('contact') });
+    act(() => jest.advanceTimersByTime(FOUND_NOTICE_MS));
+    expect(notice()).not.toBeInTheDocument();
+    look({ 'red-1': contact('contact', { turn: 3 }) });
+    expect(notice()).not.toBeInTheDocument();
+  });
+
+  it('tells several units in one line', () => {
+    const look = show();
+    look({
+      'red-1': contact('contact'),
+      'red-2': contact('contact'),
+      'red-3': contact('exact'),
+    });
+    expect(notice()).toHaveTextContent('Fully Known: Atlas');
+    expect(notice()).toHaveTextContent('2 New Contacts');
+  });
+
+  it('says nothing of what was known before or told by the game master', () => {
+    const look = show({ 'red-1': contact('identified') });
+    look({
+      'red-1': contact('identified', { seen: false }),
+      'red-2': contact('exact', { seen: false, told: true }),
+    });
+    expect(notice()).not.toBeInTheDocument();
+    look({ 'red-1': contact('identified') });
+    expect(notice()).not.toBeInTheDocument();
+  });
+});

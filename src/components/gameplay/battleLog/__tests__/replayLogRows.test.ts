@@ -8,6 +8,7 @@ import {
 import { SHAKE_OFF_SWARM_REASON } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { FIRE_CHECK_REASON } from '@/utils/gameplay/unitsInFire';
 
+import { openingSign } from '../BattleLogWords';
 import { replayLog } from '../replayLogRows';
 
 const T = GameEventType;
@@ -87,6 +88,59 @@ it('says that hard flying took structure, and names no place', () => {
   expect(rows([opening, event(1, T.DamageApplied, strained)])).toEqual([
     'Structure damaged: 4 structural integrity left',
   ]);
+});
+
+it('tells a hit on an enemy not known exactly without what is left of it', () => {
+  // A hidden battle leaves out the armor and structure left.
+  const shown = (damage: number, location: string, locationDestroyed = false) =>
+    event(1, T.DamageApplied, {
+      unitId: 'o1',
+      damage,
+      location,
+      locationDestroyed,
+    });
+  expect(rows([opening, shown(5, 'left_arm')])).toEqual(['Damaged: 5 LA']);
+  expect(rows([opening, shown(5, 'left_arm', true)])).toEqual([
+    'LA destroyed: 5 LA',
+  ]);
+  expect(rows([opening, shown(3, 'platoon')])).toEqual([
+    'Platoon loses 3 troopers',
+  ]);
+  expect(rows([opening, shown(2, 'trooper_1')])).toEqual([
+    'Trooper 1 damaged: 2 damage',
+  ]);
+});
+
+it('tells what the game master showed in one short row with the eye', () => {
+  const revealed = (id: number, payload: object) =>
+    event(id, T.UnitRevealed, { unitId: 'o1', ...payload });
+  const log = replayLog([
+    opening,
+    revealed(1, { detail: 'contact' }),
+    revealed(2, { detail: 'identified' }),
+    revealed(3, { detail: 'exact', toSide: GameSide.Player }),
+  ]).flatMap((turn) => turn.rows);
+  expect(
+    log.slice(1).map(({ actor, text, result }) => [actor?.name, text, result]),
+  ).toEqual([
+    ['Locust', 'Shown (GM)', 'Position'],
+    ['Locust', 'Shown (GM)', 'Rough Condition'],
+    ['Locust', 'Shown (GM) to Player', 'Everything'],
+  ]);
+  expect(openingSign(log[1].text)?.icon).toBe('eye');
+});
+
+it('says that an old recording did not apply a blow to a vehicle', () => {
+  const vehicle = event(0, T.GameCreated, {
+    units: [{ id: 'o1', name: 'Scorpion', side: 'opponent', vehicleInit: {} }],
+  });
+  const blow = { unitId: 'o1', damage: 5, location: 'left_arm' };
+  expect(
+    rows([
+      vehicle,
+      event(1, T.DamageApplied, { ...blow, locationDestroyed: false }),
+    ]),
+  ).toEqual(['Hit for 5, not applied in this older recording']);
 });
 
 it('shows a critical hit taken back beside the hit, with the icon of a repair', () => {

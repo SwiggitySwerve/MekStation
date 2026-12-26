@@ -2,6 +2,8 @@
 import type { IGameState, IUnitGameState } from '@/types/gameplay';
 import type { IFoggedContact } from '@/utils/gameplay/viewerTokenVisibility';
 
+import { aeroState } from '@/utils/gameplay/aerospace/flightStatus';
+
 const total = (points: Readonly<Record<string, number>> = {}): number =>
   Object.values(points).reduce((sum, each) => sum + each, 0);
 
@@ -25,11 +27,18 @@ export function foggedContactOf(
     return { lastKnown, seenOnTurn: contact.turn, told: contact.told };
   const unit = units[unitId];
   if (contact.detail === 'exact' || !unit) return null;
+  const flight = aeroState(unit);
   return {
     lastKnown,
     inSight: {
       identified: contact.detail === 'identified',
       armorPercent: armorPercent(unit),
+      ...(flight && {
+        flight: {
+          altitude: flight.altitude,
+          velocity: flight.currentVelocity,
+        },
+      }),
     },
   };
 }

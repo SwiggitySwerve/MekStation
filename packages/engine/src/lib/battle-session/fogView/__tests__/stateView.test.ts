@@ -5,12 +5,19 @@ import type {
 } from '@/types/gameplay';
 import type { FogDetail, IFogContact } from '@/types/gameplay/FogView';
 
-import { GameSide } from '@/types/gameplay';
+import { GameSide, TokenUnitType } from '@/types/gameplay';
+import {
+  createAerospaceCombatState,
+  type IAerospaceCombatState,
+} from '@/utils/gameplay/aerospace/state';
 import { deriveState } from '@/utils/gameplay/gameState';
+import { isAirborneGameUnit } from '@/utils/gameplay/groundToGround';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { missionStanding } from '@/utils/gameplay/objectives/battleMissionStanding';
 import { missionGoal } from '@/utils/gameplay/objectives/battleMissionText';
 
+import { unitStateToToken } from '../../unitStateToToken';
+import { foggedContactOf } from '../foggedContact';
 import { buildFogView } from '../stateView';
 import { fogBattle } from './fogBattle.test-helpers';
 
@@ -193,6 +200,113 @@ describe('a field of an enemy unit', () => {
 
   it('names no unit to a watcher that only one side knows', () => {
     expect(viewWith(red, {}, 'watcher')).not.toMatch(/(blue|red)-[12]/);
+  });
+});
+
+describe('an enemy aircraft in sight', () => {
+  const aircraft = (
+    over: Partial<IAerospaceCombatState> = {},
+  ): IUnitGameState => ({
+    ...red,
+    unitType: 'Aerospace',
+    combatState: {
+      kind: 'aero',
+      state: {
+        ...createAerospaceCombatState({
+          maxSI: 6,
+          armorByArc: { nose: 30, leftWing: 20, rightWing: 20, aft: 15 },
+          heatSinks: 11,
+          fuelPoints: 400,
+          safeThrust: 7,
+          maxThrust: 11,
+          altitude: 5,
+          currentVelocity: 3,
+        }),
+        ...over,
+      },
+    },
+  });
+  const seen = (detail: FogDetail, unit = aircraft()): IUnitGameState =>
+    (
+      JSON.parse(viewWith(unit, { 'red-1': contact(detail, true) })) as {
+        state: { units: Record<string, IUnitGameState> };
+      }
+    ).state.units['red-1'];
+  const info = { name: 'Unknown Contact', side: GameSide.Opponent };
+
+  it.each(['contact', 'identified', 'exact'] as const)(
+    'shows its altitude and speed when known as "%s"',
+    (detail) => {
+      expect(unitStateToToken('red-1', seen(detail), info)).toMatchObject({
+        unitType: TokenUnitType.Aerospace,
+        altitude: 5,
+        velocity: 3,
+      });
+      const landed = aircraft({ altitude: 0, airborneState: 'grounded' });
+      expect(isAirborneGameUnit(seen(detail))).toBe(true);
+      expect(isAirborneGameUnit(seen(detail, landed))).toBe(false);
+    },
+  );
+
+  it('says on its card how high and how fast it flies, and that one landed', () => {
+    const card = (unit: IUnitGameState) =>
+      foggedContactOf(
+        {
+          units: { 'red-1': seen('contact', unit) },
+          fogView: {
+            contacts: { 'red-1': contact('contact', true) },
+            activeSide: null,
+            activeUnitId: null,
+          },
+        },
+        'red-1',
+      )?.inSight;
+    expect(card(aircraft())).toMatchObject({
+      flight: { altitude: 5, velocity: 3 },
+    });
+    const landed = aircraft({
+      altitude: 0,
+      currentVelocity: 0,
+      airborneState: 'grounded',
+    });
+    expect(card(landed)).toMatchObject({
+      flight: { altitude: 0, velocity: 0 },
+    });
+    expect(card(red)).not.toHaveProperty('flight');
+  });
+
+  it('keeps the rest of its sheet back until it is known exactly', () => {
+    const other = aircraft({
+      maxSI: 7,
+      currentSI: 2,
+      armorByArc: { nose: 1, leftWing: 2, rightWing: 3, aft: 4 },
+      armorByArcMax: { nose: 5, leftWing: 6, rightWing: 7, aft: 8 },
+      heat: 9,
+      heatSinks: 10,
+      fuelRemaining: 12,
+      bombs: { he: 2, cluster: 0 },
+      controlRollsFailed: 1,
+      outOfControl: true,
+      thrustPenalty: 2,
+      engineHits: 1,
+      fuelDepleted: true,
+      avionicsDamaged: true,
+      crewStunned: true,
+      baseSafeThrust: 5,
+      baseMaxThrust: 8,
+      nextVelocity: 6,
+    });
+    for (const detail of ['contact', 'identified'] as const)
+      expect(seen(detail, other)).toEqual(seen(detail));
+    expect(seen('exact', other).combatState).toEqual(
+      JSON.parse(JSON.stringify(other.combatState)),
+    );
+  });
+
+  it('shows nothing of its flight once it is out of sight', () => {
+    const lost = (over: Partial<IAerospaceCombatState>) =>
+      viewWith(aircraft(over), { 'red-1': contact('exact', false) });
+    expect(lost({ altitude: 9, currentVelocity: 8 })).toBe(lost({}));
   });
 });
 

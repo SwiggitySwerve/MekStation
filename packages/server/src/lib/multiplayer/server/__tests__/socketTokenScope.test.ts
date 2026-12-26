@@ -100,6 +100,7 @@ function makeHost() {
     handleSessionJoin: jest.fn().mockResolvedValue(undefined),
     handleIntent: jest.fn().mockResolvedValue([]),
     noteInbound: jest.fn(),
+    recordIsClosed: jest.fn().mockResolvedValue(false),
     releaseConnection: jest.fn(),
   };
   return host;
