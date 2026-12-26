@@ -140,7 +140,13 @@ async function reviewRules(page: Page): Promise<void> {
   const review = page.getByRole('button', {
     name: 'I Have Reviewed These Rules',
   });
-  const reviewed = page.getByText('You reviewed these rules.');
+  const reviewed = page
+    .getByTestId('shared-battle-rules')
+    .locator('summary')
+    .filter({
+      hasText:
+        /You reviewed these rules\.|Every member has reviewed these rules\./,
+    });
   await expect(review.or(reviewed)).toBeVisible();
   if (await review.isVisible()) await review.click();
   await expect(reviewed).toBeVisible();
@@ -185,7 +191,7 @@ export async function pickForces(
   // The host opens with the main force; until the guest hears of it, that
   // force looks free and Deploy would take it.
   await expect(guest.getByTestId('mission-forces')).toContainText(
-    /The Game Master: (?!Not Picked Yet)/,
+    /Mission Host \(Host\): (?!Not Picked Yet)/,
   );
   await deploy(guest, 'Second Lance');
   if (ally) {

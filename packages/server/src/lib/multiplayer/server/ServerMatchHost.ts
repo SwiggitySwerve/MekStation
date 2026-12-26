@@ -1385,6 +1385,7 @@ export class ServerMatchHost {
       meta,
       this.session.getSession(),
       this.lifecycle.hasPlayer,
+      this.playerRefs,
       this.askedPlayers(),
     );
   }

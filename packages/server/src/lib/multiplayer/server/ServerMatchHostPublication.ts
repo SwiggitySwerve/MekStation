@@ -2,6 +2,7 @@ import type {
   IMatchStore,
   IPublicationOutboxStore,
 } from '@/lib/multiplayer/server/IMatchStore';
+import type { IRefusalContext } from '@/lib/multiplayer/server/intentRefusal';
 import type {
   IMatchCommandBatch,
   MatchBatchAppendResult,
@@ -45,8 +46,7 @@ export interface ICommitThenPublishResult {
 }
 
 /** Dependencies of `commitThenPublish`. */
-export interface ICommitThenPublishDeps {
-  readonly matchId: string;
+export interface ICommitThenPublishDeps extends IRefusalContext {
   readonly events: readonly IGameEvent[];
   readonly intentId?: string;
   readonly appendEvent: (event: IGameEvent) => Promise<unknown>;
@@ -126,7 +126,7 @@ export async function commitThenPublish(
   } catch (error) {
     if (!(error instanceof UnreadableStoredEventError)) throw error;
     const refusal = intentRefusalMessage(
-      input.matchId,
+      input,
       'INTERNAL_ERROR',
       error.message,
       input.intentId,
@@ -170,7 +170,7 @@ export async function commitThenPublish(
       await deps.appendEvent(event);
     } catch (e) {
       const err = intentRefusalMessage(
-        deps.matchId,
+        deps,
         'STORE_FAILURE',
         e instanceof Error ? e.message : 'Store append failed',
         deps.intentId,
@@ -284,7 +284,7 @@ async function commitBatchThenPublishFromRows(
     });
   } catch (e) {
     const err = intentRefusalMessage(
-      deps.matchId,
+      deps,
       'STORE_FAILURE',
       e instanceof Error ? e.message : 'Store append failed',
       deps.intentId,
@@ -298,7 +298,7 @@ async function commitBatchThenPublishFromRows(
   }
   if (result.kind === 'integrity-conflict' && result.superseded) {
     const err = intentRefusalMessage(
-      deps.matchId,
+      deps,
       'STALE_BRANCH',
       'superseded-command',
       deps.intentId,
@@ -308,7 +308,7 @@ async function commitBatchThenPublishFromRows(
   }
   if (result.kind !== 'committed') {
     const err = intentRefusalMessage(
-      deps.matchId,
+      deps,
       'STORE_FAILURE',
       result.kind,
       deps.intentId,

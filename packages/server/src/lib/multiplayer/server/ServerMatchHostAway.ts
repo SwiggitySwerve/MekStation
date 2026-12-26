@@ -85,8 +85,11 @@ export function withoutAbsence(
 type Vote = IAwayState['votes'][number];
 
 /** Here: connected and not marked as away. */
-const isHereIn =
-  (ctx: IServerMatchHostLobbyContext, { away }: IMatchMeta) =>
+export const isAtTheTable =
+  (
+    ctx: Pick<IServerMatchHostLobbyContext, 'isConnected'>,
+    { away }: IMatchMeta,
+  ) =>
   (playerId: string): boolean =>
     ctx.isConnected(playerId) && !away?.marked.includes(playerId);
 
@@ -112,7 +115,7 @@ function isInQuestion(
   const held = heldWith(meta, slotId);
   if (!held) return false;
   return standIn === null
-    ? isHereIn(ctx, meta)(held.playerId) &&
+    ? isAtTheTable(ctx, meta)(held.playerId) &&
         !ctx.askedPlayers().includes(held.playerId)
     : ctx.awaitedSlots().some((each) => held.slotIds.includes(each));
 }
@@ -124,7 +127,9 @@ const mayStandIn = (
 ): boolean =>
   standIn === null ||
   standIn === COMPUTER_CONTROLLER ||
-  standInsFor(meta.seats ?? [], slotId, isHereIn(ctx, meta)).includes(standIn);
+  standInsFor(meta.seats ?? [], slotId, isAtTheTable(ctx, meta)).includes(
+    standIn,
+  );
 
 /** The metadata with one more answer; throws why it is refused. */
 function withAnswer(
@@ -140,7 +145,7 @@ function withAnswer(
     meta.seats ?? [],
     meta.hostPlayerId,
     asked,
-    isHereIn(ctx, meta),
+    isAtTheTable(ctx, meta),
   );
   if (!deciders.includes(by))
     throw new LobbyStateError(`${by} does not decide about ${asked}`);
@@ -165,7 +170,7 @@ function agreedVote(
     meta.seats ?? [],
     meta.hostPlayerId,
     slotId,
-    isHereIn(ctx, meta),
+    isAtTheTable(ctx, meta),
   );
   const votes = (meta.away?.votes ?? []).filter(
     (vote) => vote.slotId === slotId && deciders.includes(vote.by),
@@ -274,6 +279,7 @@ export async function handleAwayIntent(
     counted?.meta ?? stored.meta,
     ctx.session.getSession(),
     ctx.isConnected,
+    ctx.playerRefs,
     ctx.askedPlayers(),
     intentId,
   );

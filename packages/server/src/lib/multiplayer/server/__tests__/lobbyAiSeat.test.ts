@@ -295,6 +295,10 @@ it('tells a guest the setup and the unit each seat starts with', async () => {
     mapRadius: 8,
     terrain: TerrainPreset.HeavyWoods,
     mapNumber: 7,
+    roles: {
+      reveals: [],
+      goesBack: [{ playerId: 'host', displayName: 'Host' }],
+    },
     goal: 'Custom Objective · 5\u00a0Turns',
     rules: [
       'Heavy Woods Terrain',

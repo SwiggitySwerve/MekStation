@@ -3,49 +3,44 @@ import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/section
 
 import { shellCuts } from './shellCuts';
 
-/** The left leg stands ahead of the right one and the right forearm is higher
- * than the left one, so each has its own heights. */
+/** Cut between the centres of whole plates at both display sizes.
+ * The body faces slightly left and carries the right arm higher. */
 export const crusaderCuts = shellCuts(
   'crusader-original',
   (cut, { out, above }) => {
     switch (cut.section) {
       case S.HEAD:
-        // The neck and the hatches beside the jaw stay with the chest.
-        return [above(81.35, 7.8, -5)];
+        return [above(80.5, 8, -1)];
       case S.LEFT_TORSO:
-        // The flanks sit closer to the middle than the sides of the helmet.
-        return [out(-8.2), out(-3, undefined, [0, 75])];
+        return [out(-8.15)];
       case S.RIGHT_TORSO:
-        return [out(7.2), out(3, undefined, [0, 75])];
+        return [out(7.1)];
       case S.LEFT_UPPER_ARM:
-        return [out(-19.2)];
+        return [out(-14)];
       case S.RIGHT_UPPER_ARM:
-        return [out(18)];
+        return [out(14)];
       case S.LEFT_FOREARM:
-        return [out(-19.2, undefined, [0, 68])];
+        return [out(-14, undefined, [-1, 65])];
       case S.RIGHT_FOREARM:
-        return [out(18, undefined, [0, 72])];
+        return [out(14, undefined, [-1, 69])];
       case S.LEFT_HAND:
-        // The fist reaches back into the launcher, which stays on the forearm.
-        return [
-          out(-19.2, [25, 100], [0, 68]),
-          out(-19.2, [15.4, 25], [58, 63]),
-        ];
+        // The socket stays on the arm when the fist comes off.
+        return [out(-14, [18, 100])];
       case S.RIGHT_HAND:
-        return [out(18, [25, 100], [0, 72]), out(18, [15.4, 25], [62.2, 67.7])];
+        return [out(14, [18, 100])];
       case S.LEFT_THIGH:
-        return [out(-3)];
+        // The twelve waist joints stay with the pelvis.
+        return [out(-4, undefined, [-1, 58])];
       case S.RIGHT_THIGH:
-        return [out(3)];
+        return [out(4, undefined, [-1, 58])];
       case S.LEFT_SHIN:
-        // The point of the knee guard stands in front of the thigh.
-        return [out(-3, undefined, [-1, 41.5]), out(-3, [11, 100], [-1, 48])];
+        return [out(-4, undefined, [-1, 42.5])];
       case S.RIGHT_SHIN:
-        return [out(3, undefined, [-1, 43])];
+        return [out(4, undefined, [-1, 42.5])];
       case S.LEFT_FOOT:
-        return [out(-3, undefined, [-1, 10.5])];
+        return [out(-4, undefined, [-1, 11])];
       case S.RIGHT_FOOT:
-        return [out(3, undefined, [-1, 10.5])];
+        return [out(4, undefined, [-1, 11])];
       default:
         return [cut];
     }
