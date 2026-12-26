@@ -18,11 +18,14 @@ import type {
 } from '@/types/campaign/UnitReadiness';
 
 import { projectRepairBay } from '@/lib/campaign/inventory/projectCampaignInventory';
-import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
+import {
+  isRosterPilotDeparted,
+  isRosterPilotDeployable,
+  PILOT_STATUS_WORDS,
+} from '@/lib/campaign/personnel/statusRules';
 import { guardUnitIds } from '@/lib/campaign/prisoners/guardDuty';
 import { isActiveRefitOrder } from '@/lib/campaign/refit/refitPipeline';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
 import { whyUnitStaysHome } from '@/types/campaign/unitStaysHome';
 
@@ -246,7 +249,7 @@ export function selectUnitReadiness({
         code: 'pilot_unavailable',
         severity: 'blocker',
         subjectId: unit.unitId,
-        message: `${pilot.pilotName} ${pilot.departureReason ? `has ${pilot.departureReason}` : `is ${pilot.status === CampaignPilotStatus.OnLeave ? 'on leave' : pilot.status}`} and cannot deploy.`,
+        message: `${pilot.pilotName} ${isRosterPilotDeparted(pilot) ? 'has' : 'is'} ${pilot.departureReason ?? PILOT_STATUS_WORDS[pilot.status]} and cannot deploy.`,
       });
     }
   } else {
