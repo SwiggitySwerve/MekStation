@@ -5,6 +5,11 @@ import {
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { isPlayerIdShape } from '@/lib/multiplayer/server/playerIdFromPublicKey';
 import {
+  signInPasswordLimit,
+  DISPLAY_NAME_MAX_LENGTH,
+} from '@/services/vault/identityLimits';
+import { PASSWORD_NEEDED } from '@/services/vault/passwordNeeded';
+import {
   decodeTokenFromWire,
   type IPlayerToken,
 } from '@/types/multiplayer/Player';
@@ -32,7 +37,8 @@ export interface ILocalSeatWriteOutcome {
 interface IOperatorInput {
   seatId: LocalSeatId;
   expectedGeneration: number;
-  operatorPassword: string;
+  /** Absent when the primary identity has no password. */
+  operatorPassword?: string;
 }
 export type LocalSeatWriteInput = IOperatorInput &
   (
@@ -53,6 +59,7 @@ const messages: Record<string, string> = {
   OPERATOR_DENIED: 'Primary vault password was refused.',
   OPERATOR_IDENTITY_REQUIRED:
     'Create a primary vault identity in Settings first.',
+  OPERATOR_PASSWORD_NEEDED: PASSWORD_NEEDED,
   LOCAL_SEAT_DENIED: 'Local seat credentials were refused.',
   LOCAL_SEAT_THROTTLED: 'Local seat requests are throttled.',
   GENERATION_CONFLICT:
@@ -254,14 +261,22 @@ function mintFailureCode(choice: CoopCredentialChoice, status: number): string {
   return 'REQUEST_FAILED';
 }
 
-/** One request per explicit submit; no retry, no response/error text reflection. */
+/**
+ * One request per explicit submit; no retry, no response/error text reflection.
+ * Only a primary identity can be without a password; a local seat always has
+ * its own, which tells the players at this computer apart.
+ */
 export async function mintCoopCredential(
   choice: CoopCredentialChoice,
-  password: string,
+  password: string | undefined,
 ): Promise<IMintedCoopCredential> {
   if (!isCoopCredentialChoice(choice))
     throw new LocalSeatRequestError(0, 'INVALID_CHOICE');
-  if (!password || password.length > 512)
+  if (
+    password === undefined
+      ? choice !== 'primary'
+      : !password || password.length > signInPasswordLimit(choice === 'primary')
+  )
     throw new LocalSeatRequestError(401, deniedCode(choice));
   try {
     const response = await fetch(
@@ -316,7 +331,7 @@ export async function mintCoopCredential(
       typeof body.token !== 'string' ||
       typeof body.displayName !== 'string' ||
       !body.displayName.trim() ||
-      body.displayName.length > 64
+      body.displayName.length > DISPLAY_NAME_MAX_LENGTH
     )
       throw new LocalSeatRequestError(502, 'INVALID_TOKEN');
     return { wireToken: body.token, token, displayName: body.displayName };

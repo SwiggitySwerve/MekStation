@@ -26,6 +26,15 @@ export const API_KDF_RATE_LIMIT: IRateLimitPolicy = {
   windowMs: 60_000,
 };
 
+/**
+ * Signing in without a password: nothing can be guessed and no key is derived,
+ * and every opened page does it once.
+ */
+export const API_OPEN_SIGN_IN_RATE_LIMIT: IRateLimitPolicy = {
+  maxRequests: 60,
+  windowMs: 60_000,
+};
+
 export const API_MUTATION_RATE_LIMIT: IRateLimitPolicy = {
   maxRequests: 5,
   windowMs: 60_000,
@@ -86,6 +95,16 @@ export function parseBody<T>(
 
 const LOOPBACK_PEER =
   /^(127\.\d{1,3}\.\d{1,3}\.\d{1,3}|::1|::ffff:127\.\d{1,3}\.\d{1,3}\.\d{1,3})$/;
+
+/**
+ * Whether the connection itself comes from this computer. No header counts:
+ * where the server listens on more than loopback, as in a container, any
+ * neighbour can write `Host: localhost`. An unknown peer is not this computer.
+ */
+export function isLoopbackConnection(req: NextApiRequest): boolean {
+  const peer = req.socket?.remoteAddress;
+  return peer !== undefined && LOOPBACK_PEER.test(peer);
+}
 
 /**
  * Rate-limit key for one client. `X-Forwarded-For` is client-supplied, so it is

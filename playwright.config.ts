@@ -82,8 +82,8 @@ export default defineConfig({
   /* Retry on CI only */
   retries: process.env.CI ? 2 : 0,
 
-  /* One on CI for stability, three locally: each is a whole browser. */
-  workers: process.env.CI ? 1 : 3,
+  /* One: tests that share a server replace each other's identity. */
+  workers: 1,
 
   /* Test timeout - 30s default, can be overridden per test */
   timeout: 30 * 1000,

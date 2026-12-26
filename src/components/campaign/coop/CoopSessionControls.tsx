@@ -8,6 +8,7 @@ import {
   needsHostSignIn,
   signInAsHost,
 } from '@/stores/campaign/coopSessionActions';
+import { useAsksPassword } from '@/stores/useIdentityStore';
 import {
   getCoopMatchId,
   type ICoopSession,
@@ -41,7 +42,7 @@ const DIALOGS: Record<
   },
   host: {
     title: 'Host Co-op Session',
-    text: 'You stay the game master of this campaign. When the session is open, share the room code shown at the top of the campaign.',
+    text: 'You stay the game master of this campaign. When the session is open, let friends on other devices join under Home Network. The room code at the top of the campaign works on this computer.',
     confirm: 'Host Session',
     busy: 'Starting...',
     cancel: 'Cancel',
@@ -74,6 +75,7 @@ export function CoopSessionControls({
   const [action, setAction] = useState<SessionAction | null>(null);
   const sectionRef = useRef<HTMLElement>(null);
   const hostsSession = useHostsCoopSession(coopSession);
+  const asksPassword = useAsksPassword() === true;
   if (coopSession && !hostsSession) return null;
   const hosting = coopSession !== undefined;
   const matchId = getCoopMatchId(coopSession);
@@ -107,12 +109,13 @@ export function CoopSessionControls({
           ? 'You are not signed in as the host here, so changes cannot be saved.'
           : hosting
             ? 'Ending the session disconnects everyone. The campaign stays yours.'
-            : 'Play this campaign with friends: they join with a room code.'}
+            : 'Play this campaign with friends at home or at this computer.'}
       </p>
       {action && (
         <CoopSessionDialog
           action={action}
           matchId={matchId}
+          asksPassword={asksPassword}
           onClose={() => setAction(null)}
           onDone={action === 'sign-in' ? onSignedIn : undefined}
           fallbackFocusRef={sectionRef}
@@ -126,12 +129,15 @@ export function CoopSessionControls({
 function CoopSessionDialog({
   action,
   matchId,
+  asksPassword,
   onClose,
   onDone,
   fallbackFocusRef,
 }: {
   readonly action: SessionAction;
   readonly matchId?: string;
+  /** Whether the host's identity has a password. */
+  readonly asksPassword: boolean;
   readonly onClose: () => void;
   readonly onDone?: () => void;
   readonly fallbackFocusRef: React.RefObject<HTMLElement | null>;
@@ -142,19 +148,16 @@ function CoopSessionDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Read on every render: a refused sign-in is dropped while this is open.
-  const askPassword = action !== 'end' || needsHostSignIn(matchId);
+  const showsPassword =
+    asksPassword && (action !== 'end' || needsHostSignIn(matchId));
   const formId = useId();
   const descriptionId = useId();
-  useDialogFocus(askPassword ? passwordRef : confirmRef, fallbackFocusRef);
+  useDialogFocus(showsPassword ? passwordRef : confirmRef, fallbackFocusRef);
 
   const submit = async (event: React.FormEvent): Promise<void> => {
     event.preventDefault();
     const password = passwordRef.current?.value ?? '';
     if (passwordRef.current) passwordRef.current.value = '';
-    if (askPassword && !password) {
-      setError('Enter your vault password.');
-      return;
-    }
     setBusy(true);
     setError(null);
     try {
@@ -207,7 +210,7 @@ function CoopSessionDialog({
         <p id={descriptionId} className="text-text-theme-secondary text-sm">
           {dialog.text}
         </p>
-        {askPassword && (
+        {showsPassword && (
           <div className="mt-4">
             <Input
               label="Vault Password"

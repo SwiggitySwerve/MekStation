@@ -169,6 +169,7 @@ const PINNED_ROUTE_URLS: readonly string[] = [
   '/api/vault/folders/[id]/items',
   '/api/vault/folders/[id]/share',
   '/api/vault/identity',
+  '/api/vault/identity/password',
   '/api/vault/identity/unlock',
   '/api/vault/permissions/bulk',
   '/api/vault/share',
@@ -315,6 +316,7 @@ describe('guarded direct handlers', () => {
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'POST',
         headers: { host: '127.0.0.1:3600', origin: 'http://127.0.0.1:3600' },
+        socket: { remoteAddress: '127.0.0.1' } as never,
         body: body as never,
       });
       await handler(req, res);
@@ -617,6 +619,7 @@ const ROUTE_CLASSES: ReadonlyArray<readonly [string, string, string]> = [
   ['delete', 'DELETE', '/api/forces/abc'],
   ['token credential', 'POST', '/api/multiplayer/auth/token'],
   ['unlock credential', 'POST', '/api/vault/identity/unlock'],
+  ['password change', 'POST', '/api/vault/identity/password'],
   ['local-seats credential', 'POST', '/api/multiplayer/auth/local-seats'],
   ['multiplayer lobby', 'GET', '/api/multiplayer/lobbies'],
   ['multiplayer create', 'POST', '/api/multiplayer/matches'],

@@ -2,9 +2,8 @@
  * Multiplayer lobby room-code surface.
  */
 import { useRouter } from 'next/router';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import type { MatchLoadFailure } from '@/lib/multiplayer/client';
 import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
@@ -19,15 +18,21 @@ import {
 } from '@/components/multiplayer/NetworkedGameSurfaceLoader';
 import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequired';
 import { RoomCode } from '@/components/multiplayer/RoomCode';
-import { Button, Input, LoadingState, Notice } from '@/components/ui';
+import { Button, LoadingState, Notice } from '@/components/ui';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
+import {
+  SIGN_IN_REFUSED,
+  type MatchLoadFailure,
+} from '@/lib/multiplayer/client';
 import { buildWsUrl, mintToken } from '@/lib/multiplayer/client/playerToken';
 import { MATCH_LOAD_FAILED_TEXTS } from '@/lib/multiplayer/tacticalLifecycleState';
 import { fieldCommands, matchUnitOwners } from '@/lib/multiplayer/unitCommand';
+import { BackToGame } from '@/pages-modules/multiplayer/BackToGame';
 import {
   LobbyMatchFrame,
   LobbyMatchHeader,
   MatchPageHeader,
+  MatchSignIn,
   sessionErrorNotice,
   signInEndedText,
 } from '@/pages-modules/multiplayer/LobbyMatchFrame';
@@ -39,9 +44,11 @@ import {
   storeLaunchedMatch,
   storeMultiplayerToken,
 } from '@/pages-modules/multiplayer/multiplayerAuthTokenStore';
+import { useDeviceSignIn } from '@/pages-modules/multiplayer/useDeviceSignIn';
 import { useGmRewindProducers } from '@/pages-modules/multiplayer/useGmRewindProducers';
 import { useLobbyBattleRoster } from '@/pages-modules/multiplayer/useLobbyMovementCapabilities';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
+import { ensureNoPassword } from '@/stores/useIdentityStore';
 import { isAtHomeDoor } from '@/utils/browserPage';
 import { readJson, requestOk, sendRequest } from '@/utils/loadJson';
 
@@ -187,62 +194,6 @@ function LobbyResolveError({
       >
         {error.message}
       </Notice>
-    </div>
-  );
-}
-
-function LobbyAuthPrompt({
-  roomCode,
-  password,
-  authError,
-  onPasswordChange,
-  onSubmit,
-}: {
-  readonly roomCode: string;
-  readonly password: string;
-  readonly authError: string | null;
-  readonly onPasswordChange: (password: string) => void;
-  readonly onSubmit: () => void;
-}): React.ReactElement {
-  return (
-    <div className="text-text-theme-primary mx-auto max-w-md px-4 pt-4 pb-8 md:pt-8">
-      <MatchPageHeader title={isMatchId(roomCode) ? 'Your Match' : 'Lobby'}>
-        {!isMatchId(roomCode) && <RoomCode code={roomCode} />}
-      </MatchPageHeader>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          onSubmit();
-        }}
-      >
-        <Input
-          type="password"
-          required
-          autoComplete="current-password"
-          label="Vault Password"
-          aria-describedby="password-reason"
-          value={password}
-          onChange={(e) => onPasswordChange(e.target.value)}
-        />
-        <p
-          id="password-reason"
-          className="text-text-theme-secondary mt-2 text-sm"
-        >
-          Enter your vault password to connect. It shows the other players that
-          it is you.
-        </p>
-        <Button
-          type="submit"
-          aria-describedby="password-reason"
-          variant="primary"
-          fullWidth
-          className="mt-4"
-          disabled={!password}
-        >
-          Connect to Lobby
-        </Button>
-        <Notice className="mt-2">{authError}</Notice>
-      </form>
     </div>
   );
 }
@@ -419,7 +370,7 @@ export default function LobbyPage(): React.ReactElement {
     typeof router.query.roomCode === 'string' ? router.query.roomCode : null;
 
   const { resolution, resolveError, askAgain } = useInviteResolution(roomCode);
-  // Someone who signed in on the Multiplayer page is not asked again.
+  // Someone who signed in on the Multiplayer page is not signed in again.
   const [signedIn, setSignedIn] = usePlayerSession();
   const [tokenState, setTokenState] = useState(signedIn);
   // Cold-reload resume (umbrella 6.4): the minted identity survives a
@@ -444,8 +395,23 @@ export default function LobbyPage(): React.ReactElement {
     if (roomCode && resolveError && !readMultiplayerMatchId(roomCode))
       clearMultiplayerTokenCredential(roomCode);
   }, [roomCode, resolveError]);
-  const [password, setPassword] = useState<string>('');
   const [authError, setAuthError] = useState<string | null>(null);
+  // A server that refused a sign-in would refuse the next one too.
+  const [refused, setRefused] = useState(false);
+  const signIn = useCallback(
+    (auth: MultiplayerTokenState) => {
+      if (roomCode)
+        storeMultiplayerToken(roomCode, auth, resolution?.matchId ?? null);
+      setAuthError(null);
+      setSignedIn(auth);
+      setTokenState(auth);
+    },
+    [roomCode, resolution, setSignedIn],
+  );
+  const { asksPassword, problem } = useDeviceSignIn(
+    !tokenState && !refused && resolution !== null && !isAtHomeDoor(),
+    signIn,
+  );
 
   const wsUrl = resolution ? buildWsUrl(resolution.matchId) : null;
   const auth = useMemo(
@@ -476,15 +442,17 @@ export default function LobbyPage(): React.ReactElement {
   )?.slotId;
   const [lastSeat, setLastSeat] = useState(ownSeat);
   if (ownSeat !== undefined && ownSeat !== lastSeat) setLastSeat(ownSeat);
-  const signInEnded = signInEndedText(session.closedInfo?.code);
+  const closedCode = session.closedInfo?.code;
   useEffect(() => {
+    const signInEnded = signInEndedText(closedCode);
     if (!roomCode || !signInEnded) {
       return;
     }
     clearMultiplayerTokenCredential(roomCode);
     setTokenState(null);
     setAuthError(signInEnded);
-  }, [roomCode, signInEnded]);
+    setRefused(closedCode === SIGN_IN_REFUSED);
+  }, [roomCode, closedCode]);
 
   const { rewindPoints, onPreviewRewind, onConfirmRewind } =
     useGmRewindProducers({
@@ -506,28 +474,33 @@ export default function LobbyPage(): React.ReactElement {
   }
 
   if (!tokenState) {
+    if (isAtHomeDoor())
+      return (
+        <Notice className="m-4" action={<BackToGame />}>
+          {authError ?? 'Reconnect through the home network.'}
+        </Notice>
+      );
+    if (!asksPassword && !refused && !problem)
+      return <LobbyJoiningState onReconnect={null} />;
     return (
-      <LobbyAuthPrompt
-        roomCode={roomCode}
-        password={password}
-        authError={authError}
-        onPasswordChange={setPassword}
-        onSubmit={() => {
-          setAuthError(null);
-          void (async () => {
-            try {
-              const t = await mintToken(password);
-              storeMultiplayerToken(roomCode, t, resolution?.matchId ?? null);
-              setSignedIn(t);
-              setTokenState(t);
-            } catch (e) {
-              setAuthError(
-                e instanceof Error ? e.message : 'Failed to mint token',
-              );
-            }
-          })();
+      <MatchSignIn
+        title={isMatchId(roomCode) ? 'Your Match' : 'Lobby'}
+        asksPassword={asksPassword === true}
+        reason="Enter your vault password to connect. It shows the other players that it is you."
+        action="Connect to Lobby"
+        retryIdentity={asksPassword === null && !!problem && !authError}
+        problem={authError ?? problem}
+        onSignIn={async (password) => {
+          signIn(
+            await mintToken(
+              password ||
+                (await ensureNoPassword('Enter your vault password first.')),
+            ),
+          );
         }}
-      />
+      >
+        {!isMatchId(roomCode) && <RoomCode code={roomCode} />}
+      </MatchSignIn>
     );
   }
 
@@ -574,9 +547,6 @@ export default function LobbyPage(): React.ReactElement {
   const reconnecting = session.status !== 'ready';
   const lobbySeats = session.lobbyState.seats;
   const { playerId } = tokenState.token;
-  const hasOpenSeat = lobbySeats.some(
-    (seat) => seat.kind === 'human' && !seat.occupant,
-  );
 
   // Room navigation lives in the menu while the map fills the viewport. Pregame
   // keeps the narrow lobby column and the application navigation.
@@ -665,6 +635,7 @@ export default function LobbyPage(): React.ReactElement {
           menu={
             session.lobbyState.hostPlayerId === playerId && (
               <LobbyMenu
+                roomCode={roomCode}
                 onEndLobby={async () => {
                   await endLobby(resolution.matchId, tokenState.wireToken);
                   await router.push('/multiplayer');
@@ -672,19 +643,7 @@ export default function LobbyPage(): React.ReactElement {
               />
             )
           }
-        >
-          <RoomCode
-            code={roomCode}
-            note={
-              !hasOpenSeat
-                ? undefined
-                : ownSeat === undefined &&
-                    playerId !== session.lobbyState.hostPlayerId
-                  ? 'The host can fill seats with AI.'
-                  : 'Friends join with this code and get an open seat. The host can fill seats with AI.'
-            }
-          />
-        </MatchPageHeader>
+        />
         <HomeDoorControl
           matchId={resolution.matchId}
           auth={tokenState}
