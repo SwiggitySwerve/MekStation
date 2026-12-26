@@ -5,6 +5,48 @@ import { Notice } from '@/components/ui/Notice';
 import { playerLabel } from '@/lib/multiplayer/playerLabel';
 import { isPlayingSeat } from '@/types/multiplayer/Lobby';
 
+import { MatchFacts } from './MatchFacts';
+import { teamSize } from './teamSize';
+
+/** The match everybody is about to play, in one line above the seats. */
+export function MatchSummary({
+  seats,
+  match,
+}: ILobbyUpdated): React.ReactElement {
+  const playing = seats.filter(isPlayingSeat);
+  const filled = playing.filter((seat) => seat.kind === 'ai' || seat.occupant);
+  const severalUnits = (match?.unitsPerPlayer ?? 1) > 1;
+  const facts = [
+    severalUnits ? `${teamSize(seats)} Units` : teamSize(seats),
+    `${filled.length} of ${playing.length} Seats Filled`,
+    ...(severalUnits && !match?.roles
+      ? [`Up to ${match?.unitsPerPlayer} Units per Player`]
+      : []),
+    ...(match
+      ? [`Map Radius ${match.mapRadius} Hexes`, match.goal, ...match.rules]
+      : []),
+  ];
+  return <MatchFacts facts={facts} />;
+}
+
+export function resultAuthority(
+  match: ILobbyUpdated['match'],
+  isHost: boolean,
+): string | undefined {
+  switch (match?.roles?.result) {
+    case 'rules':
+      return 'The rules decide the result.';
+    case 'host':
+      return isHost
+        ? 'You can decide the custom result.'
+        : 'The host can decide the custom result.';
+    case 'agreement':
+      return 'Both sides must agree on a custom result.';
+    default:
+      return undefined;
+  }
+}
+
 /**
  * Who leads, reveals, goes back and commands, for everybody before the start.
  * The server says who may; this only puts names to it.
@@ -12,7 +54,10 @@ import { isPlayingSeat } from '@/types/multiplayer/Lobby';
 export function MatchRoles({
   seats,
   match,
-}: Pick<ILobbyUpdated, 'seats' | 'match'>): React.ReactElement | null {
+  myPlayerId,
+}: Pick<ILobbyUpdated, 'seats' | 'match'> & {
+  readonly myPlayerId: string;
+}): React.ReactElement | null {
   if (!match?.roles) return null;
   const { goesBack, reveals, secrets, onlyCopyOn } = match.roles;
   const [leader] = goesBack;
@@ -33,19 +78,22 @@ export function MatchRoles({
     current.count += match.units[seat.slotId]?.length ?? 1;
     commands.set(id, current);
   }
-  const counts = Array.from(
-    commands.values(),
-    ({ name, count }) => `${name} ${count} ${count === 1 ? 'Unit' : 'Units'}`,
-  ).join(', ');
-  const roles: readonly (readonly [AppIconName, string, string])[] = [
+  const counts = Array.from(commands, ([id, { name, count }]) => (
+    <span key={id} className="block">
+      {name} {count} {count === 1 ? 'Unit' : 'Units'}
+    </span>
+  ));
+  const roles: readonly (readonly [AppIconName, string, React.ReactNode])[] = [
     [
       'star',
-      'Leads',
+      leader && plays ? 'Host' : 'Referee',
       !leader
-        ? 'The App as Referee'
+        ? 'The App'
         : plays
           ? playerLabel(leader)
-          : `${playerLabel(leader)} as Game Master`,
+          : leader.playerId === myPlayerId
+            ? 'You are the game master.'
+            : `${playerLabel(leader)} runs the battle.`,
     ],
     [
       'eye',
@@ -53,23 +101,36 @@ export function MatchRoles({
       !match.hiddenInformation
         ? 'No Hidden Units'
         : revealer
-          ? `The Rules and ${playerLabel(revealer)}`
+          ? revealer.playerId === myPlayerId
+            ? 'You and the Rules'
+            : `The Rules and ${playerLabel(revealer)}`
           : 'Only the Rules',
     ],
-    ['undo', 'Goes Back', leader ? playerLabel(leader) : 'Nobody'],
+    [
+      'undo',
+      'Can Rewind',
+      leader
+        ? leader.playerId === myPlayerId
+          ? 'You'
+          : playerLabel(leader)
+        : 'Nobody',
+    ],
     [
       'mech',
       'Commands',
-      [counts, units > 1 && `Up to ${units} Units per Player`]
-        .filter(Boolean)
-        .join(' · ') || 'No Seats Taken',
+      <>
+        {counts.length ? counts : 'No Seats Taken'}
+        {units > 1 && (
+          <span className="block">Up to {units} Units per Player</span>
+        )}
+      </>,
     ],
   ];
   const owner = onlyCopyOn ?? secrets?.computerOf;
   const computer = owner && `${playerLabel(owner)}’s computer`;
   return (
     <div data-testid="match-roles" className="flex flex-col gap-3">
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm lg:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm md:grid-cols-4">
         {roles.map(([icon, label, value]) => (
           <div key={label} className="min-w-0">
             <dt className="text-text-theme-secondary flex items-center gap-1.5">

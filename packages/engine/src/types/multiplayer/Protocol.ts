@@ -1193,6 +1193,8 @@ const MatchRolesSchema = z.object({
   goesBack: z.array(PlayerRefSchema),
   /** Set when the secrets are on the computer of somebody who plays. */
   secrets: z.object({ computerOf: PlayerRefSchema }).optional(),
+  /** Who can settle this objective once the seats are filled. */
+  result: z.enum(['rules', 'host', 'agreement']).optional(),
   /** Why this setup needs a change before the host can launch. */
   launchRefusal: z.string().optional(),
   /** Only this computer keeps the running battle. */

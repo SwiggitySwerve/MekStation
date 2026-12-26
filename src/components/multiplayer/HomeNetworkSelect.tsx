@@ -27,15 +27,19 @@ export function HomeNetworkSelect({
   picked,
   onPick,
   inRow = false,
+  unavailableId,
 }: {
   readonly addresses: IDoorState['addresses'];
   readonly picked: string;
   readonly onPick: (address: string) => void;
   /** Low and without a visible label, to stand in a line of text. */
   readonly inRow?: boolean;
+  readonly unavailableId?: string;
 }): React.ReactElement | null {
   if (addresses.length === 0)
-    return <span>This computer has no home network address.</span>;
+    return (
+      <span id={unavailableId}>This computer has no home network address.</span>
+    );
   if (addresses.length === 1) return null;
   const select = (
     <Select

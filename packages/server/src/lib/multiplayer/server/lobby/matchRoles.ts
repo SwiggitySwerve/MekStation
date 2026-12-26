@@ -45,20 +45,30 @@ export function lobbyPlayer(
 }
 
 /** A computer cannot agree, and a playing host cannot rule under fog. */
-export function resultLaunchRefusal({
+function resultAtLaunch({
   config,
   hostPlayerId,
   seats = [],
-}: IMatchMeta): string | undefined {
-  if (seats.some((seat) => seat.kind === 'human' && !seat.occupant))
-    return undefined;
+}: IMatchMeta): Pick<IMatchRoles, 'result' | 'launchRefusal'> {
+  if (seats.some((seat) => seat.kind === 'human' && !seat.occupant)) return {};
+  if (config.customObjective === undefined) return { result: 'rules' };
   const hostPlays = seats.some(
     (seat) => seat.kind === 'human' && seat.occupant?.playerId === hostPlayerId,
   );
-  const { both } = hostedResultOptions(hostPlayerId, { seats });
-  return needsGameMaster(config, hostPlays, both)
-    ? 'A custom objective needs a player on each side or a game master. Remove AI or leave your seat.'
-    : undefined;
+  const { both, alone } = hostedResultOptions(hostPlayerId, {
+    seats,
+    hidden: config.fogOfWar,
+  });
+  if (needsGameMaster(config, hostPlays, both))
+    return {
+      launchRefusal:
+        'A custom objective needs a player on each side to agree. Remove AI to invite an opponent, or leave your seat to become game master.',
+    };
+  return { result: !hostPlays || alone ? 'host' : 'agreement' };
+}
+
+export function resultLaunchRefusal(meta: IMatchMeta): string | undefined {
+  return resultAtLaunch(meta).launchRefusal;
 }
 
 /** Undefined for co-op play, which has no such lobby. */
@@ -85,14 +95,13 @@ export function matchRoles(
   const goesBack = players.filter(
     ({ playerId }) => rewindHostRefusal(started, playerId) === null,
   );
-  const launchRefusal = resultLaunchRefusal(meta);
   const friends = players.filter(({ playerId }) => playerId !== hostPlayerId);
   return {
     reveals: players.filter(({ playerId }) =>
       leadsFoggedMatch(started, playerId),
     ),
     goesBack,
-    ...(launchRefusal && { launchRefusal }),
+    ...resultAtLaunch(meta),
     ...(meta.config.fogOfWar === true &&
       goesBack.length === 0 && {
         secrets: { computerOf: host },

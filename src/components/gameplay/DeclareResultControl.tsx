@@ -113,7 +113,7 @@ export interface IResultProposalNoticeProps {
   readonly onAnswer: (winner: VictoryWinner | null) => void;
 }
 
-/** The claimed result: Agree and Decline for the other side, Withdraw for its own. */
+/** The claimed result: Accept or Decline for the other side, Withdraw for its own. */
 export function ResultProposalNotice({
   session,
   side,
@@ -122,46 +122,50 @@ export function ResultProposalNotice({
 }: IResultProposalNoticeProps): React.ReactElement | null {
   const { status, victoryProposal: claim } = session.currentState;
   if (!claim || status !== GameStatus.Active) return null;
-  const result =
-    claim.winner === 'draw'
-      ? 'a draw'
-      : claim.winner === side
-        ? 'your side won'
-        : 'the enemy won';
   const own = claim.by === side;
+  const draw = claim.winner === 'draw';
+  const win = claim.winner === side;
+  const outcome = draw ? 'Draw' : win ? 'Victory' : 'Defeat';
+  const proposal = own
+    ? draw
+      ? 'You proposed a draw.'
+      : 'You claimed victory.'
+    : draw
+      ? 'Your opponent proposes a draw.'
+      : win
+        ? 'Your opponent proposes that you win.'
+        : 'Your opponent proposes that you lose.';
   return (
-    // The board lies under this notice.
     <div className="bg-tactical-surface rounded-lg">
       <Notice
         tone="warning"
         data-testid="result-proposal"
-        title={own ? 'Result Proposed' : 'The Enemy Proposes a Result'}
-        action={
-          <div className="flex flex-wrap gap-2">
-            {!own && (
-              <Button
-                variant="primary"
-                data-testid="result-proposal-agree"
-                disabled={!enabled}
-                onClick={() => onAnswer(claim.winner)}
-              >
-                Agree
-              </Button>
-            )}
-            <Button
-              variant="secondary"
-              data-testid="result-proposal-refuse"
-              disabled={!enabled}
-              onClick={() => onAnswer(null)}
-            >
-              {own ? 'Withdraw Proposal' : 'Decline'}
-            </Button>
-          </div>
-        }
+        title={own ? 'Awaiting a Reply' : 'Proposed Result'}
       >
+        {proposal}{' '}
         {own
-          ? `You proposed that ${result}. The other side has not answered.`
-          : `The enemy says ${result === 'a draw' ? 'it is a draw' : result}. Agreeing ends the battle.`}
+          ? 'The battle continues until the other side agrees.'
+          : 'Accepting ends the battle.'}
+        <div className="bg-surface-deep mt-2 flex w-fit flex-wrap gap-2 rounded-md">
+          <Button
+            variant="secondary"
+            data-testid="result-proposal-refuse"
+            disabled={!enabled}
+            onClick={() => onAnswer(null)}
+          >
+            {own ? 'Withdraw Proposal' : 'Decline'}
+          </Button>
+          {!own && (
+            <Button
+              variant={!draw && !win ? 'danger' : 'secondary'}
+              data-testid="result-proposal-agree"
+              disabled={!enabled}
+              onClick={() => onAnswer(claim.winner)}
+            >
+              Accept {outcome}
+            </Button>
+          )}
+        </div>
       </Notice>
     </div>
   );

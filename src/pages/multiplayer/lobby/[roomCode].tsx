@@ -644,11 +644,6 @@ export default function LobbyPage(): React.ReactElement {
             )
           }
         />
-        <HomeDoorControl
-          matchId={resolution.matchId}
-          auth={tokenState}
-          session={session}
-        />
         {session.intentError?.reason && (
           <Notice
             className="mb-4"
@@ -658,6 +653,13 @@ export default function LobbyPage(): React.ReactElement {
           </Notice>
         )}
         <LobbyPanel
+          sharing={
+            <HomeDoorControl
+              matchId={resolution.matchId}
+              auth={tokenState}
+              session={session}
+            />
+          }
           lobbyState={session.lobbyState}
           ownPicks={session.ownPicks}
           myPlayerId={playerId}

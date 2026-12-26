@@ -38,6 +38,7 @@ const control = (
     status?: string;
     friendAway?: boolean;
     firstHost?: string;
+    full?: boolean;
   } = {},
 ) => (
   <HomeDoorControl
@@ -50,8 +51,16 @@ const control = (
         status: props.status ?? 'lobby',
         firstHostPlayerId: props.firstHost,
         seats: [
-          { occupant: { playerId: 'pid_robin', displayName: 'Robin' } },
-          { occupant: null },
+          {
+            kind: 'human',
+            occupant: { playerId: 'pid_robin', displayName: 'Robin' },
+          },
+          {
+            kind: 'human',
+            occupant: props.full
+              ? { playerId: 'pid_host', displayName: 'Host' }
+              : null,
+          },
         ],
       },
     }}
@@ -130,12 +139,36 @@ it('names each network by its kind first', () => {
   ]);
 });
 
+it('folds optional sharing when seats are full and keeps a live code visible', async () => {
+  render(control({ full: true }));
+  const toggle = await screen.findByText('Home Network');
+  expect(toggle.tagName).toBe('SUMMARY');
+  expect(screen.getByText('Let a Friend Join')).not.toBeVisible();
+  fireEvent.click(toggle);
+  expect(screen.getByText('Let a Friend Join')).toBeVisible();
+  fireEvent.change(screen.getByLabelText('Network'), {
+    target: { value: addresses[0]!.address },
+  });
+  fireEvent.click(screen.getByText('Let a Friend Join'));
+  expect(await screen.findByText('ABCD EFGH')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Turn Off' })).toBeVisible();
+});
+
+it('explains when there is no network address', async () => {
+  current = { addresses: [], status: { open: false } };
+  render(control());
+  expect(
+    await screen.findByRole('button', { name: 'Let a Friend Join' }),
+  ).toHaveAccessibleDescription('This computer has no home network address.');
+});
+
 it('asks which network when there are several, then shows the code', async () => {
   render(control());
   const start = await screen.findByRole('button', {
     name: 'Let a Friend Join',
   });
   expect(start).toBeDisabled();
+  expect(start).toHaveAccessibleDescription('Choose a home network first.');
   expect(screen.getByText(/Only people on your home network/)).toBeVisible();
   fireEvent.change(screen.getByLabelText('Network'), {
     target: { value: '192.168.1.20' },
@@ -225,6 +258,9 @@ it('during the battle lets friends back in only while a player is away', async (
 
   rerender(control({ status: 'active', friendAway: true }));
   expect(screen.getByText(/A player is away/)).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: 'Let Friends Back In' }),
+  ).toHaveAccessibleDescription('Choose a home network first.');
   fireEvent.change(screen.getByLabelText('Network'), {
     target: { value: '192.168.1.20' },
   });

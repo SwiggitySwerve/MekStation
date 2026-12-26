@@ -53,7 +53,7 @@ it.each([Player, Opponent])(
   'a shared host cannot agree for an independent opponent while viewing %s',
   (side) => {
     show(['host', 'host', 'guest'], side);
-    expect(screen.queryByRole('button', { name: 'Agree' })).toBeNull();
+    expect(screen.queryByTestId('result-proposal-agree')).toBeNull();
     expect(
       screen.getByRole('button', { name: 'Withdraw Proposal' }),
     ).toBeEnabled();
@@ -62,7 +62,7 @@ it.each([Player, Opponent])(
 
 it('lets two players on one device agree', () => {
   const send = show(['host', 'host'], Player);
-  fireEvent.click(screen.getByRole('button', { name: 'Agree' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Accept Defeat' }));
   expect(send).toHaveBeenCalledTimes(1);
   expect(toServerIntent(send.mock.calls[0][0])).toEqual({
     kind: 'DeclareResult',

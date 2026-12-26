@@ -912,6 +912,7 @@ describe('who does what, as the lobby says it', () => {
         players.map(({ playerId }) => playerId);
       expect(ids(said?.reveals)).toEqual(reveals);
       expect(ids(said?.goesBack)).toEqual(goesBack);
+      expect(said?.result).toBe('rules');
       for (const player of said?.goesBack ?? [])
         expect(player.displayName).toBe('Hana');
 
@@ -1002,6 +1003,8 @@ describe('who does what, as the lobby says it', () => {
       }
       await pick(guest, GUEST, 'bravo-1', GRIFFIN);
       await ready(guest, GUEST, 'bravo-1');
+      for (const page of [host, guest])
+        expect(rolesOf(page)?.result).toBe(master ? 'host' : 'agreement');
       expect(await send(host, HOST, { kind: 'LaunchMatch' })).toBeUndefined();
       const ruling = { kind: 'DeclareResult', winner: 'draw' } as const;
       const result = await send(host, HOST, ruling, headOfPage(host));
@@ -1135,6 +1138,7 @@ describe('who does what, as the lobby says it', () => {
       /custom objective.*player on each side.*game master/i,
     );
     expect(rolesOf(host)?.launchRefusal).toBe(refusal);
+    expect(rolesOf(host)?.result).toBeUndefined();
     expect((await getDefaultMatchStore().getMatchMeta(matchId)).status).toBe(
       'lobby',
     );
@@ -1144,6 +1148,7 @@ describe('who does what, as the lobby says it', () => {
     await pick(guest, GUEST, 'bravo-1', GRIFFIN);
     await ready(guest, GUEST, 'bravo-1');
     expect(rolesOf(host)?.launchRefusal).toBeUndefined();
+    expect(rolesOf(host)?.result).toBe('agreement');
     expect(await send(host, HOST, { kind: 'LaunchMatch' })).toBeUndefined();
   });
 
@@ -1167,6 +1172,7 @@ describe('who does what, as the lobby says it', () => {
       await ready(host, HOST, 'alpha-1');
       await ready(host, HOST, 'bravo-1');
       await ready(guest, GUEST, 'bravo-2');
+      expect(rolesOf(host)?.result).toBe('agreement');
       expect(await send(host, HOST, { kind: 'LaunchMatch' })).toBeUndefined();
       const proposal = {
         kind: 'DeclareResult',

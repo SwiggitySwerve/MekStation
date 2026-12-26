@@ -23,11 +23,9 @@ import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { isPlayingSeat } from '@/types/multiplayer/Lobby';
 
 import { MatchActionBar } from './MatchActionBar';
-import { MatchFacts } from './MatchFacts';
-import { MatchRoles } from './MatchRoles';
+import { MatchRoles, MatchSummary, resultAuthority } from './MatchRoles';
 import { SeatRow } from './SeatRow';
 import { SidePanel } from './SidePanel';
-import { teamSize } from './teamSize';
 import { useUnitPicks } from './useUnitPicks';
 
 export interface ILobbyPanelProps {
@@ -40,6 +38,7 @@ export interface ILobbyPanelProps {
   readonly onLeave: () => void;
   /** The connection is down: every control is off, so no step is named. */
   readonly offline?: boolean;
+  readonly sharing?: React.ReactNode;
 }
 
 /**
@@ -197,7 +196,7 @@ function nextStep(
   else if (unready.length > 0)
     text.push(`Waiting for ${NAMES.format(unready)} to get ready.`);
   if (text.length > 0) return text.join(' ');
-  if (isHost && !mine)
+  if (isHost && !mine && !match?.roles)
     return 'Everybody is ready. You run the battle as game master.';
   if (isHost) return 'Everybody is ready.';
   const host = people.find((seat) => seat.occupant?.playerId === hostPlayerId);
@@ -224,6 +223,14 @@ function ActionBar({
   const own = seats.filter((seat) => seat.occupant?.playerId === myPlayerId);
   const mine = own.find((seat) => !seat.ready) ?? own[0];
   const wide = 'flex-1 sm:flex-none';
+  const blocked = isHost && !!match?.roles?.launchRefusal;
+  const opponent =
+    blocked &&
+    mine &&
+    seats.find((seat) => seat.kind === 'ai' && seat.side !== mine.side);
+  const missing = seatsWithoutUnit(match, own, ownPicks).length > 0;
+  const launchable = canLaunch(seats) && !disconnectedSlots.length && !blocked;
+  const authority = message && resultAuthority(match, isHost);
   return (
     <MatchActionBar data-testid="lobby-actions">
       {/* The host only frees the seat; the lobby menu ends the lobby. */}
@@ -231,7 +238,7 @@ function ActionBar({
         mine && (
           <Button
             variant="ghost"
-            className="shrink-0"
+            className={blocked ? 'order-2 shrink-0' : 'shrink-0'}
             onClick={() => {
               for (const { slotId } of own)
                 onIntent({ kind: 'LeaveSeat', slotId });
@@ -248,17 +255,22 @@ function ActionBar({
       <p
         id="lobby-next-step"
         role="status"
-        className="text-text-theme-primary min-w-0 flex-1 basis-0 text-sm [overflow-wrap:anywhere] sm:text-right"
+        className={`text-text-theme-primary min-w-0 text-sm [overflow-wrap:anywhere] ${blocked ? 'basis-full sm:flex-1' : 'flex-1 basis-0 sm:text-right'}`}
       >
+        {authority && (
+          <strong className="block font-semibold">{authority}</strong>
+        )}
         {message}
       </p>
       {(mine || isHost) && (
-        <div className="flex w-full gap-2 sm:w-auto sm:shrink-0">
-          {mine && (
+        <div
+          className={`flex gap-2 sm:w-auto sm:shrink-0 ${blocked ? 'order-3 flex-1 sm:flex-none' : 'w-full'}`}
+        >
+          {mine && !blocked && (
             <Button
-              variant={mine.ready ? 'secondary' : 'primary'}
+              variant={mine.ready || missing ? 'secondary' : 'primary'}
               className={wide}
-              disabled={seatsWithoutUnit(match, own, ownPicks).length > 0}
+              disabled={missing}
               aria-describedby="lobby-next-step"
               onClick={() => {
                 for (const { slotId } of own)
@@ -270,12 +282,8 @@ function ActionBar({
           )}
           {isHost && (
             <Button
-              variant="primary"
-              disabled={
-                !canLaunch(seats) ||
-                disconnectedSlots.length > 0 ||
-                !!match?.roles?.launchRefusal
-              }
+              variant={launchable ? 'primary' : 'secondary'}
+              disabled={!launchable}
               className={wide}
               aria-describedby="lobby-next-step"
               onClick={() => onIntent({ kind: 'LaunchMatch' })}
@@ -283,28 +291,22 @@ function ActionBar({
               Launch Match
             </Button>
           )}
+          {opponent && (
+            <Button
+              variant="primary"
+              className={wide}
+              aria-describedby="lobby-next-step"
+              onClick={() =>
+                onIntent({ kind: 'SetHumanSlot', slotId: opponent.slotId })
+              }
+            >
+              Remove AI
+            </Button>
+          )}
         </div>
       )}
     </MatchActionBar>
   );
-}
-
-/** The match everybody is about to play, in one line above the seats. */
-function MatchSummary({ seats, match }: ILobbyUpdated): React.ReactElement {
-  const playing = seats.filter(isPlayingSeat);
-  const filled = playing.filter((seat) => seat.kind === 'ai' || seat.occupant);
-  const severalUnits = (match?.unitsPerPlayer ?? 1) > 1;
-  const facts = [
-    severalUnits ? `${teamSize(seats)} Units` : teamSize(seats),
-    `${filled.length} of ${playing.length} Seats Filled`,
-    ...(severalUnits && !match?.roles
-      ? [`Up to ${match?.unitsPerPlayer} Units per Player`]
-      : []),
-    ...(match
-      ? [`Map Radius ${match.mapRadius} Hexes`, match.goal, ...match.rules]
-      : []),
-  ];
-  return <MatchFacts facts={facts} />;
 }
 
 export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
@@ -330,26 +332,22 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
     seats: match?.choosesUnits ? chosenByMe : [],
     battleSideOf: ({ side }) => battleSides.get(side),
     picks: ownPicks,
+    blocked: isHost && !!match?.roles?.launchRefusal,
     onIntent,
   });
 
   return (
-    <div className="flex flex-1 flex-col gap-4">
-      <MatchSummary {...lobbyState} />
-      <MatchRoles {...lobbyState} />
-      {match && (match.terrain ?? match.mission) && (
-        <Disclosure
-          title="Map"
-          className="border-border-theme-subtle max-w-xl rounded border"
-        >
-          <DeploymentZonePreview
-            radius={match.mapRadius}
-            preset={match.terrain ?? TerrainPreset.Clear}
-            mapNumber={match.mapNumber}
-            mission={match.mission}
-          />
-        </Disclosure>
-      )}
+    <div className="flex flex-1 flex-col gap-3 md:gap-4">
+      <section className="flex flex-col gap-2 md:gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold">
+            {match?.roles ? 'Battle Setup and Roles' : 'Battle Setup'}
+          </h2>
+          {props.sharing}
+        </div>
+        <MatchSummary {...lobbyState} />
+        <MatchRoles {...lobbyState} myPlayerId={myPlayerId} />
+      </section>
       <div className="grid gap-4 md:grid-cols-2">
         {Array.from(grouped.entries()).map(([side, sideSeats]) => (
           <SidePanel
@@ -415,6 +413,19 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
           </SidePanel>
         ))}
       </div>
+      {match && (match.terrain ?? match.mission) && (
+        <Disclosure
+          title="Map"
+          className="border-border-theme-subtle max-w-xl rounded border"
+        >
+          <DeploymentZonePreview
+            radius={match.mapRadius}
+            preset={match.terrain ?? TerrainPreset.Clear}
+            mapNumber={match.mapNumber}
+            mission={match.mission}
+          />
+        </Disclosure>
+      )}
       {isHost &&
         match?.hiddenInformation &&
         !match.roles?.launchRefusal &&

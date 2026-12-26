@@ -180,6 +180,16 @@
   /* The map stays usable beside a narrow notice. */
   pointer-events: none;
 }
+/* Keep a result decision within reach, clear of the controls below it. */
+@container battle (orientation: portrait) and (min-height: 700px) {
+  .battle:not([data-panel])
+    .serviceNotice:has([data-testid='result-proposal']) {
+    top: auto;
+    bottom: calc(
+      max(var(--edge), env(safe-area-inset-bottom)) + 4 * var(--tool-step)
+    );
+  }
+}
 .serviceNotice > * {
   pointer-events: auto;
 }
@@ -1719,9 +1729,16 @@ section.panel .teamList svg {
 .battle[data-testid='desktop-battle'] {
   --unit-name-width: clamp(148px, 18cqw, 14rem);
 }
-.battle[data-testid='desktop-battle'] .controls .row .status {
-  /* The pill's text is in px. */
-  max-width: max(15rem, 240px);
+/* A wide touch screen can still use the compact controls. */
+@container battle (min-width: 380px) {
+  .controls .row:not(:has(.pending)) .status {
+    max-width: min(100cqw - 128px, max(15rem, 240px));
+  }
+}
+@container battle (min-width: 480px) {
+  .controls .row .status {
+    max-width: max(15rem, 240px);
+  }
 }
 .battle[data-testid='desktop-battle'] .controls .row .unit {
   max-width: min(24rem, 50cqw - 10px);

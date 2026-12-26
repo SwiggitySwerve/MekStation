@@ -263,7 +263,7 @@ test('each side and a watcher learn of the enemy only by finding it', async ({
     // Both see who leads and where the running record is kept.
     for (const { page } of [host, guest]) {
       const roles = page.getByTestId('match-roles');
-      await expect(roles).toContainText('The App as Referee');
+      await expect(roles).toContainText('The App');
       await expect(roles).toContainText('Only the Rules');
       await expect(roles).toContainText('Nobody');
       await expect(roles).toContainText(
@@ -409,8 +409,19 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
     await master.page.getByRole('button', { name: /^Set AI: Alpha/ }).click();
     for (const { page } of [master, guest]) {
       const roles = page.getByTestId('match-roles');
-      await expect(roles).toContainText('Game Master as Game Master');
-      await expect(roles).toContainText('The Rules and Game Master');
+      await expect(roles).toContainText(
+        page === master.page
+          ? 'You are the game master.'
+          : 'Game Master runs the battle.',
+      );
+      await expect(page.getByTestId('lobby-actions')).toContainText(
+        'The rules decide the result.',
+      );
+      await expect(roles).toContainText(
+        page === master.page
+          ? 'You and the Rules'
+          : 'The Rules and Game Master',
+      );
       await expect(roles).toContainText(
         'The battle exists only on Game Master’s computer.',
       );
@@ -920,11 +931,10 @@ test('a playing host proposes a result and the other side can decline or agree',
     const launch = host.page.getByRole('button', { name: 'Launch Match' });
     await expect(launch).toBeDisabled();
     await expect(launch).toHaveAccessibleDescription(
-      /custom objective needs a player on each side or a game master/i,
+      /custom objective needs a player on each side.*leave your seat to become game master/i,
     );
     await pictures(info, host.page, 'custom-against-ai');
-    await host.page.getByRole('button', { name: 'Manage Bravo Seat' }).click();
-    await host.page.getByRole('menuitem', { name: 'Remove AI' }).click();
+    await host.page.getByRole('button', { name: 'Remove AI' }).click();
     await expect(
       host.page.getByRole('button', { name: /^Set AI: Bravo/ }),
     ).toBeVisible();
@@ -945,11 +955,18 @@ test('a playing host proposes a result and the other side can decline or agree',
       await host.page.getByTestId('declare-result-player').click();
       await host.page.getByTestId('declare-result-player-confirm').click();
       await expect(guest.page.getByTestId('result-proposal')).toContainText(
-        'the enemy won',
+        'Your opponent proposes that you lose. Accepting ends the battle.',
       );
     };
     await propose();
     await pictures(info, guest.page, 'answer-result');
+    await expect
+      .poll(() =>
+        guest.page
+          .getByTestId('battle-goal')
+          .evaluate((goal) => goal.scrollWidth <= goal.clientWidth),
+      )
+      .toBe(true);
     await guest.page
       .getByRole('button', { name: 'Decline', exact: true })
       .click();
@@ -957,7 +974,7 @@ test('a playing host proposes a result and the other side can decline or agree',
     expect(told(host)).not.toMatch(/battlemaster/i);
     await propose();
     await guest.page
-      .getByRole('button', { name: 'Agree', exact: true })
+      .getByRole('button', { name: 'Accept Defeat', exact: true })
       .click();
     await expect.poll(() => battle(host)).toMatch(/"record":/);
   } finally {
