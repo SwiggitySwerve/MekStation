@@ -1,4 +1,4 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
+/** @spec docs/miniature-weapon-mounts.md */
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 
 import { shellCuts } from './shellCuts';
@@ -7,7 +7,18 @@ import { shellCuts } from './shellCuts';
  * receiver out in front, while the left hand hangs below its machine gun bay. */
 export const battleMasterCuts = shellCuts(
   'battlemaster-original',
-  (cut, { above, out }) => {
+  (cut, { above, at, half, out, whole, z }) => {
+    // The hip joint reaches as high as the side skirt. It sits farther in.
+    const hip = (side: -1 | 1) => {
+      const x = [at(5 * side), at(14 * side)];
+      return whole(
+        { point: [x[0], 0, 0], normal: [side, 0, 0] },
+        {
+          lo: [Math.min(...x), half.lo[1], z(45)],
+          hi: [Math.max(...x), half.hi[1], z(47.6)],
+        },
+      );
+    };
     switch (cut.section) {
       case S.HEAD:
         return [above(75, 6.5, -9.5), above(69, 6.5, 6.5)];
@@ -28,10 +39,9 @@ export const battleMasterCuts = shellCuts(
       case S.RIGHT_HAND:
         return [out(20, [16.7, 100])];
       case S.LEFT_THIGH:
-        // The thigh pivots sit immediately under the side skirts.
-        return [out(-5, undefined, [-1, 47.2])];
+        return [out(-5, undefined, [-1, 45]), hip(-1)];
       case S.RIGHT_THIGH:
-        return [out(5, undefined, [-1, 47.2])];
+        return [out(5, undefined, [-1, 45]), hip(1)];
       case S.LEFT_SHIN:
         // Take the high front knee guards with the shins. Leave the axles
         // on the thighs, behind the guards.
