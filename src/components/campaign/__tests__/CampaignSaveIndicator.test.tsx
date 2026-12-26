@@ -235,7 +235,14 @@ describe('CampaignSaveIndicator in shared campaign navigation', () => {
       <RepairSaveSummary campaignId="other" saveVersion={4} />,
     );
     expect(container).toBeEmptyDOMElement();
-    rerender(<RepairSaveSummary campaignId={campaign.id} saveVersion={4} />);
+    rerender(
+      <RepairSaveSummary
+        campaignId={campaign.id}
+        saveVersion={4}
+        serverName="Falcon Guard Command"
+      />,
+    );
+    expect(container).not.toHaveTextContent('Falcon Guard Command');
     expect(container).toHaveTextContent(/conflict/i);
     expect(container).toHaveTextContent(/unsent.*this browser/i);
     expect(container).toHaveTextContent(

@@ -121,7 +121,7 @@ export function RepairSaveSummary({
             </>
           )}
         </p>
-        {serverName && (
+        {!conflict && serverName && (
           <p className="mt-1 text-sm [overflow-wrap:anywhere]">
             Name on server · <strong>{serverName}</strong>
           </p>
