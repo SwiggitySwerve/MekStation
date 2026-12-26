@@ -122,7 +122,9 @@ async function run() {
           });
       }),
     );
-    await game.waitForURL(door.url + '/multiplayer/lobby/' + match.roomCode);
+    await game.waitForURL(
+      `${door.url}/multiplayer/lobby/${match.roomCode}?game=${match.matchId}`,
+    );
     await phone.goto(door.url);
     if (scenario === 'code') {
       await phone

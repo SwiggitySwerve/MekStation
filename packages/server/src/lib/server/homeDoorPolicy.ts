@@ -11,7 +11,9 @@
 import type { IncomingHttpHeaders } from 'node:http';
 
 import { isApiRequestTarget, routedPath } from '@/lib/api/sameHostGuard';
+import { readHomeEntry } from '@/lib/multiplayer/homeDoorStatus';
 import { parseRoomCode } from '@/lib/p2p/roomCodes';
+import { isValidUUID } from '@/utils/uuid';
 
 import { ipv4 } from './homeAddresses';
 import { isCampaignPage, isCampaignRequest } from './homeDoorCampaign';
@@ -103,6 +105,8 @@ export type DoorRoute =
   | 'pass'
   /** A page the guest is sent on from, to the game. */
   | 'home'
+  /** A confirmed link to another battle must never open this one automatically. */
+  | 'check-battle'
   /** A lobby code, which another game may also have used. */
   | 'bookmark';
 
@@ -182,7 +186,13 @@ export function allowedDoorRoute(
     !!code &&
     parseRoomCode(code) === code;
   // A previously confirmed link can outlive the original listener.
-  if (former && query === gameQuery(game)) return 'home';
+  if (former && query) {
+    if (query === gameQuery(game)) return 'home';
+    // Ordinary lobbies get a UUID at creation. A scanned code belongs only at root.
+    const entry = readHomeEntry(query);
+    if (entry?.matchId && !entry.code && isValidUUID(entry.matchId))
+      return 'check-battle';
+  }
   if (query !== '') return null;
   if (path === '/' || path === '/multiplayer') return 'home';
   if (campaign) return path === '/gameplay/campaigns' ? 'home' : null;

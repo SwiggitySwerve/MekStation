@@ -8,11 +8,13 @@ import {
   writeWayIn,
 } from '../homeDoorPages';
 
-function show(write: (res: ServerResponse) => void): void {
+function show(write: (res: ServerResponse) => void): number {
+  const writeHead = jest.fn();
   const end = jest.fn();
-  write({ writeHead: jest.fn(), end } as unknown as ServerResponse);
+  write({ writeHead, end } as unknown as ServerResponse);
   document.documentElement.innerHTML = end.mock.calls[0][0];
   expect(document.querySelector('script, link')).toBeNull();
+  return writeHead.mock.calls[0][0];
 }
 
 afterEach(() => {
@@ -56,7 +58,10 @@ it('helps a guest check a bookmark before going ahead', () => {
   show(writeRefusal);
   expect(document.body.textContent).toContain('browser you joined with');
   expect(document.querySelector('a')?.textContent).toBe('Open the Game Page');
-  show((res) => writeBookmarkChoice(res, confirmed));
+  expect(show((res) => writeBookmarkChoice(res, confirmed))).toBe(409);
+  expect(document.querySelector('h1')?.textContent).toBe('Check the Battle');
+  expect(document.querySelector('meta[http-equiv="refresh"], form')).toBeNull();
+  expect(document.querySelectorAll('a')).toHaveLength(1);
   expect(document.body.textContent).toMatch(/different battle[\s\S]+new link/);
   expect(document.querySelector('a')?.textContent).toBe(
     'Open the Current Game',
