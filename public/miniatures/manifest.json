@@ -1233,7 +1233,7 @@
       "author": "MekStation",
       "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
       "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-      "note": "Original model built in code for MekStation."
+      "note": "Original model made for MekStation; no outside model was used."
     }
   },
   "bodies": [
@@ -6120,21 +6120,21 @@
           "id": "enforcer-original",
           "name": "Original",
           "source": "enforcer-original",
-          "original": "Enforcer-ENF-4R.stl",
-          "sourceHash": "a819c7b9ccb188d9aad8955c5d646c3de03924f4a47f588933fc9499903f5353",
+          "original": "enforcer.stl",
+          "sourceHash": "2f10965de2be09f3818c6e48f8e342f45c7664bed13c67c3ef53314f7b6bce18",
           "board": {
-            "sha256": "e8ac6e7eb15f541db3f3a0c33ea21a02023169d1ebe6a0dd80a7b3f0e101f57c",
-            "bytes": 416676,
-            "triangles": 8870
+            "sha256": "f420d8ef95dd305b92efe5820f1f58d7d72e2bc12227fc10f95d150aae632818",
+            "bytes": 419416,
+            "triangles": 8800
           },
           "studio": {
-            "sha256": "e38a6ecc7b623902492a9bf80f97d1a75ad462f11eea17e432f0da45f67f5458",
-            "bytes": 1383824,
-            "triangles": 42156
+            "sha256": "1053852163cd0f6db85fb657ab4cdf1b73c7cb84790a71dcc7fca924bb39b7dc",
+            "bytes": 1351824,
+            "triangles": 41930
           },
           "thumbnail": {
-            "sha256": "3ea8cc1fad202ab370f2eebbe7e29f189502df3bae77cff3e1b37317246d0bc7",
-            "bytes": 15264
+            "sha256": "e77d07aeae377d9f94d8b7727db38a5ee8ad6ae45b775d4da7eeda4a7afb1e61",
+            "bytes": 14556
           }
         }
       ]

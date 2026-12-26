@@ -443,6 +443,8 @@ The Hermes II (`hermes-ii-her-4k`) keeps both printed torso collars. On the HER-
 
 The Dervish (`dervish-dv-6m`) keeps the original wrist optics, two-tube bays and sloping torso doors. The DV-8D2 Lightbringer carries its second ER Medium Laser on each outer forearm wall, parallel to the wrist. The DV-9D has one MML 5 on each door and one on the roof beside it. The other ten stock designs keep their original fits. The custom head gun sits below the visor. Brackets along the doors and saddles on the torso walls carry the outer guns even after both arms come off. The [Dervish gun tests](../scripts/miniatures/__tests__/galleryDervishGuns.test.ts) check 73 stock guns across twelve designs, all 47 forward positions together, and mixed guns and launcher banks at both detail levels.
 
+The Enforcer (`enforcer-original`, ENF-4R) is built without guns. The autocannon lies on the tray of the right arm, and its muzzle ends just ahead of the tip of the tray. The large laser comes out of the round sleeve of the left arm. The small laser looks out of the ring at the lower left of the chest, so the first gun of the left torso stands there and the first one of the right torso on the breast plate. A launcher lies on the shoulder deck beside the helmet, or on top of the forearm. The [Enforcer gun tests](../scripts/miniatures/__tests__/galleryEnforcerGuns.test.ts) check 11 ranged weapons across four versions, 47 forward and three rear places, the places of the ENF-4R guns, bracket contact on the same section, the visor and the exhausts on both meshes.
+
 #### Scenario: A bay holds both launchers
 
 - **WHEN** two equal launchers share an arm whose plain bay holds both and the arm has an extra point

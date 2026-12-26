@@ -127,7 +127,8 @@ function stripPrint({
   status,
 }: IPrintInput) {
   const strip = (surfaces: IStripResult['surfaces']): IStripResult =>
-    identified && status.unarmed
+    // Fingers, ribs and plates of a bare body can look like small barrels.
+    geometry.bare || (identified && status.unarmed)
       ? { surfaces, removals: [], warnings: [] }
       : stripGalleryWeapons(surfaces, geometry, roster.loadout);
   const split = identified

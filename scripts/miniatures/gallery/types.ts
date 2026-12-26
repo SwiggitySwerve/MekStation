@@ -21,6 +21,9 @@ export interface IGalleryGeometry {
   readonly configuration: MechConfiguration;
   readonly sections: readonly SectionId[];
   readonly rigid: boolean;
+  /** Sculpted without any gun: nothing is stripped, and its guns stand on
+   * measured points instead of sockets. */
+  readonly bare?: true;
   /** Rear-facing weapons sometimes occupy locations without rear armor. */
   readonly rearLocations?: readonly MechLocation[];
   /** Height percentages from the selected artist print's conversion recipe. */

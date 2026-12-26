@@ -14,3 +14,11 @@ export const SCULPTED: Readonly<Record<string, ISculptedBody>> = {
   valkyrie,
   vindicator,
 };
+
+/** The sculpted body whose STL a recipe names, if it names one. */
+export const sculptedFrom = ({
+  sha256,
+}: {
+  readonly sha256: string;
+}): ISculptedBody | undefined =>
+  Object.values(SCULPTED).find((body) => body.sha256 === sha256);

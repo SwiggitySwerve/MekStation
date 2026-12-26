@@ -194,6 +194,8 @@ export interface IHardpoint {
   /** Reviewed child poses for known weapon combinations on this attachment. */
   readonly weaponLayouts?: readonly IWeaponLayout[];
   readonly saddle?: ISeatSaddle;
+  /** Paint of the saddle and brackets under a gun, dark metal by default. */
+  readonly supportMaterial?: MechPartMaterial;
   /** Marks an extra connection point: the largest gun measured clear there,
    * in body units. Used only once every ordinary seat of its location and
    * facing has a gun, and never by a larger gun. */

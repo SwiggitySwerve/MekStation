@@ -51,6 +51,11 @@
     ],
     "why": "The four wrist guns come off leaving recesses with closed backs, and the torso launchers have nothing to remove because the print shows their doors closed."
   },
+  "enforcer-enf-4r": {
+    "sourceHash": "2f10965de2be09f3818c6e48f8e342f45c7664bed13c67c3ef53314f7b6bce18",
+    "notes": ["strip-unlabeled:enforcer-original", "strip-paired:0/3"],
+    "why": "The Enforcer is built without guns. The tray and the sleeve of its arms and the ring on its chest are empty and closed inside, so there is nothing to remove and no stub is left."
+  },
   "jagermech-jm6-s": {
     "sourceHash": "e0143843e027020120e3c31262db4f57f4c93ea54db325c37439e75ae62eead9",
     "notes": [

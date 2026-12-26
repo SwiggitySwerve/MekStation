@@ -10492,5 +10492,31 @@
       }
     ],
     "default": "hornet-hnt-171"
+  },
+  {
+    "referenceId": "enforcer-enf-4r",
+    "source": {
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "title": "Enforcer (original design)",
+      "author": "MekStation",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model made for MekStation; no outside model was used."
+    },
+    "treatment": {
+      "waist": 60.5,
+      "cockpit": [0, 11, 84.5, 6.5, -4],
+      "forward": "+y",
+      "pivot": [0, 0],
+      "useSourceOrigin": true
+    },
+    "models": [
+      {
+        "id": "enforcer-original",
+        "name": "Original",
+        "original": "enforcer.stl",
+        "sha256": "2f10965de2be09f3818c6e48f8e342f45c7664bed13c67c3ef53314f7b6bce18"
+      }
+    ],
+    "default": "enforcer-original"
   }
 ]

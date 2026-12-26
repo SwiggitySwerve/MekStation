@@ -22,12 +22,14 @@ import {
   sub,
   toIndexed,
   unit,
+  type Mesh,
   type Vec3,
 } from '../bodies/mesh';
 import { partFinishes } from '../bodies/sculpted';
 import { prepareSculpture } from '../convert';
 import { rayHits } from '../gallery/rayHits';
 import { describeBody, describeSoundBody } from './bodyFiles.test-support';
+import { ENFORCER_EXHAUSTS } from './enforcerExhausts.test-support';
 
 const names = enforcer.parts.map(([name]) => name);
 const painted = (material: M) =>
@@ -379,6 +381,26 @@ describeBody('enforcer', ({ body, parts, raw }) => {
         rim = look(beside);
       expect([inside.name, rim.name]).toEqual([floor, edge]);
       expect(inside.far - rim.far).toBeGreaterThan(depth);
+    },
+  );
+
+  it.each(ENFORCER_EXHAUSTS.outlets)(
+    'has its exhaust $part where the gun test looks for it',
+    ({ part, middle }) => {
+      const axis = unit(ENFORCER_EXHAUSTS.axis);
+      const { mesh } = parts.find(({ name }) => name === part)!;
+      const faces = ([a, b, c]: Mesh[number]) =>
+        dot(unit(cross(sub(b, a), sub(c, a))), axis) > 0.999;
+      const outlet = mesh.filter(faces).flat();
+      expect(outlet.length).toBeGreaterThan(0);
+      const from = outlet.map((p) => sub(p, middle));
+      const ways: Vec3[] = [[1, 0, 0], cross(axis, [1, 0, 0])];
+      for (const [i, way] of ways.entries()) {
+        const reach = from.map((p) => dot(p, way));
+        expect(Math.max(...reach)).toBeCloseTo(ENFORCER_EXHAUSTS.half[i], 2);
+        expect(Math.min(...reach)).toBeCloseTo(-ENFORCER_EXHAUSTS.half[i], 2);
+      }
+      expect(Math.max(...from.map((p) => dot(p, axis)))).toBeCloseTo(0, 2);
     },
   );
 });
