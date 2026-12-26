@@ -238,3 +238,60 @@ describe('planAutoAwards', () => {
     expect(planAutoAwards(input({ campaign: campaign(off) })).size).toBe(0);
   });
 });
+
+it('counts only retained battles of a repaired campaign for awards', () => {
+  const battle = {
+    matchId: 'retained',
+    campaignId: 'damaged',
+    contractId: null,
+    scenarioId: null,
+    appliedOn: BATTLE_DATE,
+    kills: 0,
+    damageDealt: 0,
+    damageReceived: 0,
+    survived: true,
+    result: 'victory',
+    wonOutnumbered: true,
+  } as const;
+  const repaired: ICampaign = {
+    ...campaign(),
+    processedBattleIds: ['retained', 'lost'],
+    battleCorrections: [
+      {
+        correctedAt: BATTLE_DATE,
+        repairOf: { campaignId: 'damaged', name: 'Old' },
+        lost: {
+          backTo: BATTLE_DATE,
+          from: BATTLE_DATE,
+          battleIds: ['lost'],
+          recountedBattleIds: ['pending'],
+          balanceChange: 0,
+          transactions: 0,
+          pilots: [],
+          units: [],
+          missions: [],
+        },
+      },
+    ],
+  };
+  const awards = (matchId: string, campaignId = 'damaged') =>
+    planAutoAwards(
+      input({
+        campaign: repaired,
+        roster: [entry('p')],
+        pilots: [
+          {
+            ...vaultPilot('p'),
+            battleRecords: [{ ...battle, matchId, campaignId }],
+          },
+        ],
+      }),
+    )
+      .get('p')
+      ?.map((a) => a.awardId) ?? [];
+  expect(awards('retained', 'campaign-plan')).toContain('against-all-odds');
+  expect(awards('retained')).toContain('against-all-odds');
+  expect(awards('lost')).not.toContain('against-all-odds');
+  expect(awards('pending')).not.toContain('against-all-odds');
+  expect(awards('retained', 'unrelated')).not.toContain('against-all-odds');
+});

@@ -24,6 +24,7 @@ import {
   _resetDefaultMatchStore,
   getDefaultMatchStore,
 } from '@/lib/multiplayer/server/getDefaultMatchStore';
+import repairHandler from '@/pages/api/campaigns/[id]/repair';
 import createHandler from '@/pages/api/multiplayer/matches';
 import matchHandler from '@/pages/api/multiplayer/matches/[id]';
 import { writeCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
@@ -102,19 +103,21 @@ async function savedCampaign(): Promise<string> {
   return campaign.id;
 }
 
+const hosting = (campaignId: string) => ({
+  config: { mapRadius: 8, turnLimit: 20, fogOfWar: false },
+  layout: '1v1',
+  hostSeatKind: 'spectator',
+  displayName: 'Host',
+  coopCampaign: {
+    campaignId,
+    state: createEmptyCampaignState(campaignId),
+    arbitrationMode: 'host-review',
+  },
+});
+
 async function hostSession(campaignId: string): Promise<string> {
   const created = await call(createHandler, 'POST', {
-    body: {
-      config: { mapRadius: 8, turnLimit: 20, fogOfWar: false },
-      layout: '1v1',
-      hostSeatKind: 'spectator',
-      displayName: 'Host',
-      coopCampaign: {
-        campaignId,
-        state: createEmptyCampaignState(campaignId),
-        arbitrationMode: 'host-review',
-      },
-    },
+    body: hosting(campaignId),
   });
   expect(created.status).toBe(201);
   return String(created.json.matchId);
@@ -190,6 +193,41 @@ describe('DELETE /api/multiplayer/matches/:id on a co-op campaign session', () =
     expect(registry.get(second)?.host.getState().balance).toBe(balance);
   });
 
+  it('nobody goes on in a damaged campaign once it is repaired', async () => {
+    const campaignId = await savedCampaign();
+    const old = await hostSession(campaignId);
+    const db = getSQLiteService().getDatabase();
+    // The marker still names a log, and its only step is gone.
+    db.pragma('foreign_keys = OFF');
+    db.exec('DROP TRIGGER event_journal_events_no_delete');
+    db.prepare('DELETE FROM event_journal_events WHERE stream_id = ?').run(
+      campaignId,
+    );
+    const stored = readCampaign(campaignId);
+    if (stored.kind !== 'ok') throw new Error(stored.kind);
+    const repair = () =>
+      call(repairHandler, 'POST', {
+        id: campaignId,
+        body: { source: 'record', version: stored.record.version },
+      });
+    expect((await repair()).status).toBe(409);
+
+    // MekStation started again: the session is stored, and nobody is in it.
+    _resetCampaignHostRegistry();
+    const repaired = await repair();
+    expect(repaired.status).toBe(200);
+    // A friend's device that comes back finds the old session over.
+    expect(await getCampaignHostRegistry().getOrCreate(old)).toBeNull();
+    const again = await call(createHandler, 'POST', {
+      body: hosting(campaignId),
+    });
+    expect(again).toMatchObject({
+      status: 409,
+      json: { code: 'CAMPAIGN_DAMAGED' },
+    });
+    await hostSession(String(repaired.json.campaignId));
+  });
+
   it('refuses anybody but the host', async () => {
     const matchId = await hostSession(await savedCampaign());
     signInAs('pid_guest');
@@ -255,4 +293,47 @@ describe('DELETE /api/multiplayer/matches/:id on a co-op campaign session', () =
     expect(meta.status).toBe('lobby');
     expect(meta.roomCode).toBe(invite);
   });
+  it.each(['listing sessions', 'checking active battles'])(
+    'does not end a session when the host reconnects while %s',
+    async (phase) => {
+      const campaignId = await savedCampaign();
+      const old = await hostSession(campaignId);
+      const db = getSQLiteService().getDatabase();
+      const stored = readCampaign(campaignId);
+      if (stored.kind !== 'ok') throw Error(stored.kind);
+      const { writeCampaignBackup } =
+        await import('@/lib/campaign/authority/campaignBackupFiles');
+      const { campaignSaveNow } =
+        await import('@/services/campaignPersistence/CampaignBattleSaves');
+      writeCampaignBackup(db, {
+        ...campaignSaveNow(db, campaignId)!,
+        madeAt: AT,
+      });
+      db.prepare("update campaigns set payload='{' where id=?").run(campaignId);
+      _resetCampaignHostRegistry();
+      const store = getDefaultMatchStore();
+      const list = store.listMatches.bind(store);
+      const registry = getCampaignHostRegistry();
+      let wasLive = false;
+      const matches = jest.spyOn(store, 'listMatches');
+      if (phase === 'checking active battles')
+        matches.mockImplementationOnce(list);
+      matches.mockImplementationOnce(async (...args) => {
+        const rows = await list(...args);
+        await registry.getOrCreate(old);
+        wasLive = registry.liveEntryFor(campaignId)?.matchId === old;
+        return rows;
+      });
+      const result = await call(repairHandler, 'POST', {
+        id: campaignId,
+        body: { source: 'backup', version: stored.record.version },
+      });
+      expect([
+        wasLive,
+        result.status,
+        !!(await store.getMatchMeta(old)).coopSessionEndedAt,
+        !!registry.liveEntryFor(campaignId),
+      ]).toEqual([true, 409, false, true]);
+    },
+  );
 });

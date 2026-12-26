@@ -169,6 +169,13 @@ One toast announces the failure until a save works.
 
 ## Authoritative load
 
+A successful read sets the campaign's read-only status before resolving any
+pending edit. A blocked campaign keeps its browser copy and pending marker.
+A newer server record still raises a conflict, but the player cannot take
+that record over their local changes. No autosave, retry or discard flush
+sends the edit. A queued save returns a refusal. A later writable read
+resumes the usual pending-write decision.
+
 `runLoad` decides the pending-write marker before installing a record. A
 stale-key replacement passes `pendingSource: 'server'`
 through `switchCampaign` to `hydrateCampaignBattleState`. That owner excludes
@@ -203,6 +210,16 @@ still verifies instance and base, adopting or raising a visible conflict.
 Outcomes are not carried over onto a moved row.
 
 ## Failed day and travel outcome preservation
+
+The host confirms an unanswered day and releases its pilot awards with the
+same check in [matchesSavedDay](dayAdvanceSnapshot.ts). The campaign ID,
+campaign date, update timestamp and remaining days of work must match the
+attempted save. A guest can advance the date without changing the timestamp
+or doing the work. A save that finishes part of a backlog can still owe later days.
+A conflict or an explicit rejection discards the day’s awards, even if a later
+refresh finds the same date and timestamp. A request to sign in again keeps the
+day pending until the host can save it.
+A blocked journal requires a healthy read before another save can succeed.
 
 `campaignBattleOutcomeState.restoreBattleOutcomeState` owns the three-way
 battle-ledger rollback. Its baseline is the snapshot, its attempted pending

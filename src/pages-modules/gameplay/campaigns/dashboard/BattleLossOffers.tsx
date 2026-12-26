@@ -13,6 +13,7 @@ import {
   openBattleLossOffers,
 } from '@/lib/campaign/contracts/battleLossCompensation';
 import { chooseBattleLoss } from '@/stores/campaign/battleLossActions';
+import { useCampaignDamageStore } from '@/stores/campaign/campaignRepair';
 
 export function BattleLossOffers({
   campaign,
@@ -23,9 +24,14 @@ export function BattleLossOffers({
 }): React.ReactElement | null {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const readOnly = useCampaignDamageStore(
+    ({ damaged }) => damaged[campaign.id],
+  );
   const offers = openBattleLossOffers(campaign);
   if (offers.length === 0) return null;
-  const refusal = battleLossChoiceRefusal(campaign, isAdvancing);
+  const refusal = readOnly
+    ? 'This campaign is read only.'
+    : battleLossChoiceRefusal(campaign, isAdvancing);
 
   const choose = async (unitId: string, choice: BattleLossChoice) => {
     setBusy(true);

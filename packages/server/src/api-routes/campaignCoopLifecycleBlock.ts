@@ -10,6 +10,7 @@
 import type { NextApiResponse } from 'next';
 
 import { initializeApiDatabase } from '@/api-routes/routeHelpers';
+import { checkCampaign } from '@/lib/campaign/authority/campaignHealth';
 import { bodyHoldsInertContract } from '@/lib/campaign/persistence/lifecycleReaderGate';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 
@@ -35,6 +36,25 @@ export function refuseCoopStartOnLifecycleCampaign(
       'This campaign has contracts that use newer rules, and co-op sessions do not support them yet. You can keep playing it solo, or wait for a version that supports both. Nothing was changed.',
     code: COOP_LIFECYCLE_BLOCKED_CODE,
     reason: COOP_LIFECYCLE_BLOCKED_REASON,
+  });
+  return true;
+}
+
+/**
+ * Co-op session start on a campaign that takes no saves (`campaignRepair.ts`):
+ * its friends would play on in a campaign that keeps nothing. True when the
+ * start was refused and the response is already sent.
+ */
+export async function refuseCoopStartOnDamagedCampaign(
+  res: NextApiResponse,
+  campaignId: string,
+): Promise<boolean> {
+  const { damage } = checkCampaign(campaignId);
+  if (!damage) return false;
+  res.status(409).json({
+    error: `${damage.detail} It cannot be hosted.`,
+    code: 'CAMPAIGN_DAMAGED',
+    reason: damage.reason,
   });
   return true;
 }
