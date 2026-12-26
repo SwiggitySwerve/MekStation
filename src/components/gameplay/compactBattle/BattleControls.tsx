@@ -1,7 +1,7 @@
 import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { GamePhase, GameStatus } from '@/types/gameplay';
+import { GamePhase, GameStatus, MovementType } from '@/types/gameplay';
 
 import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
 import type { movementDecision } from '../MovementIntentComposer/movementDecision';
@@ -13,6 +13,7 @@ import { LockInSummary } from '../MovementIntentComposer/LockInSummary';
 import { MOVEMENT_TYPE_LABEL } from '../movementTypeLabels';
 import { PassActivation } from '../TacticalTurnRail/PassActivation';
 import { PhaseAdvanceControl } from '../TacticalTurnRail/TacticalTurnRail.advance';
+import { shortUnitLabels } from '../TacticalTurnRail/TacticalTurnRail.labels';
 import { turnStage } from '../turnSequence/turnPresentation';
 import { VolleyReview } from '../turnSequence/TurnReadout';
 import { useBattleSurface } from './BattleSurface';
@@ -20,11 +21,15 @@ import { BattleTopControls } from './BattleTopControls';
 import { BattleUnitChip } from './BattleUnitChip';
 import styles from './CompactBattle.module.css';
 import { FocusedMovementEffects } from './FocusedMovementEffects';
+import move from './MoveTools.module.css';
 import { battlePanelTrigger } from './useBattlePanels';
 
 export interface IControls extends IBattlePanelControls {
   readonly choosing: boolean;
 }
+
+/** What the walk and run letters on the reachable hexes stand for. */
+const GAIT_KEY = 'W Walk · R Run';
 
 type MovementDecision = ReturnType<typeof movementDecision> | null;
 
@@ -113,6 +118,27 @@ export function passStandsInRow({
   );
 }
 
+// The roster can be looking at a different unit. Only name an active
+// teammate's visible unit here, never an opposing order or hidden contact.
+function HostedTurn({ view }: { readonly view: IGameplayLayoutViewProps }) {
+  const { activeUnitId: id, activeSide } = view.phaseQueueProjection;
+  const commander =
+    id && activeSide === view.playerSide && view.commandedBy(id);
+  if (!commander)
+    return <span className={styles.opponentTurn}>Opponent’s Turn</span>;
+  const allies = view.session.units.filter(
+    (unit) =>
+      unit.side === view.playerSide && !view.isHiddenFromViewer(unit.id),
+  );
+  const name = shortUnitLabels(allies, 'pill').get(id);
+  return (
+    <>
+      {commander}’s Turn
+      {name && <span className="block font-normal">{name}</span>}
+    </>
+  );
+}
+
 /** The commit and the Orders opener stay separate touch targets. */
 export function BattleControls({
   view,
@@ -161,6 +187,10 @@ export function BattleControls({
   const firingPhase = state.phase === GamePhase.WeaponAttack;
   const gmTools = view.shellMode === 'gm';
   const moving = !!decision && !passOnly;
+  const hosted = view.serverBattle?.mode === 'hosted';
+  const startMove = hosted && moving && decision.nextStep === 'plot-or-stay';
+  const primaryMove =
+    startMove && panel !== 'orders' && panel !== 'details' && !surface?.turning;
   const checks = moving ? decision.rollCount : 0;
   const warningLabel = `Review ${checks} piloting roll${checks === 1 ? '' : 's'}`;
   const showPass = passStandsInRow({
@@ -170,6 +200,15 @@ export function BattleControls({
     shooting: !!shooting,
     passOnly: !!passOnly,
   });
+  // The quick movement tools hold their own Pass. Under More and Posture it
+  // is one step back. Turning hides the tools.
+  const toolsOpen = panel === 'orders' && !surface?.turning;
+  // A phone's button has no room for the third letter on its one line. The
+  // description names it, and so does Movement Key under More.
+  const jumps = view.composerDockContext?.budgetOptions?.some(
+    (b) => b.mode === MovementType.Jump && b.budgetMp > 0,
+  );
+  const gaitKey = jumps ? `${GAIT_KEY} · J Jump` : GAIT_KEY;
   return (
     <div
       className={styles.controls}
@@ -259,23 +298,18 @@ export function BattleControls({
             <PassActivation control={passControl} />
           </div>
         )}
-        {watching &&
-          (view.serverBattle?.detailsAction ? (
-            <button
-              type="button"
-              data-testid="compact-details-action"
-              data-map-fit-inset
-              className={`${styles.orders} ${styles.gmTools}`}
-              {...trigger('details')}
-            >
-              <span>{view.serverBattle.detailsAction}</span>
-              <AppIcon name="eye" size="inline" />
-            </button>
-          ) : (
-            <div data-map-fit-inset className={styles.watching}>
-              {watching}
-            </div>
-          ))}
+        {watching && view.serverBattle?.detailsAction && (
+          <button
+            type="button"
+            data-testid="compact-details-action"
+            data-map-fit-inset
+            className={`${styles.orders} ${styles.gmTools}`}
+            {...trigger('details')}
+          >
+            <span>{view.serverBattle.detailsAction}</span>
+            <AppIcon name="eye" size="inline" />
+          </button>
+        )}
         {!watching &&
           state.status !== GameStatus.Completed &&
           !choosing &&
@@ -286,13 +320,25 @@ export function BattleControls({
               type="button"
               data-testid="compact-orders"
               data-map-fit-inset
-              className={moving ? styles.moveButton : styles.orders}
+              className={
+                startMove
+                  ? `${styles.moveButton} ${styles.startMove} ${primaryMove ? styles.primaryMove : ''}`
+                  : moving
+                    ? styles.moveButton
+                    : styles.orders
+              }
               data-move-step={decision?.nextStep}
               {...trigger('orders')}
               aria-expanded={
                 panel === 'orders' || (moving && surface?.turning === true)
               }
-              title={moving ? 'Movement' : undefined}
+              title={
+                startMove
+                  ? `Movement · ${gaitKey}`
+                  : moving
+                    ? 'Movement'
+                    : undefined
+              }
             >
               {summaryId && decision?.selected ? (
                 <>
@@ -326,7 +372,32 @@ export function BattleControls({
                 </span>
               )}
               {moving ? (
-                <AppIcon name="route" size="toolbar" data-route-icon="" />
+                <>
+                  <AppIcon
+                    name="route"
+                    size={startMove ? 'control' : 'toolbar'}
+                    data-route-icon=""
+                  />
+                  {startMove ? (
+                    <span>
+                      {passControl && !showPass && !toolsOpen
+                        ? 'Move or Pass'
+                        : 'Move'}
+                      {/* On a phone the key takes the room "or Pass" had. */}
+                      {toolsOpen && !surface?.desktop && (
+                        <small className={move.gaitKey} aria-hidden="true">
+                          {GAIT_KEY}
+                        </small>
+                      )}
+                    </span>
+                  ) : (
+                    hosted && (
+                      <span data-button-word aria-hidden="true">
+                        {decision.nextStep === 'choose-mode' ? 'Mode' : 'Edit'}
+                      </span>
+                    )
+                  )}
+                </>
               ) : (
                 <AppIcon
                   name={
@@ -346,6 +417,11 @@ export function BattleControls({
             <div data-map-fit-inset className={styles.advance}>
               <PhaseAdvanceControl
                 key={`${state.turn}-${turnStage(state)}`}
+                waitingText={
+                  hosted && advance.waiting ? (
+                    <HostedTurn view={view} />
+                  ) : undefined
+                }
                 control={panel ? { ...advance, hotkey: undefined } : advance}
               />
             </div>

@@ -261,6 +261,18 @@ export interface IMatchMeta {
    * Absent on rows from before it existed, and while there is nothing.
    */
   readonly away?: IAwayState;
+  /** Private acknowledgements in the existing metadata JSON. Votes have no
+   * battle event, and their ids must survive withdrawal and server restart. */
+  readonly voteReceipts?: readonly {
+    readonly playerId: string;
+    readonly intentId: string;
+    readonly kind: 'Concede' | 'DeclineConcede';
+    readonly side: string;
+    readonly proposalOnly: boolean;
+    readonly proposalNumber?: number;
+  }[];
+  /** Private per-side number retained when the last vote is withdrawn. */
+  readonly concessionNumbers?: Readonly<Record<string, number>>;
   /**
    * Compare-and-swap token for metadata writes. Every `updateMatchMeta`,
    * `updateMatchMetaIf` and `closeMatch` bumps it; an event append does not.
@@ -300,6 +312,8 @@ export type IMatchMetaPatch = Partial<
     | 'coopSessionEndedAt'
     | 'firstHost'
     | 'away'
+    | 'voteReceipts'
+    | 'concessionNumbers'
   >
 > & {
   readonly roomCode?: string | null;
@@ -620,9 +634,16 @@ export interface IKeptGuest {
 
 /** The home door guests of each game. */
 export interface IHomeGuestBook {
-  find(matchId: string, sessionDigest: string): IKeptGuest | undefined;
-  /** Adds a guest, or updates the one with the same player id. */
-  keep(matchId: string, guest: IKeptGuest): void;
+  find(
+    matchId: string,
+    sessionDigest: string,
+  ): (IKeptGuest & { readonly lastJoinedAt: string }) | undefined;
+  /** Names for the host, including guests who have not connected again yet. */
+  list(
+    matchId: string,
+  ): readonly Pick<IKeptGuest, 'playerId' | 'displayName'>[];
+  /** Adds or updates a guest and returns the time the session began. */
+  keep(matchId: string, guest: IKeptGuest): string;
   /** Whether the player joined this game through the home door. */
   holds(matchId: string, playerId: string): boolean;
 }

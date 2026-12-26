@@ -13,10 +13,13 @@ import {
  */
 export function DeviceName({
   className = '',
+  localProfile = false,
   onRenamed,
   onEditingChange,
 }: {
   readonly className?: string;
+  /** A saved guest seat can have a different name from this device. */
+  readonly localProfile?: boolean;
   readonly onRenamed?: () => void;
   readonly onEditingChange?: (editing: boolean) => void;
 }): React.ReactElement | null {
@@ -52,8 +55,9 @@ export function DeviceName({
         className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-sm ${className}`}
       >
         <span className="text-text-theme-secondary min-w-0 [overflow-wrap:anywhere]">
-          You play as{' '}
-          <strong className="text-text-theme-primary">{name}</strong>.
+          {localProfile ? 'Local Profile · ' : 'You play as '}
+          <strong className="text-text-theme-primary">{name}</strong>
+          {!localProfile && '.'}
         </span>
         <Button ref={changeButton} onClick={() => setDraft(name)}>
           Change Name

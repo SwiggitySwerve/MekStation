@@ -142,7 +142,7 @@ const ORDER_CONTROLS = [
   ['button', 'NW'],
   ['button', 'Move to 0, 1'],
   ['button', 'Pass Activation'],
-  ['button', 'Eject'],
+  ['button', 'Eject Atlas'],
   ['button', 'Concede'],
 ] as const;
 
@@ -307,7 +307,7 @@ function renderLiveBar(session: IGameSession, gate?: CommandAvailability) {
 
 const IRREVERSIBLE = [
   {
-    trigger: 'Eject',
+    trigger: 'Eject Atlas',
     dialog: 'Eject Atlas?',
     confirm: 'Eject pilot',
     wire: { kind: 'Eject', unitId: 'player-1' },
@@ -399,6 +399,8 @@ describe('hosted irreversible orders ask before they send', () => {
     renderLiveBar(sequencedMovement(), { available: true });
     for (const { trigger, dialog, confirm } of IRREVERSIBLE) {
       const opener = screen.getByRole('button', { name: trigger });
+      expect(opener).toBeVisible();
+      expect(opener.textContent).toBe(trigger);
       expect(opener.className).toMatch(/min-h-(11|\[44px\])/);
       fireEvent.click(opener);
       const modal = screen.getByRole('dialog', { name: dialog });

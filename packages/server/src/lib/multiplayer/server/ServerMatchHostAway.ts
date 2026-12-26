@@ -6,8 +6,10 @@
  * in the match's metadata and travel with every `LobbyUpdated`.
  *
  * A player whose page is connected is asked first and counts as away only when
- * they do nothing for `AWAY_QUESTION_MS`. The question lives in the match host
- * alone, so a restart drops it.
+ * they do nothing for `AWAY_QUESTION_MS`. That takes a battle that waits for
+ * them (`waitsForPlayer`), and nobody asks again for `AWAY_ANSWERED_MS` after
+ * an answer. A player whose connection was just lost still counts as here
+ * (`countsAsHere`). These times live in the match host alone.
  *
  * A co-op mission has its own rule: its host takes over at once, and nobody
  * else decides.
@@ -23,22 +25,38 @@ import type {
 } from '@/types/multiplayer/Protocol';
 
 import { LobbyStateError } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
+import { awaitedCommanders } from '@/lib/multiplayer/turnOwnership';
 import {
   awayDeciders,
+  matchUnitOwners,
   missionTakeOverPlayer,
+  playersGivingUp,
+  playersWhoFight,
   readUnitOwners,
   standInsFor,
+  waitsForPlayer,
 } from '@/lib/multiplayer/unitCommand';
 import { COMPUTER_CONTROLLER } from '@/types/gameplay/GameSessionInterfaces';
+import { GIVES_UP } from '@/types/multiplayer/Protocol';
+import { battleUnits } from '@/utils/gameplay/gameState/reinforcementState';
 
 import type { IServerMatchHostLobbyContext } from './ServerMatchHostLobbyIntents';
 
+import { awayPatch, declineGivingUp, priorVote, voteReceipt } from './givingUp';
 import { updateMatchSeats } from './lobby/seatUpdate';
 import { lobbyUpdate } from './lobbyUpdate';
+import { countsAsHere, isAtTheTable } from './playerPresence';
 
 export type AwayIntent = Extract<
   IIntent['intent'],
-  { readonly kind: 'TakeOver' | 'MarkSeatAi' | 'MarkAway' | 'EndAway' }
+  {
+    readonly kind:
+      | 'TakeOver'
+      | 'MarkSeatAi'
+      | 'MarkAway'
+      | 'EndAway'
+      | 'DeclineConcede';
+  }
 >;
 
 const AWAY_INTENT_KINDS: readonly string[] = [
@@ -46,15 +64,11 @@ const AWAY_INTENT_KINDS: readonly string[] = [
   'MarkSeatAi',
   'MarkAway',
   'EndAway',
+  'DeclineConcede',
 ] satisfies readonly AwayIntent['kind'][];
 
 export const isAwayIntent = (intent: IIntent['intent']): intent is AwayIntent =>
   AWAY_INTENT_KINDS.includes(intent.kind);
-
-/** Nothing to say is stored as nothing, as in a match from before. */
-const awayPatch = (away: IAwayState): IMatchMetaPatch => ({
-  away: away.marked.length + away.votes.length > 0 ? away : undefined,
-});
 
 const NOBODY_AWAY: IAwayState = { marked: [], votes: [] };
 
@@ -74,7 +88,9 @@ export function withoutAbsence(
   const own = (seats ?? []).flatMap(({ occupant, slotId }) =>
     occupant?.playerId === playerId ? [slotId] : [],
   );
-  const votes = away.votes.filter(({ slotId }) => !own.includes(slotId));
+  const votes = away.votes.filter(
+    ({ slotId, standIn }) => standIn === GIVES_UP || !own.includes(slotId),
+  );
   if (!marked && votes.length === away.votes.length) return null;
   return awayPatch({
     marked: away.marked.filter((each) => each !== playerId),
@@ -83,15 +99,6 @@ export function withoutAbsence(
 }
 
 type Vote = IAwayState['votes'][number];
-
-/** Here: connected and not marked as away. */
-export const isAtTheTable =
-  (
-    ctx: Pick<IServerMatchHostLobbyContext, 'isConnected'>,
-    { away }: IMatchMeta,
-  ) =>
-  (playerId: string): boolean =>
-    ctx.isConnected(playerId) && !away?.marked.includes(playerId);
 
 /** The player of the seat, and every seat they hold on that side. */
 function heldWith({ seats = [] }: IMatchMeta, slotId: string) {
@@ -106,18 +113,54 @@ function heldWith({ seats = [] }: IMatchMeta, slotId: string) {
   return { playerId, slotIds };
 }
 
+/** The players any one of whom can give the next order. */
+const awaitedPlayers = (
+  { session, awaitedSlots }: IServerMatchHostLobbyContext,
+  meta: IMatchMeta,
+): readonly string[] => {
+  // During a pause only another player's outstanding vote can hold up play.
+  if (awaitedSlots().length > 0) return [];
+  const battle = session.getSession();
+  return awaitedCommanders(
+    matchUnitOwners(meta, battle.units),
+    battle,
+    meta.seats ?? [],
+  );
+};
+
+/** What `waitsForPlayer` looks at. */
+const waitIn = (ctx: IServerMatchHostLobbyContext, meta: IMatchMeta) => ({
+  votes: meta.away?.votes ?? [],
+  seats: meta.seats ?? [],
+  hostPlayerId: meta.hostPlayerId,
+  isHere: countsAsHere(ctx.presence, meta),
+});
+
 /** Whether there is still something to decide about the seat. */
 function isInQuestion(
   ctx: IServerMatchHostLobbyContext,
   meta: IMatchMeta,
-  { slotId, standIn }: Pick<Vote, 'slotId' | 'standIn'>,
+  { by, slotId, standIn }: Vote,
 ): boolean {
+  // A proposal to give up is nothing about somebody away: see `givingUp`.
+  if (standIn === GIVES_UP) return true;
   const held = heldWith(meta, slotId);
   if (!held) return false;
-  return standIn === null
-    ? isAtTheTable(ctx, meta)(held.playerId) &&
-        !ctx.askedPlayers().includes(held.playerId)
-    : ctx.awaitedSlots().some((each) => held.slotIds.includes(each));
+  const { playerId, slotIds } = held;
+  if (standIn !== null)
+    return (
+      !countsAsHere(ctx.presence, meta)(playerId) &&
+      ctx.awaitedSlots().some((each) => slotIds.includes(each))
+    );
+  return (
+    isAtTheTable(ctx.presence, meta)(playerId) &&
+    !ctx.presence.asked.has(playerId) &&
+    !ctx.presence.answered.has(playerId) &&
+    waitsForPlayer(playerId, by, {
+      ...waitIn(ctx, meta),
+      awaited: awaitedPlayers(ctx, meta),
+    })
+  );
 }
 
 const mayStandIn = (
@@ -127,9 +170,11 @@ const mayStandIn = (
 ): boolean =>
   standIn === null ||
   standIn === COMPUTER_CONTROLLER ||
-  standInsFor(meta.seats ?? [], slotId, isAtTheTable(ctx, meta)).includes(
-    standIn,
-  );
+  standInsFor(
+    meta.seats ?? [],
+    slotId,
+    isAtTheTable(ctx.presence, meta),
+  ).includes(standIn);
 
 /** The metadata with one more answer; throws why it is refused. */
 function withAnswer(
@@ -139,13 +184,13 @@ function withAnswer(
 ): IMatchMetaPatch {
   const held = heldWith(meta, asked);
   if (!held) throw new LobbyStateError(`No player sits in ${asked}`);
-  if (!isInQuestion(ctx, meta, { slotId: asked, standIn }))
+  if (!isInQuestion(ctx, meta, { slotId: asked, by, standIn }))
     throw new LobbyStateError(`${asked} is not in question`);
   const deciders = awayDeciders(
     meta.seats ?? [],
     meta.hostPlayerId,
     asked,
-    isAtTheTable(ctx, meta),
+    countsAsHere(ctx.presence, meta),
   );
   if (!deciders.includes(by))
     throw new LobbyStateError(`${by} does not decide about ${asked}`);
@@ -170,7 +215,7 @@ function agreedVote(
     meta.seats ?? [],
     meta.hostPlayerId,
     slotId,
-    isAtTheTable(ctx, meta),
+    countsAsHere(ctx.presence, meta),
   );
   const votes = (meta.away?.votes ?? []).filter(
     (vote) => vote.slotId === slotId && deciders.includes(vote.by),
@@ -178,8 +223,9 @@ function agreedVote(
   const [first] = votes;
   return first &&
     votes.length === deciders.length &&
-    votes.every(({ standIn }) => standIn === first.standIn) &&
-    isInQuestion(ctx, meta, first) &&
+    votes.every(
+      (vote) => vote.standIn === first.standIn && isInQuestion(ctx, meta, vote),
+    ) &&
     mayStandIn(ctx, meta, first)
     ? first
     : undefined;
@@ -212,7 +258,14 @@ export async function countVotes(ctx: IServerMatchHostLobbyContext): Promise<{
   }
   const stored = await updateMatchSeats(ctx.store, ctx.matchId, (current) => {
     const away = current.away ?? NOBODY_AWAY;
-    const votes = away.votes.filter((vote) => isInQuestion(ctx, current, vote));
+    const votes = away.votes.filter((vote) => {
+      // Restart grace delays a handover. Only an actual return cancels it.
+      if (vote.standIn !== null && vote.standIn !== GIVES_UP) {
+        const held = heldWith(current, vote.slotId);
+        if (held && ctx.presence.isReconnecting(held.playerId)) return true;
+      }
+      return isInQuestion(ctx, current, vote);
+    });
     return votes.length === away.votes.length
       ? null
       : awayPatch({ ...away, votes });
@@ -220,14 +273,48 @@ export async function countVotes(ctx: IServerMatchHostLobbyContext): Promise<{
   return stored.kind === 'applied' ? { meta: stored.meta, messages } : null;
 }
 
-/** The player has let the question pass: they count as away. */
-export const withSilentPlayer = (
-  { away = NOBODY_AWAY, status }: IMatchMeta,
+/**
+ * The player has let the question pass: they count as away, unless nothing
+ * waits for them any more.
+ */
+export function withSilentPlayer(
+  ctx: IServerMatchHostLobbyContext,
+  meta: IMatchMeta,
   playerId: string,
-): IMatchMetaPatch | null =>
-  status !== 'active' || away.marked.includes(playerId)
-    ? null
-    : awayPatch({ ...away, marked: [...away.marked, playerId] });
+): IMatchMetaPatch | null {
+  const { away = NOBODY_AWAY, status } = meta;
+  if (status !== 'active' || away.marked.includes(playerId)) return null;
+  const awaited = awaitedPlayers(ctx, meta);
+  const wait = { ...waitIn(ctx, meta), awaited };
+  return awaited.includes(playerId) ||
+    away.votes.some(({ by }) => waitsForPlayer(playerId, by, wait))
+    ? awayPatch({ ...away, marked: [...away.marked, playerId] })
+    : null;
+}
+
+/** Whether the player may answer a proposal to give up for the side. */
+function hasSayIn(
+  { session }: IServerMatchHostLobbyContext,
+  meta: IMatchMeta,
+  playerId: string,
+  side: string,
+): boolean {
+  const { currentState, units } = session.getSession();
+  return (
+    playersWhoFight(
+      matchUnitOwners(meta, units),
+      battleUnits(currentState),
+      side,
+      (each) => each === playerId,
+    ).length > 0 ||
+    playersGivingUp(
+      meta.away?.votes ?? [],
+      meta.seats ?? [],
+      side,
+      units,
+    ).includes(playerId)
+  );
+}
 
 /** Carries out one of the orders above; throws why it is refused. */
 export async function handleAwayIntent(
@@ -240,6 +327,27 @@ export async function handleAwayIntent(
     throw new LobbyStateError(`${intent.kind} needs a running battle`);
   // Whoever gives an order is back; the match host has noted it by now.
   if (intent.kind === 'EndAway') return [];
+  if (intent.kind === 'DeclineConcede') {
+    if (meta.coopMission || !hasSayIn(ctx, meta, by, intent.side))
+      throw new LobbyStateError(`${by} has no say for ${intent.side}`);
+    const receipt = voteReceipt(by, intentId, intent);
+    const prior = priorVote(meta, receipt);
+    if (prior === 'same') return [];
+    if (prior === 'conflict') throw new LobbyStateError('Vote id already used');
+    const { units } = ctx.session.getSession();
+    ctx.tellSide(
+      await declineGivingUp(
+        ctx.store,
+        ctx.matchId,
+        units,
+        intent.side,
+        receipt,
+        intent.proposalNumber,
+      ),
+      intent.side,
+    );
+    return [];
+  }
 
   if (meta.coopMission) {
     // A mission has no seats: its launch recorded who owns which unit.
@@ -278,9 +386,8 @@ export async function handleAwayIntent(
   const update = lobbyUpdate(
     counted?.meta ?? stored.meta,
     ctx.session.getSession(),
-    ctx.isConnected,
+    ctx.presence,
     ctx.playerRefs,
-    ctx.askedPlayers(),
     intentId,
   );
   ctx.broadcast(update);

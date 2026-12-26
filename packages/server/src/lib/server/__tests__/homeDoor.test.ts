@@ -7,13 +7,19 @@
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 
+import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { connect } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join as joinPath } from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
 
 import { warmReconnectMeta } from '@/lib/multiplayer/server/__tests__/warmReconnectMatch.test-helpers';
 import { verifyPlayerToken } from '@/lib/multiplayer/server/auth';
-import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
+import {
+  _resetDefaultMatchStore,
+  getDefaultMatchStore,
+} from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
 import { credentialProtocols } from '@/lib/multiplayer/socketCredentialProtocol';
 import { decodeTokenFromWire } from '@/types/multiplayer/Player';
@@ -34,6 +40,7 @@ const LOOPBACK = {
   netmask: '255.0.0.0',
 };
 const BATTLE = { matchId: 'match-1', roomCode: 'ABC234' };
+const CONFIRMED = '/multiplayer/lobby/ABC234?game=match-1';
 
 interface IReply {
   status: number;
@@ -47,12 +54,13 @@ let seenHeaders: IncomingMessage['headers'];
 let accepted: string[];
 const wss = new WebSocketServer({ noServer: true });
 
-function makeDoor(): IHomeDoor {
+function makeDoor(resumeFile?: string, bound = LOOPBACK): IHomeDoor {
   served = [];
   accepted = [];
   return createHomeDoor({
     port: 0,
-    listAddresses: () => [LOOPBACK],
+    listAddresses: () => [bound],
+    resumeFile,
     handleRequest: async (req, res) => {
       served.push(`${req.method} ${req.url}`);
       seenHeaders = req.headers;
@@ -169,6 +177,7 @@ function socket(
 }
 
 beforeEach(() => {
+  _resetDefaultMatchStore();
   door = makeDoor();
 });
 afterEach(async () => {
@@ -221,14 +230,80 @@ describe('home door opening', () => {
     await closed;
     await expect(send(port, 'GET', '/')).rejects.toThrow();
     const reopened = await open();
-    const stale = await send(
-      reopened.port,
-      'GET',
-      '/multiplayer/lobby/ABC234',
-      { Cookie: cookie },
-    );
-    expect(stale.status).toBe(403);
-    expect(served).toEqual([]);
+    const back = await send(reopened.port, 'GET', '/multiplayer/lobby/ABC234', {
+      Cookie: cookie,
+    });
+    expect(back.status).toBe(303);
+    expect(back.headers.location).toBe(CONFIRMED);
+    expect(
+      (await send(reopened.port, 'GET', CONFIRMED, { Cookie: cookie })).status,
+    ).toBe(200);
+    expect(served).toEqual(['GET ' + CONFIRMED]);
+  });
+});
+
+describe('Resume Battle', () => {
+  let dir: string;
+  let file: string;
+  const resume = () => door.open({ ...BATTLE, resume: true });
+
+  beforeEach(() => {
+    dir = mkdtempSync(joinPath(tmpdir(), 'resume-door-'));
+    file = joinPath(dir, 'last-home-battle.json');
+    door = makeDoor(file);
+  });
+  afterEach(async () => {
+    await door.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('only the previously open battle can resume, and Turn Off forgets it', async () => {
+    expect((await resume()).ok).toBe(false);
+    const { code } = await open();
+    // Keep exactly what would be left on disk after a crash.
+    const saved = readFileSync(file, 'utf8');
+    expect(saved).not.toContain(code);
+    await door.close();
+    writeFileSync(file, saved);
+    door = makeDoor(file);
+    expect(door.status().open).toBe(false);
+    expect(
+      (await door.open({ ...BATTLE, matchId: 'other', resume: true })).ok,
+    ).toBe(false);
+    expect((await resume()).ok).toBe(true);
+    const first = door.status();
+    expect(first).toMatchObject({
+      open: true,
+      matchId: BATTLE.matchId,
+      address: LOOPBACK.address,
+    });
+    expect((await resume()).ok).toBe(true);
+    expect(door.status()).toEqual(first);
+    await door.close();
+    door = makeDoor(file);
+    expect((await resume()).ok).toBe(false);
+    expect(door.status().open).toBe(false);
+  });
+
+  it.each([
+    { name: 'vpn' },
+    { netmask: '255.255.255.0' },
+    { address: '127.0.0.2' },
+  ])('never reopens on a changed network %o', async (change) => {
+    await open();
+    const saved = readFileSync(file, 'utf8');
+    await door.close();
+    writeFileSync(file, saved);
+    door = makeDoor(file, { ...LOOPBACK, ...change });
+    expect((await resume()).ok).toBe(false);
+    expect(door.status().open).toBe(false);
+  });
+
+  it('removes the saved choice when it shuts itself after the game', async () => {
+    await open();
+    mockGameOver?.();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect((await resume()).ok).toBe(false);
   });
 });
 
@@ -292,7 +367,7 @@ describe('home door without a session', () => {
     expect((await send(port, 'GET', link, away)).status).toBe(403);
     const cookie = await session(port, code);
     const again = await send(port, 'GET', link, { Cookie: cookie });
-    expect(again.headers.location).toBe('/multiplayer/lobby/ABC234');
+    expect(again.headers.location).toBe(CONFIRMED);
   });
 
   it('checks Host, Origin and fetch site before anything else', async () => {
@@ -328,7 +403,7 @@ describe('home door code', () => {
     const { port, code } = await open();
     const reply = await join(port, `${code.slice(0, 4)} ${code.slice(4)}`);
     expect(reply.status).toBe(303);
-    expect(reply.headers.location).toBe('/multiplayer/lobby/ABC234');
+    expect(reply.headers.location).toBe(CONFIRMED);
     const [cookie] = reply.headers['set-cookie'] ?? [];
     expect(cookie).toMatch(
       /^mekstation_door_session_match-1=[\w-]{43}; Path=\/; Max-Age=5184000; HttpOnly; SameSite=Strict$/,
@@ -342,11 +417,14 @@ describe('home door code', () => {
     await door.close();
 
     const again = await open();
-    // The old session alone opens nothing: the new code is needed.
+    expect(door.status()).toMatchObject({
+      guests: [{ playerId, displayName: 'Robin', connected: false }],
+    });
     expect(
       (await send(again.port, 'GET', '/multiplayer', { Cookie: before }))
         .status,
-    ).toBe(403);
+    ).toBe(303);
+    expect((await identity(again.port, before)).playerId).toBe(playerId);
     const after = await session(again.port, again.code, 'Robin', before);
     expect((await identity(again.port, after)).playerId).toBe(playerId);
     const other = await session(again.port, again.code, 'Robin');
@@ -459,9 +537,7 @@ describe('home door session', () => {
       'x-mekstation-door-guest': 'camp-9',
       'x-mekstation-lifecycle-rules': '2',
     };
-    expect(
-      (await send(port, 'GET', '/multiplayer/lobby/ABC234', headers)).status,
-    ).toBe(200);
+    expect((await send(port, 'GET', CONFIRMED, headers)).status).toBe(200);
     // Only the page's campaign rules and the door's own mark are left, and the
     // app is asked by this computer.
     expect(Object.keys(seenHeaders).filter((k) => k.startsWith('x-'))).toEqual([
@@ -476,9 +552,9 @@ describe('home door session', () => {
       '/gameplay/campaigns',
     ])
       expect((await send(port, 'GET', path, headers)).status).toBe(403);
-    expect(served).toEqual(['GET /multiplayer/lobby/ABC234']);
+    expect(served).toEqual(['GET ' + CONFIRMED]);
     const home = await send(port, 'GET', '/multiplayer', headers);
-    expect(home.headers.location).toBe('/multiplayer/lobby/ABC234');
+    expect(home.headers.location).toBe(CONFIRMED);
   });
 
   it('takes only the guest’s own socket for this battle', async () => {

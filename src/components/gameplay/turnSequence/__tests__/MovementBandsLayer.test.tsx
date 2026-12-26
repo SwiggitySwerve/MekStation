@@ -15,12 +15,16 @@ import {
 } from '@/utils/gameplay/hexMath';
 
 import { compactMovementChip } from '../../HexMapDisplay/HexCell.compactMovementChip';
-import { projectMapPoint } from '../../HexMapDisplay/projection';
+import {
+  projectMapPoint,
+  rotateAxialCamera,
+} from '../../HexMapDisplay/projection';
 import { hexToPixel } from '../../HexMapDisplay/renderHelpers';
 import {
   TabletopOccupiedContext,
   TabletopProjectionContext,
   TabletopScaleContext,
+  TabletopVisibleRectContext,
 } from '../../HexMapDisplay/TabletopContext';
 import { createTabletopProjection } from '../../HexMapDisplay/tabletopProjection';
 import { placeThresholdMarks } from '../movementBandMarks';
@@ -139,6 +143,41 @@ describe('evasion marks on the compact tilted tabletop', () => {
         : best;
     });
 
+  it('moves a threshold mark off a route crossing its first candidate', () => {
+    const view = {
+      scale: 1,
+      center: hexToPixel,
+      occupied,
+      markSize: () => ({ width: 22, height: 13 }),
+    };
+    const first = placeThresholdMarks(phoneCells, view)[0];
+    const outer = phoneCells.find(
+      (cell) => coordToKey(cell.hex) === first.key,
+    )!;
+    const inner = phoneCells.find((cell) =>
+      cell.edges.some(
+        (edge) =>
+          edge.kind === 'evasion' && coordToKey(edge.neighbor) === first.key,
+      ),
+    )!;
+    const [moved] = placeThresholdMarks(phoneCells, {
+      ...view,
+      traces: [{ path: [inner.hex, outer.hex] }],
+    });
+    expect(moved.evasion).toBe(first.evasion);
+    const a = hexToPixel(inner.hex);
+    const b = hexToPixel(outer.hex);
+    // Include the 7-unit arrow outline and the edges of the 22 x 13 badge.
+    expect(
+      Math.max(
+        Math.min(a.x, b.x) - moved.at.x - 11,
+        moved.at.x - Math.max(a.x, b.x) - 11,
+        Math.min(a.y, b.y) - moved.at.y - 6.5,
+        moved.at.y - Math.max(a.y, b.y) - 6.5,
+      ),
+    ).toBeGreaterThan(3.5);
+  });
+
   // A deployment at the edge clips almost all of the outer band. The
   // remaining exposed end of a threshold may be its only clear position.
   it.each([0.53, 0.59])(
@@ -204,7 +243,7 @@ describe('evasion marks on the compact tilted tabletop', () => {
   );
 
   // 0.53 and 0.6 are the hosted landscape and 320px portrait camera scales.
-  const cases = ([0.53, 0.6, 1] as const).flatMap((scale) =>
+  const cases = ([0.53, 0.565, 0.6, 1] as const).flatMap((scale) =>
     ([0, 1, 2, 3, 4, 5] as const).map((step) => [scale, step] as const),
   );
   it.each(cases)(
@@ -266,7 +305,23 @@ describe('evasion marks on the compact tilted tabletop', () => {
             Number(rect.getAttribute('y')) +
             Number(rect.getAttribute('height')),
         };
-        for (const chip of chips) expect(overlap(box, chip)).toBe(0);
+        expect(
+          Number(mark.querySelector('text')?.getAttribute('font-size')) * scale,
+        ).toBeGreaterThanOrEqual(10.99);
+        for (const chip of chips) {
+          expect(overlap(box, chip)).toBe(0);
+          if (scale >= 0.565) {
+            const gap = Math.max(
+              box.x0 - chip.x1,
+              chip.x0 - box.x1,
+              box.y0 - chip.y1,
+              chip.y0 - box.y1,
+            );
+            expect(gap * scale).toBeGreaterThanOrEqual(
+              scale >= 0.6 ? 1.99 : 1.75,
+            );
+          }
+        }
         for (const other of boxes) expect(overlap(box, other)).toBe(0);
         boxes.push(box);
         // The mark stays on its own threshold: in the outer cell it names,
@@ -299,4 +354,123 @@ it('renders nothing without achievable cells', () => {
     </svg>,
   );
   expect(container.querySelector('[data-testid="movement-bands"]')).toBeNull();
+});
+
+describe('clipped movement bands', () => {
+  // Radius-five phone board at the two measured column pitches (35.8 and
+  // 34.1 px). The camera turns one step to put the player's units at the foot.
+  const step = 5;
+  const hexAt = (q: number, r: number) => rotateAxialCamera({ q, r }, 1);
+  const board = hexesInRange(origin, 5);
+  const projection = createTabletopProjection(board, new Map(), step);
+  const atlas = hexAt(-2, 5);
+  const locust = hexAt(-1, 5);
+  // The shorter Atlas range, by column in the tilted view.
+  const atlasRange = [
+    [-1, 0],
+    [-2, 0],
+    [-3, 0],
+    [-5, -1],
+    [-4, -1],
+    [-4, 0],
+    [-4, -1],
+    [-4, -4],
+  ].flatMap(([lo, hi], i) =>
+    Array.from({ length: hi - lo + 1 }, (_, j) => hexAt(i - 5, 5 + lo + j)),
+  );
+
+  it.each(['own turn', 'takeover', 'return'])(
+    'leaves visible space around every threshold on a 390px board, %s',
+    (phase) => {
+      const opening = phase === 'own turn';
+      const scale = opening ? 0.596 : 0.569;
+      const start = opening ? atlas : locust;
+      const occupied = new Set(
+        [
+          atlas,
+          locust,
+          hexAt(2, -5),
+          hexAt(3, phase === 'return' ? 0 : -5),
+        ].map(coordToKey),
+      );
+      const range = (opening ? atlasRange : board)
+        .filter((h) => !occupied.has(coordToKey(h)))
+        .map((hex) => {
+          // Include the wide two-digit prices on the far side of the board.
+          const mpCost = hexDistance(hex, start) + 1;
+          return {
+            hex,
+            mpCost,
+            movementType: MovementType.Run,
+            reachable: true,
+          };
+        });
+      const cells = buildMovementBands(range, start);
+      const viewport = {
+        x: -(opening ? 231 : 195) / scale,
+        y: -380 / scale,
+        width: 390 / scale,
+        height: 760 / scale,
+      };
+      render(
+        <svg>
+          <TabletopProjectionContext.Provider value={projection}>
+            <TabletopScaleContext.Provider value={scale}>
+              <TabletopVisibleRectContext.Provider value={viewport}>
+                <TabletopOccupiedContext.Provider value={occupied}>
+                  <MovementBands cells={cells} />
+                </TabletopOccupiedContext.Provider>
+              </TabletopVisibleRectContext.Provider>
+            </TabletopScaleContext.Provider>
+          </TabletopProjectionContext.Provider>
+        </svg>,
+      );
+      const chips = range.map((info) => {
+        const at = projection.screen(info.hex);
+        return compactMovementChip(info, at.x, at.y, {
+          scale,
+          occupied,
+          rotationStep: step,
+        })!.rect;
+      });
+      expect(chips).toHaveLength(opening ? 28 : 87);
+      const marks = screen.getAllByTestId('movement-band-mark');
+      expect(marks.map((mark) => mark.textContent)).toEqual(
+        opening ? ['+1', '+2'] : ['+1', '+2', '+3', '+4'],
+      );
+      for (const mark of marks) {
+        const [, x, y] = mark
+          .getAttribute('transform')!
+          .match(/translate\(([-\d.]+) ([-\d.]+)\)/)!
+          .map(Number);
+        const at = projectMapPoint({ x, y }, 'tabletop', step);
+        const rect = mark.querySelector('rect')!;
+        const stroke = Number(rect.getAttribute('stroke-width'));
+        const w = (Number(rect.getAttribute('width')) + stroke) / 2;
+        const h = (Number(rect.getAttribute('height')) + stroke) / 2;
+        const inset =
+          Math.min(
+            at.x - w - viewport.x,
+            viewport.x + viewport.width - at.x - w,
+          ) * scale;
+        const gap =
+          Math.min(
+            ...chips.map((c) =>
+              Math.max(
+                at.x - w - c.x - c.width,
+                c.x - at.x - w,
+                at.y - h - c.y - c.height,
+                c.y - at.y - h,
+              ),
+            ),
+          ) * scale;
+        expect(inset).toBeGreaterThanOrEqual(16);
+        expect(gap).toBeGreaterThanOrEqual(8);
+        const owner = cells.find(
+          (c) => coordToKey(c.hex) === mark.getAttribute('data-hex'),
+        );
+        expect(mark.textContent).toBe('+' + owner?.evasion);
+      }
+    },
+  );
 });

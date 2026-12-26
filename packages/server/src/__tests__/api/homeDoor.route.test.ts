@@ -35,8 +35,9 @@ const body = { address: '192.168.1.20', matchId: 'match-1' };
 async function call(
   method: 'GET' | 'POST' | 'DELETE' | 'PUT',
   headers: Record<string, string> = { host: 'localhost:3600' },
+  input: object = body,
 ) {
-  const { req, res } = createMocks({ method, headers, body });
+  const { req, res } = createMocks({ method, headers, body: input });
   await handler(req as never, res as never);
   return { status: res._getStatusCode(), data: res._getData() as string };
 }
@@ -151,4 +152,27 @@ it('turns off without a sign-in, and refuses other methods', async () => {
   expect((await call('DELETE')).status).toBe(200);
   expect(door.close).toHaveBeenCalledTimes(1);
   expect((await call('PUT')).status).toBe(405);
+});
+
+it('resumes an active battle only as its host and never takes a client address for resume', async () => {
+  const resume = (extra = {}) =>
+    call('POST', undefined, { matchId: meta.matchId, resume: true, ...extra });
+  expect((await resume()).status).toBe(409);
+  mockGetMeta.mockResolvedValue({
+    ...meta,
+    status: 'active',
+    roomCode: undefined,
+  });
+  expect((await resume({ address: body.address })).status).toBe(400);
+  jest
+    .mocked(authenticateRequest)
+    .mockResolvedValueOnce({ ok: true, playerId: 'other' } as never);
+  expect((await resume()).status).toBe(403);
+  expect(door.open).not.toHaveBeenCalled();
+  expect((await resume()).status).toBe(200);
+  expect(door.open).toHaveBeenCalledWith({
+    matchId: meta.matchId,
+    roomCode: meta.matchId,
+    resume: true,
+  });
 });

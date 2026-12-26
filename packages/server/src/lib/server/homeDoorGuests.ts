@@ -1,9 +1,8 @@
 /**
  * Who may come through the home door: the code the host reads out, the wrong
- * tries allowed, and the guest players with their sessions. These live in
- * memory and are gone when the door closes. The guest identities are kept in
- * the guest book of the game, so a friend who shows their old session with the
- * new code is the same player again.
+ * tries allowed, and the guests with their sessions. The code and passes
+ * end with the listener. The book keeps the newest session digest for each
+ * player of each game. A return never rotates it or extends its lifetime.
  *
  * A guest is an identity with its own key pair, made here. It is never this
  * computer's owner.
@@ -20,7 +19,10 @@ import {
   type KeyObject,
 } from 'node:crypto';
 
-import type { IHomeGuestBook } from '@/lib/multiplayer/server/IMatchStore';
+import type {
+  IHomeGuestBook,
+  IKeptGuest,
+} from '@/lib/multiplayer/server/IMatchStore';
 
 import { canonicalTokenPayload } from '@/lib/multiplayer/server/auth';
 import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
@@ -30,6 +32,8 @@ import {
   type IPlayerToken,
   type IPlayerTokenScope,
 } from '@/types/multiplayer/Player';
+
+import { SESSION_AGE_MS } from './homeDoorCookies';
 
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const CODE_LENGTH = 8;
@@ -72,7 +76,7 @@ export interface IDoorGuests {
   pass(session: string): string;
   /** The session of a pass that is fresh and was not used before. */
   redeem(pass: string): string | undefined;
-  all(): IDoorGuest[];
+  all(): readonly Pick<IDoorGuest, 'displayName' | 'playerId'>[];
   /** The wire token of this guest, bound to `scope` when one is given. */
   token(
     guest: IDoorGuest,
@@ -113,14 +117,43 @@ export function createDoorGuests({
   const codeDigest = digest(code);
   const wrongByAddress = new Map<string, number>();
   let wrongInAll = 0;
-  const sessions = new Map<string, IDoorGuest>();
+  const sessions = new Map<string, { guest: IDoorGuest; until: number }>();
   /** One pass for each session: a newer one replaces it. */
   const passes = new Map<string, { digest: Buffer; until: number }>();
-  /** What the guest book holds for this session. */
-  const keptGuest = (session: string | undefined) =>
-    session === undefined
-      ? undefined
-      : book.find(matchId, digest(session).toString('hex'));
+  function drop(session: string) {
+    sessions.delete(session);
+    passes.delete(session);
+  }
+
+  function expire() {
+    const now = Date.now();
+    for (const [session, { until }] of sessions)
+      if (now >= until) drop(session);
+  }
+
+  function keptGuest(session: string | undefined) {
+    if (!session || !/^[\w-]{43}$/.test(session)) return undefined;
+    const kept = book.find(matchId, digest(session).toString('hex'));
+    if (!kept) return undefined;
+    const until = Date.parse(kept.lastJoinedAt) + SESSION_AGE_MS;
+    return Date.now() < until ? { ...kept, until } : undefined;
+  }
+
+  function remember(
+    session: string,
+    identity: Omit<IKeptGuest, 'sessionDigest'>,
+    until: number,
+  ) {
+    const { playerId, displayName, publicKey, privateKey } = identity;
+    const guest = {
+      playerId,
+      displayName,
+      publicKey,
+      privateKey: createPrivateKey(privateKey),
+    };
+    sessions.set(session, { guest, until });
+    return guest;
+  }
 
   return {
     code,
@@ -136,32 +169,26 @@ export function createDoorGuests({
     },
 
     async admit(displayName, returningSession) {
+      expire();
       const kept = keptGuest(returningSession);
       // Somebody already inside takes the place of their earlier session.
       const earlier = Array.from(sessions).find(
-        ([, inside]) => inside.playerId === kept?.playerId,
+        ([, inside]) => inside.guest.playerId === kept?.playerId,
       )?.[0];
       if (earlier === undefined && sessions.size >= MAX_SESSIONS) return null;
       const { playerId, publicKey, privateKey } = kept ?? newIdentity();
       const session = randomBytes(32).toString('base64url');
-      book.keep(matchId, {
-        playerId,
-        displayName,
-        publicKey,
-        privateKey,
+      const identity = { playerId, displayName, publicKey, privateKey };
+      const joined = book.keep(matchId, {
+        ...identity,
         sessionDigest: digest(session).toString('hex'),
       });
-      const guest: IDoorGuest = {
-        playerId,
-        displayName,
-        publicKey,
-        privateKey: createPrivateKey(privateKey),
-      };
-      if (earlier !== undefined) {
-        sessions.delete(earlier);
-        passes.delete(earlier);
-      }
-      sessions.set(session, guest);
+      if (earlier !== undefined) drop(earlier);
+      const guest = remember(
+        session,
+        identity,
+        Date.parse(joined) + SESSION_AGE_MS,
+      );
       // The match host names the seat from this store, which keeps the first
       // name it was given until the profile is updated.
       const players = getDefaultPlayerStore();
@@ -171,11 +198,21 @@ export function createDoorGuests({
     },
 
     guestOf(session) {
-      return session === undefined ? undefined : sessions.get(session);
+      if (!session) return undefined;
+      expire();
+      const current = sessions.get(session);
+      if (current) return current.guest;
+      if (sessions.size >= MAX_SESSIONS) return undefined;
+      const kept = keptGuest(session);
+      return kept && remember(session, kept, kept.until);
     },
 
     returning(session) {
-      return keptGuest(session)?.playerId;
+      expire();
+      return (
+        (session && sessions.get(session)?.guest.playerId) ||
+        keptGuest(session)?.playerId
+      );
     },
 
     pass(session) {
@@ -188,6 +225,7 @@ export function createDoorGuests({
     },
 
     redeem(pass) {
+      expire();
       const given = digest(pass);
       const [session, held] =
         Array.from(passes).find(([, { digest: kept }]) =>
@@ -199,7 +237,7 @@ export function createDoorGuests({
     },
 
     all() {
-      return Array.from(sessions.values());
+      return book.list(matchId);
     },
 
     token(guest, scope) {

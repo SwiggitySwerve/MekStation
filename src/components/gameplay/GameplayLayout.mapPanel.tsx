@@ -400,6 +400,7 @@ export function GameplayMapPanel({
         friendlySide={playerSide}
         spectator={watching}
         highlightPath={highlightPath}
+        movementBands={bands}
         movementTraces={traces}
         hoverMpCost={hoverMpCost}
         hoverUnreachable={hoverUnreachable}
@@ -443,7 +444,7 @@ export function GameplayMapPanel({
         }
         svgOverlayChildren={
           <>
-            <MovementBands cells={bands} />
+            <MovementBands cells={bands} traces={traces} />
             <BattleAimLine />
             <MovementTraces traces={traces} />
             <RunwayObstacleMark session={session} unit={selectedUnit} />

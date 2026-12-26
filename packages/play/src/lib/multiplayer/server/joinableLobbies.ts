@@ -16,6 +16,7 @@ import { isPlayingSeat, type TeamLayout } from '@/types/multiplayer/Lobby';
 
 import type { IMatchMeta, IMatchStore } from './IMatchStore';
 
+import { mayOpenHomeDoor } from '../homeDoorGame';
 import { oneSeatPerPlayer } from '../playerLabel';
 
 // Projections
@@ -69,6 +70,8 @@ export interface ISpectatableMatch {
   readonly matchId: string;
   /** Whoever asked hosts it or has a seat in it, so they can return to it. */
   readonly own: boolean;
+  /** Resume will also reopen the connection this host left open. */
+  readonly resumeHome?: true;
   /**
    * Who plays, side by side. Anybody signed in may watch and then sees the
    * names, so the list may tell two running matches apart by them.
@@ -189,9 +192,11 @@ export async function getSpectatableMatches(
   store: IMatchStore,
   {
     playerId,
+    homeMatchId,
     isAttended,
   }: {
     readonly playerId: string;
+    readonly homeMatchId?: string;
     /** Whether anybody is connected to the match. */
     readonly isAttended: (matchId: string) => boolean;
   },
@@ -210,6 +215,12 @@ export async function getSpectatableMatches(
     .map((meta) => ({
       matchId: meta.matchId,
       own: isOwn(meta),
+      ...(homeMatchId === meta.matchId &&
+      mayOpenHomeDoor(meta, playerId) &&
+      !meta.coopMission &&
+      !meta.coopCampaign
+        ? { resumeHome: true as const }
+        : {}),
       sides: sidesOf(meta),
       layout: meta.layout as TeamLayout,
       hostDisplayName: hostDisplayName(meta),

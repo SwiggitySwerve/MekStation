@@ -13,9 +13,16 @@ import type {
 import { HEX_SIZE } from '@/constants/hexMap';
 import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
 
+import type { ViewBox } from '../HexMapDisplay/useMapInteraction.camera';
+
 import { compactMovementChip } from '../HexMapDisplay/HexCell.compactMovementChip';
 import { projectMapPoint } from '../HexMapDisplay/projection';
 import { hexToPixel } from '../HexMapDisplay/renderHelpers';
+import {
+  ARROW_OUTLINE_WIDTH,
+  movementArrowScale,
+  type IMovementTrace,
+} from './movementTraceModel';
 
 type Point = { readonly x: number; readonly y: number };
 interface IBox {
@@ -34,6 +41,8 @@ export interface IMovementBandMark {
 }
 
 export interface IMarkView {
+  readonly viewport?: ViewBox | null;
+  readonly traces?: readonly Pick<IMovementTrace, 'path'>[];
   readonly center: (hex: IHexCoordinate) => Point;
   /** Absent on the flat board, where world and screen axes agree. */
   readonly rotationStep?: MapIsometricRotationStep;
@@ -123,6 +132,7 @@ export function placeThresholdMarks(
   );
   const candidates = new Map<number, IMovementBandMark[]>();
   const outerKeys = new Set<string>();
+  const openBands = new Set<number>();
   for (const cell of ordered) {
     for (const edge of cell.edges) {
       if (edge.kind !== 'evasion') continue;
@@ -130,6 +140,13 @@ export function placeThresholdMarks(
       const outer = byKey.get(key);
       if (!outer || outer.evasion <= 0) continue;
       outerKeys.add(key);
+      // The inside of a closed contour has no exposed neighbours. Keep
+      // those marks between bands, even if the outer ring has a free rim.
+      if (
+        !openBands.has(outer.evasion) &&
+        hexNeighbors(cell.hex).some((n) => !byKey.has(coordToKey(n)))
+      )
+        openBands.add(outer.evasion);
       const [p, q] = sharedSide(
         cell.hex,
         edge.neighbor,
@@ -166,47 +183,108 @@ export function placeThresholdMarks(
     }
   }
 
-  // A clipped threshold can leave a single outer cell with a chip on
-  // every approach. In that case use a free rim of the same cell. These
-  // candidates follow all shared-edge positions and never take precedence.
-  for (const cell of ordered) {
+  // At a clipped threshold the end may have no space between chip rows.
+  // Try the exposed rim of that bracket, starting at the back of the board.
+  const rimCells = ordered
+    .map((cell) => {
+      const center = view.center(cell.hex);
+      return { cell, center, depth: upright(center).y };
+    })
+    .sort((a, b) => a.depth - b.depth);
+  for (const { cell, center } of rimCells) {
     const list = candidates.get(cell.evasion);
     if (!list) continue;
     const key = coordToKey(cell.hex);
-    if (!outerKeys.has(key)) continue;
+    const open = openBands.has(cell.evasion);
+    if (!outerKeys.has(key) && !open) continue;
     for (const neighbor of hexNeighbors(cell.hex)) {
       const neighborKey = coordToKey(neighbor);
       if (byKey.has(neighborKey) || view.occupied.has(neighborKey)) continue;
-      const [p, q] = sharedSide(
-        cell.hex,
-        neighbor,
-        view.center(cell.hex),
-        0.99,
-      );
-      list.push({
-        key,
-        evasion: cell.evasion,
-        at: { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 },
+      const [p, q] = sharedSide(cell.hex, neighbor, center, 0.99);
+      const mid = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+      list.push({ key, evasion: cell.evasion, at: mid });
+      if (open) {
+        // Follow the edge, sliding along it when the viewport clips one
+        // end. Stay within one badge height of the edge.
+        const reach = Math.min(
+          0.7,
+          view.markSize(cell.evasion).height /
+            Math.hypot(mid.x - center.x, mid.y - center.y),
+        );
+        for (const shift of [0, -0.25, 0.25]) {
+          list.push({
+            key,
+            evasion: cell.evasion,
+            at: {
+              x: mid.x + (mid.x - center.x) * reach + (p.x - q.x) * shift,
+              y: mid.y + (mid.y - center.y) * reach + (p.y - q.y) * shift,
+            },
+          });
+        }
+      }
+    }
+  }
+
+  // Reserve each visible leg, including its outline, before choosing which
+  // side of a threshold to label. These traces are already viewer-filtered.
+  const radius = (ARROW_OUTLINE_WIDTH * movementArrowScale(view.scale)) / 2;
+  const routes: IBox[] = [];
+  for (const { path } of view.traces ?? []) {
+    for (let i = 1; i < path.length; i++) {
+      const a = upright(view.center(path[i - 1]));
+      const b = upright(view.center(path[i]));
+      routes.push({
+        x0: Math.min(a.x, b.x) - radius,
+        y0: Math.min(a.y, b.y) - radius,
+        x1: Math.max(a.x, b.x) + radius,
+        y1: Math.max(a.y, b.y) + radius,
       });
     }
   }
 
+  const { viewport } = view;
+  const inset = 16 / view.scale;
   const placed: IBox[] = [];
   const marks: IMovementBandMark[] = [];
   for (const evasion of [...candidates.keys()].sort((a, b) => a - b)) {
+    const gap = (openBands.has(evasion) ? 9 : 2) / view.scale;
     let best: IMovementBandMark | null = null;
     let bestBox: IBox | null = null;
     let bestCover = Number.POSITIVE_INFINITY;
+    let bestCrowding = Number.POSITIVE_INFINITY;
     for (const candidate of candidates.get(evasion)!) {
       const box = boxAt(candidate.at, evasion);
+      const padded = {
+        x0: box.x0 - gap,
+        x1: box.x1 + gap,
+        y0: box.y0 - gap,
+        y1: box.y1 + gap,
+      };
       let cover = 0;
       for (const other of chips) cover += overlap(box, other);
       for (const other of placed) cover += overlap(box, other);
-      if (cover < bestCover) {
+      if (cover > bestCover) continue;
+      // Prefer breathing room, but never trade a clear cost for a wider gap.
+      let crowding = 0;
+      if (viewport) {
+        const overflow = Math.max(
+          0,
+          viewport.x + inset - box.x0,
+          viewport.y + inset - box.y0,
+          box.x1 - viewport.x - viewport.width + inset,
+          box.y1 - viewport.y - viewport.height + inset,
+        );
+        crowding += overflow * (box.x1 - box.x0);
+      }
+      for (const other of chips) crowding += overlap(padded, other);
+      for (const other of placed) crowding += overlap(padded, other);
+      for (const other of routes) crowding += overlap(padded, other);
+      if (cover < bestCover || crowding < bestCrowding) {
         best = candidate;
         bestBox = box;
         bestCover = cover;
-        if (cover === 0) break;
+        bestCrowding = crowding;
+        if (cover === 0 && crowding === 0) break;
       }
     }
     marks.push(best!);

@@ -1,10 +1,16 @@
 import React from 'react';
 
+import { ViewerSideLabel } from '@/components/multiplayer/SidePanel';
 import { AppIcon } from '@/components/ui/AppIcon';
 
 import type { IBattlePanelControls } from './useBattlePanels';
 
+import { useBattleSides } from '../battleSidesContext';
+import { withholdUnmarkedFogTokens } from '../fogVisibility';
 import { viewerSideOf } from '../GameplayLayout.types';
+import { spokenSide } from '../sideLook';
+import { deriveLabelNames } from '../tabletop/labelNames';
+import { labelledTokens } from '../tabletop/TabletopLabels';
 import { shortUnitLabels } from '../TacticalTurnRail/TacticalTurnRail.labels';
 import { pilotInName } from '../unitDesignNames';
 import { useBattleSurface } from './BattleSurface';
@@ -41,8 +47,36 @@ export function BattleUnitChip({
           'pill',
         ).get(known)
     : undefined;
-  const visibleName = label ?? 'Forces';
-  const neighbour = viewerSideOf(view) ? 'ally' : 'unit';
+  const viewing =
+    known && surface?.serverMode === 'hosted' && known !== view.selectedUnitId;
+  const viewer = viewerSideOf(view);
+  const sides = useBattleSides();
+  // The map numbers duplicate designs per side, among visible tokens only.
+  const visible =
+    viewing && view.phoneLayout
+      ? labelledTokens(
+          withholdUnmarkedFogTokens(
+            view.tokens,
+            session.config.fogOfWar === true,
+          ),
+        )
+      : [];
+  const token = visible.find((item) => item.unitId === known);
+  const tag = token && deriveLabelNames(visible).get(token.unitId);
+  const visibleName = tag
+    ? tag.full.length <= 12
+      ? tag.full
+      : tag.short
+    : (label ?? 'Forces');
+  const side = token ? ', ' + spokenSide(token.side, viewer, sides) : '';
+  const neighbour = viewer ? 'ally' : 'unit';
+  // A focused unit may belong to somebody else. Identify the viewer by
+  // their own lobby side, even before there is a unit to inspect.
+  const ownSide =
+    viewer && view.serverBattle?.mode === 'hosted'
+      ? view.serverBattle.sideNames?.[viewer]
+      : undefined;
+  const sideId = React.useId();
   // Camera focus only. Cycling never selects another actor in the command store.
   const cycle = useUnitCycle(allies, known, surface?.focusUnit);
   return (
@@ -71,10 +105,15 @@ export function BattleUnitChip({
         {...trigger('team')}
         data-camera-focused={!!known && surface?.focusedId === known}
         title={panel === 'team' ? 'Close team roster' : 'Open team roster'}
-        aria-label={`${name && !name.includes(visibleName) ? visibleName + ', ' : ''}${name ?? visibleName}, team roster`}
+        aria-describedby={ownSide ? sideId : undefined}
+        aria-label={`${viewing ? 'Viewing ' : ''}${name && !name.includes(visibleName) ? visibleName + ', ' : ''}${name ?? visibleName}${side}, team roster`}
       >
         <span>
-          <strong>{visibleName}</strong>
+          {viewing && <small className={styles.viewing}>Viewing</small>}
+          <strong data-side={token?.side}>{visibleName}</strong>
+          {viewer && ownSide && (
+            <ViewerSideLabel id={sideId} side={viewer} name={ownSide} />
+          )}
         </span>
       </button>
       {cycle && (

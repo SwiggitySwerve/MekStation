@@ -4,8 +4,17 @@ import {
   type IReplayLogRow,
   turnLabel,
 } from '@/components/gameplay/battleLog/replayLogRows';
+import {
+  GameEventType,
+  GameSide,
+  type IGameEvent,
+  type IInitiativeOrderSetPayload,
+} from '@/types/gameplay';
+import { plural } from '@/utils/formatting/plural';
 
 import { BattleLogRow } from './battleLog/BattleLogRow';
+import { openingSign } from './battleLog/BattleLogWords';
+import { turnSideLabel } from './turnSequence/turnPresentation';
 
 interface EventRowProps {
   readonly row: IReplayLogRow;
@@ -15,6 +24,44 @@ interface EventRowProps {
   readonly onRowFocus?: (eventId: string, unitId?: string) => void;
   /** False when the map cannot show this row's unit: no button then. */
   readonly located?: boolean;
+}
+
+/** Label only the values already shown in the drawer. The two rolls need
+ * sides, never a winner inferred from scores with potentially hidden modifiers.
+ * The movement icon keeps its precise mode beside a short caption. */
+export function drawerRow(
+  row: IReplayLogRow,
+  event: IGameEvent | undefined,
+): IReplayLogRow {
+  if (row.icon === 'movement' && row.result?.endsWith(' MP')) {
+    const points = Number(row.result.slice(0, -3));
+    if (!Number.isFinite(points)) return row;
+    return {
+      ...row,
+      text:
+        openingSign(row.text)?.rest === '' ? `${row.text} · spent` : row.text,
+      result: plural(points, 'movement point'),
+    };
+  }
+  if (row.icon !== 'status' || row.actor) return row;
+  const text = row.text.replace(
+    /^Initiative ([-+−=\d ]+) vs (?=-?\d)/,
+    'Initiative: Player $1 vs Opponent ',
+  );
+  if (text === row.text) return row;
+  // An order is folded into its roll. Until it arrives, the winner may
+  // still be deciding who goes first.
+  if (event?.type !== GameEventType.InitiativeOrderSet) return { ...row, text };
+  const { winner, firstMover } = event.payload as IInitiativeOrderSetPayload;
+  const side = (value: GameSide) =>
+    value === GameSide.Player || value === GameSide.Opponent;
+  const result = [
+    side(winner) && `${turnSideLabel(winner)} wins`,
+    side(firstMover) && `${turnSideLabel(firstMover)} goes first`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return { ...row, text, result };
 }
 
 /** What a search reads: the turn, the line as shown, then the full sentence. */

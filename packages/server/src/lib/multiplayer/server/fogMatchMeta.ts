@@ -3,6 +3,7 @@ import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
 import { fogAccess, leadsFoggedMatch } from './fogFrames';
 import { recordIsClosed } from './fogMatchAdmission';
+import { awayFor } from './givingUp';
 
 /**
  * Whether the full record stays closed to this player. The host of a battle
@@ -23,11 +24,26 @@ export function recordIsClosedTo(meta: IMatchMeta, playerId: string): boolean {
  * their own side could test guesses about the enemy against it.
  * The time of the last change moves with every recorded order. Every battle has
  * orders that are sealed at first, so until the end it stays at the start.
+ * A proposal to give up is read by the players of that side alone; the number
+ * of changes would tell the others that there was one.
  */
 export function matchMetaFor(
-  { sealedPicks: _sealed, ...stored }: IMatchMeta,
+  {
+    sealedPicks: _sealed,
+    voteReceipts: _receipts,
+    concessionNumbers: _numbers,
+    away: told,
+    revision,
+    ...rest
+  }: IMatchMeta,
   playerId: string,
 ): IMatchMeta {
+  const away = awayFor(told, rest.seats ?? [], rest.unitBootstrap, playerId);
+  const stored = {
+    ...rest,
+    ...(away && { away }),
+    ...(rest.status === 'completed' && revision !== undefined && { revision }),
+  };
   const meta =
     stored.status === 'completed'
       ? stored

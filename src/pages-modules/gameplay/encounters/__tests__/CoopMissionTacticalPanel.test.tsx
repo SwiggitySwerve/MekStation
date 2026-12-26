@@ -351,6 +351,7 @@ describe('CoopMissionTacticalPanel', () => {
     ).toBeVisible();
     expect(screen.queryByTestId('coop-mission-command-hq')).toBeNull();
     const props = surfaceProps[surfaceProps.length - 1];
+    expect(sessionCalls.at(-1)?.[3]).toEqual({ verifiedMissionHostId: HOST });
     expect(props.spectator).toBe(true);
     expect(props.verifiedLocalSide).toBeUndefined();
     expect(props.onPreviewRewind).toEqual(expect.any(Function));

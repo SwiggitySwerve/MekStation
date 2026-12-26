@@ -23,8 +23,11 @@ export interface IConfirmedOrderProps {
   /** Asks for a number too, which `onConfirm` gets. */
   readonly amount?: ICommandAmount;
   readonly onConfirm: (amount?: number) => void;
-  /** Bar-specific trigger styling; it must keep a 44px minimum height. */
+  /** Bar-specific trigger styling, with a 44px minimum touch target. */
   readonly triggerClassName?: string;
+  /** Replace the choice row with the inline question until it closes. */
+  readonly replaceInline?: boolean;
+  readonly alternative?: React.ReactNode;
 }
 
 /**
@@ -47,19 +50,34 @@ export function ConfirmedOrder({
   amount,
   onConfirm,
   triggerClassName,
+  replaceInline,
+  alternative,
 }: IConfirmedOrderProps): React.ReactElement {
   const inline = Boolean(useBattleSurface());
   const opener = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState(1);
   const sent = useRef(false);
+  const restoreFocus = useRef(false);
+  const reviewing = inline && open && enabled;
+  const replacing = reviewing && replaceInline;
   const bodyId = useId();
   useEffect(() => setOpen(false), [enabled, authorityKey]);
+  // The opener must be visible again before it can take focus.
+  useEffect(() => {
+    if (!open && restoreFocus.current) {
+      restoreFocus.current = false;
+      opener.current?.focus();
+    }
+  }, [open]);
+  const close = () => {
+    restoreFocus.current = inline;
+    setOpen(false);
+  };
   const confirm = () => {
     if (sent.current) return;
     sent.current = true;
-    setOpen(false);
-    if (inline) opener.current?.focus();
+    close();
     if (enabled) onConfirm(chosenAmount(amount, value));
   };
   const picker = amount && (
@@ -72,6 +90,7 @@ export function ConfirmedOrder({
     'aria-controls': inline && open && enabled ? bodyId : undefined,
     'aria-describedby': describedBy,
     disabled: !enabled,
+    hidden: replacing,
     'data-testid': testId,
     onClick: () => {
       sent.current = false;
@@ -81,8 +100,9 @@ export function ConfirmedOrder({
   };
   return (
     <>
+      {!replacing && alternative}
       {triggerClassName ? (
-        <button {...trigger} className={triggerClassName}>
+        <button {...trigger} data-match-action className={triggerClassName}>
           {label}
         </button>
       ) : (
@@ -91,8 +111,7 @@ export function ConfirmedOrder({
         </Button>
       )}
       {inline ? (
-        open &&
-        enabled && (
+        reviewing && (
           <InlineOrderConfirmation
             id={bodyId}
             title={title}
@@ -100,10 +119,7 @@ export function ConfirmedOrder({
             confirmLabel={confirmLabel}
             harmless={harmless}
             onConfirm={confirm}
-            onCancel={() => {
-              setOpen(false);
-              opener.current?.focus();
-            }}
+            onCancel={close}
             onDismiss={() => setOpen(false)}
           >
             {body}
@@ -123,9 +139,10 @@ export function ConfirmedOrder({
             {body}
           </p>
           {picker}
-          <div className="mt-6 flex justify-end gap-2">
+          <div className="mt-6 flex flex-wrap justify-end gap-2">
             <Button
               type="button"
+              variant="ghost"
               data-testid={testId + '-cancel'}
               onClick={() => setOpen(false)}
             >
@@ -133,7 +150,7 @@ export function ConfirmedOrder({
             </Button>
             <Button
               type="button"
-              variant="danger-confirm"
+              variant={harmless ? 'primary' : 'danger-confirm'}
               data-testid={testId + '-confirm'}
               onClick={confirm}
             >
