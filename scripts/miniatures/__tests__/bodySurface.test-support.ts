@@ -1,4 +1,6 @@
 /** What can be seen of a sculpted body from outside, checked on its real STL. */
+import { Box3, Triangle, Vector3 } from 'three';
+
 import {
   MechPartGroup as G,
   MechPartMaterial as M,
@@ -6,7 +8,13 @@ import {
 
 import type { IBodyUnderTest } from './bodyFiles.test-support';
 
-import { areaOf, areaVector, windingAt } from '../bodies/measure';
+import {
+  areaOf,
+  areaVector,
+  bounds,
+  type IBounds,
+  windingAt,
+} from '../bodies/measure';
 import {
   add,
   type IPart,
@@ -17,6 +25,38 @@ import {
   type Vec3,
 } from '../bodies/mesh';
 import { rayHits } from '../gallery/rayHits';
+
+/** The measured bounds of a named solid. */
+export const partExtent =
+  (parts: readonly IPart[]) =>
+  (name: string): IBounds => {
+    const part = parts.find((p) => p.name === name);
+    if (!part) throw Error('Missing part ' + name);
+    return bounds(part.mesh);
+  };
+
+/** Test whole triangles against the front of the seat, including a plate that
+ * crosses the entire firing path without putting a corner inside it. */
+export function obstructingParts(
+  parts: readonly IPart[],
+  [x, start, z]: Vec3,
+  [width, height, length]: Vec3,
+): string[] {
+  const envelope = new Box3(
+    new Vector3(x - width / 2, start, z - height / 2),
+    new Vector3(x + width / 2, start + length, z + height / 2),
+  );
+  const triangle = new Triangle();
+  const blocked = parts.filter(({ mesh }) =>
+    mesh.some(([a, b, c]) => {
+      triangle.a.set(...a);
+      triangle.b.set(...b);
+      triangle.c.set(...c);
+      return envelope.intersectsTriangle(triangle);
+    }),
+  );
+  return blocked.map((p) => p.name);
+}
 
 /** The parts that a ray meets, nearest first, and how far away each hit is. */
 export const partHits =
