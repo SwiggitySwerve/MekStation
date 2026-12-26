@@ -117,6 +117,14 @@ test('the game opens after a slow Allow and a slow return, once each', async ({}
       if (route === 'Join With Code')
         await form().getByLabel('Invitation Code').fill(door.code);
     }
+    // The host's page must get no handle on the friend's own MekStation.
+    await tab.evaluate(() => {
+      sessionStorage.removeItem('source');
+      window.addEventListener('message', ({ data, source }) => {
+        if (data?.type === 'mekstation:open-game')
+          sessionStorage.setItem('source', String(source && 'a window'));
+      });
+    });
     await form().getByRole('button', { name: route }).click();
     await expect(inTab).toBeVisible();
     // The game's own tab took the new address, and no other stayed.
@@ -125,6 +133,9 @@ test('the game opens after a slow Allow and a slow return, once each', async ({}
     await expect(tab.locator('[data-slot-id="bravo-1"]')).toContainText('You', {
       timeout: 20_000,
     });
+    expect(await tab.evaluate(() => sessionStorage.getItem('source'))).toBe(
+      'null',
+    );
   }
   await picture(friend, info, 'game-tab-already-open', open);
 

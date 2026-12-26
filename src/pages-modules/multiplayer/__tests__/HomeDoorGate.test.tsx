@@ -287,7 +287,11 @@ it.each([
         await screen.findByRole('heading', { name: 'Waiting for the Host' }),
       ).toBeVisible();
       await act(async () => {
-        await jest.advanceTimersByTimeAsync(RECONNECT_MAX_MS);
+        await jest.advanceTimersByTimeAsync(RECONNECT_MAX_MS - 100);
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(100);
       });
       expect(screen.getByText('the page')).toBeVisible();
     } finally {

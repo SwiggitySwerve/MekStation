@@ -1540,10 +1540,50 @@ describe('the tab of the game', () => {
     fireEvent.click(open);
     await waitFor(() => expect(opened).toHaveLength(1));
     tabs[0]!.answers = false;
-    fireEvent.click(open);
-    await waitFor(() => expect(opened).toHaveLength(2), { timeout: 3000 });
+    const later = Date.now() + 60_000;
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(later);
+    try {
+      fireEvent.click(open);
+      await waitFor(() => expect(opened).toHaveLength(2), { timeout: 3000 });
+    } finally {
+      clock.mockRestore();
+    }
     expect(tabs.map((tab) => tab.closed)).toEqual([false, false]);
     expect(screen.queryByText(/was already open/)).toBeNull();
+  });
+
+  it('is still the only one after a second press while the game loads', async () => {
+    games = [game];
+    render(<AwayGames />);
+    const open = await screen.findByRole('button', { name: 'Open as Robin' });
+    fireEvent.click(open);
+    await waitFor(() => expect(opened).toHaveLength(1));
+    tabs[0]!.answers = false;
+    fireEvent.click(open);
+    expect(
+      await screen.findByText(/was already open/, {}, { timeout: 3000 }),
+    ).toBeVisible();
+    expect(tabs.map((tab) => tab.closed)).toEqual([false, true]);
+    expect(opened).toHaveLength(1);
+  });
+
+  it('sends the game page nothing when no frame can send it unnamed', async () => {
+    games = [game];
+    render(<AwayGames />);
+    const open = await screen.findByRole('button', { name: 'Open as Robin' });
+    fireEvent.click(open);
+    await waitFor(() => expect(opened).toHaveLength(1));
+    const blocked = jest
+      .spyOn(HTMLIFrameElement.prototype, 'contentWindow', 'get')
+      .mockReturnValue(null);
+    try {
+      fireEvent.click(open);
+      await waitFor(() => expect(opened).toHaveLength(2));
+    } finally {
+      blocked.mockRestore();
+    }
+    expect(tabs[0]!.asked).toEqual([]);
+    expect(document.querySelector('iframe')).toBeNull();
   });
 
   it('leaves the desktop app to open the game in the browser', async () => {
