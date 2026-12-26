@@ -120,7 +120,7 @@ function HostedTurn({ view }: { readonly view: IGameplayLayoutViewProps }) {
   const { activeUnitId: id, activeSide } = view.phaseQueueProjection;
   const commander =
     id && activeSide === view.playerSide && view.commandedBy(id);
-  if (!commander) return <>Opponent’s turn</>;
+  if (!commander) return <>Opponent’s Turn</>;
   const allies = view.session.units.filter(
     (unit) =>
       unit.side === view.playerSide && !view.isHiddenFromViewer(unit.id),
@@ -128,7 +128,7 @@ function HostedTurn({ view }: { readonly view: IGameplayLayoutViewProps }) {
   const name = shortUnitLabels(allies, 'pill').get(id);
   return (
     <>
-      {commander}’s turn
+      {commander}’s Turn
       {name && <span className="block font-normal">{name}</span>}
     </>
   );
@@ -174,6 +174,9 @@ export function BattleControls({
   const shooting = surface?.shooting;
   const summaryId = surface?.directSummaryId;
   const shots = surface?.volley?.shots.length ?? 0;
+  const closingShots = !!surface?.finished && panel === 'log';
+  const reviewLabel =
+    surface?.finished && shots === 1 ? '1 Shot' : `${shots} Shots`;
   const local = commandsActiveUnit(view);
   const trigger = battlePanelTrigger(panel, show);
   const firingPhase = state.phase === GamePhase.WeaponAttack;
@@ -181,6 +184,8 @@ export function BattleControls({
   const moving = !!decision && !passOnly;
   const hosted = view.serverBattle?.mode === 'hosted';
   const startMove = hosted && moving && decision.nextStep === 'plot-or-stay';
+  const primaryMove =
+    startMove && panel !== 'orders' && panel !== 'details' && !surface?.turning;
   const checks = moving ? decision.rollCount : 0;
   const warningLabel = `Review ${checks} piloting roll${checks === 1 ? '' : 's'}`;
   const showPass = passStandsInRow({
@@ -242,10 +247,25 @@ export function BattleControls({
             className={styles.review}
             {...trigger('log')}
             aria-controls="compact-shot-results"
-            aria-label={`Review ${shots} shots`}
+            aria-label={
+              closingShots ? undefined : `Review ${reviewLabel.toLowerCase()}`
+            }
           >
-            <AppIcon name={panel === 'log' ? 'close' : 'list'} size="inline" />
-            {shots}
+            {surface?.finished ? (
+              closingShots ? (
+                'Close Shots'
+              ) : (
+                reviewLabel
+              )
+            ) : (
+              <>
+                <AppIcon
+                  name={panel === 'log' ? 'close' : 'list'}
+                  size="inline"
+                />
+                {shots}
+              </>
+            )}
           </button>
         )}
         <div
@@ -291,14 +311,12 @@ export function BattleControls({
               type="button"
               data-testid="compact-orders"
               data-map-fit-inset
-              className={moving ? styles.moveButton : styles.orders}
-              style={
-                startMove && panel !== 'orders' && !surface?.turning
-                  ? {
-                      backgroundColor: 'var(--tactical-primary)',
-                      color: 'var(--tactical-surface)',
-                    }
-                  : undefined
+              className={
+                startMove
+                  ? `${styles.moveButton} ${styles.startMove} ${primaryMove ? styles.primaryMove : ''}`
+                  : moving
+                    ? styles.moveButton
+                    : styles.orders
               }
               data-move-step={decision?.nextStep}
               {...trigger('orders')}
@@ -340,18 +358,21 @@ export function BattleControls({
               )}
               {moving ? (
                 <>
-                  <AppIcon name="route" size="toolbar" data-route-icon="" />
-                  {hosted && (
-                    <span data-button-word aria-hidden="true">
-                      {startMove
-                        ? 'Move'
-                        : decision.nextStep === 'choose-mode'
-                          ? 'Mode'
-                          : 'Edit'}
-                      {startMove && passControl && !showPass && (
-                        <span className="block">or Pass</span>
-                      )}
+                  <AppIcon
+                    name="route"
+                    size={startMove ? 'control' : 'toolbar'}
+                    data-route-icon=""
+                  />
+                  {startMove ? (
+                    <span>
+                      {passControl && !showPass ? 'Move or Pass' : 'Move'}
                     </span>
+                  ) : (
+                    hosted && (
+                      <span data-button-word aria-hidden="true">
+                        {decision.nextStep === 'choose-mode' ? 'Mode' : 'Edit'}
+                      </span>
+                    )
                   )}
                 </>
               ) : (

@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { GameStatus } from '@/types/gameplay';
 
 import type { IBattlePanelControls } from './useBattlePanels';
 
@@ -141,6 +142,7 @@ export function BattleTopControls({
   const { session } = view;
   const state = session.currentState;
   const descriptionId = React.useId();
+  const finished = state.status === GameStatus.Completed;
   const instruction = turnInstruction(state, viewerSideOf(view));
   const stage = turnStage(state, view.serverBattle?.sideNames);
   const goal = shownBattleGoal(
@@ -169,12 +171,20 @@ export function BattleTopControls({
               {stage}
             </strong>{' '}
             {/* The open list has both in full. */}
-            {panel !== 'roster' && (
+            {finished && (
+              <small>
+                <span className={styles.inspectUnits}>Inspect Units</span>
+                {panel === 'roster' && (
+                  <span className={styles.backToResult}>Back to Result</span>
+                )}
+              </small>
+            )}
+            {!finished && panel !== 'roster' && (
               <small data-testid="battle-goal" title={goal.detail}>
                 {goal.label}
               </small>
             )}
-            {panel !== 'roster' && goal.standing && (
+            {!finished && panel !== 'roster' && goal.standing && (
               <small data-testid="battle-standing" title={goal.standing}>
                 {goal.standing}
               </small>

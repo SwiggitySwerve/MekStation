@@ -365,7 +365,7 @@ async function run() {
       }
       if (standIn) {
         await expect(game.getByTestId('unit-control-notice')).toContainText(
-          'You take over again at the start of the next phase.',
+          /You regain .+ and .+ next phase\./,
           { timeout: 60000 },
         );
         await expect(pass(game)).toHaveCount(0);

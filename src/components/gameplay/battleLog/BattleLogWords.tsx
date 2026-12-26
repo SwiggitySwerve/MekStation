@@ -312,6 +312,9 @@ export function openingSign(
   const rest = text
     .slice(word.length)
     .replace(/^(?:[:,]| ·| at(?= -?\d))? /, '');
+  if (word === 'Initiative' && text.startsWith('Initiative: Player ')) {
+    return { ...OPENING_SIGNS[word], word, rest, caption: true };
+  }
   if (text === COMMAND_RETURNED_TEXT) {
     return { icon: 'sign-in', className: GOOD, word, rest };
   }

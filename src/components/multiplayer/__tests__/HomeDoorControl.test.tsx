@@ -252,6 +252,23 @@ it('during the battle keeps to the code and Turn Off', async () => {
   ).toBeNull();
 });
 
+it('shares one action row until the invitation needs the full width', async () => {
+  current = openState;
+  const { rerender } = render(control({ status: 'active' }));
+  const share = await screen.findByText('Invitation for Other Devices');
+  const details = share.closest('details')!;
+  const stop = screen.getByRole('button', { name: 'Turn Off Network' });
+  expect(details.parentElement).toHaveClass('grid');
+  expect(stop.parentElement).toBe(details.parentElement);
+  expect(details).toHaveClass('open:col-span-full');
+  fireEvent.click(share);
+  rerender(control({ status: 'active' }));
+  expect(details).toHaveAttribute('open');
+  expect(screen.getByText(openState.status.url)).toBeVisible();
+  expect(stop).toBeVisible();
+  expect(stop).toHaveAccessibleDescription(/disconnects home network guests/i);
+});
+
 it.each([true, false])(
   'separates the invitation from guest status and explains Turn Off (waiting: %s)',
   async (waiting) => {
@@ -287,7 +304,7 @@ it.each([true, false])(
     fireEvent.click(share);
     expect(guidance).toBeVisible();
     expect(
-      screen.getByText(/share the address and invitation code only if asked/i),
+      screen.getByText(/share the address and code only if asked/i),
     ).toBeVisible();
     expect(screen.getByText(openState.status.url)).toBeVisible();
     expect(screen.getByText('ABCD EFGH')).toBeVisible();
@@ -309,7 +326,7 @@ it('does not tell the host to invite friends after the battle ends', async () =>
   current = openState;
   render(control({ status: 'completed' }));
   const panel = await screen.findByTestId('home-door-control');
-  expect(panel).not.toHaveTextContent(/share the address and invitation code/i);
+  expect(panel).not.toHaveTextContent(/share the address and code/i);
 });
 
 it('calls only a player of the battle away, not somebody without a seat', async () => {

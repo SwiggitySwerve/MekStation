@@ -1,7 +1,7 @@
 import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { GamePhase } from '@/types/gameplay';
+import { GamePhase, GameStatus } from '@/types/gameplay';
 import { isEarlyPhysical } from '@/utils/gameplay/physicalTiming';
 
 import type { ComposerNextStep } from '../MovementIntentComposer/movementDecision';
@@ -20,6 +20,7 @@ import { BattleLayoutToggle } from './BattleLayoutToggle';
 import { BattleMenu } from './BattleMenu';
 import { COMPACT_MAP_GROUPS, PANEL_TITLES } from './BattleSurface';
 import styles from './CompactBattle.module.css';
+import { FinishedSheetNavigation } from './FinishedSheetNavigation';
 import mapStyles from './MapTools.module.css';
 import move from './MoveTools.module.css';
 import { TeamList } from './TeamList';
@@ -48,6 +49,7 @@ export function BattlePanelContent({
   const { view, dock, passControl, inspectSheet, fullscreen } = game;
   const { compact, controls, session } = view;
   const { currentState } = session;
+  const finished = currentState.status === GameStatus.Completed;
   const {
     surface,
     closeButton,
@@ -106,6 +108,9 @@ export function BattlePanelContent({
       id="compact-battle-panel"
       data-testid="compact-panel"
       data-battle-panel={panel ?? undefined}
+      data-map-label-inset={
+        (finished && (panel === 'unit' || panel === 'roster')) || undefined
+      }
       data-round-commit={quick || undefined}
       data-map-section={panel === 'map' ? surface.mapSection : undefined}
     >
@@ -143,6 +148,8 @@ export function BattlePanelContent({
                 <span data-button-word>{quick ? 'More' : 'Back'}</span>
               </button>
             </>
+          ) : finished && panel === 'unit' ? (
+            <FinishedSheetNavigation key={selected} scrollBody={scrollBody} />
           ) : (
             <>
               <h2>{title}</h2>
@@ -272,6 +279,9 @@ export function BattlePanelContent({
           )}
         <div hidden={panel !== 'roster'} className={styles.roster}>
           {roster}
+          {finished && currentState.battleMorale && (
+            <div className={styles.moraleCaption}>Morale</div>
+          )}
           {/* The pill that opens this list cuts long text off. Below the list: on a
               short screen the units and their morale fill the panel. */}
           <p data-testid="battle-goal-full">
@@ -281,7 +291,7 @@ export function BattlePanelContent({
           {controls.arrival && (
             <ArrivalOrders arrival={controls.arrival} onPick={dismiss} />
           )}
-          {!compact && panel === 'roster' && (
+          {!finished && !compact && panel === 'roster' && (
             <p>
               {passReason ?? turnInstruction(currentState, viewerSideOf(view))}
             </p>

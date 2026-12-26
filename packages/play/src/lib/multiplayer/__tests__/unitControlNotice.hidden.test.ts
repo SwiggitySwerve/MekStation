@@ -38,7 +38,7 @@ const read = (...events: readonly ReturnType<typeof change>[]) =>
 it('says who plays for the other side, until they are back', () => {
   const given = change('computer', 'given-to-computer');
   expect(read(given)).toEqual([
-    'Cal is away. The computer plays for them until the next phase after they return.',
+    'The computer plays for Cal. Cal regains control next phase after returning.',
   ]);
   expect(read(given, change('pid_1', 'owner-returned'))).toEqual([]);
 });

@@ -68,7 +68,18 @@ const list = (names: readonly string[]): string =>
 
 const UNTIL_HANDOVER = 'until the next phase after they return.';
 
-export function unitControlNotices({
+interface IUnitControlMessage {
+  readonly text: string;
+  readonly restored: boolean;
+}
+
+export function unitControlNotices(
+  input: IUnitControlNoticeInput,
+): readonly string[] {
+  return unitControlMessages(input).map(({ text }) => text);
+}
+
+export function unitControlMessages({
   session,
   owners,
   seats,
@@ -76,7 +87,7 @@ export function unitControlNotices({
   hostPlayerId,
   unitName,
   markedAway,
-}: IUnitControlNoticeInput): readonly string[] {
+}: IUnitControlNoticeInput): readonly IUnitControlMessage[] {
   const { turn, phase } = session.currentState;
   const units = battleUnits(session.currentState);
   const returned = new Set(
@@ -91,29 +102,43 @@ export function unitControlNotices({
       )
       .map((event) => (event.payload as IUnitControlChangedPayload).unitId),
   );
-  const names = new Map<string, string[]>();
+  const names = new Map<string, { units: string[]; restored: boolean }>();
   // A returning player needs their own handback before other crew news.
   // Keep the order of units within each group stable.
   const commands = [...fieldCommands(owners, units)].sort(
     (a, b) => Number(b.owner === playerId) - Number(a.owner === playerId),
   );
+  // Other returns stay in history while this player has a handover of their
+  // own. Keep active substitutions visible, including units they now command.
+  const personal = commands.some(
+    ({ owner, commander, unitId }) =>
+      owner === playerId && (commander !== owner || returned.has(unitId)),
+  );
   for (const { unitId, owner, commander } of commands) {
+    if (personal && commander === owner && owner !== playerId) continue;
     const sentence =
       commander === owner
         ? returned.has(unitId) && backInCommand(owner)
         : standingIn(owner, commander);
     if (!sentence) continue;
-    names.set(sentence, [...(names.get(sentence) ?? []), unitName(unitId)]);
+    const group = names.get(sentence);
+    if (group) group.units.push(unitName(unitId));
+    else
+      names.set(sentence, {
+        units: [unitName(unitId)],
+        restored: commander === owner,
+      });
   }
   return [
-    ...Array.from(names, ([sentence, group]) =>
-      sentence.replace('{units}', () => list(group)),
-    ),
+    ...Array.from(names, ([sentence, { units, restored }]) => ({
+      text: sentence.replace('{units}', () => list(units)),
+      restored,
+    })),
     ...(session.currentState.fogView ? othersOfHiddenBattle() : []),
   ];
 
   /** The other side of a hidden battle: its units do not say who plays them. */
-  function othersOfHiddenBattle(): readonly string[] {
+  function othersOfHiddenBattle(): readonly IUnitControlMessage[] {
     const last = new Map<string, IUnitControlChangedPayload>();
     for (const event of session.events)
       if (event.type === GameEventType.UnitControlChanged) {
@@ -126,12 +151,18 @@ export function unitControlNotices({
       ),
     );
     return Array.from(last.values()).flatMap(
-      ({ ownerPlayerId, controllerPlayerId }) =>
-        own.has(ownerPlayerId) || controllerPlayerId === ownerPlayerId
-          ? []
-          : [
-              `${seatedName(seats, ownerPlayerId) ?? 'A player'} is away. ${commanderName(seats, controllerPlayerId, hostPlayerId)} plays for them ${UNTIL_HANDOVER}`,
-            ],
+      ({ ownerPlayerId, controllerPlayerId }) => {
+        if (own.has(ownerPlayerId) || controllerPlayerId === ownerPlayerId)
+          return [];
+        const who = commanderName(seats, controllerPlayerId, hostPlayerId);
+        const owner = seatedName(seats, ownerPlayerId);
+        return [
+          {
+            text: `${who} plays for ${owner ?? 'an absent player'}. ${owner ?? 'The player'} regains control next phase after returning.`,
+            restored: false,
+          },
+        ];
+      },
     );
   }
 
@@ -142,7 +173,9 @@ export function unitControlNotices({
     if (owner === playerId && markedAway)
       return `${who} commands {units} while you are away.`;
     if (owner === playerId)
-      return `${who} commands {units} for now. You take over again at the start of the next phase.`;
+      return commander !== COMPUTER_CONTROLLER && seatedName(seats, commander)
+        ? 'You regain {units} next phase.'
+        : `${who} commands {units}. You regain control next phase.`;
     return `${seatedName(seats, owner) ?? 'A player'} is away. ${who} now commands {units} ${UNTIL_HANDOVER}`;
   }
 
