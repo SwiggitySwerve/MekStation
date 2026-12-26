@@ -85,6 +85,8 @@ it.each<[string, ICoopMissionMatchConfig]>([
   ],
   ['a cripple objective', { ...PLAIN, crippleThreshold: 40 }],
   ['a forced retreat', { ...PLAIN, forceRetreat: true }],
+  ['a custom objective', { ...PLAIN, customObjective: 'Hold the gate.' }],
+  ['an empty custom objective', { ...PLAIN, customObjective: '' }],
   [
     'environmental conditions',
     {
