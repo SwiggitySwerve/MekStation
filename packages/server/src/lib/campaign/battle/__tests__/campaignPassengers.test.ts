@@ -74,5 +74,9 @@ it('counts a platoon as lost that dies in the wreck', async () => {
     fits: (one) =>
       riderOf(one)!.destroyed && !has(one, GameEventType.UnitGotOff),
   });
-  expect(riderOf(end)?.finalStatus).toBe(UnitFinalStatus.Destroyed);
+  const { finalStatus, armorRemaining, internalsRemaining } = riderOf(end)!;
+  expect(finalStatus).toBe(UnitFinalStatus.Destroyed);
+  // A campaign writes a platoon off with its last trooper (`frameLost`).
+  expect(internalsRemaining).toEqual({ platoon: 0 });
+  expect(armorRemaining).toEqual({ platoon: 0 });
 });
