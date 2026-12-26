@@ -58,6 +58,7 @@ it.each([
   const request = {
     battle: { ...BATTLE, enemy },
     equipment: undefined,
+    lances: undefined,
     playerBV,
     playerUnits,
     seed: 'c',
@@ -86,6 +87,7 @@ it.each([
     const units = selectBattleOpponents({
       battle: { ...BATTLE, enemy },
       equipment: undefined,
+      lances: undefined,
       playerBV: 5200,
       playerUnits: 4,
       seed: `game-${game}`,
@@ -105,6 +107,7 @@ it('draws a well equipped enemy from other designs than a poor one', async () =>
       selectBattleOpponents({
         battle: { ...BATTLE, enemy: 'Kurita', offeredOn: '3052-01-01' },
         equipment,
+        lances: undefined,
         playerBV: 5200,
         playerUnits: 4,
         seed: `game-${game}`,
@@ -132,6 +135,7 @@ it('still fields the enemy of a campaign on a date before any unit was built', (
     selectBattleOpponents({
       battle: { ...BATTLE, offeredOn: '2026-12-24' },
       equipment: undefined,
+      lances: undefined,
       playerBV: 5200,
       playerUnits: 4,
       seed: 'c',
@@ -144,6 +148,7 @@ it('still fields one unit against a force lighter than any table entry', () => {
     selectBattleOpponents({
       battle: { ...BATTLE, enemy: 'Wolf' },
       equipment: undefined,
+      lances: undefined,
       playerBV: 100,
       playerUnits: 1,
       seed: 'c',
@@ -156,7 +161,16 @@ async function launched(
   units: number,
   arrivals?: MissionArrivals,
   battle: IContractBattle = BATTLE,
+  ownLance: readonly string[] = [],
 ) {
+  const marauder = (unitId: string) => ({
+    unitId,
+    unitName: 'Marauder',
+    chassisVariant: 'MAD-3R',
+    pilotId: `p-${unitId}`,
+    unitRef: 'marauder-mad-3r',
+    readiness: 'Ready' as const,
+  });
   const contract = createContract({
     id: 'contract-1',
     name: 'Border Raid',
@@ -193,6 +207,12 @@ async function launched(
         };
       if (url === '/api/forces/force-1')
         payload = { force: { stats: { totalBV: 1300 * units } } };
+      if (url === '/api/campaigns/campaign-1/battle-value') {
+        const { groups } = JSON.parse(String(init!.body)) as {
+          groups: unknown[][];
+        };
+        payload = { battleValues: groups.map(({ length }) => 1300 * length) };
+      }
       if (url === '/api/encounters')
         payload = { success: true, id: 'enc-battle' };
       return { ok: true, status: 200, json: async () => payload } as Response;
@@ -204,19 +224,20 @@ async function launched(
     missionId: contract.id,
     battle,
     arrivals,
-    rosterUnits: Array.from({ length: units }, (_, index) => ({
-      unitId: `u${index + 1}`,
-      unitName: 'Marauder',
-      chassisVariant: 'MAD-3R',
-      pilotId: `p${index + 1}`,
-      unitRef: 'marauder-mad-3r',
-      readiness: 'Ready' as const,
-    })),
+    ownLance: ownLance.map(marauder),
+    rosterUnits: Array.from({ length: units }, (_, index) =>
+      marauder(`u${index + 1}`),
+    ),
     catalog: readyCanonicalCatalog(['marauder-mad-3r']),
     fetchImpl: fetchImpl as unknown as typeof fetch,
   });
   return { result, calls };
 }
+
+const enemiesOf = (calls: Awaited<ReturnType<typeof launched>>['calls']) =>
+  calls
+    .filter(({ url }) => url.startsWith('/api/forces/assignments/slot-2-'))
+    .map(({ body }) => body.unitId);
 
 it('opens a new encounter with the battle’s map, goal and enemy', async () => {
   const { result, calls } = await launched(1);
@@ -286,10 +307,6 @@ it('adds four trucks to the enemy of an interdiction, over a longer road', async
     scenarioType: 'convoy_interdiction',
     isAttacker: true,
   });
-  const enemiesOf = (all: typeof calls) =>
-    all
-      .filter(({ url }) => url.startsWith('/api/forces/assignments/slot-2-'))
-      .map(({ body }) => body.unitId);
   // The forces are as strong as without the trucks.
   expect(enemiesOf(calls)).toEqual([
     ...enemiesOf((await launched(4)).calls),
@@ -304,36 +321,55 @@ it('adds four trucks to the enemy of an interdiction, over a longer road', async
   ]);
 });
 
-it('stores when the late units arrive, and brings their share of the enemy later', async () => {
-  const late = { turn: 7, delayed: false };
-  const { calls } = await launched(
-    8,
-    new Map([
-      ['u5', late],
-      ['u6', late],
-      ['u7', late],
-      ['u8', { turn: 16, delayed: true }],
+/** The units `from` to `to`, all arriving on turn 7. */
+const lateUnits = (from: number, to: number): MissionArrivals =>
+  new Map(
+    Array.from({ length: to - from + 1 }, (_, i) => [
+      `u${from + i}`,
+      { turn: 7, delayed: false },
     ]),
   );
+
+it('stores when the late units arrive, against an enemy that is all there', async () => {
+  const arrivals = new Map([
+    ...lateUnits(5, 7),
+    ['u8', { turn: 16, delayed: true }] as const,
+  ]);
+  const { calls } = await launched(8, arrivals);
   const { mapConfig } = calls.find(
     ({ url }) => url === '/api/encounters/enc-battle',
   )!.body as { mapConfig: { arrivals: Record<string, number> } };
-  const arrivals = Object.entries(arrivalTurnsSchema.parse(mapConfig.arrivals));
-  expect(arrivals.filter(([slot]) => slot.startsWith('slot-1-'))).toEqual([
-    ['slot-1-4', 7],
-    ['slot-1-5', 7],
-    ['slot-1-6', 7],
-    ['slot-1-7', 16],
-  ]);
-  const enemies = calls.filter(({ url }) =>
-    url.startsWith('/api/forces/assignments/slot-2-'),
-  ).length;
-  const lateEnemies = arrivals.filter(([slot]) => slot.startsWith('slot-2-'));
-  expect(lateEnemies).toHaveLength(Math.floor(enemies / 2));
-  // Each answers one of the player's and comes on the same turn.
-  expect(new Set(lateEnemies.map(([, turn]) => turn))).toEqual(
-    new Set([7, 16]),
-  );
+  expect(arrivalTurnsSchema.parse(mapConfig.arrivals)).toEqual({
+    'slot-1-4': 7,
+    'slot-1-5': 7,
+    'slot-1-6': 7,
+    'slot-1-7': 16,
+  });
+});
+
+it('meets the same enemy with one unit first and three late as with the whole lance', async () => {
+  const whole = enemiesOf((await launched(4)).calls);
+  // u1 is of the battle's lance; the other three of it stay home.
+  const lance = ['u1', 'home-2', 'home-3', 'home-4'];
+  const split = await launched(4, lateUnits(2, 4), BATTLE, lance);
+  expect(enemiesOf(split.calls)).toEqual(whole);
+  // Nor is it weaker when the three do not come at all.
+  expect(
+    enemiesOf((await launched(1, undefined, BATTLE, lance)).calls),
+  ).toEqual(whole);
+  // The lance as it is counts: one unit alone meets less.
+  expect(
+    enemiesOf((await launched(4, lateUnits(2, 4), BATTLE, ['u1'])).calls),
+  ).not.toEqual(whole);
+});
+
+it('is not made stronger by a second lance that comes late, only by one that starts', async () => {
+  const lance = ['u1', 'u2', 'u3', 'u4'];
+  const whole = enemiesOf((await launched(4, undefined, BATTLE, lance)).calls);
+  const late = await launched(8, lateUnits(5, 8), BATTLE, lance);
+  expect(enemiesOf(late.calls)).toEqual(whole);
+  const both = await launched(8, undefined, BATTLE, lance);
+  expect(enemiesOf(both.calls)).not.toEqual(whole);
 });
 
 it('stores no arrivals when everybody starts on the map', async () => {

@@ -1,9 +1,9 @@
 /**
- * Turns the force generator's data into the two files of seed/: for each
+ * Turns the force generator's data into the files of seed/: for each
  * faction and data year, the share of every design in the table a force of that
  * faction draws from, salvage included. faction-forces.json holds an ordinary
  * force, faction-forces-rated.json what differs from it for each equipment
- * rating.
+ * rating; the vehicles have both in faction-forces-vehicles.json.
  */
 import {
   encodeShare,
@@ -12,10 +12,12 @@ import {
   type IFactionForcesFile,
   type IFactionForcesTables,
   type IRatedForcesFile,
+  type IVehicleForcesFile,
 } from '../../packages/engine/src/constants/scenario/rats/factionForcesFile';
 import {
   createRatGenerator,
   type IRatFaction,
+  type IRatModel,
   type IRatSource,
   type IRatTable,
   type RatGenerator,
@@ -36,6 +38,8 @@ export interface IFactionForcesInput {
   readonly factions: readonly IForceFaction[];
   readonly firstYear: number;
   readonly design: (unitId: string) => FactionForcesDesignRow;
+  /** The weight classes of its units, `MECH_WEIGHTS` unless named. */
+  readonly classWeights?: readonly number[];
 }
 
 /** A design stays in a faction's table only if it reaches this share once. */
@@ -69,6 +73,8 @@ const activeIn = (faction: IRatFaction, year: number): boolean =>
       (end === undefined || end >= year),
   );
 
+const drawn = (model: IRatModel): boolean => !model.cannotMove;
+
 const sum = <T>(rows: readonly (readonly [T, number])[]): number =>
   rows.reduce((total, [, weight]) => total + weight, 0);
 
@@ -90,10 +96,12 @@ export function sharesOf(
     ([from, weight]): [IRatTable, number][] => {
       if (!activeIn(from, year - 5)) return [];
       const theirs = generator.generateTable(from, year - 5, rating, faction);
-      return theirs.units.length > 0 ? [[theirs, weight]] : [];
+      return theirs.units.some(([model]) => drawn(model))
+        ? [[theirs, weight]]
+        : [];
     },
   );
-  const own = sum(table.units);
+  const own = sum(table.units.filter(([model]) => drawn(model)));
   const salvageAll = sum(table.salvage);
   const otherAll = sum(others);
   // UnitTable.generateUnit: salvage is drawn this whole percentage of times.
@@ -104,7 +112,8 @@ export function sharesOf(
   if (own === 0 && otherAll > 0) salvaged = 1;
 
   const shares = new Map<string, number>();
-  const add = (units: IRatTable['units'], part: number): void => {
+  const add = (all: IRatTable['units'], part: number): void => {
+    const units = all.filter(([model]) => drawn(model));
     const total = sum(units);
     if (part <= 0 || total === 0) return;
     for (const [model, weight] of units) {
@@ -124,8 +133,10 @@ export function sharesOf(
 export function buildFactionForces(input: IFactionForcesInput): {
   readonly ordinary: IFactionForcesFile;
   readonly rated: IRatedForcesFile;
+  /** Both in one file. */
+  readonly whole: IVehicleForcesFile;
 } {
-  const generator = createRatGenerator(input.source);
+  const generator = createRatGenerator(input.source, input.classWeights);
   // The data years from `firstYear` on, and the one before to lean on.
   const before = generator.years.filter((y) => y < input.firstYear).pop();
   const years = generator.years.filter(
@@ -311,8 +322,15 @@ export function buildFactionForces(input: IFactionForcesInput): {
   };
   const [designs, [factions]] = written([ordinary]);
   const [ratedDesigns, ratings] = written(rated);
+  const [allDesigns, [plain, ...others]] = written([ordinary, ...rated]);
   return {
     ordinary: { ...head, designs, factions: factions! },
     rated: { ...head, designs: ratedDesigns, ratings },
+    whole: {
+      ...head,
+      designs: allDesigns,
+      factions: plain!,
+      ratings: others,
+    },
   };
 }

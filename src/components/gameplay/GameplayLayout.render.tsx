@@ -27,6 +27,7 @@ import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
 import { Notice } from '@/components/ui';
+import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { heatToCome } from '@/utils/gameplay/heatToCome';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
@@ -231,8 +232,10 @@ export function GameplayLayoutView(
     !!liveControls && !gmTools && !!pendingInitiativeWinner(session);
   const activeId = phaseQueueProjection.activeUnitId;
   const busy = commandGate?.available === false || !isPlayerTurn;
+  const flightDraft = useGameplaySelector((state) => state.flightOrders);
   const showsFlightOrders =
-    activeId === selectedUnitId && !!unitToFly(session, activeId, playerSide);
+    activeId === selectedUnitId &&
+    !!unitToFly(session, activeId, playerSide, flightDraft);
   // The flight orders carry their own pass, "Fly Straight On".
   const passControl =
     liveControls &&

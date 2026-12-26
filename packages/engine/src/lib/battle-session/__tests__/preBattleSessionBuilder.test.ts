@@ -322,6 +322,45 @@ describe('buildPreparedBattleData', () => {
     });
   });
 
+  it('starts the chosen aircraft on the ground', async () => {
+    adaptUnitMock.mockImplementation(async (unitId, options) => ({
+      ...makeAdaptedUnit(
+        unitId,
+        options?.side ?? GameSide.Player,
+        10,
+        'single',
+      ),
+      ...(unitId === 'atlas-as7-d'
+        ? {}
+        : {
+            aerospaceInit: {
+              maxSI: 8,
+              armorByArc: { nose: 9, leftWing: 9, rightWing: 9, aft: 9 },
+              heatSinks: 10,
+              fuelPoints: 40,
+              safeThrust: 6,
+              maxThrust: 9,
+              altitude: 5,
+            },
+          }),
+    }));
+    const prepared = await buildPreparedBattleData({
+      playerForce: makeForceWithAssignments([
+        { unitId: 'parked', pilotId: null },
+        { unitId: 'flying', pilotId: null },
+        { unitId: 'atlas-as7-d', pilotId: null },
+      ]),
+      opponentForce: makeForce('enemy', null),
+      pilots: [],
+      onGround: ['parked-assignment', 'atlas-as7-d-assignment'],
+    });
+    expect(
+      [...prepared.playerAdapted, ...prepared.opponentAdapted].map(
+        (unit) => unit.aerospaceInit?.altitude,
+      ),
+    ).toEqual([0, 5, undefined, 5]);
+  });
+
   it('threads adapted initiative equipment into GameCreated unit seeds', async () => {
     const initiativeEquipment: IInitiativeEquipmentProfile = {
       cockpitType: 'Command Console',

@@ -38,6 +38,7 @@ import {
 } from './damage/targetHeat';
 import { iNarcRoundDamage } from './designatorMarkers';
 import { d6RollerFromDice, type D6Roller, type DiceRoller } from './diceTypes';
+import { isFragmentationBin } from './fragmentation';
 import { createAttackResolvedEvent } from './gameEvents';
 import { appendDumpingAmmoExplosions } from './gameSessionAttackResolution.ammoExplosions';
 import {
@@ -143,6 +144,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     ...input.weaponData,
     damage: weaponDamage,
   };
+  const round = attacker.ammoState?.[input.ammoBinIdForResolved ?? ''];
   const inAir = airAttackValue(
     {
       ...input.weaponData,
@@ -150,6 +152,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
       weaponName: input.weaponName,
       shotsFired: input.shotsFired,
       clusterRound: input.clusterRound,
+      bin: round,
     },
     input.targetState,
     distance,
@@ -158,6 +161,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
   const smallUnitGroups = smallUnitDamageGroups({
     attacker,
     target: input.targetState,
+    round,
     facts: attacker.smallUnitWeaponsById?.[input.weaponId],
     weapon: {
       ...input.weaponData,
@@ -390,7 +394,10 @@ function shelterWeaponHit(
   return { damage: left, session: sheltered.session };
 }
 
-/** A hit on a unit that does not use 'Mech locations, stopped by its building. */
+/**
+ * A hit that does nothing: stopped by the building of a unit that does not use
+ * 'Mech locations, or by fragmentation missiles on anything but a platoon.
+ */
 function appendStoppedHit(
   session: IGameSession,
   input: IResolveWeaponHitInput,
@@ -474,6 +481,15 @@ function applyDamageGroups(
         input.ammoBinIdForResolved,
       ),
     );
+  const { ammoState } = entryAt(
+    input.session.currentState.units,
+    input.attackerId,
+  );
+  if (
+    prepared.weaponData.damage === 0 &&
+    isFragmentationBin(ammoState?.[input.ammoBinIdForResolved ?? ''])
+  )
+    return appendStoppedHit(input.session, input, prepared.weaponData);
   if (damageGroups.length < 2) return applyHitGroup(input, prepared);
   let board = input.session;
   for (const [index, damage] of damageGroups.entries()) {

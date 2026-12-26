@@ -21,6 +21,7 @@ import { initializeApiDatabase, rejectUnexpectedMethod } from './routeHelpers';
 export const priceTermsSchema = z
   .object({
     xpCostMultiplier: z.number().nonnegative().finite().optional(),
+    useTradeSkills: z.boolean().optional(),
     traits: z
       .object({
         slowLearner: z.boolean().optional(),

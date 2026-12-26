@@ -346,6 +346,7 @@ export default function PersonnelPage(): React.ReactElement {
                 campaignTerms={{
                   traits: selected.traits,
                   xpCostMultiplier: campaign.options.xpCostMultiplier,
+                  useTradeSkills: campaign.options.useTradeSkills,
                   ...(campaign.options.trainingCostsMoney && {
                     trainingCostsMoney: true,
                     trainingCostMultiplier:

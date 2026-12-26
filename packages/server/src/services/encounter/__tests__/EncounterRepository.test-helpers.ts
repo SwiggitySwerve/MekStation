@@ -197,6 +197,20 @@ describe('EncounterRepository', () => {
       expect(store(null)).not.toHaveProperty('arrivals');
     });
 
+    it('keeps which aircraft start on the ground, until none does', () => {
+      const { id } = repository.createEncounter({ name: 'Parked' });
+      const store = (onGround: readonly string[] | null) => {
+        repository.updateEncounter(id!, { mapConfig: { onGround } });
+        return repository.getEncounterById(id!)?.mapConfig;
+      };
+      expect(store(['slot-1'])).toMatchObject({ onGround: ['slot-1'] });
+      repository.updateEncounter(id!, { mapConfig: { radius: 9 } });
+      expect(repository.getEncounterById(id!)?.mapConfig.onGround).toEqual([
+        'slot-1',
+      ]);
+      expect(store([])).not.toHaveProperty('onGround');
+    });
+
     it('keeps who starts in which vehicle, until it is taken away', () => {
       const { id } = repository.createEncounter({ name: 'Aboard' });
       const store = (aboard: Record<string, string> | null) => {

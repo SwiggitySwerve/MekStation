@@ -28,13 +28,15 @@ import {
 } from './engine';
 
 /** Pinned `vehicleWeightLimits` upper ceilings (`EntityWeightClass.java:79`). */
-const VEHICLE_WEIGHT_CLASS_LIMITS: readonly (readonly [number, WeightClass])[] =
-  [
-    [39, WeightClass.LIGHT],
-    [59, WeightClass.MEDIUM],
-    [79, WeightClass.HEAVY],
-    [100, WeightClass.ASSAULT],
-  ];
+export const VEHICLE_WEIGHT_CLASS_LIMITS: readonly (readonly [
+  number,
+  WeightClass,
+])[] = [
+  [39, WeightClass.LIGHT],
+  [59, WeightClass.MEDIUM],
+  [79, WeightClass.HEAVY],
+  [100, WeightClass.ASSAULT],
+];
 
 const SUPPORT_WEIGHT_CLASSES = [
   WeightClass.SMALL_SUPPORT,

@@ -21,6 +21,7 @@ import {
 } from '@/types/gameplay';
 import { assertSkirmishUnitReference } from '@/types/unit/CombatUnitFamily';
 import { createGameSession } from '@/utils/gameplay/gameSession';
+import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 import { projectSkirmishPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
 import { seedHexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
 
@@ -34,9 +35,6 @@ export {
 
 /** Side identifier mirroring the pickers' Player / Opponent split. */
 export type SkirmishSide = 'player' | 'opponent';
-
-/** Discrete map radius options accepted by the helper (per spec § 4.1). */
-export const SUPPORTED_MAP_RADII = [5, 8, 12, 17] as const;
 
 /**
  * One unit-and-pilot pairing per slot. The picker returns this shape

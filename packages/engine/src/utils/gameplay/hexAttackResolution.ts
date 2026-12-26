@@ -51,6 +51,7 @@ import { loseChargedPpcOnTwo } from './equipmentSwitch';
 import { struckInGroupsEvents } from './fallOnUnit';
 import { calculateFiringArc } from './firingArc';
 import { isFoliage } from './foliage';
+import { fragmentationHexFactor } from './fragmentation';
 import {
   createAmmoConsumedEvent,
   createTerrainChangedEvent,
@@ -305,7 +306,12 @@ function resolveHexShot<Log extends ICombatLog>(
           board?.hexes.get(coordToKey(hex)),
         ),
         diceRoller,
-      }) * (inferno && targetKind !== 'building' ? 2 : 1);
+      }) *
+      (inferno && targetKind !== 'building' ? 2 : 1) *
+      fragmentationHexFactor(
+        attacker.ammoState?.[drawn?.[0]?.event.binId ?? ''],
+        targetKind,
+      );
   // A hit meant to light the hex and an inferno start a fire
   // (TWGameManager.java:7458-7490). So may, by accident, a shot to clear a hex
   // with a building in it (WeaponHandler.java:1887-1894); a strafing run clears

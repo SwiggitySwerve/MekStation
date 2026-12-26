@@ -12,6 +12,7 @@ import {
   selectedAmmoWeaponType,
 } from '@/utils/gameplay/ammoTracking/weapons';
 import { atmLoad } from '@/utils/gameplay/clusterWeapons/atmRounds';
+import { isFragmentationBin } from '@/utils/gameplay/fragmentation';
 import { loadedWeapon } from '@/utils/gameplay/mmlRounds';
 import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
 
@@ -81,8 +82,8 @@ function chosenBin(
 /**
  * The bin `weapon` fires at `target` from: an ATM's by distance, Improved
  * Infernos in place of its standard rounds at a hot target (also from
- * `getAtmAmmo`), and an SRM launcher's infernos or ordinary missiles by the
- * target.
+ * `getAtmAmmo`), an SRM launcher's infernos or ordinary missiles by the target,
+ * and fragmentation missiles at a platoon and nothing else.
  */
 function binAgainst(
   attacker: Loader,
@@ -93,8 +94,15 @@ function binAgainst(
 ): IAmmoSlotState | undefined {
   const atm = chosenBin(attacker, weapon, distance);
   if (!atm) {
+    const others = bins.filter((bin) => !isFragmentationBin(bin));
     const infernos = callsForInfernos(target);
-    return bins.find((bin) => isInfernoBin(bin) === infernos);
+    return (
+      (target.combatStateKind === 'platoon'
+        ? bins.find(isFragmentationBin)
+        : undefined) ??
+      others.find((bin) => isInfernoBin(bin) === infernos) ??
+      others[0]
+    );
   }
   return !atmRound(atm) && isRunningHot(target)
     ? (bins.find((bin) => atmRound(bin) === 'iiw') ?? atm)

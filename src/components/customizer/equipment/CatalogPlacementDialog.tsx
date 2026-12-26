@@ -10,7 +10,7 @@ import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService'
 import { previewCatalogEquipmentPlacement } from '@/stores/unit/catalogEquipmentPlacement';
 import { useUnitStore } from '@/stores/useUnitStore';
 import { MechLocation } from '@/types/construction';
-import { plainRoundNote } from '@/utils/equipment/roundBattleNote';
+import { catalogRoundNote } from '@/utils/equipment/roundBattleNote';
 import { formatTons } from '@/utils/formatting';
 
 interface CatalogPlacementDialogProps {
@@ -33,8 +33,8 @@ export function CatalogPlacementDialog({
     () => previewCatalogEquipmentPlacement(equipment, unit, readOnly),
     [equipment, unit, readOnly],
   );
-  const plainNote = plainRoundNote(
-    getEquipmentLoader().getAmmunitionById(equipment.id)?.variant,
+  const roundNote = catalogRoundNote(
+    getEquipmentLoader().getAmmunitionById(equipment.id),
   );
   const option = preview.locations.find(
     (candidate) => candidate.location === location,
@@ -77,8 +77,8 @@ export function CatalogPlacementDialog({
             {preview.equipment.criticalSlots} critical slots
           </p>
         )}
-        {plainNote && (
-          <p className="text-text-theme-secondary text-sm">{plainNote}</p>
+        {roundNote && (
+          <p className="text-text-theme-secondary text-sm">{roundNote.text}</p>
         )}
         {preview.error ? (
           <Notice>{preview.error}</Notice>

@@ -254,6 +254,13 @@ export function bombsForOneTurn(
   });
 }
 
+/** It is loaded before the battle, so only until its first flight. */
+const mayStillLoad = ({
+  flight,
+  offMap,
+  cameDown,
+}: IAerospaceCombatState): boolean => !flight && !offMap && !cameDown;
+
 /**
  * Bomb points the aircraft may still fill, with one `type` or with all: it is
  * loaded before the battle, so only its first flight takes a load, and in a
@@ -264,7 +271,7 @@ export function bombsToLoad(
   type?: LoadType,
 ): number {
   const state = stateOf(unit);
-  if (!state || state.flight || state.offMap) return 0;
+  if (!state || !mayStillLoad(state)) return 0;
   const { bombCapacity = 0, bombStock } = state;
   if (!bombStock) return bombCapacity;
   return Math.min(
@@ -280,8 +287,7 @@ export function bombsToLoad(
 export function bayBombsToLoad(unit: Carrier | undefined): number {
   const state = stateOf(unit);
   return state &&
-    !state.flight &&
-    !state.offMap &&
+    mayStillLoad(state) &&
     hasQuirk(unit?.unitQuirks ?? [], UNIT_QUIRK_IDS.INTERNAL_BOMB)
     ? (state.bayCapacity ?? 0)
     : 0;
@@ -300,8 +306,8 @@ export function loadBlockedReason(
   { bombs, bayBombs }: ILoadedBombs,
 ): string | undefined {
   if (!bombs && !bayBombs) return undefined;
-  const { bombCapacity = 0, flight, offMap } = stateOf(unit) ?? {};
-  const places = flight || offMap ? 0 : bombCapacity;
+  const state = stateOf(unit);
+  const places = state && mayStillLoad(state) ? (state.bombCapacity ?? 0) : 0;
   const inBay = bayBombsToLoad(unit);
   if ((bombs && places === 0) || (bayBombs && inBay === 0))
     return 'It takes no bombs aboard now';

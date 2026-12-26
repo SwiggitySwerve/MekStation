@@ -423,11 +423,14 @@ export default function PreBattlePage(): React.ReactElement {
   const settingsLocked = isResolving || isSkirmishLaunching || !!retry;
   const startSettings = {
     arrivals: edited.mapConfig.arrivals,
+    onGround: edited.mapConfig.onGround,
     // A campaign works its arrivals out itself.
     ...(offersSkirmish &&
       !settingsLocked && {
         onArrivals: (arrivals: Readonly<Record<string, number>>) =>
           change({ mapConfig: { ...edited.mapConfig, arrivals } }),
+        onOnGround: (onGround: readonly string[]) =>
+          change({ mapConfig: { ...edited.mapConfig, onGround } }),
         onAboard: (next: Readonly<Record<string, string>>) =>
           change({ mapConfig: { ...edited.mapConfig, aboard: next } }),
       }),

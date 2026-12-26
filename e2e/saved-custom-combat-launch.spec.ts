@@ -46,6 +46,7 @@ interface SessionProof {
     unitRef: string;
     side: string | null;
     leftArmArmor: number | null;
+    armorPoints: number;
   }[];
   /** Terminal per-unit combat state, keyed by session unit id. */
   readonly terminalUnits: readonly {
@@ -112,6 +113,10 @@ async function readSessionProof(page: Page): Promise<SessionProof> {
         unitRef: unit.unitRef,
         side: unit.side ?? null,
         leftArmArmor: leftArm(unit.armorByLocation),
+        armorPoints: Object.values(unit.armorByLocation ?? {}).reduce(
+          (sum, points) => sum + points,
+          0,
+        ),
       })),
       terminalUnits: Object.entries(session?.currentState.units ?? {}).map(
         ([id, unit]) => ({
@@ -422,7 +427,9 @@ test('server-saved custom unit launches through production combat to a durable p
         (u) => !u.unitRef.startsWith('custom-'),
       );
       expect(canonical.length, 'canonical OpFor is present').toBeGreaterThan(0);
-      for (const unit of canonical) expect(unit.leftArmArmor).not.toBeNull();
+      // An enemy may be a vehicle, which has no arms.
+      for (const unit of canonical)
+        expect(unit.armorPoints, unit.unitRef).toBeGreaterThan(0);
 
       // --- 9b. Server-bound readback of the archived GameCreated snapshot.
       const replayResponse = await archivedReplay;

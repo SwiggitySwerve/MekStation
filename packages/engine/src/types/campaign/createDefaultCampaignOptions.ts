@@ -25,6 +25,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     xpPerMission: 1,
     xpPerKill: 1,
     xpCostMultiplier: 1.0,
+    useTradeSkills: true,
     trackTimeInService: true,
     useEdge: true,
 
@@ -221,6 +222,10 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     ecmLineEndsOnly: false,
     probesSeeThroughWoods: false,
     ghostTargets: false,
+    // Fewer vehicles than MekHQ's 1, 2 and 3 (CampaignOption.java:1105-1110).
+    enemyMechLances: 3,
+    enemyMixedLances: 2,
+    enemyVehicleLances: 1,
 
     maxUnitsPerLance: 4,
     maxLancesPerCompany: 3,

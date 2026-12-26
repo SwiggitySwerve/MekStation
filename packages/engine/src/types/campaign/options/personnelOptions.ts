@@ -68,6 +68,15 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
     type: 'boolean',
     defaultValue: defaults.useToughness ?? false,
   },
+  useTradeSkills: {
+    key: 'useTradeSkills',
+    group: OptionGroupId.Personnel,
+    label: 'Skills For Each Trade',
+    description:
+      'A trade somebody learns has its own Gunnery and Piloting: it starts at 8, costs less to learn and is trained by itself. Trades learned before keep their values until they are trained. While this is off, everybody uses the same skills in every trade, and the values stay stored.',
+    type: 'boolean',
+    defaultValue: defaults.useTradeSkills ?? true,
+  },
   useSupportEdge: {
     key: 'useSupportEdge',
     group: OptionGroupId.Medical,

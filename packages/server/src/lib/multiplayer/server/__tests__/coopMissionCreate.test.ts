@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 
 import { battleConditions } from '@/constants/scenario/battleConditions';
+import { loadVehicleForces } from '@/constants/scenario/rats/factionForces';
 import { opponentCanFight } from '@/lib/campaign/battle/opponentCanFight';
 import * as selector from '@/lib/campaign/encounter/battleOpponents';
 import { MatchStoreSequenceCollisionError } from '@/lib/multiplayer/server/IMatchStore';
@@ -40,6 +41,8 @@ jest.mock('@/lib/campaign/encounter/battleOpponents', () => ({
     typeof import('@/lib/campaign/encounter/battleOpponents')
   >('@/lib/campaign/encounter/battleOpponents'),
 }));
+
+beforeAll(loadVehicleForces);
 
 describe('co-op mission create through real auth, SQLite and combat hosts', () => {
   let fixture: Awaited<ReturnType<typeof openRouteFixture>>;

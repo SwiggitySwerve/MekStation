@@ -44,6 +44,17 @@ function landedDamage(
     : (weapon.damage * hits) / rack;
 }
 
+/** The bin this weapon draws from now. */
+const roundOf = (
+  weapon: IWeapon,
+  attacker: Pick<IAIUnitState, 'ammoState'> | undefined,
+) =>
+  findAvailableAmmoBin(
+    attacker?.ammoState ?? {},
+    selectedAmmoWeaponType(weapon),
+    weapon.id,
+  );
+
 /**
  * How much anti-armor rounds in the bin this weapon draws from change its
  * damage: fewer missiles land, and each does 3 instead of 2 to the locations
@@ -55,11 +66,7 @@ function antiArmorShare(
   attacker: Pick<IAIUnitState, 'ammoState'> | undefined,
 ): number {
   const rack = missileRackSize(weapon.id, weapon.name);
-  const bin = findAvailableAmmoBin(
-    attacker?.ammoState ?? {},
-    selectedAmmoWeaponType(weapon),
-    weapon.id,
-  );
+  const bin = roundOf(weapon, attacker);
   if (rack === undefined || !isAntiArmorBin(bin)) return 1;
   const landed =
     expectedClusterHitsForSize(rack, ANTI_ARMOR_CLUSTER_MODIFIER) /
@@ -110,6 +117,7 @@ export function damageAgainst(
           },
           facts: undefined,
           weapon,
+          round: roundOf(weapon, attacker),
           shotsFired: 1,
           clusterRound: false,
           distance: 0,

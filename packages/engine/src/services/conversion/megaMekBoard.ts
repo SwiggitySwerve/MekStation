@@ -18,7 +18,7 @@ import {
   BOARD_SIDE_LIMIT,
   importedBoardError,
 } from '@/utils/gameplay/importedBoard';
-import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/preBattleSessionBuilder';
+import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 import { itemAt } from '@/utils/indexed';
 
 /** One `name:level[:exits]` entry (units/Terrain.java:117-138). */

@@ -1,11 +1,12 @@
 /**
- * Which 'Mechs a faction fields in which year and how often, from MegaMek's
+ * Which 'Mechs and vehicles a faction fields in which year and how often, from MegaMek's
  * force generator (seed/faction-forces.json, written by scripts/faction-forces;
  * CC BY-NC-SA 4.0, its notice is in the file).
  *
  * The file is large, so it is a download of its own: `loadFactionForces`
  * fetches it once, and after that `factionForceEntries` answers at once. What a
- * better or worse equipped force fields is a second one, `loadRatedForces`.
+ * better or worse equipped force fields is a second one, `loadRatedForces`, and
+ * the vehicles of every force a third, `loadVehicleForces`.
  */
 import { UnitTypeCategory } from '@/types/scenario';
 import { itemAt } from '@/utils/indexed';
@@ -19,6 +20,7 @@ import {
   type IFactionForcesFile,
   type IFactionForcesTables,
   type IRatedForcesFile,
+  type IVehicleForcesFile,
 } from './factionForcesFile';
 
 export interface IFactionForces {
@@ -44,6 +46,7 @@ function rowsIn(
 export function createFactionForces(
   ordinary: IFactionForcesFile,
   rated?: IRatedForcesFile,
+  unitType = UnitTypeCategory.BattleMech,
 ): IFactionForces {
   /** The rated file leaves out what does not differ from the ordinary one. */
   function find(
@@ -102,7 +105,7 @@ export function createFactionForces(
             designation: composeUnitName(chassis, model),
             bv,
             tonnage,
-            unitType: UnitTypeCategory.BattleMech,
+            unitType,
             weight,
             introductionYear,
             ...(needsAir && { needsAir: true }),
@@ -117,8 +120,10 @@ const notLoaded = (): Error =>
   new Error('The faction forces are not loaded yet. Try again in a moment.');
 
 let loaded: IFactionForces | undefined;
+let vehicles: IFactionForces | undefined;
 let loading: Promise<IFactionForcesFile> | undefined;
 let loadingRated: Promise<void> | undefined;
+let loadingVehicles: Promise<void> | undefined;
 
 /** Fetches the file once. A failed fetch is tried again on the next call. */
 export async function loadFactionForces(): Promise<void> {
@@ -156,6 +161,21 @@ export async function loadRatedForces(): Promise<void> {
   await loadingRated;
 }
 
+/** The same for the vehicles, rated or not. */
+export async function loadVehicleForces(): Promise<void> {
+  loadingVehicles ??= import('./seed/faction-forces-vehicles.json').then(
+    ({ default: json }) => {
+      const file = json as unknown as IVehicleForcesFile;
+      vehicles = createFactionForces(file, file, UnitTypeCategory.Vehicle);
+    },
+    (error: unknown) => {
+      loadingVehicles = undefined;
+      throw error;
+    },
+  );
+  await loadingVehicles;
+}
+
 export function isFactionForcesLoaded(): boolean {
   return loaded !== undefined;
 }
@@ -171,4 +191,14 @@ export function factionForceEntries(
 ): readonly IRATEntry[] {
   if (!loaded) throw notLoaded();
   return loaded.entries(code, year, rating);
+}
+
+/** `factionForceEntries` for vehicles; `loadVehicleForces` comes first. */
+export function factionVehicleEntries(
+  code: string,
+  year: number,
+  rating?: number,
+): readonly IRATEntry[] {
+  if (!vehicles) throw notLoaded();
+  return vehicles.entries(code, year, rating);
 }

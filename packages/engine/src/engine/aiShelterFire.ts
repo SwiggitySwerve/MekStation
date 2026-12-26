@@ -23,6 +23,8 @@ import {
   turnPlanOf,
   turnToBestVolley,
 } from '@/simulation/ai/AttackAI.twist';
+import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking/state';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { withArmsFlipped } from '@/utils/gameplay/armFlip';
 import { averageHarmInside } from '@/utils/gameplay/buildingCollapse';
 import { averageBurnInside } from '@/utils/gameplay/buildingInfernos';
@@ -31,6 +33,7 @@ import { averageBlows } from '@/utils/gameplay/buildingStrike';
 import { clusterRackSize } from '@/utils/gameplay/clusterWeapons';
 import { expectedClusterHitsForSize } from '@/utils/gameplay/damage/expectedDamage';
 import { damageAtRange } from '@/utils/gameplay/damage/rangeDamage';
+import { isFragmentationBin } from '@/utils/gameplay/fragmentation';
 import {
   declareHexAttack,
   drawHexShotAmmo,
@@ -81,6 +84,10 @@ function damageToBuilding(
     everyShotHits: allShotsHit,
   });
   if (small !== undefined) return small;
+  if (
+    isFragmentationBin(findAvailableAmmoBin(usableAmmo(unit) ?? {}, name, id))
+  )
+    return 0;
   const rack = allShotsHit ? undefined : clusterRackSize(id, name, distance);
   return rack === undefined
     ? damage

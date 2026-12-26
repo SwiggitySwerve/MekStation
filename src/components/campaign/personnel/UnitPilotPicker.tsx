@@ -24,6 +24,7 @@ import {
 } from '@/lib/campaign/personnel/knownSeats';
 import { canTakeSeat, crewOf } from '@/lib/campaign/personnel/pilotSeats';
 import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
+import { skillsInTrade } from '@/lib/campaign/personnel/tradeSkills';
 import {
   crewSeats,
   emptySeatNote,
@@ -66,6 +67,10 @@ export function UnitPilotPicker({
     useCampaignStore(),
     (state) => state.campaign?.id,
   );
+  const options = useStore(
+    useCampaignStore(),
+    (state) => state.campaign?.options,
+  );
   const vault = useVaultPilots();
   // Older 'Mechs and small craft show their seats once the load has read their designs.
   useSyncExternalStore(subscribeSeats, seatsKnown, seatsKnown);
@@ -73,6 +78,14 @@ export function UnitPilotPicker({
   const unit = units.find((entry) => entry.unitId === unitId);
   if (!unit) return null;
   const trade = seatTrade(unit, limits, pilots);
+
+  const skillsHere = (pilot: ICampaignRosterEntry) => {
+    const record =
+      vault.get(pilot.pilotId)?.skills ?? pilot.statblockData ?? undefined;
+    return record && options
+      ? skillsInTrade(pilot, trade, record, options)
+      : (record ?? {});
+  };
 
   const seated = pilots.find((pilot) => pilot.pilotId === unit.pilotId);
   const isDestroyed = (id: string) => getUnitReadiness(id) === 'Destroyed';
@@ -197,13 +210,7 @@ export function UnitPilotPicker({
                     title={pilot.pilotName}
                     facts={
                       <>
-                        <span>
-                          {combatSkillsLine(
-                            vault.get(pilot.pilotId)?.skills ??
-                              pilot.statblockData ??
-                              {},
-                          )}
-                        </span>
+                        <span>{combatSkillsLine(skillsHere(pilot))}</span>
                         {wreckOf(pilot.pilotId) && (
                           <CampaignFact icon="mech" word="Unit">
                             {wreckOf(pilot.pilotId)} Destroyed
