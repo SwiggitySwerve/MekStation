@@ -7,6 +7,7 @@ import {
 import {
   createSealedChoiceReveal,
   declarationActorId,
+  isRefusedOrder,
   isSealedChoiceRevealPoint,
   isSecretOrder,
 } from '@/lib/battle-session/sealedChoices';
@@ -110,13 +111,15 @@ export function createMatchWireSealedChoiceAudienceContext(
       const sides: readonly string[] = watching
         ? []
         : sidesOfPlayer(state.sideAssignments, viewer.principalId);
-      // An order that is never revealed still reaches a game master who
+      // An order that is not opened with the others still reaches a game master who
       // plays no side.
       if (sides.length === 0) {
         const order = event as IGameEvent;
         return (
           leadsMatch(viewer) &&
-          (isSecretOrder(order) || isGhostTargetChoice(order))
+          (isSecretOrder(order) ||
+            isRefusedOrder(order) ||
+            isGhostTargetChoice(order))
         );
       }
       const actorId = declarationActorId(event);

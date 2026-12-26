@@ -276,8 +276,8 @@ describe('combat reconnect over a loopback WebSocket', () => {
           record.connection === first.id &&
           record.direction === 'to-client' &&
           record.fate === 'dropped' &&
-          record.frame.kind === 'Event' &&
-          intentStampOf(record.frame.event) === intentId,
+          record.frame.kind === 'IntentAck' &&
+          record.frame.intentId === intentId,
       );
       expect(lostReceipt).toBe(true);
       expect(pendingOf(guest)).toBe(1);
@@ -298,7 +298,9 @@ describe('combat reconnect over a loopback WebSocket', () => {
       );
       const ackElsewhere = server.frames.filter(
         (record) =>
-          record.frame.kind === 'IntentAck' && record.connection !== second.id,
+          record.frame.kind === 'IntentAck' &&
+          record.fate !== 'dropped' &&
+          record.connection !== second.id,
       );
       const gmFrames = server
         .connectionsOf(WARM_RECONNECT_GM)

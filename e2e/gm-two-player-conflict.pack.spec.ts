@@ -163,11 +163,11 @@ test('E2E-77 reachable conflict messages are actionable and leak-safe @conflict-
     await expect(
       guestPage.getByTestId('tactical-lifecycle-state'),
     ).toHaveAttribute('data-state', 'live');
-    // A fresh order is answered by its events; only a retry is confirmed.
-    expect(acknowledgements(harness, intentId)).toBe(0);
+    // Its sender alone gets a receipt, once more for the retry.
+    await expect.poll(() => acknowledgements(harness, intentId)).toBe(1);
     const headAfterOrder = viewerHeadFromFrames(harness.received);
     harness.send(order);
-    await expect.poll(() => acknowledgements(harness, intentId)).toBe(1);
+    await expect.poll(() => acknowledgements(harness, intentId)).toBe(2);
     expect(viewerHeadFromFrames(harness.received)).toEqual(headAfterOrder);
     await expect(guestPage.getByTestId('intent-error-toast')).toHaveCount(0);
 

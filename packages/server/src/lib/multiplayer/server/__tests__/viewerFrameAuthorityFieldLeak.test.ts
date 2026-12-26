@@ -87,7 +87,12 @@ function withoutAuthorityFields(
     }
     kept[key] = value;
   }
-  return kept;
+  // The order's id stays on the server too: only its sender gets a receipt.
+  const { intentId: _order, ...payload } = event.payload as Record<
+    string,
+    unknown
+  >;
+  return { ...kept, payload };
 }
 
 /** Creates an active two-seat match with fog on or off. */

@@ -109,7 +109,9 @@ export function projectEventForViewerClass(
   const open =
     role === 'gm'
       ? privateRefProjection.value
-      : withoutHiddenMinefields(privateRefProjection.value as IGameEvent);
+      : withoutOrderId(
+          withoutHiddenMinefields(privateRefProjection.value as IGameEvent),
+        );
   const record = open as Record<string, unknown>;
   const carries = Object.keys(record).some((key) =>
     shouldRemoveAuthorityFieldForRole(role, key),
@@ -123,6 +125,19 @@ export function projectEventForViewerClass(
     projected[key] = value;
   }
   return { kind: 'project', event: projected };
+}
+
+/**
+ * The first event of an order carries the order's id. Where that one is hidden
+ * the next has none, and a lock without an id would tell of a sealed order. The
+ * sender gets a receipt of their own (`IntentAck`).
+ */
+function withoutOrderId(event: IGameEvent): IGameEvent {
+  const { payload } = event;
+  if (typeof payload !== 'object' || payload === null) return event;
+  if (!('intentId' in payload)) return event;
+  const { intentId: _order, ...told } = payload;
+  return { ...event, payload: told as IGameEvent['payload'] };
 }
 
 /** One recursive projection for the opaque private-record identifier. */

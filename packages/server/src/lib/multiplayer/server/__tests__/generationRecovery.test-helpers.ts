@@ -19,8 +19,6 @@ import {
 import type { ServerMatchHost } from '../ServerMatchHost';
 import type { IMatchSocket } from '../ServerMatchSocketTypes';
 
-import { intentStampOf } from './warmReconnectMatch.test-helpers';
-
 const SOCKET_OPEN = 1;
 const SOCKET_CLOSED = 3;
 
@@ -135,15 +133,12 @@ export async function joinObserver(
   };
 }
 
-/** Type and command stamp of each event, for whole-history comparison. */
+/** Id and type of each event, for whole-history comparison. */
 export function historyOf(
   events: readonly unknown[],
-): { readonly type: unknown; readonly stamp: unknown }[] {
-  return events.map((event) => ({
-    type:
-      event && typeof event === 'object' && 'type' in event
-        ? event.type
-        : undefined,
-    stamp: intentStampOf(event),
-  }));
+): { readonly id: unknown; readonly type: unknown }[] {
+  return events.map((event) => {
+    const { id, type } = event as { id?: unknown; type?: unknown };
+    return { id, type };
+  });
 }

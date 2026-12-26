@@ -419,16 +419,10 @@ describe('ServerMatchHost warm reconnect across a GM rewind', () => {
         fidelityVersion: 4,
         issuedOnSupersededBranch: stale,
         replayStarts: mode === 'issued-after-push' ? 3 : 2,
-        // A lost-reply duplicate may be answered at replay or on resend.
-        resends: isUnansweredDuplicate(testCase)
-          ? expect.any(Number)
-          : stale || command === 'None'
-            ? 0
-            : 1,
+        // The replay does not name the order: its resend gets the receipt.
+        resends: stale || command === 'None' ? 0 : 1,
         storeFailure: false,
-        replayedReceipt: isUnansweredDuplicate(testCase)
-          ? true
-          : expect.any(Boolean),
+        replayedReceipt: false,
         appended: testCase.appended,
         appendedCarriesStamp: testCase.appended.length > 0,
         pending: 0,
