@@ -6,6 +6,7 @@ import {
   screen,
 } from '@testing-library/react';
 
+import { CORE_RULES } from '@/constants/scenario/battleSetupRules';
 import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
 
 import {
@@ -51,7 +52,9 @@ it('displays the reviewed campaign choice and replaces it on a fresh review', as
     expect.objectContaining({ cache: 'no-store' }),
   );
   expect(result.current.review).toEqual(data);
-  const { rerender } = render(<EncounterBattleRules {...result.current} />);
+  const { rerender } = render(
+    <EncounterBattleRules {...result.current} chosen={[]} />,
+  );
   expect(screen.getByRole('list', { name: 'Changed Rules' })).toHaveTextContent(
     /ranged penalty per pilot wound/i,
   );
@@ -60,8 +63,13 @@ it('displays the reviewed campaign choice and replaces it on a fresh review', as
   await waitFor(() =>
     expect(result.current.review?.selection.revision).toBe(2),
   );
-  rerender(<EncounterBattleRules {...result.current} />);
+  rerender(<EncounterBattleRules {...result.current} chosen={[]} />);
   expect(screen.getByText(/using defaults/i)).toBeInTheDocument();
+  rerender(
+    <EncounterBattleRules {...result.current} chosen={[CORE_RULES[0].id]} />,
+  );
+  expect(screen.queryByText(/using defaults/i)).toBeNull();
+  expect(screen.getByText(CORE_RULES[0].label)).toBeInTheDocument();
 });
 it('never reuses a response for a different encounter', async () => {
   let finish!: (value: Response) => void;
