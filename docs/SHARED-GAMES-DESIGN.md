@@ -40,7 +40,7 @@ The first entry names the game's version, rules, catalog fingerprint, GM and pla
 - Every signature is checked, not only the last. The chain covers the events, but the fingerprint of a state is covered only by the signature of its own entry.
 - Keeping the record costs about half a millisecond for each event, next to the 0.1 to 0.2 ms of saving it. Checking takes about 0.13 ms for each event: 0.4 seconds for a battle of 24 units and 3,300 events. That happens at a restart for running battles, and when a finished co-op battle is read. Most of it is the signatures. Reading only the units that changed keeps the state fingerprint cheap; reading all of them took 6 ms. Measured on 23 December 2026 on a busy machine.
 - The rules fingerprint covers the source of `packages/engine`, the catalog fingerprint the files in `public/data`. Both are set when the app is built, so two builds of the same source agree.
-- The key belongs to the computer, not to a person. A person's identity key is locked with a password, so a server could not sign with it by itself. It is an Ed25519 key in the match database; Export Data leaves it out and an import keeps the computer's own.
+- The key belongs to the computer, not to a person. A person's identity key can be locked with a password, and then a server could not sign with it by itself. It is an Ed25519 key in the match database; Export Data leaves it out and an import keeps the computer's own.
 - The state fingerprint today covers what the GM knows, sealed choices included. It must not go to a player as it is: a player could try all choices until the fingerprint fits.
 - Whoever can edit the database file can also read the key. The record finds damage and mistakes, not a determined cheat on the GM's own computer.
 

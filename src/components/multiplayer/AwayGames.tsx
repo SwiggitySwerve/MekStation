@@ -13,6 +13,7 @@ import { Button, buttonClasses, Input, Notice } from '@/components/ui';
 import { type AppIconName } from '@/components/ui/AppIcon';
 import { LogSign } from '@/components/ui/Log';
 import { KindSign } from '@/components/ui/LogKind';
+import { useIdentitySelector } from '@/stores/useIdentityStore';
 
 const URL_PATH = '/api/multiplayer/away-games';
 const REFRESH_MS = 5000;
@@ -66,7 +67,16 @@ async function ask<T>(body?: object): Promise<T> {
 
 export function AwayGames(): React.ReactElement {
   const [games, setGames] = useState<readonly IAwayGame[]>([]);
-  const [form, setForm] = useState({ address: '', code: '', name: '' });
+  const deviceName = useIdentitySelector(
+    (state) => state.publicIdentity?.displayName ?? state.suggestedName ?? '',
+  );
+  // The name follows the device's until the player types another one.
+  const [typed, setForm] = useState<{
+    readonly address: string;
+    readonly code: string;
+    readonly name?: string;
+  }>({ address: '', code: '' });
+  const form = { name: deviceName, ...typed };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -109,7 +119,7 @@ export function AwayGames(): React.ReactElement {
     required: true,
     autoComplete: 'off',
     onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
-      setForm({ ...form, [key]: event.target.value }),
+      setForm({ ...typed, [key]: event.target.value }),
   });
 
   return (
@@ -125,7 +135,7 @@ export function AwayGames(): React.ReactElement {
           event.preventDefault();
           void run(async () => {
             const { game } = await ask<{ game: IAwayGame }>(form);
-            setForm({ ...form, code: '' });
+            setForm({ ...typed, code: '' });
             await openGame(game.matchId);
           });
         }}

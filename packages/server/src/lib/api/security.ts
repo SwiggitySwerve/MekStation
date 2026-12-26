@@ -26,6 +26,15 @@ export const API_KDF_RATE_LIMIT: IRateLimitPolicy = {
   windowMs: 60_000,
 };
 
+/**
+ * Signing in without a password: nothing can be guessed and no key is derived,
+ * and every opened page does it once.
+ */
+export const API_OPEN_SIGN_IN_RATE_LIMIT: IRateLimitPolicy = {
+  maxRequests: 60,
+  windowMs: 60_000,
+};
+
 export const API_MUTATION_RATE_LIMIT: IRateLimitPolicy = {
   maxRequests: 5,
   windowMs: 60_000,

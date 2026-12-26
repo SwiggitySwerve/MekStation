@@ -1,0 +1,282 @@
+/**
+ * A device's own identity over the real routes, keys and database: made
+ * without a password, named by the player, locked only when they want it, and
+ * never in place of one that is there.
+ */
+import type { NextApiHandler, NextApiRequest, NextApiResponse } from 'next';
+
+import { createMocks } from 'node-mocks-http';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import type { IShareableBundle } from '@/types/vault';
+
+import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
+import { verifyPlayerToken } from '@/lib/multiplayer/server/auth';
+import localSeatsRoute from '@/pages/api/multiplayer/auth/local-seats';
+import tokenRoute from '@/pages/api/multiplayer/auth/token';
+import identityRoute from '@/pages/api/vault/identity';
+import passwordRoute from '@/pages/api/vault/identity/password';
+import signRoute from '@/pages/api/vault/sign';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
+import { defaultDeviceName } from '@/services/vault/deviceName';
+import {
+  getIdentityRepository,
+  resetIdentityRepository,
+} from '@/services/vault/IdentityRepository';
+import {
+  createIdentity,
+  verifyMessage,
+} from '@/services/vault/IdentityService';
+import { resetLocalSeatCredentialService } from '@/services/vault/LocalSeatCredentialService';
+import { decodeTokenFromWire } from '@/types/multiplayer/Player';
+
+const PASSWORD = 'right-password';
+let dir: string;
+
+beforeEach(() => {
+  dir = mkdtempSync(path.join(tmpdir(), 'device-identity-'));
+  resetSQLiteService();
+  resetIdentityRepository();
+  resetLocalSeatCredentialService();
+  _resetRateLimitBucketsForTests();
+  getSQLiteService({ path: path.join(dir, 'app.db') }).initialize();
+});
+afterEach(() => {
+  resetSQLiteService();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+async function send(
+  route: NextApiHandler,
+  method: 'GET' | 'POST' | 'PATCH',
+  body: Record<string, unknown> = {},
+  host = '127.0.0.1:3600',
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+    method,
+    headers: { host },
+    body: body as never,
+  });
+  await route(req, res);
+  return {
+    status: res._getStatusCode(),
+    body: res._getJSONData() as Record<string, unknown>,
+  };
+}
+const identity = () => send(identityRoute, 'GET');
+const make = (body?: Record<string, unknown>) =>
+  send(identityRoute, 'POST', body);
+const signIn = (body?: Record<string, unknown>) =>
+  send(tokenRoute, 'POST', body);
+const changePassword = (body: Record<string, unknown>) =>
+  send(passwordRoute, 'POST', body);
+const activeKey = async () =>
+  (await getIdentityRepository().getActive())?.publicKey;
+
+describe('a device without an identity', () => {
+  it('says so and suggests a name, without making anything', async () => {
+    expect((await identity()).body).toEqual({
+      hasIdentity: false,
+      publicIdentity: null,
+      hasPassword: false,
+      suggestedName: defaultDeviceName(),
+    });
+    expect(await getIdentityRepository().getAll()).toEqual([]);
+  });
+
+  it('gets one without a password or a name, and signs in with it', async () => {
+    expect((await make()).status).toBe(201);
+    expect((await identity()).body).toMatchObject({
+      hasIdentity: true,
+      hasPassword: false,
+      publicIdentity: { displayName: defaultDeviceName() },
+    });
+
+    const { status, body } = await signIn();
+    expect(status).toBe(200);
+    const token = decodeTokenFromWire(String(body.token));
+    if (!token) throw new Error('The token cannot be read');
+    expect(token.publicKey).toBe(await activeKey());
+    expect(await verifyPlayerToken(token)).toMatchObject({ ok: true });
+  });
+
+  it('gets only one when two windows ask at the same moment', async () => {
+    const statuses = await Promise.all([make(), make(), make()]);
+    expect(statuses.map(({ status }) => status).sort()).toEqual([
+      201, 409, 409,
+    ]);
+    expect(await getIdentityRepository().getAll()).toHaveLength(1);
+  });
+
+  it('is refused a sign-in, so the page makes the identity first', async () => {
+    expect((await signIn()).status).toBe(404);
+  });
+});
+
+it('gives a device an identity when imported data left one without its key', async () => {
+  await make({ displayName: 'Other Computer' });
+  getSQLiteService()
+    .getDatabase()
+    .exec(`UPDATE vault_identities SET encrypted_private_key = '{}'`);
+  expect((await identity()).body).toMatchObject({ hasIdentity: false });
+
+  expect((await make({ displayName: 'This One' })).status).toBe(201);
+  expect((await signIn()).body).toMatchObject({ displayName: 'This One' });
+  // The row that came with the data stays.
+  expect(await getIdentityRepository().getAll()).toHaveLength(2);
+});
+
+describe('an identity with a password', () => {
+  let key: string;
+  beforeEach(async () => {
+    const stored = await createIdentity('Commander', PASSWORD);
+    await getIdentityRepository().save(stored);
+    key = stored.publicKey;
+  });
+
+  it('is not replaced and still asks for its password', async () => {
+    expect((await make()).status).toBe(409);
+    expect((await identity()).body).toMatchObject({ hasPassword: true });
+    expect(await signIn()).toEqual({
+      status: 400,
+      body: { error: 'Password is required' },
+    });
+    expect((await signIn({ password: 'wrong-one' })).status).toBe(401);
+    expect((await signIn({ password: PASSWORD })).status).toBe(200);
+    expect(await activeKey()).toBe(key);
+  });
+
+  it('gives its password up only to somebody who knows it, and stays the same player', async () => {
+    const before = await signIn({ password: PASSWORD });
+    for (const body of [{}, { currentPassword: 'wrong-one' }])
+      expect((await changePassword(body)).status).toBe(401);
+    expect((await signIn()).status).toBe(400);
+
+    expect(
+      (await changePassword({ currentPassword: PASSWORD })).body,
+    ).toMatchObject({ success: true, hasPassword: false });
+    const after = await signIn();
+    expect(after.status).toBe(200);
+    expect(after.body.playerId).toBe(before.body.playerId);
+    expect(after.body.publicKey).toBe(key);
+  });
+
+  it('still limits how often a password is guessed', async () => {
+    for (let guess = 0; guess < 5; guess += 1)
+      expect((await signIn({ password: 'wrong-one' })).status).toBe(401);
+    expect((await signIn({ password: PASSWORD })).status).toBe(429);
+  });
+
+  it('takes no change from another site or computer', async () => {
+    expect(
+      (
+        await send(
+          passwordRoute,
+          'POST',
+          { currentPassword: PASSWORD },
+          '192.168.1.20:3816',
+        )
+      ).status,
+    ).toBe(403);
+  });
+});
+
+describe('an identity without a password', () => {
+  beforeEach(async () => {
+    await make({ displayName: 'Den' });
+  });
+
+  it('opens as many windows in a minute as a player may need', async () => {
+    for (let window = 0; window < 10; window += 1)
+      expect((await signIn()).status).toBe(200);
+  });
+
+  it('gets one on request, and is then closed without it', async () => {
+    const player = (await signIn()).body.playerId;
+    expect((await changePassword({ newPassword: 'short' })).status).toBe(400);
+    expect(
+      (await changePassword({ newPassword: PASSWORD })).body,
+    ).toMatchObject({ success: true, hasPassword: true });
+    expect((await signIn()).status).toBe(400);
+    expect((await signIn({ password: PASSWORD })).body.playerId).toBe(player);
+    // Not the key itself, only what the password opens.
+    const row = getSQLiteService()
+      .getDatabase()
+      .prepare('SELECT encrypted_private_key AS k FROM vault_identities')
+      .get() as { k: string };
+    expect(JSON.parse(row.k)).toEqual({
+      algorithm: 'AES-GCM-256',
+      ciphertext: expect.any(String),
+      iv: expect.any(String),
+      salt: expect.any(String),
+    });
+  });
+
+  it('signs a shared file that others can check', async () => {
+    const { status, body } = await send(signRoute, 'POST', {
+      contentType: 'unit',
+      items: [{ id: 'a', name: 'Atlas' }],
+    });
+    expect(status).toBe(200);
+    const { metadata, payload, signature } = body.bundle as IShareableBundle;
+    expect(
+      await verifyMessage(
+        JSON.stringify(metadata) + payload,
+        signature,
+        metadata.author,
+      ),
+    ).toBe(true);
+  });
+
+  it('sets up a second player here, whose seat keeps its own password', async () => {
+    const seat = (action: string, more: Record<string, unknown>) =>
+      send(localSeatsRoute, 'POST', {
+        action,
+        seatId: 'local-seat-1',
+        ...more,
+      });
+    const made = await seat('provision', {
+      label: 'Robin',
+      password: 'seat-password',
+      expectedGeneration: 0,
+      operationId: 'op-1',
+    });
+    expect(made.status).toBe(200);
+    expect((await seat('mint', { password: 'wrong-one' })).status).toBe(401);
+    const { body } = await seat('mint', { password: 'seat-password' });
+    expect(body.playerId).not.toBe((await signIn()).body.playerId);
+  });
+
+  it('never sends its key', async () => {
+    const answers = [
+      await identity(),
+      await signIn(),
+      await changePassword({ newPassword: PASSWORD }),
+      await changePassword({ currentPassword: PASSWORD }),
+    ];
+    const { encryptedPrivateKey } =
+      (await getIdentityRepository().getActive())!;
+    if (!('privateKey' in encryptedPrivateKey)) throw new Error('Still locked');
+    expect(JSON.stringify(answers)).not.toContain(
+      encryptedPrivateKey.privateKey,
+    );
+  });
+});
+
+describe('the name a device suggests', () => {
+  it.each([
+    ['den-pc.lan', 'maria', 'den-pc'],
+    ['Marias-Laptop', 'maria', 'Player'],
+    ['DESKTOP-MARIA', 'maria', 'Player'],
+    ['localhost', 'maria', 'Player'],
+    ['', 'maria', 'Player'],
+    ['3f2a9c41d07e', 'node', 'Player'],
+  ])('for %p used by %p is %p', (host, user, expected) => {
+    expect(defaultDeviceName(host, user)).toBe(expected);
+  });
+});

@@ -26,6 +26,7 @@ import {
 } from '@/lib/api/security';
 import { getIdentityRepository } from '@/services/vault/IdentityRepository';
 import {
+  isOpenKey,
   unlockIdentity,
   signMessage,
   getPublicIdentity,
@@ -69,7 +70,10 @@ export default async function handler(
     const { password, contentType, items, description, tags } = body;
 
     // Validate required fields
-    if (!password || typeof password !== 'string') {
+    if (
+      password !== undefined &&
+      (typeof password !== 'string' || password === '')
+    ) {
       return res.status(400).json({ error: 'Password is required' });
     }
 
@@ -102,6 +106,9 @@ export default async function handler(
 
     if (!stored) {
       return res.status(404).json({ error: 'No identity found' });
+    }
+    if (password === undefined && !isOpenKey(stored.encryptedPrivateKey)) {
+      return res.status(400).json({ error: 'Password is required' });
     }
 
     // Unlock identity to get private key for signing

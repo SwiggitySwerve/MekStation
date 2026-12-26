@@ -22,14 +22,14 @@ import { parseApiResponse, parseErrorResponse } from '../apiTestHelpers';
 // Mock the identity repository
 const mockHasIdentity = jest.fn();
 const mockGetActive = jest.fn();
-const mockSave = jest.fn();
+const mockSaveFirst = jest.fn();
 const mockUpdate = jest.fn();
 
 jest.mock('@/services/vault/IdentityRepository', () => ({
   getIdentityRepository: () => ({
     hasIdentity: mockHasIdentity,
     getActive: mockGetActive,
-    save: mockSave,
+    saveFirst: mockSaveFirst,
     update: mockUpdate,
     initialize: jest.fn().mockResolvedValue(undefined),
   }),
@@ -109,6 +109,8 @@ describe('/api/vault/identity', () => {
       expect(res._getJSONData()).toEqual({
         hasIdentity: false,
         publicIdentity: null,
+        hasPassword: false,
+        suggestedName: expect.any(String),
       });
     });
 
@@ -168,7 +170,7 @@ describe('/api/vault/identity', () => {
     it('should create new identity with valid input', async () => {
       mockHasIdentity.mockResolvedValue(false);
       mockCreateIdentity.mockResolvedValue(mockStoredIdentity);
-      mockSave.mockResolvedValue(undefined);
+      mockSaveFirst.mockResolvedValue(true);
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'POST',
@@ -195,21 +197,7 @@ describe('/api/vault/identity', () => {
         'NewUser',
         'securePassword123',
       );
-      expect(mockSave).toHaveBeenCalledWith(mockStoredIdentity);
-    });
-
-    it('should reject missing display name', async () => {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        body: {
-          password: 'password123',
-        },
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(400);
-      expect(res._getJSONData()).toEqual({ error: 'Display name is required' });
+      expect(mockSaveFirst).toHaveBeenCalledWith(mockStoredIdentity);
     });
 
     it('should reject empty display name', async () => {
@@ -246,19 +234,25 @@ describe('/api/vault/identity', () => {
       });
     });
 
-    it('should reject missing password', async () => {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        body: {
-          displayName: 'TestUser',
-        },
-      });
+    it.each([[undefined], [''], [12345678]])(
+      'needs no password, but takes no wrong one: %p',
+      async (password) => {
+        mockHasIdentity.mockResolvedValue(false);
+        mockCreateIdentity.mockResolvedValue(mockStoredIdentity);
+        mockSaveFirst.mockResolvedValue(true);
+        const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+          method: 'POST',
+          body: { displayName: 'TestUser', password },
+        });
 
-      await handler(req, res);
+        await handler(req, res);
 
-      expect(res._getStatusCode()).toBe(400);
-      expect(res._getJSONData()).toEqual({ error: 'Password is required' });
-    });
+        expect(res._getStatusCode()).toBe(password === undefined ? 201 : 400);
+        expect(mockCreateIdentity).toHaveBeenCalledTimes(
+          password === undefined ? 1 : 0,
+        );
+      },
+    );
 
     it('should reject password too short', async () => {
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
@@ -299,7 +293,7 @@ describe('/api/vault/identity', () => {
     it('should trim display name', async () => {
       mockHasIdentity.mockResolvedValue(false);
       mockCreateIdentity.mockResolvedValue(mockStoredIdentity);
-      mockSave.mockResolvedValue(undefined);
+      mockSaveFirst.mockResolvedValue(true);
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'POST',

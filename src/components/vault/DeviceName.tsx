@@ -1,0 +1,88 @@
+import { useEffect, useRef, useState } from 'react';
+
+import { Button, Input, Notice } from '@/components/ui';
+import {
+  useAsksPassword,
+  useIdentitySelector,
+} from '@/stores/useIdentityStore';
+
+/**
+ * The name others see this device's player under, and the way to change it.
+ * A name nobody typed yet is shown here before anybody else sees it.
+ */
+export function DeviceName({
+  className = '',
+  onRenamed,
+}: {
+  readonly className?: string;
+  readonly onRenamed?: () => void;
+}): React.ReactElement | null {
+  useAsksPassword();
+  const name = useIdentitySelector(
+    (state) => state.publicIdentity?.displayName ?? state.suggestedName,
+  );
+  const rename = useIdentitySelector((state) => state.rename);
+  const loading = useIdentitySelector((state) => state.loading);
+  const error = useIdentitySelector((state) => state.error);
+  const [draft, setDraft] = useState<string | null>(null);
+  const changeButton = useRef<HTMLButtonElement>(null);
+  const wasChanging = useRef(false);
+  const changing = draft !== null;
+  // The form is gone with what had the focus.
+  useEffect(() => {
+    if (wasChanging.current && !changing) changeButton.current?.focus();
+    wasChanging.current = changing;
+  }, [changing]);
+
+  if (name === null) return null;
+  if (!changing)
+    return (
+      <div
+        data-testid="device-name"
+        className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-sm ${className}`}
+      >
+        <span className="text-text-theme-secondary min-w-0 [overflow-wrap:anywhere]">
+          You play as{' '}
+          <strong className="text-text-theme-primary">{name}</strong>.
+        </span>
+        <Button ref={changeButton} onClick={() => setDraft(name)}>
+          Change Name
+        </Button>
+      </div>
+    );
+
+  const typed = draft.trim();
+  return (
+    <form
+      data-testid="device-name"
+      className={`max-w-md ${className}`}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void rename(typed).then((renamed) => {
+          if (!renamed) return;
+          setDraft(null);
+          onRenamed?.();
+        });
+      }}
+    >
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="min-w-0 flex-1 basis-48">
+          <Input
+            label="Your Name"
+            variant="compact"
+            value={draft}
+            maxLength={64}
+            autoFocus
+            autoComplete="off"
+            onChange={(event) => setDraft(event.target.value)}
+          />
+        </div>
+        <Button type="submit" variant="primary" disabled={!typed || loading}>
+          Save Name
+        </Button>
+        <Button onClick={() => setDraft(null)}>Cancel</Button>
+      </div>
+      <Notice className="mt-2">{error}</Notice>
+    </form>
+  );
+}

@@ -2,16 +2,18 @@
  * Vault Identity API
  *
  * GET - Check if identity exists, get public info
- * POST - Create new identity
+ * POST - Create this device's identity; name and password are both optional
  * PATCH - Update identity (display name, avatar)
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import { defaultDeviceName } from '@/services/vault/deviceName';
 import { getIdentityRepository } from '@/services/vault/IdentityRepository';
 import {
   createIdentity,
   getPublicIdentity,
+  isOpenKey,
 } from '@/services/vault/IdentityService';
 import { logger } from '@/utils/logger';
 
@@ -62,6 +64,8 @@ async function handleGet(
       return res.status(200).json({
         hasIdentity: false,
         publicIdentity: null,
+        hasPassword: false,
+        suggestedName: defaultDeviceName(),
       });
     }
 
@@ -70,12 +74,14 @@ async function handleGet(
       return res.status(200).json({
         hasIdentity: true,
         publicIdentity: null,
+        hasPassword: true,
       });
     }
 
     return res.status(200).json({
       hasIdentity: true,
       publicIdentity: getPublicIdentity(stored),
+      hasPassword: !isOpenKey(stored.encryptedPrivateKey),
     });
   } catch (error) {
     logger.error('Failed to check identity:', error);
@@ -95,8 +101,8 @@ async function handlePost(
   repository: ReturnType<typeof getIdentityRepository>,
 ) {
   try {
-    const body = req.body as CreateIdentityBody;
-    const { displayName, password } = body;
+    const { displayName = defaultDeviceName(), password } = (req.body ??
+      {}) as CreateIdentityBody;
 
     if (!displayName || typeof displayName !== 'string') {
       return res.status(400).json({ error: 'Display name is required' });
@@ -113,27 +119,26 @@ async function handlePost(
         .json({ error: 'Display name too long (max 100 characters)' });
     }
 
-    if (!password || typeof password !== 'string') {
-      return res.status(400).json({ error: 'Password is required' });
+    if (password !== undefined && typeof password !== 'string') {
+      return res.status(400).json({ error: 'Password must be text' });
     }
 
-    if (password.length < 8) {
+    if (password !== undefined && password.length < 8) {
       return res.status(400).json({
         error: 'Password must be at least 8 characters',
       });
     }
 
     // Check if identity already exists
-    const hasIdentity = await repository.hasIdentity();
-    if (hasIdentity) {
-      return res.status(409).json({
+    const refuse = () =>
+      res.status(409).json({
         error: 'Identity already exists. Use unlock endpoint.',
       });
-    }
+    if (await repository.hasIdentity()) return refuse();
 
-    // Create new identity
+    // Create new identity. Another window may have been quicker meanwhile.
     const stored = await createIdentity(trimmedName, password);
-    await repository.save(stored);
+    if (!(await repository.saveFirst(stored))) return refuse();
 
     // Return only public identity (private key stays server-side)
     // NOTE: For Phase 1, password-based operations are server-side.

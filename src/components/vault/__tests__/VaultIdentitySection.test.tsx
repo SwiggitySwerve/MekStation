@@ -1,72 +1,121 @@
-/**
- * Vault identity creation copy: the password cannot be recovered, so the
- * create form must warn about that before the password is set.
- */
-import { fireEvent, render, screen } from '@testing-library/react';
+/** The identity of this device in Settings: its name and its password. */
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 
 import { VaultIdentitySection } from '@/components/vault/VaultIdentitySection';
 import { useIdentityStore } from '@/stores/useIdentityStore';
 
-describe('VaultIdentitySection create form', () => {
-  beforeEach(() => {
-    useIdentityStore.setState({
-      initialized: true,
-      hasIdentity: false,
-      publicIdentity: null,
-      isUnlocked: false,
-      loading: false,
-      error: null,
-    });
+const PUBLIC = { displayName: 'den-pc', publicKey: 'cA', friendCode: 'AB-CD' };
+const request = jest.fn<Promise<unknown>, [string, RequestInit?]>();
+const answer = (status: number, body: object) =>
+  request.mockResolvedValueOnce({
+    ok: status < 400,
+    status,
+    json: async () => body,
   });
+const type = (label: string, value: string): void => {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+};
+const press = (name: string): void => {
+  fireEvent.click(screen.getByRole('button', { name }));
+};
 
-  it('warns that the vault password cannot be recovered', () => {
-    render(<VaultIdentitySection />);
-
-    expect(
-      screen.getByText(/password cannot be recovered/i),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Create Identity' }),
-    ).toBeEnabled();
+beforeEach(() => {
+  request.mockReset();
+  global.fetch = request as unknown as typeof fetch;
+  useIdentityStore.setState({
+    ...useIdentityStore.getInitialState(),
+    initialized: true,
+    hasIdentity: true,
+    publicIdentity: PUBLIC,
+    asksPassword: false,
+    isUnlocked: true,
   });
+});
 
-  it('links the recovery warning to the password field as its description', () => {
-    const { container } = render(<VaultIdentitySection />);
-    const [password] = Array.from(
-      container.querySelectorAll<HTMLInputElement>('input[type="password"]'),
-    );
-
-    expect(password).toHaveAccessibleDescription(
-      /password cannot be recovered/i,
-    );
+it('shows the name a new device gets, without asking for anything', async () => {
+  useIdentityStore.setState(useIdentityStore.getInitialState(), true);
+  answer(200, {
+    hasIdentity: false,
+    publicIdentity: null,
+    hasPassword: false,
+    suggestedName: 'den-pc',
   });
+  render(<VaultIdentitySection />);
+  expect(await screen.findByTestId('device-name')).toHaveTextContent(
+    'You play as den-pc.',
+  );
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText('Your Friend Code')).toBeNull();
+});
 
-  it('keeps what was typed while creating and after a refusal', async () => {
-    let answer!: (response: unknown) => void;
-    global.fetch = jest.fn(
-      () => new Promise((resolve) => (answer = resolve)),
-    ) as unknown as typeof fetch;
-    render(<VaultIdentitySection />);
-    const type = (label: string, value: string): void => {
-      fireEvent.change(screen.getByLabelText(label), { target: { value } });
-    };
-    type('Display Name', 'Ace');
-    type('Password', 'password123');
-    type('Confirm Password', 'password123');
-    fireEvent.click(screen.getByRole('button', { name: 'Create Identity' }));
+it('sets a password only typed twice alike, after the warning', async () => {
+  render(<VaultIdentitySection />);
+  expect(screen.getByText('AB-CD')).toBeVisible();
+  press('Set a Password');
+  expect(screen.getByLabelText('New Password')).toHaveAccessibleDescription(
+    /cannot be recovered/i,
+  );
+  type('New Password', 'password123');
+  type('Confirm Password', 'password124');
+  press('Save Password');
+  expect(screen.getByText('Passwords do not match')).toBeVisible();
+  expect(request).not.toHaveBeenCalled();
 
-    expect(
-      screen.getByRole('button', { name: /Creating Identity/ }),
-    ).toBeInTheDocument();
+  // A refusal keeps what was typed.
+  answer(400, { error: 'Not now' });
+  type('Confirm Password', 'password123');
+  press('Save Password');
+  expect(await screen.findByText('Not now')).toBeVisible();
+  expect(screen.getByLabelText('New Password')).toHaveValue('password123');
 
-    answer({ ok: false, json: async () => ({ error: 'Vault is read only' }) });
-
-    expect(await screen.findByText('Vault is read only')).toBeInTheDocument();
-    expect(screen.getByLabelText('Display Name')).toHaveValue('Ace');
-    expect(screen.getByLabelText('Password')).toHaveValue('password123');
-    expect(screen.getByLabelText('Confirm Password')).toHaveValue(
-      'password123',
-    );
+  answer(200, { hasPassword: true });
+  press('Save Password');
+  expect(await screen.findByText('Vault Unlocked')).toBeVisible();
+  expect(JSON.parse(request.mock.calls[1]?.[1]?.body as string)).toEqual({
+    newPassword: 'password123',
   });
+});
+
+it('takes the password off only with the current one', async () => {
+  useIdentityStore.setState({ asksPassword: true });
+  render(<VaultIdentitySection />);
+  press('Take Password Off');
+  answer(401, { error: 'Wrong password.' });
+  type('Current Password', 'nope');
+  press('Take Password Off');
+  expect(await screen.findByText('Wrong password.')).toBeVisible();
+
+  answer(200, { hasPassword: false });
+  type('Current Password', 'password123');
+  press('Take Password Off');
+  await waitFor(() => expect(screen.queryByText('Vault Unlocked')).toBeNull());
+  expect(screen.getByRole('button', { name: 'Set a Password' })).toBeVisible();
+  expect(JSON.parse(request.mock.calls[1]?.[1]?.body as string)).toEqual({
+    currentPassword: 'password123',
+  });
+});
+
+it('stays locked until the password was typed', async () => {
+  useIdentityStore.setState({ asksPassword: true, isUnlocked: false });
+  render(<VaultIdentitySection />);
+  expect(screen.queryByRole('button', { name: 'Change Name' })).toBeNull();
+  answer(200, { publicIdentity: PUBLIC });
+  type('Password', 'password123');
+  press('Unlock Vault');
+  expect(await screen.findByText('Vault Unlocked')).toBeVisible();
+});
+
+it('offers to try again when the identity could not be read', async () => {
+  useIdentityStore.setState(useIdentityStore.getInitialState(), true);
+  request.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+  render(<VaultIdentitySection />);
+  await screen.findByText(/Your identity could not be read/);
+  answer(200, {
+    hasIdentity: true,
+    publicIdentity: PUBLIC,
+    hasPassword: false,
+  });
+  press('Try Again');
+  expect(await screen.findByTestId('device-name')).toHaveTextContent('den-pc');
 });

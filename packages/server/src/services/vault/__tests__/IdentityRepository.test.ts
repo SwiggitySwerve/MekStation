@@ -217,7 +217,7 @@ describe('IdentityRepository', () => {
       const result = await repository.getActive();
 
       expect(mockDb.prepare).toHaveBeenCalledWith(
-        'SELECT * FROM vault_identities WHERE is_active = 1 LIMIT 1',
+        `SELECT * FROM vault_identities WHERE is_active = 1 AND encrypted_private_key <> '{}' LIMIT 1`,
       );
       expect(result).not.toBeNull();
       expect(result?.id).toBe('identity-test-123');

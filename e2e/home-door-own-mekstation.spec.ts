@@ -4,9 +4,8 @@
  * address, and when it ends it is in the friend's own Replay Library.
  */
 import { expect, test } from '@playwright/test';
-import { spawn, type ChildProcess } from 'node:child_process';
+import { type ChildProcess } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -19,55 +18,10 @@ import {
   seedIdentity,
 } from './helpers/gmTwoPlayerMatchFlow';
 import { closeDoor, openDoor, picture } from './helpers/homeDoor';
+import { OWN_SERVER, startOwnServer } from './helpers/ownServer';
 import { openBattleDetails } from './helpers/sharedBattle';
 
 const PASSWORD = 'HomeDoorPassword123!';
-const SERVER = path.resolve('.next/standalone/server.js');
-
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const probe = createServer().on('error', reject);
-    probe.listen(0, '127.0.0.1', () => {
-      const address = probe.address();
-      probe.close(() =>
-        typeof address === 'object' && address
-          ? resolve(address.port)
-          : reject(new Error('no port')),
-      );
-    });
-  });
-}
-
-/** The friend's computer: the same build with an empty data folder. */
-async function startFriendsServer(
-  dataDir: string,
-): Promise<{ url: string; server: ChildProcess }> {
-  const port = await freePort();
-  const server = spawn(process.execPath, [SERVER], {
-    stdio: 'ignore',
-    env: {
-      ...process.env,
-      NODE_ENV: 'production',
-      HOSTNAME: '127.0.0.1',
-      PORT: String(port),
-      DATABASE_PATH: path.join(dataDir, 'mekstation.db'),
-      MULTIPLAYER_STORE: 'durable',
-      MULTIPLAYER_DB_PATH: path.join(dataDir, 'matches.db'),
-    },
-  });
-  const url = `http://127.0.0.1:${port}`;
-  await expect
-    .poll(
-      () =>
-        fetch(`${url}/api/health`).then(
-          (res) => res.ok,
-          () => false,
-        ),
-      { timeout: 60_000 },
-    )
-    .toBe(true);
-  return { url, server };
-}
 
 test.afterEach(({ request }) => closeDoor(request));
 
@@ -75,7 +29,10 @@ test('a friend joins from their own MekStation and keeps the battle', async ({
   browser,
   request,
 }, info) => {
-  test.skip(!existsSync(SERVER), 'Needs a production build to start twice.');
+  test.skip(
+    !existsSync(OWN_SERVER),
+    'Needs a production build to start twice.',
+  );
   test.setTimeout(180_000);
   const dataDir = mkdtempSync(path.join(tmpdir(), 'friends-mekstation-'));
   const [host, friend] = await Promise.all([
@@ -85,7 +42,7 @@ test('a friend joins from their own MekStation and keeps the battle', async ({
   const { id } = await seedIdentity(request, 'Dana', PASSWORD);
   let server: ChildProcess | undefined;
   try {
-    const friends = await startFriendsServer(dataDir);
+    const friends = await startOwnServer(dataDir);
     server = friends.server;
 
     await host.goto('/multiplayer');

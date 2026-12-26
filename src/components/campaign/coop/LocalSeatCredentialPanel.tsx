@@ -7,7 +7,6 @@ import {
   isCoopCredentialChoice,
   listLocalSeats,
   LocalSeatRequestError,
-  mintCoopCredential,
   readCoopCredentialChoice,
   readCoopCredentialStatus,
   replaceCoopCredential,
@@ -17,6 +16,8 @@ import {
   type CoopCredentialChoice,
   type ILocalSeatPublic,
 } from '@/lib/campaign/coop/localSeatCredentialStore';
+import { signInToCoop } from '@/stores/campaign/coopSessionActions';
+import { useAsksPassword } from '@/stores/useIdentityStore';
 
 const names: Record<CoopCredentialChoice, string> = {
   primary: 'Primary vault identity',
@@ -50,7 +51,12 @@ function CredentialDisclosure(): React.ReactElement {
 }
 
 /** Next-join preference only; opening or changing this control never mints. */
-export function LocalSeatCredentialPanel(): React.ReactElement {
+export function LocalSeatCredentialPanel({
+  onChoice,
+}: {
+  /** Hears the choice, also the remembered one. */
+  readonly onChoice?: (choice: CoopCredentialChoice) => void;
+}): React.ReactElement {
   const [choice, setChoice] = useState<CoopCredentialChoice | null>(null);
   const [seats, setSeats] = useState<ILocalSeatPublic[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -69,6 +75,10 @@ export function LocalSeatCredentialPanel(): React.ReactElement {
       mounted.current = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (choice) onChoice?.(choice);
+  }, [choice, onChoice]);
 
   async function refresh() {
     if (working.current) return;
@@ -181,6 +191,30 @@ export function LocalSeatCredentialPanel(): React.ReactElement {
   );
 }
 
+/** The password of the joined credential; nothing when it has none. */
+function CredentialPassword({
+  choice,
+  ...field
+}: {
+  readonly choice: CoopCredentialChoice;
+} & React.ComponentProps<typeof Input>): React.ReactElement | null {
+  const asksPassword = useAsksPassword();
+  if (choice === 'primary' && asksPassword === false) return null;
+  return (
+    <div className="max-w-xs">
+      <Input
+        {...field}
+        label={`Password for ${names[choice]}`}
+        variant="compact"
+        type="password"
+        autoComplete="current-password"
+        required
+        maxLength={512}
+      />
+    </div>
+  );
+}
+
 /** Mount with session.matchId ?? session.hostMatchId, for host and guest. */
 export function CoopCredentialRenewal({
   matchId,
@@ -245,17 +279,17 @@ export function CoopCredentialRenewal({
     let secret = password.current?.value ?? '';
     clearPassword();
     if (working.current || !matchId) return;
-    if (!secret) {
-      setMessage('Enter the password for the joined credential.');
-      return;
-    }
     working.current = true;
     setBusy(true);
     setMessage('');
     const generation = lifetime.current;
     try {
       const binding = readCoopCredentialStatus(matchId);
-      const pending = mintCoopCredential(binding.choice, secret);
+      const pending = signInToCoop(
+        binding.choice,
+        secret,
+        'Enter the password for the joined credential.',
+      );
       secret = '';
       const minted = await pending;
       if (lifetime.current !== generation) return;
@@ -309,7 +343,7 @@ export function CoopCredentialRenewal({
       <p role="status" aria-live="polite">
         {problem ||
           (expired
-            ? 'Your co-op sign-in expired. Re-enter its password to recover.'
+            ? 'Your co-op sign-in expired. Sign in again to recover.'
             : 'Your co-op sign-in expires within four minutes. Renew before continuing.')}
       </p>
       {status && (
@@ -321,19 +355,12 @@ export function CoopCredentialRenewal({
         >
           <p className="mt-2">Joined as {names[status.choice]}</p>
           <div className="mt-2 flex flex-wrap items-end gap-2">
-            <div className="max-w-xs">
-              <Input
-                label={`Password for ${names[status.choice]}`}
-                variant="compact"
-                ref={password}
-                type="password"
-                autoComplete="current-password"
-                required
-                maxLength={512}
-                disabled={busy}
-                aria-describedby={`${id}-policy`}
-              />
-            </div>
+            <CredentialPassword
+              choice={status.choice}
+              ref={password}
+              disabled={busy}
+              aria-describedby={`${id}-policy`}
+            />
             <Button type="submit" variant="primary" disabled={busy}>
               {busy
                 ? 'Renewing…'

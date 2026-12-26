@@ -37,7 +37,8 @@ const DISPLAY_NAME_MAX_LENGTH = 64;
 const LocalSeatIdSchema = z.enum(['local-seat-1', 'local-seat-2']);
 const LocalSeatOperatorFields = {
   seatId: LocalSeatIdSchema,
-  operatorPassword: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+  /** Absent when this device's identity has no password. */
+  operatorPassword: z.string().min(1).max(PASSWORD_MAX_LENGTH).optional(),
   expectedGeneration: z
     .number()
     .int()
@@ -72,7 +73,8 @@ const OptionalEntityIdSchema = MultiplayerEntityIdSchema.nullable().optional();
 
 export const TokenIssueBodySchema = z
   .object({
-    password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+    /** Absent when this device's identity has no password. */
+    password: z.string().min(1).max(PASSWORD_MAX_LENGTH).optional(),
     displayName: z
       .string()
       .trim()
@@ -92,6 +94,13 @@ export const TokenIssueBodySchema = z
 export const UnlockIdentityBodySchema = z
   .object({
     password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+  })
+  .strict();
+
+export const IdentityPasswordBodySchema = z
+  .object({
+    currentPassword: z.string().min(1).max(PASSWORD_MAX_LENGTH).optional(),
+    newPassword: z.string().min(8).max(PASSWORD_MAX_LENGTH).optional(),
   })
   .strict();
 

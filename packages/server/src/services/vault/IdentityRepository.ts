@@ -4,13 +4,16 @@
  * Handles persistence of vault identities to SQLite (server-side).
  */
 
-import type { IStoredIdentity, IEncryptedData } from '@/types/vault';
+import type { IStoredIdentity } from '@/types/vault';
 
 import {
   createSingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
 import { getSQLiteService } from '@/services/persistence';
+
+/** Not a row from Export Data, which leaves the keys out (`dataExport.ts`). */
+const HAS_KEY = "encrypted_private_key <> '{}'";
 
 /**
  * Repository for vault identity persistence
@@ -48,6 +51,10 @@ export class IdentityRepository {
 
   readonly save = async (identity: IStoredIdentity): Promise<void> => {
     await this.initialize();
+    this.insert(identity);
+  };
+
+  private insert(identity: IStoredIdentity): void {
     const database = getSQLiteService().getDatabase();
 
     const stmt = database.prepare(`
@@ -67,6 +74,24 @@ export class IdentityRepository {
       identity.avatar || null,
       1, // New identity is active by default
     );
+  }
+
+  /**
+   * Save this device's first identity and make it the active one. False, with
+   * nothing changed, when there is one already, also one saved since the caller
+   * looked. Rows that came with imported data and without their key stay, but
+   * nobody can sign in with them, so they do not count.
+   */
+  readonly saveFirst = async (identity: IStoredIdentity): Promise<boolean> => {
+    if (await this.hasIdentity()) return false;
+    const database = getSQLiteService().getDatabase();
+    const saveOnlyOne = database.transaction((): boolean => {
+      if (this.countWithKey() > 0) return false;
+      database.exec('UPDATE vault_identities SET is_active = 0');
+      this.insert(identity);
+      return true;
+    });
+    return saveOnlyOne.immediate();
   };
 
   readonly getActive = async (): Promise<IStoredIdentity | null> => {
@@ -74,7 +99,9 @@ export class IdentityRepository {
     const database = getSQLiteService().getDatabase();
 
     const row = database
-      .prepare('SELECT * FROM vault_identities WHERE is_active = 1 LIMIT 1')
+      .prepare(
+        `SELECT * FROM vault_identities WHERE is_active = 1 AND ${HAS_KEY} LIMIT 1`,
+      )
       .get() as StoredIdentityRow | undefined;
 
     return row ? this.rowToIdentity(row) : null;
@@ -162,6 +189,23 @@ export class IdentityRepository {
       .run(...values);
   };
 
+  /** Keep the same private key in another form: locked, or without a password. */
+  readonly replaceStoredKey = async (
+    id: string,
+    key: IStoredIdentity['encryptedPrivateKey'],
+  ): Promise<void> => {
+    await this.initialize();
+    const database = getSQLiteService().getDatabase();
+    // An open key must not stay readable in the space its row leaves free.
+    database.pragma('secure_delete = ON');
+    database
+      .prepare(
+        'UPDATE vault_identities SET encrypted_private_key = ? WHERE id = ?',
+      )
+      .run(JSON.stringify(key), id);
+    database.pragma('wal_checkpoint(TRUNCATE)');
+  };
+
   /**
    * Delete an identity
    */
@@ -173,18 +217,22 @@ export class IdentityRepository {
   };
 
   /**
-   * Check if any identity exists
+   * Check if any identity exists that somebody can sign in with
    */
   readonly hasIdentity = async (): Promise<boolean> => {
     await this.initialize();
-    const database = getSQLiteService().getDatabase();
-
-    const result = database
-      .prepare('SELECT COUNT(*) as count FROM vault_identities')
-      .get() as { count: number };
-
-    return result.count > 0;
+    return this.countWithKey() > 0;
   };
+
+  private countWithKey(): number {
+    const result = getSQLiteService()
+      .getDatabase()
+      .prepare(
+        `SELECT COUNT(*) as count FROM vault_identities WHERE ${HAS_KEY}`,
+      )
+      .get() as { count: number };
+    return result.count;
+  }
 
   /**
    * Convert database row to IStoredIdentity
@@ -196,7 +244,7 @@ export class IdentityRepository {
       publicKey: row.public_key,
       encryptedPrivateKey: JSON.parse(
         row.encrypted_private_key,
-      ) as IEncryptedData,
+      ) as IStoredIdentity['encryptedPrivateKey'],
       friendCode: row.friend_code,
       createdAt: row.created_at,
       avatar: row.avatar || undefined,

@@ -4,7 +4,10 @@
  * `POST /api/multiplayer/auth/token` — mint a signed `IPlayerToken` for
  * the active vault identity. The client never holds the private key
  * directly; the server unlocks the identity (using the supplied
- * password) and signs the token in-process. The wire-encoded token is
+ * password, if the identity has one) and signs the token in-process. An
+ * identity without a password signs in whoever can ask on this computer:
+ * the same-host rule and the home door's allow list keep everybody else out.
+ * The wire-encoded token is
  * returned and the caller can stamp it onto the WebSocket query string
  * via the multiplayer client.
  *
@@ -14,7 +17,7 @@
  * tokens against an OAuth provider; for the capstone scope, password +
  * server-side signing is sufficient.
  *
- * Body: `{password, displayName?, ttlMs?}`.
+ * Body: `{password?, displayName?, ttlMs?}`.
  * Response: `{token: <base64-json>, playerId, displayName, publicKey}`
  *           or `{error}`.
  */
@@ -28,6 +31,7 @@ import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
 import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
 import {
   API_KDF_RATE_LIMIT,
+  API_OPEN_SIGN_IN_RATE_LIMIT,
   applySecurityHeaders,
   clientRateLimitKey,
   parseBody,
@@ -38,7 +42,7 @@ import { TokenIssueBodySchema } from '@/lib/api/securitySchemas';
 import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
 import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
 import { getIdentityRepository } from '@/services/vault/IdentityRepository';
-import { unlockIdentity } from '@/services/vault/IdentityService';
+import { isOpenKey, unlockIdentity } from '@/services/vault/IdentityService';
 import { encodeTokenForWire } from '@/types/multiplayer/Player';
 
 // =============================================================================
@@ -85,10 +89,16 @@ export default async function handler(
   if (!body) return;
   const { password, displayName, ttlMs } = body;
 
-  const limit = rateLimit(
-    clientRateLimitKey(req, 'multiplayer-auth-token'),
-    API_KDF_RATE_LIMIT,
-  );
+  const limit =
+    password === undefined
+      ? rateLimit(
+          clientRateLimitKey(req, 'multiplayer-auth-token-open'),
+          API_OPEN_SIGN_IN_RATE_LIMIT,
+        )
+      : rateLimit(
+          clientRateLimitKey(req, 'multiplayer-auth-token'),
+          API_KDF_RATE_LIMIT,
+        );
   if (!limit.ok) {
     rejectRateLimited(res, limit);
     return;
@@ -108,6 +118,10 @@ export default async function handler(
   const stored = await repository.getActive();
   if (!stored) {
     res.status(404).json({ error: 'No vault identity configured' });
+    return;
+  }
+  if (password === undefined && !isOpenKey(stored.encryptedPrivateKey)) {
+    res.status(400).json({ error: 'Password is required' });
     return;
   }
 

@@ -32,7 +32,8 @@ export interface ILocalSeatWriteOutcome {
 interface IOperatorInput {
   seatId: LocalSeatId;
   expectedGeneration: number;
-  operatorPassword: string;
+  /** Absent when the primary identity has no password. */
+  operatorPassword?: string;
 }
 export type LocalSeatWriteInput = IOperatorInput &
   (
@@ -254,14 +255,22 @@ function mintFailureCode(choice: CoopCredentialChoice, status: number): string {
   return 'REQUEST_FAILED';
 }
 
-/** One request per explicit submit; no retry, no response/error text reflection. */
+/**
+ * One request per explicit submit; no retry, no response/error text reflection.
+ * Only a primary identity can be without a password; a local seat always has
+ * its own, which tells the players at this computer apart.
+ */
 export async function mintCoopCredential(
   choice: CoopCredentialChoice,
-  password: string,
+  password: string | undefined,
 ): Promise<IMintedCoopCredential> {
   if (!isCoopCredentialChoice(choice))
     throw new LocalSeatRequestError(0, 'INVALID_CHOICE');
-  if (!password || password.length > 512)
+  if (
+    password === undefined
+      ? choice !== 'primary'
+      : !password || password.length > 512
+  )
     throw new LocalSeatRequestError(401, deniedCode(choice));
   try {
     const response = await fetch(

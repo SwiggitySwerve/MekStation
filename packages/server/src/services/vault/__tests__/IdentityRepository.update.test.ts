@@ -171,7 +171,7 @@ describe('IdentityRepository', () => {
       const result = await repository.hasIdentity();
 
       expect(mockDb.prepare).toHaveBeenCalledWith(
-        'SELECT COUNT(*) as count FROM vault_identities',
+        `SELECT COUNT(*) as count FROM vault_identities WHERE encrypted_private_key <> '{}'`,
       );
       expect(result).toBe(true);
     });

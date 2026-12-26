@@ -6,20 +6,23 @@ import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignStartField } from '@/components/campaign/CampaignStartField';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { Button, Dialog, Input, Notice } from '@/components/ui';
+import { DeviceName } from '@/components/vault/DeviceName';
 import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { createCoopCampaignMatch } from '@/lib/campaign/coop/createCoopCampaignMatch';
 import {
+  type CoopCredentialChoice,
   type IMintedCoopCredential,
   LocalSeatRequestError,
-  mintCoopCredential,
   readCoopCredentialChoice,
   rememberCoopCredential,
 } from '@/lib/campaign/coop/localSeatCredentialStore';
 import { applyPreset } from '@/lib/campaign/presetService';
 import { parseRoomCode } from '@/lib/p2p/roomCodes';
+import { signInToCoop } from '@/stores/campaign/coopSessionActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { useAsksPassword } from '@/stores/useIdentityStore';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import {
   campaignDateFrom,
@@ -51,6 +54,8 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
   const router = useRouter();
   const store = useCampaignStore();
 
+  const asksPassword = useAsksPassword() === true;
+  const [joinChoice, setJoinChoice] = useState<CoopCredentialChoice>('primary');
   const [startDate, setStartDate] = useState(DEFAULT_CAMPAIGN_START);
   const [joinOpen, setJoinOpen] = useState(false);
   const [joinCode, setJoinCode] = useState('');
@@ -95,12 +100,11 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
       }
       let auth = coopTokenState;
       if (!auth) {
-        if (!password) {
-          setCreateCoopError('Enter your vault password to host co-op.');
-          setCreateCoopErrorKind('generic');
-          return;
-        }
-        auth = await mintCoopCredential('primary', password);
+        auth = await signInToCoop(
+          'primary',
+          password,
+          'Enter your vault password to host co-op.',
+        );
         setCoopTokenState(auth);
       }
 
@@ -249,13 +253,6 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
       setJoinErrorKind('generic');
       return;
     }
-    if (!password) {
-      setJoinError(
-        'Enter the password for your selected credential to join co-op.',
-      );
-      setJoinErrorKind('generic');
-      return;
-    }
     setJoinBusy(true);
     setJoinError(null);
     setJoinErrorKind(null);
@@ -263,7 +260,11 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
     const roomCode = parsed;
     try {
       const choice = readCoopCredentialChoice();
-      const auth = await mintCoopCredential(choice, password);
+      const auth = await signInToCoop(
+        choice,
+        password,
+        'Enter the password for your selected credential to join co-op.',
+      );
       const id = await joinCoopCampaign({
         store,
         roomCode,
@@ -360,7 +361,13 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
           </Link>
         )}
 
-        {!coopTokenState && (
+        {!asksPassword && (
+          <DeviceName
+            className="mt-3"
+            onRenamed={() => setCoopTokenState(null)}
+          />
+        )}
+        {asksPassword && !coopTokenState && (
           <div className="mt-3 max-w-md">
             <Input
               label="Co-op Host Vault Password"
@@ -413,7 +420,9 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
           id="join-coop-room-code-hint"
           className="text-text-theme-secondary text-sm"
         >
-          Enter the 6-character room code your host shared with you.
+          Enter the 6-character room code of a campaign hosted on this computer.
+          For one on a friend’s computer, use Join a Friend at Home on the
+          Multiplayer page.
         </p>
         <Input
           label="Room Code"
@@ -427,16 +436,18 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
           disabled={joinBusy}
           className="font-mono text-lg tracking-widest uppercase"
         />
-        <LocalSeatCredentialPanel />
-        <Input
-          label="Selected Co-op Credential Password"
-          id="join-coop-password"
-          data-testid="join-coop-password-input"
-          type="password"
-          ref={joinPasswordRef}
-          autoComplete="current-password"
-          disabled={joinBusy}
-        />
+        <LocalSeatCredentialPanel onChoice={setJoinChoice} />
+        {(asksPassword || joinChoice !== 'primary') && (
+          <Input
+            label="Selected Co-op Credential Password"
+            id="join-coop-password"
+            data-testid="join-coop-password-input"
+            type="password"
+            ref={joinPasswordRef}
+            autoComplete="current-password"
+            disabled={joinBusy}
+          />
+        )}
         {joinError && (
           <Notice data-testid="join-coop-error">
             {joinError}

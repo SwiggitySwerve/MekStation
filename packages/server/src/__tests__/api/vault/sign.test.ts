@@ -37,6 +37,7 @@ jest.mock('@/services/vault/IdentityService', () => ({
     mockSignMessage(...args),
   getPublicIdentity: (...args: unknown[]): unknown =>
     mockGetPublicIdentity(...args),
+  isOpenKey: () => false,
 }));
 
 // =============================================================================
@@ -226,7 +227,8 @@ describe('/api/vault/sign', () => {
       expect(data.suggestedFilename).toContain('.mekbundle');
     });
 
-    it('should reject missing password', async () => {
+    it('asks for the password of a protected identity', async () => {
+      mockGetActive.mockResolvedValue(mockStoredIdentity);
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'POST',
         headers: { host: 'localhost:3000', origin: 'http://localhost:3000' },

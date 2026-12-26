@@ -29,7 +29,7 @@ export function JoinMatchForm({
       <Input
         id="jm-roomCode"
         label="Room Code"
-        description="Enter the code from your host."
+        description="For a match on this computer. A friend’s game has its own form, Join a Friend at Home."
         variant="compact"
         type="text"
         value={roomCode}

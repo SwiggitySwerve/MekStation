@@ -3,10 +3,11 @@
  * on to its units. With hidden information they are chosen in the lobby, so the
  * match is created here.
  *
- * A player signs in with the vault password, which mints a short-lived token
- * through `/api/multiplayer/auth/token`. It stays in memory until a lobby is
- * opened, which keeps it for this tab.
- * With the password typed, Create and Join sign in by themselves.
+ * The page signs the player of this device in by itself, which mints a
+ * short-lived token through `/api/multiplayer/auth/token`. It stays in memory
+ * until a lobby is opened, which keeps it for this tab.
+ * Only an identity with a password asks for it here. With it typed, Create and
+ * Join sign in by themselves.
  */
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -16,12 +17,12 @@ import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken
 
 import { AwayGames } from '@/components/multiplayer/AwayGames';
 import { CreateMatchForm } from '@/components/multiplayer/CreateMatchForm';
-import { IdentitySetupLink } from '@/components/multiplayer/IdentitySetupLink';
 import { JoinMatchForm } from '@/components/multiplayer/JoinMatchForm';
 import { MatchBrowser } from '@/components/multiplayer/MatchBrowser';
 import { MatchHistory } from '@/components/multiplayer/MatchHistory';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
-import { AppIcon, Button, Card, Input } from '@/components/ui';
+import { AppIcon, Button, Card, Input, Notice } from '@/components/ui';
+import { DeviceName } from '@/components/vault/DeviceName';
 import {
   updateMatchDraft,
   useMatchDraft,
@@ -33,7 +34,9 @@ import {
   readMultiplayerMatchId,
   storeMultiplayerToken,
 } from '@/pages-modules/multiplayer/multiplayerAuthTokenStore';
+import { useDeviceSignIn } from '@/pages-modules/multiplayer/useDeviceSignIn';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
+import { ensureNoPassword } from '@/stores/useIdentityStore';
 import { hidesInformation } from '@/utils/gameplay/hiddenInformation';
 import { readJson, sendRequest } from '@/utils/loadJson';
 
@@ -50,6 +53,10 @@ type Step = 'auth' | 'create' | 'join';
 export default function MultiplayerHubPage(): React.ReactElement {
   const router = useRouter();
   const [tokenState, setTokenState] = usePlayerSession();
+  const { asksPassword, problem } = useDeviceSignIn(
+    tokenState === null,
+    setTokenState,
+  );
   const draft = useMatchDraft();
   const [password, setPassword] = useState<string>('');
   const passwordField = useRef<HTMLInputElement>(null);
@@ -78,8 +85,10 @@ export default function MultiplayerHubPage(): React.ReactElement {
       let auth = tokenState;
       if (!auth) {
         failing = 'auth';
-        if (!password) throw new Error('Enter your vault password first.');
-        auth = await mintToken(password);
+        auth = await mintToken(
+          password ||
+            (await ensureNoPassword('Enter your vault password first.')),
+        );
         setTokenState(auth);
         failing = step;
       }
@@ -176,7 +185,14 @@ export default function MultiplayerHubPage(): React.ReactElement {
         <ModeAvailabilityNotice mode="hosted" />
       </header>
 
-      {!tokenState && (
+      {asksPassword === false && (
+        <DeviceName className="mb-6" onRenamed={() => setTokenState(null)} />
+      )}
+      {!asksPassword && !tokenState && (
+        <Notice className="mb-6">{errorOf('auth') ?? problem}</Notice>
+      )}
+
+      {asksPassword && !tokenState && (
         <Card as="section" className="mb-6">
           <h2 className="text-text-theme-primary mb-3 text-lg font-semibold">
             Sign In
@@ -186,40 +202,45 @@ export default function MultiplayerHubPage(): React.ReactElement {
             className="text-text-theme-secondary mb-3 text-sm"
           >
             Your vault password shows the other players that it is you. Once it
-            is typed, joining or creating a match also signs you in.
-          </p>
-          <div className="md:flex md:items-start md:gap-4">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void withAuth('auth');
-              }}
-              className="flex flex-col gap-3 md:min-w-0 md:flex-1 md:flex-row"
+            is typed, joining or creating a match also signs you in. You can
+            take it off in{' '}
+            <Link
+              href="/settings#vault"
+              className="hover:text-accent underline"
             >
-              <Input
-                ref={passwordField}
-                type="password"
-                autoComplete="current-password"
-                label="Vault Password"
-                aria-describedby="password-reason"
-                variant="compact"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                error={errorOf('auth') ?? undefined}
-              />
-              {/* Beside the field, below the height of its label. */}
-              <Button
-                type="submit"
-                aria-describedby="password-reason"
-                variant="primary"
-                className="shrink-0 md:mt-6 md:self-start md:pointer-fine:min-h-9"
-                disabled={busy === 'auth' || !password}
-              >
-                {busy === 'auth' ? 'Signing In…' : 'Sign In'}
-              </Button>
-            </form>
-            <IdentitySetupLink className="shrink-0 max-md:mt-2 md:mt-6" />
-          </div>
+              Settings
+            </Link>
+            .
+          </p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void withAuth('auth');
+            }}
+            className="flex flex-col gap-3 md:flex-row"
+          >
+            <Input
+              ref={passwordField}
+              type="password"
+              autoComplete="current-password"
+              label="Vault Password"
+              aria-describedby="password-reason"
+              variant="compact"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              error={errorOf('auth') ?? undefined}
+            />
+            {/* Beside the field, below the height of its label. */}
+            <Button
+              type="submit"
+              aria-describedby="password-reason"
+              variant="primary"
+              className="shrink-0 md:mt-6 md:self-start md:pointer-fine:min-h-9"
+              disabled={busy === 'auth' || !password}
+            >
+              {busy === 'auth' ? 'Signing In…' : 'Sign In'}
+            </Button>
+          </form>
         </Card>
       )}
 
@@ -260,7 +281,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
             busy={busy === 'create'}
             error={errorOf('create')}
             defaultName={tokenState?.displayName}
-            secondary={!tokenState}
+            secondary={asksPassword === true && !tokenState}
           />
         </Card>
         <Card as="section">

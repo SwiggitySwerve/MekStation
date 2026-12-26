@@ -108,7 +108,7 @@ const LAYOUT_OPTIONS = HOSTED_LAYOUTS.map((layout) => {
 
 const SEATS = HOSTED_LAYOUTS.map((layout) => defaultSeats(layout).length);
 
-const PLAYER_LIMITS = `${Math.min(...SEATS)} to ${Math.max(...SEATS)} seats, up to ${Math.max(...SEATS) / 2} per side, one unit each. At least one person must play; the computer can fill other seats. Up to ${MAX_SPECTATORS_PER_MATCH} people can watch once the battle starts.`;
+const PLAYER_LIMITS = `${Math.min(...SEATS)} to ${Math.max(...SEATS)} seats, up to ${Math.max(...SEATS) / 2} per side, one unit each. At least one person must play; AI can fill other seats. Up to ${MAX_SPECTATORS_PER_MATCH} people can watch once the battle starts.`;
 
 const TERRAIN_OPTIONS = Object.values(TerrainPreset).map((value) => ({
   value,

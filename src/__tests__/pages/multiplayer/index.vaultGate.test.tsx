@@ -15,6 +15,7 @@ import {
   NEW_MATCH_DRAFT,
   updateMatchDraft,
 } from '@/lib/multiplayer/client/matchDraft';
+import { protectIdentity } from '@/stores/__tests__/identity.test-helpers';
 
 const events = mitt();
 const router = { push: jest.fn(async (_path: string) => true), events };
@@ -45,29 +46,130 @@ jest.mock('@/types/multiplayer/Player', () => ({
 
 import { readMultiplayerToken } from '@/pages-modules/multiplayer/multiplayerAuthTokenStore';
 import MultiplayerHubPage from '@/pages/multiplayer/index';
+import { useIdentityStore } from '@/stores/useIdentityStore';
 import { decodeTokenFromWire } from '@/types/multiplayer/Player';
 
 let mockCode = 'ROOM02';
 const LOBBY = '/multiplayer/lobby/ROOM02';
 const GIVEN_UP = { cancelled: true };
 
+describe('MultiplayerHubPage without a password', () => {
+  const PUBLIC = { displayName: 'den-pc', publicKey: 'cA', friendCode: 'A' };
+  /** What the server answers, by method and address. */
+  let answers: Record<string, readonly [number, object]>;
+  const asked: string[] = [];
+  const realFetch = globalThis.fetch;
+
+  beforeEach(() => {
+    asked.length = 0;
+    useIdentityStore.setState(useIdentityStore.getInitialState(), true);
+    jest
+      .mocked(decodeTokenFromWire)
+      .mockReturnValue({ playerId: 'p1' } as IPlayerToken);
+    answers = {
+      'GET /api/vault/identity': [
+        200,
+        {
+          hasIdentity: false,
+          publicIdentity: null,
+          hasPassword: false,
+          suggestedName: 'den-pc',
+        },
+      ],
+      'POST /api/vault/identity': [201, { publicIdentity: PUBLIC }],
+      'PATCH /api/vault/identity': [200, { success: true }],
+      'POST /api/multiplayer/auth/token': [
+        200,
+        { token: 'wire', playerId: 'p1', displayName: 'den-pc' },
+      ],
+    };
+    globalThis.fetch = jest.fn(async (url: string, init?: RequestInit) => {
+      const request = `${init?.method ?? 'GET'} ${url}`;
+      asked.push(request);
+      const [status, body] = answers[request] ?? [404, {}];
+      return { ok: status < 400, status, json: async () => body };
+    }) as unknown as typeof fetch;
+  });
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  it('makes the identity, signs in by itself and shows the name', async () => {
+    render(<MultiplayerHubPage />);
+
+    expect(await screen.findByTestId('match-history')).toBeInTheDocument();
+    expect(asked).toEqual([
+      'GET /api/vault/identity',
+      'POST /api/vault/identity',
+      'POST /api/multiplayer/auth/token',
+    ]);
+    expect(screen.queryByLabelText('Vault Password')).toBeNull();
+    expect(screen.getByTestId('device-name')).toHaveTextContent(
+      'You play as den-pc.',
+    );
+  });
+
+  it('signs in again under a new name', async () => {
+    render(<MultiplayerHubPage />);
+    await screen.findByTestId('match-history');
+    asked.length = 0;
+    fireEvent.click(screen.getByRole('button', { name: 'Change Name' }));
+    fireEvent.change(screen.getByLabelText('Your Name'), {
+      target: { value: ' Rook ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Name' }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('device-name')).toHaveTextContent(
+        'You play as Rook.',
+      ),
+    );
+    await screen.findByTestId('match-history');
+    expect(asked[0]).toBe('PATCH /api/vault/identity');
+    expect(asked).toContain('POST /api/multiplayer/auth/token');
+    expect(screen.getByRole('button', { name: 'Change Name' })).toHaveFocus();
+  });
+
+  it('says why it could not sign in; the next step tries again', async () => {
+    const good = answers['POST /api/multiplayer/auth/token'];
+    answers['POST /api/multiplayer/auth/token'] = [500, {}];
+    render(<MultiplayerHubPage />);
+    expect(
+      await screen.findByText(/You could not be signed in/),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText('Vault Password')).toBeNull();
+
+    if (good) answers['POST /api/multiplayer/auth/token'] = good;
+    router.push.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Form' }));
+    await waitFor(() =>
+      expect(router.push).toHaveBeenCalledWith('/multiplayer/create'),
+    );
+    expect(screen.queryByText(/You could not be signed in/)).toBeNull();
+  });
+});
+
 describe('MultiplayerHubPage vault gate', () => {
   const realFetch = globalThis.fetch;
+  beforeEach(() => {
+    protectIdentity();
+  });
   afterEach(() => {
     globalThis.fetch = realFetch;
     jest.restoreAllMocks();
   });
-  it('asks for the password, says why and links to the first-time setup', () => {
+  it('asks for the password of a protected identity and says why', () => {
     render(<MultiplayerHubPage />);
 
     // Match history is the player's own, so it waits for the sign-in.
     expect(screen.queryByTestId('match-history')).toBeNull();
     expect(screen.getByLabelText('Vault Password')).toHaveAccessibleDescription(
-      'Your vault password shows the other players that it is you. Once it is typed, joining or creating a match also signs you in.',
+      'Your vault password shows the other players that it is you. Once it is typed, joining or creating a match also signs you in. You can take it off in Settings .',
     );
-    expect(
-      screen.getByRole('link', { name: /set up your identity/i }),
-    ).toHaveAttribute('href', '/settings#vault');
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute(
+      'href',
+      '/settings#vault',
+    );
   });
 
   const signIn = (status: number, body: object) => {

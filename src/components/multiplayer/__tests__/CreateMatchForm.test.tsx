@@ -68,7 +68,7 @@ describe('CreateMatchForm', () => {
       'Free-for-All (4 Seats)',
     ]);
     expect(size).toHaveAccessibleDescription(
-      '2 to 8 seats, up to 4 per side, one unit each. At least one person must play; the computer can fill other seats. Up to 16 people can watch once the battle starts.',
+      '2 to 8 seats, up to 4 per side, one unit each. At least one person must play; AI can fill other seats. Up to 16 people can watch once the battle starts.',
     );
     expect(screen.getByLabelText('Map Radius')).toHaveAccessibleDescription(
       '4 to 20 hexes',

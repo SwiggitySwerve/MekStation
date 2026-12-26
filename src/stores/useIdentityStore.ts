@@ -1,39 +1,18 @@
 /**
- * Identity Store
- *
- * Zustand store for vault identity state management.
- * Handles identity initialization, unlocking, and state.
+ * The identity of this device: the name and the signing key others know its
+ * player by. It is made by itself when it is first needed. A password on it is
+ * the player's own choice, and only then is one ever asked for.
  */
 
+import { useEffect } from 'react';
 import { create } from 'zustand';
 
 import type { IPublicIdentity } from '@/types/vault';
 
-// =============================================================================
-// API Response Types
-// =============================================================================
+import { isAtHomeDoor } from '@/utils/browserPage';
+import { loadJson, readJson, requestOk, sendRequest } from '@/utils/loadJson';
 
-interface CheckIdentityResponse {
-  hasIdentity: boolean;
-  publicIdentity: IPublicIdentity | null;
-  error?: string;
-}
-
-interface CreateIdentityResponse {
-  success: boolean;
-  publicIdentity?: IPublicIdentity;
-  error?: string;
-}
-
-interface UnlockIdentityResponse {
-  success: boolean;
-  publicIdentity?: IPublicIdentity;
-  error?: string;
-}
-
-// =============================================================================
-// Store Types
-// =============================================================================
+const IDENTITY_URL = '/api/vault/identity';
 
 interface IdentityState {
   /** Whether identity system has been checked */
@@ -45,7 +24,13 @@ interface IdentityState {
   /** Public identity (available when identity exists) */
   publicIdentity: IPublicIdentity | null;
 
-  /** Whether identity is currently unlocked (password verified with server) */
+  /** The name the identity gets when it is made; there is none yet. */
+  suggestedName: string | null;
+
+  /** Whether the identity has a password; null until the server said so. */
+  asksPassword: boolean | null;
+
+  /** Its password was typed here, or it has none. */
   isUnlocked: boolean;
 
   /** Loading state */
@@ -55,17 +40,27 @@ interface IdentityState {
   error: string | null;
 }
 
+/** Every request answers whether it worked; `error` says why it did not. */
 interface IdentityActions {
   /** Check if identity exists and load public info */
-  checkIdentity: () => Promise<void>;
+  checkIdentity: () => Promise<boolean>;
 
-  /** Create a new identity */
-  createIdentity: (displayName: string, password: string) => Promise<boolean>;
+  /** Check it, and make it when this device has none. */
+  ensureIdentity: () => Promise<boolean>;
+
+  /** Give it another name, or make it with this one. */
+  rename: (displayName: string) => Promise<boolean>;
+
+  /** Set, change or (without a new one) take off the password. */
+  changePassword: (passwords: {
+    readonly currentPassword?: string;
+    readonly newPassword?: string;
+  }) => Promise<boolean>;
 
   /** Unlock existing identity with password */
   unlockIdentity: (password: string) => Promise<boolean>;
 
-  /** Lock the identity (clear private key from memory) */
+  /** Ask for the password again before the next export. */
   lockIdentity: () => void;
 
   /** Clear any error */
@@ -73,149 +68,124 @@ interface IdentityActions {
 }
 
 type IdentityStore = IdentityState & IdentityActions;
-type SetIdentityState = (
-  partial:
-    | Partial<IdentityStore>
-    | ((state: IdentityStore) => Partial<IdentityStore>),
-) => void;
 
-function identityError(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
+const sendJson = (method: string, body: object): RequestInit => ({
+  method,
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+});
 
-async function checkIdentityLogic(set: SetIdentityState): Promise<void> {
-  set({ loading: true, error: null });
+export const useIdentityStore = create<IdentityStore>((set, get) => {
+  /** Runs requests one after the other and keeps why they failed. */
+  async function attempt(run: () => Promise<void>): Promise<boolean> {
+    set({ loading: true, error: null });
+    try {
+      await run();
+      return true;
+    } catch (error) {
+      set({ error: (error as Error).message });
+      return false;
+    } finally {
+      set({ loading: false, initialized: true });
+    }
+  }
 
-  try {
-    const response = await fetch('/api/vault/identity');
-    const data = (await response.json()) as CheckIdentityResponse;
-    set(
-      response.ok
-        ? {
-            initialized: true,
-            hasIdentity: data.hasIdentity,
-            publicIdentity: data.publicIdentity ?? null,
-            loading: false,
-          }
-        : {
-            initialized: true,
-            hasIdentity: false,
-            error: data.error ?? 'Failed to check identity',
-            loading: false,
-          },
+  async function check(): Promise<void> {
+    const found = await loadJson<{
+      hasIdentity: boolean;
+      publicIdentity: IPublicIdentity | null;
+      hasPassword: boolean;
+      suggestedName?: string;
+    }>('Your identity could not be read', IDENTITY_URL);
+    set({
+      hasIdentity: found.hasIdentity,
+      publicIdentity: found.publicIdentity,
+      suggestedName: found.suggestedName ?? null,
+      asksPassword: found.hasPassword,
+      isUnlocked: found.hasPassword ? get().isUnlocked : found.hasIdentity,
+    });
+  }
+
+  /** Makes the identity, unless another window did so meanwhile. */
+  async function make(displayName?: string): Promise<void> {
+    const failed = 'Your identity could not be made';
+    const response = await sendRequest(
+      failed,
+      IDENTITY_URL,
+      sendJson('POST', { displayName }),
     );
-  } catch (error) {
+    if (response.status === 409) return check();
+    const { publicIdentity } = await readJson<{
+      publicIdentity: IPublicIdentity;
+    }>(failed, response);
     set({
-      initialized: true,
-      hasIdentity: false,
-      error: identityError(error, 'Failed to check identity'),
-      loading: false,
+      hasIdentity: true,
+      publicIdentity,
+      suggestedName: null,
+      asksPassword: false,
+      isUnlocked: true,
     });
   }
-}
 
-async function createIdentityLogic(
-  set: SetIdentityState,
-  displayName: string,
-  password: string,
-): Promise<boolean> {
-  set({ loading: true, error: null });
+  return {
+    initialized: false,
+    hasIdentity: false,
+    publicIdentity: null,
+    suggestedName: null,
+    asksPassword: null,
+    isUnlocked: false,
+    loading: false,
+    error: null,
 
-  try {
-    const response = await fetch('/api/vault/identity', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ displayName, password }),
-    });
-    const data = (await response.json()) as CreateIdentityResponse;
+    checkIdentity: () => attempt(check),
 
-    if (response.ok && data.success && data.publicIdentity) {
-      set({
-        hasIdentity: true,
-        publicIdentity: data.publicIdentity,
-        isUnlocked: true,
-        loading: false,
-      });
-      return true;
-    }
+    ensureIdentity: () =>
+      attempt(async () => {
+        await check();
+        if (!get().hasIdentity) await make();
+      }),
 
-    set({ error: data.error ?? 'Failed to create identity', loading: false });
-    return false;
-  } catch (error) {
-    set({
-      error: identityError(error, 'Failed to create identity'),
-      loading: false,
-    });
-    return false;
-  }
-}
+    rename: (displayName) =>
+      attempt(async () => {
+        if (!get().hasIdentity) return make(displayName);
+        await requestOk(
+          'The name could not be changed',
+          IDENTITY_URL,
+          sendJson('PATCH', { displayName }),
+        );
+        const { publicIdentity } = get();
+        if (publicIdentity)
+          set({ publicIdentity: { ...publicIdentity, displayName } });
+      }),
 
-async function unlockIdentityLogic(
-  set: SetIdentityState,
-  password: string,
-): Promise<boolean> {
-  set({ loading: true, error: null });
+    changePassword: (passwords) =>
+      attempt(async () => {
+        if (!get().hasIdentity) await make();
+        const { hasPassword } = await loadJson<{ hasPassword: boolean }>(
+          'The password could not be changed',
+          `${IDENTITY_URL}/password`,
+          sendJson('POST', passwords),
+        );
+        set({ asksPassword: hasPassword, isUnlocked: true });
+      }),
 
-  try {
-    const response = await fetch('/api/vault/identity/unlock', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password }),
-    });
-    const data = (await response.json()) as UnlockIdentityResponse;
+    unlockIdentity: (password) =>
+      attempt(async () => {
+        const { publicIdentity } = await loadJson<{
+          publicIdentity: IPublicIdentity;
+        }>(
+          'Your identity could not be unlocked',
+          `${IDENTITY_URL}/unlock`,
+          sendJson('POST', { password }),
+        );
+        set({ publicIdentity, isUnlocked: true });
+      }),
 
-    if (response.ok && data.success && data.publicIdentity) {
-      set({
-        publicIdentity: data.publicIdentity,
-        isUnlocked: true,
-        loading: false,
-      });
-      return true;
-    }
+    lockIdentity: () => set({ isUnlocked: false }),
 
-    set({ error: data.error ?? 'Failed to unlock identity', loading: false });
-    return false;
-  } catch (error) {
-    set({
-      error: identityError(error, 'Failed to unlock identity'),
-      loading: false,
-    });
-    return false;
-  }
-}
-
-// =============================================================================
-// Store Implementation
-// =============================================================================
-
-export const useIdentityStore = create<IdentityStore>((set) => ({
-  // Initial state
-  initialized: false,
-  hasIdentity: false,
-  publicIdentity: null,
-  isUnlocked: false,
-  loading: false,
-  error: null,
-
-  checkIdentity: () => checkIdentityLogic(set),
-  createIdentity: (displayName, password) =>
-    createIdentityLogic(set, displayName, password),
-  unlockIdentity: (password) => unlockIdentityLogic(set, password),
-
-  lockIdentity: () => {
-    set({
-      isUnlocked: false,
-    });
-  },
-
-  clearError: () => {
-    set({ error: null });
-  },
-}));
-
-// =============================================================================
-// Selectors
-// =============================================================================
+    clearError: () => set({ error: null }),
+  };
+});
 
 export function useIdentitySelector<T>(
   selector: (state: IdentityStore) => T,
@@ -226,3 +196,33 @@ export function useIdentitySelector<T>(
 /** Select friend code */
 export const selectFriendCode = (state: IdentityStore): string | null =>
   state.publicIdentity?.friendCode || null;
+
+/**
+ * Whether to show a password field; null until the server said so. Someone who
+ * came through a home door has no identity on the computer behind it.
+ */
+export function useAsksPassword(): boolean | null {
+  const asksPassword = useIdentitySelector((state) => state.asksPassword);
+  const checkIdentity = useIdentitySelector((state) => state.checkIdentity);
+  useEffect(() => {
+    if (
+      asksPassword === null &&
+      !useIdentityStore.getState().loading &&
+      !isAtHomeDoor()
+    )
+      void checkIdentity();
+  }, [asksPassword, checkIdentity]);
+  return asksPassword;
+}
+
+/**
+ * For a sign-in without a password: checks that this device's identity needs
+ * none, and makes the identity when it is missing. Throws `missing` when a
+ * password has to be typed.
+ */
+export async function ensureNoPassword(missing: string): Promise<undefined> {
+  const state = useIdentityStore.getState;
+  if (!state().asksPassword && !(await state().ensureIdentity()))
+    throw new Error(state().error ?? missing);
+  if (state().asksPassword) throw new Error(missing);
+}

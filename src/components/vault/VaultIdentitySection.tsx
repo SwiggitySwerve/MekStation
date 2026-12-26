@@ -1,8 +1,7 @@
 /**
- * Vault Identity Section
- *
- * Settings section for managing vault identity - create, view, unlock.
- * Integrates with the identity store and API endpoints.
+ * The identity of this device in Settings: its name, the friend code and the
+ * password somebody may want on it. With one, the section is locked until the
+ * password was typed.
  */
 
 import React, { useEffect, useState, useCallback, useId } from 'react';
@@ -13,103 +12,151 @@ import {
   selectFriendCode,
 } from '@/stores/useIdentityStore';
 
+import { DeviceName } from './DeviceName';
+
 // =============================================================================
 // Sub-components
 // =============================================================================
 
-/**
- * Create identity form for first-time setup
- */
-function CreateIdentityForm(): React.ReactElement {
-  const [displayName, setDisplayName] = useState('');
+/** Gives the identity a password. */
+function SetPasswordForm({
+  onClose,
+}: {
+  readonly onClose: () => void;
+}): React.ReactElement {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
-
-  const createIdentity = useIdentitySelector((state) => state.createIdentity);
+  const changePassword = useIdentitySelector((state) => state.changePassword);
   const loading = useIdentitySelector((state) => state.loading);
   const error = useIdentitySelector((state) => state.error);
-  const clearError = useIdentitySelector((state) => state.clearError);
 
-  const handleSubmit = useCallback(
-    async (e: React.FormEvent) => {
-      e.preventDefault();
-      setLocalError(null);
-      clearError();
-
-      // Validate
-      if (!displayName.trim()) {
-        setLocalError('Display name is required');
-        return;
-      }
-
-      if (password.length < 8) {
-        setLocalError('Password must be at least 8 characters');
-        return;
-      }
-
-      if (password !== confirmPassword) {
-        setLocalError('Passwords do not match');
-        return;
-      }
-
-      await createIdentity(displayName.trim(), password);
-    },
-    [displayName, password, confirmPassword, createIdentity, clearError],
-  );
-
-  const displayError = localError || error;
+  const submit = async (event: React.FormEvent): Promise<void> => {
+    event.preventDefault();
+    if (password.length < 8) {
+      setLocalError('Password must be at least 8 characters');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setLocalError('Passwords do not match');
+      return;
+    }
+    setLocalError(null);
+    if (await changePassword({ newPassword: password })) onClose();
+  };
 
   return (
-    <form onSubmit={handleSubmit} className="max-w-md space-y-4">
-      <p className="text-text-theme-secondary text-sm">
-        Create a vault identity to sign the content you share.
-      </p>
-
-      <Notice>{displayError}</Notice>
-
+    <form
+      onSubmit={(event) => void submit(event)}
+      className="space-y-4"
+      aria-label="Set a Password"
+    >
+      <Notice>{localError ?? error}</Notice>
       <Input
-        label="Display Name"
-        description="Others see this name on content you share."
-        value={displayName}
-        onChange={(e) => setDisplayName(e.target.value)}
-        placeholder="Your name or alias"
-        maxLength={100}
+        type="password"
+        label="New Password"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        placeholder="At least 8 characters"
+        autoComplete="new-password"
+        autoFocus
+        aria-describedby="vault-password-warning"
       />
-
-      <div>
-        <Input
-          type="password"
-          label="Password"
-          description="Encrypts your private signing key."
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="At least 8 characters"
-          aria-describedby="vault-password-warning"
-        />
-        <div id="vault-password-warning" className="mt-2">
-          <Notice tone="warning">
-            <strong>Warning:</strong> This password cannot be recovered or
-            reset. If you forget it, you will not be able to unlock this vault
-            identity.
-          </Notice>
-        </div>
+      <div id="vault-password-warning">
+        <Notice tone="warning">
+          <strong>Warning:</strong> This password cannot be recovered or reset.
+          If you forget it, you can no longer play or sign as this identity.
+        </Notice>
       </div>
-
       <Input
         type="password"
         label="Confirm Password"
         value={confirmPassword}
         onChange={(e) => setConfirmPassword(e.target.value)}
-        placeholder="Confirm your password"
+        autoComplete="new-password"
       />
-
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        <Button onClick={onClose}>Cancel</Button>
         <Button type="submit" variant="primary" isLoading={loading}>
-          {loading ? 'Creating Identity...' : 'Create Identity'}
+          Save Password
         </Button>
       </div>
     </form>
+  );
+}
+
+/** Takes the password off; the identity and all it signed stay the same. */
+function TakePasswordOffForm({
+  onClose,
+}: {
+  readonly onClose: () => void;
+}): React.ReactElement {
+  const [password, setPassword] = useState('');
+  const changePassword = useIdentitySelector((state) => state.changePassword);
+  const loading = useIdentitySelector((state) => state.loading);
+  const error = useIdentitySelector((state) => state.error);
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        void changePassword({ currentPassword: password }).then((changed) => {
+          if (changed) onClose();
+        });
+      }}
+      className="space-y-4"
+      aria-label="Take Password Off"
+    >
+      <Notice>{error}</Notice>
+      <Input
+        type="password"
+        label="Current Password"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        autoComplete="current-password"
+        autoFocus
+      />
+      <div className="flex justify-end gap-2">
+        <Button onClick={onClose}>Cancel</Button>
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={!password}
+          isLoading={loading}
+        >
+          Take Password Off
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Whether MekStation asks for a password, and the way to change that. */
+function PasswordChoice(): React.ReactElement {
+  const asksPassword = useIdentitySelector((state) => state.asksPassword);
+  const clearError = useIdentitySelector((state) => state.clearError);
+  const [open, setOpen] = useState(false);
+  const close = (): void => {
+    clearError();
+    setOpen(false);
+  };
+  if (open)
+    return asksPassword ? (
+      <TakePasswordOffForm onClose={close} />
+    ) : (
+      <SetPasswordForm onClose={close} />
+    );
+  return (
+    <div className="space-y-2">
+      <p className="text-text-theme-secondary text-sm">
+        {asksPassword
+          ? 'MekStation asks for your password when you play or share with others.'
+          : 'You need no password. Anybody who uses MekStation on this computer can play as you.'}
+      </p>
+      <Button onClick={() => setOpen(true)}>
+        {asksPassword ? 'Take Password Off' : 'Set a Password'}
+      </Button>
+    </div>
   );
 }
 
@@ -176,51 +223,32 @@ function UnlockIdentityForm({
   );
 }
 
-/**
- * Unlocked identity display
- */
-function UnlockedIdentityDisplay(): React.ReactElement {
-  const publicIdentity = useIdentitySelector((state) => state.publicIdentity);
-  const lockIdentity = useIdentitySelector((state) => state.lockIdentity);
-  const friendCode = useIdentitySelector(selectFriendCode);
+/** The code others check shared content by. */
+function FriendCode({ code }: { readonly code: string }): React.ReactElement {
   const [copied, setCopied] = useState(false);
 
   const handleCopyFriendCode = useCallback(async () => {
-    if (friendCode) {
-      await navigator.clipboard.writeText(friendCode);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
-  }, [friendCode]);
-
-  if (!publicIdentity) return <></>;
+    await navigator.clipboard.writeText(code);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }, [code]);
 
   return (
-    <div className="max-w-md space-y-4">
-      <Notice
-        tone="success"
-        title={publicIdentity.displayName}
-        action={<Button onClick={lockIdentity}>Lock</Button>}
-      >
-        <p className="text-xs text-emerald-400">Vault Unlocked</p>
-      </Notice>
-
-      <div className="bg-surface-deep/50 border-border-theme-subtle rounded-lg border p-3">
-        <div className="text-text-theme-secondary mb-1 text-xs">
-          Your Friend Code
-        </div>
-        <div className="flex items-center justify-between">
-          <code className="text-text-theme-primary font-mono text-sm tracking-wider">
-            {friendCode}
-          </code>
-          <Button onClick={handleCopyFriendCode}>
-            {copied ? 'Copied!' : 'Copy'}
-          </Button>
-        </div>
-        <p className="text-text-theme-secondary mt-2 text-xs">
-          Share this code so others can verify the content you share.
-        </p>
+    <div className="bg-surface-deep/50 border-border-theme-subtle rounded-lg border p-3">
+      <div className="text-text-theme-secondary mb-1 text-xs">
+        Your Friend Code
       </div>
+      <div className="flex items-center justify-between">
+        <code className="text-text-theme-primary font-mono text-sm tracking-wider">
+          {code}
+        </code>
+        <Button onClick={handleCopyFriendCode}>
+          {copied ? 'Copied!' : 'Copy'}
+        </Button>
+      </div>
+      <p className="text-text-theme-secondary mt-2 text-xs">
+        Share this code so others can verify the content you share.
+      </p>
     </div>
   );
 }
@@ -233,14 +261,16 @@ export function VaultIdentitySection(): React.ReactElement {
   const initialized = useIdentitySelector((state) => state.initialized);
   const hasIdentity = useIdentitySelector((state) => state.hasIdentity);
   const publicIdentity = useIdentitySelector((state) => state.publicIdentity);
+  const asksPassword = useIdentitySelector((state) => state.asksPassword);
   const isUnlocked = useIdentitySelector((state) => state.isUnlocked);
+  const error = useIdentitySelector((state) => state.error);
   const checkIdentity = useIdentitySelector((state) => state.checkIdentity);
+  const lockIdentity = useIdentitySelector((state) => state.lockIdentity);
+  const friendCode = useIdentitySelector(selectFriendCode);
 
   // Check identity status on mount
   useEffect(() => {
-    if (!initialized) {
-      checkIdentity();
-    }
+    if (!initialized) void checkIdentity();
   }, [initialized, checkIdentity]);
 
   // Only the first check replaces the section: a form keeps what was typed
@@ -249,13 +279,18 @@ export function VaultIdentitySection(): React.ReactElement {
     return <LoadingState message="Loading vault identity..." />;
   }
 
-  // No identity - show create form
-  if (!hasIdentity) {
-    return <CreateIdentityForm />;
+  if (asksPassword === null) {
+    return (
+      <Notice
+        action={<Button onClick={() => void checkIdentity()}>Try Again</Button>}
+      >
+        {error ?? 'Your identity could not be read.'}
+      </Notice>
+    );
   }
 
   // Has identity but locked - show unlock form
-  if (!isUnlocked) {
+  if (asksPassword && !isUnlocked) {
     return (
       <UnlockIdentityForm
         displayName={publicIdentity?.displayName || 'Unknown'}
@@ -263,6 +298,25 @@ export function VaultIdentitySection(): React.ReactElement {
     );
   }
 
-  // Identity unlocked - show status
-  return <UnlockedIdentityDisplay />;
+  return (
+    <div className="max-w-md space-y-4">
+      {asksPassword && (
+        <Notice
+          tone="success"
+          action={<Button onClick={lockIdentity}>Lock</Button>}
+        >
+          Vault Unlocked
+        </Notice>
+      )}
+      <DeviceName />
+      {!hasIdentity && (
+        <p className="text-text-theme-secondary text-sm">
+          Other players see this name. MekStation makes your identity by itself
+          when you first play or share with others.
+        </p>
+      )}
+      {friendCode && <FriendCode code={friendCode} />}
+      <PasswordChoice />
+    </div>
+  );
 }
