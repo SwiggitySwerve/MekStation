@@ -11,14 +11,13 @@ import type {
 import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
 import { PilotPicker } from '@/components/gameplay/PilotPicker';
 import { UnitPicker } from '@/components/gameplay/UnitPicker';
+import { BV_IMBALANCE_WARNING_THRESHOLD } from '@/utils/gameplay/bvImbalance';
 import {
   computeBvTotals,
   getSkirmishConfigError,
 } from '@/utils/gameplay/preBattleSessionBuilder';
 
 import { useSkirmishStarts } from './useSkirmishStarts';
-
-const BV_IMBALANCE_WARNING_THRESHOLD = 0.2;
 
 /**
  * Per-side cap on units. Phase 1 spec § 2.1 fixes this at 2 per side

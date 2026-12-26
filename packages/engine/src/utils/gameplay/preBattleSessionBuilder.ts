@@ -21,6 +21,7 @@ import {
   type RangeBracket,
 } from '@/types/gameplay';
 import { assertSkirmishUnitReference } from '@/types/unit/CombatUnitFamily';
+import { bvImbalance } from '@/utils/gameplay/bvImbalance';
 import { createGameSession } from '@/utils/gameplay/gameSession';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 import { projectSkirmishPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
@@ -280,7 +281,5 @@ export function computeBvTotals(config: ISkirmishLaunchConfig): {
 } {
   const player = config.player.units.reduce((sum, u) => sum + u.bv, 0);
   const opponent = config.opponent.units.reduce((sum, u) => sum + u.bv, 0);
-  const denom = Math.max(player, opponent);
-  const imbalanceRatio = denom === 0 ? 0 : Math.abs(player - opponent) / denom;
-  return { player, opponent, imbalanceRatio };
+  return { player, opponent, imbalanceRatio: bvImbalance(player, opponent) };
 }
