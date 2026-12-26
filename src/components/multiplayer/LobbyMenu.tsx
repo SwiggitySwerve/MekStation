@@ -2,8 +2,24 @@
 import { useState } from 'react';
 
 import { ActionMenu, Button, ConfirmDialog, Dialog } from '@/components/ui';
+import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
 
 import { RoomCode } from './RoomCode';
+
+const LOBBY_NETWORK_ID = 'lobby-home-network';
+
+/** Destination of the room code dialog's link, when sharing is available. */
+export function LobbyNetwork({
+  children,
+}: {
+  readonly children: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <div id={LOBBY_NETWORK_ID} tabIndex={-1} className="empty:hidden">
+      {children}
+    </div>
+  );
+}
 
 export function LobbyMenu({
   roomCode,
@@ -16,8 +32,31 @@ export function LobbyMenu({
 }): React.ReactElement {
   const [asking, setAsking] = useState(false);
   const [showsCode, setShowsCode] = useState(false);
+  const [hasNetwork, setHasNetwork] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function showCode(): void {
+    // The control is absent while loading or where sharing is unavailable.
+    setHasNetwork(
+      !!document.getElementById(LOBBY_NETWORK_ID)?.firstElementChild,
+    );
+    setShowsCode(true);
+  }
+
+  function showNetwork(event: React.MouseEvent<HTMLAnchorElement>): void {
+    event.preventDefault();
+    setShowsCode(false);
+    // The dialog returns focus to its opener as it closes.
+    requestAnimationFrame(() => {
+      const target = document.getElementById(LOBBY_NETWORK_ID);
+      if (!target?.firstElementChild) return;
+      const disclosure = target.querySelector('details');
+      if (disclosure) disclosure.open = true;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView?.({ block: 'center' });
+    });
+  }
 
   const end = async (): Promise<void> => {
     setBusy(true);
@@ -34,7 +73,7 @@ export function LobbyMenu({
     <>
       <div className="flex items-center gap-2">
         {roomCode && (
-          <Button aria-haspopup="dialog" onClick={() => setShowsCode(true)}>
+          <Button aria-haspopup="dialog" onClick={showCode}>
             Room Code
           </Button>
         )}
@@ -55,11 +94,32 @@ export function LobbyMenu({
           onClose={() => setShowsCode(false)}
           title="Join on This Computer"
           className="max-w-md"
-          footer={<Button onClick={() => setShowsCode(false)}>Close</Button>}
+          footer={
+            <Button variant="ghost" onClick={() => setShowsCode(false)}>
+              Close
+            </Button>
+          }
         >
           <RoomCode
             code={roomCode}
-            note="It works only on this computer. A friend on another device joins with the code under Home Network."
+            primary
+            note={
+              <>
+                For another device, use{' '}
+                {hasNetwork ? (
+                  <a
+                    className={`text-text-theme-primary inline-flex items-center underline underline-offset-4 focus-visible:ring-2 ${CONTROL_HEIGHT}`}
+                    href={`#${LOBBY_NETWORK_ID}`}
+                    onClick={showNetwork}
+                  >
+                    Home Network
+                  </a>
+                ) : (
+                  'Home Network'
+                )}
+                .
+              </>
+            }
           />
         </Dialog>
       )}
