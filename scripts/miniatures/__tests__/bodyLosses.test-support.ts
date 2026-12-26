@@ -12,9 +12,10 @@ import { MechPartMaterial as M } from '@/components/gameplay/tabletop/mechKitPar
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import { attachedGroups } from '../bodies/attach';
-import { weldKey } from '../bodies/mesh';
+import { fromIndexed, weldKey } from '../bodies/mesh';
 import { partFinishes } from '../bodies/sculpted';
-import { prepareSculpture } from '../convert';
+import { prepareSculpture, TRIANGLE_TARGETS } from '../convert';
+import { encodeMiniature } from '../encode';
 import { finalizeLimbCuts } from '../gallery/finalizeLimbCuts';
 import { describeBody, type IBodyUnderTest } from './bodyFiles.test-support';
 
@@ -22,8 +23,6 @@ export interface IBodyLosses {
   readonly chassisId: string;
   readonly waist: number;
   readonly panes: readonly string[];
-  /** Parts too small for the size for the map. */
-  readonly dropped?: readonly string[];
   /** Sections that the mech does not have. */
   readonly missing?: readonly SectionId[];
   /** The parts that leave with each section. */
@@ -63,6 +62,7 @@ async function converted(
       forward: '+y',
       waist,
       paint: [],
+      keepFaces: body.keepFaces,
       vertexFinishes: (source, remap) => {
         const points = Array.from(remap, (dest, i) =>
           dest < remap.length
@@ -92,24 +92,46 @@ async function converted(
  * parts: nothing of it stays, nothing else goes, and what stays is one piece. */
 export function describeBodyLosses(
   name: string,
-  { chassisId, waist, panes, dropped = [], missing = [], losses }: IBodyLosses,
+  { chassisId, waist, panes, missing = [], losses }: IBodyLosses,
 ): void {
   describeBody(name, (loaded) => {
     const { parts } = loaded;
-    it.each([
-      [8800, dropped],
-      [42000, []],
-    ])(
+    it.each(Object.values(TRIANGLE_TARGETS))(
       'keeps complete panes and removes whole named parts at target %i',
-      async (target, lost) => {
+      async (target) => {
         const { surfaces, owners } = await converted(loaded, waist, target);
+        if (
+          target === TRIANGLE_TARGETS.studio &&
+          loaded.body.keepFaces.size &&
+          loaded.raw.indices.length > target * 3
+        ) {
+          const ordinary = await converted(
+            { ...loaded, body: { ...loaded.body, keepFaces: new Set() } },
+            waist,
+            target,
+          );
+          const identity = {
+            id: chassisId,
+            level: 'studio' as const,
+            sourceHash: loaded.body.sha256,
+            credit: name,
+          };
+          expect(
+            encodeMiniature(surfaces, identity).equals(
+              encodeMiniature(ordinary.surfaces, identity),
+            ),
+          ).toBe(true);
+        }
+        // Simplification can open a gap where the source solids intersect.
+        const groups = attachedGroups(surfaces.flatMap(fromIndexed));
+        expect(groups.map((g) => g.length)).toHaveLength(1);
         const eyes = surfaces.filter((s) => s.material === M.Eye);
         expect(new Set(shellsOf(eyes).shells.flat()).size).toBe(panes.length);
         const before = counts(surfaces, owners);
         expect([...counts(eyes, owners).keys()].sort()).toEqual(panes);
         expect(
           parts.map((p) => p.name).filter((name) => !before.has(name)),
-        ).toEqual(lost);
+        ).toEqual([]);
         const sectionCuts = defaultBipedSectionCuts(surfaces).filter(
           (c) => !missing.includes(c.section),
         );
@@ -145,6 +167,17 @@ export function describeBodyLosses(
             )
             .map((p) => p.name);
           expect({ section, wrong }).toEqual({ section, wrong: [] });
+          // The original solids are checked below. Check the simplified
+          // pieces too, since a lost contact can leave a fitting in mid-air.
+          if (loaded.raw.indices.length > 3 * target) {
+            const remaining = attachedGroups(
+              result.surfaces.flatMap(fromIndexed),
+            );
+            expect({ section, groups: remaining.length }).toEqual({
+              section,
+              groups: 1,
+            });
+          }
         }
       },
       30000,

@@ -6,4 +6,5 @@ import list from './parts.json';
 export const griffin = sculptedBody(
   list,
   /^ct-(frame-(hip|recess)|groin|rear-(block|flap|lug))/,
+  ['la-frame-hand-thumb-tip'],
 );
