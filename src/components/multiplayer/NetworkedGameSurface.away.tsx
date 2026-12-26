@@ -431,7 +431,7 @@ export function MarkAwayList(props: IAwayProps): React.ReactElement | null {
   return (
     <section className="flex flex-col items-start gap-2">
       <h3 className="text-text-theme-primary text-sm font-semibold">
-        Player Not Answering
+        If a Player Stops Responding
       </h3>
       <p id={description} className="text-text-theme-secondary text-sm">
         We’ll ask if they’re here. If they don’t answer within{' '}

@@ -219,9 +219,19 @@ it('during the battle keeps to the code and Turn Off', async () => {
   expect(screen.getByRole('button', { name: 'Turn Off' })).toBeEnabled();
   expect(screen.getByRole('heading', { name: 'Home Network' })).toBeVisible();
   expect(screen.queryByRole('img')).not.toBeInTheDocument();
-  // Above the board, while a player is away, it is one row.
+  const guest = screen.getByText('Robin (connected)');
+  expect(guest).toBeVisible();
+  expect(guest).toAppearBefore(screen.getByText(openState.status.url));
+  expect(screen.getByText('Invitation Code')).toHaveTextContent('ABCD EFGH');
+  expect(
+    screen.getByRole('button', { name: 'Turn Off' }),
+  ).toHaveAccessibleDescription(/home network/i);
+  // An open connection needs no second invitation action.
   rerender(control({ status: 'active', friendAway: true }));
-  expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+  expect(screen.getByText('Open')).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: 'Let Friends Back In' }),
+  ).toBeNull();
 });
 
 it('calls only a player of the battle away, not somebody without a seat', async () => {
@@ -335,6 +345,31 @@ it('tells the host when the connection closes with Turn Off beside it', async ()
   current = openState;
   render(control({ status: 'completed' }));
   expect(await screen.findByText(/closes by itself/i)).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Turn Off' })).toBeEnabled();
+  expect(screen.getByText('Still open.')).toBeVisible();
+  const stop = screen.getByRole('button', { name: 'Turn Off' });
+  expect(stop).toHaveAccessibleDescription(/still open.*closes by itself/i);
   expect(screen.queryByText('ABCD EFGH')).not.toBeInTheDocument();
+  fireEvent.click(stop);
+  await waitFor(() => expect(stop).not.toBeInTheDocument());
+  expect(screen.queryByText('Still open.')).toBeNull();
+  expect(fetchMock).toHaveBeenCalledWith(
+    '/api/multiplayer/home-door',
+    expect.objectContaining({ method: 'DELETE' }),
+  );
+});
+
+it('distinguishes automatic closure from turning off shared designs after the battle', async () => {
+  current = {
+    addresses,
+    status: {
+      ...openState.status,
+      designs: [{ unitId: 'a', version: 1, name: 'Archer', url: 'x' }],
+    },
+  };
+  render(control({ status: 'completed' }));
+  expect(
+    await screen.findByRole('button', { name: 'Turn Off' }),
+  ).toHaveAccessibleDescription(
+    /shared designs stay available.*turning off also ends the link to 1 shared design/i,
+  );
 });

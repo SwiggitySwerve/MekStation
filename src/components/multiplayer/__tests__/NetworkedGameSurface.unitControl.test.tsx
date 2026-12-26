@@ -64,8 +64,8 @@ const unit = (id: string, name: string, side: GameSide) => ({
   piloting: 5,
 });
 
-/** Movement, with one of the crew's units active. */
-function crewBattle(): IGameSession {
+/** At initiative or, by default, at one of the crew's moves. */
+function crewBattle(atInitiative = false): IGameSession {
   const created = createGameSession(
     {
       // Rows two from the middle keep every unit inside a radius 4 board.
@@ -87,12 +87,10 @@ function crewBattle(): IGameSession {
       createdAt: '2026-05-19T00:00:00.000Z',
     },
   );
+  const started = startGame(created, GameSide.Player);
+  if (atInitiative) return started;
   const dice = [6, 6, 1, 1];
-  const rolled = rollInitiative(
-    startGame(created, GameSide.Player),
-    undefined,
-    () => dice.shift()!,
-  );
+  const rolled = rollInitiative(started, undefined, () => dice.shift()!);
   return advancePhase(
     chooseFirstMover(rolled, GameSide.Player, GameSide.Player),
   );
@@ -343,9 +341,11 @@ describe('two players on one side of a hosted match', () => {
     session: IGameSession = battle,
     pausedInfo: IMatchPausedInfo | null = null,
     away?: IAwayState,
+    spectator = false,
   ) {
     render(
       <NetworkedGameSurface
+        spectator={spectator}
         fitViewport
         mirrorSession={buildMirrorSession(session.events)}
         mirrorEvents={session.events}
@@ -375,6 +375,34 @@ describe('two players on one side of a hosted match', () => {
     expect(element.closest('[data-map-label-inset]')).toBeNull();
     expect(viewport).toHaveClass('grid', 'grid-rows-[auto_minmax(0,1fr)]');
   }
+
+  it.each([
+    ['pid_cal', 'Bravo', 'Alpha'],
+    ['pid_bea', 'Alpha', 'Bravo'],
+  ])(
+    'identifies only %s’s own side on the roster control even on Dana’s turn',
+    (id, own, other) => {
+      show(id);
+      const roster = screen.getByTestId('compact-focus');
+      expect(within(roster).getByText('You · ' + own)).toBeVisible();
+      expect(roster).toHaveAccessibleDescription('You · ' + own);
+      expect(roster).not.toHaveTextContent(other);
+      expect(roster).not.toHaveTextContent(/pid_|Dana|Bea|Cal/);
+    },
+  );
+
+  it('identifies a returning guest before the first roll, inside the Forces button', () => {
+    show('pid_cal', crewBattle(true));
+    const forces = screen.getByTestId('compact-focus');
+    expect(forces).toHaveAccessibleName('Forces, team roster');
+    expect(within(forces).getByText('You · Bravo')).toBeVisible();
+    expect(forces).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('never labels the board’s default side as a spectator’s own', () => {
+    show('pid_watcher', battle, null, undefined, true);
+    expect(screen.getByTestId('compact-focus')).not.toHaveTextContent('You ·');
+  });
 
   it('offers orders to the player whose unit is up', () => {
     show('pid_dana');
@@ -796,6 +824,9 @@ describe('two players on one side of a hosted match', () => {
       );
       openDetails();
       const mark = screen.getByRole('button', { name: 'Check on Bea' });
+      expect(
+        screen.getByRole('heading', { name: 'If a Player Stops Responding' }),
+      ).toAppearBefore(mark);
       expect(mark).toAppearBefore(screen.getByTestId('concede-button'));
       expect(mark).toAppearBefore(
         screen.getByTestId('networked-gm-rewind-preview-btn'),

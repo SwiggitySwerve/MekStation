@@ -1472,7 +1472,7 @@ describe('Multiplayer lobby page — in-match header', () => {
     expect(details).toHaveTextContent(hostedWarning);
 
     const code = within(side).getByLabelText('Room code ROOM01');
-    expect(code).toHaveTextContent('ROOM01');
+    expect(code).toHaveTextContent('Room Code ROOM01');
     expect(code).toBeVisible();
     expect(header).toContainElement(code);
   });
