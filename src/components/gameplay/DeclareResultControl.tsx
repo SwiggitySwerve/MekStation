@@ -34,6 +34,8 @@ export interface IDeclareResultControlProps {
   readonly onDeclare: (winner: VictoryWinner) => void;
 }
 
+const proposalEffect = 'The battle ends if one opponent accepts.';
+
 /** A line that opens to the three results; each asks once before it is sent. */
 export function DeclareResultControl({
   session,
@@ -93,7 +95,7 @@ export function DeclareResultControl({
         {ruling
           ? 'Your ruling ends the battle.'
           : proposing
-            ? 'The other side must agree to a win or draw.'
+            ? `You can propose on your own. ${proposalEffect}`
             : by
               ? 'Confirming this result ends the battle.'
               : 'Record who met the objective. Concede ends the battle early.'}
@@ -121,7 +123,7 @@ export function DeclareResultControl({
             title={`${label}?`}
             body={
               proposal
-                ? 'The battle goes on until the other side agrees.'
+                ? proposalEffect
                 : 'The battle ends now with this result. This cannot be undone.'
             }
             confirmLabel={proposal ? 'Send Proposal' : 'Declare Result'}
@@ -157,8 +159,8 @@ export function ResultProposalNotice({
   const outcome = draw ? 'Draw' : win ? 'Victory' : 'Defeat';
   const proposal = own
     ? draw
-      ? 'You proposed a draw.'
-      : 'You claimed victory.'
+      ? 'Your side proposed a draw.'
+      : 'Your side claimed victory.'
     : draw
       ? 'Your opponent proposes a draw.'
       : win
@@ -171,10 +173,7 @@ export function ResultProposalNotice({
         data-testid="result-proposal"
         title={own ? 'Awaiting a Reply' : 'Proposed Result'}
       >
-        {proposal}{' '}
-        {own
-          ? 'The battle continues until the other side agrees.'
-          : 'Accepting ends the battle.'}
+        {proposal} {own ? proposalEffect : 'Accepting ends the battle.'}
         <div className="bg-surface-deep mt-2 flex w-fit flex-wrap gap-2 rounded-md">
           <Button
             variant="secondary"

@@ -223,7 +223,8 @@ describe('SharedBattleRulesPanelConnected', () => {
     await settle();
     const summary = rules.querySelector('summary')!;
     expect(summary).toHaveTextContent(/Battle Rules.*Using defaults/);
-    expect(summary).toHaveTextContent(/everyone else/i);
+    expect(summary).toHaveTextContent('Every member has reviewed these rules.');
+    expect(screen.queryByText('You reviewed these rules.')).toBeNull();
     expect(screen.queryByText(/1 member has not reviewed/)).toBeNull();
     rerenderWith(2);
     await settle();

@@ -226,6 +226,49 @@ it('during the battle keeps to the code and Turn Off', async () => {
   expect(screen.queryByRole('heading')).not.toBeInTheDocument();
 });
 
+it.each([true, false])(
+  'separates the invitation from guest status and explains Turn Off (waiting: %s)',
+  async (waiting) => {
+    current = {
+      addresses,
+      status: {
+        ...openState.status,
+        guests: waiting ? [] : openState.status.guests,
+      },
+    };
+    render(control({ status: 'active', waiting, friendAway: waiting }));
+    const panel = await screen.findByTestId('home-door-control');
+    expect(panel).toHaveTextContent(
+      /same browser.*share the address and invitation code only if asked/i,
+    );
+    expect(screen.getByText('Address')).toHaveTextContent(openState.status.url);
+    expect(screen.getByText('Invitation Code')).toHaveTextContent('ABCD EFGH');
+    const guests = screen.getByText(
+      waiting ? 'Nobody has joined yet.' : 'Robin (connected)',
+    );
+    expect(guests).toHaveClass('basis-full');
+    const stop = screen.getByRole('button', { name: 'Turn Off' });
+    expect(stop).toHaveAccessibleDescription(
+      /disconnects guests using this address/i,
+    );
+    fireEvent.click(stop);
+    await waitFor(() =>
+      expect(screen.queryByText(openState.status.url)).toBeNull(),
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/multiplayer/home-door',
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+  },
+);
+
+it('does not tell the host to invite friends after the battle ends', async () => {
+  current = openState;
+  render(control({ status: 'completed' }));
+  const panel = await screen.findByTestId('home-door-control');
+  expect(panel).not.toHaveTextContent(/share the address and invitation code/i);
+});
+
 it('calls only a player of the battle away, not somebody without a seat', async () => {
   const guests = [
     { displayName: 'Robin', playerId: 'pid_robin', connected: false },
