@@ -22,6 +22,10 @@ import {
   appendCampaignGenesis,
   authoritativeStateFromSerializedCampaign,
 } from '@/lib/campaign/authority/campaignSourceGenesis';
+import {
+  fieldedUnitTable,
+  fieldedVehicleTable,
+} from '@/lib/campaign/factionUnitTables';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { toughnessScore } from '@/lib/campaign/personnel/toughness';
@@ -435,6 +439,28 @@ export async function launchedUnits(
   assert.ok(created);
   const payload = created.payload as IGameCreatedPayload;
   return new Map(payload.units.map((unit) => [unit.id, unit]));
+}
+
+/**
+ * What these enemies counted for when they were drawn: 'Mechs, vehicles and
+ * the troops in them. An ordinary enemy, without a rating or air support.
+ */
+export function drawnBV(
+  enemies: readonly Pick<IGameUnit, 'unitRef'>[],
+  faction: string,
+  year: number,
+): number {
+  const table = [
+    fieldedUnitTable(faction, year),
+    ...(['vehicles', 'infantry', 'battleArmor'] as const).map((kind) =>
+      fieldedVehicleTable(faction, year, undefined, kind),
+    ),
+  ].flatMap(({ entries }) => entries);
+  return enemies.reduce((sum, { unitRef }) => {
+    const entry = table.find(({ sourceUnitId }) => sourceUnitId === unitRef);
+    assert.ok(entry, `${unitRef} is not a ${faction} unit`);
+    return sum + entry.bv;
+  }, 0);
 }
 
 export const CreatedSchema = z.object({ matchId: z.string() });

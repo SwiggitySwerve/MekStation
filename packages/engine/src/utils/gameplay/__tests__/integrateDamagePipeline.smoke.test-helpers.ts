@@ -478,7 +478,7 @@ describe('integrate-damage-pipeline — smoke test', () => {
   it('queues a 20+ damage PSR when a single AC/20 hit crosses the phase-damage threshold', () => {
     // AC/20 to torso deals 20 damage, which alone crosses the 20-damage
     // phase threshold. Expect a PSRTriggered event with triggerSource
-    // 'phase_damage_20_plus'.
+    // '20+_damage'.
     let session = setupAttackPhase();
     session = seedArmorStructure(
       session,
@@ -524,9 +524,7 @@ describe('integrate-damage-pipeline — smoke test', () => {
       (e: IGameEvent) => e.type === GameEventType.PSRTriggered,
     );
     const phaseDamagePSR = psrEvents.find(
-      (e) =>
-        (e.payload as IPSRTriggeredPayload).triggerSource ===
-        'phase_damage_20_plus',
+      (e) => (e.payload as IPSRTriggeredPayload).triggerSource === '20+_damage',
     );
     expect(phaseDamagePSR).toBeDefined();
   });
