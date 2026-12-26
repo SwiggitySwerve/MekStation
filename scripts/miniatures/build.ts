@@ -19,7 +19,7 @@ import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { workshopEntries } from '@/pages-modules/gameplay/miniatureWorkshopCatalog';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 
-import { prepareSculpture, readStl } from './convert';
+import { prepareSculpture, readStl, TRIANGLE_TARGETS } from './convert';
 import { digest, hash } from './digest';
 import { encodeMiniature } from './encode';
 import { checkPack, writePack, type Save } from './output';
@@ -83,7 +83,7 @@ async function compile(
     const geometry = await prepareSculpture(
       raw,
       treatment,
-      level === 'board' ? 8800 : 42000,
+      TRIANGLE_TARGETS[level],
     );
     const glb = encodeMiniature(geometry, { ...identity, credit });
     const parts = decodeMiniature(new Uint8Array(glb).buffer, identity);
