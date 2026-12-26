@@ -795,10 +795,10 @@ function NetworkedBattle({
       onDismiss={onClearIntentError}
     />
   );
+  const openVote = crew.owners.size > 0 && !paused && concession;
   const crewNotice = crew.owners.size > 0 && (
     <>
       {!paused && <AwayNotices {...awayProps} awaited={awaited} />}
-      {!paused && concession}
       <UnitControlNotice
         session={mirrorSession}
         owners={crew.owners}
@@ -951,10 +951,13 @@ function NetworkedBattle({
           data-testid="networked-map-viewport"
           inert={Boolean(pauseNotice ?? shared?.onTakeOver)}
           // Nothing of the board may lie above the cover.
-          className={
-            pauseNotice || shared?.onTakeOver ? 'isolate h-full' : 'h-full'
-          }
+          className={`grid h-full grid-cols-1 grid-rows-[auto_minmax(0,1fr)] ${pauseNotice || shared?.onTakeOver ? 'isolate' : ''}`}
         >
+          {/* Reserve room above the map for presence and handover messages.
+              Movement costs stay on their hexes as the viewport resizes. */}
+          <div className="mx-auto max-h-[25svh] w-full max-w-3xl overflow-y-auto [overflow-wrap:anywhere]">
+            {crewNotice}
+          </div>
           <ServerBattle
             session={playerSession}
             activeUnitId={projectActiveUnitId(playerSession)}
@@ -1017,10 +1020,11 @@ function NetworkedBattle({
                   <SharedTurn side={shared.turnOf} />
                 )}
                 <BoardStatus quiet={quiet}>{lifecycle}</BoardStatus>
-                {crewNotice}
+                {openVote}
                 {results.notice}
                 {/* The board and Match Details share a single description.
-                    The live banner already announces stream interruptions. */}
+                    The live banner announces stream interruptions and the
+                    waiting control already names the active teammate. */}
                 {!gate.available && !spectator && (
                   <p
                     id={NETWORKED_ACTION_REFUSAL_ID}
@@ -1030,7 +1034,8 @@ function NetworkedBattle({
                     className={
                       tacticalLifecycle.commandsEnabled &&
                       !pauseNotice &&
-                      !crew.explained
+                      !crew.explained &&
+                      !(crew.waitingFor && commandGate.available)
                         ? 'bg-tactical-surface mt-2 rounded-md p-2 text-sm'
                         : 'sr-only'
                     }
@@ -1174,6 +1179,7 @@ function NetworkedBattle({
               onReconnect={onReconnect}
             />
             {crewNotice}
+            {openVote}
             {error}
             <div className="flex flex-wrap items-center justify-between gap-3">
               {orders()}

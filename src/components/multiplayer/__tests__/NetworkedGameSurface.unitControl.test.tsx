@@ -365,6 +365,17 @@ describe('two players on one side of a hosted match', () => {
     );
   }
 
+  function expectAboveMap(element: HTMLElement) {
+    const viewport = screen.getByTestId('networked-map-viewport');
+    const board = screen
+      .getByTestId('compact-menu')
+      .closest<HTMLElement>('[data-battle-root]');
+    expect(viewport).toContainElement(element);
+    expect(element).toAppearBefore(board!);
+    expect(element.closest('[data-map-label-inset]')).toBeNull();
+    expect(viewport).toHaveClass('grid', 'grid-rows-[auto_minmax(0,1fr)]');
+  }
+
   it('offers orders to the player whose unit is up', () => {
     show('pid_dana');
     expect(screen.queryByText(/commands the active unit/)).toBeNull();
@@ -441,6 +452,7 @@ describe('two players on one side of a hosted match', () => {
       }),
     );
     show('pid_cal', taken);
+    expectAboveMap(notice());
     expect(notice()).toHaveTextContent(
       'Bea is away. Dana now commands Locust until the next phase after they return.',
     );
@@ -521,6 +533,14 @@ describe('two players on one side of a hosted match', () => {
       expect(agree).toHaveClass(buttonClasses('danger'));
       fireEvent.click(agree);
       expect(agree).not.toBeVisible();
+      expect(
+        screen.getByText(teammateActiveReason('Dana'), {
+          selector: '[role="status"]',
+        }),
+      ).toHaveClass('sr-only');
+      const waiting = screen.getByTestId('sp-advance-phase-button');
+      expect(waiting).toHaveTextContent('Waiting for Dana to act.');
+      expect(waiting).toHaveAccessibleDescription(teammateActiveReason('Dana'));
       expect(button('Decline')).toBeNull();
       expect(screen.getByTestId('concede-button-cancel')).toHaveFocus();
       fireEvent.keyDown(screen.getByTestId('concede-button-cancel'), {
@@ -863,7 +883,18 @@ describe('two players on one side of a hosted match', () => {
           'Are you there? Respond within 30 seconds or you’ll be marked as away.',
         ),
       ).toBeVisible();
-      expect(screen.getByRole('button', { name: 'I Am Here' })).toBeVisible();
+      const here = screen.getByRole('button', { name: 'I Am Here' });
+      expect(here).toBeVisible();
+      if (paused) {
+        expect(screen.getByTestId('networked-map-viewport')).toHaveAttribute(
+          'inert',
+        );
+        expect(screen.getByTestId('match-pause-overlay')).toContainElement(
+          here,
+        );
+      } else {
+        expectAboveMap(here);
+      }
       fireEvent.keyDown(document.body, { key: 'a' });
       expect(onAway).toHaveBeenCalledWith({ kind: 'EndAway' });
       cleanup();
