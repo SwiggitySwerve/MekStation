@@ -63,6 +63,8 @@ const widths: Record<string, number[]> = {
   Atlas: [27, 32],
   Locust: [37, 43],
   Marauder: [50, 59],
+  'Atlas 1': [36, 43],
+  'Atlas 2': [36, 43],
 };
 
 const projection = createTabletopProjection(
@@ -934,6 +936,60 @@ it('keeps the name of a finished unit that a notice hides completely', () => {
   expect(getByText('Atlas')).toBeInTheDocument();
 });
 
+// A notice can lie over a whole piece on a short landscape board. No line can
+// reach the piece then, but a piece that still shows needs its connector.
+it.each([
+  ['keeps a loose name beside a notice that hides the whole piece', true],
+  ['gives no loose name while an edge of the piece still shows', false],
+])('%s', (_, named) => {
+  const surface = {
+    serverMode: 'hosted',
+    panel: 'details',
+    finished: null,
+    canFocus: () => false,
+    focusedId: null,
+  } as unknown as IBattleSurface;
+  const scale = 0.36;
+  const atlas = mech({
+    unitId: 'atlas',
+    name: 'Atlas',
+    position: { q: 0, r: 0 },
+  });
+  const at = projection.screen(atlas.position);
+  const model = tabletopLabelModelBounds(atlas, 0);
+  const notice = {
+    x: at.x * scale - model.halfWidth * scale + (named ? -1 : 1),
+    y: at.y * scale - 40,
+    width: 400,
+    height: 80,
+  };
+  // Close the strip that still shows, so no connector can use it.
+  const strip = { x: notice.x - 200, y: notice.y, width: 199, height: 80 };
+  const { container } = render(
+    <BattleSurface.Provider value={surface}>
+      <svg>
+        <TabletopLabels
+          tokens={[atlas]}
+          projection={projection}
+          scale={scale}
+          visibleRect={{ x: -1170, y: -540, width: 2340, height: 1080 }}
+          overlayKeepouts={[notice, strip]}
+        />
+      </svg>
+    </BattleSurface.Provider>,
+  );
+  expect(container.querySelector('text')?.textContent ?? null).toBe(
+    named ? 'Atlas' : null,
+  );
+  expect(
+    container.querySelector('[data-testid="tabletop-label-leader"]'),
+  ).toBeNull();
+  if (!named) return;
+  const plate = tagRect(container, atlas, scale);
+  expect(rectsIntersect(plate, notice)).toBe(false);
+  expect(rectsIntersect(plate, strip)).toBe(false);
+});
+
 // Exercise the real planner and both sibling SVG layers. Replacing the
 // envelope with distance + 1 changes the width and location of the prices.
 describe('hosted planner geometry', () => {
@@ -941,16 +997,28 @@ describe('hosted planner geometry', () => {
     jest.restoreAllMocks();
   });
   it.each([
-    [0, 1, -2, -195, -383],
-    [0, 1, -1, -195, -738],
-    [0, 3, -2, -195, -738],
-    [1, 3, -2, -207, -389],
-    [3, 3, -2, -207, -389],
-    [4, 3, -2, -207, -389],
-    [4, 3, -2, -178, -374],
+    [0, 1, -2, -195, -383, 'controls'],
+    [0, 1, -1, -195, -738, 'controls'],
+    [0, 3, -2, -195, -738, 'controls'],
+    [1, 3, -2, -207, -389, 'controls'],
+    [3, 3, -2, -207, -389, 'controls'],
+    [4, 3, -2, -207, -389, 'controls'],
+    [4, 3, -2, -178, -374, 'controls'],
+    // An ally near the screen edge has no ordinary slot left. The first pan
+    // leaves room 2px closer to the model, the others beside or beyond it.
+    [0, 3, -2, -120, -460, 'controls'],
+    [0, 3, -2, -120, -470, 'controls'],
+    [0, 3, -2, -85, -470, 'controls'],
+    [0, 3, -2, -60, -460, 'controls'],
+    [0, 3, -2, -60, -600, 'controls'],
+    [0, 3, -2, -48, -474, 'controls'],
+    [0, 3, -2, -120, -470, 'controls, two of the same name'],
+    [0, 3, -2, -120, -620, 'an open map'],
+    [0, 3, -2, -120, -620, 'an open map, two of the same name'],
   ] as const)(
-    'keeps names connected and prices clear at turn %i hex %i,%i origin %i,%i',
-    (step, q, r, x, y) => {
+    'keeps names connected and prices clear at turn %i hex %i,%i origin %i,%i with %s',
+    (step, q, r, x, y, scene) => {
+      const twins = scene.endsWith('name');
       const scale = 390 / 688;
       const width = 390,
         height = 766;
@@ -972,8 +1040,8 @@ describe('hosted planner geometry', () => {
         }),
         mech({
           unitId: 'red1',
-          name: 'Marauder',
-          weightClass: WeightClass.HEAVY,
+          name: twins ? 'Atlas' : 'Marauder',
+          weightClass: twins ? WeightClass.ASSAULT : WeightClass.HEAVY,
           side: GameSide.Opponent,
           position: { q: 2, r: -5 },
           facing: Facing.South,
@@ -1040,7 +1108,7 @@ describe('hosted planner geometry', () => {
         },
         viewportSize: { width, height },
       } as unknown as MapInteractionState;
-      const controls = [
+      const rails = [
         [8, 8, 44, 182],
         [338, 8, 44, 182],
         [76, 8, 236, 44],
@@ -1049,7 +1117,10 @@ describe('hosted planner geometry', () => {
         [256, height - 52, 126, 44],
         [8, height - 146, 88, 44],
         [338, height - 98, 44, 44],
-      ].map(([x, y, width, height]) => ({ x, y, width, height }));
+      ];
+      const controls = (scene.startsWith('an open map') ? [] : rails).map(
+        ([x, y, width, height]) => ({ x, y, width, height }),
+      );
       const canvas = {
         font: '',
         measureText(text: string) {
@@ -1122,6 +1193,11 @@ describe('hosted planner geometry', () => {
           `[data-unit-id="${token.unitId}"]`,
         )!;
         expect(group.querySelector('text')).toHaveTextContent(token.name);
+        expect(
+          !!container.querySelector(
+            `[data-testid="unit-focus-label-${token.unitId}"]`,
+          ),
+        ).toBe(token.side === GameSide.Player);
         const rect = tagRect(container, token, scale, map);
         const plate = { ...rect, x: rect.x + shift * scale };
         expect(obstacles.filter((o) => rectsIntersect(plate, o))).toEqual([]);
@@ -1144,7 +1220,11 @@ describe('hosted planner geometry', () => {
             y: ay + Number(line.getAttribute('y' + n)),
           });
           const leader = points
-            ? { from: points[0], bend: points[1], to: points[2] }
+            ? {
+                from: points[0],
+                bends: points.slice(1, -1),
+                to: points.at(-1)!,
+              }
             : { from: end(1), to: end(2) };
           for (const leg of leaderSpans(leader))
             expect(obstacles.filter((o) => rectsIntersect(leg, o))).toEqual([]);

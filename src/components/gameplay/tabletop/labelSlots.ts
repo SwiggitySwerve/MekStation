@@ -170,13 +170,12 @@ export function verticalLeader(
                 Math.sign(dx) * Math.min(Math.abs(dx), model.halfWidth * 0.8),
               y: anchor.y,
             };
-      const bend = { x, y: to.y };
-      const leader = { from, bend, to };
+      const leader = { from, bends: [{ x, y: to.y }], to };
       if (!leaderMeets(leader, obstacles)) return leader;
       if (!refine) continue;
       // When a control covers the centre, connect at the visible rim.
       const y = anchor.y + (below ? model.bottom - 1 : model.top + 1);
-      const rim = { from, bend: { x, y }, to: { x: to.x, y } };
+      const rim = { from, bends: [{ x, y }], to: { x: to.x, y } };
       if (!leaderMeets(rim, obstacles)) return rim;
     }
   }
@@ -186,19 +185,20 @@ export function verticalLeader(
 /** Reserve each leg separately so the empty inside of a bend stays free. */
 export function leaderSpans({
   from,
-  bend,
+  bends,
   to,
 }: NonNullable<ILabelPlacement['leader']>): ILabelRect[] {
   // The outlined live connector is 3.5px wide. Plain lines keep their
   // original centre-line collision test.
-  const pad = bend ? 2 : 0;
+  const pad = bends ? 2 : 0;
   const span = (a: ILabelPoint, b: ILabelPoint) => ({
     x: Math.min(a.x, b.x) - pad,
     y: Math.min(a.y, b.y) - pad,
     width: Math.abs(a.x - b.x) + pad * 2,
     height: Math.abs(a.y - b.y) + pad * 2,
   });
-  return bend ? [span(from, bend), span(bend, to)] : [span(from, to)];
+  const points = [from, ...(bends ?? []), to];
+  return points.slice(1).map((point, i) => span(points[i], point));
 }
 
 export function leaderMeets(

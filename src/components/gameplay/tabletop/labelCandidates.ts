@@ -111,16 +111,26 @@ export function preferredNamedPlacement(
   ) => ILabelPlacement,
   searchFurther = false,
   nearbyNames = false,
-  /** A control or notice hides the whole piece, so no leader can reach it. */
+  routed?: (candidate: ICandidate) => ILabelPlacement | null,
+  /** One control or notice hides the whole piece: no line can reach it. */
   hidden = false,
 ): ILabelPlacement | null {
+  const connected = (tag: ILabelPlacement) => hidden || tag.leader !== null;
   for (const candidate of candidates) {
-    if (candidate.detail === LabelDetail.Arrow && !nearbyNames) continue;
+    if (candidate.detail === LabelDetail.Arrow) {
+      if (!nearbyNames) continue;
+      // A bare arrow has no focus button, so a tappable name first takes
+      // any clear plate its connector can still reach.
+      for (const named of candidates) {
+        const tag = named.plate === TOUCH_PLATE ? routed?.(named) : null;
+        if (tag) return tag;
+      }
+    }
     for (const slot of candidate.slots) {
       const rect = rectFor(candidate, slot);
       if (!clear(rect, candidate.detail)) continue;
       const tag = place(candidate, slot, rect);
-      if (!nearbyNames || isHeadSlot(slot) || tag.leader) return tag;
+      if (!nearbyNames || isHeadSlot(slot) || connected(tag)) return tag;
     }
     for (const slot of candidate.slots) {
       if (!isHeadSlot(slot)) continue;
@@ -128,7 +138,7 @@ export function preferredNamedPlacement(
       if (rect && clear(rect, candidate.detail)) {
         if (!nearbyNames) return place(candidate, slot, rect);
         const lifted = place(candidate, LabelSlot.AboveHigh, rect);
-        if (lifted.leader) return lifted;
+        if (connected(lifted)) return lifted;
       }
     }
     if (nearbyNames && candidate.plate !== LABEL_PLATE_NORMAL) {
@@ -138,7 +148,6 @@ export function preferredNamedPlacement(
       // The near edge can sit beside a piece even when the centre of
       // the plate would be closer stacked underneath a neighbour's name.
       let best: ILabelPlacement | null = null;
-      let loose: ILabelPlacement | null = null;
       let distance = Infinity;
       const initial =
         candidate.plate === TOUCH_PLATE ? nearbyOffsets : perimeterOffsets;
@@ -159,18 +168,13 @@ export function preferredNamedPlacement(
             };
             if (!clear(rect, candidate.detail)) continue;
             const tag = place(candidate, slot, rect, search === fineOffsets);
-            if (!tag.leader) {
-              loose ??= tag;
-              continue;
-            }
+            if (!connected(tag)) continue;
             best = tag;
             distance = gap;
             break;
           }
         }
         if (best) return best;
-        // Keep the name beside the control instead of losing the piece.
-        if (hidden && loose) return loose;
       }
     }
   }
