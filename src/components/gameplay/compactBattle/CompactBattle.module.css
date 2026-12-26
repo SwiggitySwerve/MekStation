@@ -606,11 +606,12 @@
   pointer-events: none;
 }
 /* The viewer stays on their own side when the camera follows an enemy. */
-.controls .viewerSide > div {
-  display: flex;
+.controls .viewerSide {
   width: fit-content;
   max-width: var(--unit-name-width);
   margin: 0 3px 2px;
+}
+.controls .viewerSide > div {
   padding: 3px 9px;
   border-radius: 6px;
   background: var(--tactical-surface);
@@ -1854,6 +1855,11 @@ section.panel[data-battle-panel='roster'] {
      row stays readable, and the lower unit stays clear of the open list. */
   .battle[data-finished] .controls .viewerSide {
     display: contents;
+  }
+  .battle[data-finished] .controls .viewerSide > div {
+    width: fit-content;
+    max-width: var(--unit-name-width);
+    margin: 0 3px 2px;
   }
   /* A unit's full name must fit beside the round. */
   .resultDot {
