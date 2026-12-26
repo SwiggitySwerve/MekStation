@@ -66,7 +66,8 @@ export async function join(
   if (verdict === 'wrong') return retry(401, 'That code is not right.');
   const earlier = sessionOf(req, game);
   if (!(await mayEnterGame(game, guests.returning(earlier))))
-    return retry(409, BATTLE_STARTED);
+    // The right code identified this battle, even on a first visit to /.
+    return writeEntryPage(res, 409, BATTLE_STARTED, '', game.matchId);
   const admitted = await guests.admit(name.data, earlier);
   if (!admitted) return retry(429, 'No more players can join.');
   redirect(res, doorGamePage(game), seatCookies(game, admitted.session));

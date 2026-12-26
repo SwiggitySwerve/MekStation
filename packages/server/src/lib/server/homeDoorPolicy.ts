@@ -126,6 +126,24 @@ export function doorGamePage({ roomCode, campaignId }: IDoorGame): string {
     : `/multiplayer/lobby/${encodeURIComponent(roomCode)}`;
 }
 
+function lobbyPageId(path: string): string | undefined {
+  return /^\/multiplayer\/lobby\/([^/]+)$/.exec(path)?.[1];
+}
+
+/** Only explicit match ids identify a game. A room code can be reused. */
+export function bookmarkedGame(
+  path: string,
+  query: string,
+): string | undefined {
+  const id = lobbyPageId(path);
+  if (!id) return undefined;
+  if (!query) return isValidUUID(id) ? id : undefined;
+  const entry = readHomeEntry(query);
+  return entry?.matchId && !entry.code && isValidUUID(entry.matchId)
+    ? entry.matchId
+    : undefined;
+}
+
 const gameQuery = (game: IDoorGame) =>
   '?game=' + encodeURIComponent(game.matchId);
 
@@ -178,7 +196,7 @@ export function allowedDoorRoute(
   if (raw !== path || !read) return null;
   if (campaign && isCampaignPage(path, query, campaign)) return 'app';
   if (!campaign && target === confirmedBattlePage(game)) return 'app';
-  const code = /^\/multiplayer\/lobby\/([^/]+)$/.exec(path)?.[1];
+  const code = lobbyPageId(path);
   const former =
     !campaign &&
     get &&
@@ -189,9 +207,7 @@ export function allowedDoorRoute(
   if (former && query) {
     if (query === gameQuery(game)) return 'home';
     // Ordinary lobbies get a UUID at creation. A scanned code belongs only at root.
-    const entry = readHomeEntry(query);
-    if (entry?.matchId && !entry.code && isValidUUID(entry.matchId))
-      return 'check-battle';
+    if (bookmarkedGame(path, query)) return 'check-battle';
   }
   if (query !== '') return null;
   if (path === '/' || path === '/multiplayer') return 'home';

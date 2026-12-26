@@ -3,6 +3,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { joinCoopCampaign } from '@/pages-modules/gameplay/campaigns/joinCoopCampaign';
 import { encodeTokenForWire } from '@/types/multiplayer/Player';
+import { RECONNECT_MAX_MS } from '@/types/multiplayer/Protocol';
 
 import { HomeDoorGate } from '../HomeDoorGate';
 import { readMultiplayerToken } from '../multiplayerAuthTokenStore';
@@ -91,6 +92,69 @@ it('requires the game the guest confirmed even if the listener changes while the
   expect(await screen.findByText(/Ask the host/)).toBeVisible();
   expect(screen.queryByText('the page')).toBeNull();
   expect(readMultiplayerToken('ABC234')).toBeNull();
+});
+
+const running = 'd61952a7-49e4-4be6-924a-cff0968b8527';
+
+it.each<Record<string, string>>([
+  { roomCode: running },
+  { roomCode: 'ABC234', game: running },
+])(
+  'keeps the chosen battle across an interrupted first load at $roomCode',
+  async (query) => {
+    document.cookie = 'mekstation_door=1; Path=/';
+    mockRouter.query = query;
+    jest.useFakeTimers();
+    try {
+      fetchMock
+        .mockRejectedValueOnce(new Error('host restarting'))
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            token,
+            displayName: 'Robin',
+            matchId: running,
+            roomCode: query.roomCode,
+          }),
+        });
+      render(page());
+      const retry = await screen.findByRole('link', { name: 'Enter Code' });
+      expect(retry).toHaveAttribute('href', '/?game=' + running);
+      expect(screen.getByText('Waiting for the Host')).toBeVisible();
+      expect(screen.queryByText('the page')).toBeNull();
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(RECONNECT_MAX_MS);
+      });
+      expect(screen.getByText('the page')).toBeVisible();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  },
+);
+
+it('stops the initial retry when a different game answers a running bookmark', async () => {
+  document.cookie = 'mekstation_door=1; Path=/';
+  mockRouter.query = { roomCode: running };
+  jest.useFakeTimers();
+  try {
+    fetchMock.mockRejectedValueOnce(new Error('host restarting'));
+    render(page());
+    await screen.findByRole('link', { name: 'Enter Code' });
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(RECONNECT_MAX_MS * 3);
+    });
+    expect(screen.getByText('Invitation Needed')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Enter Code' })).toHaveAttribute(
+      'href',
+      '/?game=' + running,
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText('the page')).toBeNull();
+    expect(readMultiplayerToken('ABC234')).toBeNull();
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 it('an hourly renewal cannot replace this tab’s confirmed seat with another game', async () => {

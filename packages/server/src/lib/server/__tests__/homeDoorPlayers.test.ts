@@ -14,7 +14,7 @@ import { WebSocket, WebSocketServer } from 'ws';
 import type { MatchStatus } from '@/types/multiplayer/MatchStatus';
 
 import { BATTLE_STARTED } from '@/lib/multiplayer/homeDoorGame';
-import { scanLink } from '@/lib/multiplayer/homeDoorStatus';
+import { homeEntry, scanLink } from '@/lib/multiplayer/homeDoorStatus';
 import {
   startRewindableDuel,
   WARM_RECONNECT_GUEST,
@@ -425,40 +425,70 @@ it('prior lobby observers cannot fill returning player places after a restart', 
   expect(await playerOf(robin)).toBe(seat);
 });
 
-it('keeps a scanned game on the form through a retry and a listener switch', async () => {
-  const page = await ask(scanLink(url, code, MATCH).slice(url.length));
-  const bound = (html: string) =>
-    html.match(/name="returnMatchId" value="([\w-]+)"/)?.[1];
-  const returnMatchId = bound(await page.text());
-  expect(returnMatchId).toBe(MATCH);
-  const submit = (entered: string, cookie = '') =>
-    fetch(url + '/door/return', {
-      method: 'POST',
-      headers: { cookie },
-      redirect: 'manual',
-      body: new URLSearchParams({
-        code: entered,
-        name: 'Robin',
-        returnMatchId: returnMatchId!,
-      }),
-    });
-  const retry = await submit('wrong');
-  expect(retry.status).toBe(401);
-  expect(bound(await retry.text())).toBe(MATCH);
-  const other = 'd49117e4-8e91-4315-809f-b3c19c1219b0';
-  await store.updateMatchMeta(MATCH, { roomCode: null });
-  await store.createMatch({
-    ...warmReconnectMeta,
-    matchId: other,
-    status: 'lobby',
-    roomCode: 'ABC234',
-  });
-  await openDoor(other);
-  const blair = await cookieOf('Blair');
-  const saved = store.homeGuests.list(other);
-  const refused = await submit(code, blair);
-  expect(refused.status).toBe(412);
-  expect(refused.headers.getSetCookie()).toEqual([]);
-  expect(await refused.text()).toContain('Open the Current Game');
-  expect(store.homeGuests.list(other)).toEqual(saved);
+it('keeps the chosen game on How to Rejoin even if the open game changed', async () => {
+  const visitor = await cookieOf('Robin');
+  setBattle('active', 'another-player');
+  const selected = 'd61952a7-49e4-4be6-924a-cff0968b8527';
+  for (const target of [
+    homeEntry(selected),
+    scanLink('', code, selected),
+    PAGE + '?game=' + selected,
+    '/multiplayer/lobby/' + selected,
+  ]) {
+    const response = await ask(target, visitor);
+    expect(response.status).toBe(409);
+    const html = await response.text();
+    expect(html).toContain('How to Rejoin');
+    expect(html).toContain('action="/door/return"');
+    expect(html).toContain('name="returnMatchId" value="' + selected + '"');
+  }
 });
+
+it.each(['scan', 'visitor', 'first visit'])(
+  'keeps a chosen game from a %s through a retry and listener switch',
+  async (kind) => {
+    const visitor = await cookieOf('Visitor');
+    setBattle('active', 'another-player');
+    const page =
+      kind === 'scan'
+        ? await ask(scanLink(url, code, MATCH).slice(url.length))
+        : kind === 'visitor'
+          ? await ask(homeEntry(MATCH), visitor)
+          : await enter('Robin');
+    expect(page.status).toBe(kind === 'scan' ? 200 : 409);
+    const bound = (html: string) =>
+      html.match(/name="returnMatchId" value="([\w-]+)"/)?.[1];
+    const returnMatchId = bound(await page.text());
+    expect(returnMatchId).toBe(MATCH);
+    const submit = (entered: string, cookie = '') =>
+      fetch(url + '/door/return', {
+        method: 'POST',
+        headers: { cookie },
+        redirect: 'manual',
+        body: new URLSearchParams({
+          code: entered,
+          name: 'Robin',
+          returnMatchId: returnMatchId!,
+        }),
+      });
+    const retry = await submit('wrong');
+    expect(retry.status).toBe(401);
+    expect(bound(await retry.text())).toBe(MATCH);
+    const other = 'd49117e4-8e91-4315-809f-b3c19c1219b0';
+    await store.updateMatchMeta(MATCH, { roomCode: null });
+    await store.createMatch({
+      ...warmReconnectMeta,
+      matchId: other,
+      status: 'lobby',
+      roomCode: 'ABC234',
+    });
+    await openDoor(other);
+    const blair = await cookieOf('Blair');
+    const saved = store.homeGuests.list(other);
+    const refused = await submit(code, blair);
+    expect(refused.status).toBe(412);
+    expect(refused.headers.getSetCookie()).toEqual([]);
+    expect(await refused.text()).toContain('Open the Current Game');
+    expect(store.homeGuests.list(other)).toEqual(saved);
+  },
+);

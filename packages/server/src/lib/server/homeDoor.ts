@@ -48,6 +48,7 @@ import {
 import { returningGuest } from './homeDoorPlayers';
 import {
   allowedDoorRoute,
+  bookmarkedGame,
   confirmedBattlePage,
   doorGamePage,
   doorHeadersOk,
@@ -216,8 +217,21 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
         target.path === RETURN_TO_GAME,
       );
     const guest = await returningGuest(seats, session);
-    if (guest === 'not-playing')
-      return writeEntryPage(res, 409, BATTLE_STARTED);
+    if (guest === 'not-playing') {
+      // A visitor can leave this form open while the host changes games.
+      const selected =
+        entry?.matchId ??
+        (isGet && target
+          ? bookmarkedGame(target.path, target.query)
+          : undefined);
+      return writeEntryPage(
+        res,
+        409,
+        BATTLE_STARTED,
+        '',
+        selected ?? game.matchId,
+      );
+    }
     if (!guest || !session) {
       return target?.path === '/' && isGet
         ? writeEntryPage(
