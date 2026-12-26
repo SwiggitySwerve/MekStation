@@ -3,10 +3,11 @@
  * both read it here, so an order the screen offers is one the server takes.
  *
  * Each player commands only their own unit (owner decision, 24 December
- * 2026). While its owner is away, one teammate stands in for them.
+ * 2026). While its owner is away, a teammate or the computer stands in.
  */
 import type { IGameState } from '@/types/gameplay/GameSessionInterfaces';
 
+import { isSpectatorPlayer } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import {
   battleSidesOfSeats,
   unitsOfSeats,
@@ -137,17 +138,20 @@ export function fieldCommands(
 }
 
 /**
- * Whether another player of the side still commands a unit on the field. One
- * player then cannot concede the battle for both.
+ * Whether another player of the side who is here has a unit on the field. One
+ * player then cannot concede the battle for both. Somebody who is away is not
+ * asked, whoever plays their units meanwhile.
  */
 export function teammateStillFights(
   owners: UnitOwners,
   units: BattleUnits,
   side: string,
   playerId: string,
+  isHere: (playerId: string) => boolean,
 ): boolean {
   return fieldCommands(owners, units).some(
-    (unit) => unit.side === side && unit.commander !== playerId,
+    (unit) =>
+      unit.side === side && unit.owner !== playerId && isHere(unit.owner),
   );
 }
 
@@ -178,30 +182,57 @@ export function missionTakeOverPlayer(
   );
 }
 
-/**
- * Whether the host may take over the seat now: its player is being waited
- * for and is on a side of the host's own. A seat on another side would show the
- * host both hands, so that one goes to a teammate there or to the computer.
- */
-export function mayTakeOverSeat(
+/** Every other player who is here, with whether they share the seat's side. */
+function playersBeside(
   seats: readonly IMatchSeat[],
-  awaitedSlots: readonly string[],
   slotId: string,
+  isHere: (playerId: string) => boolean,
+): readonly { readonly playerId: string; readonly teammate: boolean }[] {
+  const playing = seats.filter(isPlayingSeat);
+  const sides = battleSidesOfSeats(playing);
+  const seat = playing.find((each) => each.slotId === slotId);
+  const others = new Map<string, boolean>();
+  for (const { kind, occupant, side } of playing) {
+    if (kind !== 'human' || !occupant || !seat?.occupant) continue;
+    const { playerId } = occupant;
+    if (playerId === seat.occupant.playerId || !isHere(playerId)) continue;
+    const teammate = sides.get(side) === sides.get(seat.side);
+    others.set(playerId, teammate || others.get(playerId) === true);
+  }
+  return Array.from(others, ([playerId, teammate]) => ({ playerId, teammate }));
+}
+
+/**
+ * Who may command the units of the seat while its player is away: the
+ * teammates who are here. Anybody else would see for two sides, or play
+ * against their own orders.
+ */
+export function standInsFor(
+  seats: readonly IMatchSeat[],
+  slotId: string,
+  isHere: (playerId: string) => boolean,
+): readonly string[] {
+  return playersBeside(seats, slotId, isHere).flatMap(
+    ({ playerId, teammate }) => (teammate ? [playerId] : []),
+  );
+}
+
+/**
+ * Who decides that the player of a seat is away and who plays for them (owner
+ * decision, 25 December 2026): a game master who holds no side; without one
+ * the teammates who are here; without those everybody else who is here. All
+ * who decide have to give the same answer.
+ */
+export function awayDeciders(
+  seats: readonly IMatchSeat[],
   hostPlayerId: string,
-): boolean {
-  const playing = seats.filter(
-    (seat) => seat.kind === 'human' && seat.occupant,
-  );
-  const sides = battleSidesOfSeats(seats.filter(isPlayingSeat));
-  const awaited = playing.find((seat) => seat.slotId === slotId);
-  return (
-    awaited !== undefined &&
-    awaited.occupant?.playerId !== hostPlayerId &&
-    awaitedSlots.includes(slotId) &&
-    playing.some(
-      (seat) =>
-        seat.occupant?.playerId === hostPlayerId &&
-        sides.get(seat.side) === sides.get(awaited.side),
-    )
-  );
+  slotId: string,
+  isHere: (playerId: string) => boolean,
+): readonly string[] {
+  if (isSpectatorPlayer(seats, hostPlayerId))
+    return isHere(hostPlayerId) ? [hostPlayerId] : [];
+  const teammates = standInsFor(seats, slotId, isHere);
+  return teammates.length > 0
+    ? teammates
+    : playersBeside(seats, slotId, isHere).map(({ playerId }) => playerId);
 }

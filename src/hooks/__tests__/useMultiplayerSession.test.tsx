@@ -66,13 +66,7 @@ const pauseMessage: IServerMessage = {
   graceRemainingMs: 30_000,
   pendingExpiresAtMs: 40_000,
 };
-const timeoutMessage: IServerMessage = {
-  kind: 'SeatTimedOut',
-  matchId: 'match-1',
-  ts,
-  slotId: 'bravo-1',
-  playerId: 'pid_opp',
-};
+const abort = () => useGameplayStore.getState().setLocalMatchStatus('aborted');
 
 function mountLifecycleSession() {
   const sockets: MockSocket[] = [];
@@ -193,43 +187,11 @@ describe('useMultiplayerSession terminal lifecycle', () => {
     },
   );
 
-  it('removes the pause overlay on timeout and keeps terminal state through recovery', () => {
-    const { result, sockets, unmount } = mountLifecycleSession();
-    act(() => {
-      sockets[0].emit(pauseMessage);
-      sockets[0].emit(timeoutMessage);
-    });
-    expect(result.current.status).toBe('error');
-    expect(result.current.pausedInfo).toBeNull();
-    expect(result.current.error?.code).toBe('SEAT_TIMED_OUT');
-    const terminalError = result.current.error;
-    const aborted = useGameplayStore.getState();
-    for (const recovery of ['ready', 'MatchResumed', 'MatchPaused'] as const) {
-      act(() => {
-        if (recovery === 'ready') emitReplay(sockets[0], []);
-        else if (recovery === 'MatchPaused') sockets[0].emit(pauseMessage);
-        else sockets[0].emit({ kind: recovery, matchId: 'match-1', ts });
-      });
-      expect(result.current.status).toBe('error');
-      expect(result.current.pausedInfo).toBeNull();
-      expect(result.current.error).toBe(terminalError);
-      expect(useGameplayStore.getState()).toBe(aborted);
-    }
-    // Terminal presentation cannot discard the server's conceded outcome history.
-    const events = buildEventLog().events;
-    act(() => emitReplay(sockets[0], events));
-    expect(result.current.mirrorEvents.map((event) => event.id)).toEqual(
-      events.map((event) => event.id),
-    );
-    expect(result.current.status).toBe('error');
-    unmount();
-  });
-
   it('clears pause presentation on close without resetting an aborted match', () => {
     const { result, sockets, unmount } = mountLifecycleSession();
     act(() => {
       sockets[0].emit(pauseMessage);
-      sockets[0].emit(timeoutMessage);
+      abort();
       sockets[0].emit({
         kind: 'Close',
         matchId: 'match-1',
@@ -249,7 +211,7 @@ describe('useMultiplayerSession terminal lifecycle', () => {
     (status) => {
       const { sockets, unmount } = mountLifecycleSession();
       act(() =>
-        sockets[0].emit(status === 'paused' ? pauseMessage : timeoutMessage),
+        status === 'paused' ? sockets[0].emit(pauseMessage) : abort(),
       );
       unmount();
       expect(useGameplayStore.getState()).toMatchObject({
@@ -266,10 +228,10 @@ describe('useMultiplayerSession terminal lifecycle', () => {
   it('resets when the match changes and ignores disposed socket callbacks', () => {
     const { result, sockets, rerender, unmount } = mountLifecycleSession();
     const staleMessage = sockets[0].onmessage;
-    act(() => sockets[0].emit(timeoutMessage));
+    act(() => sockets[0].emit(pauseMessage));
     rerender({ matchId: 'match-2' });
     expect(useGameplayStore.getState().localMatchStatus).toBe('live');
-    act(() => staleMessage?.({ data: JSON.stringify(timeoutMessage) }));
+    act(() => staleMessage?.({ data: JSON.stringify(pauseMessage) }));
     expect(useGameplayStore.getState().localMatchStatus).toBe('live');
     expect(result.current.error).toBeNull();
     unmount();
@@ -406,7 +368,7 @@ describe('useMultiplayerSession reconnect lifecycle', () => {
     expect(result.current.status).toBe('paused');
     expect(result.current.error).toEqual({
       code: 'MATCH_PAUSED',
-      reason: 'Waiting for opponent to reconnect (30 seconds remaining)...',
+      reason: 'Waiting for a player to come back.',
     });
     expect(useGameplayStore.getState().localMatchStatus).toBe('guestPending');
     expect(

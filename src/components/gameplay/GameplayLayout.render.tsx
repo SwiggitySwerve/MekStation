@@ -46,6 +46,7 @@ import type {
 } from './TacticalActionDock';
 import type { PhaseAdvanceControlProps } from './TacticalTurnRail';
 
+import { useFindRows } from './battleLog/useFindRows';
 import { BattleSidesProvider } from './battleSidesContext';
 import { C3NetworkOrder } from './C3NetworkOrder';
 import { PlayableBattle } from './compactBattle/PlayableBattle';
@@ -253,9 +254,10 @@ export function GameplayLayoutView(
           onPass: () => onAction('pass-activation', { unitId: activeId }),
         }
       : undefined;
+  const logged = useFindRows(session, visibleEvents, viewerSideOf(view));
   const eventLog = (
     <GameplayEventLogSlot
-      visibleEvents={visibleEvents}
+      visibleEvents={logged}
       collapsed={layout.eventLogCollapsed}
       onCollapsedChange={onEventLogCollapsedChange}
       actorLookup={eventActorLookup}

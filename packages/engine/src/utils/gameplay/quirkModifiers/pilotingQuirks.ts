@@ -8,7 +8,7 @@ import {
 } from '@/lib/spa/neuralInterface';
 import { PSRTrigger } from '@/types/gameplay/PSRTriggerCodes';
 
-import { UNIT_QUIRK_IDS, hasQuirk } from './catalog';
+import { findQuirk, UNIT_QUIRK_IDS, hasQuirk } from './catalog';
 
 const SMALL_PILOT_ABILITY_ID = 'small_pilot';
 
@@ -38,29 +38,30 @@ function isStandingUpPSR(reasonCode: PilotingQuirkPSRReason): boolean {
 }
 
 /**
- * PSR modifier from piloting quirks.
+ * Each piloting quirk that changes a PSR, by name, with what it adds.
  * @param unitQuirks - Unit's quirk identifiers
  * @param isTerrainPSR - Whether this PSR was triggered by terrain
  * @param reasonCode - Canonical PSR reason/trigger for source-scoped quirks
  * @param basePilotingSkill - Unmodified piloting skill before PSR modifiers
  * @param pilotAbilities - Pilot ability identifiers that can gate quirk behavior
  * @param nativeDNI - Native game mode and verified DNI cockpit hardware
- * @returns Modifier to add to PSR target number
  */
-export function calculatePilotingQuirkPSRModifier(
+export function pilotingQuirkPSRModifiers(
   unitQuirks: readonly string[],
   isTerrainPSR: boolean,
   reasonCode?: PilotingQuirkPSRReason,
   basePilotingSkill?: number,
   pilotAbilities: readonly string[] = [],
   nativeDNI: IActiveDNIOptions = {},
-): number {
-  let modifier = 0;
+): readonly { readonly name: string; readonly value: number }[] {
+  const modifiers: { name: string; value: number }[] = [];
+  const add = (quirk: string, value: number) =>
+    modifiers.push({ name: findQuirk(quirk)?.name ?? quirk, value });
 
   // Stable: -1 to kick, push and trip PSRs only, MegaMek 48fcb2f64
   // TWGameManager.java:17293, called from 12876, 14849 and 15005.
   if (hasQuirk(unitQuirks, UNIT_QUIRK_IDS.STABLE) && isStablePSR(reasonCode)) {
-    modifier -= 1;
+    add(UNIT_QUIRK_IDS.STABLE, -1);
   }
 
   // MegaMek 48fcb2f64 Entity.java:8939-8946: active native DNI suppresses HTP.
@@ -68,7 +69,7 @@ export function calculatePilotingQuirkPSRModifier(
     hasQuirk(unitQuirks, UNIT_QUIRK_IDS.HARD_TO_PILOT) &&
     !hasActiveDNI(pilotAbilities, nativeDNI)
   ) {
-    modifier += 1;
+    add(UNIT_QUIRK_IDS.HARD_TO_PILOT, 1);
   }
 
   // Cramped Cockpit: MegaMek suppresses this penalty for Small Pilot.
@@ -76,7 +77,7 @@ export function calculatePilotingQuirkPSRModifier(
     hasQuirk(unitQuirks, UNIT_QUIRK_IDS.CRAMPED_COCKPIT) &&
     !pilotAbilities.includes(SMALL_PILOT_ABILITY_ID)
   ) {
-    modifier += 1;
+    add(UNIT_QUIRK_IDS.CRAMPED_COCKPIT, 1);
   }
 
   // Easy to Pilot: MegaMek gates relief to pilots worse than 3.
@@ -86,7 +87,7 @@ export function calculatePilotingQuirkPSRModifier(
     basePilotingSkill > 3 &&
     isEasyToPilotPSR(isTerrainPSR, reasonCode)
   ) {
-    modifier -= 1;
+    add(UNIT_QUIRK_IDS.EASY_TO_PILOT, -1);
   }
 
   // No/Minimal Arms: MegaMek applies +2 only to stand-up PSRs.
@@ -94,15 +95,25 @@ export function calculatePilotingQuirkPSRModifier(
     hasQuirk(unitQuirks, UNIT_QUIRK_IDS.NO_ARMS) &&
     isStandingUpPSR(reasonCode)
   ) {
-    modifier += 2;
+    add(UNIT_QUIRK_IDS.NO_ARMS, 2);
   }
 
   // Unbalanced: +1 to terrain PSRs only
   if (isTerrainPSR && hasQuirk(unitQuirks, UNIT_QUIRK_IDS.UNBALANCED)) {
-    modifier += 1;
+    add(UNIT_QUIRK_IDS.UNBALANCED, 1);
   }
 
-  return modifier;
+  return modifiers;
+}
+
+/** What {@link pilotingQuirkPSRModifiers} add to the target number together. */
+export function calculatePilotingQuirkPSRModifier(
+  ...check: Parameters<typeof pilotingQuirkPSRModifiers>
+): number {
+  return pilotingQuirkPSRModifiers(...check).reduce(
+    (sum, { value }) => sum + value,
+    0,
+  );
 }
 
 /** Quirks on an aircraft's control roll (MegaMek 48fcb2f64 Aero.java:1585). */

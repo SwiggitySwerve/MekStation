@@ -303,7 +303,7 @@ describe('ServerMatchHost stream generation across rewinds', () => {
         );
         expect(
           guest.latest().reads.filter((frame) => frame.kind === 'IntentAck'),
-        ).toHaveLength(committed ? 1 : 0);
+        ).toHaveLength(1);
         const after = await typesIn(store);
         expect(after).toEqual([...before, GameEventType.PhaseChanged]);
         expect(guest.applied).toEqual(after);

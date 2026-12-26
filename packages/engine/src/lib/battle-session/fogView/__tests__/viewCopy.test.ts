@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 
-import type { IGameCreatedPayload } from '@/types/gameplay';
+import type { IGameCreatedPayload, IUnitGameState } from '@/types/gameplay';
 import type { FogAudience } from '@/types/gameplay/FogView';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
@@ -48,6 +48,7 @@ describe.each(AUDIENCES)('the views of %s', (audience: FogAudience) => {
         },
         audience,
         contacts: contactsOf(knowledge, audience),
+        flightInSight: (unit: IUnitGameState) => unit,
       };
       expect(JSON.stringify(buildFogView(source, copy))).toBe(
         JSON.stringify(buildFogView(source)),

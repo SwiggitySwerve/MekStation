@@ -47,6 +47,7 @@ import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 import type { IMatchSeat, TeamLayout } from '@/types/multiplayer/Lobby';
 import type { MatchStatus } from '@/types/multiplayer/MatchStatus';
+import type { IAwayState } from '@/types/multiplayer/Protocol';
 import type { IUnitPick } from '@/types/multiplayer/UnitPick';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 import type { IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
@@ -155,8 +156,8 @@ export interface ISealedPick {
   /** The computer seat it is for; absent for the player's own seats. */
   readonly slotId?: string;
   /**
-   * The own seat it was made for. A choice whose seat its player has left
-   * goes with them to another one. Absent in a lobby stored before a player
+   * The own seat it counts for. A choice whose seat its player has left goes
+   * with them to another one and then counts for that one. Absent in a lobby stored before a player
    * could bring several units.
    */
   readonly ownSlotId?: string;
@@ -253,6 +254,11 @@ export interface IMatchMeta {
     };
   };
   /**
+   * Who counts as away in the running battle, and the answers still open.
+   * Absent on rows from before it existed, and while there is nothing.
+   */
+  readonly away?: IAwayState;
+  /**
    * Compare-and-swap token for metadata writes. Every `updateMatchMeta`,
    * `updateMatchMetaIf` and `closeMatch` bumps it; an event append does not.
    * Absent on rows written before it existed, which read as 0 (see
@@ -289,6 +295,7 @@ export type IMatchMetaPatch = Partial<
     | 'sealedPicks'
     | 'coopSessionEndedAt'
     | 'firstHost'
+    | 'away'
   >
 > & {
   readonly roomCode?: string | null;

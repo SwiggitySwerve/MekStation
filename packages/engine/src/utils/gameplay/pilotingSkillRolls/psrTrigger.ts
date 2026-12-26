@@ -17,10 +17,12 @@ const TERRAIN_PSR_TRIGGERS = new Set<PSRTrigger>([
   PSRTrigger.EnteringBuilding,
 ]);
 
-export function getPSRTrigger(psr: IPendingPSR): PSRTrigger {
+type TriggeredPSR = Pick<IPendingPSR, 'reasonCode' | 'triggerSource'>;
+
+export function getPSRTrigger(psr: TriggeredPSR): PSRTrigger {
   return (psr.reasonCode ?? psr.triggerSource) as PSRTrigger;
 }
 
-export function isTerrainPSR(psr: IPendingPSR): boolean {
+export function isTerrainPSR(psr: TriggeredPSR): boolean {
   return TERRAIN_PSR_TRIGGERS.has(getPSRTrigger(psr));
 }

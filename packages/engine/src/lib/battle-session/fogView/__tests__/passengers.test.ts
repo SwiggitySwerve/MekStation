@@ -64,6 +64,7 @@ it('shows who rides in a carrier in sight, as far as the carrier is known', () =
   const frame = fold.next(boards());
   expect(frame?.events.map(({ payload }) => payload)).toEqual([
     { unitId: RIDER, carrierId: CARRIER, turn: 1 },
+    { unitId: RIDER, detail: 'contact', bySight: true },
   ]);
   const { passengers, units } = stateOf(fold);
   expect(units[RIDER]).toBeUndefined();

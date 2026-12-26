@@ -28,7 +28,7 @@ const STATE_SIGNS: Partial<
 };
 
 const STATE_TEXT: Readonly<Record<AwayGameState, string>> = {
-  following: 'A copy is kept here.',
+  following: 'A copy of each battle is kept here once it is over.',
   away: 'Your friend’s computer does not answer. It is asked again by itself.',
   'needs-code': 'Your friend opened the game again. Join with the new code.',
   finished: 'The battle is in your Replay Library.',

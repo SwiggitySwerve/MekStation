@@ -269,15 +269,21 @@ const REVEALED: Record<IUnitRevealedPayload['detail'], string> = {
   exact: 'The game master revealed everything about it',
 };
 
+const FOUND: Record<IUnitRevealedPayload['detail'], string> = {
+  contact: 'Came into sight: its position is known',
+  identified: 'Identified: its position and rough condition are known',
+  exact: 'Fully known',
+};
+
 const COMMAND_CHANGED_BY: Record<IUnitControlChangedPayload['reason'], string> =
   {
     'owner-disconnected':
-      'Command changed: player lost connection, a teammate stands in',
+      'Command changed: player is away, a teammate stands in',
     'controller-disconnected':
-      'Command changed: stand-in lost connection, another teammate stands in',
+      'Command changed: stand-in is away, another teammate stands in',
     'owner-returned': 'Command changed: player is back',
     'given-to-computer':
-      'Command changed: player lost connection, the computer takes over',
+      'Command changed: player is away, the computer stands in',
   };
 
 function correctedLocation({
@@ -776,7 +782,9 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.UnitRevealed]: condition<IUnitRevealedPayload>(
     'Revealed by the game master',
     (p, _unitName, sides) =>
-      `${REVEALED[p.detail]}${p.toSide ? ` to ${turnSideLabel(p.toSide, sides)}` : ''}`,
+      p.bySight
+        ? FOUND[p.detail]
+        : `${REVEALED[p.detail]}${p.toSide ? ` to ${turnSideLabel(p.toSide, sides)}` : ''}`,
   ),
   [GameEventType.UnitRetreated]: condition<IUnitRetreatedPayload>(
     'Left the battlefield',

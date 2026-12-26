@@ -7,27 +7,12 @@ import {
 import { attachedGroups } from '../bodies/attach';
 import { enforcer } from '../bodies/enforcer';
 import list from '../bodies/enforcer/parts.json';
-import {
-  areaOf,
-  areaVector,
-  bounds,
-  type IBounds,
-  windingAt,
-} from '../bodies/measure';
-import {
-  add,
-  cross,
-  dot,
-  mul,
-  sub,
-  toIndexed,
-  unit,
-  type Vec3,
-} from '../bodies/mesh';
+import { bounds, type IBounds } from '../bodies/measure';
+import { add, cross, dot, mul, sub, unit, type Vec3 } from '../bodies/mesh';
 import { partFinishes } from '../bodies/sculpted';
 import { prepareSculpture } from '../convert';
-import { rayHits } from '../gallery/rayHits';
 import { describeBody, describeSoundBody } from './bodyFiles.test-support';
+import { partHits, sharedPlanes } from './bodySurface.test-support';
 
 const names = enforcer.parts.map(([name]) => name);
 const painted = (material: M) =>
@@ -140,19 +125,9 @@ describeBody('enforcer', ({ body, parts, raw }) => {
     if (!found.length) throw Error('Missing part ' + pattern);
     return bounds(found.flatMap((p) => p.mesh));
   };
+  const hits = partHits(parts);
   /** The first part that a ray meets, and how far away it is. */
-  const firstHit = (from: Vec3, ray: Vec3) =>
-    parts
-      .flatMap(({ name, mesh }) => {
-        const surface = {
-          group: G.Upper,
-          material: M.Armor,
-          normals: new Float32Array(),
-          ...toIndexed(mesh),
-        };
-        return rayHits([surface], from, ray).map((far) => ({ name, far }));
-      })
-      .sort((a, b) => a.far - b.far)[0];
+  const firstHit = (from: Vec3, ray: Vec3) => hits(from, ray)[0];
 
   it('stands wide on both flat feet with the left one in front', () => {
     const left = box(/^ll-(foot-edge|spur-sole)/),
@@ -216,50 +191,12 @@ describeBody('enforcer', ({ body, parts, raw }) => {
     ).toEqual(['hd-lamp-box']);
   });
 
-  // Two paints in one plane flicker. Just outside such a face is open air, just
-  // behind it is a part of another paint. A line where two parts cross also
-  // counts a little, so each part may have a small area of it.
   it('has no face in the same plane as a face of another paint', () => {
-    const HAIR = 0.002;
-    const paint = (name: string) => body.finish(name).material;
-    const solid = windingAt(parts.flatMap((p) => p.mesh));
-    const others = new Map(
-      [...new Set(parts.map((p) => paint(p.name)))].map((own) => [
-        own,
-        windingAt(
-          parts.filter((p) => paint(p.name) !== own).flatMap((p) => p.mesh),
-        ),
-      ]),
-    );
-    const shared = parts.map(({ name, mesh }) => {
-      let area = 0;
-      for (const t of mesh) {
-        const size = areaOf([t]);
-        if (size < 0.01) continue;
-        const out = mul(unit(areaVector(t)), HAIR);
-        const n = Math.ceil(Math.sqrt(size / 0.1));
-        for (let i = 0; i < n; i++)
-          for (let j = 0; j < n - i; j++) {
-            const u = (i + 0.33) / n,
-              v = (j + 0.33) / n;
-            const spot = add(
-              add(mul(t[0], 1 - u - v), mul(t[1], u)),
-              mul(t[2], v),
-            );
-            if (
-              solid(add(spot, out)) === 0 &&
-              others.get(paint(name))!(sub(spot, out)) > 0
-            )
-              area += (2 * size) / (n * (n + 1));
-          }
-      }
-      return { name, area };
-    });
-    expect(shared.filter((s) => s.area > 1)).toEqual([]);
+    expect(sharedPlanes({ body, parts }, { ignoreGround: false })).toEqual([]);
   });
 
   // The converter averages the normals of all faces at a corner that are less
-  // than 43 degrees apart. A shallow panel or a soft edge then smears its
+  // than 14 degrees apart. A shallow panel or a soft edge then smears its
   // shading over the whole flat face, unless a narrow border keeps it off. The
   // map model has too few triangles for the borders and is not held to this.
   it('shades the flat rear faces of both calves evenly on the full model', async () => {

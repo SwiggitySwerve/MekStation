@@ -15,6 +15,7 @@ import {
   BLUE,
   delivered,
   EYES,
+  MASTER,
   frameOf,
   GREEN,
   heldBy,
@@ -191,12 +192,16 @@ describe('what the game master tells one side of three', () => {
   async function told(toSide?: string, detail: FogDetail = 'identified') {
     const store = await storeOf(OPENING);
     await ledByWatcher(store);
-    const { answer, news } = await ordered(store, [BLUE, RED, GREEN, EYES], {
-      kind: 'RevealUnit',
-      unitId: UNSEEN,
-      detail,
-      toSide,
-    } as never);
+    const { answer, news } = await ordered(
+      store,
+      [BLUE, RED, GREEN, EYES, MASTER],
+      {
+        kind: 'RevealUnit',
+        unitId: UNSEEN,
+        detail,
+        toSide,
+      } as never,
+    );
     return { store, answer, news };
   }
 

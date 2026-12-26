@@ -22,7 +22,7 @@ import {
   openingHidesMinefields,
   playerMinefieldEvents,
 } from '@/lib/battle-session/hiddenMinefields';
-import { isSecretOrder } from '@/lib/battle-session/sealedChoices';
+import { isKeptBack } from '@/lib/battle-session/sealedChoices';
 import {
   AuthorizedViewerError,
   AuthorizedViewerResolver,
@@ -30,10 +30,7 @@ import {
   type IAuthorizedViewer,
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
-import {
-  createMatchWireSealedChoiceAudienceContext,
-  isMatchWireSealedDeclaration,
-} from '@/lib/multiplayer/server/projection/MatchWireSealedChoices';
+import { createMatchWireSealedChoiceAudienceContext } from '@/lib/multiplayer/server/projection/MatchWireSealedChoices';
 import { MATCH_WIRE_PUBLICATION_BOUNDARY } from '@/lib/multiplayer/server/projection/ViewerPublicationBoundary';
 import {
   streamReplay,
@@ -88,6 +85,8 @@ export interface IServerMatchHostReplayContext {
   readonly pauseSnapshot: () => IMatchPaused | null;
   /** Whether the player has an open connection to this match. */
   readonly isConnected: (playerId: string) => boolean;
+  /** Connected players who are asked right now whether they are there. */
+  readonly askedPlayers: () => readonly string[];
   readonly viewerResolver: AuthorizedViewerResolver;
   readonly deliveryCursors: ViewerDeliveryCursors;
   readonly fogFrames: FogFrames;
@@ -146,7 +145,7 @@ export async function sendReplay(
           .events.find(
             (event) =>
               event.sequence < fromSeq &&
-              (isMatchWireSealedDeclaration(event) || isSecretOrder(event)) &&
+              isKeptBack(event) &&
               !held.has(event.sequence),
           )
       : undefined;
@@ -501,7 +500,12 @@ function sendLobbyBaseline(
   viewer: IAuthorizedViewer,
   meta: IMatchMeta,
 ): boolean {
-  const update = lobbyUpdate(meta, ctx.session.getSession(), ctx.isConnected);
+  const update = lobbyUpdate(
+    meta,
+    ctx.session.getSession(),
+    ctx.isConnected,
+    ctx.askedPlayers(),
+  );
   const guarded = MATCH_WIRE_PUBLICATION_BOUNDARY.guardBaseline(viewer, update);
   if (guarded.kind === 'failure') {
     closeUnprojectableSocket(ctx, socket);

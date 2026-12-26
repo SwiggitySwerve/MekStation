@@ -905,6 +905,24 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('asks for the invite once, and after a reload of the running match no more', async () => {
+    const invites = () =>
+      jest
+        .mocked(global.fetch)
+        .mock.calls.filter(([url]) => String(url).includes('/invites/')).length;
+    mockSession = baseSession('active');
+    const first = render(<LobbyPage />);
+    await unlockVault();
+    await screen.findByTestId('networked-game-surface');
+    expect(invites()).toBe(1);
+    first.unmount();
+    render(<LobbyPage />);
+    expect(
+      await screen.findByTestId('networked-game-surface'),
+    ).toBeInTheDocument();
+    expect(invites()).toBe(1);
+  });
+
   it('reports unavailable without calling the preview adapter when the head read fails', async () => {
     mockFetch(500);
     mockSession = baseSession('active');
@@ -1329,7 +1347,7 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
     };
   }
 
-  it('lets the host give the seat to the computer', async () => {
+  it('lets the only other player have the computer stand in', async () => {
     mockSession = paused(PLAYER_ID);
     render(<LobbyPage />);
     await unlockVault();
@@ -1396,12 +1414,27 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
     ).toBeVisible();
   });
 
-  it('does not offer it to a player who is not the host', async () => {
+  it('asks nobody who watches', async () => {
     mockSession = paused('pid_someone_else');
+    mockSession = {
+      ...mockSession,
+      lobbyState: {
+        ...mockSession.lobbyState!,
+        seats: mockSession.lobbyState!.seats.map((seat) =>
+          seat.occupant?.playerId === PLAYER_ID
+            ? {
+                ...seat,
+                occupant: { playerId: 'pid_someone_else', displayName: 'Dana' },
+              }
+            : seat,
+        ),
+      },
+    };
     render(<LobbyPage />);
     await unlockVault();
 
     const overlay = await screen.findByTestId('match-pause-overlay');
+    expect(overlay).toHaveTextContent('Dana decides who plays for Guest');
     expect(within(overlay).queryByRole('button', { name: /Computer/ })).toBe(
       null,
     );

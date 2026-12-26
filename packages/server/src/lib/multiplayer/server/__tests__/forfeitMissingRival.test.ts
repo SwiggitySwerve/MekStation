@@ -1,6 +1,6 @@
 /**
- * `ForfeitMatch` between players: the missing side loses. A host must not
- * be able to end a match so that a rival who is there loses it.
+ * `ForfeitMatch` between players: nobody can end a match so that another side
+ * loses it, whether that side is there or not.
  */
 
 import type { MatchStatus } from '@/lib/multiplayer/server/IMatchStore';
@@ -112,7 +112,7 @@ describe('ForfeitMatch between players', () => {
     expect(warn).toHaveBeenLastCalledWith(
       expect.any(String),
       expect.objectContaining({
-        diagnostic: 'forfeit-needs-the-rival-side-missing',
+        diagnostic: 'only-a-mission-is-forfeited',
       }),
     );
     expect(await match.ending()).toBeUndefined();
@@ -124,24 +124,19 @@ describe('ForfeitMatch between players', () => {
     await match.drop('pid_mate');
     expect(refused(await match.forfeit())).toBe(true);
     expect(await match.ending()).toBeUndefined();
-    // The refusal leaves the absent player's reconnect time running.
-    expect(match.host.getPendingPeersForTests()).toEqual([
-      { playerId: 'pid_mate', slotId: 'bravo-2' },
-    ]);
+    // The refusal leaves the absent player awaited.
+    expect(match.host.getAwaitedSlotsForTests()).toEqual(['bravo-2']);
     expect(match.host.isPausedForReconnect()).toBe(true);
     await match.host.closeMatch();
   });
 
-  it('makes the rival side lose when all of it is missing', async () => {
+  it('does not make a side lose when all of it is missing', async () => {
     const match = await open('active');
     await match.drop('pid_rival');
     await match.drop('pid_mate');
-    expect((await match.forfeit()).some(({ kind }) => kind === 'Error')).toBe(
-      false,
-    );
-    expect((await match.ending())?.payload).toMatchObject({
-      winner: 'player',
-    });
+    expect(refused(await match.forfeit())).toBe(true);
+    expect(await match.ending()).toBeUndefined();
+    await match.host.closeMatch();
   });
 
   it('is refused in the lobby, where nobody is waited for', async () => {

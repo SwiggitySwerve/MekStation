@@ -433,43 +433,6 @@ describe('M2 — Graceful Degradation on Host-Connection Loss', () => {
     expect(resumed).toBeDefined();
     store.close();
   });
-
-  it('grace expiry completes the match cleanly, never via the legacy abort', async () => {
-    jest.useFakeTimers();
-    try {
-      const store = new DurableMatchStore({ path: ':memory:' });
-      const matchId = 'grace-expiry';
-      const host = await makeActiveHost(store, matchId);
-
-      const hostSock = makeSocket();
-      const oppSock = makeSocket();
-      host.attachSocket(hostSock, 'pid_host');
-      host.attachSocket(oppSock, 'pid_opp');
-
-      // Host drops and never reconnects.
-      host.detachSocket(hostSock);
-      await flush();
-      expect(host.isPausedForReconnect()).toBe(true);
-
-      // Fast-forward past the grace window.
-      jest.advanceTimersByTime(RECONNECT_GRACE_MS + 1000);
-      // Flush the async grace-completion path.
-      await flush();
-
-      // The match terminated through the normal outcome path. The
-      // terminal GameEnded event must NOT carry reason 'aborted'.
-      const events = await store.getEvents(matchId);
-      const ended = events.find((e) => e.type === GameEventType.GameEnded);
-      expect(ended).toBeDefined();
-      if (ended) {
-        const payload = ended.payload as { readonly reason?: string };
-        expect(payload.reason).not.toBe('aborted');
-      }
-      store.close();
-    } finally {
-      jest.useRealTimers();
-    }
-  });
 });
 
 // =============================================================================

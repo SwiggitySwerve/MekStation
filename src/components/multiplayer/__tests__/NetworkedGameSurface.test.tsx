@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 
 import type { IClientLifecycleState } from '@/lib/multiplayer/client';
@@ -443,7 +444,7 @@ describe('NetworkedGameSurface — lifecycle', () => {
     });
     const overlay = screen.getByTestId('match-pause-overlay');
     expect(overlay).toHaveTextContent('Waiting for the GM to return.');
-    expect(overlay).toHaveTextContent('Waiting for Guest to reconnect.');
+    expect(overlay).toHaveTextContent('Waiting for Guest to come back.');
     expect(screen.getByTestId('match-pause-countdown')).toHaveTextContent(
       '30s',
     );
@@ -532,8 +533,14 @@ describe('NetworkedGameSurface — lifecycle', () => {
         const banner = screen.getByTestId('compact-status');
         expect(banner).toHaveAccessibleDescription('Battle complete.');
         expect(banner).toHaveTextContent(/Round 1/);
+        // The board stays, and says beside it who won and why.
+        const result = screen.getByTestId('match-result');
+        expect(result).toHaveTextContent(/VICTORY.*Alpha Wins/);
+        expect(
+          within(result).getByRole('link', { name: 'Watch Replay' }),
+        ).toBeVisible();
         expect(screen.getByTestId('phase-name')).toHaveTextContent(
-          /^Player wins$/,
+          /^Alpha wins$/,
         );
         expect(banner).not.toHaveTextContent(/Shooting|Melee|left/i);
         for (const id of [
@@ -561,6 +568,43 @@ describe('NetworkedGameSurface — lifecycle', () => {
       );
       expect(screen.getByRole('button', { name: 'Next Shot' })).toBeDisabled();
       expect(onSendGameIntent).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['pid_host', 'DEFEAT', 'You conceded'],
+    ['pid_guest', 'VICTORY', 'Opponent conceded'],
+  ])(
+    'tells %s who won and why when the battle has ended, with its replay',
+    (playerId, result, reason) => {
+      const game = buildServerPhaseSession(true);
+      const events = [
+        ...game.events,
+        createGameEndedEvent(
+          game.id,
+          game.events.at(-1)!.sequence + 1,
+          5,
+          GamePhase.Movement,
+          GameSide.Opponent,
+          'concede',
+        ),
+      ];
+      renderSurface({
+        fitViewport: true,
+        playerId,
+        session: buildMirrorSession(events),
+        events,
+        status: 'closed',
+        closedInfo: { reason: 'Match closed' },
+      });
+      const panel = screen.getByTestId('match-closed-panel');
+      expect(within(panel).getByRole('heading')).toHaveTextContent(result);
+      expect(panel).toHaveTextContent('Bravo Wins');
+      expect(panel).toHaveTextContent(reason);
+      expect(panel).not.toHaveTextContent('Match closed');
+      expect(
+        within(panel).getByRole('link', { name: 'Watch Replay' }),
+      ).toHaveAttribute('href', `/replay-library?replay=${game.id}`);
     },
   );
 

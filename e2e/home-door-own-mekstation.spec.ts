@@ -63,7 +63,9 @@ test('a friend joins from their own MekStation and keeps the battle', async ({
     ]);
     // The browser goes on by itself, with the seat this MekStation was given.
     await game.waitForURL(`${door.url}/multiplayer/lobby/${match.roomCode}`);
-    await expect(join).toContainText('A copy is kept here.');
+    await expect(join).toContainText(
+      'A copy of each battle is kept here once it is over.',
+    );
     await picture(
       friend,
       info,

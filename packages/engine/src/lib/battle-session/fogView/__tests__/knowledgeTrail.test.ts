@@ -1,5 +1,9 @@
 /** The game master's own fold agrees with what the sides are really told. */
-import type { IGameCreatedPayload, IGameEvent } from '@/types/gameplay';
+import type {
+  IGameCreatedPayload,
+  IGameEvent,
+  IUnitRevealedPayload,
+} from '@/types/gameplay';
 
 import { GameEventType, GameSide } from '@/types/gameplay';
 import { applyEvent, createInitialGameState } from '@/utils/gameplay/gameState';
@@ -29,7 +33,40 @@ const contactsTold = (side: GameSide, steps: number) =>
     }
   ).contacts;
 
+/** The rows of a log that say what a side found itself. */
+const findsAmong = (events: readonly IGameEvent[]) =>
+  events.flatMap(({ type, turn, payload }) => {
+    const found = payload as IUnitRevealedPayload;
+    return type === GameEventType.UnitRevealed && found.bySight
+      ? [`turn ${turn}: ${found.unitId} ${found.detail}`]
+      : [];
+  });
+
 describe('KnowledgeTrail', () => {
+  it.each([GameSide.Player, GameSide.Opponent])(
+    'tells again from the record what the %s side found, as it was told',
+    (side) => {
+      const live = recordedFold(side).frames.flatMap(
+        (frame) => frame?.events ?? [],
+      );
+      const found = findsAmong(live);
+      expect(found.some((row) => row.endsWith('contact'))).toBe(true);
+      expect(found.some((row) => row.endsWith('exact'))).toBe(true);
+      expect(new Set(found).size).toBe(found.length);
+
+      const again = new KnowledgeTrail().withFinds(RECORD, RECORD, side);
+      expect(findsAmong(again)).toEqual(found);
+      expect(again.filter((event) => RECORD.includes(event))).toEqual(RECORD);
+    },
+  );
+
+  it('tells a watcher of no finds', () => {
+    const { frames } = recordedFold('watcher');
+    expect(findsAmong(frames.flatMap((frame) => frame?.events ?? []))).toEqual(
+      [],
+    );
+  });
+
   it('knows at each phase what each side was told, growing with the record', () => {
     const trail = new KnowledgeTrail();
     expect(CHECKS.length).toBeGreaterThan(5);

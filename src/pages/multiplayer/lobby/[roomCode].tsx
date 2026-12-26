@@ -37,8 +37,10 @@ import {
 } from '@/pages-modules/multiplayer/LobbyMatchFrame';
 import {
   clearMultiplayerTokenCredential,
+  readLaunchedMatchId,
   readMultiplayerMatchId,
   readMultiplayerToken,
+  storeLaunchedMatch,
   storeMultiplayerToken,
 } from '@/pages-modules/multiplayer/multiplayerAuthTokenStore';
 import { useDeviceSignIn } from '@/pages-modules/multiplayer/useDeviceSignIn';
@@ -46,7 +48,6 @@ import { useGmRewindProducers } from '@/pages-modules/multiplayer/useGmRewindPro
 import { useLobbyBattleRoster } from '@/pages-modules/multiplayer/useLobbyMovementCapabilities';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 import { ensureNoPassword } from '@/stores/useIdentityStore';
-import { COMPUTER_CONTROLLER } from '@/types/gameplay/GameSessionInterfaces';
 import { isAtHomeDoor } from '@/utils/browserPage';
 import { readJson, requestOk, sendRequest } from '@/utils/loadJson';
 
@@ -82,8 +83,12 @@ function useInviteResolution(roomCode: string | null): {
 
   useEffect(() => {
     if (!roomCode) return;
-    if (isMatchId(roomCode)) {
-      setResolution({ matchId: roomCode, status: 'active' });
+    // No invite names a running match, so a reload does not ask for one.
+    const running = isMatchId(roomCode)
+      ? roomCode
+      : readLaunchedMatchId(roomCode);
+    if (running) {
+      setResolution({ matchId: running, status: 'active' });
       return;
     }
     let cancelled = false;
@@ -338,10 +343,7 @@ function isPlayerAway({
   return fieldCommands(
     matchUnitOwners(lobbyState, mirrorSession.units),
     mirrorSession.currentState.units,
-  ).some(
-    ({ owner, commander }) =>
-      commander !== owner && commander !== COMPUTER_CONTROLLER,
-  );
+  ).some(({ owner, commander }) => commander !== owner);
 }
 
 /**
@@ -427,6 +429,13 @@ export default function LobbyPage(): React.ReactElement {
     auth,
   );
   useAutoOccupySeat(session, tokenState);
+  const launchedMatchId = hasLaunched(session.lobbyState)
+    ? session.lobbyState?.matchId
+    : undefined;
+  useEffect(() => {
+    if (roomCode && launchedMatchId)
+      storeLaunchedMatch(roomCode, launchedMatchId);
+  }, [roomCode, launchedMatchId]);
   const ownSeat = session.lobbyState?.seats.find(
     (seat) => seat.occupant?.playerId === tokenState?.token.playerId,
   )?.slotId;
@@ -564,12 +573,9 @@ export default function LobbyPage(): React.ReactElement {
           seats={session.lobbyState.seats}
           playerId={tokenState.token.playerId}
           hostPlayerId={session.lobbyState.hostPlayerId}
-          onTakeOver={(slotId) =>
-            session.sendIntent({ kind: 'TakeOver', slotId })
-          }
-          onMarkSeatAi={(slotId) =>
-            session.sendIntent({ kind: 'MarkSeatAi', slotId })
-          }
+          onAway={session.sendIntent}
+          away={session.lobbyState.away}
+          disconnectedSlots={session.lobbyState.disconnectedSlots}
           // A host without a side runs the battle and gives no unit orders.
           spectator={lobbySeats.some(
             (seat) =>

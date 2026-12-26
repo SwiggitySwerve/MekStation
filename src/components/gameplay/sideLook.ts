@@ -96,6 +96,18 @@ export function sideName(
   return side === GameSide.Player ? player : opponent;
 }
 
+/** What the lobby calls the sides, where the battle had one. */
+export type LobbySideNames = Readonly<Partial<Record<GameSide, string>>>;
+
+/** A side by its lobby name, else by {@link sideName}. */
+export function lobbySideName(
+  side: GameSide,
+  sides?: readonly GameSide[],
+  names?: LobbySideNames,
+): string {
+  return names?.[side] ?? sideName(side, sides);
+}
+
 /** As a seated viewer reads it: their own word, else which enemy. A null
  * viewer has no seat and reads the side's name. */
 export function relativeSideName(

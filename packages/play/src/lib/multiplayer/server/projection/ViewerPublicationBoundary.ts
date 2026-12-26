@@ -169,15 +169,10 @@ function readSequence(event: unknown): number | null {
 }
 
 /**
- * Rebuilds the replay envelope around chunks that were already guarded
- * IN PLACE, preserving the original timestamps so this module never
- * invents a clock value. Player vs GM bound discrimination lives in
+ * Rebuilds the replay envelope around the events that are left,
+ * preserving the original timestamps so this module never invents a clock
+ * value. Player vs GM bound discrimination lives in
  * `projectReplayStartForViewer` / `projectReplayEndForViewer`.
- *
- * `chunks` carries the ORIGINAL pagination. `streamReplay` pages the
- * events precisely "so that long matches don't push a single megabyte
- * payload", so concatenating the survivors into one chunk would undo
- * that. A page may shrink or empty out; its boundaries are not ours.
  */
 function rebuildReplayFrames(
   viewer: IAuthorizedViewer,
@@ -199,6 +194,21 @@ function rebuildReplayFrames(
         )
       : frames.end;
   return { start, chunks, end };
+}
+
+/**
+ * Fills the pages anew, each as long as the first one was, before events were
+ * taken out. A page left short would tell how many it had lost.
+ */
+function refillPages(
+  pages: readonly IReplayChunk[],
+  events: readonly unknown[],
+): readonly IReplayChunk[] {
+  const size = Math.max(1, pages[0]?.events.length ?? 0);
+  return pages.flatMap((page, index) => {
+    const own = events.slice(index * size, (index + 1) * size);
+    return index > 0 && own.length === 0 ? [] : [{ ...page, events: own }];
+  });
 }
 
 /**
@@ -244,10 +254,8 @@ export class ViewerPublicationBoundary {
    * envelopes that still carry authority `fromSeq`/`toSeq` are always
    * rewritten, even when every event is already identity.
    *
-   * Each chunk is guarded IN PLACE rather than the bundle being
-   * flattened, so the caller's pagination survives a removal that
-   * touches every event - the normal case, since the authority stamps
-   * its concealment class on everything it emits.
+   * The events that are left are paged anew, or a short page would count the
+   * ones that are missing.
    */
   public guardReplayFrames(
     viewer: IAuthorizedViewer,
@@ -257,31 +265,24 @@ export class ViewerPublicationBoundary {
     if (!isAuthorizedViewer(viewer)) {
       return { kind: 'failure', error: notAViewer() };
     }
-    const guardedChunks: IServerMessage[] = [];
+    const pages: IReplayChunk[] = [];
+    const left: unknown[] = [];
     let changed = false;
-    let totalEvents = 0;
-    let lastVisibleEvent: unknown;
     for (const chunk of frames.chunks) {
-      if (chunk.kind !== 'ReplayChunk') {
-        guardedChunks.push(chunk);
-        continue;
-      }
+      if (chunk.kind !== 'ReplayChunk')
+        return { kind: 'failure', error: projectionFailed() };
       const guarded = this.guardReplayChunk(viewer, chunk, context);
       if (guarded.kind === 'failure') return guarded;
       if (guarded.value !== chunk) changed = true;
-      guardedChunks.push(guarded.value);
-      totalEvents += guarded.value.events.length;
-      if (guarded.value.events.length > 0) {
-        lastVisibleEvent =
-          guarded.value.events[guarded.value.events.length - 1];
-      }
+      pages.push(chunk);
+      left.push(...guarded.value.events);
     }
     const rebuilt = rebuildReplayFrames(
       viewer,
       frames,
-      changed ? guardedChunks : frames.chunks,
-      totalEvents,
-      lastVisibleEvent,
+      changed ? refillPages(pages, left) : frames.chunks,
+      left.length,
+      left.at(-1),
     );
     if (
       !changed &&
@@ -394,8 +395,7 @@ export class ViewerPublicationBoundary {
   /**
    * Filters a single ReplayChunk. Unchanged chunks keep the original
    * object; filtered chunks copy metadata and keep remaining events.
-   * Never omits - a chunk with nothing left is an empty chunk, so the
-   * bundle guard above can rely on getting one chunk back per chunk in.
+   * Never omits: a chunk with nothing left is an empty chunk.
    */
   private guardReplayChunk(
     viewer: IAuthorizedViewer,

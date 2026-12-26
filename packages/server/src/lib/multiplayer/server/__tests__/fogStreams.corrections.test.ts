@@ -406,7 +406,7 @@ describe('a correction in a battle with hidden information', () => {
     await ledByWatcher(store);
     const { news } = await ordered(
       store,
-      [BLUE, RED],
+      [BLUE, RED, MASTER],
       order([heat('red-2'), ammo('red-2')]),
     );
     expect(shownTo(news(RED))).toEqual([heat('red-2'), ammo('red-2')]);
@@ -423,7 +423,11 @@ describe('a correction in a battle with hidden information', () => {
       Correction,
       { family: 'position-facing' }
     >;
-    for (const id of [BLUE, EYES]) expect(shownTo(news(id))).toEqual([seen]);
+    expect(shownTo(news(BLUE))).toEqual([
+      seen,
+      { unitId: 'red-1', detail: 'contact', bySight: true },
+    ]);
+    expect(shownTo(news(EYES))).toEqual([seen]);
     expect(shownTo(news(RED))).toEqual([move]);
     expect(news(BLUE).sent.join()).not.toContain('Design of red-1');
   });

@@ -4,6 +4,7 @@ import type { FogAudience } from '@/types/gameplay/FogView';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { GameEventType, GameSide } from '@/types/gameplay';
 import { FOG_DETAILS } from '@/types/gameplay/FogView';
+import { createUnitRevealedEvent } from '@/utils/gameplay/gameEvents/unitRevealed';
 import { deriveState } from '@/utils/gameplay/gameState';
 import {
   buildVisibilityState,
@@ -14,6 +15,7 @@ import {
   declarationActorId,
   isMatchWireSealedDeclaration,
 } from '../../sealedChoices';
+import { KnowledgeTrail } from '../knowledgeTrail';
 import {
   AUDIENCES,
   deviceView,
@@ -218,6 +220,27 @@ it.each([
     expect(sent.includes('ref-red-1')).toBe(tells);
   },
 );
+
+it('a unit in sight that the game master shows in full was not found', () => {
+  const record = events.slice(0, firstContact(GameSide.Player, 'red-1') + 1);
+  const { gameId, turn, phase } = record.at(-1)!;
+  const shown = createUnitRevealedEvent(gameId, record.length, turn, phase, {
+    unitId: 'red-1',
+    detail: 'exact',
+  });
+  const rows = (told: readonly IGameEvent[]) =>
+    told
+      .filter(({ type }) => type === GameEventType.UnitRevealed)
+      .map(({ payload }) => payload);
+  const [frame] = framesFor(GameSide.Player, [...record, shown]).slice(-1);
+  expect(rows(frame?.events ?? [])).toEqual([shown.payload]);
+  const again = new KnowledgeTrail().withFinds(
+    [shown],
+    [...record, shown],
+    GameSide.Player,
+  );
+  expect(rows(again)).toEqual([shown.payload]);
+});
 
 describe('a battle of three sides', () => {
   const three = severalSidedBattle(3);

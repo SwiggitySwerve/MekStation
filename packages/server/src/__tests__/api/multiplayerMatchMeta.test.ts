@@ -11,6 +11,7 @@ import type {
   IMatchMeta,
   MatchStatus,
 } from '@/lib/multiplayer/server/IMatchStore';
+import type { IGameEvent } from '@/types/gameplay';
 import type { IPlayerToken } from '@/types/multiplayer/Player';
 
 import { canonicalTokenPayload } from '@/lib/multiplayer/server/auth';
@@ -25,6 +26,7 @@ import inviteHandler from '@/pages/api/multiplayer/invites/[roomCode]';
 import lobbiesHandler from '@/pages/api/multiplayer/lobbies';
 import handler from '@/pages/api/multiplayer/matches/[id]';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
+import { GameEventType, GamePhase } from '@/types/gameplay';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { encodeTokenForWire } from '@/types/multiplayer/Player';
 
@@ -33,6 +35,7 @@ jest.mock('@/lib/multiplayer/server/MatchHostRegistry', () => ({
 }));
 
 const MATCH_ID = 'private-match';
+const CREATED_AT = new Date().toISOString();
 
 function identity() {
   const keys = generateKeyPairSync('ed25519');
@@ -100,8 +103,8 @@ async function seed(
       { playerId: player.playerId, side: 'opponent' },
     ],
     status,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    createdAt: CREATED_AT,
+    updatedAt: CREATED_AT,
     // Full-metadata controls are known-off; hidden-information rows are below.
     config: { mapRadius: 8, turnLimit: 20, fogOfWar: false },
     layout: '1v1',
@@ -171,6 +174,33 @@ describe('GET match metadata privacy', () => {
         await handler(req, res);
         expectDenied(result);
       });
+    },
+  );
+
+  it.each([false, true])(
+    'does not show that an order was recorded (hidden information: %s)',
+    async (fogOfWar) => {
+      await seed('active', {
+        config: { mapRadius: 8, turnLimit: 20, fogOfWar },
+      });
+      const read = async () => {
+        const { req, res, result } = request(player.wire);
+        await handler(req, res);
+        expect(result.statusCode).toBe(200);
+        return result.body;
+      };
+      const before = await read();
+      await getDefaultMatchStore().appendEvent(MATCH_ID, {
+        id: 'order',
+        gameId: MATCH_ID,
+        sequence: 0,
+        timestamp: new Date().toISOString(),
+        type: GameEventType.MovementDeclared,
+        turn: 1,
+        phase: GamePhase.Movement,
+        payload: { unitId: 'hidden-opfor' },
+      } as unknown as IGameEvent);
+      expect(await read()).toEqual(before);
     },
   );
 

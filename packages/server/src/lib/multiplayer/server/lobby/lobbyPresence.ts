@@ -1,5 +1,5 @@
 /**
- * Who in a lobby has lost their connection. It is read from the open sockets
+ * Who in a match has lost their connection. It is read from the open sockets
  * whenever a lobby frame is sent, and is never stored: the seat stays as it is.
  */
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
@@ -17,26 +17,22 @@ export function awaitsLaunch(meta: IMatchMeta): boolean {
   );
 }
 
-/** Whether the player sits in a seat of a lobby that waits for its launch. */
-export function holdsLobbySeat(meta: IMatchMeta, playerId: string): boolean {
-  return (
-    awaitsLaunch(meta) &&
-    (meta.seats ?? []).some(
-      (seat) => seat.kind === 'human' && seat.occupant?.playerId === playerId,
-    )
-  );
+/** Whether `disconnectedSlots` names the player when their connection is lost. */
+export function holdsNamedSeat(meta: IMatchMeta, playerId: string): boolean {
+  return disconnectedSlots(meta, (id) => id !== playerId).length > 0;
 }
 
 /**
- * The seats whose player has no connection, while the lobby waits for its
- * launch. The players of a co-op campaign are connected to the campaign and
+ * The seats whose player has no connection, in a lobby and in the battle it
+ * started. The players of a co-op campaign are connected to the campaign and
  * not to its match, so there nobody is named.
  */
 export function disconnectedSlots(
   meta: IMatchMeta,
   isConnected: (playerId: string) => boolean,
 ): string[] {
-  if (!awaitsLaunch(meta)) return [];
+  if (meta.status === 'completed' || meta.coopCampaign || meta.coopMission)
+    return [];
   return (meta.seats ?? []).flatMap(({ kind, occupant, slotId }) =>
     kind === 'human' && occupant && !isConnected(occupant.playerId)
       ? [slotId]

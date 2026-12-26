@@ -89,11 +89,17 @@ function setBattle(status: MatchStatus, playerId: string): void {
     .run(status, status, playerId, MATCH);
 }
 
-/** The page and the signed record, as a player gets them. */
+/**
+ * The page, and an answer about the signed record, as a player gets them. This
+ * battle never gets an end, so its record is not passed on yet.
+ */
 async function expectServed(cookie: string): Promise<void> {
   expect(await (await ask(PAGE, cookie)).text()).toBe('app');
   const record = await ask(RECORD, cookie);
-  await expect(record.json()).resolves.toMatchObject({ kind: 'copy' });
+  await expect(record.json()).resolves.toMatchObject({
+    kind: 'refused',
+    reason: 'hidden-information',
+  });
 }
 
 async function expectTurnedAway(reply: Response): Promise<void> {
@@ -199,7 +205,7 @@ it('takes back a player whose seat the computer got', async () => {
   await expectTurnedAway(await enter('Eve', eve));
 });
 
-it('still gives the record to the players alone when the battle is over', async () => {
+it('still answers the players alone about the record when the battle is over', async () => {
   const robin = await cookieOf('Robin');
   const eve = await cookieOf('Eve');
   setBattle('completed', await playerOf(robin));

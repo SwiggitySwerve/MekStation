@@ -25,10 +25,6 @@ import { createMatchWireSealedChoiceAudienceContext } from '@/lib/multiplayer/se
 import { sealedDeclarationsRevealedBy } from '@/lib/multiplayer/server/projection/MatchWireSealedChoices';
 import { MATCH_WIRE_PUBLICATION_BOUNDARY } from '@/lib/multiplayer/server/projection/ViewerPublicationBoundary';
 import { PendingPeerTracker } from '@/lib/multiplayer/server/reconnection/PendingPeerTracker';
-import {
-  handleGraceTimeout,
-  type IServerMatchHostReconnectContext,
-} from '@/lib/multiplayer/server/ServerMatchHostReconnectLifecycle';
 import { sidesOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
 import { readUnitOwners } from '@/lib/multiplayer/unitCommand';
 import spectateHandler from '@/pages/api/multiplayer/matches/[id]/spectate';
@@ -85,6 +81,14 @@ const MATCH_ID = 'sealed-choice-delivery';
 
 interface IRecordedSocket extends IMatchSocket {
   readonly sent: IServerMessage[];
+}
+
+/** What the others are told of a stored event: not which order it came from. */
+function told(event: IGameEvent | undefined): Record<string, unknown> {
+  const { intentId: _order, ...payload } = {
+    ...event?.payload,
+  } as Record<string, unknown>;
+  return payload;
 }
 
 function socket(): IRecordedSocket {
@@ -509,7 +513,7 @@ describe('sealed two-player tactical choices', () => {
       (event) => event.id === move.id,
     );
     expect(committedMove).toBeDefined();
-    expect(revealed[0]?.event?.payload).toEqual(committedMove?.payload);
+    expect(revealed[0]?.event?.payload).toEqual(told(committedMove));
     expect(
       postReveal.some(
         (frame) => frame.event?.type === GameEventType.PhaseChanged,
@@ -547,7 +551,7 @@ describe('sealed two-player tactical choices', () => {
     expect(revealed).toHaveLength(1);
     // The letter of E2E-22: the reveal is the COMMITTED event, not a
     // copy the authority never wrote down.
-    expect(revealed[0]?.event?.payload).toEqual(committedRow.payload);
+    expect(revealed[0]?.event?.payload).toEqual(told(committedRow));
 
     // The letter of E2E-26: replay of the same event for the same
     // viewer carries the same payload fields the live reveal did.
@@ -634,7 +638,9 @@ describe('sealed choices to a current spectator seat', () => {
       const frames = eventFrames(watcher);
       const revealed = frames.filter((frame) => frame.event?.id === move.id);
       expect(revealed).toHaveLength(1);
-      expect(revealed[0]?.event?.payload).toEqual(committed?.payload);
+      expect(revealed[0]?.event?.payload).toEqual(
+        brand === 'gm' ? committed?.payload : told(committed),
+      );
       const delivery = frames.map((frame) => frame.deliverySequence);
       expect(delivery).toEqual(
         delivery.map((_value, index) => (delivery[0] ?? 0) + index),
@@ -1003,132 +1009,6 @@ describe('mission membership modes', () => {
   });
 });
 
-describe('concession side selection compatibility', () => {
-  it.each([
-    ['player', GameSide.Opponent],
-    ['opponent', GameSide.Player],
-  ] as const)(
-    'forfeit by %s host concedes the existing opposite side',
-    async (side, expected) => {
-      const { store } = await makeHost();
-      await store.updateMatchMeta(MATCH_ID, {
-        sideAssignments: [
-          { playerId: 'ally', side },
-          { playerId: 'player-one', side },
-          {
-            playerId: 'rival',
-            side: side === 'player' ? 'opponent' : 'player',
-          },
-        ],
-        seats: defaultSeats('1v1').map((seat) => {
-          const playerId = seat.slotId === 'alpha-1' ? 'player-one' : 'rival';
-          return { ...seat, occupant: { playerId, displayName: playerId } };
-        }),
-      });
-      const session = new InteractiveSession(
-        6,
-        5,
-        new SeededRandom(11),
-        createMinimalGrid(6),
-        [],
-        [],
-        [],
-      );
-      const concede = jest
-        .spyOn(session, 'concede')
-        .mockImplementation(() => undefined);
-      const ctx: IServerMatchHostLobbyContext = {
-        matchId: MATCH_ID,
-        store,
-        session,
-        playerRefs: new Map(),
-        pendingPeers: new PendingPeerTracker(),
-        broadcast: jest.fn(),
-        sendRefusal: jest.fn(),
-        broadcastEvent: async () => undefined,
-        maybeResume: jest.fn(),
-        takeOverSeat: async () => [],
-        noteSeatReplaced: async () => async () => undefined,
-        commitConcession: async () => null,
-        prepareBattle: jest.fn(),
-        unattendedSlots: ['bravo-1'],
-        isConnected: () => false,
-        installFreshCapture: jest.fn(),
-        drainNewEvents: () => [],
-        stampRollsOnNewEvents: (e) => e,
-      };
-      await handleLobbyIntent(ctx, {
-        kind: 'Intent',
-        matchId: MATCH_ID,
-        ts: nowIso(),
-        playerId: 'player-one',
-        intent: { kind: 'ForfeitMatch' },
-      });
-      expect(concede).toHaveBeenCalledWith(expected);
-    },
-  );
-  it.each([
-    ['player', GameSide.Player],
-    ['opponent', GameSide.Opponent],
-  ] as const)(
-    'grace expiry for a non-first %s player concedes its own side',
-    async (side, expected) => {
-      const { store } = await makeHost();
-      await store.updateMatchMeta(MATCH_ID, {
-        sideAssignments: [
-          { playerId: 'ally', side },
-          { playerId: 'player-one', side },
-        ],
-      });
-      const session = new InteractiveSession(
-        6,
-        5,
-        new SeededRandom(11),
-        createMinimalGrid(6),
-        [],
-        [],
-        [],
-      );
-      const concede = jest
-        .spyOn(session, 'concede')
-        .mockImplementation(() => undefined);
-      let closed: () => void = () => undefined;
-      const completion = new Promise<void>((resolve) => {
-        closed = resolve;
-      });
-      const ctx: IServerMatchHostReconnectContext = {
-        matchId: MATCH_ID,
-        store,
-        session,
-        pendingPeers: new PendingPeerTracker(),
-        closed: false,
-        isPaused: true,
-        setPaused: jest.fn(),
-        broadcast: jest.fn(),
-        broadcastEvent: async () => undefined,
-        closeMatch: async () => {
-          closed();
-        },
-        tryPublishOutcome: jest.fn(),
-        pauseSnapshot: () => null,
-        commitConcession: async () => null,
-        isConnected: () => false,
-        queueTimeout: (run) => void run(),
-        installFreshCapture: jest.fn(),
-        drainNewEvents: () => [],
-        stampRollsOnNewEvents: (e) => e,
-      };
-      handleGraceTimeout(ctx, {
-        playerId: 'player-one',
-        slotIds: ['alpha-1'],
-        expiresAt: 1,
-      });
-      await completion;
-      expect(concede).toHaveBeenCalledWith(expected);
-    },
-  );
-});
-
 // MISSION-MATCH-1 MM5 (admission resolutions.R2): replay and reconnect apply
 // the live owner rule. player-one is the NON-first Player-side teammate
 // (ally-one is listed first); an opposing player and a spectator seat, even
@@ -1391,7 +1271,7 @@ describe('version-4 movement reveal at each unit lock', () => {
     );
     expect(framesFor(playerTwo, moveOne.id)).toHaveLength(1);
     expect(framesFor(playerTwo, moveOne.id)[0]?.event?.payload).toEqual(
-      committedOne?.payload,
+      told(committedOne),
     );
     expect(framesFor(playerOne, moveOne.id)).toHaveLength(1);
 

@@ -1,10 +1,7 @@
-import type { IServerMatchHostReconnectContext } from '@/lib/multiplayer/server/ServerMatchHostReconnectLifecycle';
-
 import { PendingPeerTracker } from '@/lib/multiplayer/server/reconnection/PendingPeerTracker';
 import { ServerMatchBroadcaster } from '@/lib/multiplayer/server/ServerMatchBroadcaster';
 import {
   buildPauseSnapshot,
-  handleGraceTimeout,
   maybeResume,
 } from '@/lib/multiplayer/server/ServerMatchHostReconnectLifecycle';
 import { ServerMatchSocketLifecycle } from '@/lib/multiplayer/server/ServerMatchSocketLifecycle';
@@ -213,7 +210,6 @@ describe('ServerMatchSocketLifecycle & ReconnectLifecycle exhaustive BFS model c
       | 'toggle-gm-absent'
       | 'toggle-opponent-fault'
       | 'maybe-resume'
-      | 'grace-timeout-p1'
       | 'close-match';
 
     const RECONNECT_ACTIONS: readonly ReconnectAction[] = [
@@ -222,7 +218,6 @@ describe('ServerMatchSocketLifecycle & ReconnectLifecycle exhaustive BFS model c
       'toggle-gm-absent',
       'toggle-opponent-fault',
       'maybe-resume',
-      'grace-timeout-p1',
       'close-match',
     ];
 
@@ -291,48 +286,6 @@ describe('ServerMatchSocketLifecycle & ReconnectLifecycle exhaustive BFS model c
               pauseSnapshot,
             });
             break;
-          case 'grace-timeout-p1': {
-            const ctx: IServerMatchHostReconnectContext = {
-              matchId: 'm1',
-              store: {
-                getMatchMeta: async () => {
-                  throw new Error('offline');
-                },
-                appendEvent: async () => undefined,
-              } as unknown as IServerMatchHostReconnectContext['store'],
-              session: {
-                concede: () => undefined,
-                abortMatch: () => undefined,
-              } as unknown as IServerMatchHostReconnectContext['session'],
-              pendingPeers: tracker,
-              closed,
-              isPaused,
-              setPaused: (p) => {
-                isPaused = p;
-              },
-              broadcast: () => {
-                broadcasts += 1;
-              },
-              broadcastEvent: async () => undefined,
-              closeMatch: async () => {
-                closed = true;
-              },
-              tryPublishOutcome: () => undefined,
-              pauseSnapshot,
-              commitConcession: async () => null,
-              isConnected: () => false,
-              queueTimeout: (run) => void run(),
-              installFreshCapture: () => undefined,
-              drainNewEvents: () => [],
-              stampRollsOnNewEvents: (e) => e,
-            };
-            handleGraceTimeout(ctx, {
-              playerId: 'p1',
-              slotIds: ['alpha-1'],
-              expiresAt: Date.now(),
-            });
-            break;
-          }
           case 'close-match':
             closed = true;
             isPaused = false;
