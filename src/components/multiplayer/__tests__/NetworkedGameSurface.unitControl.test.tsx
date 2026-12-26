@@ -493,7 +493,7 @@ describe('two players on one side of a hosted match', () => {
   };
 
   it.each([
-    ['pid_dana', 'Host GM', 'You resolve orders', 'GM-private'],
+    ['pid_dana', 'Host', 'You resolve orders', 'GM-private'],
     ['pid_cal', 'Guest player', 'Host validates your orders', 'Public results'],
   ])(
     'shows %s their authority before result choices',

@@ -466,7 +466,7 @@ describe('NetworkedGameSurface — lifecycle', () => {
   });
 
   it.each([
-    ['pid_host', 'Host GM', 'GM-private'],
+    ['pid_host', 'Host', 'GM-private'],
     ['pid_guest', 'Guest player', 'Public results'],
   ])(
     'shows %s their final access without live order instructions',
