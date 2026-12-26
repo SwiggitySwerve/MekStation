@@ -3,6 +3,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract } from '@/types/campaign/Mission';
 import type { Money } from '@/types/campaign/Money';
 
+import { starMap } from '@/lib/starmap/starMap';
 import { buildStarmapTravelPreview } from '@/lib/starmap/starmapTravelPreview';
 
 import type { ICampaignDayStores } from '../campaignDayStores';
@@ -34,10 +35,13 @@ export function offerJourney(
   stores: ICampaignDayStores,
 ): IOfferJourney | undefined {
   if (offer.terms?.journeyPay === undefined) return undefined;
+  // An offer may name its system instead of giving the map's id.
+  const target = starMap().resolveId(offer.systemId);
+  if (target === undefined) return undefined;
   const signed = acceptContract(campaign, signedContract(campaign, offer));
   const { status, travelFees, lowestFunds } = buildStarmapTravelPreview(
     signed,
-    offer.systemId,
+    target,
     stores,
   );
   return status === 'ready' && lowestFunds

@@ -125,6 +125,18 @@ describe('Real Journey Costs', () => {
     expect(real.every(({ terms }) => terms!.journeyPay! >= 0)).toBe(true);
   });
 
+  it('says what the journey costs on every offer the market makes elsewhere', () => {
+    const campaign = company(ON);
+    const away = offersOf(campaign).filter(
+      ({ terms }) => terms!.journeyPay! > 0,
+    );
+    expect(away.length).toBeGreaterThan(0);
+    for (const offer of away)
+      expect(
+        offerJourney(campaign, offer, campaignDayStores)?.price.amount,
+      ).toBeGreaterThan(0);
+  });
+
   it('pays 500,000 a jump by the transport terms, once, at signing', () => {
     const campaign = company(ON);
     const offer = halfPaid(offersOf(campaign)[0]!);

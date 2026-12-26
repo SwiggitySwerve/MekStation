@@ -12,6 +12,7 @@ import React from 'react';
 import type { IContract } from '@/types/campaign/Mission';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { SAMPLE_OFFERS } from '@/stores/campaign/__fixtures__/commandFixtures';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaign } from '@/types/campaign/Campaign';
@@ -26,6 +27,9 @@ jest.mock('@/lib/campaign/readiness/airReadiness', () => ({
   readAirRefusals: () =>
     Promise.resolve(new Map([['tank', 'Cannot fight in toxic air.']])),
 }));
+
+// Not each test's wait for the map: reading it takes longer on a busy computer.
+beforeAll(loadStarMap);
 
 describe('ContractMarketPanel', () => {
   it('names the planet and whom its air keeps home before the offer is accepted', async () => {
