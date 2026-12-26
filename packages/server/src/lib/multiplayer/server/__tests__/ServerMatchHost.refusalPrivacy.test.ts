@@ -737,6 +737,31 @@ describe('hosted refusal privacy with two players and a spectator', () => {
       }
     },
   );
+  it.each(['legacy engine exception', 'journal engine exception'])(
+    '%s: the log of a battle with hidden information leaves the reason out',
+    async (name) => {
+      const { prepare, unjournaled } = cases.find((c) => c.name === name)!;
+      if (unjournaled) {
+        await f.host.closeMatch();
+        journalAuthority._setCombatJournalAuthorityModeForTests('off');
+        f = await fixture();
+      }
+      const intent = quotingHead(envelope('p1'), f.joined.p1);
+      await prepare(f, intent);
+      const session = f.host.getSessionForTests();
+      jest.replaceProperty(session, 'config', {
+        ...session.config,
+        fogOfWar: true,
+      });
+      const logs = jest.spyOn(logger, 'warn');
+      await f.host.handleIntent(intent, 'p1', 'p1');
+      expect(logs).toHaveBeenCalledWith(
+        '[multiplayer] intent refused',
+        expect.objectContaining({ intentId: intent.intentId }),
+      );
+      expect(JSON.stringify(logs.mock.calls)).not.toContain(RAW);
+    },
+  );
   it('delivers a real bound wire intent refusal and keeps all other sockets silent', async () => {
     jest.spyOn(decisions, 'decideCommandBatch').mockImplementation(() => {
       throw new Error(RAW);

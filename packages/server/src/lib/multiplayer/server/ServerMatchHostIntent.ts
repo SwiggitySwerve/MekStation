@@ -31,6 +31,7 @@ import {
 } from '@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate';
 import { MembershipSourceUnavailableError } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
 import {
+  engineRefusal,
   intentRefusalMessage as errorMessage,
   rejectAuditedIntent as rejectCommand,
 } from '@/lib/multiplayer/server/intentRefusal';
@@ -486,7 +487,7 @@ export async function handleIntent(
       e instanceof UnreadableStoredEventError
         ? 'INTERNAL_ERROR'
         : 'INVALID_INTENT',
-      e instanceof Error ? e.message : 'Engine rejected intent',
+      engineRefusal(e, ctx.session.getSession().config),
     );
   }
 

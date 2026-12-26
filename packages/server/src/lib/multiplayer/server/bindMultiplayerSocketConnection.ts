@@ -43,6 +43,7 @@ type HostLike = Pick<
   | 'noteHeartbeat'
   | 'noteInbound'
   | 'notePong'
+  | 'recordIsClosed'
   | 'releaseConnection'
 >;
 
@@ -387,8 +388,12 @@ async function dispatchEnvelope({
         verifiedPlayerId,
         'socket',
       );
+      // The hosting player can read this log, so in a battle with hidden
+      // information it does not say what the other side does.
       logger.log(
-        `[mp-socket] intent dispatched matchId=${matchId} playerId=${verifiedPlayerId} intent=${envelope.intent.kind}`,
+        `[mp-socket] intent dispatched matchId=${matchId} playerId=${verifiedPlayerId}${
+          (await host.recordIsClosed()) ? '' : ` intent=${envelope.intent.kind}`
+        }`,
       );
       return;
   }

@@ -11,10 +11,23 @@ interface IExportDataContext {
   readonly browserDataFile: string | null;
   /** Null while the server that owns the databases is not running. */
   readonly databases: IExportDatabases | null;
+  /** Asks the server which matches hide something and are not over. */
+  readonly hiddenMatches: () => Promise<readonly string[]>;
   /** The window that asked; the save dialog opens over it. */
   readonly ownerWindow: BrowserWindow | null;
   readonly settings: IDesktopSettings | null;
   readonly userDataPath: string;
+}
+
+/** Asks the running server, which knows what a match hides. */
+export async function serverHiddenMatches(
+  origin: string,
+): Promise<readonly string[]> {
+  const response = await fetch(`${origin}/api/multiplayer/closed-records`);
+  if (!response.ok) {
+    throw new Error('MekStation could not check which battles still run.');
+  }
+  return ((await response.json()) as { matchIds: string[] }).matchIds;
 }
 
 /**
@@ -24,6 +37,7 @@ interface IExportDataContext {
 export async function exportData({
   browserDataFile,
   databases,
+  hiddenMatches,
   ownerWindow,
   settings,
   ...sources
@@ -47,6 +61,7 @@ export async function exportData({
     const { leftOut } = await exportUserData(
       { ...sources, browserDataFile, databases, settings },
       filePath,
+      { hiddenMatches: await hiddenMatches() },
     );
     return { status: 'saved', filePath, leftOut };
   } catch (error) {

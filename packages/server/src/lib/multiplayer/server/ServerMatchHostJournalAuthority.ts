@@ -10,7 +10,10 @@ import type { IDecideCommandBatchDeps } from '@/lib/multiplayer/server/matchJour
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { hasPublicationOutbox } from '@/lib/multiplayer/server/IMatchStore';
-import { intentRefusalMessage as errorMessage } from '@/lib/multiplayer/server/intentRefusal';
+import {
+  engineRefusal,
+  intentRefusalMessage as errorMessage,
+} from '@/lib/multiplayer/server/intentRefusal';
 import * as matchJournalAuthority from '@/lib/multiplayer/server/matchJournalAuthority';
 import { preflightMatchPublications } from '@/lib/multiplayer/server/MatchPublicationReadability';
 import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
@@ -261,7 +264,7 @@ export async function commitJournalAuthorityCommand(
     const err = errorMessage(
       ctx.matchId,
       'INVALID_INTENT',
-      e instanceof Error ? e.message : 'Engine rejected intent',
+      engineRefusal(e, ctx.session.getSession().config),
       envelope.intentId,
     );
     ctx.sendRefusal(err);
