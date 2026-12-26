@@ -5,6 +5,8 @@ import type {
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
+import { logger } from '@/utils/logger';
+
 import type { IMatchSocket } from '../ServerMatchSocketTypes';
 
 import {
@@ -376,9 +378,84 @@ describe('bindMultiplayerSocketConnection', () => {
     await flushAsyncHandlers();
 
     const lines = log.mock.calls.join('\n');
-    expect(lines).toContain('intent dispatched matchId=match-live');
+    expect(lines.includes('intent dispatched matchId=match-live')).toBe(
+      !hidden,
+    );
     expect(lines.includes('AdvancePhase')).toBe(!hidden);
   });
+
+  it('does not log a private vote even in an open battle', async () => {
+    const socket = new MockWireSocket();
+    const host = makeHost();
+    const log = jest.fn();
+    await bindMultiplayerSocketConnection({
+      socket,
+      registry: makeRegistry(host),
+      matchId: 'match-live',
+      verifiedPlayerId: 'pid_guest',
+      logger: { ...quietLogger, log },
+    });
+    socket.inbound({
+      kind: 'Intent',
+      matchId: 'match-live',
+      ts: new Date().toISOString(),
+      playerId: 'pid_guest',
+      intentId: 'private-vote',
+      intent: { kind: 'MarkSeatAi', slotId: 'bravo-1' },
+    });
+    await flushAsyncHandlers();
+    await flushAsyncHandlers();
+    expect(host.handleIntent).toHaveBeenCalledTimes(1);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ kind: 'FutureRequest' }, { code: 'BAD_ENVELOPE' }],
+    [
+      {
+        kind: 'Intent',
+        playerId: 'pid_guest',
+        intentId: 'hidden-order',
+        intent: { kind: 'AdvancePhase', roll: 6 },
+      },
+      { code: 'INVALID_INTENT', intentId: 'hidden-order' },
+    ],
+  ] as const)(
+    'keeps a hidden %s refused before dispatch out of both logs',
+    async (message, refusal) => {
+      const socket = new MockWireSocket();
+      const host = makeHost();
+      host.recordIsClosed.mockResolvedValue(true);
+      const warn = jest.fn();
+      const diagnostic = jest
+        .spyOn(logger, 'warn')
+        .mockImplementation(() => undefined);
+      try {
+        await bindMultiplayerSocketConnection({
+          socket,
+          registry: makeRegistry(host),
+          matchId: 'match-live',
+          verifiedPlayerId: 'pid_guest',
+          logger: { ...quietLogger, warn },
+        });
+        socket.inbound(
+          JSON.stringify({
+            ...message,
+            matchId: 'match-live',
+            ts: new Date().toISOString(),
+          }),
+        );
+        await flushAsyncHandlers();
+        expect(socket.sent).toContainEqual(
+          expect.objectContaining({ kind: 'Error', ...refusal }),
+        );
+        expect(warn).not.toHaveBeenCalled();
+        expect(diagnostic).not.toHaveBeenCalled();
+      } finally {
+        diagnostic.mockRestore();
+      }
+    },
+  );
 
   it('refuses an Intent that smuggles a client roll at the door, with the intentId, and dispatches nothing', async () => {
     // The same envelope without a dice key already reaches handleIntent

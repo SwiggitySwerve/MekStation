@@ -10,6 +10,7 @@ import type {
   IGameEvent,
   IGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
+import type { IPlayerRef } from '@/types/multiplayer/Player';
 import type {
   IMatchPaused,
   IServerMessage,
@@ -85,6 +86,7 @@ export interface IServerMatchHostReplayContext {
   readonly pauseSnapshot: () => IMatchPaused | null;
   /** Whether the player has an open connection to this match. */
   readonly isConnected: (playerId: string) => boolean;
+  readonly playerRefs: ReadonlyMap<string, IPlayerRef>;
   /** Connected players who are asked right now whether they are there. */
   readonly askedPlayers: () => readonly string[];
   readonly viewerResolver: AuthorizedViewerResolver;
@@ -504,6 +506,7 @@ function sendLobbyBaseline(
     meta,
     ctx.session.getSession(),
     ctx.isConnected,
+    ctx.playerRefs,
     ctx.askedPlayers(),
   );
   const guarded = MATCH_WIRE_PUBLICATION_BOUNDARY.guardBaseline(viewer, update);

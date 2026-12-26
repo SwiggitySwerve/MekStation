@@ -1,9 +1,6 @@
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
-import type {
-  IMatchMeta,
-  IMatchStore,
-} from '@/lib/multiplayer/server/IMatchStore';
+import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 import type { JournalAuthorityRecovery } from '@/lib/multiplayer/server/matchJournalAuthority';
 import type { IDecideCommandBatchDeps } from '@/lib/multiplayer/server/matchJournalAuthority';
 import type { MatchRollbackBlockedReason } from '@/lib/multiplayer/server/matchRollbackReaderSelection';
@@ -21,6 +18,11 @@ import type {
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
+import {
+  currentProposalNumber,
+  hostedResultOptions,
+  proposalCount,
+} from '@/lib/multiplayer/hostedResult';
 import {
   AuthorizedViewerError,
   type AuthorizedViewerResolver,
@@ -54,7 +56,7 @@ import {
   mayCommandUnit,
   teammateStillFights,
 } from '@/lib/multiplayer/unitCommand';
-import { GameStatus } from '@/types/gameplay/GameSessionInterfaces';
+import { GameSide, GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 import {
   intentHasForbiddenDiceField,
   nowIso,
@@ -75,7 +77,7 @@ import { hostsAsWatcher, leadsFoggedMatch } from './fogFrames';
 import { awaitsLaunch } from './lobby/lobbyPresence';
 import { markMatchCompleted } from './matchCompletion';
 import { admitMatchIntent } from './matchIntentIdentity';
-import { isAwayIntent } from './ServerMatchHostAway';
+import { isAtTheTable, isAwayIntent } from './ServerMatchHostAway';
 import { decideCommandBatch } from './ServerMatchHostDecision';
 import { stampIntentIdOnNewEvents } from './ServerMatchHostEvents';
 import {
@@ -226,7 +228,7 @@ export async function handleIntent(
 ): Promise<readonly IServerMessage[]> {
   if (ctx.closed) {
     const err = errorMessage(
-      ctx.matchId,
+      ctx,
       'UNKNOWN_MATCH',
       'Match is closed',
       envelope.intentId,
@@ -240,7 +242,7 @@ export async function handleIntent(
     envelope.intentId?.startsWith(UNIT_CONTROL_INTENT_PREFIX)
   ) {
     const err = errorMessage(
-      ctx.matchId,
+      ctx,
       'AUTH_REJECTED',
       'server-command-only',
       envelope.intentId,
@@ -278,7 +280,7 @@ export async function handleIntent(
 
   if (ctx.rollbackBlockReason != null) {
     const err = errorMessage(
-      ctx.matchId,
+      ctx,
       'INTERNAL_ERROR',
       `rollback-reader-blocked:${ctx.rollbackBlockReason}`,
       envelope.intentId,
@@ -494,7 +496,7 @@ export async function handleIntent(
       e instanceof UnreadableStoredEventError
         ? 'INTERNAL_ERROR'
         : 'INVALID_INTENT',
-      engineRefusal(e, ctx.session.getSession().config),
+      engineRefusal(e),
     );
   }
 
@@ -502,6 +504,7 @@ export async function handleIntent(
   // were included in validation, before retaining the live command state.
   ctx.drainNewEvents();
   const published = await commitThenPublish({
+    session: ctx.session,
     matchId: ctx.matchId,
     events: newEvents,
     intentId: envelope.intentId,
@@ -543,7 +546,7 @@ function rejectMismatchedPrincipal(
   if (verifiedPrincipalId === SERVER_INTERNAL_INTENT_CALLER) return null;
   if (envelope.playerId === verifiedPrincipalId) return null;
   const err = errorMessage(
-    ctx.matchId,
+    ctx,
     'AUTH_REJECTED',
     'player-mismatch',
     envelope.intentId,
@@ -594,7 +597,7 @@ async function refuseUnauthorizedCommand(
       // that already knows its order committed can retry on a later heartbeat.
       const infra = {
         ...errorMessage(
-          ctx.matchId,
+          ctx,
           'INTERNAL_ERROR',
           error.message,
           envelope.intentId,
@@ -611,7 +614,7 @@ async function refuseUnauthorizedCommand(
       error instanceof AuthorizedViewerError
     ) {
       const err = errorMessage(
-        ctx.matchId,
+        ctx,
         'AUTH_REJECTED',
         `command refused: ${error.code}: ${error.message}`,
         envelope.intentId,
@@ -712,6 +715,7 @@ async function refuseForeignUnitCommand(
   const crewSpeaksForPlayer =
     coopCampaign || (coopMission && callerSides.length === 0);
   const played = crewSpeaksForPlayer ? ['player'] : callerSides;
+  const present = isAtTheTable(ctx, meta);
   const refuseGivingUp = (side: string) => {
     // Only the host gives up a mission for everyone.
     if (coopMission)
@@ -723,8 +727,7 @@ async function refuseForeignUnitCommand(
       units,
       side,
       verifiedPrincipalId,
-      (playerId) =>
-        ctx.isConnected(playerId) && !meta.away?.marked.includes(playerId),
+      present,
     )
       ? refuse('teammate-still-fights')
       : null;
@@ -734,18 +737,65 @@ async function refuseForeignUnitCommand(
     return refuseGivingUp(intent.side);
   }
   if (intent.kind === 'DeclareResult') {
-    // No side named: the game master's ruling, and the host is the game master.
-    if (intent.side === undefined)
-      return verifiedPrincipalId === meta.hostPlayerId
+    const { side, winner, proposalNumber } = intent;
+    const options = hostedResultOptions(verifiedPrincipalId, {
+      seats: meta.seats,
+      sideAssignments,
+      mission: !!coopMission,
+    });
+    if (side === undefined) {
+      if (intent.answer !== undefined || proposalNumber !== undefined)
+        return refuse('no-matching-claim');
+      return hostsAsWatcher(meta, verifiedPrincipalId) ||
+        (options.alone && verifiedPrincipalId === meta.hostPlayerId)
         ? null
         : refuse('not-game-master', 'Only the game master can rule.');
-    if (!played.includes(intent.side)) return refuse('side-not-played');
-    const { winner } = intent;
-    if (winner === null) return null;
-    // Naming the enemy is giving up.
-    if (winner !== 'draw' && winner !== intent.side)
-      return refuseGivingUp(intent.side);
-    return otherSideCanAnswer(meta, intent.side)
+    }
+    if (!played.includes(side) || !options.speaksFor(side))
+      return refuse('side-not-played');
+    if (!present(verifiedPrincipalId)) return refuse('player-away');
+    // An older guest also names the enemy when agreeing. Without a live
+    // proposal that order must never become a concession, even on an old
+    // save with no viewer head. Only Concede gives up the battle.
+    const claim = session.currentState.victoryProposal;
+    const agrees = claim && claim.by !== side && claim.winner === winner;
+    if (winner === null && (!claim || intent.answer !== undefined))
+      return refuse('no-matching-claim');
+    if (agrees || winner === null) {
+      if (intent.answer === false) return refuse('proposal-already-open');
+      // Older guests quote only the viewer head, checked at admission.
+      // With neither reference only the first such claim is unambiguous.
+      if (proposalNumber === undefined && ctx.viewerHead) return null;
+      return (proposalNumber ?? 1) === currentProposalNumber(session, winner)
+        ? null
+        : refuse(
+            'replaced-claim',
+            'That proposal changed. Reload the battle and answer again.',
+          );
+    }
+    if (
+      intent.answer ||
+      proposalNumber !== undefined ||
+      (winner !== 'draw' && winner !== side)
+    )
+      return refuse('no-matching-claim');
+    // Before viewer heads, an old Agree sent after a draw was withdrawn
+    // looks exactly like a fresh draw offer. Never open a reverse claim
+    // that would let a retry of the original offer settle the battle.
+    if (
+      winner === 'draw' &&
+      intent.answer === undefined &&
+      !ctx.viewerHead &&
+      proposalCount(session.events, {
+        by: side === GameSide.Player ? GameSide.Opponent : GameSide.Player,
+        winner,
+      }) > 0
+    )
+      return refuse(
+        'no-matching-claim',
+        'That draw offer changed. Reload the battle to propose a draw.',
+      );
+    return options.both
       ? null
       : refuse(
           'nobody-to-answer',
@@ -786,20 +836,6 @@ async function refuseForeignUnitCommand(
     : refuse('unit-not-owned');
 }
 
-/** Whether a person plays the other side, and so can agree to a claim. */
-function otherSideCanAnswer(
-  { seats, sideAssignments }: IMatchMeta,
-  side: string,
-): boolean {
-  const rivals = (sideAssignments ?? []).filter((each) => each.side !== side);
-  if (!seats?.length) return rivals.length > 0;
-  return rivals.some(({ playerId }) =>
-    seats.some(
-      (seat) => seat.kind === 'human' && seat.occupant?.playerId === playerId,
-    ),
-  );
-}
-
 /**
  * Reject an intent that originates from a
  * `kind: 'spectator'` seat, except that a host who watches may reveal a unit,
@@ -826,6 +862,8 @@ async function rejectSpectatorIntent(
     mayRule =
       (envelope.intent.kind === 'RevealUnit' ||
         envelope.intent.kind === 'GmCorrection' ||
+        (envelope.intent.kind === 'DeclareResult' &&
+          envelope.intent.side === undefined) ||
         isAwayIntent(envelope.intent)) &&
       hostsAsWatcher(meta, envelope.playerId);
   } catch {
@@ -837,7 +875,7 @@ async function rejectSpectatorIntent(
     return null;
   }
   const err = errorMessage(
-    ctx.matchId,
+    ctx,
     'INVALID_INTENT',
     'spectator-cannot-act',
     envelope.intentId,

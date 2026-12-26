@@ -14,7 +14,7 @@
  * the surface and the bar stays a thin, testable presentational unit.
  */
 
-import React, { useId } from 'react';
+import React from 'react';
 
 import type { IUnitToken } from '@/types/gameplay';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
@@ -196,7 +196,9 @@ export function NetworkedActionBar({
 
   const concedeRefusal = crew?.concedeRefusal;
   const offline = crew?.offline ?? controlContext.refused;
-  const concedeReasonId = useId();
+  const canConcede = !paused && !offline && !concedeRefusal;
+  const showLoss =
+    detailsOnly && session.currentState.customVictory && canConcede;
   // A teammate's active unit is theirs to eject, not this player's.
   const ownActorId = crew?.waitingFor
     ? null
@@ -205,13 +207,13 @@ export function NetworkedActionBar({
     <>
       {resultClaim}
       <ConcedeControl
-        enabled={!paused && !offline && !concedeRefusal}
-        describedBy={
-          concedeRefusal
-            ? concedeReasonId
-            : paused || offline
-              ? controlContext.describedBy
-              : undefined
+        enabled={canConcede}
+        describedBy={paused || offline ? controlContext.describedBy : undefined}
+        explanation={
+          concedeRefusal ??
+          (showLoss
+            ? `${sideName ?? 'Your side'} loses if you confirm.`
+            : undefined)
         }
         authorityKey={session.id + ':' + localSide}
         sideName={sideName}
@@ -219,14 +221,6 @@ export function NetworkedActionBar({
           onSendIntent(concedeIntent(authorPeerId, { side: localSide }))
         }
       />
-      {concedeRefusal && (
-        <p
-          id={concedeReasonId}
-          className="text-text-theme-secondary basis-full text-sm"
-        >
-          {concedeRefusal}
-        </p>
-      )}
     </>
   );
 
