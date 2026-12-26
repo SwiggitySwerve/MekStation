@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
 import type {
   IGameEvent,
+  IGameIntent,
   IGameSession,
   IMovementDeclaredPayload,
 } from '@/types/gameplay';
@@ -14,10 +15,17 @@ import {
 } from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
 import { foggedContactOf } from '@/lib/battle-session/fogView/foggedContact';
 import { KnowledgeTrail } from '@/lib/battle-session/fogView/knowledgeTrail';
+import { toServerIntent } from '@/lib/multiplayer/gameIntentMap';
 import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
-import { GameEventType, GameSide } from '@/types/gameplay';
+import {
+  GameEventType,
+  GamePhase,
+  GameSide,
+  GameStatus,
+} from '@/types/gameplay';
 import { FOG_FRAME_TYPE, type FogAudience } from '@/types/gameplay/FogView';
+import { canAdvancePhase } from '@/utils/gameplay/gameSessionCore';
 
 import type { INetworkedGameSurfaceProps } from '../NetworkedGameSurface';
 
@@ -81,7 +89,11 @@ function firstWhen(
   throw new Error('It never happens in this battle.');
 }
 
-function board(session: IGameSession, audience: FogAudience) {
+function board(
+  session: IGameSession,
+  audience: FogAudience,
+  send = jest.fn<boolean, [IGameIntent]>(() => true),
+) {
   const spectator = audience === 'watcher';
   return (
     <NetworkedGameSurface
@@ -95,7 +107,7 @@ function board(session: IGameSession, audience: FogAudience) {
       closedInfo={null}
       intentError={null}
       onClearIntentError={jest.fn()}
-      onSendGameIntent={jest.fn(() => true)}
+      onSendGameIntent={send}
       fitViewport
       spectator={spectator}
     />
@@ -112,6 +124,105 @@ const tokenIds = () =>
     .map((token) => token.getAttribute('data-testid')!.slice(11));
 
 describe('the board of a battle with hidden information', () => {
+  it.each([
+    [GamePhase.Movement, 'Lock Movement'],
+    [GamePhase.WeaponAttack, 'Lock Shooting'],
+  ] as const)(
+    'waits for an unseen opponent before %s can close',
+    (phase, label) => {
+      const side = GameSide.Player;
+      const waiting = firstWhen(
+        side,
+        ({ currentState: state }) =>
+          state.phase === phase &&
+          state.fogView?.activeSide === GameSide.Opponent &&
+          state.fogView.activeUnitId === null,
+      );
+      expect(canAdvancePhase(waiting)).toBe(false);
+      const send = jest.fn<boolean, [IGameIntent]>(() => true);
+      const { rerender } = render(board(waiting, side, send));
+      expect(screen.getByTestId('compact-pending')).toBeVisible();
+      const action = screen.getByTestId('sp-advance-phase-button');
+      fireEvent.click(action);
+      expect(send).not.toHaveBeenCalled();
+      expect(action).toBeDisabled();
+      expect(action).toHaveAccessibleName('Waiting for opponent');
+      expect(action.closest('[role="status"]')).toBeVisible();
+      expect(screen.getByTestId('compact-status')).toHaveAccessibleDescription(
+        /The enemy acts next/,
+      );
+
+      const done = firstWhen(
+        side,
+        (session) =>
+          session.currentState.phase === phase && canAdvancePhase(session),
+      );
+      rerender(board(done, side, send));
+      const lock = screen.getByRole('button', { name: label });
+      expect(lock).toBeEnabled();
+      fireEvent.click(lock);
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(toServerIntent(send.mock.calls[0][0])).toEqual({
+        kind: 'AdvancePhase',
+      });
+    },
+  );
+
+  it('waits even after the last visible unit acts while another opponent is unseen', () => {
+    const side = GameSide.Opponent;
+    const waiting = firstWhen(
+      side,
+      ({ currentState: state }) =>
+        state.phase === GamePhase.WeaponAttack &&
+        state.fogView?.activeSide === GameSide.Player &&
+        state.fogView.activeUnitId === null &&
+        Object.values(state.fogView.contacts).some((contact) => contact.seen),
+    );
+    show(waiting, side);
+    expect(screen.queryByTestId('compact-pending')).toBeNull();
+    expect(screen.getByTestId('sp-advance-phase-button')).toBeDisabled();
+    expect(screen.getByTestId('compact-status')).toHaveAccessibleDescription(
+      /The enemy acts next/,
+    );
+  });
+
+  it('keeps the initiative roll available before the first movement order', () => {
+    const side = GameSide.Player;
+    const opening = firstWhen(
+      side,
+      ({ currentState: state }) =>
+        state.status === GameStatus.Active &&
+        state.phase === GamePhase.Initiative &&
+        !state.initiativeWinner,
+    );
+    const send = jest.fn<boolean, [IGameIntent]>(() => true);
+    render(board(opening, side, send));
+    fireEvent.click(screen.getByRole('button', { name: 'Roll Initiative' }));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(toServerIntent(send.mock.calls[0][0])).toEqual({
+      kind: 'AdvancePhase',
+    });
+  });
+
+  it('keeps the local movement order available under fog', () => {
+    const side = GameSide.Player;
+    const own = firstWhen(
+      side,
+      ({ currentState: state }) =>
+        state.phase === GamePhase.Movement &&
+        state.fogView?.activeSide === side,
+    );
+    const send = jest.fn<boolean, [IGameIntent]>(() => true);
+    render(board(own, side, send));
+    expect(screen.queryByTestId('sp-advance-phase-button')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Pass Activation' }));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(toServerIntent(send.mock.calls[0][0])).toEqual({
+      kind: 'Pass',
+      unitId: own.currentState.fogView!.activeUnitId,
+    });
+  });
+
   it('shows a watcher the shared board with only what both sides know', () => {
     show(mirror('watcher', 3), 'watcher');
     expect(screen.queryByTestId('unit-token-red-1')).not.toBeInTheDocument();

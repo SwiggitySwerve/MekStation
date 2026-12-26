@@ -3,10 +3,7 @@ import { useMemo } from 'react';
 import type { ICombatRangeHex } from '@/types/gameplay';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
-import {
-  viewerKnownTokenHexes,
-  viewerKnownTokenPosition,
-} from '@/components/gameplay/fogVisibility';
+import { viewerKnownTokenPosition } from '@/components/gameplay/fogVisibility';
 import { useScreenShake } from '@/hooks/useScreenShake';
 import { useMovementAnimations } from '@/stores/useAnimationQueue';
 import { GamePhase, GameSide } from '@/types/gameplay';
@@ -58,7 +55,7 @@ import {
 } from './HexMapDisplay.weaponStateHooks';
 import { getMapProjectionTransform, isIsometricProjection } from './projection';
 import { generateHexesInRadius } from './renderHelpers';
-import { unitFocusHexes } from './unitFocus';
+import { hostedMoverId, overviewHexes, unitFocusHexes } from './unitFocus';
 import { useMapInteraction } from './useMapInteraction';
 
 export const ELEVATION_BADGE_MIN_ZOOM = 0.75;
@@ -108,18 +105,17 @@ export function useHexMapDisplayState({
     [hexTerrain, suppliedTacticalProjectionFrame],
   );
   const terrainLookup = useTerrainLookup(effectiveHexTerrain);
-  const cameraFitHexes = useMemo(() => {
-    const positions = viewerKnownTokenHexes(suppliedTokens);
-    // Frame the hosted mover's choices as well as the two deployments.
-    // Never use an unprojected contact or a cell outside legal reach.
-    if (!edgeControls || !positions.length) return positions;
-    return positions.concat(
-      movementRange.filter((cell) => cell.reachable).map((cell) => cell.hex),
-    );
-  }, [suppliedTokens, edgeControls, movementRange]);
   const compact = useBattleSurface();
-  const focusId = compact?.focusedId ?? null;
   const movingId = compact?.movementActor ?? null;
+  // The round battle controls can stay the same size across activations.
+  // Refit once when the hosted mover's choices arrive.
+  const hostedId = movementRange.length ? hostedMoverId(compact) : null;
+  const cameraFitHexes = useMemo(
+    () =>
+      overviewHexes(suppliedTokens, movementRange, !!edgeControls, hostedId),
+    [suppliedTokens, edgeControls, hostedId, movementRange],
+  );
+  const focusId = compact?.focusedId ?? null;
   const focusSide = spectator ? null : friendlySide;
   const focusHexes = useMemo(
     () =>
@@ -132,6 +128,13 @@ export function useHexMapDisplayState({
       ),
     [suppliedTokens, focusId, movingId, movementRange, focusSide],
   );
+  // Match Details resizes the field. Other flyouts temporarily move its
+  // controls and must keep the camera that was underneath them.
+  const holdFrame =
+    compact?.panel === 'details'
+      ? compact.serverMode !== 'hosted' || !!compact.finished
+      : !!compact?.panel;
+  const boardFrame = holdFrame ? 'fixed' : 'adaptive';
   const interaction = useMapInteraction(
     radius,
     projectionMode,
@@ -142,14 +145,12 @@ export function useHexMapDisplayState({
       framing: focusHexes.length
         ? 'focus'
         : compact || edgeControls
-          ? compact?.panel
-            ? 'fixed'
-            : 'adaptive'
+          ? boardFrame
           : 'standard',
       focusId: focusHexes.length ? focusId : null,
-      defaultFrameKey,
+      defaultFrameKey: defaultFrameKey ?? hostedId,
       trackControls: Boolean(edgeControls || compact),
-      holdFitInsets: Boolean(compact?.panel),
+      holdFitInsets: holdFrame,
       fitActivation: compact?.shooting?.key,
       initialFiringArcs,
     },

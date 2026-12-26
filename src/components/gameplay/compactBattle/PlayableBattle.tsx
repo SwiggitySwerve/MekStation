@@ -80,6 +80,11 @@ function BattleRoster({
       isHiddenFromViewer={view.isHiddenFromViewer}
       selectedUnitId={view.selectedUnitId}
       onUnitSelect={selectFromRoster}
+      onInspectDestroyed={
+        session.currentState.status === GameStatus.Completed
+          ? inspect
+          : undefined
+      }
       isNarrow={false}
       drawerOpen={false}
       onToggleDrawer={view.onToggleDrawer}
@@ -122,6 +127,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
   const { surface, show, setCommit } = panels;
   const { panel, activeId: active, focusedId } = surface;
   const { currentState } = session;
+  const finished = currentState.status === GameStatus.Completed;
   const passReason = attackPassReason(currentState, active, playerSide);
   const items = useGameplaySelector(
     (state) => state.movementIntent.items.length,
@@ -165,7 +171,10 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
   const hud = (
     <>
       {/* Let the nameplates avoid the notice stack without moving the camera. */}
-      <div className={styles.serviceNotice} data-map-label-inset>
+      <div
+        className={styles.serviceNotice}
+        data-map-label-inset={finished ? 'group' : true}
+      >
         {controls.arrival && (
           <ArrivalPickPrompt
             arrival={controls.arrival}
@@ -221,6 +230,9 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
         desktop: !compact,
         gmTools: view.shellMode === 'gm',
         serverMode: view.serverBattle?.mode,
+        finished: finished
+          ? { sideNames: view.serverBattle?.sideNames }
+          : undefined,
         commandGate: view.commandGate,
         fullscreen: game.fullscreen,
         directSummaryId: direct ? summaryId : undefined,
@@ -236,6 +248,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
       <div
         className={styles.battle}
         data-battle-root
+        data-finished={finished || undefined}
         data-testid={compact ? 'compact-battle' : 'desktop-battle'}
         data-focus-unit={focusedId ?? undefined}
         data-panel={panel ?? undefined}

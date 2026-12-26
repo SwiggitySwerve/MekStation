@@ -197,6 +197,7 @@ export interface IMatchPauseOverlayProps {
   readonly seats?: readonly IMatchSeat[];
   /** The reader, when they are marked as away themselves. */
   readonly markedPlayerId?: string | undefined;
+  readonly matchOptions?: React.ReactNode;
   readonly rejoin?: React.ReactNode;
   readonly footer?: React.ReactNode;
   readonly children?: React.ReactNode;
@@ -212,6 +213,7 @@ export function MatchPauseOverlay({
   info,
   seats = [],
   markedPlayerId,
+  matchOptions,
   rejoin,
   footer,
   children,
@@ -253,7 +255,7 @@ export function MatchPauseOverlay({
       role="alertdialog"
       aria-modal="true"
       aria-label="Match Paused"
-      className="bg-surface-deep/80 absolute inset-0 z-20 flex flex-col items-center justify-center-safe overflow-y-auto p-3 text-center [overflow-wrap:anywhere] backdrop-blur-sm focus-visible:outline-none [&:focus-visible>h2]:outline-2 [&:focus-visible>h2]:outline-offset-4 [&>*]:shrink-0"
+      className="bg-surface-deep/80 absolute inset-0 z-20 flex flex-col items-center justify-center-safe overflow-y-auto p-3 text-center [overflow-wrap:anywhere] backdrop-blur-sm focus-visible:outline-none [&:focus-visible>h2]:underline [&:focus-visible>h2]:underline-offset-4 [&>*]:shrink-0"
     >
       <h2 className="text-xl font-semibold text-amber-200">Match Paused</h2>
       {rejoin && <div className="contents" ref={setRecovery} />}
@@ -298,6 +300,7 @@ export function MatchPauseOverlay({
           There is no time limit, and nobody loses for being away.
         </p>
       )}
+      {matchOptions}
       <PauseRecoveryHost.Provider value={recovery}>
         {rejoin}
       </PauseRecoveryHost.Provider>
@@ -503,6 +506,7 @@ function lastOrderSentence(
     case IntentNoticeKind.LastOrderUnconfirmed:
       return `Could not verify your order: ${order}. Check the battle before trying again.`;
     case IntentNoticeKind.LastOrderAccepted:
+      if (order === 'Pass') return <strong>Pass accepted.</strong>;
       return (
         <>
           <strong className="block sm:inline">Order accepted.</strong> {order}

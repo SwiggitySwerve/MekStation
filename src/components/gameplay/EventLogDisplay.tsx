@@ -27,7 +27,7 @@ import { LogHeading } from '@/components/ui/Log';
 import { revealedWeaponNames } from '@/lib/battle-session/battleWeaponNames';
 import { SR_ONLY_CLASSES } from '@/utils/accessibility';
 
-import { EventRow } from './EventLogDisplayRow';
+import { drawerRow, EventRow } from './EventLogDisplayRow';
 import { EventLogDrawer } from './EventLogDrawer';
 import drawerStyles from './EventLogDrawer.module.css';
 import { EventLogSearchBar } from './EventLogSearchBar';
@@ -128,10 +128,11 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
       actorLookup,
       revealedWeaponNames(events),
     ).flatMap((turn) => turn.rows);
-    return (
+    const history = (
       wentBackTo ? withRewindRow(played, events, wentBackTo) : played
     ).toReversed();
-  }, [events, actorLookup, isCollapsed, wentBackTo]);
+    return floating ? history.map(drawerRow) : history;
+  }, [events, actorLookup, isCollapsed, wentBackTo, floating]);
 
   const ids = useMemo(() => rows.map((row) => row.id), [rows]);
   const search = useEventLogSearch(rows);

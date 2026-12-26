@@ -27,6 +27,7 @@ import { unitSystemStatus } from '@/utils/gameplay/unitOrders';
 import { PendingPilotingChecks } from './PendingPilotingChecks';
 import {
   projectRecordSheetLocations,
+  recordSheetWeaponLocationLabels,
   vehicleCrewState,
 } from './recordSheetLiveFacts';
 import { RecordSheetHeader } from './RecordSheetPanels.header';
@@ -214,6 +215,7 @@ export function RecordSheetDisplay({
         unitName={unitName}
         designation={designation}
         destroyed={state.destroyed}
+        locations={locations}
         side={side}
       />
 
@@ -285,7 +287,12 @@ export function RecordSheetDisplay({
             per-location `damageHitCount` sourced from the projected
             DamageApplied events. Incrementing the count drives the
             sequential armor → structure flash animation. */}
-          <div className="mt-3" data-testid="armor-structure-section">
+          <div
+            className="mt-3"
+            tabIndex={-1}
+            data-armor-table={locations.status === 'available' || undefined}
+            data-testid="armor-structure-section"
+          >
             <SheetHeading>
               {locations.status === 'available' && locations.structuralIntegrity
                 ? 'Armor'
@@ -306,13 +313,20 @@ export function RecordSheetDisplay({
           className={`overflow-hidden rounded-md border ${SHEET_TONE.border} ${SHEET_TONE.card} divide-y ${SHEET_TONE.rowDivider}`}
         >
           <div
+            data-weapon-headings
             className={`hidden items-center px-2.5 py-1.5 md:flex ${SHEET_LABEL}`}
           >
             <span className="flex-1">Weapon</span>
-            <span className="w-16">Loc</span>
+            <span className="w-16" title="Location">
+              Loc
+            </span>
             <span className="w-8 text-center">Heat</span>
-            <span className="w-8 text-center">Dmg</span>
-            <span className="w-20">S/M/L</span>
+            <span className="w-8 text-center" title="Damage">
+              Dmg
+            </span>
+            <span className="w-20" title="Short, Medium and Long Range">
+              S/M/L
+            </span>
             <span className="w-20 text-right">Ammo</span>
           </div>
           {weapons.map((weapon) => (
@@ -333,7 +347,12 @@ export function RecordSheetDisplay({
         weaponQuirks={state.weaponQuirks}
         weaponLabel={(id) => {
           const weapon = weapons.find((item) => item.id === id);
-          return weapon && `${weapon.name} — ${weapon.location}`;
+          if (!weapon) return undefined;
+          const { full } = recordSheetWeaponLocationLabels(
+            weapon.location,
+            state.isQuad,
+          );
+          return `${weapon.name} — ${full}`;
         }}
       />
 

@@ -14,7 +14,10 @@ import type {
 } from '@/types/gameplay';
 import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
 
-import { projectActiveUnitId } from '@/hooks/gameplay/phaseQueueProjection';
+import {
+  hasPhaseQueue,
+  projectActiveUnitId,
+} from '@/hooks/gameplay/phaseQueueProjection';
 import { BattleDraftContext } from '@/stores/useGameplayStore';
 import { deriveSupplementalDisplayData } from '@/stores/useGameplayStore.session';
 import {
@@ -27,6 +30,7 @@ import {
 } from '@/types/gameplay';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
 import { weaponsNow } from '@/utils/gameplay/aerospace/podWeapons';
+import { canAdvancePhase } from '@/utils/gameplay/gameSessionCore';
 import { orderedAltitudeDirection } from '@/utils/gameplay/movement/altitudeOrder';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { orderedStealthArmorOn } from '@/utils/gameplay/stealthArmorSwitch';
@@ -79,6 +83,10 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
   const state = session.currentState;
   const winner = pendingInitiativeWinner(session);
   const active = state.status === GameStatus.Active;
+  // Under fog the side still has a turn even when its unit cannot be named.
+  // Rolling initiative is a separate command, outside the activation queue.
+  const activationPending =
+    hasPhaseQueue(state.phase) && !canAdvancePhase(session);
   const expected = projectActiveUnitId(session);
   const inSync = expected === activeUnitId;
   const actor =
@@ -97,7 +105,7 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
       if (watching || !gate.available || !inSync || !active) return;
       if (order.kind === 'AdvancePhase') {
         if (
-          activeUnitId ||
+          activationPending ||
           (winner && winner !== playerSide) ||
           Boolean(winner) !== (order.firstMover !== undefined)
         )
@@ -130,7 +138,7 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
       active,
       winner,
       actor,
-      activeUnitId,
+      activationPending,
       playerSide,
       onOrder,
       session,
@@ -169,6 +177,7 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
         {...props}
         orderKey={key}
         actor={actor}
+        activationPending={activationPending}
         waitingFor={waitingFor}
         inSync={inSync}
         send={send}
@@ -194,7 +203,7 @@ function ProjectedBattle({
   detailsAction,
   details,
   notice,
-  activeUnitId,
+  activationPending,
   onOpponent,
   actor,
   inSync,
@@ -204,6 +213,7 @@ function ProjectedBattle({
   orderKey,
 }: IServerBattleProps & {
   readonly orderKey: string;
+  readonly activationPending: boolean;
   readonly actor: string | null;
   readonly waitingFor: string | undefined;
   readonly inSync: boolean;
@@ -266,7 +276,7 @@ function ProjectedBattle({
       return;
     if (state.phase === GamePhase.WeaponAttack) focus(id);
   };
-  const opponent = activeUnitId !== null && !actor;
+  const opponent = activationPending && !actor;
   const winner = pendingInitiativeWinner(session);
   const active = state.status === GameStatus.Active;
   const allowed = active && gate.available && inSync;
@@ -337,9 +347,7 @@ function ProjectedBattle({
       }}
       physicalAttackIntent={melee?.intent}
       isPlayerTurn={
-        active &&
-        !watching &&
-        (!!actor || (!activeUnitId && (!winner || winner === playerSide)))
+        active && !watching && !opponent && (!winner || winner === playerSide)
       }
       shellMode={watching ? 'spectator' : undefined}
       commandGate={gate}

@@ -6,6 +6,7 @@ import {
 } from '@/components/gameplay/battleLog/replayLogRows';
 
 import { BattleLogRow } from './battleLog/BattleLogRow';
+import { openingSign } from './battleLog/BattleLogWords';
 
 interface EventRowProps {
   readonly row: IReplayLogRow;
@@ -15,6 +16,25 @@ interface EventRowProps {
   readonly onRowFocus?: (eventId: string, unitId?: string) => void;
   /** False when the map cannot show this row's unit: no button then. */
   readonly located?: boolean;
+}
+
+/** Label only the values already shown in the drawer. The two rolls need
+ * sides, never a winner inferred from scores with potentially hidden modifiers.
+ * The movement icon keeps its precise mode beside a short caption. */
+export function drawerRow(row: IReplayLogRow): IReplayLogRow {
+  if (
+    row.icon === 'movement' &&
+    row.result?.endsWith(' MP') &&
+    openingSign(row.text)?.rest === ''
+  ) {
+    return { ...row, text: `${row.text} · Movement` };
+  }
+  if (row.icon !== 'status' || row.actor) return row;
+  const text = row.text.replace(
+    /^Initiative ([-+−=\d ]+) vs (?=-?\d)/,
+    'Initiative: Player $1 vs Opponent ',
+  );
+  return text === row.text ? row : { ...row, text };
 }
 
 /** What a search reads: the turn, the line as shown, then the full sentence. */

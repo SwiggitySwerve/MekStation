@@ -307,7 +307,7 @@ test('each player commands their own unit and the host can take over', async ({
     // Bea is back at once, but commands again from the next phase.
     await bea.goto(`/multiplayer/lobby/${room}`);
     await expect(bea.getByTestId('unit-control-notice')).toContainText(
-      'You take over again at the start of the next phase.',
+      'You regain Locust next phase.',
       { timeout: 30_000 },
     );
     await expect(pass(bea)).toHaveCount(0);

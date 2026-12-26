@@ -214,7 +214,7 @@ export function NetworkedActionBar({
           explanation={
             showLoss
               ? concession === 'propose'
-                ? 'Only your side sees this. Everyone must agree to concede.'
+                ? 'Only your side sees this proposal. All teammates here and fighting must agree.'
                 : `${sideName ?? 'Your side'} loses if you confirm.`
               : undefined
           }

@@ -16,6 +16,7 @@ import {
   playerLabel,
   seatPlayerLabel,
 } from '@/lib/multiplayer/playerLabel';
+import { isSpectatorPlayer } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import {
   awayDeciders,
   standInsFor,
@@ -141,7 +142,8 @@ function MarkAwayButton({
     <>
       {!describedBy && (
         <p id={checkId} className="text-text-theme-secondary text-sm">
-          After {AWAY_QUESTION_MS / 1000} seconds without a reply, they’re
+          The check asks if {playerLabel(seat.occupant)} is here. Once asked,
+          they have {AWAY_QUESTION_MS / 1000} seconds to reply before they’re
           marked as away.
         </p>
       )}
@@ -199,17 +201,29 @@ function AwaitedPlayer({
       aria-label={name}
       className="mt-2 flex w-full max-w-sm flex-col items-center gap-2"
     >
+      {own && others.length > 0 && (
+        <p className="text-sm font-medium text-amber-200">
+          Waiting for {list.format(others.map((id) => nameOf(props, id)))} to
+          agree.
+        </p>
+      )}
       <p className="text-text-theme-primary text-sm font-medium text-balance">
         {reconnecting && `${name} lost the connection. `}
-        {deciders.length === 0
-          ? `Nobody here can decide who plays for ${name}.`
-          : reconnecting
-            ? `After ${RECONNECTING_MS / 1000} seconds, ${whoDecides} can choose a substitute or keep waiting.`
-            : deciders.length === 1
-              ? decides
-                ? `You can wait or choose who plays for ${name}.`
-                : `${sentenceStart(whoDecides)} decides who plays for ${name}.`
-              : `${sentenceStart(whoDecides)} must agree on who plays for ${name}.`}
+        {deciders.length === 0 ? (
+          `Nobody here can decide who plays for ${name}.`
+        ) : reconnecting ? (
+          `After ${RECONNECTING_MS / 1000} seconds, ${whoDecides} can choose a substitute or keep waiting.`
+        ) : deciders.length === 1 ? (
+          decides ? (
+            `You can wait or choose who plays for ${name}.`
+          ) : (
+            <strong className="text-amber-200">
+              {sentenceStart(whoDecides)} decides who plays for {name}.
+            </strong>
+          )
+        ) : (
+          `${sentenceStart(whoDecides)} must agree on who plays for ${name}.`
+        )}
       </p>
       {votes.map(({ by, standIn }) => (
         <p key={by} className="text-text-theme-secondary text-sm">
@@ -221,7 +235,7 @@ function AwaitedPlayer({
       ))}
       {canChoose && confirmComputer && (
         <p className="text-sm font-medium text-amber-200">
-          You can agree or keep waiting.
+          To keep waiting, do nothing.
         </p>
       )}
       {canChoose &&
@@ -251,12 +265,6 @@ function AwaitedPlayer({
               {label(standIn)}
             </Button>
           ))}
-      {own && others.length > 0 && (
-        <p className="text-sm font-medium text-amber-200">
-          Waiting for {list.format(others.map((id) => nameOf(props, id)))} to
-          agree.
-        </p>
-      )}
       {own &&
         seatsAskedAbout(seats)
           .filter(({ occupant }) => others.includes(occupant!.playerId))
@@ -288,6 +296,10 @@ export function AwaitedPlayers({
   );
   return (
     <>
+      {props.playerId !== props.hostPlayerId &&
+        isSpectatorPlayer(props.seats, props.playerId) && (
+          <p className="mt-2 text-sm font-medium text-sky-200">Spectating</p>
+        )}
       <AwayNotices {...props} />
       {asked.map((seat) => (
         <AwaitedPlayer key={seat.slotId} {...props} seat={seat} />
@@ -325,7 +337,7 @@ function BackButton({
 }
 
 /** Anything a player does on the page says that they are there. */
-export function useBackByAnyAction(props: IAwayProps): void {
+export function useBackByAnyAction(props: IAwayProps): boolean {
   const { onAway } = props;
   const inDoubt = isMarked(props) || isAsked(props);
   useEffect(() => {
@@ -352,6 +364,7 @@ export function useBackByAnyAction(props: IAwayProps): void {
     window.addEventListener('pointermove', moved, listen);
     return stop;
   }, [inDoubt, onAway]);
+  return inDoubt && !!onAway;
 }
 
 /** A warning that stays readable with the board under it. */

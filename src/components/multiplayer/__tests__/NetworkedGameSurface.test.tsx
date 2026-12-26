@@ -571,9 +571,10 @@ describe('NetworkedGameSurface — lifecycle', () => {
         const banner = screen.getByTestId('compact-status');
         expect(banner).toHaveAccessibleDescription('Battle complete.');
         expect(banner).toHaveTextContent(/Round 1/);
-        // The board stays, and says beside it who won and why.
+        // The phase names the winner. The card gives this seat's outcome and why.
         const result = screen.getByTestId('match-result');
-        expect(result).toHaveTextContent(/VICTORY.*Alpha Wins/);
+        expect(result).toHaveTextContent(/VICTORY.*Last side standing/);
+        expect(result).not.toHaveTextContent(/Alpha wins/i);
         expect(
           within(result).getByRole('link', { name: 'Watch Replay' }),
         ).toBeVisible();
@@ -638,6 +639,7 @@ describe('NetworkedGameSurface — lifecycle', () => {
       const panel = screen.getByTestId('match-closed-panel');
       expect(within(panel).getByRole('heading')).toHaveTextContent(result);
       expect(panel).toHaveTextContent('Bravo Wins');
+      expect(within(panel).getByText(/Turn \d+/)).toBeVisible();
       expect(panel).toHaveTextContent(reason);
       expect(panel).not.toHaveTextContent('Match closed');
       expect(

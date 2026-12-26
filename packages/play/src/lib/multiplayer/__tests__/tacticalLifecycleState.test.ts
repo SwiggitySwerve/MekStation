@@ -252,6 +252,45 @@ describe('finalized notice names its originating phase', () => {
     expect(posture.message).not.toMatch(/latest tactical/i);
   });
 
+  it('retires a melee reveal in the next turn without losing current feedback', () => {
+    const reveal = wireEvent(
+      GameEventType.AttacksRevealed,
+      GamePhase.PhysicalAttack,
+      {},
+      12,
+    );
+    const movement = {
+      ...wireEvent(
+        GameEventType.PhaseChanged,
+        GamePhase.Movement,
+        { fromPhase: GamePhase.Initiative },
+        14,
+      ),
+      turn: 2,
+    };
+    const facts = deriveTacticalWireFacts([movement, reveal], GameSide.Player);
+    expect(
+      deriveTacticalLifecyclePosture({
+        client: LIVE_CLIENT,
+        projectionSignal: null,
+        ...facts,
+      }),
+    ).toMatchObject({
+      state: 'live',
+      commandsEnabled: true,
+      message: 'Tactical match is up to date.',
+    });
+    expect(
+      deriveTacticalWireFacts(
+        [
+          reveal,
+          wireEvent(GameEventType.HeatGenerated, GamePhase.Heat, {}, 13),
+        ],
+        GameSide.Player,
+      ).finalizedPhase,
+    ).toBe(GamePhase.PhysicalAttack);
+  });
+
   it('keeps the generic sentence only when no phase is known', () => {
     expect(
       deriveTacticalLifecyclePosture({

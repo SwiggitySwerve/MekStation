@@ -9,6 +9,7 @@ import {
   fitCameraToHexes,
   fitBoardCamera,
 } from '../useMapInteraction.camera';
+import { CameraFitRole } from '../useMapInteraction.focusPlacement';
 
 const hexes = [
   { q: 0, r: -5 },
@@ -257,3 +258,27 @@ it.each([1, 5] as const)(
     expect(covered).toEqual([]);
   },
 );
+
+it('moves a fully on-screen hosted destination out from under the round controls', () => {
+  const size = { width: 1440, height: 850 };
+  const box = buildMapViewBox(5);
+  const header = { x: 636, y: 8, width: 256, height: 44 };
+  const destination = { q: 0, r: -5, fitRole: CameraFitRole.Destination };
+  const fit = fitBoardCamera(
+    {
+      viewport: size,
+      viewBox: box,
+      layers,
+      insets: [header],
+      hexes: [{ q: -5, r: 2 }, { q: 5, r: -2 }, destination],
+    },
+    'fixed',
+  )!;
+  const scale = size.height / box.height;
+  const point = layers.tabletop.screen(destination);
+  const y =
+    size.height / 2 + (point.y * fit.target.zoom + fit.target.pan.y) * scale;
+  expect(y - (HEX_WIDTH * fit.target.zoom * scale) / 2).toBeGreaterThan(
+    header.y + header.height,
+  );
+});
