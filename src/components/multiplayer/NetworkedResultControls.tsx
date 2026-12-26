@@ -28,8 +28,8 @@ export interface INetworkedResultInput {
   /** A co-op mission, whose other side is the computer. */
   readonly mission: boolean;
   readonly enabled: boolean;
-  /** Why this player cannot give up for the side; naming the enemy does. */
-  readonly concedeRefusal: string | undefined;
+  /** Whether this player may give up for the side; naming the enemy does. */
+  readonly concedesAlone: boolean;
   readonly onSend: (intent: IGameIntent) => void;
 }
 
@@ -45,7 +45,7 @@ export function networkedResultControls({
   seats,
   mission,
   enabled,
-  concedeRefusal,
+  concedesAlone,
   onSend,
 }: INetworkedResultInput): {
   readonly claim: React.ReactNode;
@@ -94,7 +94,7 @@ export function networkedResultControls({
         authority="claim"
         enabled={enabled}
         offers={(winner) =>
-          !concedeRefusal || winner === side || winner === 'draw'
+          concedesAlone || winner === side || winner === 'draw'
         }
         onDeclare={answerAs(side)}
       />

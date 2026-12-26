@@ -11,10 +11,17 @@ import type { IAwayState, IIntent } from '@/types/multiplayer/Protocol';
 
 import { Button, Notice } from '@/components/ui';
 import { playerLabel, seatPlayerLabel } from '@/lib/multiplayer/playerLabel';
-import { awayDeciders, standInsFor } from '@/lib/multiplayer/unitCommand';
+import {
+  awayDeciders,
+  standInsFor,
+  waitsForPlayer,
+} from '@/lib/multiplayer/unitCommand';
 import { seatedName } from '@/lib/multiplayer/unitControlNotice';
 import { COMPUTER_CONTROLLER } from '@/types/gameplay/GameSessionInterfaces';
-import { AWAY_QUESTION_MS } from '@/types/multiplayer/Protocol';
+import {
+  AWAY_QUESTION_MS,
+  RECONNECTING_MS,
+} from '@/types/multiplayer/Protocol';
 
 export interface IAwayProps {
   readonly seats: readonly IMatchSeat[];
@@ -23,6 +30,8 @@ export interface IAwayProps {
   readonly away?: IAwayState | undefined;
   /** Seats whose player has no connection. */
   readonly disconnectedSlots?: readonly string[] | undefined;
+  /** Any one of these can give the next order; nobody during a pause. */
+  readonly awaited?: readonly string[] | undefined;
   /** Sends an answer about a player, or that this one is back. */
   readonly onAway?: ((intent: IIntent['intent']) => void) | undefined;
 }
@@ -36,19 +45,27 @@ const isMarked = ({ away, playerId }: IAwayProps, id = playerId): boolean =>
 const isAsked = ({ away, playerId }: IAwayProps, id = playerId): boolean =>
   away?.asked?.includes(id) === true;
 
+type IWhoIsHere = Pick<IAwayProps, 'seats' | 'away' | 'disconnectedSlots'>;
+
 /** Whether the player is connected and not marked as away. */
-export const isHere =
-  ({
-    seats,
-    away,
-    disconnectedSlots,
-  }: Pick<IAwayProps, 'seats' | 'away' | 'disconnectedSlots'>) =>
+const isAtTheTable =
+  ({ seats, away, disconnectedSlots }: IWhoIsHere) =>
   (id: string): boolean =>
     !away?.marked.includes(id) &&
     !seats.some(
       ({ occupant, slotId }) =>
         occupant?.playerId === id && disconnectedSlots?.includes(slotId),
     );
+
+/** Whether the connection was lost so recently that nobody decides yet. */
+const isReconnecting = ({ away }: IWhoIsHere, id?: string): boolean =>
+  id !== undefined && away?.reconnecting?.includes(id) === true;
+
+/** Whether the player counts as here, as `countsAsHere` on the server. */
+export const isHere =
+  (props: IWhoIsHere) =>
+  (id: string): boolean =>
+    isAtTheTable(props)(id) || isReconnecting(props, id);
 
 const nameOf = ({ seats, playerId }: IAwayProps, id: string): string =>
   id === playerId ? 'you' : (seatedName(seats, id) ?? 'a player');
@@ -88,19 +105,35 @@ function questionAbout(props: IAwayProps, seat: IMatchSeat) {
   };
 }
 
+/** Whether this player may have the player of the seat asked, as things are. */
+function mayAskAbout(props: IAwayProps, seat: IMatchSeat): boolean {
+  const { seats, playerId, hostPlayerId, away, awaited = [], onAway } = props;
+  const { decides, own } = questionAbout(props, seat);
+  const id = seat.occupant?.playerId;
+  return (
+    id !== undefined &&
+    decides &&
+    onAway !== undefined &&
+    own?.standIn !== null &&
+    isAtTheTable(props)(id) &&
+    !isAsked(props, id) &&
+    !away?.answered?.includes(id) &&
+    waitsForPlayer(id, playerId, {
+      awaited,
+      votes: away?.votes ?? [],
+      seats,
+      hostPlayerId,
+      isHere: isHere(props),
+    })
+  );
+}
+
 /** Marks a connected player as away, if this player may answer that. */
 function MarkAwayButton({
   seat,
   ...props
 }: IAwayProps & { readonly seat: IMatchSeat }): React.ReactElement | null {
-  const { decides, own } = questionAbout(props, seat);
-  if (
-    !decides ||
-    !props.onAway ||
-    own?.standIn === null ||
-    isAsked(props, seat.occupant?.playerId)
-  )
-    return null;
+  if (!mayAskAbout(props, seat)) return null;
   return (
     <Button
       type="button"
@@ -129,8 +162,10 @@ function AwaitedPlayer({
   );
   const name = seatPlayerLabel(seat, seats);
   const others = unanswered.filter((id) => id !== playerId);
+  const reconnecting = isReconnecting(props, seat.occupant?.playerId);
+  const whoDecides = list.format(deciders.map((id) => nameOf(props, id)));
   const choices = [
-    ...standInsFor(seats, seat.slotId, isHere(props)),
+    ...standInsFor(seats, seat.slotId, isAtTheTable(props)),
     COMPUTER_CONTROLLER,
   ].sort((a, b) => Number(b === playerId) - Number(a === playerId));
   const label = (standIn: string) =>
@@ -145,11 +180,14 @@ function AwaitedPlayer({
       className="mt-3 flex max-w-sm flex-col items-center gap-2"
     >
       <p className="text-text-theme-secondary text-sm">
+        {reconnecting && `${name} lost the connection. `}
         {deciders.length === 0
           ? `Nobody here can decide who plays for ${name}.`
-          : deciders.length === 1
-            ? `${sentenceStart(nameOf(props, deciders[0]))} ${decides ? 'decide' : 'decides'} who plays for ${name} meanwhile.`
-            : `${sentenceStart(list.format(deciders.map((id) => nameOf(props, id))))} decide together who plays for ${name} meanwhile.`}
+          : reconnecting
+            ? `If they are not back within ${RECONNECTING_MS / 1000} seconds, ${whoDecides} can decide who plays for them.`
+            : deciders.length === 1
+              ? `${sentenceStart(whoDecides)} ${decides ? 'decide' : 'decides'} who plays for ${name} meanwhile.`
+              : `${sentenceStart(whoDecides)} decide together who plays for ${name} meanwhile.`}
       </p>
       {votes.map(({ by, standIn }) => (
         <p key={by} className="text-sm text-amber-200">
@@ -161,6 +199,7 @@ function AwaitedPlayer({
       ))}
       {decides &&
         onAway &&
+        !reconnecting &&
         choices
           // With nobody left to answer, it was not carried out: offer it again.
           .filter(
@@ -272,14 +311,27 @@ export function useBackByAnyAction(props: IAwayProps): void {
   const inDoubt = isMarked(props) || isAsked(props);
   useEffect(() => {
     if (!inDoubt || !onAway) return;
-    const back = () => onAway({ kind: 'EndAway' });
-    const once = { once: true, capture: true };
-    window.addEventListener('pointerdown', back, once);
-    window.addEventListener('keydown', back, once);
-    return () => {
-      window.removeEventListener('pointerdown', back, once);
-      window.removeEventListener('keydown', back, once);
+    const signs = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
+    const listen = { capture: true, passive: true };
+    const stop = () => {
+      for (const sign of signs) window.removeEventListener(sign, back, listen);
+      window.removeEventListener('pointermove', moved, listen);
     };
+    const back = () => {
+      stop();
+      onAway({ kind: 'EndAway' });
+    };
+    // The browser also reports a pointer at rest when the page under it
+    // changes, as it does for the question itself.
+    let rest: PointerEvent | undefined;
+    const moved = (event: PointerEvent) => {
+      rest ??= event;
+      if (event.screenX !== rest.screenX || event.screenY !== rest.screenY)
+        back();
+    };
+    for (const sign of signs) window.addEventListener(sign, back, listen);
+    window.addEventListener('pointermove', moved, listen);
+    return stop;
   }, [inDoubt, onAway]);
 }
 
@@ -349,15 +401,11 @@ export function AwayNotices(props: IAwayProps): React.ReactElement | null {
   );
 }
 
-/** In Match Details: players who are connected and may still be away. */
+/** In Match Details: a connected player for whom the battle waits. */
 export function MarkAwayList(props: IAwayProps): React.ReactElement | null {
-  const asked = props.onAway
-    ? seatsAskedAbout(props.seats).filter(
-        (seat) =>
-          isHere(props)(seat.occupant!.playerId) &&
-          questionAbout(props, seat).decides,
-      )
-    : [];
+  const asked = seatsAskedAbout(props.seats).filter((seat) =>
+    mayAskAbout(props, seat),
+  );
   if (asked.length === 0) return null;
   return (
     <section className="flex flex-col items-start gap-2">

@@ -490,6 +490,14 @@ describe('toServerIntent — endPhase / concede', () => {
     expect(IntentPayloadSchema.safeParse(wire).success).toBe(true);
   });
 
+  it('keeps a proposal distinct from a final concession', () => {
+    const payload = { side: GameSide.Player, proposalOnly: true } as const;
+    expect(toServerIntent(concedeIntent(PEER, payload))).toEqual({
+      kind: 'Concede',
+      ...payload,
+    });
+  });
+
   it('concedes for a third side too', () => {
     const wire = toServerIntent(concedeIntent(PEER, { side: GameSide.Third }));
     expect(wire).toEqual({ kind: 'Concede', side: 'side-3' });

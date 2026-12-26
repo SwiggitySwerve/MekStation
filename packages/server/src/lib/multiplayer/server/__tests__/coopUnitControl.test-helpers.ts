@@ -123,6 +123,22 @@ function teamMeta(
   };
 }
 
+/** Only `setTimeout` is simulated; the store and the queue are real. */
+export const fakeTimeouts = (): void =>
+  void jest.useFakeTimers({
+    doNotFake: [
+      'Date',
+      'hrtime',
+      'nextTick',
+      'performance',
+      'queueMicrotask',
+      'setImmediate',
+      'clearImmediate',
+      'setInterval',
+      'clearInterval',
+    ],
+  });
+
 export function crewSocket() {
   const frames: IServerMessage[] = [];
   return {
@@ -357,6 +373,18 @@ export class CrewBattle {
   async drop(playerId: string): Promise<void> {
     this.host.detachSocket(this.sockets.get(playerId)!);
     await this.idle();
+  }
+
+  /** A lost connection has twenty seconds before it counts as away. */
+  async awayTimeCounts(): Promise<void> {
+    jest.advanceTimersByTime(20_000);
+    await this.idle();
+  }
+
+  /** The connection is lost for longer than that. */
+  async away(playerId: string): Promise<void> {
+    await this.drop(playerId);
+    await this.awayTimeCounts();
   }
 
   /** The full reconnect time passes for every player who is away. */

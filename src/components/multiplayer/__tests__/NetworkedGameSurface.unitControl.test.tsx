@@ -31,6 +31,7 @@ import {
   appendEvent,
   createGameSession,
   getActivePhaseUnitId,
+  lockMovement,
   startGame,
 } from '@/utils/gameplay/gameSessionCore';
 import {
@@ -428,15 +429,62 @@ describe('two players on one side of a hosted match', () => {
     );
   });
 
-  it('does not let one player concede while a teammate still fights', () => {
-    show('pid_dana');
-    openDetails();
-    expect(screen.getByTestId('concede-button')).toBeDisabled();
-    expect(
-      screen.getByText(
-        'A teammate still fights. One player cannot concede for the whole side.',
-      ),
-    ).toBeVisible();
+  describe('giving up with a teammate who still fights', () => {
+    useNativeDialogStub();
+    const votes = (...by: string[]): IAwayState => ({
+      marked: [],
+      votes: by.map((id) => ({
+        slotId: id === 'pid_dana' ? 'alpha-1' : 'alpha-2',
+        by: id,
+        standIn: 'gives-up',
+      })),
+    });
+    const button = (name: string) => screen.queryByRole('button', { name });
+
+    it('starts with a proposal', () => {
+      show('pid_dana');
+      openDetails();
+      fireEvent.click(button('Propose to Concede')!);
+      expect(screen.getByText(/^Your teammates have to agree\./)).toBeVisible();
+      fireEvent.click(screen.getByTestId('concede-button-confirm'));
+      expect(onSendGameIntent).toHaveBeenCalledTimes(1);
+      expect(onSendGameIntent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          payload: { side: 'player', proposalOnly: true },
+        }),
+      );
+    });
+
+    it.each([
+      ['on the board', null],
+      ['during a pause', pausedFor('bravo-1')],
+    ])('asks the teammate to agree or to decline, %s', (_where, paused) => {
+      show('pid_bea', battle, paused, votes('pid_dana'));
+      expect(screen.getByText('Dana wants to concede.')).toBeVisible();
+      expect(button('Propose to Concede')).toBeNull();
+      fireEvent.click(button('Decline')!);
+      expect(onAway).toHaveBeenLastCalledWith({
+        kind: 'DeclineConcede',
+        side: 'player',
+      });
+      fireEvent.click(button('Agree to Concede')!);
+      expect(onSendGameIntent).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId('concede-button-confirm'));
+      expect(onSendGameIntent).toHaveBeenCalledTimes(1);
+    });
+
+    it('tells the proposer who has not answered, and lets them take it back', () => {
+      show('pid_dana', battle, null, votes('pid_dana'));
+      expect(
+        screen.getByText('You want to concede. Waiting for Bea.'),
+      ).toBeVisible();
+      expect(button('Agree to Concede')).toBeNull();
+      fireEvent.click(button('Take Back')!);
+      expect(onAway).toHaveBeenLastCalledWith({
+        kind: 'DeclineConcede',
+        side: 'player',
+      });
+    });
   });
 
   describe('while a player is away', () => {
@@ -534,6 +582,18 @@ describe('two players on one side of a hosted match', () => {
       // Bea is here and still fights.
       show('pid_dana', battle, pausedFor('bravo-1'));
       expect(overlay().queryByRole('button', { name: 'Concede' })).toBeNull();
+      cleanup();
+      // Bea may still come back.
+      show('pid_dana', battle, pausedFor('alpha-2'), {
+        marked: [],
+        votes: [],
+        reconnecting: ['pid_bea'],
+      });
+      expect(overlay().queryByRole('button', { name: 'Concede' })).toBeNull();
+      expect(overlay().queryByRole('button', { name: /For Bea/ })).toBeNull();
+      expect(text()).toHaveTextContent(
+        'Bea lost the connection. If they are not back within 20 seconds, you can decide who plays for them.',
+      );
     });
 
     it('offers a choice again that everybody made and nobody carried out', () => {
@@ -592,14 +652,51 @@ describe('two players on one side of a hosted match', () => {
   describe('a player who is connected but does not answer', () => {
     const marked = { marked: ['pid_bea'], votes: [] };
 
+    // Dana's unit is the active one.
     it('is marked in Match Details by who decides', () => {
-      show('pid_dana');
+      show('pid_bea');
       openDetails();
-      fireEvent.click(screen.getByRole('button', { name: 'Mark Bea as Away' }));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Mark Dana as Away' }),
+      );
       expect(onAway).toHaveBeenCalledWith({
         kind: 'MarkAway',
-        slotId: 'alpha-2',
+        slotId: 'alpha-1',
       });
+    });
+
+    it('is left alone after an answer, and while nothing waits for them', () => {
+      show('pid_bea', battle, null, {
+        marked: [],
+        votes: [],
+        answered: ['pid_dana'],
+      });
+      openDetails();
+      expect(screen.queryByRole('button', { name: /as Away$/ })).toBeNull();
+      cleanup();
+      show('pid_dana');
+      openDetails();
+      expect(screen.queryByRole('button', { name: /as Away$/ })).toBeNull();
+    });
+
+    it.each(['wheel', 'touchStart'] as const)('is back with a %s', (sign) => {
+      show('pid_bea', battle, null, marked);
+      fireEvent[sign](document.body);
+      fireEvent[sign](document.body);
+      expect(onAway).toHaveBeenCalledTimes(1);
+    });
+
+    it('is back when the mouse moves, not when the page moves under it', () => {
+      const move = (screenX: number) => {
+        const event = new MouseEvent('pointermove', { bubbles: true, screenX });
+        document.body.dispatchEvent(event);
+      };
+      show('pid_bea', battle, null, marked);
+      move(5);
+      move(5);
+      expect(onAway).not.toHaveBeenCalled();
+      move(6);
+      expect(onAway).toHaveBeenCalledWith({ kind: 'EndAway' });
     });
 
     it('is back with one press, or with anything they do', () => {
@@ -655,7 +752,10 @@ describe('two players on one side of a hosted match', () => {
         marked: [],
         votes: [{ slotId: 'bravo-1', by: 'pid_dana', standIn: null }],
       };
-      show('pid_bea', battle, null, asked);
+      let calsTurn = battle;
+      while (getActivePhaseUnitId(calsTurn) !== 'opponent-1')
+        calsTurn = lockMovement(calsTurn, getActivePhaseUnitId(calsTurn)!);
+      show('pid_bea', calsTurn, null, asked);
       expect(screen.getByText('Dana asked to mark Cal as away.')).toBeVisible();
       fireEvent.click(
         screen.getAllByRole('button', { name: 'Mark Cal as Away' })[0],
@@ -665,7 +765,7 @@ describe('two players on one side of a hosted match', () => {
         slotId: 'bravo-1',
       });
       cleanup();
-      show('pid_cal', battle, null, asked);
+      show('pid_cal', calsTurn, null, asked);
       expect(screen.getByText('Dana asked to mark you as away.')).toBeVisible();
     });
   });

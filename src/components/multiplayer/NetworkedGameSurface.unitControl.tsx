@@ -17,7 +17,8 @@ import {
   commandsAnyUnit,
   mayCommandUnit,
   seatUnitOwners,
-  teammateStillFights,
+  playersGivingUp,
+  playersWhoFight,
   unitCommander,
   type UnitOwners,
 } from '@/lib/multiplayer/unitCommand';
@@ -29,6 +30,8 @@ import {
 } from '@/lib/multiplayer/unitControlNotice';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSession';
 import { battleUnits } from '@/utils/gameplay/gameState/reinforcementState';
+
+import type { IConcession } from './NetworkedGameSurface.concede';
 
 import { isHere } from './NetworkedGameSurface.away';
 
@@ -58,8 +61,8 @@ export interface ICrewCommand {
   readonly gate: CommandAvailability;
   /** The unit control notice already gives the reason for the closed gate. */
   readonly explained: boolean;
-  /** Why this player cannot concede for the whole side now. */
-  readonly concedeRefusal: string | undefined;
+  /** How this player gives up for the side, alone or with teammates. */
+  readonly concession: IConcession;
   /** In a mission only the host has a concede control. */
   readonly hidesConcede: boolean;
   /** The host of a mission, who concedes it for everyone, units or none. */
@@ -122,19 +125,34 @@ export function useCrewCommand({
       hidesConcede: !!missionOwners && playerId !== hostPlayerId,
       leadsMission: !!missionOwners && playerId === hostPlayerId,
       offline: !gate.available,
-      concedeRefusal:
-        !missionOwners &&
-        localSide !== null &&
-        teammateStillFights(
-          owners,
-          units,
-          localSide,
-          playerId,
-          isHere({ seats, away, disconnectedSlots }),
-        )
-          ? 'A teammate still fights. One player cannot concede for the whole side.'
-          : undefined,
+      concession:
+        missionOwners || localSide === null
+          ? { kind: 'alone' }
+          : together(localSide),
     };
+
+    function together(side: GameSide): IConcession {
+      const fighting = playersWhoFight(
+        owners,
+        units,
+        side,
+        isHere({ seats, away, disconnectedSlots }),
+      );
+      const agreed = playersGivingUp(away?.votes ?? [], seats, side);
+      const others = fighting.filter((id) => id !== playerId);
+      const open = others.filter((id) => !agreed.includes(id));
+      if (others.length === 0) return { kind: 'alone' };
+      if (agreed.length === 0) return { kind: 'propose' };
+      const names = (ids: readonly string[]) =>
+        ids.map((id) => commanderName(seats, id, hostPlayerId));
+      return {
+        kind: 'open',
+        agreed: agreed.includes(playerId),
+        answers: fighting.includes(playerId) || agreed.includes(playerId),
+        by: names(agreed.filter((id) => id !== playerId)),
+        open: names(open),
+      };
+    }
   }, [
     session,
     missionOwners,

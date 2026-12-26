@@ -89,9 +89,14 @@ tell that the other side has entries.
   told what each side has learned since (`rewindKnowledge.ts`), also of orders
   that still stand. Everybody is told that the battle went back, and to which
   turn and phase, and nothing else.
-- Who plays for a player who is away is told to everyone, and with it that the
-  player has a unit left. The other sides get one notice for each player. It
-  names no unit and does not say how many there are.
+- Who plays for a player who is away is told to everyone. The other sides get
+  one notice for each player. It names no unit and does not say how many there
+  are.
+- That a player has no unit left is not told while their side still fights.
+  Without a connection they hold up the battle like anybody else, and somebody
+  has to play for them until they are back.
+- A side that talks about giving up does so alone. The others read it once the
+  battle is over.
 - After the battle everything is shown to everyone.
 
 ## What stays visible

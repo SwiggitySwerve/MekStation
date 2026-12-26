@@ -73,6 +73,7 @@ import {
 } from '@/lib/multiplayer/tacticalLifecycleState';
 import {
   activeLocalOrderId,
+  awaitedCommanders,
   deriveTurnOwnership,
   localSideFromSeats,
 } from '@/lib/multiplayer/turnOwnership';
@@ -105,7 +106,10 @@ import {
   type IAwayProps,
 } from './NetworkedGameSurface.away';
 import { markBoardSelection } from './NetworkedGameSurface.boardMarks';
-import { ConcedeControl } from './NetworkedGameSurface.concede';
+import {
+  ConcedeControl,
+  ConcessionNotice,
+} from './NetworkedGameSurface.concede';
 import { NetworkedGmCorrection } from './NetworkedGameSurface.gmCorrection';
 import {
   NetworkedGmRewindControls,
@@ -456,6 +460,9 @@ function NetworkedBattle({
   // what keeps the map covered.
   const interactionPaused =
     status === 'paused' || tacticalLifecycle.state === 'blocked';
+  const awaited = interactionPaused
+    ? []
+    : awaitedCommanders(crew.owners, mirrorSession, seats);
   const authorityProjection = useMemo(
     () =>
       buildNetworkedTacticalAuthorityProjection({
@@ -652,6 +659,24 @@ function NetworkedBattle({
     pauseNotice && intentError?.kind === IntentNoticeKind.HostChanged
       ? intentError.reason
       : undefined;
+  const concede = () => {
+    if (localSide !== null)
+      onSendGameIntent(
+        concedeIntent(mirrorSession.sideOwners?.[localSide] ?? localSide, {
+          side: localSide,
+          ...(crew.concession.kind === 'propose' && { proposalOnly: true }),
+        }),
+      );
+  };
+  const concession = localSide !== null && !completed && (
+    <ConcessionNotice
+      concession={crew.concession}
+      enabled={!crew.offline}
+      authorityKey={`${mirrorSession.id}:${localSide}`}
+      onConcede={concede}
+      onDecline={() => onAway?.({ kind: 'DeclineConcede', side: localSide })}
+    />
+  );
   const pauseOverlay = pauseNotice && (
     <MatchPauseOverlay
       info={pauseNotice}
@@ -681,19 +706,14 @@ function NetworkedBattle({
             {...awayProps}
             pendingSlots={pauseNotice.pendingSlots}
           />
-          {localSide !== null && !crew.concedeRefusal && (
+          {concession}
+          {localSide !== null && crew.concession.kind !== 'open' && (
             <ConcedeControl
               enabled={!crew.offline}
               authorityKey={`${mirrorSession.id}:${localSide}`}
               sideName={shared ? freeForAllName(shared.side) : undefined}
-              onConcede={() =>
-                onSendGameIntent(
-                  concedeIntent(
-                    mirrorSession.sideOwners?.[localSide] ?? localSide,
-                    { side: localSide },
-                  ),
-                )
-              }
+              step={crew.concession.kind === 'propose' ? 'propose' : undefined}
+              onConcede={concede}
             />
           )}
         </>
@@ -754,7 +774,8 @@ function NetworkedBattle({
   );
   const crewNotice = crew.owners.size > 0 && (
     <>
-      {!paused && <AwayNotices {...awayProps} />}
+      {!paused && <AwayNotices {...awayProps} awaited={awaited} />}
+      {!paused && concession}
       <UnitControlNotice
         session={mirrorSession}
         owners={crew.owners}
@@ -774,7 +795,7 @@ function NetworkedBattle({
     seats,
     mission: !!unitOwners,
     enabled: !paused && !crew.offline,
-    concedeRefusal: crew.concedeRefusal,
+    concedesAlone: crew.concession.kind === 'alone',
     onSend: onSendGameIntent,
   });
   const orders = (menuHost?: HTMLElement | null, detailsOnly = false) => (
@@ -868,7 +889,9 @@ function NetworkedBattle({
         />
       )}
 
-      {!completed && !paused && <MarkAwayList {...awayProps} />}
+      {!completed && !paused && (
+        <MarkAwayList {...awayProps} awaited={awaited} />
+      )}
 
       <NetworkedCommandResultFeed results={commandResults} />
     </>
@@ -899,7 +922,9 @@ function NetworkedBattle({
           data-testid="networked-map-viewport"
           inert={Boolean(pauseNotice ?? shared?.onTakeOver)}
           // Nothing of the board may lie above the cover.
-          className={shared?.onTakeOver ? 'isolate h-full' : 'h-full'}
+          className={
+            pauseNotice || shared?.onTakeOver ? 'isolate h-full' : 'h-full'
+          }
         >
           <ServerBattle
             session={playerSession}

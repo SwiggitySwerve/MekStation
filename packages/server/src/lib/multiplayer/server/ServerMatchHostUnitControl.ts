@@ -29,6 +29,7 @@ import {
   fieldCommands,
   matchUnitOwners,
   missionSlotId,
+  ownedCommands,
   type ICommandedUnit,
   type UnitOwners,
 } from '@/lib/multiplayer/unitCommand';
@@ -39,6 +40,7 @@ import {
 import { isPlayingSeat, type IMatchSeat } from '@/types/multiplayer/Lobby';
 import { createUnitControlChangedEvent } from '@/utils/gameplay/gameEvents/unitControl';
 import { battleUnits } from '@/utils/gameplay/gameState/reinforcementState';
+import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import { logger } from '@/utils/logger';
 
 import type { IServerMatchHostIntentContext } from './ServerMatchHostIntent';
@@ -194,15 +196,32 @@ export class ServerMatchHostUnitControl {
     return battleUnits(this.host.session().currentState);
   }
 
+  /**
+   * The units somebody has to be here for. The other sides of a hidden battle
+   * may not learn that a player has none left, so there the lost ones count
+   * too, while the side still fights: whose turn it is says that much.
+   */
   private commands(): readonly ICommandedUnit[] {
-    return this.crew ? fieldCommands(this.crew.owners, this.units()) : [];
+    if (!this.crew) return [];
+    const { config } = this.host.session();
+    const units = this.units();
+    if (!config.fogOfWar || !this.waitsWithoutTime())
+      return fieldCommands(this.crew.owners, units);
+    const fighting = new Set(
+      Object.values(units).flatMap((unit) =>
+        getUnitOperability(unit).onField ? [unit.side as string] : [],
+      ),
+    );
+    return ownedCommands(this.crew.owners, units).filter(({ side }) =>
+      fighting.has(side),
+    );
   }
 
   /** The players who command a unit; the computer is none. */
-  private commanders(): readonly string[] {
-    return Array.from(
-      new Set(this.commands().map((unit) => unit.commander)),
-    ).filter((commander) => commander !== COMPUTER_CONTROLLER);
+  private commanders(commands = this.commands()): readonly string[] {
+    return Array.from(new Set(commands.map((unit) => unit.commander))).filter(
+      (commander) => commander !== COMPUTER_CONTROLLER,
+    );
   }
 
   /** Whether this is a hosted match, which waits without a time. */
@@ -291,8 +310,9 @@ export class ServerMatchHostUnitControl {
   }
 
   /**
-   * A player with no unit left on the field does not hold up the battle; a
-   * game master of a hosted match does.
+   * A player with no unit left on the field does not hold up the battle,
+   * except where that would tell of it (`commands`); a game master of a hosted
+   * match does.
    */
   battleNeeds(playerId: string): boolean {
     return (
@@ -315,7 +335,11 @@ export class ServerMatchHostUnitControl {
    * has it stand in for them.
    */
   onlyComputersFight(): boolean {
-    return this.crew !== null && this.commanders().length === 0;
+    return (
+      this.crew !== null &&
+      this.commanders(fieldCommands(this.crew.owners, this.units())).length ===
+        0
+    );
   }
 
   /** The units whose commander is awaited without a time. */

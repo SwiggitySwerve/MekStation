@@ -52,7 +52,8 @@ import {
   commandsAnyUnit,
   matchUnitOwners,
   mayCommandUnit,
-  teammateStillFights,
+  playersGivingUp,
+  playersWhoFight,
 } from '@/lib/multiplayer/unitCommand';
 import { GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 import {
@@ -70,11 +71,14 @@ import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { ICommandRejectionAuditPort } from './audit/CommandRejectionAudit';
 import type { MatchViewerHead } from './matchViewerHead';
+import type { IPlayerPresence } from './playerPresence';
 
 import { hostsAsWatcher, leadsFoggedMatch } from './fogFrames';
+import { proposeGivingUp } from './givingUp';
 import { awaitsLaunch } from './lobby/lobbyPresence';
 import { markMatchCompleted } from './matchCompletion';
 import { admitMatchIntent } from './matchIntentIdentity';
+import { countsAsHere } from './playerPresence';
 import { isAwayIntent } from './ServerMatchHostAway';
 import { decideCommandBatch } from './ServerMatchHostDecision';
 import { stampIntentIdOnNewEvents } from './ServerMatchHostEvents';
@@ -129,8 +133,8 @@ export interface IServerMatchHostIntentContext extends IServerMatchHostCaptureCo
   readonly peekNewEvents: () => readonly IGameEvent[];
   readonly closed: boolean;
   readonly isPaused: boolean;
-  /** Whether the player has an open connection to this match. */
-  readonly isConnected: (playerId: string) => boolean;
+  readonly presence: IPlayerPresence;
+  readonly tellSide: (meta: IMatchMeta, side: string) => void;
   /** M-H3: refusal text naming the active pause cause. */
   readonly pauseRefusal?: string;
   readonly sendRefusal: (message: IServerMessage) => void;
@@ -712,22 +716,58 @@ async function refuseForeignUnitCommand(
   const crewSpeaksForPlayer =
     coopCampaign || (coopMission && callerSides.length === 0);
   const played = crewSpeaksForPlayer ? ['player'] : callerSides;
-  const refuseGivingUp = (side: string) => {
+  const refuseGivingUp = async (side: string) => {
+    if (
+      intent.kind === 'Concede' &&
+      intent.proposalOnly &&
+      (coopMission || coopCampaign)
+    )
+      return refuse('no-team-vote');
     // Only the host gives up a mission for everyone.
     if (coopMission)
       return verifiedPrincipalId === meta.hostPlayerId
         ? null
         : refuse('not-host', 'Only the host can concede this mission.');
-    return teammateStillFights(
-      owners,
-      units,
+    const agreed = playersGivingUp(
+      meta.away?.votes ?? [],
+      meta.seats ?? [],
       side,
-      verifiedPrincipalId,
-      (playerId) =>
-        ctx.isConnected(playerId) && !meta.away?.marked.includes(playerId),
-    )
-      ? refuse('teammate-still-fights')
-      : null;
+      session.units,
+    );
+    const isHere = countsAsHere(ctx.presence, meta);
+    if (
+      playersWhoFight(owners, units, side, isHere).every(
+        (id) => id === verifiedPrincipalId || agreed.includes(id),
+      )
+    ) {
+      // The last teammate may have left or voted while the proposal was in flight.
+      if (intent.kind === 'Concede' && intent.proposalOnly)
+        return refuse(
+          'proposal-outdated',
+          'The vote changed. Review it before conceding.',
+        );
+      return null;
+    }
+    if (intent.kind !== 'Concede') return refuse('teammate-still-fights');
+    ctx.tellSide(
+      await proposeGivingUp(
+        ctx.store,
+        ctx.matchId,
+        session.units,
+        verifiedPrincipalId,
+        side,
+      ),
+      side,
+    );
+    const { intentId } = envelope;
+    if (intentId !== undefined)
+      ctx.sendRefusal({
+        kind: 'IntentAck',
+        matchId: ctx.matchId,
+        ts: nowIso(),
+        intentId,
+      });
+    return [];
   };
   if (intent.kind === 'Concede') {
     if (!played.includes(intent.side)) return refuse('side-not-played');

@@ -26,7 +26,11 @@ import {
   tapErrorFrames,
 } from './helpers/gmTwoPlayerMatchFlow';
 import { sendOrder } from './helpers/gmTwoPlayerOrders';
-import { advanceToMovement, completePhase } from './helpers/gmTwoPlayerTurns';
+import {
+  advanceToMovement,
+  completePhase,
+  enabledOnce,
+} from './helpers/gmTwoPlayerTurns';
 import {
   battleAdvance,
   battlePanel,
@@ -80,8 +84,35 @@ async function createMatch(
   return ((await created.json()) as { roomCode: string }).roomCode;
 }
 
+async function checkInitiativeCover(page: Page) {
+  const board = page.getByTestId('networked-map-viewport');
+  await expect(board).toHaveAttribute('inert', '');
+  const covered = await board.evaluate((map: HTMLElement) => {
+    const card = map.querySelector('[aria-label="Initiative order"]')!;
+    const { x, y, width, height } = card.getBoundingClientRect();
+    // Include the inert board in hit testing for this synchronous read.
+    map.inert = false;
+    try {
+      return !!document
+        .elementFromPoint(x + width / 2, y + height / 2)
+        ?.closest('[data-testid="match-pause-overlay"]');
+    } finally {
+      map.inert = true;
+    }
+  });
+  expect(
+    covered,
+    `pause covers initiative at ${page.viewportSize()?.width}px`,
+  ).toBe(true);
+}
+
 /** The same moment on a phone and on a desk. */
-async function picture(page: Page, info: TestInfo, name: string) {
+async function picture(
+  page: Page,
+  info: TestInfo,
+  name: string,
+  check?: (page: Page) => Promise<void>,
+) {
   for (const size of [
     { width: 390, height: 844 },
     { width: 1440, height: 900 },
@@ -92,6 +123,7 @@ async function picture(page: Page, info: TestInfo, name: string) {
       animations: 'disabled',
       path: info.outputPath(`${name}-${size.width}.png`),
     });
+    await check?.(page);
   }
 }
 
@@ -132,6 +164,16 @@ test('each player commands their own unit and the host can take over', async ({
           (await goFirst(dana).isVisible()) || (await defer(cal).isVisible()),
       )
       .toBe(true);
+    // The board is inert during a pause, but that alone does not stop the
+    // initiative card from painting over the dialog. Check both screen sizes.
+    const winner = (await goFirst(dana).isVisible()) ? dana : cal;
+    await bea.goto('about:blank');
+    const pause = winner.getByTestId('match-pause-overlay');
+    await expect(pause).toBeVisible();
+    await picture(winner, info, 'paused-initiative', checkInitiativeCover);
+    await bea.goto(`/multiplayer/lobby/${room}`);
+    await expect(pause).toHaveCount(0, { timeout: 20_000 });
+    await expect(goFirst(winner)).toBeEnabled();
     if (await goFirst(dana).isVisible()) await goFirst(dana).click();
     else await defer(cal).click();
 
@@ -171,8 +213,25 @@ test('each player commands their own unit and the host can take over', async ({
     await picture(dana, info, 'look-at-teammate');
     await closeBattlePanel(dana);
     await openBattleDetails(dana, 'Match Details');
-    await expect(dana.getByTestId('concede-button')).toBeDisabled();
     await picture(dana, info, 'match-details');
+
+    // Two teammates give up only together, and the other side reads nothing.
+    await dana.getByRole('button', { name: 'Propose to Concede' }).click();
+    await picture(dana, info, 'propose-to-concede');
+    await dana.getByTestId('concede-button-confirm').click();
+    await expect(
+      dana.getByText('You want to concede. Waiting for Bea.'),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(bea.getByText('Dana wants to concede.')).toBeVisible();
+    await expect(cal.getByText(/want(s)? to concede/)).toHaveCount(0);
+    await picture(dana, info, 'proposed');
+    await picture(bea, info, 'agree-or-decline');
+    await bea.getByRole('button', { name: 'Decline' }).click();
+    await expect(dana.getByText(/want(s)? to concede/)).toHaveCount(0, {
+      timeout: 20_000,
+    });
+    await closeBattlePanel(dana);
+    await openBattleDetails(dana, 'Match Details');
 
     // The host corrects a teammate's 'Mech, and the opponent reads it too.
     const fix = dana.getByTestId('networked-gm-correction');
@@ -209,7 +268,13 @@ test('each player commands their own unit and the host can take over', async ({
     // Bea drops out while their 'Mech is up. Only the teammate may take over.
     await bea.goto('about:blank');
     const takeOver = dana.getByRole('button', { name: 'Take Over For Bea' });
-    await expect(takeOver).toBeVisible({ timeout: 20_000 });
+    await expect(dana.getByText('Bea lost the connection.')).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(takeOver).toHaveCount(0);
+    await picture(dana, info, 'lost-connection');
+    // For twenty seconds Bea may still come back.
+    await expect(takeOver).toBeVisible({ timeout: 40_000 });
     await expect(cal.getByTestId('match-pause-overlay')).toBeVisible();
     await expect(cal.getByRole('button', { name: /For Bea/ })).toHaveCount(0);
     await picture(dana, info, 'take-over');
@@ -286,7 +351,7 @@ test('each player commands their own unit and the host can take over', async ({
         async () => {
           if ((await news.innerText()).includes('Welcome back.')) return true;
           for (const button of passes)
-            if ((await button.count()) && (await button.isEnabled())) {
+            if (await enabledOnce(button)) {
               await button.click();
               break;
             }
@@ -297,6 +362,30 @@ test('each player commands their own unit and the host can take over', async ({
       .toBe(true);
 
     // Bea looks away without closing the page, and one press brings them back.
+    // They can be asked once the battle waits for their order.
+    // The other initiative choice also ends in "go first".
+    const others = [
+      goFirst(dana),
+      goFirst(cal),
+      pass(dana),
+      pass(cal),
+      battleAdvance(dana),
+    ];
+    await expect
+      .poll(
+        async () => {
+          if (await enabledOnce(pass(bea))) return true;
+          for (const button of others) {
+            if (await enabledOnce(button)) {
+              await button.click({ timeout: 2000 });
+              break;
+            }
+          }
+          return false;
+        },
+        { timeout: 60_000, intervals: [500] },
+      )
+      .toBe(true);
     await openBattleDetails(dana, 'Match Details');
     await dana.getByRole('button', { name: 'Mark Bea as Away' }).click();
     // They are asked first, and are away after thirty seconds of silence.
