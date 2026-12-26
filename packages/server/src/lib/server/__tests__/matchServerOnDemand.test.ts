@@ -10,7 +10,10 @@ import { WebSocket } from 'ws';
 
 import * as sameHostGuard from '@/lib/api/sameHostGuard';
 import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
-import { credentialProtocols } from '@/lib/multiplayer/socketCredentialProtocol';
+import {
+  credentialProtocols,
+  WS_SIGN_IN_REFUSED,
+} from '@/lib/multiplayer/socketCredentialProtocol';
 import { generateKeyPair } from '@/services/vault/IdentityService';
 import { encodeTokenForWire } from '@/types/multiplayer/Player';
 
@@ -86,16 +89,16 @@ async function start(): Promise<number> {
   return (started.address() as { port: number }).port;
 }
 
-/** What the socket gets: its frames, or the status that refused it. */
-function join(port: number, credential = wire): Promise<string> {
+/** What the socket gets: its frames, or the code or status that refused it. */
+function join(port: number, credential = wire, more = ''): Promise<string> {
   return new Promise((resolve) => {
     const got: string[] = [];
     const ws = new WebSocket(
-      `ws://127.0.0.1:${port}/api/multiplayer/socket?matchId=m`,
+      `ws://127.0.0.1:${port}/api/multiplayer/socket?matchId=m${more}`,
       credentialProtocols(credential),
     );
     ws.on('message', (data) => got.push(String(data)));
-    ws.on('close', () => resolve(got.join()));
+    ws.on('close', (code) => resolve(got.join() || String(code)));
     ws.on('unexpected-response', (_req, res) => {
       resolve(String(res.statusCode));
       ws.terminate();
@@ -160,7 +163,9 @@ it('loads nothing for a credential that is not good', async () => {
       playerId: 'pid_somebody_else',
     }),
   ).toString('base64');
-  expect(await join(port, forged)).toBe('401');
+  expect(await join(port, forged)).toBe(String(WS_SIGN_IN_REFUSED));
+  // A campaign's page sends its waiting orders as soon as it is connected.
+  expect(await join(port, forged, '&channel=campaign')).toBe('401');
   expect(load).not.toHaveBeenCalled();
 });
 

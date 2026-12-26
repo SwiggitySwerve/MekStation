@@ -29,7 +29,13 @@ import {
   REPLAY_CHUNK_SIZE,
 } from '@/types/multiplayer/Protocol';
 
-import { connect, SIGN_IN_EXPIRED, type IClientWebSocket } from '../client';
+import {
+  connect,
+  SIGN_IN_EXPIRED,
+  SIGN_IN_REFUSED,
+  type IClientWebSocket,
+} from '../client';
+import { WS_SIGN_IN_REFUSED } from '../socketCredentialProtocol';
 import {
   credentialProtocols,
   fromBase64Url,
@@ -42,7 +48,7 @@ jest.useFakeTimers();
 interface IMockSocket extends IClientWebSocket {
   inject(message: unknown): void;
   fireOpen(): void;
-  fireClose(): void;
+  fireClose(code?: number): void;
   sentRaw: string[];
 }
 
@@ -95,8 +101,8 @@ function makeMockSocketFactory(): {
       fireOpen() {
         socket.onopen?.({});
       },
-      fireClose() {
-        socket.onclose?.({});
+      fireClose(code) {
+        socket.onclose?.({ code });
       },
     };
     sockets.push(socket);
@@ -2610,6 +2616,23 @@ describe('multiplayer client', () => {
     expect(client.isReady()).toBe(true);
     expect(client.lifecycle().loadFailed).toBe(false);
     client.close();
+  });
+
+  it('stops when the server refuses the sign-in, and says so', () => {
+    const { f, client, closes } = droppedClient('tok');
+    client.send({ kind: 'AdvancePhase' });
+    jest.advanceTimersByTime(RECONNECT_MAX_MS);
+    expect(f.socketsCreated).toBe(2);
+    f.lastSocket().fireOpen();
+    f.lastSocket().fireClose(WS_SIGN_IN_REFUSED);
+    jest.advanceTimersByTime(RECONNECT_MAX_MS * 3);
+    expect(f.socketsCreated).toBe(2);
+    expect(closes.at(-1)).toEqual({
+      code: SIGN_IN_REFUSED,
+      reason: 'The server did not accept your sign-in.',
+    });
+    // Orders wait for the replay, so the refused socket carried none.
+    expect(intentIdsOn(f.lastSocket())).toEqual([]);
   });
 
   it('stops when the sign-in has expired, and says so', () => {
