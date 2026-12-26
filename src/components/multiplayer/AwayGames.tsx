@@ -18,7 +18,11 @@ import { Button, buttonClasses, Input, Notice } from '@/components/ui';
 import { LogSign } from '@/components/ui/Log';
 import { KindSign, LOG_KINDS } from '@/components/ui/LogKind';
 import { parseDoorAddress } from '@/lib/multiplayer/doorAddress';
-import { DEVICE_WAIT_MS } from '@/lib/multiplayer/homeDoorDevices';
+import {
+  DEVICE_APPROVAL_UNCONFIRMED,
+  DEVICE_TRY_LATER,
+  DEVICE_WAIT_MS,
+} from '@/lib/multiplayer/homeDoorDevices';
 import { DIFFERENT_GAME } from '@/lib/multiplayer/homeDoorGame';
 import {
   DISPLAY_NAME_MAX_LENGTH,
@@ -153,6 +157,7 @@ export function AwayGames({
   secondary,
 }: IAwayGamesProps): React.ReactElement {
   const [games, setGames] = useState<readonly IAwayGame[]>([]);
+  const askButton = useRef<HTMLButtonElement>(null);
   const codeField = useRef<HTMLInputElement>(null);
   const addressField = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -261,7 +266,7 @@ export function AwayGames({
     const timeout = setTimeout(() => {
       controller.abort();
       setWaiting(null);
-      setError('The request timed out. Ask again or use the code.');
+      setError(DEVICE_APPROVAL_UNCONFIRMED);
     }, DEVICE_WAIT_MS);
 
     async function check(): Promise<void> {
@@ -286,7 +291,7 @@ export function AwayGames({
         setError(
           reason instanceof Error
             ? reason.message
-            : 'Try joining with the code.',
+            : DEVICE_APPROVAL_UNCONFIRMED,
         );
       }
     }
@@ -340,7 +345,9 @@ export function AwayGames({
       ? 'Ask again without a code or use the current Home Network code.'
       : 'Enter the current Home Network code.';
   const retryAsk = canAsk && mismatch && !form.code.trim();
-  const codeFirst = Boolean(formError && !mismatch);
+  const requestProblem =
+    formError === DEVICE_APPROVAL_UNCONFIRMED || formError === DEVICE_TRY_LATER;
+  const codeFirst = Boolean(formError && !mismatch && !requestProblem);
   const source = selected
     ? 'Check the address under Home Network on the host’s screen.'
     : 'Find the address and code under Home Network on your friend’s computer.';
@@ -373,7 +380,7 @@ export function AwayGames({
   const homePrimary = !secondary && (hasReturn || joining);
   const askPrimary =
     homePrimary &&
-    (!hasReturn || multiple || Boolean(title)) &&
+    (requestProblem || !hasReturn || multiple || Boolean(title)) &&
     !codeFirst &&
     !form.code.trim();
   const joinPrimary =
@@ -390,12 +397,14 @@ export function AwayGames({
 
   const wasWaiting = useRef(false);
   useEffect(() => {
-    if (wasWaiting.current && codeFirst)
-      codeField.current?.focus({ preventScroll: true });
+    if (wasWaiting.current && (requestProblem || codeFirst)) {
+      const retry = requestProblem ? askButton : codeField;
+      retry.current?.focus({ preventScroll: true });
+    }
     wasWaiting.current = Boolean(waiting);
     if (waiting || formError)
       panel.current?.scrollIntoView?.({ block: 'start' });
-  }, [waiting, formError, codeFirst]);
+  }, [waiting, formError, requestProblem, codeFirst]);
 
   function switchGame(): void {
     setError(null);
@@ -545,6 +554,7 @@ export function AwayGames({
       <Button
         type="button"
         fullWidth
+        ref={askButton}
         variant={askPrimary ? 'primary' : 'secondary'}
         disabled={busy}
         aria-describedby={formError ? 'home-error home-source' : 'home-source'}
@@ -700,6 +710,7 @@ export function AwayGames({
               {form.returnMatchId && otherInvitation}
               <p id="home-result" className="text-text-theme-secondary text-sm">
                 {(title || canAsk) &&
+                  !requestProblem &&
                   !retryAsk &&
                   !ready &&
                   (form.name.trim()

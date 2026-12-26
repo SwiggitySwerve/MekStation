@@ -10,6 +10,7 @@ import type { IVaultIdentity } from '@/types/vault';
 
 import {
   deviceChallenge,
+  DEVICE_APPROVAL_UNCONFIRMED,
   DEVICE_WAIT_MS,
 } from '@/lib/multiplayer/homeDoorDevices';
 import { DIFFERENT_GAME } from '@/lib/multiplayer/homeDoorGame';
@@ -40,8 +41,6 @@ interface IWaiting {
   readonly word: string;
   readonly expiresAt: number;
 }
-
-const expired = 'The request ended. Ask again or use the code.';
 
 export function createDeviceRequests(
   visit: (address: string, returnMatchId?: string) => AwayAnswer<IDestination>,
@@ -105,11 +104,11 @@ export function createDeviceRequests(
 
     async check(requestId) {
       const pending = waiting.get(requestId);
-      if (!pending) return refuse(expired);
+      if (!pending) return refuse(DEVICE_APPROVAL_UNCONFIRMED);
       // Only one poll can redeem a grant.
       waiting.delete(requestId);
       const { destination, matchId, ticket, word, expiresAt } = pending;
-      if (Date.now() >= expiresAt) return refuse(expired);
+      if (Date.now() >= expiresAt) return refuse(DEVICE_APPROVAL_UNCONFIRMED);
       const reply = await destination.door.check(ticket);
       if (reply.kind === 'refused') return refuse(reply.message);
       if (reply.kind === 'joined')
@@ -119,7 +118,7 @@ export function createDeviceRequests(
         reply.word !== word ||
         Date.now() >= expiresAt
       )
-        return refuse(expired);
+        return refuse(DEVICE_APPROVAL_UNCONFIRMED);
       waiting.set(requestId, pending);
       return { ok: true, value: { requestId, word } };
     },

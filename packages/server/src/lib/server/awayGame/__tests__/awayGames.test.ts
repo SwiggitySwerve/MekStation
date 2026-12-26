@@ -946,6 +946,9 @@ describe('a friend asks to join from their own installation', () => {
     jest.useFakeTimers({ now: Date.now() + DEVICE_WAIT_MS });
     await expect(games.check(asked.value.requestId)).resolves.toMatchObject({
       ok: false,
+      error: expect.stringMatching(
+        /couldn’t confirm approval.*Ask to Join.*open lobby/,
+      ),
     });
     expect(check).not.toHaveBeenCalled();
   });

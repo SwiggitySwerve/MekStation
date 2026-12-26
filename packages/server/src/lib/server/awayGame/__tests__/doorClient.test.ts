@@ -439,7 +439,7 @@ describe('asking the host to allow this device', () => {
     ]);
   });
 
-  it('takes a remembered device straight in, and tells when an approval has expired', async () => {
+  it('takes a remembered device straight in and gives a neutral reply after a missed pickup', async () => {
     answer = joined;
     const door = client();
     await expect(door.request(proof)).resolves.toEqual({
@@ -452,9 +452,33 @@ describe('asking the host to allow this device', () => {
     answer = reply(403);
     await expect(door.check(waiting.ticket)).resolves.toMatchObject({
       kind: 'refused',
-      reason: 'not-joined',
+      message:
+        'We couldn’t confirm approval. Choose Ask to Join again. A code only works in an open lobby.',
     });
   });
+
+  it.each([403, 429])(
+    'gives device guidance for %i without blaming a code or the host',
+    async (status) => {
+      answer = reply(status);
+      const door = client();
+      for (const attempt of [
+        door.challenge('Robin'),
+        door.request(proof),
+        door.check(waiting.ticket),
+      ]) {
+        await expect(attempt).resolves.toMatchObject({
+          kind: 'refused',
+          message:
+            status === 429
+              ? 'Too many requests. Try again in two minutes.'
+              : expect.stringMatching(
+                  /couldn’t confirm approval.*Ask to Join.*open lobby/,
+                ),
+        });
+      }
+    },
+  );
 
   it('refuses a malformed challenge, check word, ticket or grant', async () => {
     const door = client();

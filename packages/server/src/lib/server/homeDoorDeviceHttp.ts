@@ -4,6 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createHash, randomBytes } from 'node:crypto';
 
 import {
+  DEVICE_TRY_LATER,
   DEVICE_WAIT_MS,
   deviceChallenge,
 } from '@/lib/multiplayer/homeDoorDevices';
@@ -36,7 +37,6 @@ import { returningGuest } from './homeDoorPlayers';
 
 const DEVICE = 'mekstation_home_device';
 const TICKET = 'mekstation_home_request';
-const TRY_LATER = 'Too many requests. Try again in two minutes.';
 
 function cookie(name: string, value: string, age: number): string {
   return `${name}=${value}; Path=/door/; Max-Age=${age / 1000}; HttpOnly; SameSite=Strict`;
@@ -91,7 +91,7 @@ function answer(
     return writeEntryPage(
       res,
       429,
-      TRY_LATER,
+      DEVICE_TRY_LATER,
       '',
       browserSecret ? game.matchId : undefined,
     );
@@ -151,7 +151,7 @@ export async function deviceRequest(
     );
   const retry = entryRetry(res, form);
   if (req.url !== '/door/request' && !devices.admitRequest(address))
-    return retry(429, TRY_LATER);
+    return retry(429, DEVICE_TRY_LATER);
   const name = doorName(form);
   if (!name) return retry(400, 'Type a name of up to 64 characters.');
   if (req.url === '/door/challenge')

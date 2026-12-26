@@ -15,6 +15,8 @@ import type {
 
 import { lifecycleRulesRequestHeaders } from '@/lib/campaign/persistence/lifecycleReaderGate';
 import {
+  DEVICE_APPROVAL_UNCONFIRMED,
+  DEVICE_TRY_LATER,
   HOME_RECORD_FEATURE,
   HOME_RECORD_FEATURE_HEADER,
 } from '@/lib/multiplayer/homeDoorDevices';
@@ -58,8 +60,9 @@ const PROBLEMS = {
   started: BATTLE_STARTED,
   'different-game': DIFFERENT_GAME,
   'bad-name': 'Type a name of up to 64 characters.',
-  'not-joined':
-    'The host did not let you in. Join again with the code on their screen.',
+  'not-joined': 'We couldn’t confirm access to this game.',
+  unconfirmed: DEVICE_APPROVAL_UNCONFIRMED,
+  busy: DEVICE_TRY_LATER,
   'not-a-door': 'That address did not answer like a MekStation home door.',
   unreachable:
     'The host could not be reached. Check the address, that their home network connection is on, and that their firewall lets MekStation through.',
@@ -251,9 +254,21 @@ export function createDoorClient(options: IDoorClientOptions): IDoorClient {
     return result;
   }
 
+  // Device requests have no code. The host deliberately gives no reason
+  // when a decision or its pickup is no longer available.
+  async function devicePost(
+    path: string,
+    form: Record<string, string>,
+  ): Promise<IAnswer | IDoorRefusal> {
+    const answer = await post(path, form);
+    if ('kind' in answer) return answer;
+    if (answer.status === 403) return refused('unconfirmed');
+    if (answer.status === 429) return refused('busy');
+    return answer;
+  }
+
   function admission(answer: IAnswer | IDoorRefusal): DoorAdmission {
     if ('kind' in answer) return answer;
-    if (answer.status === 403) return refused('not-joined');
     if (answer.status !== 202) return enter(answer);
     const result = jsonResult(answer, waitingSchema, 202);
     return result.kind === 'answer'
@@ -271,18 +286,23 @@ export function createDoorClient(options: IDoorClientOptions): IDoorClient {
     },
 
     async challenge(name) {
-      const answer = await post('/door/challenge', { name });
+      const answer = await devicePost('/door/challenge', { name });
       return 'kind' in answer ? answer : jsonResult(answer, challengeSchema);
     },
 
     async request({ nonce, name, publicKey, signature }) {
       return admission(
-        await post('/door/request', { nonce, name, publicKey, signature }),
+        await devicePost('/door/request', {
+          nonce,
+          name,
+          publicKey,
+          signature,
+        }),
       );
     },
 
     async check(ticket) {
-      return admission(await post('/door/check', { ticket }));
+      return admission(await devicePost('/door/check', { ticket }));
     },
 
     identity: () => ask('POST', '/api/door/identity', identitySchema),

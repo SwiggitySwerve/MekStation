@@ -9,7 +9,10 @@ import {
 
 import type { IAwayGame } from '@/lib/multiplayer/awayGame';
 
-import { DEVICE_WAIT_MS } from '@/lib/multiplayer/homeDoorDevices';
+import {
+  DEVICE_APPROVAL_UNCONFIRMED,
+  DEVICE_WAIT_MS,
+} from '@/lib/multiplayer/homeDoorDevices';
 import { DIFFERENT_GAME } from '@/lib/multiplayer/homeDoorGame';
 import { useIdentityStore } from '@/stores/useIdentityStore';
 
@@ -757,7 +760,7 @@ it('keeps the code route self-contained when requests are unavailable', () => {
   expect(screen.queryByText(/without a code|without asking/i)).toBeNull();
 });
 
-it('leads with the word and then the code route when approval ends with saved games present', async () => {
+it('leads with the word then offers another request when approval is unconfirmed', async () => {
   jest.useFakeTimers();
   try {
     waiting = true;
@@ -779,23 +782,23 @@ it('leads with the word and then the code route when approval ends with saved ga
     expect(
       screen.getByRole('button', { name: 'Open the Game' }),
     ).not.toHaveClass('bg-accent');
-    refusal =
-      'The host did not let you in. Join again with the code on their screen.';
+    refusal = DEVICE_APPROVAL_UNCONFIRMED;
     await act(async () => {
       await jest.advanceTimersByTimeAsync(2000);
     });
     const code = screen.getByLabelText('Code');
     expect(screen.getByText(refusal)).toAppearBefore(code);
-    expect(code).toHaveFocus();
+    const retry = screen.getByRole('button', { name: 'Ask to Join' });
+    expect(retry).toHaveFocus();
+    expect(retry).toHaveClass('bg-accent');
+    expect(retry).toHaveAccessibleDescription(/couldn’t confirm approval/i);
+    expect(retry).toAppearBefore(code);
     const join = screen.getByRole('button', { name: 'Join Game' });
     expect(code).toAppearBefore(join);
     expect(join).toAppearBefore(
-      screen.getByRole('button', { name: 'Ask to Join' }),
-    );
-    expect(join).toAppearBefore(
       screen.getByRole('list', { name: 'Games You Joined' }),
     );
-    expect(join).toHaveAccessibleDescription(/host did not let you in/i);
+    expect(join).not.toHaveClass('bg-accent');
     expect(screen.getByLabelText('Your Name')).toHaveValue('Robin');
     expect(screen.getByLabelText('Address')).toHaveValue('192.168.1.20');
     expect(window.open).not.toHaveBeenCalled();
@@ -806,6 +809,42 @@ it('leads with the word and then the code route when approval ends with saved ga
     await waitFor(() => expect(window.open).toHaveBeenCalledTimes(1));
     expect(posted.slice(-2)).toEqual([
       { address: '192.168.1.20', name: 'Robin', code: 'ABCD EFGH' },
+      { matchId: game.matchId },
+    ]);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+it('asks again for the same selected game after the pickup window closes', async () => {
+  jest.useFakeTimers();
+  try {
+    games = [{ ...game, state: 'needs-code' }];
+    waiting = true;
+    render(<AwayGames />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Enter Code' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ask to Join' }));
+    await screen.findByTestId('away-check-word');
+    refusal = DEVICE_APPROVAL_UNCONFIRMED;
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(2000);
+    });
+    const retry = screen.getByRole('button', { name: 'Ask to Join' });
+    expect(retry).toHaveFocus();
+    expect(screen.queryByText(/code is required/i)).toBeNull();
+    expect(window.open).not.toHaveBeenCalled();
+    refusal = null;
+    waiting = false;
+    fireEvent.click(retry);
+    await waitFor(() => expect(window.open).toHaveBeenCalledTimes(1));
+    const request = expect.objectContaining({
+      action: 'ask',
+      returnMatchId: game.matchId,
+    });
+    expect(posted).toEqual([
+      request,
+      { action: 'check', requestId: 'id' },
+      request,
       { matchId: game.matchId },
     ]);
   } finally {
@@ -893,6 +932,10 @@ it('stops asking after the pickup window and leaves the code form available', as
       await jest.advanceTimersByTimeAsync(DEVICE_WAIT_MS + 1);
     });
     expect(screen.queryByTestId('away-check-word')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ask to Join' })).toHaveFocus();
+    expect(
+      screen.getByText(/couldn’t confirm approval.*open lobby/i),
+    ).toBeVisible();
     const count = posted.length;
     await act(async () => {
       await jest.advanceTimersByTimeAsync(10_000);
