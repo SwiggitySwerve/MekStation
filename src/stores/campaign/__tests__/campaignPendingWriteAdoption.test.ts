@@ -28,12 +28,15 @@ import { sourceCampaignAuthority } from '@/lib/campaign/authority/campaignAuthor
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { LIFECYCLE_UNSUPPORTED_CODE } from '@/lib/campaign/persistence/lifecycleReaderGate';
+import { CAMPAIGN_DAMAGED_HEADER } from '@/types/campaign/CampaignRepair';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
 
+import { useCampaignDamageStore } from '../campaignRepair';
 import { registerCampaignStoreAccessor } from '../campaignStoreAccessor';
 import {
   AUTO_SAVE_DEBOUNCE_MS,
+  CAMPAIGN_BLOCKED,
   useCampaignPersistenceStore,
   __resetCampaignPersistenceCoordinationForTests,
 } from '../useCampaignPersistenceStore';
@@ -59,6 +62,7 @@ interface MockCampaignStore {
 type MockAccessor = Parameters<typeof registerCampaignStoreAccessor>[0];
 
 interface FakeServer {
+  headers?: Headers;
   getStatus: number;
   /** `undefined` makes the read reject, as an offline browser's does. */
   record: SerializedCampaign | null | undefined;
@@ -176,6 +180,7 @@ describe('a reloaded document that owes the server edits', () => {
 
   beforeEach(() => {
     jest.useFakeTimers();
+    useCampaignDamageStore.setState({ damaged: {} });
     requests = [];
     switched.length = 0;
     remote = { ...buildPopulatedCampaign(), name: 'What The Server Holds' };
@@ -196,6 +201,7 @@ describe('a reloaded document that owes the server edits', () => {
           return Promise.resolve({
             ok: server.getStatus >= 200 && server.getStatus < 300,
             status: server.getStatus,
+            headers: server.headers,
             json: async () => server.record,
           } as Response);
         }
@@ -221,6 +227,80 @@ describe('a reloaded document that owes the server edits', () => {
     useCampaignPersistenceStore.getState().reset();
     jest.useRealTimers();
     jest.restoreAllMocks();
+  });
+
+  /** @spec docs/OWNER-DECISIONS.md#shared-history-and-repair */
+  describe('the server opens a read-only campaign with local edits', () => {
+    beforeEach(() => {
+      editInOldDocument();
+      reloadDocument();
+      server.headers = new Headers({ [CAMPAIGN_DAMAGED_HEADER]: 'history' });
+    });
+
+    it.each([BASE, BASE + 1])(
+      'recognizes read-only status before resolving edits at server version %i',
+      async (version) => {
+        server.record = row(remote, version);
+        const before = marker();
+        const pendingStates: boolean[] = [];
+        const unsubscribe = useCampaignPersistenceStore.subscribe((state) => {
+          if (state.dirty)
+            pendingStates.push(
+              !!useCampaignDamageStore.getState().damaged[local.id],
+            );
+        });
+        try {
+          await persistence().loadCampaign(local.id);
+        } finally {
+          unsubscribe();
+        }
+        expect(pendingStates).toEqual([true]);
+        expect(persistence()).toMatchObject({
+          dirty: true,
+          saveState: version === BASE ? 'idle' : 'conflict',
+        });
+        await tickDebounce();
+        expect(requests.map((r) => r.method)).toEqual(['GET']);
+        expect(await persistence().resolveConflictTakeServer()).toBe(false);
+        expect(store.getState().campaign).toBe(local);
+        expect(marker()).toEqual(before);
+      },
+    );
+
+    it('sends no autosave, page-hide flush or retry and saves on a later healthy read', async () => {
+      const before = marker();
+      const timers = jest.getTimerCount();
+      await persistence().loadCampaign(local.id);
+      expect(jest.getTimerCount()).toBe(timers);
+      await tickDebounce();
+      pagehide();
+      persistence().reconcileAfterDiscardFlush();
+      expect(jest.getTimerCount()).toBe(timers);
+      await jest.advanceTimersByTimeAsync(10000);
+      expect(requests.map((r) => r.method)).toEqual(['GET']);
+      expect(store.getState().campaign).toBe(local);
+      expect(marker()).toEqual(before);
+      server.headers = new Headers();
+      await persistence().loadCampaign(local.id);
+      await tickDebounce();
+      expect(requests.map((r) => r.method)).toEqual(['GET', 'GET', 'PUT']);
+      expect(putBody(0).envelope.body.name).toBe(local.name);
+      expect(marker()).toBeNull();
+    });
+
+    it('a queued save cannot bypass the read-only answer it waited for', async () => {
+      const loading = persistence().loadCampaign(local.id);
+      const saving = persistence().saveCampaign();
+      await loading;
+      // Campaign actions treat a skipped save as committed.
+      expect(await saving).toMatchObject({
+        status: 'error',
+        refusal: { code: CAMPAIGN_BLOCKED },
+      });
+      expect(puts()).toHaveLength(0);
+      expect(marker()).not.toBeNull();
+      expect(persistence().dirty).toBe(true);
+    });
   });
 
   describe('the server is still where the edits were built', () => {

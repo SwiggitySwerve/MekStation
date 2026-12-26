@@ -569,6 +569,23 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     useCampaignPersistenceStore.getState().reset();
   });
 
+  /** @spec docs/OWNER-DECISIONS.md#shared-history-and-repair */
+  it('explains a read-only conflict without directing the player to replace the local copy', () => {
+    useCampaignStore().setState({ processedBattleIds: ['only-here'] });
+    render(<CampaignSaveStatusCard readOnly />);
+    const card = screen.getByTestId('campaign-save-status-card');
+    expect(card).toHaveTextContent('Changes stay local and unsent');
+    expect(card).toHaveTextContent('version 7');
+    expect(card).toHaveTextContent('version 9');
+    expect(card).toHaveTextContent(/only this browser counts/i);
+    expect(card).not.toHaveTextContent(
+      /use server version|until you choose|server.s version discards/i,
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Use Server Version' }),
+    ).toBeNull();
+  });
+
   it('states what the browser holds and what the server holds', () => {
     render(<CampaignSaveStatusCard />);
 

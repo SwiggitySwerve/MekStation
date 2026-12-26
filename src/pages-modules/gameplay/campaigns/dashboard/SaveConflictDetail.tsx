@@ -41,7 +41,9 @@ function lastChangedText(own?: string, other?: string): string {
 export function PendingWriteConflictDetail({
   conflict,
   serverRecord,
+  readOnly,
 }: {
+  readOnly: boolean;
   conflict: NonNullable<PersistenceState['saveConflict']>;
   serverRecord: ServerRecord;
 }): React.ReactElement {
@@ -63,11 +65,13 @@ export function PendingWriteConflictDetail({
         version {conflict.currentVersion}
         {lastChangedText(server?.updatedAt, local?.updatedAt)}.
       </p>
-      <p>
-        Your changes stay in this window until you choose. Using the
-        server&apos;s version discards them for good, except battle results it
-        can still take.
-      </p>
+      {!readOnly && (
+        <p>
+          Your changes stay in this window until you choose. Using the
+          server&apos;s version discards them for good, except battle results it
+          can still take.
+        </p>
+      )}
     </Notice>
   );
 }
@@ -81,7 +85,9 @@ const resultsOf = (count: number): string =>
  */
 export function ConflictBattles({
   serverRecord,
+  readOnly,
 }: {
+  readOnly: boolean;
   serverRecord: NonNullable<ServerRecord>;
 }): React.ReactElement | null {
   const store = useCampaignStore();
@@ -107,22 +113,24 @@ export function ConflictBattles({
     <>
       {kept.length > 0 && (
         <Notice tone="info" data-testid="campaign-conflict-kept-battles">
-          Only this browser has {resultsOf(kept.length)}. Use Server Version
-          keeps {kept.length === 1 ? 'it' : 'them'}, to be reviewed and applied
-          again on that version. It discards your other local changes.
+          Only this browser has {resultsOf(kept.length)}.
+          {!readOnly &&
+            ` Use Server Version keeps ${kept.length === 1 ? 'it' : 'them'}, to be reviewed and applied again on that version. It discards your other local changes.`}
         </Notice>
       )}
       {lost.length > 0 && (
         <Notice data-testid="campaign-conflict-battle-warning">
-          Use Server Version discards {resultsOf(lost.length)} that only this
-          browser counts: the server&apos;s version has another result for the
-          same battle, or this browser no longer keeps the full result.
+          {readOnly
+            ? `Only this browser counts ${resultsOf(lost.length)}`
+            : `Use Server Version discards ${resultsOf(lost.length)} that only this browser counts`}
+          . The server&apos;s version has another result for the same battle, or
+          this browser no longer keeps the full result.
         </Notice>
       )}
       {onlyThere > 0 && (
         <Notice tone="info" data-testid="campaign-conflict-server-battles">
-          Only the server&apos;s version has {resultsOf(onlyThere)}. Use Server
-          Version brings them here.
+          Only the server&apos;s version has {resultsOf(onlyThere)}.
+          {!readOnly && ' Use Server Version brings them here.'}
         </Notice>
       )}
     </>

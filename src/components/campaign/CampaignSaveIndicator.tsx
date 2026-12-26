@@ -1,6 +1,7 @@
 import Link from 'next/link';
 
 import { Badge } from '@/components/ui';
+import { useCampaignDamageStore } from '@/stores/campaign/campaignRepair';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 
 import { campaignSaveHref, describeSaveState } from './campaignSaveStatus';
@@ -20,12 +21,16 @@ export function CampaignSaveIndicator({
     (s) => s.recoveredPendingWrite,
   );
   const saveConflict = useCampaignPersistenceStore((s) => s.saveConflict);
-  const status = describeSaveState({
-    saveState,
-    dirty,
-    recoveredPendingWrite,
-    saveConflict,
-  });
+  const readOnly = useCampaignDamageStore(({ damaged }) => damaged[campaignId]);
+  const status = describeSaveState(
+    {
+      saveState,
+      dirty,
+      recoveredPendingWrite,
+      saveConflict,
+    },
+    readOnly,
+  );
 
   return (
     <div

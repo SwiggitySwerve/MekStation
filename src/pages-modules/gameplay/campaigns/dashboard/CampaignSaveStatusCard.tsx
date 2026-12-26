@@ -147,12 +147,15 @@ export function CampaignSaveStatusCard({
       .finally(() => setResyncing(false));
   }, [clearLaunchConflict, launchConflict, onResynced, resyncToServer]);
 
-  const status = describeSaveState({
-    saveState,
-    dirty,
-    recoveredPendingWrite,
-    saveConflict,
-  });
+  const status = describeSaveState(
+    {
+      saveState,
+      dirty,
+      recoveredPendingWrite,
+      saveConflict,
+    },
+    readOnly,
+  );
   const pendingWriteConflict = isPendingWriteConflict({
     saveState,
     saveConflict,
@@ -301,11 +304,12 @@ export function CampaignSaveStatusCard({
         )}
         {status.unsentDetail && (
           <p role="status" className="text-text-theme-secondary text-sm">
-            {readOnly ? 'Changes stay local and unsent.' : status.unsentDetail}
+            {status.unsentDetail}
           </p>
         )}
         {pendingWriteConflict && saveConflict && (
           <PendingWriteConflictDetail
+            readOnly={readOnly}
             conflict={saveConflict}
             serverRecord={conflictServerRecord}
           />
@@ -319,7 +323,10 @@ export function CampaignSaveStatusCard({
           </Notice>
         )}
         {saveState === 'conflict' && conflictServerRecord && (
-          <ConflictBattles serverRecord={conflictServerRecord} />
+          <ConflictBattles
+            readOnly={readOnly}
+            serverRecord={conflictServerRecord}
+          />
         )}
         {launchConflict && (
           <Notice data-testid="campaign-launch-conflict">

@@ -2,6 +2,10 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import {
+  noteCampaignBlocked,
+  useCampaignDamageStore,
+} from '@/stores/campaign/campaignRepair';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import {
   createGuestCoopSession,
@@ -21,6 +25,7 @@ describe('CampaignSaveIndicator in shared campaign navigation', () => {
 
   afterEach(() => {
     cleanup();
+    useCampaignDamageStore.setState({ damaged: {} });
     useCampaignPersistenceStore.getState().reset();
   });
 
@@ -134,6 +139,27 @@ describe('CampaignSaveIndicator in shared campaign navigation', () => {
       saveState: 'conflict',
       dirty: true,
     });
+  });
+
+  /** @spec docs/OWNER-DECISIONS.md#shared-history-and-repair */
+  it('stops announcing an unavailable conflict action after the campaign becomes read only', () => {
+    useCampaignPersistenceStore.setState({
+      saveState: 'conflict',
+      dirty: true,
+      saveConflict: {
+        reason: 'local-edits-predate-server',
+        recoveryAction: 'resync-to-active-head',
+        conflictingFields: [],
+        currentVersion: 9,
+        localBaseVersion: 7,
+      },
+    });
+    render(<CampaignSaveIndicator campaignId={campaign.id} />);
+    const link = screen.getByRole('link');
+    expect(link).toHaveAccessibleName(/Use Server Version/);
+    act(() => noteCampaignBlocked(campaign.id));
+    expect(link).toHaveAccessibleName(/Changes stay local and unsent/);
+    expect(link).not.toHaveAccessibleName(/Use Server Version/);
   });
 
   it('announces a new pending state after a clean render', () => {

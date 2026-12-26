@@ -169,6 +169,13 @@ One toast announces the failure until a save works.
 
 ## Authoritative load
 
+A successful read sets the campaign's read-only status before resolving any
+pending edit. A blocked campaign keeps its browser copy and pending marker.
+A newer server record still raises a conflict, but the player cannot take
+that record over their local changes. No autosave, retry or discard flush
+sends the edit. A queued save returns a refusal. A later writable read
+resumes the usual pending-write decision.
+
 `runLoad` decides the pending-write marker before installing a record. A
 stale-key replacement passes `pendingSource: 'server'`
 through `switchCampaign` to `hydrateCampaignBattleState`. That owner excludes

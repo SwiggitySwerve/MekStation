@@ -19,6 +19,7 @@ export function describeSaveState(
     CampaignSaveSnapshot,
     'saveState' | 'dirty' | 'recoveredPendingWrite' | 'saveConflict'
   >,
+  readOnly = false,
 ): {
   label: string;
   variant: 'success' | 'info' | 'warning' | 'red' | 'muted';
@@ -31,7 +32,10 @@ export function describeSaveState(
       variant: 'red',
       showInNavigation: true,
       unsentDetail: isPendingWriteConflict(state)
-        ? 'Changes stay local and unsent. Saving is paused until you choose Use Server Version.'
+        ? 'Changes stay local and unsent.' +
+          (readOnly
+            ? ''
+            : ' Saving is paused until you choose Use Server Version.')
         : undefined,
     };
   if (state.saveState === 'saving')
