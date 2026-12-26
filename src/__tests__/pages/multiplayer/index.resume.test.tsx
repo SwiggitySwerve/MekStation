@@ -136,7 +136,7 @@ it('leads with the saved host battle, then a returning friend, without clearing 
   });
   expect(screen.queryByRole('button', { name: /^Resume Battle/ })).toBeNull();
   expect(primary()).toEqual([
-    screen.getByRole('button', { name: 'Open the Game' }),
+    screen.getByRole('button', { name: 'Open as Robin' }),
   ]);
   expect(screen.getByLabelText('Room Code')).toHaveValue('ROOM02');
   expect(screen.getByLabelText('Address')).toHaveValue('192.168.1.21');

@@ -56,8 +56,9 @@ const invitation = 'Ask the host for a new Home Network code.';
 const status: Record<AwayGameState, React.ReactElement> = {
   following: (
     <p className="text-text-theme-secondary">
-      <LogSign icon="network" word="Home Network." title="Home Network" /> Host
-      responded for this saved game.
+      <LogSign icon="network" word="Home Network." title="Home Network" />{' '}
+      <span>Host responded for this saved game.</span> You may need approval
+      again.
     </p>
   ),
   'needs-code': (
@@ -89,9 +90,7 @@ function seatLabel(
 ): { label: string; order?: string } | null {
   const peers = games.filter(
     (other) =>
-      other.state !== 'finished' &&
-      other.displayName === game.displayName &&
-      other.address === game.address,
+      other.state !== 'finished' && other.displayName === game.displayName,
   );
   if (peers.length < 2 || !peers.includes(game)) return null;
   const kind = LOG_KINDS[game.kind].word;
@@ -148,6 +147,7 @@ interface IAwayGamesProps {
   readonly onJoined?: () => void;
   readonly onHasReturn?: (hasReturn: boolean) => void;
   readonly onJoiningChange?: (joining: boolean) => void;
+  readonly onWaitingChange?: (waiting: boolean) => void;
   readonly secondary?: boolean;
 }
 
@@ -155,6 +155,7 @@ export function AwayGames({
   onJoined,
   onHasReturn,
   onJoiningChange,
+  onWaitingChange,
   secondary,
 }: IAwayGamesProps): React.ReactElement {
   const [games, setGames] = useState<readonly IAwayGame[]>([]);
@@ -237,7 +238,20 @@ export function AwayGames({
   // Only a new admission moves the hub. Reopening a saved seat stays put.
   const joinGame = useCallback(
     (game: IAwayGame, signal?: AbortSignal) =>
-      openGame(game.matchId, typed.returnMatchId, onJoined, signal),
+      openGame(
+        game.matchId,
+        typed.returnMatchId,
+        () => {
+          setEntry(null);
+          setForm((draft) => ({
+            ...draft,
+            code: '',
+            returnMatchId: undefined,
+          }));
+          onJoined?.();
+        },
+        signal,
+      ),
     [typed.returnMatchId, onJoined],
   );
 
@@ -339,6 +353,8 @@ export function AwayGames({
     : error;
   const listed = games.find((game) => game.matchId === selected?.matchId);
   const mismatch = selected && formError === DIFFERENT_GAME;
+  const wrongSeat =
+    mismatch && listed ? seatLabel(listed, games)?.label : undefined;
   const warning = retried ? 'Still a Different Game' : 'Check the Game';
   const advice = form.code.trim()
     ? 'Change the code only if the host gives you another.'
@@ -356,12 +372,13 @@ export function AwayGames({
     : 'Find the address and code under Home Network on your friend’s computer.';
   const explainRequest = !formError && !lacksPassword;
   const progress = retried ? 'Retrying…' : 'Joining…';
-  const joinLabel = selected
-    ? `${mismatch ? 'Retry' : 'Join Game'} as ${form.name.trim() || selected.displayName}`
-    : 'Join Game';
-  const result = formError
-    ? 'home-error home-source home-result'
-    : 'home-result';
+  const retryCode = mismatch && !retryAsk;
+  const joinLabel = retryCode ? 'Retry With Code' : 'Join With Code';
+  const instructions = mismatch
+    ? 'home-error home-source home-confirm'
+    : formError
+      ? 'home-error home-source'
+      : 'home-source';
   const multiple = active > 1;
   const folded = hasReturn && !entry && !formError;
   const fresh =
@@ -373,10 +390,10 @@ export function AwayGames({
   const checkName = fresh && 'Check your name.';
   const ready = form.address.trim() && form.name.trim() && form.code.trim();
   const required = form.address.trim()
-    ? `A code is required for ${joinLabel}.`
-    : `Address and code are required for ${joinLabel}.`;
+    ? 'An invitation code is required.'
+    : 'Address and code are required.';
   // Keep the local room code secondary while a guest asks or waits here.
-  const joining = Boolean(canAsk || ready || waiting);
+  const joining = !folded && Boolean(canAsk || ready || waiting);
   useEffect(() => {
     onJoiningChange?.(joining);
   }, [joining, onJoiningChange]);
@@ -398,6 +415,10 @@ export function AwayGames({
     panel.current?.scrollIntoView?.({ block: 'start' });
   }, [entry]);
 
+  useEffect(() => {
+    onWaitingChange?.(Boolean(waiting));
+  }, [waiting, onWaitingChange]);
+
   const wasWaiting = useRef(false);
   useEffect(() => {
     if (wasWaiting.current && (requestProblem || codeFirst)) {
@@ -405,8 +426,12 @@ export function AwayGames({
       retry.current?.focus({ preventScroll: true });
     }
     wasWaiting.current = Boolean(waiting);
-    if (waiting || formError)
+    if (!waiting && !formError) return;
+    // The hub moves this section when a request starts or ends.
+    const frame = requestAnimationFrame(() => {
       panel.current?.scrollIntoView?.({ block: 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
   }, [waiting, formError, requestProblem, codeFirst]);
 
   function switchGame(): void {
@@ -431,12 +456,21 @@ export function AwayGames({
     const joined = new Date(game.joinedAt);
     const Row = inForm ? 'div' : 'li';
     const open = state === 'following';
-    const action = open ? 'Open the Game' : 'Enter Code';
-    const seat = open ? 'as' : 'for';
-    const label = multiple || title ? `${action} ${seat} ${name}` : action;
     const distinction = seatLabel(game, games);
+    const action = open
+      ? `Open as ${name}`
+      : multiple || title
+        ? `Enter Code for ${name}`
+        : 'Enter Code';
+    const label = distinction ? `${action} · ${distinction.label}` : action;
     const actionable = !inForm && (open || state === 'needs-code');
     const compact = title && !distinction && actionable;
+    const details =
+      title && state === 'needs-code' ? (
+        <p className="text-amber-400">{invitation}</p>
+      ) : (
+        status[state]
+      );
     const actionButton = actionable && (
       <Button
         className="scroll-mb-24"
@@ -457,22 +491,27 @@ export function AwayGames({
         className={inForm ? 'space-y-1' : 'space-y-2 py-2 first:pt-0 last:pb-0'}
       >
         <Notice tone="warning">{sameGame && error}</Notice>
-        {compact && (
-          <div id={`${id}-status`} className="text-amber-400">
-            {open ? status.following : invitation}
-          </div>
-        )}
+        {compact && <div id={`${id}-status`}>{details}</div>}
         {compact && actionButton}
         <div id={id} className="space-y-1">
           {!inForm && !compact && (
             <h3 className="text-text-theme-primary text-base font-semibold">
-              {state === 'finished' ? 'Played' : title ? 'Saved' : 'Return'} as{' '}
+              {distinction && <>{distinction.label} · </>}
+              {state === 'finished'
+                ? 'Played'
+                : title
+                  ? 'Saved'
+                  : 'Return'} as{' '}
               {name}
             </h3>
           )}
           <p className={savedFirst && !multiple ? 'text-base' : undefined}>
-            <KindSign kind={game.kind} />{' '}
-            {distinction && (
+            <KindSign
+              kind={game.kind}
+              word={distinction ? '' : undefined}
+              title={LOG_KINDS[game.kind].word}
+            />{' '}
+            {inForm && distinction && (
               <strong className="text-text-theme-primary mr-2">
                 {distinction.label}
               </strong>
@@ -485,7 +524,7 @@ export function AwayGames({
               {joinTime.format(joined)}
             </time>
           )}
-          {!inForm && !compact && status[state]}
+          {!inForm && !compact && details}
         </div>
         {state !== 'finished' && savedBattles > 0 && (
           <p>
@@ -541,6 +580,20 @@ export function AwayGames({
     </Button>
   );
 
+  const guidance = (
+    <p id="home-source">
+      {mismatch ? advice : source}
+      {explainRequest &&
+        (canAsk
+          ? ' Ask to join without a code.'
+          : ' Enter the address and your name to see Ask to Join.')}
+    </p>
+  );
+  const retryCondition = (
+    <strong id="home-confirm" className="text-text-theme-primary block">
+      Retry when the host confirms.
+    </strong>
+  );
   const request = canAsk && (
     <>
       {asksPassword && (
@@ -554,19 +607,22 @@ export function AwayGames({
           onChange={(event) => setPassword(event.target.value)}
         />
       )}
+      {retryAsk && retryCondition}
       <Button
         type="button"
         fullWidth
         ref={askButton}
         variant={askPrimary ? 'primary' : 'secondary'}
         disabled={busy}
-        aria-describedby={formError ? 'home-error home-source' : 'home-source'}
+        aria-describedby={instructions}
         onClick={() => {
           setRetried(Boolean(mismatch));
           void run(requestSeat);
         }}
       >
-        {retryAsk ? joinLabel : 'Ask to Join'}
+        {retryAsk && selected
+          ? `Retry as ${form.name.trim() || selected.displayName}`
+          : 'Ask to Join'}
       </Button>
     </>
   );
@@ -582,15 +638,16 @@ export function AwayGames({
         ref={panel}
         className="scroll-mt-16 space-y-2 md:scroll-mt-24"
       >
-        {formTitle && (
+        {!waiting && formTitle && (
           <h3 className="text-text-theme-primary text-lg font-semibold">
             {formTitle}
           </h3>
         )}
-        {editing && savedGame(editing)}
+        {!waiting && editing && savedGame(editing)}
         {formError && (
           <Notice tone="warning" title={mismatch ? warning : undefined}>
             <div id="home-error">
+              {wrongSeat && <strong>{wrongSeat}. </strong>}
               <span>{formError}</span>
               {mismatch && !listed && (
                 <p>
@@ -616,7 +673,7 @@ export function AwayGames({
                 </strong>
               </div>
               <p>
-                Read this word to the host. It must match on both screens before
+                Read the word to the host. It must match on both screens before
                 they press Allow.
               </p>
             </div>
@@ -625,19 +682,13 @@ export function AwayGames({
               variant="ghost"
               onClick={() => setWaiting(null)}
             >
-              Cancel
+              Cancel Request
             </Button>
+            {editing && savedGame(editing)}
           </div>
         ) : (
           <>
-            <p id="home-source">
-              {mismatch && <strong>Retry when the host confirms. </strong>}
-              {mismatch ? advice : source}
-              {explainRequest &&
-                (canAsk
-                  ? ' Ask to join without a code.'
-                  : ' Enter the address and your name to see Ask to Join.')}
-            </p>
+            {!requestProblem && !retryCode && guidance}
             <form
               className="space-y-2"
               aria-label={formTitle}
@@ -648,77 +699,76 @@ export function AwayGames({
                   setPassword('');
                   const { game } = await ask<{ game: IAwayGame }>(form);
                   await joinGame(game);
-                  setForm({ address: form.address, name: form.name, code: '' });
-                  setEntry(null);
                 });
               }}
             >
-              <Input
-                ref={addressField}
-                label="Address"
-                aria-describedby="home-source"
-                placeholder="Example: 192.168.1.20:3816"
-                maxLength={60}
-                {...field('address')}
-              />
-              <Input
-                label="Your Name"
-                description={checkName}
-                maxLength={DISPLAY_NAME_MAX_LENGTH}
-                {...field('name')}
-              />
+              <div
+                className={
+                  title || formError
+                    ? 'grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-2'
+                    : 'space-y-2'
+                }
+              >
+                <Input
+                  ref={addressField}
+                  label="Address"
+                  aria-describedby="home-source"
+                  placeholder="Example: 192.168.1.20:3816"
+                  maxLength={60}
+                  {...field('address')}
+                />
+                <Input
+                  label="Your Name"
+                  description={checkName}
+                  maxLength={DISPLAY_NAME_MAX_LENGTH}
+                  {...field('name')}
+                />
+              </div>
               {!codeFirst && request}
-              <fieldset className="min-w-0 [&_label]:sr-only">
-                <legend className="text-text-theme-primary mb-1 font-medium">
-                  {mismatch && !retryAsk ? 'Retry With Code' : 'Join With Code'}
-                </legend>
-                <div
-                  className={
-                    title
-                      ? 'space-y-2'
-                      : 'grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2'
+              {retryCode && guidance}
+              <div
+                role="group"
+                aria-labelledby="home-join"
+                className={
+                  retryCode
+                    ? 'space-y-2'
+                    : 'grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2'
+                }
+              >
+                <Input
+                  ref={codeField}
+                  label="Invitation Code"
+                  aria-describedby={instructions}
+                  placeholder="ABCD EFGH"
+                  maxLength={16}
+                  {...field('code')}
+                />
+                {retryCode && retryCondition}
+                <Button
+                  id="home-join"
+                  type="submit"
+                  variant={joinPrimary ? 'primary' : 'secondary'}
+                  aria-describedby={
+                    formError ? `${instructions} home-result` : 'home-result'
                   }
+                  fullWidth
+                  disabled={busy}
                 >
-                  <Input
-                    ref={codeField}
-                    label="Code"
-                    aria-describedby={
-                      formError
-                        ? 'home-error home-source home-code'
-                        : 'home-source home-code'
-                    }
-                    placeholder="ABCD EFGH"
-                    maxLength={16}
-                    {...field('code')}
-                  />
-                  <Button
-                    type="submit"
-                    variant={joinPrimary ? 'primary' : 'secondary'}
-                    aria-describedby={result}
-                    fullWidth
-                    disabled={busy}
-                  >
-                    {busy && !returning
-                      ? progress
-                      : retryAsk
-                        ? 'Join With a Code'
-                        : joinLabel}
-                  </Button>
-                </div>
-                <span id="home-code" className="sr-only">
-                  Invitation Code
-                </span>
-              </fieldset>
+                  {busy && !returning ? progress : joinLabel}
+                </Button>
+              </div>
               {codeFirst && request}
+              {requestProblem && guidance}
               {form.returnMatchId && otherInvitation}
               <p id="home-result" className="text-text-theme-secondary text-sm">
                 {(title || canAsk) &&
                   !requestProblem &&
                   !retryAsk &&
-                  !ready &&
-                  (form.name.trim()
-                    ? required
-                    : 'All fields are required.')}{' '}
+                  !ready && (
+                    <span className="sr-only">
+                      {form.name.trim() ? required : 'All fields are required.'}
+                    </span>
+                  )}{' '}
                 The game opens in your browser.
                 {games[0]?.state !== 'following' &&
                   ' A copy of each battle stays here.'}

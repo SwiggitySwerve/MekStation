@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 
 import { useDeviceSignIn } from '@/pages-modules/multiplayer/useDeviceSignIn';
 import MultiplayerHubPage from '@/pages/multiplayer/index';
@@ -36,7 +42,9 @@ it('puts both ways to join before host setup and links directly to each section'
 it('identifies the source of each code and keeps both entries while moving between forms', () => {
   renderHub();
   const room = screen.getByLabelText('Room Code');
-  const home = within(screen.getByTestId('away-games')).getByLabelText('Code');
+  const home = within(screen.getByTestId('away-games')).getByLabelText(
+    'Invitation Code',
+  );
   expect(room).toHaveAccessibleDescription(
     /Room Code in the lobby on this computer/,
   );
@@ -46,7 +54,7 @@ it('identifies the source of each code and keeps both entries while moving betwe
   fireEvent.change(home, { target: { value: 'ABCD EFGH' } });
   fireEvent.click(screen.getByRole('link', { name: 'Room Code' }));
   expect(screen.getByLabelText('Room Code')).toHaveValue('KR4P7M');
-  expect(screen.getByLabelText('Code')).toHaveValue('ABCD EFGH');
+  expect(screen.getByLabelText('Invitation Code')).toHaveValue('ABCD EFGH');
 });
 
 it('makes saving the only primary action while editing the device name', () => {
@@ -82,7 +90,7 @@ it('prioritizes a valid home request and restores local joining when the address
   const { container } = renderHub();
   const primary = () => [...container.querySelectorAll('button.bg-accent')];
   const address = screen.getByLabelText('Address');
-  const code = screen.getByLabelText('Code');
+  const code = screen.getByLabelText('Invitation Code');
   fireEvent.change(address, { target: { value: '192.168.1.20' } });
   expect(primary()).toEqual([
     screen.getByRole('button', { name: 'Ask to Join' }),
@@ -92,11 +100,48 @@ it('prioritizes a valid home request and restores local joining when the address
   );
   fireEvent.change(code, { target: { value: 'ABCD EFGH' } });
   expect(primary()).toEqual([
-    screen.getByRole('button', { name: 'Join Game' }),
+    screen.getByRole('button', { name: 'Join With Code' }),
   ]);
   fireEvent.change(address, { target: { value: '' } });
   expect(primary()).toEqual([
     screen.getByRole('button', { name: 'Join Match' }),
   ]);
   expect(code).toHaveValue('ABCD EFGH');
+});
+
+it('puts the check word first only while waiting and preserves the local room', async () => {
+  const fetch = jest.spyOn(global, 'fetch').mockImplementation(
+    async (_, init) =>
+      ({
+        ok: true,
+        json: async () =>
+          init?.method === 'POST'
+            ? { requestId: 'request', word: 'Cedar' }
+            : { games: [], lobbies: [], spectatable: [] },
+      }) as Response,
+  );
+  try {
+    useIdentityStore.setState({ hasIdentity: true, lacksPassword: false });
+    renderHub();
+    const room = screen.getByLabelText('Room Code');
+    const home = screen.getByTestId('away-games');
+    fireEvent.change(room, { target: { value: 'K4P7MJ' } });
+    fireEvent.change(screen.getByLabelText('Address'), {
+      target: { value: '192.168.1.20' },
+    });
+    expect(room).toAppearBefore(home);
+    fireEvent.click(within(home).getByRole('button', { name: 'Ask to Join' }));
+    const word = await screen.findByTestId('away-check-word');
+    expect(word).toHaveTextContent('Cedar');
+    await waitFor(() => expect(word).toAppearBefore(room));
+    fireEvent.click(
+      within(home).getByRole('button', { name: 'Cancel Request' }),
+    );
+    expect(screen.queryByTestId('away-check-word')).toBeNull();
+    expect(room).toAppearBefore(home);
+    expect(screen.getByLabelText('Room Code')).toHaveValue('K4P7MJ');
+    expect(screen.getByLabelText('Address')).toHaveValue('192.168.1.20');
+  } finally {
+    fetch.mockRestore();
+  }
 });

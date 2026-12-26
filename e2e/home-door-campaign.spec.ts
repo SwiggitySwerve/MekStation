@@ -151,9 +151,9 @@ test('a friend joins the co-op campaign over the home network', async ({
     await own.goto('/multiplayer');
     const join = own.getByTestId('away-games');
     await fillHomeAddress(join, again.url);
-    await join.getByLabel('Code').fill(again.code);
+    await join.getByLabel('Invitation Code').fill(again.code);
     await join.getByLabel('Your Name').fill('Kim');
-    await join.getByRole('button', { name: 'Join Game' }).click();
+    await join.getByRole('button', { name: 'Join With Code' }).click();
     const copy = join.getByRole('link', { name: 'Read the Campaign' });
     await expect(copy).toBeVisible({ timeout: 15_000 });
     await host.getByRole('button', { name: 'Turn Off' }).click();

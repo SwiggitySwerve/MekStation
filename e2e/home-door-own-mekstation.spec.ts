@@ -47,11 +47,11 @@ import { closeBattlePanel, openBattleDetails } from './helpers/sharedBattle';
 async function joinFromHome(friend: Page, door: { url: string; code: string }) {
   const join = friend.getByTestId('away-games');
   await fillHomeAddress(join, door.url);
-  await join.getByLabel('Code').fill(door.code);
+  await join.getByLabel('Invitation Code').fill(door.code);
   await join.getByLabel('Your Name').fill('Robin');
   const [game] = await Promise.all([
     friend.context().waitForEvent('page'),
-    join.getByRole('button', { name: 'Join Game' }).click(),
+    join.getByRole('button', { name: 'Join With Code' }).click(),
   ]);
   return { game, join };
 }
@@ -106,7 +106,7 @@ test('a friend joins from their own MekStation and keeps the battle', async ({
       friend,
       info,
       'friend-joined',
-      join.getByRole('button', { name: 'Open the Game' }),
+      join.getByRole('button', { name: 'Open as Robin' }),
     );
 
     await launchHomeBattle(host, game);

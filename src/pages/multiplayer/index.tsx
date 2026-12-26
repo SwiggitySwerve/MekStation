@@ -81,6 +81,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
     hub.current?.scrollIntoView?.({ block: 'start' });
   }, []);
   const [hasReturn, setHasReturn] = useState(false);
+  const [waitingForHost, setWaitingForHost] = useState(false);
   const [joiningFriend, setJoiningFriend] = useState(false);
   // A manual Join or Create may still be waiting when a rename signs us in again.
   const latest = useRef({ revision: 0, auth: tokenState });
@@ -343,6 +344,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
       <AwayGames
         onHasReturn={setHasReturn}
         onJoiningChange={setJoiningFriend}
+        onWaitingChange={setWaitingForHost}
         onJoined={showSavedGame}
         secondary={secondary || hasResume}
       />
@@ -470,7 +472,9 @@ export default function MultiplayerHubPage(): React.ReactElement {
       <div className="grid items-start gap-6 md:grid-cols-2">
         {hasResume && browser}
         <Card className="divide-border-theme-subtle divide-y [&>section:first-child]:pb-5 [&>section:last-child]:pt-5">
-          {hasReturn ? [friendJoin, localJoin] : [localJoin, friendJoin]}
+          {hasReturn || waitingForHost
+            ? [friendJoin, localJoin]
+            : [localJoin, friendJoin]}
         </Card>
         <Card
           as="section"

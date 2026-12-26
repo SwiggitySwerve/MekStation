@@ -72,13 +72,13 @@ beforeEach(() => {
 function fillAndJoin(): void {
   for (const [label, value] of [
     ['Address', '192.168.1.20'],
-    ['Code', 'ABCD EFGH'],
+    ['Invitation Code', 'ABCD EFGH'],
     ['Your Name', 'Robin'],
   ] as const)
     fireEvent.change(screen.getByRole('textbox', { name: label }), {
       target: { value },
     });
-  fireEvent.click(screen.getByRole('button', { name: 'Join Game' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Join With Code' }));
 }
 
 it('joins, opens the game in the browser and lists it', async () => {
@@ -96,11 +96,11 @@ it('joins, opens the game in the browser and lists it', async () => {
     await screen.findByRole('heading', { name: 'Return as Robin' }),
   ).toBeVisible();
   expect(onJoined).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole('button', { name: 'Open the Game' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open as Robin' }));
   await waitFor(() => expect(window.open).toHaveBeenCalledTimes(2));
   expect(onJoined).toHaveBeenCalledTimes(1);
   // The code works for this opening of the door only.
-  expect(screen.getByLabelText('Code')).toHaveValue('');
+  expect(screen.getByLabelText('Invitation Code')).toHaveValue('');
 });
 
 it('shows the reason when the host refuses', async () => {
@@ -135,12 +135,13 @@ it('leads with the saved seat and opens it without using the device name or a co
   ).toBeVisible();
   expect(first).toHaveTextContent(game.address);
   expect(first).toHaveTextContent('Host responded for this saved game.');
+  expect(first).toHaveTextContent('You may need approval again.');
   expect(first).not.toHaveTextContent(/no code needed|remembered/i);
   expect(
     screen.getByText('A copy of each battle is kept here once it is over.'),
   ).toBeVisible();
   const open = within(first).getByRole('button', {
-    name: 'Open the Game as Robin',
+    name: 'Open as Robin',
   });
   expect(open).toHaveAccessibleDescription(/Robin/);
   expect(open).toAppearBefore(
@@ -177,9 +178,9 @@ it('keeps a failed return beside the saved seat, ahead of its action', async () 
   games = [game];
   refusal = 'The host is not answering.';
   render(<AwayGames />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Open the Game' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Open as Robin' }));
   expect(await screen.findByText(refusal)).toAppearBefore(
-    screen.getByRole('button', { name: 'Open the Game' }),
+    screen.getByRole('button', { name: 'Open as Robin' }),
   );
   expect(window.open).not.toHaveBeenCalled();
 });
@@ -211,9 +212,9 @@ it('asks for a fresh invitation and prepares only the chosen game for code entry
   expect(
     row.getByText(/Ask the host for a new Home Network code/),
   ).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Open the Game' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Open as Robin' })).toBeNull();
   fireEvent.click(mainAction);
-  const code = screen.getByLabelText('Code');
+  const code = screen.getByLabelText('Invitation Code');
   fireEvent.change(code, { target: { value: 'OLD CODE' } });
   fireEvent.click(screen.getByRole('button', { name: 'Enter Code for Robin' }));
   expect(posted).toEqual([]);
@@ -222,7 +223,7 @@ it('asks for a fresh invitation and prepares only the chosen game for code entry
   expect(code).toHaveValue('');
   expect(code).toHaveFocus();
   fireEvent.change(code, { target: { value: 'ABCD EFGH' } });
-  const join = screen.getByRole('button', { name: 'Join Game as Robin' });
+  const join = screen.getByRole('button', { name: 'Join With Code' });
   expect(join).toHaveClass('bg-accent');
   expect(
     screen.getByRole('button', { name: 'Enter Code for Lee' }),
@@ -241,17 +242,17 @@ it('never opens a different game on a saved return and can start a separate join
   games = [{ ...game, matchId: 'chosen', state: 'needs-code' }];
   render(<AwayGames />);
   fireEvent.click(await screen.findByRole('button', { name: 'Enter Code' }));
-  fireEvent.change(screen.getByLabelText('Code'), {
+  fireEvent.change(screen.getByLabelText('Invitation Code'), {
     target: { value: 'ABCD EFGH' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Join Game as Robin' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Join With Code' }));
   await waitFor(() => expect(posted).toHaveLength(1));
   expect(await screen.findByText(/different game/)).toBeVisible();
   expect(window.open).not.toHaveBeenCalled();
   fireEvent.click(
     screen.getByRole('button', { name: 'Join a Different Game by Invitation' }),
   );
-  expect(screen.getByLabelText('Code')).toHaveValue('');
+  expect(screen.getByLabelText('Invitation Code')).toHaveValue('');
   fillAndJoin();
   await waitFor(() => expect(window.open).toHaveBeenCalledTimes(1));
   expect(posted[1]).not.toHaveProperty('returnMatchId');
@@ -262,18 +263,18 @@ it('puts the mismatch before retry and switching, even if the saved row disappea
   games = [{ ...game, matchId: 'chosen', state: 'needs-code' }];
   render(<AwayGames />);
   fireEvent.click(await screen.findByRole('button', { name: 'Enter Code' }));
-  const code = screen.getByLabelText('Code');
+  const code = screen.getByLabelText('Invitation Code');
   expect(code).toHaveFocus();
   fireEvent.change(code, { target: { value: 'ABCD EFGH' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Join Game as Robin' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Join With Code' }));
   const warning = await screen.findByText(/The host has a different game open/);
   expect(warning).toAppearBefore(code);
-  const retry = screen.getByRole('button', { name: 'Retry as Robin' });
+  const retry = screen.getByRole('button', { name: 'Retry With Code' });
   expect(retry).toHaveAccessibleDescription(/different game open/);
   expect(await screen.findByText(/no longer listed/i)).toAppearBefore(retry);
   expect(retry).toHaveAccessibleDescription(/no longer listed.*selected game/i);
   expect(retry).not.toHaveClass('bg-accent');
-  expect(screen.queryByRole('button', { name: 'Join Game' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Join With Code' })).toBeNull();
   expect(
     screen.getByRole('heading', { name: 'Return as Robin' }),
   ).toAppearBefore(warning);
@@ -314,9 +315,11 @@ it('identifies matching seats by join order before their actions and keeps the c
   refusal = DIFFERENT_GAME;
   render(<AwayGames />);
   const actions = await screen.findAllByRole('button', {
-    name: 'Enter Code for Robin',
+    name: /^Enter Code for Robin · Battle /,
   });
   expect(actions).toHaveLength(2);
+  expect(actions[0]).toHaveAccessibleName('Enter Code for Robin · Battle 2');
+  expect(actions[1]).toHaveAccessibleName('Enter Code for Robin · Battle 1');
   expect(actions[0]).toHaveAccessibleDescription(/Battle 2.*Joined Later/);
   expect(actions[1]).toHaveAccessibleDescription(/Battle 1.*Joined Earlier/);
   expect(screen.getByText('Joined Later')).toAppearBefore(actions[0]);
@@ -326,11 +329,15 @@ it('identifies matching seats by join order before their actions and keeps the c
   const ask = screen.getByRole('button', { name: 'Ask to Join' });
   expect(screen.getByText('Joined Earlier')).toAppearBefore(ask);
   expect(screen.getByText('Joined Later')).toAppearBefore(
-    screen.getByRole('button', { name: 'Enter Code for Robin' }),
+    screen.getByRole('button', { name: 'Enter Code for Robin · Battle 2' }),
   );
   fireEvent.click(ask);
   const retry = await screen.findByRole('button', { name: 'Retry as Robin' });
   expect(screen.getByText('Joined Earlier')).toAppearBefore(retry);
+  expect(retry.previousElementSibling).toHaveTextContent(
+    'Retry when the host confirms.',
+  );
+  expect(retry).toHaveAccessibleDescription(/Battle 1/);
   expect(screen.getByText('Battle 1')).toAppearBefore(retry);
   expect(screen.queryByText(/no longer listed/i)).toBeNull();
   expect(posted).toEqual([
@@ -345,13 +352,38 @@ it.each([game.joinedAt, '2026-12-24T12:00:00.500Z'])(
     games = [game, { ...game, matchId: 'second', joinedAt }];
     render(<AwayGames />);
     const buttons = await screen.findAllByRole('button', {
-      name: 'Open the Game as Robin',
+      name: /^Open as Robin · Battle /,
     });
+    expect(buttons[0]).toHaveAccessibleName('Open as Robin · Battle 1 of 2');
+    expect(buttons[1]).toHaveAccessibleName('Open as Robin · Battle 2 of 2');
     expect(buttons[0]).toHaveAccessibleDescription(/Battle 1 of 2/);
     expect(buttons[1]).toHaveAccessibleDescription(/Battle 2 of 2/);
     expect(screen.queryByText(/Joined Earlier|Joined Later/)).toBeNull();
   },
 );
+
+it('keeps same-name actions distinct across hosts and opens the indicated game', async () => {
+  games = [
+    game,
+    {
+      ...game,
+      matchId: 'second',
+      address: '192.168.1.30:3816',
+      joinedAt: '2026-12-25T12:00:00.000Z',
+    },
+  ];
+  render(<AwayGames />);
+  expect(
+    await screen.findByRole('button', { name: 'Open as Robin · Battle 1' }),
+  ).toHaveAccessibleDescription(/192.168.1.20.*Dec 24/);
+  const later = screen.getByRole('button', {
+    name: 'Open as Robin · Battle 2',
+  });
+  expect(later).toHaveAccessibleDescription(/192.168.1.30.*Dec 25/);
+  fireEvent.click(later);
+  await waitFor(() => expect(window.open).toHaveBeenCalledTimes(1));
+  expect(posted).toEqual([{ matchId: 'second' }]);
+});
 
 it('distinguishes saved seats sharing a host without favouring a different game', async () => {
   games = [
@@ -365,7 +397,7 @@ it('distinguishes saved seats sharing a host without favouring a different game'
   ];
   const { container } = render(<AwayGames />);
   const open = await screen.findByRole('button', {
-    name: 'Open the Game as Blair',
+    name: 'Open as Blair',
   });
   const enter = screen.getByRole('button', { name: 'Enter Code for Robin' });
   expect(open).toHaveAccessibleDescription(/Dec 25/);
@@ -374,15 +406,15 @@ it('distinguishes saved seats sharing a host without favouring a different game'
   expect(enter).toAppearBefore(
     screen.getByText(/A copy of each battle is kept/),
   );
-  expect(screen.queryByRole('textbox', { name: 'Code' })).toBeNull();
+  expect(screen.queryByRole('textbox', { name: 'Invitation Code' })).toBeNull();
   fireEvent.click(enter);
   const form = screen.getByRole('form', { name: 'Return as Robin' });
-  expect(within(form).getByLabelText('Code')).toHaveFocus();
-  expect(within(form).getByLabelText('Code')).toHaveAccessibleDescription(
-    /Home Network/,
-  );
+  expect(within(form).getByLabelText('Invitation Code')).toHaveFocus();
+  expect(
+    within(form).getByLabelText('Invitation Code'),
+  ).toHaveAccessibleDescription(/Home Network/);
   expect(form).toAppearBefore(
-    screen.getByRole('button', { name: 'Open the Game as Blair' }),
+    screen.getByRole('button', { name: 'Open as Blair' }),
   );
   expect(posted).toEqual([]);
 });
@@ -420,17 +452,21 @@ it('explains the filled code after a mismatch and reports a failed retry without
   fireEvent.click(
     await screen.findByRole('button', { name: 'Enter Code for Robin' }),
   );
-  const code = screen.getByLabelText('Code');
+  const code = screen.getByLabelText('Invitation Code');
   fireEvent.change(code, { target: { value: 'ABCD EFGH' } });
-  fireEvent.click(screen.getByRole('button', { name: /^Join Game/ }));
-  const retry = await screen.findByRole('button', { name: 'Retry as Robin' });
+  fireEvent.click(screen.getByRole('button', { name: /^Join With Code/ }));
+  const retry = await screen.findByRole('button', { name: 'Retry With Code' });
   expect(code).toHaveValue('ABCD EFGH');
+  expect(retry.previousElementSibling).toHaveTextContent(
+    'Retry when the host confirms.',
+  );
+  expect(retry).toHaveClass('bg-accent');
   expect(code).toHaveAccessibleDescription(
     /change the code only if the host gives you another/i,
   );
   expect(screen.queryByText(/enter the new Home Network code/i)).toBeNull();
   const alternative = screen.getByRole('button', {
-    name: 'Open the Game as Blair',
+    name: 'Open as Blair',
   });
   expect(
     screen.getByText('Host responded for this saved game.'),
@@ -447,9 +483,7 @@ it('explains the filled code after a mismatch and reports a failed retry without
   ]);
   expect(window.open).not.toHaveBeenCalled();
   refusal = null;
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Open the Game as Blair' }),
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Open as Blair' }));
   await waitFor(() => expect(window.open).toHaveBeenCalledTimes(1));
   expect(posted[2]).toEqual({ matchId: 'other' });
 });
@@ -475,7 +509,7 @@ it('keeps the selected campaign details with its form and the other saved action
   fireEvent.click(
     await screen.findByRole('button', { name: 'Enter Code for Robin' }),
   );
-  const code = screen.getByLabelText('Code');
+  const code = screen.getByLabelText('Invitation Code');
   expect(screen.getByText(/Dec 24/)).toAppearBefore(code);
   expect(
     screen.getByText(/2 battles are in your Replay Library/),
@@ -486,10 +520,10 @@ it('keeps the selected campaign details with its form and the other saved action
   ).toHaveAttribute('href', '/multiplayer/joined/match-1');
   expect(screen.queryByRole('heading', { name: 'Saved as Robin' })).toBeNull();
   expect(
-    screen.getByRole('button', { name: 'Join Game as Robin' }),
+    screen.getByRole('button', { name: 'Join With Code' }),
   ).toHaveAccessibleDescription(/code is required/i);
   const saved = screen.getByRole('heading', { name: 'Saved Games' });
-  const open = screen.getByRole('button', { name: 'Open the Game as Blair' });
+  const open = screen.getByRole('button', { name: 'Open as Blair' });
   expect(saved).toAppearBefore(open);
   expect(open).toAppearBefore(screen.getByText(/Dec 25/));
   expect(open).toHaveAccessibleDescription(
@@ -517,7 +551,7 @@ it('labels another invitation and keeps both saved choices available under the n
     /check your name/i,
   );
   expect(screen.getByLabelText('Your Name')).toHaveValue('Dana');
-  const join = screen.getByRole('button', { name: 'Join Game' });
+  const join = screen.getByRole('button', { name: 'Join With Code' });
   expect(join).toHaveAccessibleDescription(/address and code are required/i);
   expect(screen.queryByRole('button', { name: 'Ask to Join' })).toBeNull();
   expect(screen.getByLabelText('Address')).toHaveAccessibleDescription(
@@ -527,7 +561,7 @@ it('labels another invitation and keeps both saved choices available under the n
   const saved = screen.getByRole('heading', { name: 'Saved Games' });
   expect(join).toAppearBefore(saved);
   expect(saved).toAppearBefore(
-    screen.getByRole('button', { name: 'Open the Game as Blair' }),
+    screen.getByRole('button', { name: 'Open as Blair' }),
   );
   const robin = screen.getByRole('button', { name: 'Enter Code for Robin' });
   const invitation = screen.getByText(
@@ -540,7 +574,7 @@ it('labels another invitation and keeps both saved choices available under the n
   );
   fireEvent.click(robin);
   expect(screen.getByLabelText('Your Name')).toHaveValue('Robin');
-  expect(screen.getByLabelText('Code')).toHaveFocus();
+  expect(screen.getByLabelText('Invitation Code')).toHaveFocus();
   expect(posted).toEqual([]);
 });
 
@@ -549,7 +583,7 @@ it('keeps joining first when the only saved battle is over', async () => {
   const onHasReturn = jest.fn();
   render(<AwayGames onHasReturn={onHasReturn} />);
   const finished = await screen.findByText(/is in your Replay Library/);
-  const join = screen.getByRole('button', { name: 'Join Game' });
+  const join = screen.getByRole('button', { name: 'Join With Code' });
   expect(join).toAppearBefore(finished);
   expect(onHasReturn).toHaveBeenLastCalledWith(false);
   expect(screen.queryByRole('heading', { name: /Return as/ })).toBeNull();
@@ -572,9 +606,7 @@ it('offers to open only a game that answers', async () => {
   ];
   render(<AwayGames />);
   expect(await screen.findByText(/is in your Replay Library/)).toBeVisible();
-  expect(
-    screen.getAllByRole('button', { name: /^Open the Game/ }),
-  ).toHaveLength(1);
+  expect(screen.getAllByRole('button', { name: /^Open as/ })).toHaveLength(1);
   expect(screen.getByText(/2 battles are in your Replay/)).toBeVisible();
   expect(screen.getByText(/Trying again automatically/)).toBeVisible();
   expect(
@@ -593,10 +625,10 @@ it('asks the host for the selected return only, even for an immediately recogniz
   const ask = screen.getByRole('button', { name: 'Ask to Join' });
   expect(ask).not.toHaveAccessibleDescription(/code is required/i);
   expect(ask).toHaveAccessibleDescription(/ask to join/i);
-  fireEvent.click(ask);
-  await waitFor(() =>
-    expect(posted[0]).toMatchObject({ action: 'ask', returnMatchId: 'chosen' }),
-  );
+  await act(async () => {
+    fireEvent.click(ask);
+  });
+  expect(posted[0]).toMatchObject({ action: 'ask', returnMatchId: 'chosen' });
   expect(await screen.findByText(/different game/)).toBeVisible();
   expect(window.open).not.toHaveBeenCalled();
 });
@@ -609,7 +641,7 @@ it('offers a code-free retry without pointing to a missing action', async () => 
   const ask = screen.getByRole('button', { name: 'Ask to Join' });
   fireEvent.click(ask);
   const retry = await screen.findByRole('button', { name: 'Retry as Robin' });
-  const byCode = screen.getByRole('button', { name: 'Join With a Code' });
+  const byCode = screen.getByRole('button', { name: 'Join With Code' });
   expect(screen.queryByText(/code is required/i)).toBeNull();
   expect(retry).toHaveAccessibleDescription(/without a code/i);
   expect(byCode).not.toHaveAccessibleDescription(/for Join Game/i);
@@ -627,16 +659,16 @@ it('offers a code-free retry without pointing to a missing action', async () => 
     expect.objectContaining({ action: 'ask', returnMatchId: game.matchId }),
     posted[0],
   ]);
-  fireEvent.change(screen.getByLabelText('Code'), {
+  fireEvent.change(screen.getByLabelText('Invitation Code'), {
     target: { value: 'ABCD EFGH' },
   });
-  expect(screen.queryByRole('button', { name: 'Join With a Code' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Join With Code' })).toBeNull();
   expect(
-    screen.getByRole('button', { name: 'Retry as Robin' }),
+    screen.getByRole('button', { name: 'Retry With Code' }),
   ).toHaveAttribute('type', 'submit');
   const byInvitation = screen.getByRole('group', { name: 'Retry With Code' });
   const submit = within(byInvitation).getByRole('button', {
-    name: 'Retry as Robin',
+    name: 'Retry With Code',
   });
   expect(primary()).toEqual([submit]);
   expect(submit).toHaveAccessibleDescription(/retry when the host confirms/i);
@@ -655,11 +687,11 @@ it('highlights the available saved-seat action only when the hub yields priority
   rerender(<AwayGames secondary />);
   expect(primary()).toEqual([]);
   rerender(<AwayGames />);
-  fireEvent.change(screen.getByLabelText('Code'), {
+  fireEvent.change(screen.getByLabelText('Invitation Code'), {
     target: { value: 'ABCD EFGH' },
   });
   expect(primary()).toEqual([
-    screen.getByRole('button', { name: 'Join Game as Robin' }),
+    screen.getByRole('button', { name: 'Join With Code' }),
   ]);
   expect(posted).toEqual([]);
 });
@@ -680,9 +712,11 @@ it('retries a mismatched approval for the chosen seat without requiring a code',
     });
     const retry = screen.getByRole('button', { name: 'Retry as Robin' });
     expect(retry).toHaveAccessibleDescription(/different game open/);
-    expect(screen.getByLabelText('Code')).toHaveValue('');
-    fireEvent.click(retry);
-    await waitFor(() => expect(posted).toHaveLength(3));
+    expect(screen.getByLabelText('Invitation Code')).toHaveValue('');
+    await act(async () => {
+      fireEvent.click(retry);
+    });
+    expect(posted).toHaveLength(3);
     expect(posted[2]).toMatchObject({ action: 'ask', returnMatchId: 'chosen' });
     expect(await screen.findByText('Still a Different Game')).toBeVisible();
     expect(onJoined).not.toHaveBeenCalled();
@@ -703,8 +737,10 @@ function askToJoin(): void {
   fireEvent.click(screen.getByRole('button', { name: 'Ask to Join' }));
 }
 
-it('places the request before the separate code route and keeps the browser note last', () => {
-  render(<AwayGames />);
+it('places the request before the separate code route and keeps the browser note last', async () => {
+  await act(async () => {
+    render(<AwayGames />);
+  });
   fireEvent.change(screen.getByLabelText('Address'), {
     target: { value: game.address },
   });
@@ -712,19 +748,21 @@ it('places the request before the separate code route and keeps the browser note
     target: { value: 'Robin' },
   });
   const ask = screen.getByRole('button', { name: 'Ask to Join' });
-  const code = screen.getByLabelText('Code');
+  const code = screen.getByLabelText('Invitation Code');
   expect(ask).toHaveAccessibleDescription(/without a code/i);
   expect(ask).toAppearBefore(code);
   expect(code).toHaveAccessibleDescription(/without a code/i);
-  const join = screen.getByRole('button', { name: 'Join Game' });
+  const join = screen.getByRole('button', { name: 'Join With Code' });
   expect(code).toAppearBefore(join);
   const route = screen.getByRole('group', { name: 'Join With Code' });
   expect(route).toContainElement(code);
   expect(route).toContainElement(join);
   expect(route).not.toContainElement(ask);
-  expect(code).toHaveAccessibleDescription(/invitation code/i);
+  expect(code).toHaveAccessibleName('Invitation Code');
+  expect(code).toBeRequired();
+  expect(screen.getByText('Invitation Code')).toBeVisible();
   expect(join).toHaveAccessibleDescription(/code is required/i);
-  expect(join).toHaveAccessibleDescription(/code is required for Join Game/i);
+  expect(screen.queryByText(/code is required for Join Game/i)).toBeNull();
   expect(join).toAppearBefore(screen.getByText(/opens in your browser/));
   expect(posted).toEqual([]);
 });
@@ -754,10 +792,43 @@ it('keeps the code route self-contained when requests are unavailable', () => {
     target: { value: 'Robin' },
   });
   expect(screen.queryByRole('button', { name: 'Ask to Join' })).toBeNull();
-  expect(screen.getByLabelText('Code')).toHaveAccessibleDescription(
+  expect(screen.getByLabelText('Invitation Code')).toHaveAccessibleDescription(
     /address and code.*Home Network/,
   );
   expect(screen.queryByText(/without a code|without asking/i)).toBeNull();
+});
+
+it('reports only pending requests and scrolls to the word after the hub reorders', async () => {
+  jest.useFakeTimers();
+  try {
+    waiting = true;
+    const onWaitingChange = jest.fn();
+    render(<AwayGames onWaitingChange={onWaitingChange} />);
+    await act(async () => {
+      askToJoin();
+      expect(onWaitingChange.mock.calls).toEqual([[false]]);
+    });
+    const word = screen.getByTestId('away-check-word');
+    expect(onWaitingChange.mock.calls).toEqual([[false], [true]]);
+    const scroll = jest.fn();
+    const panel = word.closest('.scroll-mt-16') as HTMLElement;
+    panel.scrollIntoView = scroll;
+    act(() => jest.advanceTimersToNextFrame());
+    expect(scroll).toHaveBeenCalledWith({ block: 'start' });
+    const cancel = screen.getByRole('button', { name: 'Cancel Request' });
+    expect(word).toAppearBefore(cancel);
+    fireEvent.click(cancel);
+    expect(onWaitingChange.mock.calls).toEqual([[false], [true], [false]]);
+    expect(screen.queryByTestId('away-check-word')).toBeNull();
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(3000);
+    });
+    expect(posted).toEqual([
+      { action: 'ask', name: 'Robin', address: '192.168.1.20' },
+    ]);
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 it('leads with the word then offers another request when approval is unconfirmed', async () => {
@@ -780,25 +851,26 @@ it('leads with the word then offers another request when approval is unconfirmed
       /Robin.*Cedar.*both screens.*Allow/,
     );
     expect(
-      screen.getByRole('button', { name: 'Open the Game' }),
+      screen.getByRole('button', { name: 'Open as Robin' }),
     ).not.toHaveClass('bg-accent');
     refusal = DEVICE_APPROVAL_UNCONFIRMED;
     await act(async () => {
       await jest.advanceTimersByTimeAsync(2000);
     });
-    const code = screen.getByLabelText('Code');
+    const code = screen.getByLabelText('Invitation Code');
     expect(screen.getByText(refusal)).toAppearBefore(code);
     const retry = screen.getByRole('button', { name: 'Ask to Join' });
     expect(retry).toHaveFocus();
     expect(retry).toHaveClass('bg-accent');
     expect(retry).toHaveAccessibleDescription(/couldn’t confirm approval/i);
     expect(retry).toAppearBefore(code);
-    const join = screen.getByRole('button', { name: 'Join Game' });
+    const join = screen.getByRole('button', { name: 'Join With Code' });
     expect(code).toAppearBefore(join);
     expect(join).toAppearBefore(
       screen.getByRole('list', { name: 'Games You Joined' }),
     );
     expect(join).not.toHaveClass('bg-accent');
+    expect(join).toAppearBefore(screen.getByText(/Find the address and code/));
     expect(screen.getByLabelText('Your Name')).toHaveValue('Robin');
     expect(screen.getByLabelText('Address')).toHaveValue('192.168.1.20');
     expect(window.open).not.toHaveBeenCalled();
@@ -876,14 +948,22 @@ it('shows the check word until Allowed, then opens the game without a code', asy
       { matchId: 'match-1' },
     ]);
     expect(screen.queryByText('Cedar')).toBeNull();
-    const saved = screen.getByRole('button', { name: 'Open the Game' });
+    const saved = screen.getByRole('button', { name: 'Open as Robin' });
     expect(saved).toHaveClass('bg-accent');
-    expect(saved).toAppearBefore(
-      screen.getByRole('heading', { name: 'Another Invitation' }),
-    );
-    expect(screen.getByRole('button', { name: 'Ask to Join' })).not.toHaveClass(
-      'bg-accent',
-    );
+    expect(screen.queryByRole('textbox', { name: 'Address' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ask to Join' })).toBeNull();
+    const another = screen.getByRole('button', {
+      name: 'Join a Different Game by Invitation',
+    });
+    expect(saved).toAppearBefore(another);
+    fireEvent.click(another);
+    expect(screen.getByLabelText('Address')).toHaveFocus();
+    expect(screen.getByLabelText('Address')).toHaveValue('');
+    expect(screen.getByLabelText('Invitation Code')).toHaveValue('');
+    expect(
+      screen.getByRole('button', { name: 'Open as Robin' }),
+    ).not.toHaveClass('bg-accent');
+    expect(posted).toHaveLength(3);
   } finally {
     jest.useRealTimers();
   }
@@ -895,12 +975,16 @@ it('opens a remembered device immediately and keeps the code option when refused
   render(<AwayGames onJoined={onJoined} />);
   askToJoin();
   expect(await screen.findByText(refusal)).toBeVisible();
-  expect(screen.getByLabelText('Code')).toBeVisible();
+  expect(screen.getByLabelText('Invitation Code')).toBeVisible();
   expect(onJoined).not.toHaveBeenCalled();
   refusal = null;
   askToJoin();
   await waitFor(() => expect(window.open).toHaveBeenCalledTimes(1));
   expect(onJoined).toHaveBeenCalledTimes(1);
+  expect(
+    await screen.findByRole('button', { name: 'Open as Robin' }),
+  ).toHaveClass('bg-accent');
+  expect(screen.queryByRole('textbox', { name: 'Address' })).toBeNull();
 });
 
 it('collects a late approval on the first poll after two minutes', async () => {
@@ -941,7 +1025,7 @@ it('stops asking after the pickup window and leaves the code form available', as
       await jest.advanceTimersByTimeAsync(10_000);
     });
     expect(posted).toHaveLength(count);
-    expect(screen.getByLabelText('Code')).toBeVisible();
+    expect(screen.getByLabelText('Invitation Code')).toBeVisible();
     expect(window.open).not.toHaveBeenCalled();
   } finally {
     jest.useRealTimers();
@@ -969,7 +1053,7 @@ it('sends a device password only to start approval, then stops polling on cancel
     await act(async () => {
       await jest.advanceTimersByTimeAsync(2500);
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel Request' }));
     await act(async () => {
       await jest.advanceTimersByTimeAsync(10_000);
     });
@@ -1005,10 +1089,10 @@ it.each([
     fireEvent.change(screen.getByLabelText('Address'), {
       target: { value: game.address },
     });
-    fireEvent.change(screen.getByLabelText('Code'), {
+    fireEvent.change(screen.getByLabelText('Invitation Code'), {
       target: { value: '12345678' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Join Game' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Join With Code' }));
     await waitFor(() => expect(window.open).toHaveBeenCalled());
     expect(posted[0]).toMatchObject({ name: expected });
     expect(screen.getByLabelText('Your Name')).toHaveValue(expected);
