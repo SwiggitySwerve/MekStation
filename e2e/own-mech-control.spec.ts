@@ -299,8 +299,17 @@ test('each player commands their own unit and the host can take over', async ({
     // Bea looks away without closing the page, and one press brings them back.
     await openBattleDetails(dana, 'Match Details');
     await dana.getByRole('button', { name: 'Mark Bea as Away' }).click();
+    // They are asked first, and are away after thirty seconds of silence.
+    await expect(bea.getByRole('button', { name: 'I Am Here' })).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(
+      dana.getByText('Bea is asked whether they are there.').first(),
+    ).toBeVisible();
+    await picture(bea, info, 'are-you-there');
+    await expect(wait).toHaveCount(0);
     const back = bea.getByRole('button', { name: 'I Am Back' });
-    await expect(back).toBeVisible({ timeout: 20_000 });
+    await expect(back).toBeVisible({ timeout: 45_000 });
     await picture(bea, info, 'marked-as-away');
     await back.click();
     await expect(wait).toHaveCount(0, { timeout: 20_000 });
