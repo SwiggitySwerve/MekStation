@@ -52,6 +52,13 @@ function sidesFit(count: number, radius: number): boolean {
   }
 }
 
+/** How many units a side can place on a map of `radius` hexes, up to `most`. */
+export function sideRoom(radius: number, most: number): number {
+  let count = most;
+  while (count > 1 && !sidesFit(count, radius)) count -= 1;
+  return count;
+}
+
 /**
  * Why `count` selected units cannot deploy on a map of `radius` hexes, with
  * the change that fixes it, or undefined when the selection fits.

@@ -18,7 +18,8 @@ import {
 } from '@/lib/campaign/authority/soloAuthority';
 import {
   SoloDeploymentCapacityError,
-  soloDeploymentCapacityError,
+  SOLO_DEPLOYMENT_MAX_UNITS,
+  sideRoom,
   soloFormationFor,
 } from '@/lib/campaign/battle/soloDeploymentCapacity';
 import {
@@ -26,6 +27,7 @@ import {
   missionBattleTerms,
   selectBattleOpponents,
 } from '@/lib/campaign/encounter/battleOpponents';
+import { bringsAirSupport } from '@/lib/campaign/encounter/enemyAirSupport';
 import { enemyLancesOf } from '@/lib/campaign/encounter/enemyLances';
 import {
   opponentCount,
@@ -45,6 +47,7 @@ import { VictoryConditionType, type TerrainPreset } from '@/types/encounter';
 import { ForcePosition } from '@/types/force';
 import { PilotType } from '@/types/pilot';
 import { UnsupportedBattleUnitError } from '@/types/unit/CombatUnitFamily';
+import { ENEMY_AIR_SUPPORT } from '@/utils/gameplay/aerospace/airSupportId';
 import { type IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
 
 import { deployedAirRefusal, opponentCanFight } from './opponentCanFight';
@@ -114,6 +117,7 @@ function opponentUnits(
   player: readonly AssignedForceUnit[],
   opponentRef: string | undefined,
   { radius, conditions }: Pick<ISoloDeploymentRequest, 'radius' | 'conditions'>,
+  airSupport: boolean,
 ): readonly AssignedForceUnit[] {
   if (opponentRef !== undefined) {
     if (!representativeUnitByRef(opponentRef))
@@ -123,17 +127,15 @@ function opponentUnits(
     }));
   }
   const { campaignId, body } = record;
-  // As many as still fit the map; the player's own count does already.
-  let unitLimit = player.length;
-  while (!soloDeploymentCapacityError(unitLimit + 1, radius)) unitLimit += 1;
   const mission = body.missions.find(([id]) => id === missionId)?.[1];
   return selectBattleOpponents({
     battle: missionBattleTerms(missionId, mission, body.currentDate),
     equipment: enemyEquipmentOf(mission),
     lances: enemyLancesOf(body.options, conditions),
+    airSupport,
     playerBV: fieldedBattleValue(campaignId, player),
     playerUnits: player.length,
-    unitLimit,
+    unitLimit: sideRoom(radius, SOLO_DEPLOYMENT_MAX_UNITS),
     seed: `${campaignId}:${missionId}`,
     canFight: opponentCanFight(conditions),
   }).map(({ unitRef }) => ({ unitRef }));
@@ -238,12 +240,17 @@ export function materializeSoloDeployment(
   );
   // Refuse a force that does not fit before any row is written.
   SoloDeploymentCapacityError.check(player.length, settings.mapConfig.radius);
+  // Fighters help the mission's enemy, never one the player chose.
+  const airSupport =
+    input.opponentRef === undefined &&
+    bringsAirSupport({ id: missionId }, source.record.body.options);
   const opponents = opponentUnits(
     source,
     missionId,
     player,
     input.opponentRef,
     settings.mapConfig,
+    airSupport,
   );
   const mission = source.record.body.missions.find(
     ([id]) => id === missionId,
@@ -272,6 +279,7 @@ export function materializeSoloDeployment(
       opponentForceId,
       mapConfig: settings.mapConfig,
       victoryConditions: settings.victoryConditions,
+      ...(airSupport && { optionalRules: [ENEMY_AIR_SUPPORT] }),
     }),
   );
   return {
