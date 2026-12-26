@@ -332,6 +332,38 @@ describe('keeping the record of a match another device leads', () => {
     );
   });
 
+  it('puts a whole record in place of its copy, or leaves the copy as it was', async () => {
+    friend.adoptMatchRecord(offer());
+    const kept = everythingIn(friend);
+    const good = offer();
+    for (const entries of [
+      [],
+      good.entries.slice(1),
+      good.entries.map((entry, at) =>
+        at === 3 ? { ...entry, stateDigest: 'another state' } : entry,
+      ),
+    ]) {
+      expect(friend.replaceKeptRecord({ ...good, entries })).toMatchObject({
+        kind: 'refused',
+      });
+      expect(everythingIn(friend)).toEqual(kept);
+    }
+
+    const cut = next() - 2;
+    expect(
+      friend.replaceKeptRecord({
+        ...good,
+        entries: good.entries.slice(0, cut),
+      }),
+    ).toMatchObject({ kind: 'accepted', added: cut });
+    expect(rowsOf(friend)).toEqual(rowsOf(leader).slice(0, cut));
+    expect(friend.checkMatchRecord(MATCH)).toMatchObject({ kind: 'intact' });
+
+    const own = everythingIn(leader);
+    expect(leader.replaceKeptRecord(good)).toMatchObject({ kind: 'refused' });
+    expect(everythingIn(leader)).toEqual(own);
+  });
+
   it('leaves a match of its own with that id alone', async () => {
     await friend.createMatch(warmReconnectMeta);
     const before = everythingIn(friend);
@@ -452,6 +484,25 @@ describe('keeping the record of a match another device leads', () => {
       tellsNothing();
     },
   );
+
+  it('names the last digest it may share, also without new entries', async () => {
+    const held = next();
+    const { digest } = pageOf(leader).entries.at(-1)!;
+    const before = [pageOf(leader), pageOf(leader, held)];
+    for (const page of before) expect(page.lastDigest).toBe(digest);
+    expect(before[1]?.entries).toEqual([]);
+
+    // A sealed order: the answers stay the same, read anew or not.
+    await leader.appendEvent(MATCH, movement());
+    for (let round = 0; round < 2; round += 1)
+      expect([pageOf(leader), pageOf(leader, held)]).toEqual(before);
+
+    await closePhase();
+    expect(pageOf(leader, held)).toMatchObject({
+      lastSequence: held + 1,
+      lastDigest: pageOf(leader, held).entries.at(-1)?.digest,
+    });
+  });
 
   it('takes a battle with hidden information only when its leader says it is over', () => {
     const { header, entries } = offer();
