@@ -21,6 +21,7 @@ import {
 } from '@/types/gameplay';
 import { flyByComputer } from '@/utils/gameplay/aerospace/flightAction';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
+import { chooseTakeOff } from '@/utils/gameplay/aerospace/takeOff';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { shakeOffSwarmMpCost } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { isHeldByChainWhip } from '@/utils/gameplay/chainWhipHold';
@@ -108,11 +109,12 @@ export function runMovementUnitTurn(
   let unit = currentState.units[unitId];
   if (!unit || shouldSkipMovementUnit(unit)) return currentState;
   const spared = sparedBy({ currentState, events }, unit.side);
-  if (isInFlight(unit)) {
+  const bombs = chooseAIBombs({ currentState }, unit);
+  const before = { id: gameId, currentState, events };
+  if (isInFlight(unit) || chooseTakeOff(before, unit, options.grid, bombs)) {
     const enemies = Object.values(currentState.units).filter(
       ({ id, side }) => side !== unit?.side && !spared.has(id),
     );
-    const bombs = chooseAIBombs({ currentState }, unit);
     return applyRunnerCombatLog(currentState, options, unitId, (log) =>
       flyByComputer(log, unitId, enemies, options, bombs).events.slice(
         log.events.length,

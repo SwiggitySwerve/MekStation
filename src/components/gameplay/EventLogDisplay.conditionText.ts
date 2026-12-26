@@ -61,6 +61,7 @@ import {
   type StructureKind,
   type IHexAttackResolvedPayload,
   type IPilotWakeUpRolledPayload,
+  type IConsciousnessRolledPayload,
   type IStartupAttemptPayload,
   type IStealthBonusPayload,
   type ISwarmAttachedPayload,
@@ -293,6 +294,24 @@ function correctedLocation({
   return `${place}: armor ${armor}, ${inside} ${structure}`;
 }
 
+/** What an attack did, in points the record sheet lost. */
+function attackDid({
+  hit,
+  location,
+  damage,
+  groups,
+}: Partial<
+  Pick<
+    Extract<IGmCorrectionAppliedPayload, { family: 'attack' }>,
+    'hit' | 'location' | 'damage'
+  > & { readonly groups: readonly unknown[] }
+>): string {
+  if (!hit) return 'Miss';
+  if (damage === undefined || location === undefined) return 'Hit';
+  if (location === PLATOON_LOCATION) return plural(damage, 'trooper');
+  return `${plural(damage, 'point')} at ${groups ? 'several locations' : unitLocationDisplayLabel(location)}`;
+}
+
 /**
  * What a game master set, without saying who or why. Hidden information can
  * cut the new value from the event; then only what kind of value it was.
@@ -329,10 +348,10 @@ export function gmCorrectionText(
     case 'attack': {
       const by = p.attackerId ? ` by ${unitName(p.attackerId)}` : '';
       // Hidden information can cut what the attack did.
-      if (p.hit === false) return `Attack${by}: Miss`;
-      return p.location && p.damage !== undefined
-        ? `Attack${by}: ${p.damage} damage to ${humanLocation(p.location)}`
-        : `Attack${by} corrected`;
+      if (typeof p.hit !== 'boolean') return `Attack${by} corrected`;
+      // Older recordings do not hold what it did before.
+      const before = p.was ? ` instead of ${attackDid(p.was)}` : '';
+      return `Attack${by}: ${attackDid(p)}${before}`;
     }
     case 'equipment':
       // Hidden information can cut which piece it was.
@@ -406,7 +425,7 @@ const UNIT_ORDER_LOG_TEXT: Readonly<Record<UnitOrder, string>> = {
   'shut-down': 'Shut down',
   'start-up': 'Started up',
   dodge: 'Dodging: +2 to physical attacks against it this turn',
-  'clear-jam': 'Clearing a jam, so it makes no attacks this turn',
+  'clear-jam': 'Clearing a jam this turn',
   detonate: "Suicide implants set off; they go before this turn's fire",
   'detonate-half':
     "Suicide implants of half the troopers set off; they go before this turn's fire",
@@ -657,6 +676,11 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     'Pilot recovery',
     (p) =>
       `${p.crewRole ?? 'Pilot'} ${p.awake ? 'came to' : 'still unconscious'}${rollComparison(p.roll, p.targetNumber)}`,
+  ),
+  [GameEventType.ConsciousnessRolled]: condition<IConsciousnessRolledPayload>(
+    'Consciousness roll',
+    (p) =>
+      `${p.crewRole ?? 'Pilot'} ${p.awake ? 'stayed conscious' : 'knocked unconscious'}${rollComparison(p.roll, p.targetNumber)}${p.edgeSupersededRoll === undefined ? '' : `, Edge replaced a ${p.edgeSupersededRoll}`}`,
   ),
   [GameEventType.StartupAttempt]: condition<IStartupAttemptPayload>(
     'Restart attempt',

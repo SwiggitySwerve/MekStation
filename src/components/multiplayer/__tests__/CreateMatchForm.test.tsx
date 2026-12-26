@@ -5,10 +5,29 @@ import {
   NEW_MATCH_DRAFT,
   type IMatchDraft,
 } from '@/lib/multiplayer/client/matchDraft';
+import { TerrainPreset } from '@/types/encounter';
+import { mapNumberSchema } from '@/types/gameplay/BattleLimits';
 
 import { CreateMatchForm } from '../CreateMatchForm';
 
 expect.extend(toHaveNoViolations);
+
+let offline = false;
+jest.mock('@/components/gameplay/DeploymentZonePreview', () => ({
+  get DeploymentZonePreview() {
+    if (offline) throw new Error('offline');
+    return jest.requireActual<object>(
+      '@/components/gameplay/DeploymentZonePreview',
+    )['DeploymentZonePreview' as never];
+  },
+}));
+
+/** Open the fold of the map board, as a click on its line does. */
+function openMapBoard(): void {
+  const fold = screen.getByText(/^Map Board/).closest('details')!;
+  fold.open = true;
+  fireEvent(fold, new Event('toggle'));
+}
 
 const BOARD = {
   name: 'Lakes',
@@ -82,15 +101,56 @@ describe('CreateMatchForm', () => {
     expect(screen.getByLabelText('Map Radius')).toBeDisabled();
   });
 
-  it('draws the map it would play on, and none for a radius out of range', () => {
+  // First, because a drawing that has arrived is kept.
+  it('says when the map drawing did not arrive, and gets it on Try Again', async () => {
+    offline = true;
+    renderForm({ mapRadius: 6 });
+    openMapBoard();
+    expect(
+      await screen.findByText('The map preview could not be loaded.'),
+    ).toBeInTheDocument();
+    offline = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    expect(await screen.findByText(/^Radius 6 /)).toBeInTheDocument();
+  });
+
+  it('draws another map of the terrain, but of open ground or a board none', async () => {
+    const newMap = () => screen.queryByText('New Map');
+    const { onChange, onSubmit, unmount } = renderForm({
+      terrain: TerrainPreset.HeavyWoods,
+    });
+    openMapBoard();
+    fireEvent.click(await screen.findByText('New Map'));
+    expect(onSubmit).not.toHaveBeenCalled();
+    const [{ mapNumber }] = onChange.mock.lastCall;
+    expect(mapNumberSchema.parse(mapNumber)).toBe(mapNumber);
+    unmount();
+    for (const draft of [{}, { terrain: TerrainPreset.Rough, board: BOARD }]) {
+      const view = renderForm(draft);
+      openMapBoard();
+      await screen.findByText(/^Radius \d+ /);
+      expect(newMap()).toBeNull();
+      view.unmount();
+    }
+  });
+
+  it('draws the map it would play on once it is opened, and none for a radius out of range', async () => {
     const { unmount } = renderForm({ mapRadius: 6 });
-    expect(screen.getByText(/^Radius 6 /)).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'Map preview' })).toBeNull();
+    openMapBoard();
+    expect(await screen.findByText(/^Radius 6 /)).toBeInTheDocument();
     unmount();
     const withBoard = renderForm({ mapRadius: 6, board: BOARD });
-    expect(screen.getByText(/^Radius 5 /)).toBeInTheDocument();
-    withBoard.unmount();
-    renderForm({ mapRadius: 600 });
-    expect(screen.queryByText('Map Preview')).toBeNull();
+    openMapBoard();
+    expect(await screen.findByText(/^Radius 5 /)).toBeInTheDocument();
+    withBoard.rerender(
+      <CreateMatchForm
+        draft={{ ...NEW_MATCH_DRAFT, mapRadius: 600 }}
+        onChange={jest.fn()}
+        onSubmit={jest.fn()}
+      />,
+    );
+    expect(screen.queryByRole('img', { name: 'Map preview' })).toBeNull();
   });
 
   it('offers no, few or many minefields', () => {
@@ -199,14 +259,23 @@ describe('CreateMatchForm', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
-  it('offers the Core rules, all off at first', () => {
+  it('keeps the Core rules in one closed row, all off at first', () => {
     const { onChange } = renderForm();
+    const row = screen.getByText('Core Rules').closest('details');
+    expect(row).not.toHaveAttribute('open');
+    expect(row).toContainElement(screen.getByLabelText('Search Core rules'));
+    expect(row).toContainElement(screen.getByText('Movement and Falls'));
     const rule = screen.getByRole('checkbox', { name: 'Lighter Leg Damage' });
     expect(rule).not.toBeChecked();
     fireEvent.click(rule);
     expect(onChange).toHaveBeenLastCalledWith({
       optionalRules: ['core_leg_damage'],
     });
+  });
+
+  it('counts the Core rules that are on', () => {
+    renderForm({ optionalRules: ['core_leg_damage', 'core_flamers'] });
+    expect(screen.getByText('Core Rules · 2 On')).toBeVisible();
   });
 
   it('has no axe violations', async () => {

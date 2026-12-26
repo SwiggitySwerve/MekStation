@@ -2306,7 +2306,7 @@ test('the game master corrects a shot on a phone and a wide screen @game', async
     await confirm.getByLabel('Result').selectOption(landed ? 'hit' : 'miss');
     if (landed) {
       await confirm.getByLabel('Location').selectOption(location);
-      await confirm.getByLabel('Damage').fill(String(damage));
+      await confirm.getByLabel('Points Lost').fill(String(damage));
     }
     await expect(page.getByTestId('gm-attack-changes')).toContainText('→');
     const approve = page.getByTestId('gm-intervention-approve');

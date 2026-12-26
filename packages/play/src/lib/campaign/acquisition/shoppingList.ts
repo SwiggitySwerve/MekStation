@@ -17,7 +17,7 @@ import {
 import { itemAt } from '@/utils/indexed';
 import { generateUUID } from '@/utils/uuid';
 
-import { campaignDaysBetween } from '../campaignCalendar';
+import { addCampaignDays, campaignDaysBetween } from '../campaignCalendar';
 
 /** MekHQ WAITING_PERIOD default, owner ruling D7.
  * https://github.com/MegaMek/mekhq/blob/e7adc2c6f3b17ec8ad243d30843e22207fe935e4/MekHQ/src/mekhq/campaign/campaignOptions/CampaignOption.java#L224-L225
@@ -58,6 +58,8 @@ export function createAcquisitionRequest(
     | 'isConsumable'
     | 'price'
     | 'unitTonnage'
+    | 'ratedAs'
+    | 'unitsPerRoll'
   >,
 ): IAcquisitionRequest {
   return {
@@ -69,6 +71,23 @@ export function createAcquisitionRequest(
   };
 }
 
+/** A wait of 0 days means the next day, not twice on one day. */
+const searchWait = (days: number): number => Math.max(1, days);
+
+/**
+ * The day an order that was not found is searched for again: `today` when its
+ * day has passed without anyone getting to it.
+ */
+export function nextSearchDate(
+  { lastAttemptDate }: Pick<IAcquisitionRequest, 'lastAttemptDate'>,
+  today: Date,
+  waitDays: number = ACQUISITION_RETRY_WAIT_DAYS,
+): Date | undefined {
+  if (!lastAttemptDate) return undefined;
+  const due = addCampaignDays(new Date(lastAttemptDate), searchWait(waitDays));
+  return due < today ? today : due;
+}
+
 export function canAttemptAcquisition(
   request: IAcquisitionRequest,
   date: Date,
@@ -77,9 +96,8 @@ export function canAttemptAcquisition(
   if (request.status !== 'pending') return false;
   if (!request.lastAttemptDate) return true;
   return (
-    // A wait of 0 days means the next day, not twice on one day.
     campaignDaysBetween(new Date(request.lastAttemptDate), date) >=
-    Math.max(1, waitDays)
+    searchWait(waitDays)
   );
 }
 

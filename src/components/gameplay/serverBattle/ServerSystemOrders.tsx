@@ -82,6 +82,8 @@ export function ServerSystemOrders({
       activeUnitOrders: availableUnitOrders(session, unitId),
       activeUnitCharges: chargeOrdersFor(session, unitId),
       activeUnitDetonation: detonationAmountFor(session, unitId),
+      activeUnitAttacksWhileClearing:
+        session.currentState.units[unitId ?? '']?.coreJamClearing,
     }),
     ...buildBoosterCommands(boosterOrdersFor(session, unitId)),
     ...(ctx.phase === GamePhase.Movement

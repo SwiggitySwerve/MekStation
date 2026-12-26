@@ -187,6 +187,8 @@ export function planSoloSettlement(
   nowIso: string,
   newPrices?: ReadonlyMap<string, IUnitNewPrice>,
   salvagePrices?: SalvageNewPrices,
+  /** The names of the opponents' catalog designs, by reference. */
+  opponentNames: Readonly<Record<string, string>> = {},
 ): ISoloSettlementPlan {
   const { combat, encounterId, campaignId } = outcome;
   const { matchId, report } = combat;
@@ -250,7 +252,11 @@ export function planSoloSettlement(
     throw new Error('Unable to apply battle salvage');
   const labelled = labelSoloSalvage(
     allocation,
-    soloOpponentDesignations(battle.session.units, combat.unitDeltas),
+    soloOpponentDesignations(
+      battle.session.units,
+      combat.unitDeltas,
+      opponentNames,
+    ),
   );
   const applied = {
     ...salvaged.campaign,

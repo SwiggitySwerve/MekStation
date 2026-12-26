@@ -47,6 +47,18 @@ describe('computeDamagePercent', () => {
     expect(computeDamagePercent(state, maxState)).toBe(60);
   });
 
+  it('counts a blown-off limb as lost although its points are kept', () => {
+    const state = {
+      ...combatState(
+        maxState.maxArmorPerLocation,
+        maxState.maxStructurePerLocation,
+      ),
+      destroyedLocations: ['left_torso'],
+    };
+    // 20 armor and 8 structure points of 68.
+    expect(computeDamagePercent(state, maxState)).toBe(41);
+  });
+
   it('is 0 with every point present and null with no positive maxima', () => {
     const whole = combatState(
       maxState.maxArmorPerLocation,

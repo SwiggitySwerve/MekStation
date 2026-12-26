@@ -10,6 +10,8 @@
  *   - a `loan_disbursement` transaction posts for the principal
  *   - the appended loan carries a fixed positive `dailyRepayment`
  *
+ * An overdue loan is defaulted on: the lender takes a unit and parts, once.
+ *
  * Two more ways money moves, each read from the server and again after a
  * reload: a loan paid back over Advance Week and Advance Month, and a ransom
  * taken for a prisoner and one paid for a captured pilot.
@@ -26,6 +28,9 @@ import {
   saveCampaignInContext,
   savedCampaign,
 } from './fixtures/campaign';
+import { ATLAS_AS7_D_E2E_UNIT_ID as UNIT_ID } from './fixtures/campaignUnits';
+import { seedCampaignWithRoster } from './helpers/campaignSeeders';
+import { waitForCampaignStoreExposure } from './helpers/gmLedger';
 import { gotoWithRetry } from './helpers/navigation';
 import { getStoreState } from './helpers/store';
 
@@ -88,6 +93,12 @@ test.describe(
         await page
           .getByTestId('loan-input-principal')
           .fill(String(LOAN_PRINCIPAL));
+        // This company owns nothing, so no lender gives it a C-bill.
+        await expect(page.getByTestId('loan-most')).toContainText(
+          'you can borrow up to 0 C-bills',
+        );
+        await expect(page.getByTestId('loan-submit')).toBeDisabled();
+        await page.getByTestId('loan-without-limits').check();
         await page.getByTestId('loan-submit').click();
 
         await expect(
@@ -147,6 +158,7 @@ test.describe(
       await page
         .getByTestId('loan-input-principal')
         .fill(String(LOAN_PRINCIPAL));
+      await page.getByTestId('loan-without-limits').check();
       await page.getByTestId('loan-submit').click();
       const loansOnServer = async () =>
         ((await savedCampaign(page, id)).loans ?? []) as readonly unknown[];
@@ -181,6 +193,122 @@ test.describe(
         page.getByTestId('day-advance-current-date'),
       ).toHaveAttribute('datetime', new RegExp(later(37)));
       expect(await savedCampaign(page, id)).toEqual(end);
+    });
+
+    test('an overdue loan is defaulted on with a unit and parts, once', async ({
+      page,
+    }) => {
+      await page.goto('/gameplay/campaigns');
+      await waitForCampaignStoreExposure(page);
+      const { campaignId: id } = await seedCampaignWithRoster(page, {
+        name: 'Broken Promise',
+      });
+      await page.evaluate((unitId) => {
+        type Store = {
+          getState: () => Record<string, any>;
+          setState: (state: Record<string, unknown>) => void;
+        };
+        const { campaign, campaignRoster } = (
+          window as unknown as {
+            __ZUSTAND_STORES__: Record<'campaign' | 'campaignRoster', Store>;
+          }
+        ).__ZUSTAND_STORES__;
+        campaignRoster.setState({
+          pilots: [
+            {
+              pilotId: 'driver',
+              pilotName: 'Ada Voss',
+              primaryRole: 'Pilot',
+              status: 'active',
+              wounds: 0,
+              recoveryTime: 0,
+              xp: 0,
+              campaignXpEarned: 0,
+              campaignKills: 0,
+              campaignMissions: 0,
+              rankIndex: 0,
+              hireDate: new Date('3024-01-01T00:00:00.000Z'),
+            },
+          ],
+        });
+        campaignRoster.getState().assignPilot(unitId, 'driver');
+        campaign.getState().updateCampaign({
+          unitMaxStates: {
+            [unitId]: {
+              unitId,
+              maxArmorPerLocation: {},
+              maxStructurePerLocation: {},
+              maxAmmoPerBin: {},
+              newPrice: { cBills: 9_626_000 },
+            },
+          },
+          partsInventory: [
+            {
+              partId: 'medium-laser',
+              partName: 'Medium Laser',
+              quantity: 6,
+            },
+          ],
+          loans: [
+            {
+              id: 'loan-overdue',
+              principal: 8_000_000,
+              interestRate: 0.1,
+              termDays: 365,
+              // More than the 2,500,000 the company has.
+              dailyRepayment: 2_600_000,
+              remainingBalance: 5_200_000,
+              takenOnDate: '3024-06-01',
+              status: 'active',
+              overdue: true,
+              collateral: 4_850_000,
+            },
+          ],
+        });
+      }, UNIT_ID);
+      await saveCampaignInContext(page);
+
+      const finances = `/gameplay/campaigns/${id}/finances`;
+      await gotoWithRetry(page, finances);
+      const open = page.getByTestId('loan-default-loan-overdue');
+      await open.click();
+      const dialog = page.getByTestId('loan-default');
+      await expect(page.getByTestId('loan-default-hand-over')).toBeDisabled();
+      await dialog.getByLabel(/^Atlas/).check();
+      await dialog.getByLabel(/^Medium Laser/).fill('4');
+      await page.getByTestId('loan-default-hand-over').click();
+      await expect(page.getByTestId('loan-default-list')).toContainText(
+        '4 × Medium Laser',
+      );
+      await page.getByTestId('loan-default-confirm').click();
+      await expect(dialog).toHaveCount(0);
+      await expect(open).toHaveCount(0);
+
+      const loan = async () =>
+        ((await savedCampaign(page, id)).loans as readonly unknown[])[0];
+      await expect
+        .poll(loan)
+        .toMatchObject({ status: 'defaulted', remainingBalance: 0 });
+      await page.reload();
+      await expect(page.getByTestId('finances-balance')).toContainText(
+        '2,500,000',
+      );
+      await expect(open).toHaveCount(0);
+      const saved = (await savedCampaign(page, id)) as unknown as {
+        readonly rosterProjection: {
+          readonly units: readonly unknown[];
+          readonly pilots: readonly { readonly assignedUnitId?: string }[];
+        };
+        readonly partsInventory: readonly { readonly quantity: number }[];
+      };
+      expect(saved.rosterProjection.units).toEqual([]);
+      expect(saved.rosterProjection.pilots).toHaveLength(1);
+      expect(saved.rosterProjection.pilots[0].assignedUnitId).toBeUndefined();
+      expect(saved.partsInventory).toMatchObject([{ quantity: 2 }]);
+      await page.goto(`/gameplay/campaigns/${id}/log`);
+      await expect(
+        page.getByText(/8,000,000 C-bills: handed over Atlas/),
+      ).toBeVisible();
     });
 
     test('a ransom taken and a ransom paid are each counted once, also after a reload', async ({

@@ -44,6 +44,7 @@ import {
   createCoopMissionMatch,
   isCoopMissionBody,
 } from '@/lib/multiplayer/server/coopMissionCreate';
+import { rollCoopReinforcements } from '@/lib/multiplayer/server/coopReinforcementRoll';
 import { matchMetaFor } from '@/lib/multiplayer/server/fogMatchMeta';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
@@ -355,6 +356,12 @@ async function handler(
   const store = getDefaultMatchStore();
   if (isCoopMissionBody(body)) {
     try {
+      const rolled = await rollCoopReinforcements(body, hostPlayerId);
+      if (rolled.length > 0) {
+        // The players read the results; the host's next request starts the battle.
+        (res as NextApiResponse).status(200).json({ rolled });
+        return;
+      }
       const meta = await createCoopMissionMatch(body, hostPlayerId);
       res.status(201).json({
         matchId: meta.matchId,

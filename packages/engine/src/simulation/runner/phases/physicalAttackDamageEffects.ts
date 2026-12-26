@@ -362,6 +362,7 @@ function applyChargeAttackerDamage(
     d6Roller: options.d6Roller,
     optionalRules: options.optionalRules,
     manifestsByUnit: options.manifestsByUnit,
+    chargersOwn: true,
     spikes: { attackType: 'charge', otherId: options.target.id },
   });
 }

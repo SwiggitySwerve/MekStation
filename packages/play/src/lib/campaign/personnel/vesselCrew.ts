@@ -10,7 +10,7 @@ import type { IVesselCrew } from '@/types/campaign/UnitCombatState';
 import { CampaignPersonnelRole as Role } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 export type CrewTrades = Partial<
-  Pick<ICampaignRosterEntry, 'primaryRole' | 'secondaryRole'>
+  Pick<ICampaignRosterEntry, 'primaryRole' | 'secondaryRole' | 'tradeSkills'>
 >;
 
 const SEAT_NAMES: Partial<Record<Role, string>> = {

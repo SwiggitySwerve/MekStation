@@ -499,7 +499,8 @@ it.each(['catalog', 'saved'] as const)(
       .createInteractiveSession(
         prepared.playerAdapted.map(onTheGround),
         prepared.opponentAdapted.map(onTheGround),
-        prepared.gameUnits,
+        // A pilot this poor does not dare to take off.
+        prepared.gameUnits.map((unit) => ({ ...unit, piloting: 6 })),
       )
       .getSession();
     denyCustomReads = source === 'saved';

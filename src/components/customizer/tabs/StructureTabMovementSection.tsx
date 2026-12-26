@@ -213,7 +213,7 @@ export function StructureTabMovementSection({
             onInput={(raw) => handleJumpMPChange(parseInt(raw, 10) || 0)}
           />
           <div className={STRUCTURE_META}>
-            <FinalValue name="Jump MP">{jumpMP}</FinalValue>
+            <FinalValue name="Jump MP">{calculations.jumpMP}</FinalValue>
           </div>
           <p id="jump-mp-help" className={`${STRUCTURE_HELP} m-0`}>
             Max {maxJumpMP} (

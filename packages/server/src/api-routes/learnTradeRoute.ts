@@ -16,13 +16,20 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import { priceTermsSchema, spendPilotXp } from './spendPilotXp';
 
 const role = z.enum(CampaignPersonnelRole);
+
+/** What the roster knows of the pilot's trades. */
+export const tradesSchema = z.object({
+  primaryRole: role,
+  secondaryRole: role.optional(),
+  trades: z.array(role).max(32).optional(),
+  tradeSkills: z
+    .record(z.string().max(64), z.number().int().min(0).max(8))
+    .optional(),
+});
+
 const schema = z.object({
   trade: role,
-  person: z.object({
-    primaryRole: role,
-    secondaryRole: role.optional(),
-    trades: z.array(role).max(32).optional(),
-  }),
+  person: tradesSchema,
   campaign: priceTermsSchema,
 });
 

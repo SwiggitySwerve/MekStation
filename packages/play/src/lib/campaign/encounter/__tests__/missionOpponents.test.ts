@@ -22,6 +22,7 @@ const draw = (date: string, playerBV: number) =>
       date,
     ),
     equipment: undefined,
+    lances: undefined,
     playerBV,
     playerUnits: 4,
     seed: 'campaign-1:mission-1',

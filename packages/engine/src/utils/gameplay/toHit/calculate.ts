@@ -21,11 +21,15 @@ import {
   sameHexInfantryModifiers,
 } from '../infantry/ranged';
 import { hasGunneryAptitude } from '../naturalAptitude';
+import { precisionModifier } from '../precisionRounds';
 import {
   protoSensorRangeBlocked,
   protoSensorRangeBlockReason,
 } from '../protomech/sensorRestrictions';
-import { calculateAttackerQuirkModifiers } from '../quirkModifiers';
+import {
+  calculateAttackerQuirkModifiers,
+  calculateTargetingQuirkModifier,
+} from '../quirkModifiers';
 import {
   calculateAttackerSPAModifiers,
   getSomeLikeItHotHeatPenaltyReduction,
@@ -91,6 +95,8 @@ export interface ICalculateToHitInput {
   readonly c3BenefitApplied?: boolean;
   /** The weapon's own bracket, when C3 made `rangeBracket` a better one. */
   readonly directRangeBracket?: RangeBracket;
+  /** Enemy ECM jams the C3 spotter, so only half the better bracket counts. */
+  readonly c3UnderEcm?: boolean;
 }
 
 interface IResolvedCalculateToHitInput extends Omit<
@@ -232,14 +238,16 @@ function collectMovementModifiers({
       target.evasionBonus,
     ),
   );
-  appendModifier(
-    modifiers,
-    calculateTargetSkiddedModifier(target.skiddedThisTurn),
-  );
-  if (!usesAerospaceMovement(target)) {
+  const skidded = calculateTargetSkiddedModifier(target.skiddedThisTurn);
+  const sprinted = usesAerospaceMovement(target)
+    ? null
+    : calculateTargetSprintedModifier(target.sprintedThisTurn);
+  appendModifier(modifiers, skidded);
+  appendModifier(modifiers, sprinted);
+  if (attacker.firesPrecisionRound) {
     appendModifier(
       modifiers,
-      calculateTargetSprintedModifier(target.sprintedThisTurn),
+      precisionModifier([targetMovementModifier, skidded, sprinted]),
     );
   }
   return modifiers;
@@ -528,12 +536,49 @@ function collectAttackContextModifiers({
   return modifiers;
 }
 
-function collectSourceBackedModifiers({
-  attacker,
-  target,
-  rangeBracket,
-  weaponId,
-}: IResolvedCalculateToHitInput): IToHitModifierDetail[] {
+/** What the shooter's range costs in this bracket, with skills and quirks. */
+function rangeCost(
+  { attacker, target }: IResolvedCalculateToHitInput,
+  bracket: RangeBracket,
+): number {
+  const own = RANGE_MODIFIERS[bracket];
+  const quirk = calculateTargetingQuirkModifier(
+    attacker.unitQuirks ?? [],
+    bracket,
+  );
+  return calculateAttackerSPAModifiers(attacker, target, bracket, own).reduce(
+    (sum, { value }) => sum + value,
+    own + (quirk?.value ?? 0),
+  );
+}
+
+/**
+ * Core house rule: under enemy ECM the shot counts half way between its own
+ * range and the spotter's, rounded down (CoreRulesC3.getC3RangeModifier).
+ */
+function jammedC3Modifier(
+  input: IResolvedCalculateToHitInput,
+): IToHitModifierDetail | null {
+  const { c3UnderEcm, directRangeBracket, rangeBracket } = input;
+  if (!c3UnderEcm || !directRangeBracket) return null;
+  const value = Math.floor(
+    (rangeCost(input, directRangeBracket) - rangeCost(input, rangeBracket)) / 2,
+  );
+  return value === 0
+    ? null
+    : {
+        name: 'C3 Under ECM',
+        value,
+        source: 'equipment',
+        description: `Enemy ECM halves the C3 bonus: ${value > 0 ? '+' : ''}${value}`,
+      };
+}
+
+function collectSourceBackedModifiers(
+  input: IResolvedCalculateToHitInput,
+): IToHitModifierDetail[] {
+  const { attacker, target, rangeBracket, weaponId } = input;
+  const jammed = jammedC3Modifier(input);
   const rangeModValue = RANGE_MODIFIERS[rangeBracket];
   return [
     ...calculateAttackerSPAModifiers(
@@ -548,6 +593,7 @@ function collectSourceBackedModifiers({
       rangeBracket,
       weaponId,
     ),
+    ...(jammed ? [jammed] : []),
   ];
 }
 

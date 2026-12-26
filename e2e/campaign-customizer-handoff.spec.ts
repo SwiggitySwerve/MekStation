@@ -831,8 +831,7 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
     await page.reload();
     await page.getByTestId('generate-mission-btn').click();
     // The button comes with the generated battle, which a busy machine builds slowly.
-    await page.getByTestId('launch-encounter-btn').click({ timeout: 30_000 });
-    await page.getByTestId('auto-resolve-btn').click();
+    await page.getByTestId('auto-resolve-btn').click({ timeout: 30_000 });
     await expect(page.getByTestId('game-completed')).toBeVisible({
       timeout: 60_000,
     });

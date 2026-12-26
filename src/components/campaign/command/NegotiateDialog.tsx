@@ -19,6 +19,7 @@ import {
   stepsToBetter,
 } from '@/lib/campaign/contracts/contractTerms';
 import { useCompanyReputation } from '@/lib/campaign/hooks/useCompanyReputation';
+import { contractPayTotals } from '@/pages-modules/gameplay/campaigns/missionContractDisplay';
 import {
   agreeContractTerms,
   askOfferException,
@@ -93,8 +94,7 @@ export function NegotiateDialog({
   const { inHand, freeOn } = stepsInHand(terms, steps, free);
   const noHaggle = haggleRefusal({ ...terms, agreed: steps }, negotiator);
   const noException = exceptionRefusal({ ...terms, agreed: steps }, negotiator);
-  const pay = contractFieldsFromTerms({ ...terms, agreed: steps }).paymentTerms
-    .basePayment;
+  const fields = contractFieldsFromTerms({ ...terms, agreed: steps });
 
   const move = (term: ContractTerm, direction: 1 | -1): void => {
     const next = moveTerm(terms, steps, term, direction, free);
@@ -229,8 +229,16 @@ export function NegotiateDialog({
         </span>
         <span className="text-text-theme-secondary">
           Base pay:{' '}
-          <strong className="text-text-theme-primary">{pay.format()}</strong>
+          <strong className="text-text-theme-primary">
+            {fields.paymentTerms.basePayment.format()}
+          </strong>
         </span>
+        {contractPayTotals(fields).map(({ label, value }) => (
+          <span key={label} className="text-text-theme-secondary">
+            {label}:{' '}
+            <strong className="text-text-theme-primary">{value}</strong>
+          </span>
+        ))}
       </div>
       <Notice className="mt-2">{refusal}</Notice>
       <div className="border-border-theme mt-4 border-t pt-3">

@@ -5,6 +5,7 @@
 
 import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactTypes';
 import type { IActiveBranchHead } from '@/lib/events/journal/EventHistoryExpectedHead';
+import type { ISideLearned } from '@/types/gameplay/FogRewind';
 import type { GamePhase } from '@/types/gameplay/GameSessionInterfaces';
 
 /** One point a battle can go back to: the end of a whole order. */
@@ -36,13 +37,7 @@ export type GmCombatRewindPreviewRefusal =
   | 'match-completed'
   /** The branch machinery has no effective head for this match at all. */
   | 'no-authoritative-history'
-  /**
-   * The match runs with fog of war, whose projection depends on engine
-   * state a preview caller does not hold. Emitted by the ROUTE, never by
-   * this module - the module cannot see the match config. In the union
-   * anyway so callers branch on ONE closed vocabulary, the same way
-   * `actor-mismatch` is named here but unproducible by this caller.
-   */
+  /** The match hides information, and its host plays on a side of it. */
   | 'fog-preview-unsupported'
   /** The head the GM named is not the one the authority holds. */
   | 'STALE_BRANCH'
@@ -63,6 +58,11 @@ export type GmCombatRewindPreviewResult =
       readonly priorHead: IActiveBranchHead;
       readonly changedViewerIds: readonly string[];
       readonly entries: readonly IAffectedArtifact[];
+      /**
+       * Only with hidden information: each side that learned something after
+       * the target. Its players will still remember it.
+       */
+      readonly learned?: readonly ISideLearned[];
     }
   | {
       readonly kind: 'refused';

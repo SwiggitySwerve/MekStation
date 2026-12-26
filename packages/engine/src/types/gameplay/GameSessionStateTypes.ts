@@ -14,6 +14,7 @@ import type {
   IC3NetworkState,
 } from '@/utils/gameplay/c3Network';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
+import type { StructureTypeByLocation } from '@/utils/gameplay/damage/structureTypes';
 import type {
   IActiveProbeMount,
   IECMSuiteMount,
@@ -117,7 +118,7 @@ export interface IComponentDamageState {
    */
   readonly emergencyCoolantSystemDamaged?: boolean;
   /**
-   * Mount keys whose first autocannon critical was ignored by PLAYTEST_3.
+   * Autocannons whose first critical only damaged them (Core, PLAYTEST_3).
    * A later critical against the same mounted AC resolves normally.
    */
   readonly playtestAutocannonFirstCrits?: readonly string[];
@@ -241,6 +242,11 @@ export type IPendingPSR = {
    * or water. Without it the unit falls where it stands.
    */
   readonly fallDrop?: IFallDrop;
+  /**
+   * The leg an actuator hit was in, written only when the battle asks for one
+   * roll per leg and phase (`coreRules.ts`).
+   */
+  readonly actuatorLeg?: CombatLocation;
 } & IPSRTriggerTarget;
 
 /**
@@ -576,6 +582,10 @@ export interface IUnitGameState {
    * no heat (MegaMek 48fcb2f64 MovePathHandler.java:3040-3047).
    */
   readonly standsWithoutHeat?: boolean;
+  /** Locations with structure that takes more or less than the damage. */
+  readonly structureTypeByLocation?: StructureTypeByLocation;
+  /** What a FrankenMek's unlike legs add to every piloting roll. */
+  readonly unlikeLegsModifier?: number;
   /** MASC installed; activation is explicit per combat state/intent. */
   readonly hasMASC?: boolean;
   /** Supercharger installed; activation is explicit per combat state/intent. */
@@ -883,6 +893,16 @@ export interface IUnitGameState {
   >;
   /** Set only when the battle plays the Core leg damage house rule. */
   readonly coreLegDamage?: true;
+  /** Set only when the battle plays the Core rule for 'Mechs without legs. */
+  readonly coreLeglessImmobile?: true;
+  /** Set only when the battle plays the Core rule for clearing jams. */
+  readonly coreJamClearing?: true;
+  /** Set only when the battle plays the Core rule for autocannon criticals. */
+  readonly coreAutocannonHits?: true;
+  /** Set only when the battle plays the Core rule for flamers. */
+  readonly coreFlamers?: true;
+  /** Set only when the battle plays one consciousness roll a phase. */
+  readonly coreConsciousness?: true;
   /** The battle's gravity, unless it is 1 G. */
   readonly gravity?: number;
   /** The battle's air, wind and temperature, unless all are ordinary. */
@@ -930,7 +950,7 @@ export interface IUnitGameState {
    * nothing more in it (one mark in MegaMek too, Entity.java:10801, 10976).
    */
   readonly cameOffHost?: boolean;
-  /** The crew clears them this turn and does not attack. */
+  /** The crew clears them this turn (`clearingTakesAttacks`). */
   readonly clearingJams?: boolean;
   /** Weapons that are jammed (UAC/RAC jam mechanic) */
   readonly jammedWeapons?: readonly string[];
@@ -1184,6 +1204,10 @@ export interface IGameState {
   readonly rangedRules?: RangedRules;
   /** The house rule of the opening. Owner: `electronicWarfare/lineRule.ts`. */
   readonly ecmLineEndsOnly?: true;
+  /** House rules of the opening. Owner: `electronicWarfare/coreElectronics.ts`. */
+  readonly coreC3UnderEcm?: true;
+  readonly coreProbeSmoke?: true;
+  readonly coreProbeEcm?: true;
   /** An optional rule of the opening. Owner: `electronicWarfare/probeWoodsRule.ts`. */
   readonly probesSeeThroughWoods?: true;
   /** An optional rule of the opening. Owner: `electronicWarfare/ghostTargets.ts`. */

@@ -42,18 +42,17 @@ export function getWeakLegsCriticalLocations(
 }
 
 /**
- * Prototype: +2 to a BattleMech ranged critical determination roll.
- * MegaMek48fcb2f64 TWGameManager.java:23257-23258,23290-23308.
- * Missing family follows the existing legacy BattleMech contract.
+ * What the quirks of a 'Mech, ProtoMech or vehicle add to the critical rolls
+ * against it (an aircraft's add nothing, RULES.md): +2 for Prototype and +1 for
+ * Poor Workmanship. MegaMek 48fcb2f64 TWGameManager.java:23254-23259.
  */
-export function getPrototypeCriticalHitModifier(
-  unitQuirks: readonly string[] | undefined,
-  unitType?: string,
-): 0 | 2 {
-  return isMechUnit({ unitType: unitType ?? UnitType.BATTLEMECH }) &&
-    hasQuirk(unitQuirks ?? [], UNIT_QUIRK_IDS.PROTOTYPE)
-    ? 2
-    : 0;
+export function getCriticalRollQuirkModifier(
+  unitQuirks: readonly string[] = [],
+): number {
+  return (
+    (hasQuirk(unitQuirks, UNIT_QUIRK_IDS.PROTOTYPE) ? 2 : 0) +
+    (hasQuirk(unitQuirks, UNIT_QUIRK_IDS.POOR_WORK) ? 1 : 0)
+  );
 }
 
 /**

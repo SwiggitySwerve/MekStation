@@ -121,6 +121,8 @@ function buildAerospaceCombatState(
     airborneState: init.airborneState,
     dogfightWith: init.dogfightWith,
     spheroid: init.spheroid,
+    vstol: init.vstol,
+    stol: init.stol,
     // A campaign's bombs come out of its stores; its opponents bring none.
     bombCapacity: condition && !condition.bombs ? undefined : init.bombCapacity,
     bayCapacity: condition && !condition.bombs ? undefined : init.bayCapacity,

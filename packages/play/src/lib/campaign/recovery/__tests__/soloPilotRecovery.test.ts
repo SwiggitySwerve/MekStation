@@ -661,3 +661,45 @@ it('heals somebody on leave and leaves them on leave', () => {
   const fit = { ...entry, status: CampaignPilotStatus.OnLeave };
   expect(recoverPilotOverTime(fit, 5)).toBe(fit);
 });
+
+describe('soloPilotOrders: later trades', () => {
+  const driver = {
+    ...entry,
+    xp: 500,
+    secondaryRole: CampaignPersonnelRole.VEHICLE_DRIVER,
+    trades: [CampaignPersonnelRole.VEHICLE_DRIVER],
+  };
+
+  it('trains a later trade on the roster and leaves the pilot record alone', () => {
+    const work = order(
+      soloPilotOrders(driver, pilot, options),
+      'train',
+      'vehicle driver gunnery',
+    );
+    expect(work).toMatchObject({
+      title: 'Train Mara Voss in Vehicle Driver Gunnery 4 → 3',
+      pilot: { xp: 450, tradeSkills: { 'Gunnery/Vehicle': 3 } },
+    });
+    expect(work).not.toHaveProperty('skills');
+  });
+
+  it('keeps the later trade where it was when the record is trained', () => {
+    expect(
+      order(soloPilotOrders(driver, pilot, options), 'train', 'in gunnery'),
+    ).toMatchObject({
+      pilot: { tradeSkills: { 'Gunnery/Vehicle': 4 } },
+      skills: { gunnery: 3, piloting: 5 },
+    });
+  });
+
+  it('offers only the record’s skills while the option is off', () => {
+    const orders = soloPilotOrders(driver, pilot, {
+      ...options,
+      useTradeSkills: false,
+    });
+    expect(orders.filter(({ kind }) => kind === 'train')).toHaveLength(2);
+    expect(order(orders, 'train', 'in gunnery')?.pilot).not.toHaveProperty(
+      'tradeSkills',
+    );
+  });
+});

@@ -14,7 +14,7 @@ const openState = {
     url: 'http://192.168.1.20:3816',
     code: 'ABCDEFGH',
     matchId: 'match-1',
-    guests: [{ displayName: 'Robin', connected: true }],
+    guests: [{ displayName: 'Robin', playerId: 'pid_robin', connected: true }],
     designs: [],
   },
 };
@@ -49,6 +49,10 @@ const control = (
         hostPlayerId: props.host ?? 'pid_host',
         status: props.status ?? 'lobby',
         firstHostPlayerId: props.firstHost,
+        seats: [
+          { occupant: { playerId: 'pid_robin', displayName: 'Robin' } },
+          { occupant: null },
+        ],
       },
     }}
   />
@@ -142,13 +146,31 @@ it.each(['active', 'completed'] as const)(
   },
 );
 
-it('during the battle keeps to one row with the code and Turn Off', async () => {
+it('during the battle keeps to the code and Turn Off', async () => {
   current = openState;
-  render(control({ status: 'active' }));
+  const { rerender } = render(control({ status: 'active' }));
   expect(await screen.findByText('ABCD EFGH')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Turn Off' })).toBeEnabled();
-  expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Home Network' })).toBeVisible();
   expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  // Above the board, while a player is away, it is one row.
+  rerender(control({ status: 'active', friendAway: true }));
+  expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+});
+
+it('calls only a player of the battle away, not somebody without a seat', async () => {
+  const guests = [
+    { displayName: 'Robin', playerId: 'pid_robin', connected: false },
+    { displayName: 'Eve', playerId: 'pid_eve', connected: false },
+  ];
+  current = { addresses, status: { ...openState.status, guests } };
+  const { unmount } = render(control());
+  expect(await screen.findByText('Robin (away), Eve (away)')).toBeVisible();
+  unmount();
+  render(control({ status: 'active' }));
+  expect(
+    await screen.findByText('Robin (away), Eve (not in this battle)'),
+  ).toBeVisible();
 });
 
 it('offers this game while the connection is open for another one', async () => {

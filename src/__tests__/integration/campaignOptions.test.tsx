@@ -12,8 +12,8 @@ import { CampaignOptionsPanel } from '@/components/campaign/command/CampaignOpti
 import { refitPrice } from '@/lib/campaign/repair/supplyPrice';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import ContractMarketPage from '@/pages/gameplay/campaigns/[id]/contract-market';
-import { takeLoan } from '@/stores/campaign/campaignCommandActions';
 import { changeCampaignOption } from '@/stores/campaign/campaignOptionActions';
+import { takeLoan } from '@/stores/campaign/loanActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
@@ -102,6 +102,7 @@ it('charges refits by their own multiplier', () => {
 });
 
 it('refuses a loan while loans are off', () => {
+  changeCampaignOption('loanLimits', false);
   changeCampaignOption('useLoanSystem', false);
   expect(takeLoan(LOAN)).toMatchObject({ applied: false });
   expect(live().finances.transactions).toEqual([]);

@@ -29,7 +29,7 @@ import { initializePersonnelMarket } from '@/lib/campaign/markets/personnelMarke
 import {
   CampaignPageFrameFromShell,
   getLoadedCampaign,
-  renderCampaignCommandFeedback,
+  CampaignCommandBody,
   renderPendingCampaignPage,
   useCampaignLoadStatus,
   useCampaignPageShell,
@@ -123,13 +123,6 @@ export default function HiringPage(): React.ReactElement {
     }
   };
 
-  const feedback = renderCampaignCommandFeedback({
-    actionError,
-    campaignId: campaign.id,
-    loadStatus,
-    onClearActionError: () => setActionError(null),
-  });
-
   return (
     <CampaignPageFrameFromShell shell={shell} frame={frame}>
       <div id="market-blocked-reason">
@@ -137,7 +130,12 @@ export default function HiringPage(): React.ReactElement {
           {blockedReason}
         </Notice>
       </div>
-      {feedback ?? (
+      <CampaignCommandBody
+        actionError={actionError}
+        campaignId={campaign.id}
+        loadStatus={loadStatus}
+        onClearActionError={() => setActionError(null)}
+      >
         <HiringPanel
           candidates={candidates}
           onHire={(offerId) => void handleHire(offerId)}
@@ -145,7 +143,7 @@ export default function HiringPage(): React.ReactElement {
           blockedReason={blockedReason}
           campaignHref={`/gameplay/campaigns/${campaign.id}`}
         />
-      )}
+      </CampaignCommandBody>
     </CampaignPageFrameFromShell>
   );
 }

@@ -28,11 +28,14 @@ interface PilotProgressionPanelProps {
   pilot: IPilot;
   /** The campaign the pilot serves in sets the price of an upgrade. */
   campaignTerms?: CampaignSkillTerms;
+  /** The trade these skills are of, for a pilot who has others besides it. */
+  trade?: string;
 }
 
 export function PilotProgressionPanel({
   pilot,
   campaignTerms,
+  trade,
 }: PilotProgressionPanelProps): React.ReactElement {
   const improveGunnery = usePilotSelector((state) => state.improveGunnery);
   const improvePiloting = usePilotSelector((state) => state.improvePiloting);
@@ -62,7 +65,14 @@ export function PilotProgressionPanel({
     setUpgrading(skill);
     setRefusal(undefined);
     try {
-      if (training[skill] > 0) {
+      const unsaved =
+        trade &&
+        training[skill] === 0 &&
+        (await (
+          await import('@/stores/campaign/campaignPersonnelActions')
+        ).keepLaterTrades(pilot, skill));
+      if (unsaved) setRefusal(unsaved);
+      else if (training[skill] > 0) {
         // Loaded on demand: the campaign store is large.
         const { trainForMoney } =
           await import('@/stores/campaign/campaignTrainingActions');
@@ -93,6 +103,7 @@ export function PilotProgressionPanel({
       </Card>
 
       <CombatSkills
+        trade={trade}
         skills={pilot.skills}
         upgrades={{
           costs: { gunnery: gunneryCost, piloting: pilotingCost },

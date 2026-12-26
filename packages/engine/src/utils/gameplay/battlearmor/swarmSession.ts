@@ -237,6 +237,8 @@ export function resolveSwarmDamage<Log extends ICombatLog>(
           { location, armorDamage: damage },
           target.armorTypeByLocation,
         ),
+        // The rear of a torso, unless the damage passed inward.
+        ...(location.startsWith(hit) ? { struckLocation: location } : {}),
         phase: GamePhase.WeaponAttack,
       });
     }

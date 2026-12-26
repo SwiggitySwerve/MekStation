@@ -10,11 +10,6 @@ import {
 import { turnLabel } from '@/components/gameplay/battleLog/replayLogRows';
 import { getPhaseRailLabel } from '@/components/gameplay/EventLogDisplay.helpers';
 
-/** "Turn 2, Movement" */
-export function rewindPointPlace(point: IGmRewindPoint): string {
-  return `${turnLabel(point.turn)}, ${getPhaseRailLabel(point.phase)}`;
-}
-
 export interface IRewindPointTurn {
   readonly label: string;
   readonly points: readonly {

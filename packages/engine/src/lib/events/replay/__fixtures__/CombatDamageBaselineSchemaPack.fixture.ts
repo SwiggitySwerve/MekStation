@@ -69,6 +69,15 @@ export const VALID_COMBAT_DAMAGE_EVENT_PAYLOADS: Readonly<
     roll: 8,
     awake: true,
   },
+  consciousness_rolled: {
+    unitId: 'opponent-1-marauder-mad-3r',
+    targetNumber: 5,
+    roll: 8,
+    awake: true,
+    edgeSupersededRoll: 3,
+    edgeTrigger: 'edge_when_ko',
+    edgePointsRemaining: 1,
+  },
   unit_destroyed: {
     unitId: 'opponent-1-marauder-mad-3r',
     cause: 'ct_destroyed',

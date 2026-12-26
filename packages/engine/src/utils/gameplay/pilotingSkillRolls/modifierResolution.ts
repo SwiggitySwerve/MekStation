@@ -70,6 +70,8 @@ export interface IPSRResolutionOptions extends Pick<
   readonly cockpitType?: string;
   /** Destroyed sensor slots in the head, for a torso-mounted cockpit. */
   readonly headSensorHits?: number;
+  /** A FrankenMek's legs from different 'Mechs. */
+  readonly unlikeLegsModifier?: number;
   readonly pilotSeatModifier?: number;
   /** The weather's lines, read off the unit (`weatherPilotingModifiers`). */
   readonly weatherModifiers?: ReturnType<typeof weatherPilotingModifiers>;
@@ -194,6 +196,8 @@ function appendDamageStateModifiers(
   } else if (!useLandingSpecificDamage) {
     appendGyroModifier(input, modifiers);
     modifiers.push(...legPilotingModifiers(input));
+    const unlike = input.unlikeLegsModifier ?? 0;
+    appendModifier(modifiers, 'Unlike legs', unlike, 'leg');
   }
 }
 

@@ -5,9 +5,9 @@
  * strikes it (Aero.java:1893-1900, TWGameManager.java:23150-23193), and
  * `TWGameManager.applyAeroCritical` (:21369-21895) says what that does.
  *
- * Landing gear, bombs, cargo, doors, docking collars, the K-F boom, life
- * support and thrusters have nothing to act on in this game: they are
- * recorded and change nothing. The tables for hits from above or below are
+ * Landing gear and thrusters count when it takes off (`takeOff.ts`). Bombs,
+ * cargo, doors, docking collars, the K-F boom and life support have nothing
+ * to act on in this game: they are recorded and change nothing. The tables for hits from above or below are
  * not here, since no shot here comes that way.
  */
 
@@ -15,6 +15,7 @@ import type { IUnitGameState } from '@/types/gameplay';
 
 import type { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
 
+import { autocannonHolds } from '../autocannonHolds';
 import { selectSlotFromLocation } from '../criticalHitResolution/selection';
 import {
   defaultD6Roller,
@@ -56,6 +57,7 @@ export type IStruckAircraft = Partial<
     | 'ammoState'
     | 'caseProtection'
     | 'componentDamage'
+    | 'coreAutocannonHits'
     | 'destroyedEquipment'
     | 'edgePointsRemaining'
     | 'jammedWeapons'
@@ -71,11 +73,13 @@ export interface IAerospaceCriticalResult {
   readonly dice: readonly [number, number];
   readonly category: AerospaceCritCategory;
   readonly events: readonly AerospaceEvent[];
-  /** The gun destroyed, with the structure its explosion took. */
+  /** The gun struck, with the structure its explosion took. */
   readonly gun?: {
     readonly id: string;
     readonly name: string;
     readonly explosion?: number;
+    /** It takes the hit and still works. */
+    readonly holds?: true;
   };
   /** Edge spent on another roll. */
   readonly edge?: IEdgeSpend;
@@ -210,6 +214,11 @@ export function aerospaceCritForLocation(
 
 // Apply a lasting result to state
 
+const thrusterHit = (state: IAerospaceCombatState): IAerospaceCombatState => ({
+  ...state,
+  thrusterHits: (state.thrusterHits ?? 0) + 1,
+});
+
 const lastingAppliers: Partial<
   Record<
     AerospaceCritCategory,
@@ -223,6 +232,9 @@ const lastingAppliers: Partial<
   }),
   sensor: (state) => ({ ...state, sensorHits: (state.sensorHits ?? 0) + 1 }),
   fcs: (state) => ({ ...state, fcsHits: (state.fcsHits ?? 0) + 1 }),
+  gear: (state) => ({ ...state, gearHit: true }),
+  leftThruster: thrusterHit,
+  rightThruster: thrusterHit,
   engine: (state) => {
     const hit = { ...state, engineHits: (state.engineHits ?? 0) + 1 };
     // TWGameManager.java:21845-21858: the last hit destroys the aircraft.
@@ -367,21 +379,26 @@ export function resolveAerospaceCriticalHit(
   const fuel = category === 'fuel' ? fuelBlast(unit, roller) : undefined;
   const { gun, edge = fuel?.edge }: Partial<ReturnType<typeof strikeGun>> =
     category === 'weapon' ? strikeGun(unit, arc, roller) : {};
-  const events: AerospaceEvent[] = [
-    {
-      type: AerospaceEventType.COMPONENT_DESTROYED,
-      unitId,
-      component: category,
-      arc,
-      ...(gun && { weaponId: gun.id, weaponName: gun.name }),
-      ...(category === 'controlSurfaces' && {
-        noLastingDamage: true as const,
-      }),
-    },
-  ];
+  const holds = !!gun && autocannonHolds(unit, gun);
+  const events: AerospaceEvent[] = holds
+    ? []
+    : [
+        {
+          type: AerospaceEventType.COMPONENT_DESTROYED,
+          unitId,
+          component: category,
+          arc,
+          ...(gun && { weaponId: gun.id, weaponName: gun.name }),
+          ...(category === 'controlSurfaces' && {
+            noLastingDamage: true as const,
+          }),
+        },
+      ];
 
   let pilotHit = category === 'crew' ? crewHit(unit) : undefined;
   let explosion: number | undefined;
+  // Also one that holds: it explodes before the rule clears its hit
+  // (TWGameManager.java:21787-21806).
   const damage = gun ? explosionDamageNow(gun.id, gun.name, unit) : 0;
   if (damage > 0) {
     explosion = structureLost(damage, unit);
@@ -416,7 +433,11 @@ export function resolveAerospaceCriticalHit(
     state,
     events,
     ...(gun && {
-      gun: { ...gun, ...(explosion !== undefined && { explosion }) },
+      gun: {
+        ...gun,
+        ...(explosion !== undefined && { explosion }),
+        ...(holds && { holds }),
+      },
     }),
     ...(edge && { edge }),
     ...(pilotHit && { pilotHit }),

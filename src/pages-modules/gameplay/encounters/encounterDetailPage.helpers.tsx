@@ -157,6 +157,7 @@ export function EncounterDetailBody({
   error,
   canLaunch,
   isBattleLocked,
+  isContractBattle,
   rawForceIds,
   quickResolve,
   quickResolveResult,
@@ -181,6 +182,8 @@ export function EncounterDetailBody({
   readonly error: string | null;
   readonly canLaunch: boolean;
   readonly isBattleLocked: boolean;
+  /** The contract sets the battle up: nothing here changes or deletes it. */
+  readonly isContractBattle: boolean;
   readonly rawForceIds: RawForceIds;
   readonly quickResolve: QuickResolvePrepResult;
   readonly quickResolveResult: IBatchResult | null;
@@ -203,6 +206,7 @@ export function EncounterDetailBody({
     encounter,
     rawForceIds ?? { playerForceId: null, opponentForceId: null },
   );
+  const canChange = !isBattleLocked && !isContractBattle;
 
   return (
     <>
@@ -244,17 +248,17 @@ export function EncounterDetailBody({
         />
       </div>
 
-      {!isBattleLocked && (
+      {canChange && (
         <EncounterRulesSection encounter={encounter} onSave={onSaveRules} />
       )}
 
-      {!isBattleLocked && encounter.playerForce && (
+      {canChange && encounter.playerForce && (
         <EncounterScenarioGeneratorSection
           onOpenGenerateModal={onOpenGenerateModal}
         />
       )}
 
-      {!isBattleLocked && <EncounterActionsFooter onDelete={onDeleteRequest} />}
+      {canChange && <EncounterActionsFooter onDelete={onDeleteRequest} />}
 
       <ConfirmDialog
         isOpen={showDeleteConfirm}

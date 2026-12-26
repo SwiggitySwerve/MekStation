@@ -29,9 +29,10 @@ import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequi
 import { Button, LoadingState, Notice } from '@/components/ui';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
 import { useHostConnection } from '@/lib/campaign/hooks/useHostConnection';
-import { SIGN_IN_EXPIRED } from '@/lib/multiplayer/client';
+import { SIGN_IN_EXPIRED, SIGN_IN_REFUSED } from '@/lib/multiplayer/client';
 import { buildWsUrl } from '@/lib/multiplayer/client/playerToken';
 import { useCoopAssignedCatalogUnits } from '@/pages-modules/multiplayer/coopAssignedCatalogUnits';
+import { useGmRewindProducers } from '@/pages-modules/multiplayer/useGmRewindProducers';
 import { useHostedBattleRoster } from '@/pages-modules/multiplayer/useHostedMovementCapabilities';
 import { GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 
@@ -178,6 +179,8 @@ function CoopMissionTacticalSession({
     viewer: localSide ?? null,
     assigned,
   });
+  const { rewindPoints, onPreviewRewind, onConfirmRewind } =
+    useGmRewindProducers({ matchId, wireToken: credential.wireToken });
   const finished =
     session.mirrorSession?.currentState.status === GameStatus.Completed;
   useReloadFinishedEncounter(finished, matchId);
@@ -218,13 +221,17 @@ function CoopMissionTacticalSession({
         )}
       </Notice>
     );
-  const signInExpired = session.closedInfo?.code === SIGN_IN_EXPIRED;
-  if (session.status === 'error' || signInExpired) {
+  const closedBy = session.closedInfo?.code;
+  const signInEnded =
+    closedBy === SIGN_IN_EXPIRED
+      ? 'credential-expired'
+      : closedBy === SIGN_IN_REFUSED
+        ? 'credential-refused'
+        : undefined;
+  if (session.status === 'error' || signInEnded) {
     return (
       <CoopMissionRefusal
-        message={
-          REFUSAL_MESSAGES[signInExpired ? 'credential-expired' : 'unavailable']
-        }
+        message={REFUSAL_MESSAGES[signInEnded ?? 'unavailable']}
         campaignId={campaignId}
         missionId={missionId}
         onRetry={onRetry}
@@ -270,11 +277,16 @@ function CoopMissionTacticalSession({
                   toSide,
                 })
         }
+        // The surface offers it to a host who watches a hidden battle.
+        rewindPoints={rewindPoints}
+        onPreviewRewind={localSide ? undefined : onPreviewRewind}
+        onConfirmRewind={localSide ? undefined : onConfirmRewind}
         status={session.status}
         pausedInfo={session.pausedInfo}
         closedInfo={session.closedInfo}
         onReconnect={session.reconnectNow}
         intentError={session.intentError}
+        wentBackTo={session.wentBackTo}
         onClearIntentError={session.clearIntentError}
         onSendGameIntent={session.sendGameIntent}
         clientLifecycle={session.clientLifecycle}

@@ -274,6 +274,8 @@ export interface IGameUnit {
   readonly hasIndustrialTSM?: IUnitGameState['hasIndustrialTSM'];
   readonly hasIndustrialStructure?: IUnitGameState['hasIndustrialStructure'];
   readonly standsWithoutHeat?: IUnitGameState['standsWithoutHeat'];
+  readonly structureTypeByLocation?: IUnitGameState['structureTypeByLocation'];
+  readonly unlikeLegsModifier?: IUnitGameState['unlikeLegsModifier'];
   /** MASC construction flag; active use is represented separately. */
   readonly hasMASC?: boolean;
   /** Supercharger construction flag; active use is represented separately. */
@@ -580,6 +582,10 @@ export interface IGameUnit {
     readonly dogfightWith?: string;
     /** A small craft that hovers instead of flying forwards. */
     readonly spheroid?: true;
+    /** A conventional fighter that can take off and land straight up. */
+    readonly vstol?: true;
+    /** A support aircraft that needs a short runway only. */
+    readonly stol?: true;
     /** Bombs it can be loaded with; absent for none. */
     readonly bombCapacity?: number;
     /** Bombs its bomb bay holds; absent without the quirk for it. */

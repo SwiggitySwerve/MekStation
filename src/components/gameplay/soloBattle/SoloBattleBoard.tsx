@@ -40,6 +40,11 @@ import { DeclareResultControl } from '../DeclareResultControl';
 import { EventLogDisplay } from '../EventLogDisplay';
 import { FlightOrders } from '../FlightOrders/FlightOrders';
 import { draftedPath, unitToFly } from '../FlightOrders/flightOrders.model';
+import {
+  RunwayObstacleMark,
+  TakeOffButtons,
+} from '../FlightOrders/RunwayOrders';
+import { useFlightDraft } from '../FlightOrders/useFlightDraft';
 import { HexMapDisplay } from '../HexMapDisplay/HexMapDisplay';
 /**
  * SoloBattleBoard — the human side of an active solo campaign battle.
@@ -277,8 +282,9 @@ function LegacySoloBoard({
       ? playerUnitId
       : null;
   // An aircraft in flight takes flight orders instead of a destination.
-  const flier = unitToFly(session, moverId, GameSide.Player);
-  const flightOrders = useGameplaySelector((state) => state.flightOrders);
+  const flightDraft = useGameplaySelector((state) => state.flightOrders);
+  const flier = unitToFly(session, moverId, GameSide.Player, flightDraft);
+  const flightOrders = useFlightDraft(flier);
   const setFlightOrders = useGameplaySelector((state) => state.setFlightOrders);
   // The draft belongs to one activation, like the rest of this board's plan.
   useEffect(
@@ -419,29 +425,34 @@ function LegacySoloBoard({
       );
     if (phase === GamePhase.Movement && movement && attacker)
       return (
-        <MovementControls
-          movement={withPowerReverse(attacker, movement)}
-          unit={attacker}
-          movementType={plan.movementType}
-          backward={plan.backward}
-          onBackward={(backward) => updatePlan({ backward, destination: null })}
-          destinations={destinations}
-          chosen={destination}
-          facing={finalFacing ?? attacker.facing}
-          busy={busy}
-          onMovementType={(movementType) =>
-            updatePlan({ movementType, backward: false, destination: null })
-          }
-          onDestination={(key) => updatePlan({ destination: key })}
-          onFacing={(facing) => updatePlan({ facing })}
-          onAction={onAction}
-          order={order}
-          shakeOff={shakeOffSwarmOffer(
-            session,
-            attacker.id,
-            resolveRuntimeMovementCapability(attacker, movement),
-          )}
-        />
+        <>
+          <MovementControls
+            movement={withPowerReverse(attacker, movement)}
+            unit={attacker}
+            movementType={plan.movementType}
+            backward={plan.backward}
+            onBackward={(backward) =>
+              updatePlan({ backward, destination: null })
+            }
+            destinations={destinations}
+            chosen={destination}
+            facing={finalFacing ?? attacker.facing}
+            busy={busy}
+            onMovementType={(movementType) =>
+              updatePlan({ movementType, backward: false, destination: null })
+            }
+            onDestination={(key) => updatePlan({ destination: key })}
+            onFacing={(facing) => updatePlan({ facing })}
+            onAction={onAction}
+            order={order}
+            shakeOff={shakeOffSwarmOffer(
+              session,
+              attacker.id,
+              resolveRuntimeMovementCapability(attacker, movement),
+            )}
+          />
+          <TakeOffButtons unit={attacker} disabled={busy} />
+        </>
       );
     if (phase === GamePhase.WeaponAttack)
       return (
@@ -524,12 +535,15 @@ function LegacySoloBoard({
               </div>
             }
             svgOverlayChildren={
-              <SoloMovementOverlay
-                session={session}
-                capabilities={movementByUnit}
-                grid={grid}
-                moverId={flier ? null : moverId}
-              />
+              <>
+                <SoloMovementOverlay
+                  session={session}
+                  capabilities={movementByUnit}
+                  grid={grid}
+                  moverId={flier ? null : moverId}
+                />
+                <RunwayObstacleMark session={session} unit={flier} />
+              </>
             }
             hexTerrain={hexTerrain}
             selectedHex={destination?.hex ?? null}

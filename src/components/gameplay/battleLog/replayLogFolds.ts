@@ -12,6 +12,7 @@ import type {
   IPSRResolvedPayload,
 } from '@/types/gameplay';
 
+import { unitLocationDisplayLabel } from '@/components/campaign/campaignStatusLabels';
 import {
   criticalOutcome,
   knockedOutWords,
@@ -19,8 +20,10 @@ import {
 import { damageLocationShortLabel } from '@/components/gameplay/effects/damageEffectHelpers';
 import { vehicleHitPlaceLabel } from '@/components/gameplay/recordSheetLiveFacts';
 import { GameEventType, GamePhase } from '@/types/gameplay';
+import { isArcArmorKey } from '@/utils/gameplay/aerospace/state';
 import { isCoolantPodBin } from '@/utils/gameplay/ammoTracking/state';
 import { pilotAfterHit } from '@/utils/gameplay/crewSeats';
+import { trooperIndexOf } from '@/utils/gameplay/infantry/smallUnitLocations';
 
 /** Steps with nothing to tell on their own: their action or result has a row. */
 const FOLDED: ReadonlySet<GameEventType> = new Set([
@@ -47,9 +50,15 @@ export const place = (location: unknown): string | undefined =>
     ? (damageLocationShortLabel(location) ?? undefined)
     : undefined;
 
-/** The same for the target of a shot or blow, which may be a vehicle. */
+/** The same for the target of a shot or blow, which may be a vehicle, an
+ * aircraft or a trooper of a squad. */
 const placeHit = (location: unknown): string | undefined =>
-  place(location) ?? vehicleHitPlaceLabel(location);
+  place(location) ??
+  vehicleHitPlaceLabel(location) ??
+  (typeof location === 'string' &&
+  (trooperIndexOf(location) !== undefined || isArcArmorKey(location))
+    ? unitLocationDisplayLabel(location)
+    : undefined);
 
 /** "20 RT" or "20 Turret", or whichever half was recorded. */
 export const damageAt = (

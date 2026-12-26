@@ -13,6 +13,7 @@ import type {
 } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
+import { CORE_CONSCIOUSNESS } from '@/utils/gameplay/coreRules';
 import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
 import {
   createDamageAppliedEvent,
@@ -39,10 +40,16 @@ interface IWound {
   readonly source?: IPilotHitPayload['source'];
   readonly wounds?: number;
   readonly die?: number;
+  readonly rules?: string[];
 }
 
-const battle = (target: string, taint?: AirTaint, taintKind?: AirTaintKind) =>
-  catalogBattle(ATLAS, 3, target, [], {
+const battle = (
+  target: string,
+  taint?: AirTaint,
+  taintKind?: AirTaintKind,
+  optionalRules: string[] = [],
+) =>
+  catalogBattle(ATLAS, 3, target, optionalRules, {
     conditions: createEnvironmentalConditions({ taint, taintKind }),
   });
 
@@ -219,9 +226,9 @@ describe('a wound taken in the cockpit', () => {
     unit: string,
     taint: AirTaint,
     kind: AirTaintKind,
-    { source = 'head_hit', wounds = 1, die = 6 }: IWound = {},
+    { source = 'head_hit', wounds = 1, die = 6, rules }: IWound = {},
   ) => {
-    const session = battle(unit, taint, kind).session.getSession();
+    const session = battle(unit, taint, kind, rules).session.getSession();
     const from = session.events.length;
     const { turn, phase } = session.currentState;
     const hit = appendEvent(
@@ -270,6 +277,12 @@ describe('a wound taken in the cockpit', () => {
       );
       expect(wounded(ATLAS, taint, 'poison').wounds).toBe(1);
     }
+  });
+
+  it('is not rolled for at once under the Core rule for wounded pilots', () => {
+    const rules = [CORE_CONSCIOUSNESS];
+    const hit = wounded(ATLAS, 'tainted', 'caustic', { die: 1, rules });
+    expect(hit).toMatchObject({ wounds: 2, conscious: true, drawn: 0 });
   });
 
   it('counts for a crew critical of an aircraft, and not for a fall', () => {

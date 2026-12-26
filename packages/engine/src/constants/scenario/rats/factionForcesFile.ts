@@ -1,6 +1,6 @@
 /**
- * The layout of seed/faction-forces.json and seed/faction-forces-rated.json,
- * written by scripts/faction-forces.
+ * The layout of the files seed/faction-forces*.json, written by
+ * scripts/faction-forces.
  * A weight is a share of a faction's table in a data year, in percent, stored
  * as one letter on a scale of steps of 1.2, so it is at most 10% off.
  */
@@ -49,6 +49,12 @@ export interface IFactionForcesFile extends IForcesHead {
 export interface IRatedForcesFile extends IForcesHead {
   readonly ratings: readonly IFactionForcesTables[];
 }
+
+/**
+ * The vehicles or the aircraft: the ordinary tables, and what differs for each
+ * rating.
+ */
+export type IWholeForcesFile = IFactionForcesFile & IRatedForcesFile;
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 /** In a year without the design. */

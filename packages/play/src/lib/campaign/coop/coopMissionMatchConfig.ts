@@ -18,6 +18,8 @@ export interface ICoopMissionMatchConfig {
   readonly mapRadius: number;
   /** The terrain preset; absent: open ground, or the `board`. */
   readonly terrain?: TerrainPreset;
+  /** Another map of that terrain; absent: the usual one. */
+  readonly mapNumber?: number;
   readonly board?: IImportedBoard;
   readonly turnLimit: number;
   readonly optionalRules: readonly string[];
@@ -53,10 +55,15 @@ export function coopMissionMatchConfig(
   const mission = encounter.victoryConditions.find(
     ({ type }) => type === VictoryConditionType.Mission,
   )?.mission;
-  const { terrain, board } = encounter.mapConfig;
+  const { terrain, mapNumber, board } = encounter.mapConfig;
   return {
     mapRadius: encounter.mapConfig.radius,
-    ...(board ? { board } : terrain !== TerrainPreset.Clear && { terrain }),
+    ...(board
+      ? { board }
+      : terrain !== TerrainPreset.Clear && {
+          terrain,
+          ...(mapNumber && { mapNumber }),
+        }),
     turnLimit:
       encounter.victoryConditions.find(
         (condition) => condition.turnLimit !== undefined,
@@ -104,6 +111,7 @@ export function coopMissionEncounterSettings(
       ...encounter.mapConfig,
       radius: config.mapRadius,
       terrain: config.terrain ?? TerrainPreset.Clear,
+      mapNumber: config.mapNumber,
       board: config.board ?? null,
       conditions: config.environmentalConditions,
       minefields: config.minefields,

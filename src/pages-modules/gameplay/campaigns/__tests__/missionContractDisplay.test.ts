@@ -1,7 +1,11 @@
 import {
+  completeContract,
   newContractRules,
   recordContractResult,
 } from '@/lib/campaign/contracts/contractCompletion';
+import { buildOutcomePaymentTerms } from '@/lib/campaign/contracts/contractPayment';
+import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
+import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract, type IContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
@@ -12,6 +16,7 @@ import {
 
 import {
   battleFacts,
+  contractPayTotals,
   contractProgress,
   contractSalvageShare,
   formatContractSalvageShare,
@@ -46,6 +51,32 @@ it('shows what a running contract has done and when it pays next', () => {
     shown({ ...contract, endDate: '3025-01-10T12:00:00.000Z' }).at(-1),
   ).toBe('Next Payment: The rest, when the contract ends');
 });
+
+it.each([
+  ['Total if Won', MissionStatus.SUCCESS, '1,296,000 C-bills'],
+  ['Total if Partial', MissionStatus.PARTIAL, '1,080,000 C-bills'],
+  ['Total if Lost', MissionStatus.FAILED, '648,000 C-bills'],
+] as const)(
+  'shows as %s what the end of the contract pays',
+  (label, verdict, total) => {
+    const contract: IContract = {
+      ...old,
+      status: MissionStatus.ACTIVE,
+      paymentTerms: buildOutcomePaymentTerms(new Money(432_000), 50),
+    };
+    expect(
+      contractPayTotals(contract).find((one) => one.label === label)?.value,
+    ).toBe(total);
+    const ended = completeContract(
+      { ...contract, ...newContractRules(contract) },
+      '3025-04-01T12:00:00.000Z',
+      verdict,
+      [],
+    );
+    if (ended.kind !== 'completed') throw new Error(ended.kind);
+    expect(ended.transaction?.amount.format()).toBe(total);
+  },
+);
 
 it('names the employer’s units lost once there are any', () => {
   const lost = (...counts: (number | undefined)[]) =>
@@ -82,6 +113,29 @@ it('tells the player what a battle will be fought in', () => {
   });
 });
 
+it('warns of enemy aircraft before the player picks units', () => {
+  const labels = (enemyAirSupport: number) =>
+    battleFacts(
+      {
+        id: 'b',
+        forceId: 'f',
+        role: CombatRole.PATROL,
+        enemy: 'Liao',
+        scenarioType: 'probe',
+        conditions: {},
+        strengthPercent: 100,
+        offeredOn: '3025-01-03',
+        dueOn: '3025-01-10',
+      },
+      {
+        forces: new Map(),
+        options: { ...createDefaultCampaignOptions(), enemyAirSupport },
+      },
+    ).map(({ label }) => label);
+  expect(labels(100)).toContain('Enemy Aircraft');
+  expect(labels(0)).not.toContain('Enemy Aircraft');
+});
+
 it('says what stopping a convoy takes, and that the trucks come on top', () => {
   const facts = battleFacts(
     {
@@ -100,7 +154,8 @@ it('says what stopping a convoy takes, and that the trucks come on top', () => {
   );
   expect(facts).toContainEqual({
     label: 'Enemy Strength',
-    value: '100% of the units you send, and the trucks',
+    value:
+      '100% of the units you start with, never less than its own force, and the trucks',
   });
   expect(facts).toContainEqual({
     label: 'Goal',

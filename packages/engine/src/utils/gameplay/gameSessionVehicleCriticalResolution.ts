@@ -24,6 +24,8 @@ import type { INativeHitEventWriter } from './nativeAttackHitEvents';
 import type { IStruckVehicle } from './vehicleAirborneCrash';
 
 import { armorPiercingCriticalModifier } from './armorPiercing';
+import { autocannonHolds, GUN_DAMAGED } from './autocannonHolds';
+import { criticalRollModifier } from './criticalHitResolution/criticalRollModifier';
 import { selectSlotFromLocation } from './criticalHitResolution/selection';
 import {
   armorNegatedHit,
@@ -212,6 +214,7 @@ function resolveOneVehicleCritical(
     rollModifier:
       roundModifier +
       hardenedCriticalModifier(hit, unit.armorTypeByLocation) +
+      criticalRollModifier({ ...unit, armor: state.armor }, input.location) +
       (input.rollBonus ?? 0),
     location: input.location,
     motionType: state.motionType,
@@ -243,8 +246,13 @@ function resolveOneVehicleCritical(
       : critResult.applied.kind === 'weapon_jammed'
         ? jammedGun(input.d6Roller, jammable)
         : undefined;
-  // A weapon that explodes does so as it is destroyed (TWGameManager.java:
-  // 22634-22637), a charged PPC for 15 (TWRulesExplosions.java:163-173).
+  // A weapon that explodes does so before it is marked hit, so also a gun that
+  // holds (TWGameManager.java:22632-22650), a charged PPC for 15
+  // (TWRulesExplosions.java:163-173).
+  const holds =
+    critResult.applied.kind === 'weapon_destroyed' &&
+    gun !== undefined &&
+    autocannonHolds(unit, gun);
   const explosion =
     critResult.applied.kind === 'weapon_destroyed' && gun
       ? holdsCharge(unit.ppcCapacitors?.[gun.id])
@@ -262,6 +270,7 @@ function resolveOneVehicleCritical(
     critResult.state.destroyed,
     gun,
     explosion,
+    holds,
     unit.passengersAboard ? hit?.damage : undefined,
   );
 
@@ -617,6 +626,8 @@ export function emitVehicleCriticalEvents(
   destroyed: boolean,
   gun?: { readonly id: string; readonly name: string },
   explosion?: number,
+  /** The gun takes the hit and still works. */
+  holds = false,
   /** What a passenger takes if this is a cargo hit. */
   cargoDamage?: number,
 ): ICriticalHitResolvedPayload | undefined {
@@ -634,8 +645,9 @@ export function emitVehicleCriticalEvents(
     0,
     vehicleCritComponentTypes[crit.kind],
     gun?.name ?? vehicleCritComponentNames[crit.kind],
-    crit.kind,
-    destroyed || (crit.kind === 'weapon_destroyed' && gun !== undefined),
+    holds ? GUN_DAMAGED : crit.kind,
+    !holds &&
+      (destroyed || (crit.kind === 'weapon_destroyed' && gun !== undefined)),
     undefined,
     undefined,
     gun?.id,
@@ -681,7 +693,7 @@ export function emitVehicleCriticalEvents(
     );
   }
 
-  if (crit.kind === 'weapon_destroyed') {
+  if (crit.kind === 'weapon_destroyed' && !holds) {
     output.emit(
       createComponentDestroyedEvent(
         output.gameId,

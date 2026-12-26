@@ -36,8 +36,8 @@ import {
   declineContractOffer,
   hireCandidate,
   removeAcquisitionRequest,
-  takeLoan,
 } from '../campaignCommandActions';
+import { takeLoan } from '../loanActions';
 import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
 import { resetCampaignStore, useCampaignStore } from '../useCampaignStore';
@@ -45,9 +45,10 @@ import { resetCampaignStore, useCampaignStore } from '../useCampaignStore';
 /** Seed the live campaign store with a campaign carrying command state. */
 function seedCampaign(): ICampaign {
   const store = useCampaignStore();
-  store
-    .getState()
-    .createCampaign('Test', 'mercenary', { startingFunds: 1_000_000 });
+  store.getState().createCampaign('Test', 'mercenary', {
+    startingFunds: 1_000_000,
+    loanLimits: false,
+  });
   const base = store.getState().getCampaign();
   if (!base) throw new Error('campaign not created');
 
@@ -489,6 +490,38 @@ describe('campaignCommandActions', () => {
       expect(useCampaignPersistenceStore.getState().dirty).toBe(false);
       takeLoan({ principal: 500_000, interestRate: 0.05, termDays: 180 });
       expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
+    });
+
+    it('asks the lenders once Loan Limits is on, except as a correction', () => {
+      seedCampaign();
+      const store = useCampaignStore().getState();
+      const loan = { principal: 500_000, interestRate: 0.2, termDays: 180 };
+      takeLoan(loan);
+      const options = { ...currentCampaign().options, loanLimits: true };
+      store.updateCampaign({ options } as Partial<ICampaign>);
+      const [before] = currentCampaign().loans ?? [];
+      expect(before).not.toHaveProperty('collateral');
+      // Nobody is hired and nothing is owned.
+      expect(takeLoan(loan)).toEqual({
+        applied: false,
+        reason: 'At 20% interest lenders give at most 0 C-bills.',
+      });
+      expect(currentCampaign().loans).toEqual([before]);
+      const free = { ...loan, interestRate: 0, withoutLimits: true };
+      expect(takeLoan(free)).toEqual({ applied: true });
+      store.updateCampaign({
+        unitMaxStates: {
+          atlas: {
+            unitId: 'atlas',
+            newPrice: { cBills: 20_000_000, priceGroup: 'mech/assault' },
+          },
+        },
+      } as unknown as Partial<ICampaign>);
+      expect(takeLoan(loan)).toEqual({ applied: true });
+      const [, corrected, lent] = currentCampaign().loans ?? [];
+      expect(corrected).not.toHaveProperty('collateral');
+      // 305% of the loan, for a company with nobody.
+      expect(lent.collateral).toBe(1_525_000);
     });
 
     it('rejects a non-positive principal', () => {

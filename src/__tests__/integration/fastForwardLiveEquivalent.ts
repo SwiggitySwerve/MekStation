@@ -206,6 +206,7 @@ export async function fightBridgedScenarioLiveEquivalent(
     id: campaign.id,
     name: campaign.name,
     currentDate: campaign.currentDate,
+    options: campaign.options,
     missions: new Map([[missionId, missionView]]),
   };
 

@@ -229,10 +229,19 @@ export function movedText({
   backward,
   backwardHexes,
   flight,
+  takeOff,
+  landing,
 }: Pick<
   IMovementDeclaredPayload,
-  'movementType' | 'backward' | 'backwardHexes' | 'flight'
+  | 'movementType'
+  | 'backward'
+  | 'backwardHexes'
+  | 'flight'
+  | 'takeOff'
+  | 'landing'
 >): string {
+  if (takeOff) return takeOff.failed ? 'Failed to take off' : 'Took off';
+  if (landing) return 'Landed';
   if (flight) return flight.exit ? 'Flew off the map' : 'Flew';
   const way = backward
     ? ' backwards'

@@ -151,6 +151,8 @@ export interface IAttackerState extends IRangedUnitIdentity {
   readonly firesClusterRound?: boolean;
   /** The bin the shot draws from holds armor-piercing rounds. */
   readonly firesArmorPiercingRound?: boolean;
+  /** The bin the shot draws from holds precision rounds. */
+  readonly firesPrecisionRound?: boolean;
   /** A working Apollo system aims the weapon. */
   readonly apolloGuided?: boolean;
   /** A laser fired in the Pulse mode of its RISC laser pulse module. */

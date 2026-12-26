@@ -747,3 +747,20 @@ it.each([GamePhase.Movement, GamePhase.WeaponAttack])(
     expect(screen.getByText(/Unit data unavailable/)).toBeVisible();
   },
 );
+
+it('says in the log of the shared battle where the game master went back to', () => {
+  const game = hosted(reach(GamePhase.WeaponAttack));
+  render(
+    <NetworkedGameSurface
+      {...game}
+      wentBackTo={{
+        turn: 1,
+        phase: GamePhase.Movement,
+        at: '2099-01-01T00:00:00.000Z',
+      }}
+    />,
+  );
+  fireEvent.click(screen.getByTestId('compact-menu'));
+  fireEvent.click(screen.getByTestId('event-log-toggle'));
+  expect(screen.getByText('Back to Turn 1, Movement (GM)')).toBeVisible();
+});

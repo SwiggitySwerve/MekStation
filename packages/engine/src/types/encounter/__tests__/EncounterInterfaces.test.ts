@@ -182,6 +182,23 @@ describe('validateEncounter', () => {
     );
   });
 
+  it.each([
+    ['base', ['A mission needs a turn limit']],
+    ['convoy', []],
+  ] as const)('asks a %s mission for a turn limit: %j', (kind, errors) => {
+    const encounter = createTestEncounter({
+      playerForce: createTestForceRef(),
+      opponentForce: createTestForceRef(),
+      victoryConditions: [
+        {
+          type: VictoryConditionType.Mission,
+          mission: { kind, attacker: 'opponent' },
+        },
+      ],
+    });
+    expect(validateEncounter(encounter).errors).toEqual(errors);
+  });
+
   it('returns valid for complete encounter with explicit opponent', () => {
     const encounter = createTestEncounter({
       playerForce: createTestForceRef(),

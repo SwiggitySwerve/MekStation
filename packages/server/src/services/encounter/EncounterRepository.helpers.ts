@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import type { IEncounterWithRawForceIds } from '@/services/encounter/EncounterRepository.types';
 
 import { recalculateEncounterLifecycleStatus } from '@/services/encounter/EncounterLifecycle';
@@ -15,6 +17,7 @@ import {
   TerrainPreset,
   SCENARIO_TEMPLATES,
 } from '@/types/encounter';
+import { mapNumberSchema } from '@/types/gameplay/BattleLimits';
 import {
   arrivalTurnsSchema,
   startAboardSchema,
@@ -151,7 +154,7 @@ export function buildEncounterUpdateParts(
   }
   if (input.mapConfig !== undefined) {
     updates.push('map_config_json = ?');
-    const { minefields, board, arrivals, aboard, ...mapConfig } = {
+    const { minefields, board, arrivals, onGround, aboard, ...mapConfig } = {
       ...existing.mapConfig,
       ...input.mapConfig,
     };
@@ -159,12 +162,17 @@ export function buildEncounterUpdateParts(
     params.push(
       JSON.stringify({
         ...mapConfig,
+        mapNumber: mapNumberSchema.optional().parse(mapConfig.mapNumber),
         ...(minefields && {
           minefields: minefieldSettingSchema.parse(minefields),
         }),
         ...(arrivals &&
           Object.keys(arrivals).length > 0 && {
             arrivals: arrivalTurnsSchema.parse(arrivals),
+          }),
+        ...(onGround &&
+          onGround.length > 0 && {
+            onGround: z.array(z.string()).parse(onGround),
           }),
         ...(aboard &&
           Object.keys(aboard).length > 0 && {

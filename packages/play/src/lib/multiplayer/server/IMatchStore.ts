@@ -85,6 +85,8 @@ export interface IMatchConfig {
    * event records the hexes, and only that is read once it is stored.
    */
   readonly terrain?: TerrainPreset;
+  /** Another map of that terrain (`IMapConfiguration.mapNumber`). */
+  readonly mapNumber?: number;
   /** A loaded board; it replaces `terrain`. */
   readonly board?: IImportedBoard;
   readonly turnLimit: number;
@@ -135,6 +137,8 @@ export interface IMatchUnitBootstrapEntry extends Omit<
   readonly gunnery?: number;
   readonly piloting?: number;
   readonly startHex?: IHexCoordinate;
+  /** Co-op: the turn a unit from elsewhere arrives. Absent: it starts on the map. */
+  readonly arrivesOnTurn?: number;
 }
 
 /** A unit chosen in a lobby whose players choose their own. */

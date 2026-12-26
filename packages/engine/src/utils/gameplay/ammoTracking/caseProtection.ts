@@ -18,8 +18,8 @@ import type { CASEProtectionLevel } from './types';
 import { buildDefaultComponentDamageState } from '../componentDamage';
 import { getRearArmorLocation } from '../damage/helpers';
 import { resolveInternalDamage } from '../damage/resolve';
+import { structureReach } from '../damage/structureTypes';
 import { roll2d6 } from '../hitLocation';
-import { getPrototypeCriticalHitModifier } from '../quirkModifiers';
 import { criticalSlotsNow } from '../weaponExplosion';
 import { cappedExplosionDamage, explosionsAreCapped } from './cappedExplosions';
 
@@ -136,6 +136,11 @@ export function resolveExplosionDamage(options: {
   const location = getFrontCombatLocation(options.location as CombatLocation);
   const caseProtection = caseProtectionForLocation(unit, location);
   const structure = Math.max(0, options.damageState.structure[location] ?? 0);
+  // More than this goes on to the next location, or is lost to CASE.
+  const reach = structureReach(
+    options.damageState.structureTypeByLocation?.[location],
+    structure,
+  );
   const caseII = caseProtection === 'case_ii' && totalDamage > 0;
   const capped = explosionsAreCapped(options.optionalRules);
   const contained = caseII
@@ -164,7 +169,7 @@ export function resolveExplosionDamage(options: {
 
   // What goes inward under the cap is resolved below, one location at a time.
   const next =
-    capped && caseProtection === 'none' && contained > structure
+    capped && caseProtection === 'none' && contained > reach
       ? getTransferCombatLocation(location)
       : null;
   const resolved = resolveInternalDamage(
@@ -175,19 +180,13 @@ export function resolveExplosionDamage(options: {
         manifest: criticalSlotsNow(unit, options.manifest),
         componentDamage:
           unit.componentDamage ?? buildDefaultComponentDamageState(),
-        criticalHitModifier: getPrototypeCriticalHitModifier(
-          unit.unitQuirks,
-          unit.unitType,
-        ),
         optionalRules: options.optionalRules,
         gyroType: unit.gyroType,
         lostThisPhase: options.lostThisPhase,
       },
     },
     location,
-    caseProtection === 'none' && !next
-      ? contained
-      : Math.min(contained, structure),
+    caseProtection === 'none' && !next ? contained : Math.min(contained, reach),
     d6Roller,
     {
       applyHeadPilotDamage: false,
@@ -206,7 +205,7 @@ export function resolveExplosionDamage(options: {
   };
   if (!next || resolved.result.unitDestroyed) return own;
 
-  const carried = contained - structure;
+  const carried = contained - reach;
   return followedInward(
     own,
     { damage: contained, carried, next },

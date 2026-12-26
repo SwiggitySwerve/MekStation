@@ -6,9 +6,9 @@
  * (WeaponType.java:819, pinned 48fcb2f64). Here it is read from the weapon's
  * name, so the rules below are matched against catalog names.
  *
- * Ammunition is not read here. Infernos have their own rule
- * (`gameSessionSmallUnitResolution.ts`); a flechette or fragmentation round of a
- * gun or launcher counts as a standard one.
+ * Ammunition is not read here. Infernos and fragmentation missiles have their
+ * own rules (`gameSessionSmallUnitResolution.ts`, `fragmentation.ts`); a
+ * flechette round counts as a standard one.
  */
 
 import { weaponTypeText } from '../weaponTypeText';

@@ -1,4 +1,4 @@
-/** One person's Leadership and Strategy, and the buttons that raise them. */
+/** One person's command skills, and the buttons that raise them. */
 import React, { useState } from 'react';
 import { useStore } from 'zustand';
 
@@ -31,6 +31,11 @@ const WORDS: Record<
     name: 'Strategy',
     about:
       'Reinforcements arrive this many turns sooner in a battle of the force this person commands.',
+  },
+  tactics: {
+    name: 'Tactics',
+    about:
+      'Helps the force this person commands get away when the enemy catches it on its way to a battle.',
   },
 };
 

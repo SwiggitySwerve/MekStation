@@ -9,9 +9,11 @@ import {
 import type {
   CriticalHitEvent,
   IComponentDamageState,
+  ICriticalEffectOptions,
   ICriticalSlotEntry,
 } from './types';
 
+import { usesCoreLegRolls } from '../coreRules';
 import {
   HIP_PSR_MODIFIER,
   FOOT_PSR_MODIFIER,
@@ -53,6 +55,7 @@ export function applyActuatorHit(
   location: string,
   componentDamage: IComponentDamageState,
   events: CriticalHitEvent[],
+  { optionalRules }: ICriticalEffectOptions = {},
 ): { effect: ICriticalEffect; updatedDamage: IComponentDamageState } {
   const actuatorType = slot.actuatorType;
   // Per audit 2026-06-09 A-6: actuator criticals are tracked both globally
@@ -109,6 +112,9 @@ export function applyActuatorHit(
         additionalModifier: modifier,
         triggerSource: 'actuator_critical',
         reasonCode,
+        ...(combatLocation && usesCoreLegRolls(optionalRules)
+          ? { actuatorLeg: combatLocation }
+          : {}),
       },
     });
   }

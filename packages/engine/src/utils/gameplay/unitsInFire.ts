@@ -19,6 +19,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import type { INativeHitEventWriter } from './nativeAttackHitEvents';
 
+import { criticalRollModifier } from './criticalHitResolution/criticalRollModifier';
 import { type D6Roller, roll2d6 } from './diceTypes';
 import { firesEntered } from './fireCrossing';
 import { createPSRResolvedEvent } from './gameEvents';
@@ -58,7 +59,9 @@ export function canBurn(unit: IUnitGameState): boolean {
   );
 }
 
-/** A critical on the front at -2, none of it for a support vehicle. */
+/** A critical on the front at -2, none of it for a support vehicle. The fire
+ * makes the roll itself (TWGameManager.java:17645), so what the vehicle
+ * itself adds to every other critical roll is taken off again. */
 function burnVehicle(
   unit: IUnitGameState,
   definition: IGameUnit | undefined,
@@ -83,7 +86,11 @@ function burnVehicle(
         ),
     },
     unit.combatState.state,
-    unitType === UnitType.SUPPORT_VEHICLE ? 0 : -2,
+    (unitType === UnitType.SUPPORT_VEHICLE ? 0 : -2) -
+      criticalRollModifier(
+        { ...unit, armor: unit.combatState.state.armor },
+        VehicleLocation.FRONT,
+      ),
   );
   return vehicle.destroyed
     ? mapVehicleDestructionCause(vehicle.destructionCause)

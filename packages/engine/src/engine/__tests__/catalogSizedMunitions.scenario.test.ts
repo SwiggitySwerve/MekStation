@@ -1,7 +1,8 @@
 /**
  * The special SRM and LRM rounds that name their launcher's size. Infernos burn
- * (TWGameManager.deliverInfernoMissiles, :7422-7780, MegaMek 48fcb2f64); the
- * others fire as the standard round until they have a rule of their own.
+ * (TWGameManager.deliverInfernoMissiles, :7422-7780, MegaMek 48fcb2f64),
+ * Fragmentation and Tandem-Charge follow the rules of the loose rounds
+ * (`fragmentation.ts`, `tandemCharge.ts`), the others fire as the standard one.
  */
 import {
   GameEventType,
@@ -77,16 +78,28 @@ it('feeds infernos of another size to no SRM 6', () => {
   expect(fire('IS Ammo SRM-4 Inferno').shot).toBeUndefined();
 });
 
-it.each(['Fragmentation', 'Tandem-Charge'])(
-  'fires %s missiles as standard ones',
-  (kind) => {
-    const { shot, damage } = fire(`IS Ammo SRM-6 ${kind}`);
+it.each([
+  ['Fragmentation', 0],
+  ['Tandem-Charge', 12],
+])('deals %s damage to a tank by its own rule', (kind, expected) => {
+  const { shot, damage } = fire(`IS Ammo SRM-6 ${kind}`);
 
-    expect(shot).toMatchObject({ hit: true });
-    expect(damage).toBe(fire('IS Ammo SRM-6').damage);
-    expect(damage).toBe(12);
-  },
-);
+  expect(shot).toMatchObject({ hit: true });
+  expect(damage).toBe(expected);
+});
+
+it.each([
+  ['', 12],
+  [' Fragmentation', 12],
+  [' Tandem-Charge', 18],
+])('lets a round of SRM-6%s explode for %i', (kind, expected) => {
+  const bins = Object.values(unitWith(`IS Ammo SRM-6${kind}`).ammoState!);
+  expect(
+    bins
+      .filter(({ weaponType }) => weaponType === 'srm-6')
+      .map(({ damagePerRound }) => damagePerRound),
+  ).toEqual(expect.arrayContaining([expected]));
+});
 
 it('names the round of each bin where the player picks one, and what it does', () => {
   const orders = (special: string) =>
@@ -101,9 +114,7 @@ it('names the round of each bin where the player picks one, and what it does', (
   expect(orders('IS Ammo SRM-6 Tandem-Charge')).toEqual([
     expect.objectContaining({
       label: expect.stringMatching(/ Tandem-Charge, 7 rounds$/),
-      detail: expect.stringContaining(
-        'No effect in battle yet: it fires as the standard round.',
-      ),
+      detail: expect.not.stringContaining('No effect'),
     }),
   ]);
 });

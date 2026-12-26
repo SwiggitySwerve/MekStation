@@ -35,6 +35,7 @@ import type {
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
+import type { IWentBackTo } from '@/types/multiplayer/Protocol';
 
 import { BattleEventAnnouncer } from '@/components/gameplay/BattleEventAnnouncer';
 import { BattleSidesProvider } from '@/components/gameplay/battleSidesContext';
@@ -179,6 +180,8 @@ export interface INetworkedGameSurfaceProps {
   readonly onReconnect?: (() => void) | null;
   /** Most recent non-fatal server `Error` envelope (D3). */
   readonly intentError: IMultiplayerError | null;
+  /** Where the game master last went back to, for the battle log. */
+  readonly wentBackTo?: IWentBackTo | null;
   /** Clear the non-fatal intent error (toast dismiss). */
   readonly onClearIntentError: () => void;
   /** Forward a player action to the server (D3). */
@@ -262,7 +265,14 @@ export interface INetworkedGameSurfaceProps {
 export function NetworkedGameSurface(
   props: INetworkedGameSurfaceProps,
 ): React.ReactElement {
-  const rewind = useGmRewindFlow({ ...props, events: props.mirrorEvents });
+  const sideNames = props.unitOwners
+    ? MISSION_SIDE_NAMES
+    : sideNamesOf(props.seats);
+  const rewind = useGmRewindFlow({
+    ...props,
+    events: props.mirrorEvents,
+    sideNames,
+  });
   const shared = useSharedScreen({
     session: props.mirrorSession,
     events: props.mirrorEvents,
@@ -280,6 +290,7 @@ export function NetworkedGameSurface(
         })}
         shared={shared}
         rewind={rewind}
+        sideNames={sideNames}
       />
       {rewind.dialog}
     </KeptLogContext.Provider>
@@ -289,6 +300,7 @@ export function NetworkedGameSurface(
 function NetworkedBattle({
   shared,
   rewind,
+  sideNames,
   playerAdapted,
   mirrorSession: receivedSession,
   fitViewport = false,
@@ -302,6 +314,7 @@ function NetworkedBattle({
   closedInfo,
   onReconnect,
   intentError,
+  wentBackTo,
   onClearIntentError,
   onSendGameIntent,
   hostPlayerId,
@@ -318,6 +331,7 @@ function NetworkedBattle({
   /** Set for a player with several sides: whose board this is now. */
   readonly shared: ISharedScreen | null;
   readonly rewind: IGmRewindFlow;
+  readonly sideNames: Readonly<Partial<Record<GameSide, string>>>;
 }): React.ReactElement {
   // Map-selection state owned here so the action bar stays a controlled
   // presentational component (D3 — the surface is the single source of
@@ -747,6 +761,13 @@ function NetworkedBattle({
   );
   const playsAsHost =
     authorityProjection.viewerRole === 'host-gm' && !spectator;
+  // With hidden information a host who plays would read the other side's
+  // orders in the list of points, so only one who watches may go back. The
+  // server refuses the other one.
+  const canRewind =
+    receivedSession?.config.fogOfWar === true
+      ? runsBattle && !completed && rewind.ask !== undefined
+      : playsAsHost;
   const details = (
     <>
       {!roomHeader && (
@@ -758,20 +779,19 @@ function NetworkedBattle({
 
       {/* GM authority controls are gated by the PROJECTION's role, not by
             the raw player id - a spectator holding the host's id is still a
-            spectator, who may correct a value and nothing else. */}
-      {playsAsHost && (
-        <>
-          <NetworkedGmRewindControls rewind={rewind} paused={paused} />
-          {!paused && results.ruling}
-        </>
+            spectator, who may correct a value and, where sides hide things
+            from each other, take the battle back. */}
+      {canRewind && (
+        <NetworkedGmRewindControls rewind={rewind} paused={paused} />
       )}
+      {playsAsHost && !paused && results.ruling}
       {(playsAsHost || (runsBattle && !completed)) && (
         <NetworkedGmCorrection
           session={mirrorSession}
           unitNames={unitNames}
           paused={paused || status !== 'ready'}
           hidden={seesAll}
-          canRewind={playsAsHost && rewind.ask !== undefined}
+          canRewind={canRewind && rewind.ask !== undefined}
           onCorrect={(corrections) =>
             onSendGameIntent(gmCorrectionIntent(playerId, corrections))
           }
@@ -788,7 +808,7 @@ function NetworkedBattle({
     !completed && (
       <GameMasterReveal
         session={receivedSession}
-        sideNames={unitOwners ? MISSION_SIDE_NAMES : sideNamesOf(seats)}
+        sideNames={sideNames}
         disabled={!gate.available}
         onReveal={onRevealUnit}
       />
@@ -838,6 +858,7 @@ function NetworkedBattle({
             mode="hosted"
             viewerId={playerId}
             paused={paused}
+            wentBackTo={wentBackTo}
             details={
               <aside
                 data-testid="networked-surface-side"
@@ -908,7 +929,11 @@ function NetworkedBattle({
       paused={Boolean(pauseNotice)}
       guidance={guidance}
       history={
-        <NetworkedBattleHistory session={mirrorSession} events={mirrorEvents} />
+        <NetworkedBattleHistory
+          session={mirrorSession}
+          events={mirrorEvents}
+          wentBackTo={wentBackTo}
+        />
       }
       lifecycle={tacticalLifecycle}
       onReconnect={onReconnect}

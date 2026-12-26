@@ -39,6 +39,7 @@ import { EndContractButton } from '@/pages-modules/gameplay/campaigns/EndContrac
 import { InterdictConvoyButton } from '@/pages-modules/gameplay/campaigns/InterdictConvoyButton';
 import {
   contractProgress,
+  contractPayTotals,
   contractSalvageShare,
   contractTermFacts,
 } from '@/pages-modules/gameplay/campaigns/missionContractDisplay';
@@ -50,6 +51,7 @@ import {
 } from '@/types/campaign/ContractLifecycleRules';
 import { getCoopMatchId } from '@/types/campaign/CoopSession';
 import { MissionStatus } from '@/types/campaign/enums';
+import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { IMission, IContract } from '@/types/campaign/Mission';
 import { isContract } from '@/types/campaign/Mission';
 
@@ -205,6 +207,10 @@ export function MissionCard({
                     </>
                   ),
                 },
+                ...(inertReason === null &&
+                !isTerminalMissionStatus(contract.status)
+                  ? contractPayTotals(contract)
+                  : []),
                 {
                   label: 'Salvage Rights',
                   value: contractSalvageShare(contract, campaign),

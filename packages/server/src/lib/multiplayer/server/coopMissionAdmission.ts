@@ -44,6 +44,12 @@ import {
   missionBattleTerms,
   selectBattleOpponents,
 } from '@/lib/campaign/encounter/battleOpponents';
+import { bringsAirSupport } from '@/lib/campaign/encounter/enemyAirSupport';
+import { enemyLancesOf } from '@/lib/campaign/encounter/enemyLances';
+import {
+  forceStaysOut,
+  missionArrivals,
+} from '@/lib/campaign/encounter/missionArrivals';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { battleToughness } from '@/lib/campaign/personnel/toughness';
 import {
@@ -84,6 +90,7 @@ import {
   assignedCatalogUnitsFor,
   readCoopAssignedDesigns,
 } from './coopMissionAssignedDesign';
+import { coopReinforcementTerms } from './coopReinforcements';
 
 /** What the campaign's saved record says about one deploying unit. */
 export type CoopUnitRecord = ICampaignUnitRecord & {
@@ -218,6 +225,8 @@ export function admitCoopMission(
   body: CreateCoopMissionMatchBody,
   entry: ICampaignHostRegistryEntry,
   actorId: string,
+  /** How fast the units from elsewhere travel (`coopArrivalSpeeds`). */
+  speeds: ReadonlyMap<string, number> = new Map(),
 ): {
   readonly unitBootstrap: readonly IMatchUnitBootstrapEntry[];
   readonly playerIds: readonly string[];
@@ -303,6 +312,15 @@ export function admitCoopMission(
   ) {
     throw new CoopMissionRefusal(400, 'COOP_MISSION_PARTICIPATION_REQUIRED');
   }
+  const battle = openBattles(stored).find(
+    ({ id }) => id === body.config?.scenarioId,
+  );
+  const terms = coopReinforcementTerms(
+    campaign.record.body,
+    mission.missionId,
+    battle,
+    mission.forcesArriveLater === true,
+  );
   const state = entry.host.getState();
   const owners = new Map<string, string>();
   const players = new Set<string>();
@@ -316,7 +334,12 @@ export function admitCoopMission(
       !record ||
       !force ||
       !roster ||
-      record.choice !== contribution.choice ||
+      // A force that cannot come leaves its player in Command HQ.
+      (record.choice !== contribution.choice &&
+        !(
+          contribution.choice === 'command-hq' &&
+          forceStaysOut(terms, contribution.unitIds)
+        )) ||
       players.has(record.playerId) ||
       !members.some((member) => member.participantId === record.playerId) ||
       contribution.unitIds.length !== force.unitIds.length ||
@@ -359,6 +382,22 @@ export function admitCoopMission(
       : undefined,
   );
   const storedRoster = campaign.record.body.rosterProjection;
+  /** Why the unit cannot fight in this battle, or undefined when it can. */
+  const whyNot = (unit: IRosterUnitProjection): string | undefined => {
+    const blocker = selectUnitReadiness({
+      unit,
+      campaign: campaign.record.body,
+      pilots: storedRoster?.pilots,
+      authority,
+    }).reasons.find((reason) => reason.severity === 'blocker');
+    if (blocker) return blocker.message;
+    const barred =
+      unit.unitRef &&
+      deployedAirRefusal(unit.unitRef, body.config?.environmentalConditions);
+    if (barred) return `${unit.unitName} ${barred}.`;
+    const refused = terms?.refusalOf(unit.unitId);
+    return refused && `${unit.unitName}: ${refused}`;
+  };
   const unitRecords = new Map<string, CoopUnitRecord>();
   for (const unitId of owners.keys()) {
     const unit = storedRoster?.units.find((entry) => entry.unitId === unitId);
@@ -368,30 +407,9 @@ export function admitCoopMission(
         'COOP_MISSION_UNIT_NOT_READY',
         'Deploying unit is missing from the campaign roster.',
       );
-    const readiness = selectUnitReadiness({
-      unit,
-      campaign: campaign.record.body,
-      pilots: storedRoster?.pilots,
-      authority,
-    });
-    const blocker = readiness.reasons.find(
-      (reason) => reason.severity === 'blocker',
-    );
-    if (blocker)
-      throw new CoopMissionRefusal(
-        409,
-        'COOP_MISSION_UNIT_NOT_READY',
-        blocker.message,
-      );
-    const barred =
-      unit.unitRef &&
-      deployedAirRefusal(unit.unitRef, body.config?.environmentalConditions);
-    if (barred)
-      throw new CoopMissionRefusal(
-        409,
-        'COOP_MISSION_UNIT_NOT_READY',
-        `${unit.unitName} ${barred}.`,
-      );
+    const why = whyNot(unit);
+    if (why)
+      throw new CoopMissionRefusal(409, 'COOP_MISSION_UNIT_NOT_READY', why);
     const pilot = storedRoster?.pilots.find(
       (entry) => entry.pilotId === unit.pilotId,
     );
@@ -411,7 +429,7 @@ export function admitCoopMission(
       people,
       undefined,
     );
-    // A crewed unit fights with its crew's skills.
+    // A unit fights with its crew's skills, in its own trade.
     const { unitMaxStates } = campaign.record.body;
     learnSeats(mission.campaignId, [unit], unitMaxStates);
     const limits = unitMaxStates?.[unitId];
@@ -422,6 +440,7 @@ export function admitCoopMission(
       (member) =>
         getPilotRepository().getById(member.pilotId)?.skills ??
         member.statblockData,
+      campaign.record.body.options,
     );
     const crewIds = crewAtLaunch(unit, limits, people);
     unitRecords.set(unitId, {
@@ -442,6 +461,7 @@ export function admitCoopMission(
         pilot && pilotAbilities(pilot, body.config?.optionalRules),
     });
   }
+  const arrivals = missionArrivals(terms, [...owners.keys()], speeds);
   const playerUnits = body.unitBootstrap
     .filter((unit) => unit.side === 'player')
     .map((unit): IMatchUnitBootstrapEntry => {
@@ -452,7 +472,12 @@ export function admitCoopMission(
       ) {
         throw new CoopMissionRefusal(400, 'COOP_MISSION_INVALID_UNIT_REF');
       }
-      return { ...unit, ownerPlayerId };
+      const late = arrivals.get(unit.unitId);
+      return {
+        ...unit,
+        ownerPlayerId,
+        ...(late && { arrivesOnTurn: late.turn }),
+      };
     });
   if (playerUnits.length !== owners.size) {
     throw new CoopMissionRefusal(400, 'COOP_MISSION_INCOMPLETE_ROSTER');
@@ -474,30 +499,52 @@ export function admitCoopMission(
   if (pins.kind === 'refused') {
     throw unitRefusal(storedUnits, pins);
   }
-  // A contract battle names itself; any other mission is drawn like one. The
-  // enemy is sized to the deployed units.
-  const battle = openBattles(stored).find(
-    ({ id }) => id === body.config?.scenarioId,
+  const worth = (
+    units: readonly {
+      readonly unitId: string;
+      readonly unitRef: string;
+      readonly sourceVersion?: number;
+    }[],
+  ) => ({
+    playerUnits: units.length,
+    playerBV: units.reduce((sum, { unitId, unitRef, sourceVersion }) => {
+      try {
+        const value = fieldedBattleValue(mission.campaignId, [
+          {
+            rosterUnitId: unitId,
+            unitRef,
+            libraryVersion: pins.versions.get(unitId) ?? sourceVersion,
+          },
+        ]);
+        return sum + value;
+      } catch (error) {
+        logger.warn(`[coop-mission] no Battle Value for ${unitRef}`, error);
+        throw designRefusal(
+          storedUnits,
+          unitId,
+          'its Battle Value cannot be worked out.',
+        );
+      }
+    }, 0),
+  });
+  // The enemy is sized to the deployed units. When some arrive later it is sized
+  // as in a solo campaign (`forceToAnswer`): to those on the map, or to the
+  // battle's own lance where that is worth more.
+  const starting = worth(
+    playerUnits.filter(({ arrivesOnTurn }) => !arrivesOnTurn),
   );
-  const playerBV = playerUnits.reduce((sum, { unitId, unitRef }) => {
-    try {
-      const value = fieldedBattleValue(mission.campaignId, [
-        {
-          rosterUnitId: unitId,
-          unitRef,
-          libraryVersion: pins.versions.get(unitId),
-        },
-      ]);
-      return sum + value;
-    } catch (error) {
-      logger.warn(`[coop-mission] no Battle Value for ${unitRef}`, error);
-      throw designRefusal(
-        storedUnits,
-        unitId,
-        'its Battle Value cannot be worked out.',
-      );
-    }
-  }, 0);
+  const lance = new Set(
+    terms &&
+      campaign.record.body.forces.find(([id]) => id === battle?.forceId)?.[1]
+        .unitIds,
+  );
+  const ownLance = worth(
+    storedUnits.flatMap((unit) =>
+      unit.unitRef && lance.has(unit.unitId) && !whyNot(unit)
+        ? [{ ...unit, unitRef: unit.unitRef }]
+        : [],
+    ),
+  );
   const drawnFrom = battle
     ? mission.campaignId
     : [
@@ -509,6 +556,7 @@ export function admitCoopMission(
   if (body.config?.fogOfWar && rngSeed === undefined)
     throw new CoopMissionRefusal(409, 'COOP_MISSION_FOG_WITHOUT_SEED');
   const enemies = selectBattleOpponents({
+    // A contract battle names itself; any other mission is drawn like one.
     battle:
       battle ??
       missionBattleTerms(
@@ -517,8 +565,12 @@ export function admitCoopMission(
         campaign.record.body.currentDate,
       ),
     equipment: enemyEquipmentOf(stored),
-    playerBV,
-    playerUnits: owners.size,
+    lances: enemyLancesOf(
+      campaign.record.body.options,
+      body.config?.environmentalConditions,
+    ),
+    airSupport: bringsAirSupport(battle, campaign.record.body.options),
+    ...(ownLance.playerBV > starting.playerBV ? ownLance : starting),
     canFight: opponentCanFight(body.config?.environmentalConditions),
     // Whoever has the campaign can repeat an open mission's draw. A hidden one
     // also takes the seed of the campaign's dice, which no guest is sent.
@@ -569,7 +621,10 @@ export function admitCoopMission(
   };
 }
 
-/** Fixed field order makes persisted rows independent of object key order. */
+/**
+ * What the request named. Fixed field order makes persisted rows independent of
+ * object key order. The arrival turn is the server's own and not part of it.
+ */
 export function coopUnitIdentity(unit: IMatchUnitBootstrapEntry): string {
   return JSON.stringify([
     unit.unitId,

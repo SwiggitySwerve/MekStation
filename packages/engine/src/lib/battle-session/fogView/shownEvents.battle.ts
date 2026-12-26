@@ -197,6 +197,8 @@ const gmCorrectionRule: IRule = {
     attackType: { attacker: 'contact' },
     hit: 'exact',
     damage: 'exact',
+    groups: 'exact',
+    was: 'exact',
     changes: 'exact',
     // Names a recorded event too.
     hitSequence: () => undefined,

@@ -44,6 +44,8 @@ import { commitGmCombatRewind } from '@/lib/multiplayer/server/history/GmCombatR
 import { matchStreamRef } from '@/lib/multiplayer/server/history/GmCombatRewindPreview';
 import { GmPrivatePreviewRecordWriter } from '@/lib/multiplayer/server/history/GmPrivatePreviewRecordWriter';
 import { revisionForMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
+import { openViewerProbe } from '@/lib/multiplayer/server/history/rewindViewerProbe';
+import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { MATCH_BASELINE_BRANCH_ID } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import {
   _resetMatchHostRegistry,
@@ -92,6 +94,8 @@ const AT = '2026-09-02T00:00:00.000Z';
 const SEED = 42;
 const GM = 'gm-1';
 const GUEST = 'player-2';
+/** Leads the hidden match and holds no side, or it could not be taken back. */
+const REFEREE = 'referee';
 /** A GM-only reference an authority event may carry; players never see it. */
 const PRIVATE_RECORD_REF = 'gm-private-record-u22a';
 
@@ -787,6 +791,8 @@ describe('ServerMatchHost rewind reaches connected players', () => {
         store,
         meta,
         priorHeadRevision: head.revision,
+        // Who sees a difference is not looked at here.
+        probe: openViewerProbe(meta),
         nowIso: () => AT,
       }),
       {
@@ -909,7 +915,15 @@ async function settle(done: () => boolean): Promise<void> {
 function tacticalMeta(log: IPlayLog): IMatchMeta {
   return {
     matchId: log.matchId,
-    hostPlayerId: GM,
+    hostPlayerId: log.fogOfWar ? REFEREE : GM,
+    ...(log.fogOfWar
+      ? {
+          seats: addSpectatorSeat([], {
+            playerId: REFEREE,
+            displayName: 'Referee',
+          }),
+        }
+      : {}),
     playerIds: [GM, GUEST],
     sideAssignments: [
       { playerId: GM, side: 'player' },

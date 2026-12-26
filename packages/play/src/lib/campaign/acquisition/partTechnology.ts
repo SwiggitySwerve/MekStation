@@ -1,9 +1,11 @@
 /**
  * What a part's technology says to a campaign in a year. The facts are the
- * engine's (utils/construction/partTechnology.ts).
+ * engine's (utils/construction/partTechnology.ts); a system the catalog has no
+ * record for is known by the name stores and tickets give it.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { systemTechnologyOf } from '@/lib/unit-cost/systemTechnology';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBV/resolution';
@@ -21,7 +23,7 @@ function rowOf(partId: string): PartTechnology | undefined {
   const ammo = ammoIdOf(partId);
   if (ammo !== undefined) return ammunitionTechnology(ammo);
   const part = getEquipmentEntry(partIdFor(partId));
-  return part && partTechnology(part.id);
+  return part ? partTechnology(part.id) : systemTechnologyOf(partId);
 }
 
 /** One side's years, 0 for none, and who had the technology first. */

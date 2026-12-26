@@ -172,19 +172,10 @@ export function FinancesCard({
   campaignId,
   summary,
 }: IFinancesCardProps): React.ReactElement {
+  const { perDay, total, runwayDays } = summary.dailyCost;
   const dailyCosts = [
-    { label: 'Salaries', id: 'salaries', amount: summary.dailySalariesAmount },
-    {
-      label: 'Maintenance',
-      id: 'maintenance',
-      amount: summary.dailyMaintenanceAmount,
-    },
-    {
-      label: 'Loan Repayment',
-      id: 'loan-repayment',
-      amount: summary.dailyLoanRepaymentAmount,
-    },
-    { label: 'Total', id: 'total', amount: summary.dailyTotalAmount },
+    ...perDay,
+    { id: 'total', label: 'Total', amount: total },
   ];
   return (
     <CampaignPanel
@@ -223,9 +214,9 @@ export function FinancesCard({
         className="text-text-theme-secondary mt-2 text-xs"
       >
         Runway:{' '}
-        {summary.runwayDays === Number.POSITIVE_INFINITY
+        {runwayDays === Number.POSITIVE_INFINITY
           ? '∞'
-          : plural(summary.runwayDays, 'day')}
+          : plural(runwayDays, 'day')}
       </p>
     </CampaignPanel>
   );

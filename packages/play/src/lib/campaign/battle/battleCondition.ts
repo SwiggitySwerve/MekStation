@@ -29,6 +29,7 @@ import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 import { battleCrewFatigue } from '../fatigue/fatigue';
 import { unitMaxStateFromAdapted } from '../maxState/unitMaxStateResolver';
 import { battleToughness, type WithToughness } from '../personnel/toughness';
+import { blownOffLimbs } from '../repair/blownOffLimb';
 import { storedBombs } from './bombStores';
 
 /** What the record holds at each place the design has, never above its limit. */
@@ -107,6 +108,10 @@ export function recordedCondition(
         (structure[place] === 0 && max > 0),
     )
     .map(([place]) => place);
+  // A blown-off limb stays in the workshop with the points it has.
+  for (const limb of state ? blownOffLimbs(state) : [])
+    for (const points of [armor, structure])
+      if (limb in points) points[limb] = 0;
   const [hit, ...otherHits] = (state?.destroyedComponents ?? [])
     .flatMap((component) => component.hits ?? [])
     // An aircraft is hit in an arc, which has armor and no structure.
@@ -187,6 +192,7 @@ export function namedSeatSkills(
     entries,
     ({ pilotId, statblockData }) =>
       crew.find(({ id }) => id === pilotId)?.skills ?? statblockData,
+    campaign.options,
   )?.crewSkills;
   return crewSkills ? { crewSkills } : {};
 }

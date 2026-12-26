@@ -171,8 +171,13 @@ export function selectUnitFromRAT(
   return itemAt(entries, entries.length - 1);
 }
 
+interface IUnitList {
+  readonly entries: readonly IRATEntry[];
+}
+
+/** Units up to a Battle Value; `rat` may be another table for each place. */
 export function selectUnitsFromRAT(
-  rat: { readonly entries: readonly IRATEntry[] },
+  rat: IUnitList | ((place: number) => IUnitList),
   targetBV: number,
   options: {
     unitTypeFilter?: UnitTypeCategory;
@@ -196,12 +201,13 @@ export function selectUnitsFromRAT(
   const bvCeiling = targetBV * (1 + bvTolerance);
 
   while (selected.length < maxUnits) {
+    const { entries } = typeof rat === 'function' ? rat(selected.length) : rat;
     const remainingBV = targetBV - currentBV;
 
     const availableEntries = (
       unitTypeFilter
-        ? rat.entries.filter((e) => e.unitType === unitTypeFilter)
-        : rat.entries
+        ? entries.filter((e) => e.unitType === unitTypeFilter)
+        : entries
     ).filter((e) => e.bv <= remainingBV * 1.2);
 
     if (availableEntries.length === 0) break;

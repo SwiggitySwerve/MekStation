@@ -44,6 +44,8 @@ import { extremeTemperature } from '@/types/gameplay/EnvironmentalConditions';
 import { CONVOY_INTERDICTION } from '@/utils/gameplay/convoy/convoy';
 import { campaignOptionalRules } from '@/utils/gameplay/quirkModifiers';
 
+import { INTERCEPTION } from '../contracts/interception';
+
 /**
  * The shape of the `scenario_generated` day-event `data` payload, as
  * emitted by `scenarioGenerationProcessor.createScenarioEventData`. We
@@ -145,6 +147,8 @@ const VICTORY_CONDITIONS_BY_SCENARIO: Record<
     { type: VictoryConditionType.Cripple, threshold: 50 },
     { type: VictoryConditionType.TurnLimit, turnLimit: 12 },
   ],
+  // As in MekHQ, no turn limit.
+  [INTERCEPTION]: [{ type: VictoryConditionType.Cripple, threshold: 33 }],
   probe: [
     { type: VictoryConditionType.Cripple, threshold: 40 },
     { type: VictoryConditionType.TurnLimit, turnLimit: 10 },
@@ -354,6 +358,8 @@ export function battleSetup(
   return {
     mapConfig: {
       ...deriveMapConfiguration(conditions, 0),
+      // MekHQ's hills, which the presets do not have.
+      ...(scenarioType === INTERCEPTION && { terrain: TerrainPreset.Rough }),
       radius: Math.max(
         missionMapRadius(playerUnits),
         scenarioType === CONVOY_INTERDICTION ? CONVOY_RADIUS : 0,

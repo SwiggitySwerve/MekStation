@@ -152,6 +152,12 @@ export type LocalMatchStatus =
   | 'hostPending'
   | 'aborted';
 
+/** The flight, landing or take-off drafted for one aircraft. */
+export interface IFlightDraft {
+  readonly unitId: string;
+  readonly orders: IAircraftOrders;
+}
+
 interface GameplayState {
   session: IGameSession | null;
   interactiveSession: InteractiveSession | null;
@@ -211,7 +217,7 @@ interface GameplayState {
    */
   attackIntent: IAttackIntentState;
   /** The orders being drafted for an aircraft in flight; null until edited. */
-  flightOrders: IAircraftOrders | null;
+  flightOrders: IFlightDraft | null;
 }
 
 interface GameplayActions {
@@ -359,7 +365,7 @@ interface GameplayActions {
   commitStrafe: (order: IStrafeOrder) => void;
   /** Drop an aircraft's bombs on hexes it flew over. */
   commitBombing: (order: IBombOrder) => void;
-  setFlightOrders: (orders: IAircraftOrders | null) => void;
+  setFlightOrders: (draft: IFlightDraft | null) => void;
   /** Fly an aircraft by `orders`; null passes, which flies it straight on. */
   commitFlight: (unitId: string, orders: IAircraftOrders | null) => void;
 }
