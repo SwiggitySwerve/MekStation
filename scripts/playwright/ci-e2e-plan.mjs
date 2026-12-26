@@ -74,6 +74,8 @@ export function suitesForDataSpecs(dataSpecs = []) {
           // Whole files, except one whose independent tests take longer than
           // everything else a shard runs.
           splitFiles: ['customizer.spec.ts'],
+          // Whatever port the app has, its home network door opens on 3816.
+          oneLane: 'home-door',
           files,
         },
       ]
@@ -328,7 +330,12 @@ export function planSuiteShards(tests, timing, shardCount, suites) {
     // all shards.
     const splitsTests =
       suite.split === 'test' || suite.splitFiles?.includes(test.file);
-    const groupKey = splitsTests ? test.key : test.file;
+    const together = suite.together && test.file.startsWith(suite.together);
+    const groupKey = splitsTests
+      ? test.key
+      : together
+        ? suite.together
+        : test.file;
     const group = groups.get(groupKey) ?? {
       key: groupKey,
       suite: suite.name,
@@ -397,13 +404,18 @@ export function planSuiteShards(tests, timing, shardCount, suites) {
 
 /**
  * Split one shard's part of a suite over its lanes with the same planner, so
- * files that stay whole across shards stay whole here too. Returns one test
- * list per lane; a lane that would get no test is left out.
+ * files that stay whole across shards stay whole here too, and files named
+ * `oneLane…` never run side by side. Returns one test list per lane; a lane that
+ * would get no test is left out.
  */
 export function planLanes(task, suite, timing) {
   const files = new Set(task.tests.map(({ file }) => file));
   const plan = planSuiteShards(task.tests, timing, suite.lanes ?? 1, [
-    { ...suite, files: suite.files.filter((file) => files.has(file)) },
+    {
+      ...suite,
+      files: suite.files.filter((file) => files.has(file)),
+      together: suite.oneLane,
+    },
   ]);
   const lanes = shardTestLists(plan).filter((tests) => tests.length);
   assertShardsCoverCensus(lanes, task.tests);

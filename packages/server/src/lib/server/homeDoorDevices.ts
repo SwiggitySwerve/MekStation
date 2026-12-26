@@ -79,7 +79,7 @@ interface IRequest extends IVisit {
 export type DoorAdmission =
   | { readonly kind: 'joined'; readonly session: string }
   | { readonly kind: 'waiting'; readonly ticket: string; readonly word: string }
-  | { readonly kind: 'refused' | 'busy' | 'full' };
+  | { readonly kind: 'refused' | 'declined' | 'busy' | 'full' };
 
 const secret = () => randomBytes(32).toString('base64url');
 
@@ -143,6 +143,8 @@ export function createDeviceRequests(
 ): IDeviceRequests {
   const { matchId } = game;
   const requests = new Map<string, IRequest>();
+  /** Kept until the request would have ended, for the device that asked. */
+  const declined = new Map<string, IRequest>();
   const challenges = new Map<string, { name: string; until: number }>();
   const arrivals: { address: string; until: number }[] = [];
   let deciding: IRequest | undefined;
@@ -156,6 +158,8 @@ export function createDeviceRequests(
         (entry === deciding ? entry.until + DEVICE_PICKUP_MS : entry.until);
       if (now >= until) requests.delete(ticket);
     }
+    for (const [ticket, entry] of declined)
+      if (now >= entry.until) declined.delete(ticket);
     for (const [nonce, entry] of challenges)
       if (now >= entry.until) challenges.delete(nonce);
     while (arrivals.length && arrivals[0]!.until <= now) arrivals.shift();
@@ -306,13 +310,14 @@ export function createDeviceRequests(
     },
     check(ticket: string, kind: HomeDeviceKind, proof?: string): DoorAdmission {
       expire();
-      const entry = requests.get(ticket);
+      const entry = requests.get(ticket) ?? declined.get(ticket);
       if (
         !entry ||
         entry.kind !== kind ||
         (kind === 'browser' && entry.proof !== proof)
       )
         return { kind: 'refused' };
+      if (declined.has(ticket)) return { kind: 'declined' };
       if (!entry.grant)
         return { kind: 'waiting', ticket, word: entry.shown.word };
       requests.delete(ticket);
@@ -337,6 +342,7 @@ export function createDeviceRequests(
         if (!entry || entry.grant) return unavailable();
         if (action.action === 'decline') {
           requests.delete(entry.ticket);
+          declined.set(entry.ticket, entry);
           return allowed;
         }
         deciding = entry;
