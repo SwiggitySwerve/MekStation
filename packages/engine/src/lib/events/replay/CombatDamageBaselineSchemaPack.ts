@@ -28,6 +28,7 @@ import type { IGameUnit } from '@/types/gameplay';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { UNIT_DESTROYED_CAUSES } from '@/types/gameplay/UnitDestroyedCause';
 import { MECH_CREW_ROLES } from '@/types/pilot/MechCrewType';
+import { hasOwnHitPlaces } from '@/utils/gameplay/ownHitPlaces';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
@@ -358,10 +359,7 @@ export function isUnrecordedMeleeBlow(
 ): boolean {
   const blow = unrecordedMeleeBlowSchema.safeParse(payload);
   if (!blow.success) return false;
-  const unit = units.find(({ id }) => id === blow.data.unitId);
-  return Boolean(
-    unit?.vehicleInit ?? unit?.protoMechInit ?? unit?.aerospaceInit,
-  );
+  return hasOwnHitPlaces(units.find(({ id }) => id === blow.data.unitId));
 }
 
 /** The thirteen runtime discriminant values this pack registers. */
