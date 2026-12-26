@@ -640,7 +640,9 @@ describe('two players on one side of a hosted match', () => {
       expect(screen.getByTestId('concede-button-confirm')).toHaveClass(
         buttonClasses('primary'),
       );
-      expect(screen.getByText(/^Your teammates have to agree\./)).toBeVisible();
+      expect(
+        screen.getByText(/^Only your side sees this proposal\./),
+      ).toBeVisible();
       fireEvent.click(screen.getByTestId('concede-button-confirm'));
       expect(onSendGameIntent).toHaveBeenCalledTimes(1);
       expect(onSendGameIntent).toHaveBeenCalledWith(
@@ -648,6 +650,7 @@ describe('two players on one side of a hosted match', () => {
           payload: { side: 'player', proposalOnly: true },
         }),
       );
+      expect(screen.queryByTestId('networked-surface-side')).toBeNull();
     });
 
     it.each([
@@ -655,6 +658,7 @@ describe('two players on one side of a hosted match', () => {
       ['during a pause', pausedFor('bravo-1')],
     ])('asks the teammate to agree or to decline, %s', (_where, paused) => {
       show('pid_bea', battle, paused, votes('pid_dana'));
+      expect(screen.getByText('Team Only')).toBeVisible();
       expect(screen.getByText('Dana wants to concede.')).toBeVisible();
       expect(button('Propose to Concede')).toBeNull();
       fireEvent.click(button('Decline')!);
@@ -685,6 +689,7 @@ describe('two players on one side of a hosted match', () => {
 
     it('tells the proposer who has not answered, and lets them take it back', () => {
       show('pid_dana', battle, null, votes('pid_dana'));
+      expect(screen.getByText('Team Only')).toBeVisible();
       expect(
         screen.getByText('You want to concede. Waiting for Bea.'),
       ).toBeVisible();
@@ -893,6 +898,7 @@ describe('two players on one side of a hosted match', () => {
         kind: 'MarkAway',
         slotId: 'alpha-1',
       });
+      expect(screen.queryByTestId('networked-surface-side')).toBeNull();
     });
 
     it('is left alone after an answer, and while nothing waits for them', () => {

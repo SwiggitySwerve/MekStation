@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { useBattleSurface } from '@/components/gameplay/compactBattle/BattleSurface';
 import { Button, buttonClasses, Notice } from '@/components/ui';
 
 import { ConfirmedOrder } from './NetworkedConfirmedOrder';
@@ -59,6 +60,7 @@ export function ConcedeControl({
   alternative,
   onConcede,
 }: IConcedeControlProps): React.ReactElement {
+  const surface = useBattleSurface();
   const label = step
     ? STEP_LABELS[step]
     : sideName
@@ -83,7 +85,7 @@ export function ConcedeControl({
       }
       body={
         step === 'propose'
-          ? 'Your teammates have to agree. Only your side sees the proposal. If everyone agrees, your side loses.'
+          ? 'Only your side sees this proposal. If all teammates agree, your side loses.'
           : step === 'agree'
             ? 'If yours is the last vote needed, your side loses immediately. Otherwise, the proposal stays open.'
             : sideName
@@ -103,7 +105,10 @@ export function ConcedeControl({
           ? buttonClasses('secondary')
           : `${buttonClasses('danger')} enabled:not-hover:bg-tactical-surface`
       }
-      onConfirm={onConcede}
+      onConfirm={() => {
+        onConcede();
+        if (step === 'propose') surface?.dismissDetails?.();
+      }}
     />
   );
   if (!explanation) return control;
@@ -154,6 +159,8 @@ export function ConcessionNotice({
     <div className="bg-tactical-surface max-w-lg rounded-lg text-left">
       <Notice
         tone="warning"
+        title="Team Only"
+        data-testid="concession-notice"
         className="text-balance"
         action={
           answers && (

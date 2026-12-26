@@ -215,6 +215,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
     <BattleSurface.Provider
       value={{
         ...surface,
+        dismissDetails: panel === 'details' ? dismiss : undefined,
         ...shots,
         hud,
         desktop: !compact,

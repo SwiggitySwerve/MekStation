@@ -187,7 +187,10 @@
 /* Keep a result decision within reach, clear of the controls below it. */
 @container battle (orientation: portrait) and (min-height: 700px) {
   .battle:not([data-panel])
-    .serviceNotice:has([data-testid='result-proposal']) {
+    .serviceNotice:has(
+      [data-testid='result-proposal'],
+      [data-testid='concession-notice']
+    ) {
     top: auto;
     bottom: calc(
       max(var(--edge), env(safe-area-inset-bottom)) + 4 * var(--tool-step)

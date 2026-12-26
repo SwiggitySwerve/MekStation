@@ -9,6 +9,7 @@ import React, { useEffect, useId } from 'react';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { IAwayState, IIntent } from '@/types/multiplayer/Protocol';
 
+import { useBattleSurface } from '@/components/gameplay/compactBattle/BattleSurface';
 import { Button, Notice } from '@/components/ui';
 import { playerLabel, seatPlayerLabel } from '@/lib/multiplayer/playerLabel';
 import {
@@ -137,6 +138,7 @@ function MarkAwayButton({
   readonly seat: IMatchSeat;
   readonly describedBy?: string;
 }): React.ReactElement | null {
+  const surface = useBattleSurface();
   if (!mayAskAbout(props, seat)) return null;
   return (
     <Button
@@ -145,7 +147,10 @@ function MarkAwayButton({
       data-match-action
       aria-describedby={describedBy}
       className="max-w-full [overflow-wrap:anywhere]"
-      onClick={() => props.onAway?.({ kind: 'MarkAway', slotId: seat.slotId })}
+      onClick={() => {
+        props.onAway?.({ kind: 'MarkAway', slotId: seat.slotId });
+        surface?.dismissDetails?.();
+      }}
     >
       Check on {playerLabel(seat.occupant)}
     </Button>
