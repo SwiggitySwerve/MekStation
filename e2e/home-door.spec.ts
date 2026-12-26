@@ -75,7 +75,7 @@ test('a friend joins the battle over the home network with the code', async ({
     await expect(friend.getByRole('alert')).toBeVisible();
     // The picture code opens the same page with the code filled in.
     const typed = code.replace(' ', '');
-    await friend.goto(`${url}/?code=${typed}`);
+    await friend.goto(`${url}/?code=${typed}&game=${matchId}`);
     await expect(friend.getByLabel('Code')).toHaveValue(typed);
     await picture(friend, info, 'friend-code');
     // A phone's keyboard may write the code small.
@@ -182,6 +182,7 @@ test('a friend joins the battle over the home network with the code', async ({
       timeout: 30_000,
     });
     const enter = reopened.getByRole('link', { name: 'Enter Code' });
+    await expect(enter).toHaveAttribute('href', `/?game=${matchId}`);
     await picture(reopened, info, 'friend-needs-code', enter);
     await enter.click();
     await expect(reopened.getByLabel('Code')).toBeVisible();
