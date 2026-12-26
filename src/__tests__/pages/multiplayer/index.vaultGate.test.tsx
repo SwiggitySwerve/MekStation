@@ -162,6 +162,85 @@ describe('MultiplayerHubPage without a password', () => {
     );
     expect(mints).toBe(2);
   });
+
+  it.each(['sign-in', 'invite'])(
+    'uses the renamed player when Join is waiting for the %s',
+    async (delay) => {
+      const real = global.fetch;
+      const first = answers['POST /api/multiplayer/auth/token'];
+      answers['GET /api/vault/identity'] = [
+        200,
+        { hasIdentity: true, publicIdentity: PUBLIC, hasPassword: false },
+      ];
+      answers['POST /api/multiplayer/auth/token'] = [
+        503,
+        { error: 'Service unavailable' },
+      ];
+      const invite = '/api/multiplayer/invites/ROOM02';
+      answers['GET ' + invite] = [200, { matchId: 'match-a' }];
+      const delayed =
+        delay === 'sign-in' ? '/api/multiplayer/auth/token' : invite;
+      const requests: RequestInit[] = [];
+      let release!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let waiting = false;
+      global.fetch = jest.fn(async (...args: Parameters<typeof fetch>) => {
+        const response = await real(...args);
+        if (args[0] === invite) requests.push(args[1] ?? {});
+        if (response.ok && args[0] === delayed && !waiting) {
+          waiting = true;
+          await pending;
+        }
+        return response;
+      }) as typeof fetch;
+      window.sessionStorage.clear();
+      render(<MultiplayerHubPage />);
+      await screen.findByText(/Service unavailable/);
+      answers['POST /api/multiplayer/auth/token'] = first;
+      fireEvent.click(screen.getByText('Submit Code'));
+      await waitFor(() => expect(waiting).toBe(true));
+      answers['GET /api/vault/identity'] = [
+        200,
+        {
+          hasIdentity: true,
+          publicIdentity: { ...PUBLIC, displayName: 'Rook' },
+          hasPassword: false,
+        },
+      ];
+      answers['POST /api/multiplayer/auth/token'] = [
+        200,
+        { token: 'new', playerId: 'p1', displayName: 'Rook' },
+      ];
+      fireEvent.click(screen.getByRole('button', { name: 'Change Name' }));
+      fireEvent.change(screen.getByLabelText('Your Name'), {
+        target: { value: 'Rook' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save Name' }));
+      await waitFor(() =>
+        expect(screen.getByText('Submit Form')).toHaveAttribute(
+          'data-name',
+          'Rook',
+        ),
+      );
+      await act(async () => {
+        release();
+      });
+      expect(screen.getByText('Submit Form')).toHaveAttribute(
+        'data-name',
+        'Rook',
+      );
+      if (delay === 'sign-in')
+        expect(requests[0]?.headers).toEqual({ Authorization: 'Bearer new' });
+      expect(readMultiplayerToken('ROOM02')?.state).toMatchObject({
+        displayName: 'Rook',
+        wireToken: 'new',
+      });
+      window.sessionStorage.clear();
+    },
+  );
+
   it('refreshes a cached password prompt on focus after removal elsewhere', async () => {
     protectIdentity();
     answers['GET /api/vault/identity'] = [
