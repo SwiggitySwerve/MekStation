@@ -216,10 +216,10 @@ export const MovementBands = React.memo(function MovementBands({
               width={fmt(badgeWidth)}
               height={fmt(height)}
               rx={fmt(height / 2)}
-              fill={HEX_COLORS.movementBandEvasionEdge}
-              fillOpacity={0.88}
-              stroke={HEX_COLORS.movementBandKeyline}
-              strokeOpacity={0.7}
+              fill={HEX_COLORS.movementBandKeyline}
+              fillOpacity={1}
+              stroke={HEX_COLORS.movementBandEvasionEdge}
+              strokeOpacity={1}
               strokeWidth={fmt(markFont * 0.1)}
             />
             <text
@@ -227,7 +227,7 @@ export const MovementBands = React.memo(function MovementBands({
               dominantBaseline="central"
               fontSize={fmt(markFont)}
               fontWeight={700}
-              fill={HEX_COLORS.movementBandKeyline}
+              fill={HEX_COLORS.movementBandEvasionEdge}
             >
               {label}
             </text>

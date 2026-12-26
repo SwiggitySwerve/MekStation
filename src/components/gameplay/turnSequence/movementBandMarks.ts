@@ -204,12 +204,12 @@ export function placeThresholdMarks(
       const mid = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
       list.push({ key, evasion: cell.evasion, at: mid });
       if (open) {
-        // Straddle the edge, sliding along it when the viewport clips one
-        // end. Never move farther out than the badge's half-height.
+        // Follow the edge, sliding along it when the viewport clips one
+        // end. Stay within one badge height of the edge.
         const reach = Math.min(
-          0.35,
+          0.7,
           view.markSize(cell.evasion).height /
-            (2 * Math.hypot(mid.x - center.x, mid.y - center.y)),
+            Math.hypot(mid.x - center.x, mid.y - center.y),
         );
         for (const shift of [0, -0.25, 0.25]) {
           list.push({
@@ -247,7 +247,7 @@ export function placeThresholdMarks(
   const placed: IBox[] = [];
   const marks: IMovementBandMark[] = [];
   for (const evasion of [...candidates.keys()].sort((a, b) => a - b)) {
-    const gap = (openBands.has(evasion) ? 5 : 2) / view.scale;
+    const gap = (openBands.has(evasion) ? 9 : 2) / view.scale;
     let best: IMovementBandMark | null = null;
     let bestBox: IBox | null = null;
     let bestCover = Number.POSITIVE_INFINITY;

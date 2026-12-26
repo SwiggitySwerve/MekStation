@@ -98,14 +98,18 @@ describe('movement contours at phone zoom', () => {
     );
   });
 
-  it('draws +N on a dark backed badge with a readable pixel size', () => {
+  it('differentiates +N from dark costs on a light badge with a readable pixel size', () => {
     at(scale, <MovementBands cells={cells} />);
     for (const mark of screen.getAllByTestId('movement-band-mark')) {
       const text = mark.querySelector('text')!;
       expect(px(text, 'font-size', scale)).toBeGreaterThanOrEqual(10);
-      expect(text).toHaveAttribute('fill', HEX_COLORS.movementBandKeyline);
+      expect(text).toHaveAttribute('fill', HEX_COLORS.movementBandEvasionEdge);
       const badge = mark.querySelector('rect')!;
-      expect(badge).toHaveAttribute('fill', HEX_COLORS.movementBandEvasionEdge);
+      expect(badge).toHaveAttribute('fill', HEX_COLORS.movementBandKeyline);
+      expect(badge).toHaveAttribute(
+        'stroke',
+        HEX_COLORS.movementBandEvasionEdge,
+      );
       expect(Number(badge.getAttribute('width'))).toBeGreaterThan(
         Number(text.getAttribute('font-size')),
       );
