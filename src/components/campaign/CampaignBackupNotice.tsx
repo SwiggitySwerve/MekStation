@@ -5,6 +5,7 @@ import type { ICampaignBackupInfo } from '@/types/campaign/CampaignBackup';
 import { toast } from '@/components/shared/Toast';
 import { Button, ConfirmDialog, Notice } from '@/components/ui';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
+import { useCampaignDamageStore } from '@/stores/campaign/campaignRepair';
 import {
   forgetMadeBackup,
   useCampaignSharedLogStore,
@@ -25,10 +26,13 @@ function RestoreBackupButton({
   campaignId,
 }: {
   readonly campaignId: string;
-}): React.ReactElement {
+}): React.ReactElement | null {
+  const readOnly = useCampaignDamageStore(({ damaged }) => damaged[campaignId]);
   const [asked, setAsked] = useState<ICampaignBackupInfo | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  if (readOnly) return null;
 
   const run = async (work: () => Promise<void>): Promise<void> => {
     setBusy(true);

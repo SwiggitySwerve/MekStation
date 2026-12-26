@@ -27,6 +27,7 @@ import { factionName } from '@/lib/campaign/factionName';
 import { readCampaignListOmissionsFromResponse } from '@/lib/campaign/persistence';
 import { soloOperationsPath } from '@/lib/campaign/soloRoutes';
 import { CampaignCoopEntryPanel } from '@/pages-modules/gameplay/campaigns/CampaignCoopEntryPanel';
+import { useCampaignDamageStore } from '@/stores/campaign/campaignRepair';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
@@ -214,8 +215,11 @@ export default function CampaignsListPage(): React.ReactElement {
   const campaign = useStore(store, (s) => s.campaign);
   const rehydratedCampaignId = useStore(store, (s) => s.rehydratedCampaignId);
   const [campaignSummaries, setCampaignSummaries] = useState<
-    readonly ICampaignSummary[]
-  >([]);
+    readonly ICampaignSummary[] | null
+  >(null);
+  const blocked = useCampaignDamageStore(({ damaged }) =>
+    campaign ? !!damaged[campaign.id] : false,
+  );
   const [campaignListError, setCampaignListError] = useState<string | null>(
     null,
   );
@@ -224,15 +228,19 @@ export default function CampaignsListPage(): React.ReactElement {
   >([]);
   const [isClient, setIsClient] = useState(false);
   const [listRetryToken, setListRetryToken] = useState(0);
-  const summaryEntries = campaignSummaries.map(summaryToEntry);
+  const summaryEntries = (campaignSummaries ?? []).map(summaryToEntry);
   const hasStoreOnlyCampaign =
     campaign &&
-    !campaignSummaries.some((summary) => summary.id === campaign.id);
+    !campaignSummaries?.some((summary) => summary.id === campaign.id) &&
+    !campaignListOmissions.some(({ id }) => id === campaign.id);
   // The D8 offer surface: a campaign the browser rehydrated from storage
   // that the server's list does not contain. A campaign created this
   // session is also store-only for a moment, but it is new rather than
   // legacy and must keep its ordinary first save.
   const storeOnlyIsLegacy =
+    campaignSummaries !== null &&
+    !campaignListError &&
+    !blocked &&
     hasStoreOnlyCampaign === true &&
     campaign !== null &&
     rehydratedCampaignId === campaign.id;
@@ -264,7 +272,6 @@ export default function CampaignsListPage(): React.ReactElement {
         }
       } catch (error) {
         if (!cancelled) {
-          setCampaignListOmissions([]);
           setCampaignListError(
             error instanceof Error ? error.message : 'failed to load campaigns',
           );
@@ -298,7 +305,13 @@ export default function CampaignsListPage(): React.ReactElement {
     [router, store],
   );
 
-  if (!isClient) {
+  if (
+    !isClient ||
+    (campaignSummaries === null &&
+      !campaignListError &&
+      campaign &&
+      rehydratedCampaignId === campaign.id)
+  ) {
     return (
       <PageLayout
         title="Campaigns"

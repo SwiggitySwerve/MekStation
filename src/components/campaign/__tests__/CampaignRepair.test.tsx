@@ -62,6 +62,7 @@ const requests = () =>
   ]);
 beforeEach(() => {
   mockPush.mockReset();
+  mockToast.mockReset();
   useCampaignDamageStore.setState({ damaged: {} });
   info = broken;
   posted = { ok: true, body: { campaignId: 'new' } };
@@ -86,6 +87,49 @@ const press = (name: string) =>
   });
 
 describe('a campaign that cannot be opened', () => {
+  it.each(['GET', 'POST', 'DELETE'])(
+    'ignores a late %s after opening another campaign',
+    async (method) => {
+      let finish!: (reply: Partial<Response>) => void;
+      const delayed = new Promise<Partial<Response>>((resolve) => {
+        finish = resolve;
+      });
+      const wait = () =>
+        (global.fetch as jest.Mock).mockImplementationOnce(() => delayed);
+      if (method === 'GET') wait();
+      const ui = render(<DamagedCampaignPage campaignId="a" />);
+      if (method !== 'GET') {
+        await screen.findByText('Review Repair');
+        if (method === 'POST') await press('Review Repair');
+        else {
+          await press('Manage Original');
+          fireEvent.click(
+            screen.getByRole('menuitem', { name: 'Delete Original' }),
+          );
+        }
+        wait();
+        await press(
+          method === 'POST' ? 'Create Repaired Copy' : 'Delete Original',
+        );
+      }
+      expect(requests().at(-1)?.[0]).toEqual(method);
+      info = { ...broken, name: 'Second Company' };
+      ui.rerender(<DamagedCampaignPage campaignId="b" />);
+      await screen.findByText('Second Company');
+      await act(async () =>
+        finish({
+          ok: true,
+          status: 200,
+          json: async () =>
+            method === 'GET' ? { repair: broken } : { campaignId: 'copy-a' },
+        }),
+      );
+      expect(screen.getByText('Second Company')).toBeVisible();
+      expect(mockPush).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
+    },
+  );
+
   it('explains the wait without diagnosing the campaign before the answer', () => {
     (global.fetch as jest.Mock).mockImplementationOnce(
       () => new Promise(() => {}),

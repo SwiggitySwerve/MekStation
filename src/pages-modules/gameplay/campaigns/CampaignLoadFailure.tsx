@@ -11,6 +11,7 @@ import {
   SOLO_CAMPAIGN_CODE,
   soloOperationsPath,
 } from '@/lib/campaign/soloRoutes';
+import { noteCampaignBlocked } from '@/stores/campaign/campaignRepair';
 import { CAMPAIGN_NOT_FOUND } from '@/stores/campaign/campaignSaveState';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { CAMPAIGN_DAMAGED_CODE } from '@/types/campaign/CampaignRepair';
@@ -86,6 +87,11 @@ export function useCampaignLoadFailure(
     }
     const reason = `The campaign could not be read (${errorMessage ?? 'no answer'}).`;
     if (isFinalAnswer(failedLoad)) {
+      // A matching browser cache can outlive this page. Keep it read only
+      // until a successful load establishes the current save's status.
+      const damagedId =
+        failedLoad?.code === CAMPAIGN_DAMAGED_CODE ? campaignId : undefined;
+      if (damagedId) noteCampaignBlocked(damagedId);
       setFailure({
         campaignId,
         missing,
@@ -94,8 +100,7 @@ export function useCampaignLoadFailure(
           failedLoad?.code === SOLO_CAMPAIGN_CODE
             ? soloOperationsPath(campaignId)
             : undefined,
-        damagedId:
-          failedLoad?.code === CAMPAIGN_DAMAGED_CODE ? campaignId : undefined,
+        damagedId,
       });
       return;
     }

@@ -16,12 +16,16 @@ import {
   Notice,
   PageLayout,
 } from '@/components/ui';
+import { useLeaveSignal } from '@/hooks/useLeaveSignal';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import {
   loadCampaignRepair,
   repairCampaign,
   useCampaignDamageStore,
 } from '@/stores/campaign/campaignRepair';
+import { forgetUnsavedCopy } from '@/stores/campaign/campaignWindowCopies';
+import { clearLiveCampaign } from '@/stores/campaign/coopSessionActions';
+import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 import { RepairFacts } from './CampaignRepairFacts';
 
@@ -85,8 +89,16 @@ function RecoveryHelp({ update }: { readonly update: boolean }) {
 interface IRecoveryProps {
   readonly campaignId: string;
   readonly page?: boolean;
-  /** The live dashboard also clears its store and supplies co-op credentials. */
+  /** The live dashboard supplies co-op credentials. */
   readonly deleteOriginal?: () => Promise<void>;
+}
+
+// A failed read can leave the original in the browser. Remove only that copy
+// once the server confirms deletion and the player is still here.
+export function forgetDeletedCampaign(campaignId: string): void {
+  if (getCampaignStore().getState().campaign?.id === campaignId)
+    clearLiveCampaign();
+  forgetUnsavedCopy(campaignId);
 }
 
 async function removeUnreadable(campaignId: string) {
@@ -107,6 +119,7 @@ function CampaignRecovery({
   deleteOriginal,
 }: IRecoveryProps) {
   const router = useRouter();
+  const untilLeft = useLeaveSignal(campaignId);
   const [info, setInfo] = useState<ICampaignRepairInfo | null>();
   const [checkError, setCheckError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -145,15 +158,18 @@ function CampaignRecovery({
 
   const create = async () => {
     if (!info?.save || busy) return;
+    const left = untilLeft();
     setBusy(true);
     setError(null);
     try {
       const id = await repairCampaign(campaignId, info.save);
+      if (left.aborted) return;
       if (typeof id !== 'string' || !id.trim() || id === campaignId)
         throw new Error('No copy was identified.');
       await open(id);
       close();
     } catch (failure) {
+      if (left.aborted) return;
       // The server may have created the copy before the reply was lost.
       // Never offer another POST until a fresh check has found no copy.
       const message = `Could not confirm the copy. ${messageOf(failure)}`;
@@ -181,10 +197,13 @@ function CampaignRecovery({
 
   const remove = async () => {
     if (!deleteOriginal || !info || busy) return;
+    const left = untilLeft();
     setBusy(true);
     setError(null);
     try {
       await deleteOriginal();
+      if (left.aborted) return;
+      forgetDeletedCampaign(campaignId);
       close();
       toast({
         variant: 'success',

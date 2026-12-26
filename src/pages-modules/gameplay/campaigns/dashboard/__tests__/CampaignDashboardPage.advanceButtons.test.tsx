@@ -20,17 +20,18 @@ const mockHandlers = {
   handleAdvanceWeek: jest.fn(),
   handleAdvanceMonth: jest.fn(),
 };
+const mockPush = jest.fn();
 let mockRouteCampaignId = 'campaign-alpha';
 jest.mock('next/router', () => ({
   useRouter: () => ({
-    push: jest.fn(),
+    push: mockPush,
     pathname: '/gameplay/campaigns/[id]',
     query: { id: mockRouteCampaignId },
     events: { on: jest.fn(), off: jest.fn() },
   }),
 }));
 jest.mock('@/components/ui', () => ({
-  Notice: jest.requireActual('@/components/ui/Notice').Notice,
+  ...jest.requireActual('@/components/ui'),
   PageLayout: ({
     title,
     headerContent,
@@ -132,6 +133,7 @@ jest.mock('@/stores/campaign/useCampaignPersistenceStore', () => {
     clearLaunchConflict: () => undefined,
   };
   return {
+    coopRecordAuthHeaders: () => ({}),
     hasUnsettledCampaignPersistence: () => false,
     useCampaignPersistenceStore: Object.assign(
       (selector: (state: typeof persistenceState) => unknown) =>
@@ -162,6 +164,10 @@ jest.mock('@/stores/campaign/useCampaignStore', () => ({
   useCampaignStore: () => mockCampaignStore,
 }));
 
+import {
+  noteCampaignBlocked,
+  useCampaignDamageStore,
+} from '@/stores/campaign/campaignRepair';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 import CampaignDashboardPage from '../CampaignDashboardPage';
@@ -177,6 +183,7 @@ describe('CampaignDashboardPage advance buttons', () => {
 
   beforeEach(() => {
     Object.values(mockHandlers).forEach((handler) => handler.mockReset());
+    mockPush.mockReset();
     mockCampaignStore = createCampaignStore();
     global.fetch = jest.fn(async () => ({
       ok: true,
@@ -190,8 +197,105 @@ describe('CampaignDashboardPage advance buttons', () => {
   });
 
   afterEach(() => {
+    useCampaignDamageStore.setState({ damaged: {} });
     global.fetch = originalFetch;
   });
+
+  /** @spec docs/OWNER-DECISIONS.md#shared-history-and-repair */
+  it('disables both wreck decisions and removes normal controls when a campaign becomes read only', async () => {
+    const live = mockCampaignStore.getState().campaign!;
+    mockCampaignStore.setState({
+      campaign: {
+        ...live,
+        battleLossOffers: [
+          {
+            contractId: 'mission',
+            unitId: 'unit-a',
+            unitName: 'Locust',
+            amount: 1700,
+            matchId: 'lost',
+          },
+        ],
+        unitCombatStates: {
+          'unit-a': {
+            unitId: 'unit-a',
+            heatEnd: 0,
+            ammoRemaining: {},
+            combatReady: false,
+            lastCombatOutcomeId: 'lost',
+            lastUpdated: null,
+            destroyedLocations: ['CT'],
+            currentStructurePerLocation: { CT: 0 },
+            currentArmorPerLocation: { CT: 0 },
+            destroyedComponents: [],
+            wreckRecovered: true,
+          },
+        },
+      },
+    });
+    await act(async () => {
+      render(<CampaignDashboardPage />);
+    });
+    expect(screen.getByText('Take the Money')).toBeEnabled();
+    act(() => noteCampaignBlocked(live.id));
+    expect(screen.getByText('Take the Money')).toBeDisabled();
+    expect(screen.getByText('Keep the Wreck')).toBeDisabled();
+    expect(screen.queryByTestId('advance-day-btn')).toBeNull();
+    expect(screen.queryByTestId('generate-mission-btn')).toBeNull();
+    expect(screen.queryByTestId('delete-campaign-btn')).toBeNull();
+  });
+
+  it('does not navigate or clear the next campaign when the previous deletion completes', async () => {
+    const ui = render(<CampaignDashboardPage />);
+    await userEvent.click(screen.getByTestId('delete-campaign-btn'));
+    let finish!: (reply: Partial<Response>) => void;
+    const deleted = new Promise<Partial<Response>>((resolve) => {
+      finish = resolve;
+    });
+    (global.fetch as jest.Mock).mockReturnValueOnce(deleted);
+    await userEvent.click(screen.getByTestId('confirm-delete-btn'));
+    expect(global.fetch).toHaveBeenCalledWith(
+      `/api/campaigns/${mockRouteCampaignId}`,
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+    act(() => {
+      mockCampaignStore.getState().createCampaign('Bravo Lance', 'mercenary');
+      mockRouteCampaignId = mockCampaignStore.getState().campaign!.id;
+      ui.rerender(<CampaignDashboardPage />);
+    });
+    await act(async () => finish({ ok: true }));
+    expect(mockCampaignStore.getState().campaign?.name).toBe('Bravo Lance');
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('delete-confirm-dialog')).toBeNull();
+  });
+
+  it.each([{ options: null }, { battleCorrections: [null] }])(
+    'does not offer play when cached dashboard data is unreadable (%j)',
+    async (bad) => {
+      const cached = { ...mockCampaignStore.getState().campaign! };
+      Object.assign(cached, bad);
+      mockCampaignStore.setState({ campaign: cached });
+      (global.fetch as jest.Mock).mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          repair: {
+            name: 'Snow Owls',
+            damage: 'newer',
+            detail: 'A newer version saved this campaign.',
+            save: null,
+            repaired: null,
+          },
+        }),
+      });
+      await act(async () => {
+        render(<CampaignDashboardPage />);
+      });
+      expect(screen.getByText(/Update Required/)).toBeVisible();
+      expect(screen.queryByText('Manage Original')).toBeNull();
+      expect(screen.queryByTestId('advance-day-btn')).toBeNull();
+      expect(screen.queryByTestId('delete-campaign-btn')).toBeNull();
+    },
+  );
 
   /** @spec docs/OWNER-DECISIONS.md#shared-history-and-repair */
   it('identifies a playable copy by its repair record and links to the ledger', () => {

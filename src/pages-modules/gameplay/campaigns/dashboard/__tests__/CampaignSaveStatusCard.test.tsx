@@ -78,6 +78,17 @@ describe('CampaignSaveStatusCard launch resync', () => {
     resetCampaignStore();
   });
 
+  /** @spec docs/OWNER-DECISIONS.md#shared-history-and-repair */
+  it('keeps save evidence visible without offering a write to a read-only campaign', () => {
+    render(<CampaignSaveStatusCard readOnly />);
+    expect(screen.getByTestId('campaign-last-saved')).toBeVisible();
+    expect(screen.queryByTestId('campaign-save-now-btn')).toBeNull();
+    expect(screen.queryByTestId('campaign-launch-resync-btn')).toBeNull();
+    expect(
+      screen.getByTestId('campaign-launch-conflict'),
+    ).not.toHaveTextContent(/Resync to launch/);
+  });
+
   function answer(status: number, body: unknown): Response {
     return {
       ok: status >= 200 && status < 300,
