@@ -20,6 +20,7 @@ import {
   RETURN_TO_GAME,
 } from '@/lib/multiplayer/homeDoorGame';
 
+import { welcomePath } from '../homeDoorWelcome';
 import { campaignRecordSchema, type ICampaignRecord } from './campaignCopy';
 import { isDoorAddress, type IDoorAddress } from './doorAddress';
 import {
@@ -97,7 +98,7 @@ export interface IDoorClient {
   identity(): Promise<DoorReply<IDoorIdentity>>;
   game(): Promise<DoorReply<IDoorGameInfo>>;
   /** The address that opens the game in this friend's browser, once. */
-  wayIn(): Promise<DoorReply<string>>;
+  wayIn(matchId: string): Promise<DoorReply<string>>;
   record(matchId: string, from: number): Promise<DoorReply<DoorRecordAnswer>>;
   /** The campaign's record as a guest may read it. */
   campaign(campaignId: string): Promise<DoorReply<ICampaignRecord>>;
@@ -236,12 +237,12 @@ export function createDoorClient(options: IDoorClientOptions): IDoorClient {
 
     game: () => ask('GET', '/api/door/game', gameSchema),
 
-    async wayIn() {
+    async wayIn(matchId) {
       const reply = await ask('POST', '/api/door/pass', passSchema);
       return reply.kind === 'answer'
         ? {
             kind: 'answer',
-            value: `http://${host}:${port}/door/enter?pass=${reply.value.pass}`,
+            value: `http://${host}:${port}${welcomePath(reply.value.pass, matchId)}`,
           }
         : reply;
     },

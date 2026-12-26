@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { loadReplayLibraryNdjson } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
-import { BATTLE_STARTED } from '@/lib/multiplayer/homeDoorGame';
+import { BATTLE_STARTED, RETURN_TO_GAME } from '@/lib/multiplayer/homeDoorGame';
 import { createHostedTurnDriver } from '@/lib/multiplayer/server/__tests__/hostedRecoveryTurn.test-helpers';
 import { storedRecord } from '@/lib/multiplayer/server/__tests__/storedMatchRecord.test-helpers';
 import {
@@ -804,4 +804,135 @@ it('refuses an address that is not at home and a wrong code', async () => {
     error: expect.stringContaining('not right'),
   });
   expect(games.list()).toEqual([]);
+});
+
+/** Opens the app's browser destination on the loopback stand-in for HOST. */
+const visit = (path: string, body?: URLSearchParams) =>
+  fetch('http://127.0.0.1:' + openDoor().port + path, {
+    method: body ? 'POST' : 'GET',
+    body,
+    redirect: 'manual',
+  });
+
+async function appLink(matchId: string): Promise<URL> {
+  const way = await games.wayIn(matchId);
+  if (!way.ok) throw new Error(way.error);
+  return new URL(way.value);
+}
+
+async function openLobby(matchId: string, roomCode: string) {
+  await leader.createMatch({
+    ...warmReconnectMeta,
+    matchId,
+    roomCode,
+    status: 'lobby',
+  });
+  expect(await door.open({ address: '127.0.0.1', matchId, roomCode })).toEqual({
+    ok: true,
+  });
+}
+
+it.each(['before Welcome', 'after Welcome', 'after the retry form opens'])(
+  'keeps the app’s chosen game when the host switches %s',
+  async (when) => {
+    await join();
+    const selected = 'd49117e4-8e91-4315-809f-b3c19c1219b1';
+    const other = 'd49117e4-8e91-4315-809f-b3c19c1219b0';
+    await openLobby(selected, 'GHJ789');
+    expect(
+      await games.join({
+        address: HOST + ':3816',
+        code: openDoor().code,
+        name: 'Blair',
+      }),
+    ).toMatchObject({ ok: true, value: { matchId: selected } });
+    const url = await appLink(selected);
+    const welcome = () => visit(url.pathname + url.search);
+    const chosen = '/multiplayer/lobby/GHJ789?game=' + selected;
+    let retry: string | undefined;
+    if (when !== 'before Welcome') {
+      const first = await welcome();
+      expect(first.status).toBe(200);
+      const page = await first.text();
+      expect(page).toContain('href="' + chosen + '"');
+      expect(page).toContain('content="0;url=' + chosen + '"');
+      if (when === 'after the retry form opens') {
+        const expired = await welcome();
+        expect(expired.status).toBe(403);
+        const form = await expired.text();
+        expect(form).toContain('action="' + RETURN_TO_GAME + '"');
+        retry = form.match(/name="returnMatchId" value="([^"]+)"/)?.[1];
+        expect(retry).toBe(selected);
+      }
+    }
+    await openLobby(other, 'DEF567');
+    if (when === 'after Welcome') {
+      const refused = await visit(chosen);
+      expect(refused.status).toBe(403);
+      expect(await refused.text()).toContain('href="/?game=' + selected + '"');
+    } else {
+      const result = retry
+        ? await visit(
+            RETURN_TO_GAME,
+            new URLSearchParams({
+              returnMatchId: retry,
+              code: openDoor().code,
+              name: 'Blair',
+            }),
+          )
+        : await welcome();
+      expect(result.status).toBe(retry ? 412 : 403);
+      const page = await result.text();
+      expect(page).toContain(
+        'href="/?game=' + other + '">Open the Current Game',
+      );
+      expect(page).not.toContain('<form');
+      expect(page).not.toContain('http-equiv="refresh"');
+    }
+    expect(leader.homeGuests.list(other)).toEqual([]);
+    expect(
+      games
+        .list()
+        .map((row) => row.matchId)
+        .sort(),
+    ).toEqual([MATCH, selected].sort());
+  },
+);
+
+it('opens an older app link but asks before offering a game when it is spent', async () => {
+  await join();
+  const url = await appLink(MATCH);
+  url.searchParams.delete('game');
+  const legacy = () => visit(url.pathname + url.search);
+  const first = await legacy();
+  expect(first.status).toBe(200);
+  expect(await first.text()).toContain(
+    'href="/multiplayer/lobby/ABC234?game=' + MATCH + '"',
+  );
+  const spent = await legacy();
+  expect(spent.status).toBe(403);
+  const page = await spent.text();
+  expect(page).toContain('href="/?game=' + MATCH + '">Open the Current Game');
+  expect(page).not.toContain('<form');
+});
+
+it('keeps the app’s chosen game while the host is sharing only designs', async () => {
+  await join();
+  const url = await appLink(MATCH);
+  await door.close();
+  await door.share(
+    {
+      unitId: 'archer',
+      version: 1,
+      name: 'Archer',
+      filename: 'Archer.mtf',
+      text: 'chassis:Archer\n',
+    },
+    '127.0.0.1',
+  );
+  const reply = await visit(url.pathname + url.search);
+  expect(reply.status).toBe(403);
+  const page = await reply.text();
+  expect(page).toContain('href="/?game=' + MATCH + '"');
+  expect(page).not.toContain('<form');
 });
