@@ -476,11 +476,12 @@ it('won’t accept swapped assets, broken lengths or an out-of-range index', asy
   expect(() => decodeMiniature(buf(), identity)).toThrow(/index/i);
 });
 describe('light on a plate with narrow borders', () => {
-  /** Largest tilt in degrees of the light at the corners of a square plate, 20
-   * wide, that falls away by `slope` degrees in a border 1 wide. */
+  /** Largest angle in degrees between the light at a corner and the triangle it
+   * is drawn on, for a square plate, 20 wide, and for the border 1 wide around
+   * it that falls away by `slope` degrees. */
   function tilt(slope: number, finishes?: Parameters<typeof partition>[2]) {
     const [w, b, drop] = [10, 1, Math.tan((slope * Math.PI) / 180)];
-    const plate = {
+    const source = {
       positions: Float32Array.of(
         ...[-w, -w, 50, w, -w, 50, w, w, 50, -w, w, 50],
         ...[-w - b, -w - b, 50 - drop, w + b, -w - b, 50 - drop],
@@ -491,35 +492,57 @@ describe('light on a plate with narrow borders', () => {
         ...[6, 7, 3, 6, 3, 2, 7, 4, 0, 7, 0, 3],
       ),
     };
-    let worst = 0;
+    const angles = { plate: [] as number[], border: [] as number[] };
     const flat = { ...profile, height: 100 };
-    for (const { positions, normals } of partition(plate, flat, finishes))
-      for (let i = 0; i < positions.length; i += 3)
-        // The plate's own corners: the border's light leans by its slope.
-        if (
-          positions[i + 2] === 50 &&
-          normals[i + 2] > Math.cos((0.9 * slope * Math.PI) / 180)
-        )
-          worst = Math.max(
-            worst,
-            (Math.acos(Math.min(1, normals[i + 2])) * 180) / Math.PI,
-          );
-    return worst;
+    for (const surface of partition(source, flat, finishes)) {
+      const { positions, normals, indices } = surface;
+      for (let i = 0; i < indices.length; i += 3) {
+        const corners = [...indices.subarray(i, i + 3)];
+        const part = corners.every((c) => positions[c * 3 + 2] === 50)
+          ? 'plate'
+          : 'border';
+        const x = corners.reduce((sum, c) => sum + positions[c * 3], 0);
+        const y = corners.reduce((sum, c) => sum + positions[c * 3 + 1], 0);
+        // The border on each side leans away from the middle of the plate.
+        const lean = part === 'plate' ? 0 : Math.sin((slope * Math.PI) / 180);
+        const face =
+          Math.abs(x) > Math.abs(y)
+            ? [Math.sign(x) * lean, 0]
+            : [0, Math.sign(y) * lean];
+        const up = Math.sqrt(1 - lean * lean);
+        for (const c of corners) {
+          const cosine =
+            normals[c * 3] * face[0] +
+            normals[c * 3 + 1] * face[1] +
+            normals[c * 3 + 2] * up;
+          angles[part].push((Math.acos(Math.min(1, cosine)) * 180) / Math.PI);
+        }
+      }
+    }
+    // Two triangles on the plate and two on each side of the border.
+    expect([angles.plate.length, angles.border.length]).toEqual([6, 24]);
+    return {
+      plate: Math.max(...angles.plate),
+      border: Math.max(...angles.border),
+    };
   }
   const armor = { group: G.Upper, material: M.Armor };
   const painted = Array.from({ length: 8 }, () => armor);
 
   it('stops at the edges of a plate on a body painted by part', () => {
-    expect(tilt(30, painted)).toBe(0);
-    expect(tilt(15, painted)).toBe(0);
+    for (const slope of [15, 30]) {
+      const { plate, border } = tilt(slope, painted);
+      expect(plate).toBe(0);
+      expect(border).toBeCloseTo(0, 1);
+    }
   });
 
   // Exact value: half or double the weight would also look flat enough.
   it('runs on over a small turn, where the large plate outweighs its border', () => {
-    expect(tilt(13, painted)).toBeCloseTo(1.33, 2);
+    expect(tilt(13, painted).plate).toBeCloseTo(1.33, 2);
   });
 
   it('leaves printed models as they are', () => {
-    expect(tilt(30)).toBeCloseTo(17.26, 1);
+    expect(tilt(30).plate).toBeCloseTo(17.26, 1);
   });
 });
