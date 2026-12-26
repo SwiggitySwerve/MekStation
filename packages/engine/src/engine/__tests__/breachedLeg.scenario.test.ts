@@ -30,6 +30,7 @@ import {
   getMaxMP,
   resolveRuntimeMovementCapability,
 } from '@/utils/gameplay/movement';
+import { rollChainWhipSnare } from '@/utils/gameplay/physicalAttacks/chainWhip';
 import { calculatePSRModifiers } from '@/utils/gameplay/pilotingSkillRolls';
 import { groundUnder } from '@/utils/gameplay/pilotingSkillRolls/ground';
 import { buildPsrUnitModifierInputs } from '@/utils/gameplay/pilotingSkillRolls/unitModifierInputs';
@@ -311,4 +312,17 @@ describe('a breached leg', () => {
       location: refusal,
     });
   });
+});
+
+it('keeps a chain whip from snaring a breached leg only with the rule', () => {
+  const snared = (rules: readonly string[], struck: 'left_leg' | 'right_leg') =>
+    rollChainWhipSnare(
+      { attackType: 'chain-whip' } as Parameters<typeof rollChainWhipSnare>[0],
+      { hit: true, toHitNumber: 7, hitLocation: struck },
+      unitOf(hit(battle(rules).log, 'left_leg')),
+      () => 6,
+    );
+  expect(snared([], 'left_leg')).toBe(true);
+  expect(snared(ON, 'left_leg')).toBe(false);
+  expect(snared(ON, 'right_leg')).toBe(true);
 });

@@ -23,6 +23,7 @@ import {
   hexDistance,
   hexEquals,
 } from '@/utils/gameplay/hexMath';
+import { lostLocations } from '@/utils/gameplay/legDamage';
 import { inPlaceStandUpPlan } from '@/utils/gameplay/movement/standInPlace';
 import {
   calculatePhysicalDamage,
@@ -142,7 +143,7 @@ function blow(striker: IAIUnitState, target: IAIUnitState): number {
       attackerProne: by.prone,
       attackerStuck: by.isStuck,
       attackerIsQuad: by.isQuad,
-      attackerDestroyedLocations: by.destroyedLocations,
+      attackerDestroyedLocations: lostLocations(by),
       targetUnitType: at.unitType,
       ...physicalAttackCircumstances(by, at),
     };

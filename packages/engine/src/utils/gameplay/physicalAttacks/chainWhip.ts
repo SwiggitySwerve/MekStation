@@ -22,6 +22,7 @@ import type { D6Roller } from '../diceTypes';
 import type { IPhysicalAttackInput, IPhysicalAttackResult } from './types';
 
 import { type ChainWhipArm, chainWhipPartnerId } from '../chainWhipHold';
+import { type ILegState, isLegLost } from '../legDamage';
 import { isLegLocation } from '../legLocations';
 import { armShields, shieldCapacity } from '../shields';
 import { getUnitOperability } from '../unitOperability';
@@ -38,9 +39,8 @@ export const CHAIN_WHIP_SNARE_PSR = {
 export function rollChainWhipSnare(
   attack: IPhysicalAttackInput,
   result: Pick<IPhysicalAttackResult, 'hit' | 'toHitNumber' | 'hitLocation'>,
-  target: {
+  target: ILegState & {
     readonly destroyed?: boolean;
-    readonly destroyedLocations?: readonly string[];
     readonly isQuad?: boolean;
   },
   d6Roller: D6Roller,
@@ -51,7 +51,7 @@ export function rollChainWhipSnare(
     !result.hit ||
     location === undefined ||
     target.destroyed ||
-    target.destroyedLocations?.includes(location) ||
+    isLegLost(target, location) ||
     !isLegLocation(location, target)
   ) {
     return false;
