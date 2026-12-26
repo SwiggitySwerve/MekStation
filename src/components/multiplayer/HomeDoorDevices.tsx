@@ -85,13 +85,13 @@ function DeviceRequest({
       data-testid="home-door-request"
       role="group"
       aria-label={`Request from ${request.displayName}`}
-      className="flex min-w-0 flex-wrap items-end gap-2 py-2 [overflow-wrap:anywhere]"
+      className="flex min-w-0 flex-wrap items-center gap-2 py-2 [overflow-wrap:anywhere]"
     >
-      <div className="min-w-0 flex-1 basis-80 space-y-1">
+      <div className="max-w-md min-w-0 flex-1 basis-80 space-y-1">
         <div id={check} className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <div className="min-w-0">
             <h3 className="text-text-theme-primary font-semibold">
-              {inBattle ? 'Seat Request' : 'Join Request'}
+              {inBattle ? 'Move Seat' : 'Join Request'}
             </h3>
             <DeviceName {...request} />
           </div>
@@ -119,18 +119,20 @@ function DeviceRequest({
         )}
         <div id={reason}>
           {blocked ? (
-            <p>
-              No guest is away. Only an away guest’s seat can move. Decline or
-              wait.
-            </p>
+            <p>No guest is away. Decline or wait.</p>
           ) : (
             <>
+              <p>
+                {inBattle
+                  ? 'Allow remembers this device for future lobbies without a code.'
+                  : 'Allow lets this device join this game and future lobbies without a code.'}
+              </p>
               {inBattle && (
                 <p className="text-text-theme-primary">
                   {player ? (
                     <>
-                      Move <bdi>{player.label}’s</bdi> seat to {destination}?
-                      The old device disconnects.
+                      Allow moves <bdi>{player.label}’s</bdi> seat to{' '}
+                      {destination}. The old device disconnects.
                     </>
                   ) : (
                     <>
@@ -139,15 +141,13 @@ function DeviceRequest({
                   )}
                 </p>
               )}
-              <p>
-                Allow remembers this device. It can join future lobbies without
-                a code.
-              </p>
             </>
           )}
         </div>
       </div>
-      <div className="ml-auto flex items-center gap-2 max-sm:w-full">
+      <div
+        className={`flex items-center gap-2 max-sm:w-full ${inBattle ? 'ml-auto' : ''}`}
+      >
         <Button
           variant={blocked ? 'secondary' : 'ghost'}
           aria-describedby={check}
@@ -198,9 +198,12 @@ export function HomeDoorDevices({
 
   const primary = requests.length === 1;
   return (
-    <fieldset disabled={busy} className="mt-2 min-w-0 space-y-1">
+    <fieldset
+      disabled={busy}
+      className="my-2 min-w-0 space-y-2 max-md:[&_button]:scroll-mb-36"
+    >
       {requests.length > 0 && (
-        <div className="border-border-theme divide-border-theme divide-y border-t">
+        <div className="border-border-theme divide-border-theme divide-y border-y">
           {requests.map((request) => (
             <DeviceRequest
               key={request.requestId}
@@ -219,8 +222,10 @@ export function HomeDoorDevices({
           className="border-border-theme-subtle rounded border max-md:[&>summary]:min-h-11"
         >
           <p id={forgetEffect}>
-            Forget disconnects the device. It will need approval or a code to
-            join again.
+            Forget disconnects the device.{' '}
+            {inBattle
+              ? 'It needs your approval to rejoin this battle.'
+              : 'It needs approval or a code to join again.'}
           </p>
           {numbers.some(Boolean) && (
             <p>Matching devices are numbered in the order you allowed them.</p>

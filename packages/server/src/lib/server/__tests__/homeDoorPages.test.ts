@@ -46,6 +46,12 @@ it('gives the code form a touch-sized primary action without changing submission
   expect(form.method).toBe('post');
   expect(form.getAttribute('action')).toBe('/door');
   expect(new FormData(form).get('code')).toBe('ABCD1234');
+  expect(form.querySelector('#code')).toHaveAccessibleDescription(
+    'Code filled from your invitation.',
+  );
+  expect(document.body).not.toHaveTextContent(
+    /leave it blank|or ask the host/i,
+  );
   expect(form.querySelector('[autofocus]')).toBe(
     form.elements.namedItem('name'),
   );
@@ -56,13 +62,16 @@ it('gives the code form a touch-sized primary action without changing submission
   expectIncomplete(form);
   form.querySelector('input[name="name"]')!.setAttribute('value', 'Robin');
   expect(form.checkValidity()).toBe(true);
+  expect(getComputedStyle(form.querySelector('#required')!).display).toBe(
+    'none',
+  );
   expectPrimary(submit);
 });
 
 it('explains both paths before the fields and offers recovery without guessing why', () => {
   show((res) => writeEntryPage(res, 200));
   expect(document.querySelector('main')!.textContent).toMatch(
-    /invitation code[\s\S]+ask the host[\s\S]+Code[\s\S]+Your Name[\s\S]+Returning\?/,
+    /Enter your name[\s\S]+invitation code[\s\S]+ask the host[\s\S]+Returning\?[\s\S]+Invitation Code[\s\S]+Your Name/,
   );
   expect(document.body).toHaveTextContent(
     /if your seat didn’t open here.*device that controls it/i,
@@ -85,6 +94,19 @@ it('explains both paths before the fields and offers recovery without guessing w
   expect(document.querySelector('#code')).toHaveAttribute(
     'placeholder',
     'XXXX XXXX',
+  );
+});
+
+it('puts seat recovery before the form even when the game is selected', () => {
+  show((res) => writeEntryPage(res, 200, '', '', 'battle-A'));
+  const form = document.querySelector('form')!;
+  expect(form.previousElementSibling).toHaveTextContent(
+    /Returning.*Ask to Join.*request a move/i,
+  );
+  expect(new FormData(form).get('returnMatchId')).toBe('battle-A');
+  expect(form).toHaveAttribute('action', '/door/return');
+  expect(document.body).not.toHaveTextContent(
+    /no active seat|lost your seat|switched devices|revoked/i,
   );
 });
 
@@ -120,7 +142,7 @@ it('explains a stopped wait without attributing a decline or losing the game', (
   expect(show((res) => writeRefusal(res, 'battle-A'))).toBe(403);
   expect(document.querySelector('h1')).toHaveTextContent('Request Unavailable');
   expect(document.body).toHaveTextContent(
-    /couldn’t confirm approval.*stop waiting.*invitation.*Home Network.*Returning\?/i,
+    /Ask the host.*invitation.*Home Network.*couldn’t confirm approval.*stop waiting.*Returning\?/i,
   );
   expect(document.body).not.toHaveTextContent(
     /declined|expired|switched devices|browser you joined with/i,
@@ -140,6 +162,9 @@ it('helps a guest check a bookmark before going ahead', () => {
   expect(document.querySelector('h1')?.textContent).toBe('Check the Battle');
   expect(document.querySelector('meta[http-equiv="refresh"], form')).toBeNull();
   expect(document.querySelectorAll('a')).toHaveLength(1);
+  expect(document.querySelector('h1 + p')).toHaveTextContent(
+    /^Ask the host to confirm/i,
+  );
   expect(document.body.textContent).toMatch(/different battle[\s\S]+new link/);
   expect(document.querySelector('a')?.previousElementSibling).toHaveTextContent(
     /only if the host confirms/i,
@@ -186,6 +211,10 @@ it('puts a rejected code beside its correction and preserves the selected game',
   const alert = document.querySelector('[role="alert"]')!;
   const code = document.querySelector('#code')!;
   expect(code.nextElementSibling).toBe(alert);
+  expect(document.querySelector('main p')).toBe(alert);
+  expect(alert.nextElementSibling).toHaveTextContent(
+    /Check.*8-character.*host.*Home Network/i,
+  );
   expect(alert.nextElementSibling).toHaveTextContent(/Home Network/);
   expectIncomplete(document.querySelector('form')!);
   expect(code).toHaveAttribute('aria-invalid', 'true');
@@ -203,6 +232,21 @@ it('puts a rejected code beside its correction and preserves the selected game',
   expect(document.querySelector('input[name="returnMatchId"]')).toHaveValue(
     'a',
   );
+});
+
+it('leads with a retry problem without repeating the normal invitation instructions', () => {
+  const problem = 'Too many requests. Try again in two minutes.';
+  show((res) => writeEntryPage(res, 429, problem, '', 'battle-A'));
+  expect(document.querySelector('h1 + [role="alert"]')).toHaveTextContent(
+    problem,
+  );
+  expect(
+    document.querySelector('form')?.previousElementSibling,
+  ).toHaveTextContent(problem);
+  expect(document.querySelector('form')).toHaveAccessibleDescription(problem);
+  expect(
+    new FormData(document.querySelector('form')!).get('returnMatchId'),
+  ).toBe('battle-A');
 });
 
 it.each([undefined, 'a'])(

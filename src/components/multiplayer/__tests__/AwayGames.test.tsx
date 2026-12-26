@@ -271,6 +271,8 @@ it('puts the mismatch before retry and switching, even if the saved row disappea
   });
   expect(warning).toAppearBefore(other);
   expect(other).toHaveClass('border-transparent');
+  expect(other).toAppearBefore(screen.getByText(/opens in your browser/));
+  expect(other).toHaveClass('scroll-mb-24');
   fireEvent.click(retry);
   await waitFor(() => expect(posted).toHaveLength(2));
   expect(posted[1]).toMatchObject({ returnMatchId: 'chosen', name: 'Robin' });
@@ -288,6 +290,54 @@ it('puts the mismatch before retry and switching, even if the saved row disappea
   expect(screen.queryByText(/different game open/)).toBeNull();
   expect(posted).toHaveLength(2);
 });
+
+it('identifies matching seats by join order before their actions and keeps the chosen one on retry', async () => {
+  const earlier = { ...game, state: 'needs-code' as const };
+  const later = {
+    ...earlier,
+    matchId: 'private-id',
+    joinedAt: '2026-12-24T12:00:02.000Z',
+  };
+  games = [later, earlier];
+  refusal = DIFFERENT_GAME;
+  render(<AwayGames />);
+  const actions = await screen.findAllByRole('button', {
+    name: 'Enter Code for Robin',
+  });
+  expect(actions).toHaveLength(2);
+  expect(actions[0]).toHaveAccessibleDescription(/Joined Later/);
+  expect(actions[1]).toHaveAccessibleDescription(/Joined Earlier/);
+  expect(screen.getByText('Joined Later')).toAppearBefore(actions[0]);
+  expect(screen.getByText('Joined Earlier')).toAppearBefore(actions[1]);
+  expect(screen.getByTestId('away-games')).not.toHaveTextContent('private-id');
+  fireEvent.click(actions[1]);
+  const ask = screen.getByRole('button', { name: 'Ask to Join' });
+  expect(screen.getByText('Joined Earlier')).toAppearBefore(ask);
+  expect(screen.getByText('Joined Later')).toAppearBefore(
+    screen.getByRole('button', { name: 'Enter Code for Robin' }),
+  );
+  fireEvent.click(ask);
+  const retry = await screen.findByRole('button', { name: 'Retry as Robin' });
+  expect(screen.getByText('Joined Earlier')).toAppearBefore(retry);
+  expect(posted).toEqual([
+    expect.objectContaining({ action: 'ask', returnMatchId: earlier.matchId }),
+  ]);
+  expect(window.open).not.toHaveBeenCalled();
+});
+
+it.each([game.joinedAt, '2026-12-24T12:00:00.500Z'])(
+  'uses local labels when visible join times tie at %s',
+  async (joinedAt) => {
+    games = [game, { ...game, matchId: 'second', joinedAt }];
+    render(<AwayGames />);
+    const buttons = await screen.findAllByRole('button', {
+      name: 'Open the Game as Robin',
+    });
+    expect(buttons[0]).toHaveAccessibleDescription(/Battle 1 of 2/);
+    expect(buttons[1]).toHaveAccessibleDescription(/Battle 2 of 2/);
+    expect(screen.queryByText(/Joined Earlier|Joined Later/)).toBeNull();
+  },
+);
 
 it('distinguishes saved seats sharing a host without favouring a different game', async () => {
   games = [
@@ -455,6 +505,10 @@ it('labels another invitation and keeps both saved choices available under the n
   expect(screen.getByLabelText('Your Name')).toHaveValue('Dana');
   const join = screen.getByRole('button', { name: 'Join Game' });
   expect(join).toHaveAccessibleDescription(/address and code are required/i);
+  expect(screen.queryByRole('button', { name: 'Ask to Join' })).toBeNull();
+  expect(screen.getByLabelText('Address')).toHaveAccessibleDescription(
+    /enter the address and your name to see Ask to Join/i,
+  );
   expect(join).not.toHaveClass('bg-accent');
   const saved = screen.getByRole('heading', { name: 'Saved Games' });
   expect(join).toAppearBefore(saved);
@@ -642,6 +696,7 @@ it('places the request before the separate code route and keeps the browser note
   const join = screen.getByRole('button', { name: 'Join Game' });
   expect(code).toAppearBefore(join);
   expect(join).toHaveAccessibleDescription(/code is required/i);
+  expect(join).toHaveAccessibleDescription(/code is required for Join Game/i);
   expect(join).toAppearBefore(screen.getByText(/opens in your browser/));
   expect(posted).toEqual([]);
 });

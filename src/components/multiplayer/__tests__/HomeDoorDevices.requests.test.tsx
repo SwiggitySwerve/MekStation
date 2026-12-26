@@ -198,3 +198,54 @@ it('puts the pending decision before setup and hands priority back after Decline
     global.fetch = original;
   }
 });
+
+it('keeps the transfer prerequisite and consequence next to Allow, separate from future access', () => {
+  const awayPlayers = [{ playerId: 'away', displayName: 'Robin' }];
+  render(
+    <HomeDoorDevices
+      status={{ ...status, awayPlayers }}
+      inBattle
+      onDecide={decide}
+    />,
+  );
+  expect(screen.getByRole('heading', { name: 'Move Seat' })).toBeVisible();
+  const allow = screen.getByRole('button', { name: 'Allow' });
+  expect(allow).toHaveAccessibleDescription(
+    /future lobbies.*Choose an away player.*Sky’s browser/,
+  );
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'away' } });
+  expect(allow).toHaveAccessibleDescription(
+    /future lobbies.*Allow moves Robin’s seat to Sky’s browser.*old device disconnects/,
+  );
+});
+
+it('identifies the current game as the destination for a new arrival', () => {
+  render(
+    <HomeDoorDevices status={status} inBattle={false} onDecide={decide} />,
+  );
+  expect(
+    screen.getByRole('button', { name: 'Allow' }),
+  ).toHaveAccessibleDescription(
+    /Sky · Browser.*Grape.*join this game.*future lobbies without a code/,
+  );
+});
+
+it('explains that a forgotten device needs host approval to rejoin a running battle', () => {
+  render(
+    <HomeDoorDevices
+      status={{
+        ...status,
+        requests: [],
+        devices: [{ displayName: 'Pat', deviceId: 'phone', kind: 'browser' }],
+      }}
+      inBattle
+      onDecide={decide}
+    />,
+  );
+  fireEvent.click(screen.getByText('Remembered Devices'));
+  const forget = screen.getByRole('button', { name: 'Forget' });
+  expect(forget).toHaveAccessibleDescription(
+    /disconnects.*approval to rejoin this battle/,
+  );
+  expect(forget).not.toHaveAccessibleDescription(/code/);
+});

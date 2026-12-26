@@ -48,7 +48,7 @@ input::placeholder{color:#a2acb3;opacity:1}
 input + .problem{margin-top:.5rem}
 strong{color:#f6f4ed}
 main:has(> a:last-child){margin-top:22svh}
-details,.returning,.alternative{margin-top:1.5rem;padding-top:1rem;border-top:1px solid #394249}
+details,form + .returning,a + .returning,.alternative{margin-top:1.5rem;padding-top:1rem;border-top:1px solid #394249}
 .returning,.alternative{font-size:.875rem}
 .word{margin:1.5rem 0;text-align:center}
 .word strong{display:block;font-size:2.5rem;line-height:1.2;color:#fbbf24}
@@ -61,7 +61,7 @@ button:hover,a:hover{background:#f59e0b}
 form button + button,.alternative a{margin-top:.5rem}
 ${OUTLINED}{background:transparent;border-color:#87929a;color:inherit}
 ${OUTLINED}:hover{background:#14181a}
-#name:valid + .required{visibility:hidden}
+#name:valid + .required{display:none}
 input:focus,:focus-visible{outline:2px solid #f6f4ed;outline-offset:2px}`;
 
 export function writePage(
@@ -96,6 +96,11 @@ export function writeEntryPage(
   const codeError = status === 401;
   const focusCode = !code && (!problem || codeError);
   const codeAttributes = code ? `value="${code}"` : 'placeholder="XXXX XXXX"';
+  const codeHint = code
+    ? 'Code filled from your invitation.'
+    : codeError
+      ? 'Check the 8-character code on the host’s Home Network panel.'
+      : 'Use the host’s Home Network code.';
   // Keep one name and match selection for both submissions. During a battle
   // the request stays visible while the lobby code is behind the disclosure.
   const nameField = `<label for="name">Your Name</label>
@@ -107,7 +112,7 @@ ${returnMatchId ? `<input type="hidden" name="returnMatchId" value="${encodeURIC
 <label for="code">Invitation Code</label>
 <input id="code" name="code" autocomplete="off" autocapitalize="characters" required maxlength="16" ${codeAttributes} aria-describedby="${codeError ? 'problem ' : ''}code-hint"${codeError ? ' aria-invalid="true"' : ''}${focusCode ? ' autofocus' : ''}>
 ${codeError ? alert : ''}
-<p id="code-hint" class="hint">Use the host’s current Home Network code.${started ? '' : ' Or leave it blank and choose Ask to Join.'}</p>
+<p id="code-hint" class="hint">${codeHint}${started || code ? '' : ' Leave it blank for Ask to Join.'}</p>
 ${started ? '' : nameField}
 <button type="submit"${started ? ' class="secondary"' : ''}>${started ? 'Join Open Lobby' : 'Join Game With Code'}</button>
 ${started ? '' : ask}
@@ -126,14 +131,19 @@ ${ask}
 ${form}</details>`,
     );
   }
+  const introduction =
+    !problem && !code
+      ? `<p>Enter your name to use an invitation code or ask the host to let you in.</p>
+${RETURN_HELP}`
+      : '';
   writePage(
     res,
     status,
     `<h1>Join a Game</h1>
 ${codeError ? '' : alert}
-<p>Use an invitation code or ask the host to let you in with just your name.</p>
+${introduction}
 ${form}
-${RETURN_HELP}`,
+${introduction ? '' : RETURN_HELP}`,
   );
 }
 
@@ -165,7 +175,7 @@ export function writeBookmarkChoice(
     res,
     status,
     `<h1>Check the Battle</h1>
-<p>The host may have a different battle open. If so, close this page and ask for a new link.</p>
+<p>Ask the host to confirm which battle is open. If it’s a different battle, close this page and ask for a new link.</p>
 <p><strong>Continue only if the host confirms this is your battle.</strong></p>
 <a href="${confirmedPage}">Open the Current Game</a>`,
   );
@@ -198,8 +208,8 @@ export function writeRefusal(
     res,
     403,
     `<h1>Request Unavailable</h1>
-<p>If you asked to join, this page couldn’t confirm approval. You can stop waiting.</p>
-<p>Ask the host for a new invitation or the current Home Network code.</p>
+<p>Ask the host for a new invitation or the code under Home Network.</p>
+<p>Waiting to join? We couldn’t confirm approval. You can stop waiting.</p>
 <a href="${homeEntry(returnMatchId)}">Back to Join Options</a>
 ${RETURN_HELP}`,
   );

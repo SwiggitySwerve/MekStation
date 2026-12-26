@@ -16,7 +16,7 @@ import type {
 
 import { Button, buttonClasses, Input, Notice } from '@/components/ui';
 import { LogSign } from '@/components/ui/Log';
-import { KindSign } from '@/components/ui/LogKind';
+import { KindSign, LOG_KINDS } from '@/components/ui/LogKind';
 import { parseDoorAddress } from '@/lib/multiplayer/doorAddress';
 import { DEVICE_WAIT_MS } from '@/lib/multiplayer/homeDoorDevices';
 import { DIFFERENT_GAME } from '@/lib/multiplayer/homeDoorGame';
@@ -76,6 +76,34 @@ const status: Record<AwayGameState, React.ReactElement> = {
     </p>
   ),
 };
+
+/** Distinguish only matching returns in this list. A host can reuse a name and address. */
+function seatLabel(
+  game: IAwayGame,
+  games: readonly IAwayGame[],
+): string | null {
+  const peers = games.filter(
+    (other) =>
+      other.state !== 'finished' &&
+      other.displayName === game.displayName &&
+      other.address === game.address,
+  );
+  if (peers.length < 2 || !peers.includes(game)) return null;
+  const kind = LOG_KINDS[game.kind].word;
+  const sameKind = peers.filter((other) => other.kind === game.kind);
+  if (sameKind.length === 1) return kind;
+  if (sameKind.length === 2) {
+    const other = sameKind[0] === game ? sameKind[1] : sameKind[0];
+    const here = Date.parse(game.joinedAt);
+    const there = Date.parse(other.joinedAt);
+    if (
+      Number.isFinite(here - there) &&
+      joinTime.format(here) !== joinTime.format(there)
+    )
+      return here > there ? 'Joined Later' : 'Joined Earlier';
+  }
+  return `${kind} ${sameKind.indexOf(game) + 1} of ${sameKind.length}`;
+}
 
 async function ask<T>(body?: object, signal?: AbortSignal): Promise<T> {
   const res = await fetch(URL_PATH, {
@@ -298,7 +326,7 @@ export function AwayGames({
   const source = selected
     ? 'Check the address under Home Network on the host’s screen.'
     : 'Find the address and code under Home Network on your friend’s computer.';
-  const explainRequest = !mismatch && !codeFirst && !lacksPassword;
+  const explainRequest = !formError && !lacksPassword;
   const progress = retried ? 'Retrying…' : 'Joining…';
   const joinLabel = selected
     ? `${mismatch ? 'Retry' : 'Join Game'} as ${form.name.trim() || selected.displayName}`
@@ -317,8 +345,8 @@ export function AwayGames({
   const checkName = fresh && 'Check your name.';
   const ready = form.address.trim() && form.name.trim() && form.code.trim();
   const required = form.address.trim()
-    ? 'Code is required to join without asking.'
-    : 'Address and code are required to join without asking.';
+    ? 'A code is required for Join Game.'
+    : 'Address and code are required for Join Game.';
   // Keep the local room code secondary while a guest asks or waits here.
   const joining = Boolean(canAsk || ready || waiting);
   useEffect(() => {
@@ -370,20 +398,22 @@ export function AwayGames({
     const action = open ? 'Open the Game' : 'Enter Code';
     const seat = open ? 'as' : 'for';
     const label = multiple || title ? `${action} ${seat} ${name}` : action;
-    const actionButton = !inForm && (open || state === 'needs-code') && (
+    const distinction = seatLabel(game, games);
+    const actionable = !inForm && (open || state === 'needs-code');
+    const compact = title && !distinction && actionable;
+    const actionButton = actionable && (
       <Button
         className="scroll-mb-24"
         type="button"
         variant={primary ? 'primary' : 'secondary'}
         fullWidth
         disabled={busy}
-        aria-describedby={title ? `${id}-status ${id}` : id}
+        aria-describedby={compact ? `${id}-status ${id}` : id}
         onClick={() => returnTo(game)}
       >
         {busy && sameGame ? 'Opening…' : label}
       </Button>
     );
-    const compact = Boolean(title && actionButton);
     return (
       <Row
         key={game.matchId}
@@ -405,7 +435,13 @@ export function AwayGames({
             </h3>
           )}
           <p className={savedFirst && !multiple ? 'text-base' : undefined}>
-            <KindSign kind={game.kind} /> Host at {game.address}
+            <KindSign kind={game.kind} />{' '}
+            {distinction && (
+              <strong className="text-text-theme-primary mr-2">
+                {distinction}
+              </strong>
+            )}
+            Host at {game.address}
           </p>
           {(multiple || inForm) && Number.isFinite(joined.getTime()) && (
             <time className="block" dateTime={game.joinedAt}>
@@ -431,7 +467,7 @@ export function AwayGames({
             Read the Campaign
           </Link>
         )}
-        {!title && actionButton}
+        {!compact && actionButton}
       </Row>
     );
   }
@@ -453,6 +489,19 @@ export function AwayGames({
         <p>A copy of each battle is kept here once it is over.</p>
       )}
     </>
+  );
+
+  const otherInvitation = (
+    <Button
+      type="button"
+      variant="ghost"
+      className="mt-2 scroll-mb-24"
+      fullWidth
+      disabled={busy}
+      onClick={switchGame}
+    >
+      Join a Different Game by Invitation
+    </Button>
   );
 
   const request = canAsk && (
@@ -490,7 +539,11 @@ export function AwayGames({
       className="text-text-theme-secondary text-sm [overflow-wrap:anywhere]"
     >
       {savedFirst && saved}
-      <div hidden={folded} ref={panel} className="scroll-mt-24 space-y-2">
+      <div
+        hidden={folded}
+        ref={panel}
+        className="scroll-mt-16 space-y-2 md:scroll-mt-24"
+      >
         {formTitle && (
           <h3 className="text-text-theme-primary text-lg font-semibold">
             {formTitle}
@@ -530,7 +583,9 @@ export function AwayGames({
               {mismatch && <strong>Retry when the host confirms. </strong>}
               {mismatch ? advice : source}
               {explainRequest &&
-                ' Use your name and the address to ask to join without a code.'}
+                (canAsk
+                  ? ' Ask to join without a code.'
+                  : ' Enter the address and your name to see Ask to Join.')}
             </p>
             <form
               className="space-y-2"
@@ -594,6 +649,7 @@ export function AwayGames({
                 </Button>
               </div>
               {codeFirst && request}
+              {form.returnMatchId && otherInvitation}
               <p id="home-result" className="text-text-theme-secondary text-sm">
                 {(title || canAsk) &&
                   !retryAsk &&
@@ -609,18 +665,7 @@ export function AwayGames({
           </>
         )}
       </div>
-      {(folded || form.returnMatchId) && !waiting && (
-        <Button
-          type="button"
-          variant="ghost"
-          className="mt-2"
-          fullWidth
-          disabled={busy}
-          onClick={switchGame}
-        >
-          Join a Different Game by Invitation
-        </Button>
-      )}
+      {folded && otherInvitation}
       {!savedFirst && saved}
     </div>
   );
