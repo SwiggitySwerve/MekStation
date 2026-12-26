@@ -18,6 +18,8 @@ import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { Notice } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
+import { hidesInformation } from '@/utils/gameplay/hiddenInformation';
 
 // =============================================================================
 // Props
@@ -26,6 +28,8 @@ import { Notice } from '@/components/ui';
 export interface CoopParticipationPickerProps {
   /** Display name of the player making the choice. */
   readonly playerName: string;
+  /** The host's setting, empty for open play. Guests have no setting. */
+  readonly hostHiddenInformation?: string;
   /** The player's current participation choice. */
   readonly value: CoopParticipationChoice;
   /** Called when the player changes their choice. */
@@ -51,22 +55,11 @@ export interface CoopParticipationPickerProps {
 interface IOption {
   readonly choice: CoopParticipationChoice;
   readonly label: string;
-  readonly description: string;
 }
 
 const OPTIONS: readonly IOption[] = [
-  {
-    choice: 'deploy',
-    label: 'Deploy onto the map',
-    description:
-      'Your force enters the encounter and you command it on the tactical map.',
-  },
-  {
-    choice: 'command-hq',
-    label: 'Remain in Command HQ',
-    description:
-      'You skip the map this mission and keep full access to campaign management while the battle runs.',
-  },
+  { choice: 'deploy', label: 'Deploy on the Map' },
+  { choice: 'command-hq', label: 'Remain in Command HQ' },
 ];
 
 // =============================================================================
@@ -78,6 +71,7 @@ const OPTIONS: readonly IOption[] = [
  */
 export function CoopParticipationPicker({
   playerName,
+  hostHiddenInformation,
   value,
   onChange,
   otherPlayerChoice,
@@ -86,6 +80,20 @@ export function CoopParticipationPicker({
   children,
 }: CoopParticipationPickerProps): React.ReactElement {
   const noForceId = useId();
+  const hidden = hidesInformation({ hiddenInformation: hostHiddenInformation });
+  const descriptions: Record<CoopParticipationChoice, string> =
+    hostHiddenInformation === undefined
+      ? {
+          deploy: 'Command your force on the battlefield.',
+          'command-hq': 'Manage the campaign without deploying a force.',
+        }
+      : {
+          deploy: hidden
+            ? 'Command your force. The app referees and reveals enemies by sight.'
+            : 'Command your force and decide the result of custom objectives.',
+          'command-hq':
+            'As game master, you see both sides and decide the result of custom objectives.',
+        };
   // A launch is blocked when BOTH players chose `command-hq` — there is
   // no one to fight the mission.
   const wouldBlockLaunch =
@@ -94,6 +102,10 @@ export function CoopParticipationPicker({
   return (
     <CampaignPanel
       title={`${playerName} — Mission Participation`}
+      note={
+        hidden &&
+        'For a custom objective, stay in Command HQ or turn off hidden information to deploy.'
+      }
       level={3}
       data-testid="coop-participation-picker"
     >
@@ -116,18 +128,15 @@ export function CoopParticipationPicker({
                   : 'border-border-theme bg-surface-base/60 hover:border-border-theme w-full rounded-lg border p-3 text-left disabled:cursor-not-allowed disabled:opacity-60'
               }
             >
-              <div
-                className={
-                  selected
-                    ? 'text-sm font-semibold text-sky-200'
-                    : 'text-text-theme-secondary text-sm font-semibold'
-                }
+              <span
+                className={`flex items-center justify-between gap-2 text-sm font-semibold ${selected ? 'text-sky-200' : 'text-text-theme-secondary'}`}
               >
                 {option.label}
-              </div>
-              <div className="text-text-theme-secondary mt-1 text-xs">
-                {option.description}
-              </div>
+                {selected && <AppIcon name="check" />}
+              </span>
+              <span className="text-text-theme-secondary mt-1 block text-sm">
+                {descriptions[option.choice]}
+              </span>
             </button>
           );
         })}

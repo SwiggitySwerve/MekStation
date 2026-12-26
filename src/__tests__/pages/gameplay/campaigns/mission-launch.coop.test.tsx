@@ -465,6 +465,9 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     expect(screen.queryByTestId('coop-mission-ground')).toBeNull();
     expect(screen.queryByTestId('coop-mission-hidden')).toBeNull();
     expect(
+      screen.getByTestId('participation-command-hq'),
+    ).not.toHaveTextContent(/game master|decide the result/i);
+    expect(
       screen.getByRole('button', { name: 'Join Mission' }),
     ).toBeInTheDocument();
     expect(screen.getByTestId('coop-participation-picker')).toBeInTheDocument();
@@ -881,6 +884,54 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     );
   });
 
+  it('explains hidden objectives at the host’s choice before the map', async () => {
+    rememberHostedCoopMatch('match-launch-1', 'host');
+    mockGetCampaign.mockReturnValue(makeTravelCampaign());
+    await act(async () => {
+      render(<CoopMissionLaunchPage />);
+    });
+
+    const setting = screen.getByLabelText('Hidden Information');
+    const picker = screen.getByTestId('coop-participation-picker');
+    const deploy = screen.getByTestId('participation-deploy');
+    const hq = screen.getByTestId('participation-command-hq');
+    expect(picker).not.toHaveTextContent(/turn off hidden information/i);
+    expect(deploy).toHaveTextContent(/decide the result of custom objectives/i);
+    expect(deploy.querySelector('[data-icon-name="check"]')).toBeVisible();
+    fireEvent.change(setting, { target: { value: 'identified' } });
+    expect(picker).toHaveTextContent(
+      /custom objective.*stay in Command HQ or turn off hidden information/i,
+    );
+    expect(deploy).toHaveTextContent(/the app referees/i);
+    expect(deploy).not.toHaveTextContent(/decide the result/i);
+    expect(hq).toHaveTextContent(
+      /game master.*see both sides.*decide the result/i,
+    );
+    expect(setting).toHaveAccessibleDescription(/design.*approximate armor/i);
+    expect(setting).toHaveAccessibleDescription(
+      /only the host in Command HQ can reveal units, correct mistakes and rewind the battle/i,
+    );
+    expect(
+      picker.compareDocumentPosition(screen.getByTestId('coop-mission-ground')),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    fireEvent.click(hq);
+    expect(hq).toHaveAttribute('aria-pressed', 'true');
+    expect(hq.querySelector('[data-icon-name="check"]')).toBeVisible();
+    expect(deploy.querySelector('[data-icon-name="check"]')).toBeNull();
+    fireEvent.change(setting, { target: { value: 'contact' } });
+    expect(setting).not.toHaveAccessibleDescription(/approximate armor/i);
+    expect(picker).toHaveTextContent(/turn off hidden information/i);
+    fireEvent.change(setting, { target: { value: 'exact' } });
+    expect(setting).toHaveAccessibleDescription(/full record sheet/i);
+    expect(picker).toHaveTextContent(/turn off hidden information/i);
+    fireEvent.change(setting, { target: { value: '' } });
+    expect(picker).not.toHaveTextContent(
+      /turn off hidden information|the app referees/i,
+    );
+    expect(hq).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it.each([
     ['open, as before,', '', undefined],
     [
@@ -919,9 +970,6 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     expect(setting()).toHaveValue('');
     // The fold's title already says it, so the list has a name for screen readers only.
     expect(screen.getAllByText(/Hidden Information/)).toHaveLength(1);
-    expect(screen.getByTestId('coop-mission-hidden')).toHaveTextContent(
-      /correct values and rewind the battle; otherwise nobody can/,
-    );
     fireEvent.change(setting(), { target: { value: pick } });
     // A reload keeps the choice.
     page.unmount();

@@ -570,6 +570,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
         localPick={localPick}
         others={others}
         isGameMaster={isGameMaster}
+        hidden={hidden}
         whyStaysHome={(unitId) => {
           const why = whyStaysHome(unitId);
           if (!why) return undefined;
