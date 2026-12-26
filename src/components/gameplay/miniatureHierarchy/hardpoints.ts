@@ -64,6 +64,7 @@ export {
   type IPodFace,
   cutCapDepth,
   type IBarrelFit,
+  type IDrumGap,
   type ISeatSaddle,
   type ICoverPlate,
   type ISeatAnchor,

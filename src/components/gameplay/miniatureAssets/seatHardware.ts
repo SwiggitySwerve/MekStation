@@ -28,6 +28,7 @@ import { coverPlateSurface } from './coverPlate';
 import {
   joinedPlate,
   cover,
+  drumLift,
   drumSaddle,
   saddle,
   framedLauncher,
@@ -51,7 +52,7 @@ import { drumRack } from './weapons/drumRack';
 import { drumRows, isLauncherStyle, launcherOpenings } from './weapons/layout';
 import { pairedPodRows } from './weapons/pairedPodRows';
 import { face } from './weapons/racks';
-import { artistReach, collarTravel, gunFactors } from './weaponSize';
+import { artistReach, collarTravel, drumBox, gunFactors } from './weaponSize';
 export { customMountSeats } from './customMountSeats';
 
 /** Keep each weapon separate from its support until the final material
@@ -355,17 +356,22 @@ function buildSeat(
   // On the side or the top of a limb the gun lies on the armor with one side.
   const side = seat.extraPoint?.side;
   if (side) {
-    const { length, width, drum } = seat.extraPoint;
-    const rows = drum && drumRows(style);
-    const tube = rows && gunFactors(style, sizing).mouth;
-    const mesh = tube
-      ? build((f) => drumRack(f, rows, { width, length, mouth: tube }))
+    const { length, drum } = seat.extraPoint;
+    const housing = drum && drumBox(style, sizing);
+    const mesh = housing
+      ? build((f) =>
+          drumRack(f, drumRows(style)!, {
+            ...housing,
+            mouth: gunFactors(style, sizing).mouth!,
+          }),
+        )
       : gun(style);
     const box = groupBounds(mesh, seat.group);
-    const at = sideRest(box, side, length);
+    const lift = housing ? drumLift(housing.width, drum) : 0;
+    const at = sideRest(box, side, length, lift);
     support((f) => {
       if (cradle) saddle(f, cradle);
-      if (tube) drumSaddle(f, box, length);
+      if (housing) drumSaddle(f, housing, length, lift, cradle);
       else sideBracket(f, box, side, length, cradle);
     }, rest);
     weapons.push(place(mesh, rest, at));

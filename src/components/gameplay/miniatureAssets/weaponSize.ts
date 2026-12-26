@@ -18,7 +18,7 @@ import { G } from '../miniatureWorkshop/sculpture/sculpt';
 import { groupBounds } from './surfaces';
 import { LEVELS, sculpt, surfaces, type MountLevel } from './weaponGeometry';
 import { sculptModule } from './weapons';
-import { drumRows, isLauncherStyle } from './weapons/layout';
+import { drumReach, drumRows, isLauncherStyle } from './weapons/layout';
 import data from './weaponSizes.json';
 
 export type WeaponKind = 'gun' | 'array' | 'tube-lrm' | 'tube-srm';
@@ -160,18 +160,39 @@ export function gunExtents(
   };
 }
 
-/** The size of a gun on this seat. A round housing fills the room of its
- * point, whatever launcher lies in it; the tubes keep their usual size. */
+/** The wall of a round housing around its tubes, in LRM tubes of the class. */
+const DRUM_RIM = 0.82;
+/** A round housing is this much longer than the box of the same launcher. */
+const DRUM_LENGTH = 1.35;
+
+/** The round housing of a launcher: just wide enough for its tubes and one
+ * rim, so each launcher has its own size and keeps it at both levels. Every
+ * other weapon has none. */
+export function drumBox(
+  style: ModuleStyle,
+  sizing: IGunSizing,
+): IGunBox | undefined {
+  const rows = drumRows(style);
+  const { mouth } = gunFactors(style, sizing);
+  if (!rows || !mouth) return;
+  const rim = DRUM_RIM * gunFactors('missile.lrm.s2.r10', sizing).mouth!;
+  const width = 2 * ((drumReach(rows) + 0.5) * mouth + rim);
+  const length = gunBox(style, sizing).length * DRUM_LENGTH;
+  return { width, height: width, length };
+}
+
+/** The size of a gun on this seat, where a launcher may lie in a round
+ * housing instead of its box. */
 export function seatedExtents(
   seat: Pick<ISeatHardpoint, 'extraPoint'>,
   style: ModuleStyle,
   level: MountLevel,
   sizing: IGunSizing,
 ): IGunBox {
-  const room = seat.extraPoint;
-  if (!room?.drum || !drumRows(style)) return gunExtents(style, level, sizing);
-  const { width, height, length } = room;
-  return { width, height, length };
+  return (
+    (seat.extraPoint?.drum && drumBox(style, sizing)) ??
+    gunExtents(style, level, sizing)
+  );
 }
 
 /** The larger of the two detail levels, so a point fits or fails alike at

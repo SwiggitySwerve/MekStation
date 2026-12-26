@@ -147,12 +147,12 @@ function validateExtraPoint(
     errors.push(`${where}: extraPoint names an unknown side of the gun`);
   else if (
     room.drum !== undefined &&
-    (room.drum !== true ||
-      room.side !== GunSide.Bottom ||
-      room.width !== room.height)
+    (room.side !== GunSide.Bottom ||
+      !isRecord(room.drum) ||
+      ![room.drum.gap, room.drum.rise].every(isPositiveFinite))
   )
     errors.push(
-      `${where}: a round housing needs a point under the gun, as high as it is wide`,
+      `${where}: a round housing needs a point under the gun and the two edges beside it`,
     );
 }
 

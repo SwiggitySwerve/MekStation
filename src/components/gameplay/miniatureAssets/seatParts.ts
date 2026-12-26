@@ -5,6 +5,7 @@
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type {
+  IDrumGap,
   IEmptyCoverSpec,
   IPodFace,
   ISeatHardpoint,
@@ -35,7 +36,7 @@ import {
 import { launcherRegion, podCellGeometry } from './weapons/podCellGeometry';
 import { cellGrid, MIN_PITCH } from './weapons/rackCells';
 import { cells, face, faceSize } from './weapons/racks';
-import { gunExtents, type IGunSizing } from './weaponSize';
+import { gunExtents, type IGunBox, type IGunSizing } from './weaponSize';
 
 /** The corners of a drawn gun in its own axes. */
 interface IBox {
@@ -111,16 +112,32 @@ export function saddle(f: Sculpt, { center, size }: ISeatSaddle): void {
 const BRACKET_BITE = 0.3;
 
 /** Where a gun stands which lies on the armor with one side, from its point:
- * that side on the point, the middle level with it, the muzzle at `front`. */
+ * that side on the point or `lift` above it, the middle level with it, the
+ * muzzle at `front`. */
 export function sideRest(
   { lo, hi }: IBox,
   side: GunSide,
   front: number,
+  lift = 0,
 ): FrameVec3 {
   const [x, z] = [-(lo[0] + hi[0]) / 2, -(lo[2] + hi[2]) / 2];
   const y = front - hi[1];
-  if (side === GunSide.Bottom) return [x, y, -lo[2]];
+  if (side === GunSide.Bottom) return [x, y, lift - lo[2]];
   return [side === GunSide.Left ? -lo[0] : -hi[0], y, z];
+}
+
+/** The middle and length of a bracket along the gun. That of a short gun ends
+ * ahead of the post, so it runs back over it. */
+function overPost(
+  y: number,
+  reach: number,
+  post?: ISeatSaddle,
+): readonly [number, number] {
+  if (!post || y - reach / 2 <= post.center[1] + post.size[1] / 2)
+    return [y, reach];
+  const back = post.center[1] - post.size[1] / 2;
+  const long = y + reach / 2 - back;
+  return [back + long / 2, long];
 }
 
 /** A block from the middle of such a gun into the armor. It is shorter and
@@ -134,14 +151,7 @@ export function sideBracket(
 ): void {
   const [width, length, height] = [0, 1, 2].map((d) => hi[d] - lo[d]);
   // From behind the casing to the middle, clear of the back of the gun.
-  let y = front - length * 0.675,
-    reach = length * 0.35;
-  if (post && y - reach / 2 > post.center[1] + post.size[1] / 2) {
-    // The bracket of a short gun ends ahead of the post: run it back over it.
-    const [ahead, back] = [y + reach / 2, post.center[1] - post.size[1] / 2];
-    reach = ahead - back;
-    y = back + reach / 2;
-  }
+  const [y, reach] = overPost(front - length * 0.675, length * 0.35, post);
   const deep = (side === GunSide.Bottom ? height : width) / 2 + BRACKET_BITE;
   const out = deep / 2 - BRACKET_BITE;
   const [center, size]: [FrameVec3, FrameVec3] =
@@ -157,19 +167,32 @@ export function sideBracket(
   f.block('bracket', M.Frame, center, size, 0.06, 0.05);
 }
 
+/** How far above its point a round housing lies: down on it while it fits
+ * between the two edges beside it, and otherwise on both edges. */
+export function drumLift(width: number, { gap, rise }: IDrumGap): number {
+  if (width <= gap) return 0;
+  return Math.max(0, rise + Math.sqrt(width ** 2 - gap ** 2) / 2 - width / 2);
+}
+
 /** A drum may ride a little above the armor, so its saddle bites deeper. */
 const DRUM_BITE = 0.55;
 
 /** The cradle under the rear half of a round housing. It is narrower than the
  * drum and stops inside its lower half, so the round outline stays clear. */
-export function drumSaddle(f: Sculpt, { lo, hi }: IBox, front: number): void {
-  const [width, length, height] = [0, 1, 2].map((d) => hi[d] - lo[d]);
-  const top = height * 0.24;
+export function drumSaddle(
+  f: Sculpt,
+  { width, length }: IGunBox,
+  front: number,
+  lift: number,
+  post?: ISeatSaddle,
+): void {
+  const top = lift + width * 0.24;
+  const [y, reach] = overPost(front - length * 0.7, length * 0.42, post);
   f.block(
     'cradle',
     M.Frame,
-    [0, front - length * 0.7, (top - DRUM_BITE) / 2],
-    [width * 0.62, length * 0.42, top + DRUM_BITE],
+    [0, y, (top - DRUM_BITE) / 2],
+    [width * 0.62, reach, top + DRUM_BITE],
     0.08,
     0.06,
   );

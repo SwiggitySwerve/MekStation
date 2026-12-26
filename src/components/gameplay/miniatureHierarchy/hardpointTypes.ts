@@ -137,6 +137,13 @@ export interface ISeatSaddle {
   readonly size: FrameVec3;
 }
 
+/** The two edges a round housing lies between, in body units: `gap` apart
+ * and `rise` above the point. A wider housing rests on both. */
+export interface IDrumGap {
+  readonly gap: number;
+  readonly rise: number;
+}
+
 export interface ISeatAnchor {
   readonly kind: HardpointAnchorKind.SEAT;
   readonly seatId: string;
@@ -208,10 +215,9 @@ export interface IHardpoint {
      * gun's size, and every muzzle ends `length` in front of it. Without a
      * side the back of the gun stands on the point. */
     readonly side?: GunSide;
-    /** On a point under the gun: a launcher lies there in a round housing as
-     * wide and long as the room, with its own number of tubes at their usual
-     * size. Any other gun keeps its box. */
-    readonly drum?: true;
+    /** On a point under the gun: a launcher lies there in a round housing of
+     * its own size. Any other gun keeps its shape. */
+    readonly drum?: IDrumGap;
   };
   /** Local Y of the armor or collar in front of a recessed plug. */
   readonly collarFront?: number;

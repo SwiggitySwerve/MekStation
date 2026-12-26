@@ -891,7 +891,7 @@
         "kind": "seat",
         "seatId": "ra-06-ridge",
         "rest": {
-          "origin": [8.3, 3, 38.2],
+          "origin": [8.3, 3, 37.1],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 1
@@ -904,8 +904,8 @@
         "length": 10.4
       },
       "saddle": {
-        "center": [-0.1, -2.25, -0.8],
-        "size": [2, 4.7, 3.2]
+        "center": [-0.1, -2.25, -0.2],
+        "size": [2, 4.7, 2.2]
       }
     },
     {
@@ -1085,7 +1085,7 @@
         "kind": "seat",
         "seatId": "rt-03-high",
         "rest": {
-          "origin": [5.22, 4.6, 38.2],
+          "origin": [4.55, 4.6, 38.1],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 1
@@ -1098,8 +1098,8 @@
         "length": 10.4
       },
       "saddle": {
-        "center": [-0.02, -2.25, 0],
-        "size": [2.6, 4.7, 2]
+        "center": [0.05, -2.25, 0],
+        "size": [2.2, 4.7, 1.8]
       }
     },
     {
@@ -1113,7 +1113,7 @@
         "kind": "seat",
         "seatId": "rt-04-drum",
         "rest": {
-          "origin": [6.485, -7, 41.2],
+          "origin": [6.806, -2.7, 38.88],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 1
@@ -1121,48 +1121,22 @@
       },
       "existing": false,
       "extraPoint": {
-        "width": 7.7,
-        "height": 7.7,
-        "length": 12.6,
+        "width": 7.2,
+        "height": 7.2,
+        "length": 12,
         "side": "bottom",
-        "drum": true
-      },
-      "saddle": {
-        "center": [-0.96, 4, -1.6],
-        "size": [2.45, 3.6, 4]
-      }
-    },
-    {
-      "id": "rt-05-deck",
-      "location": "Right Torso",
-      "section": "right-torso",
-      "facing": "front",
-      "group": "upper",
-      "supportMaterial": "armor",
-      "anchor": {
-        "kind": "seat",
-        "seatId": "rt-05-deck",
-        "rest": {
-          "origin": [5.45, -0.1, 36.7],
-          "forward": [0, 1, 0],
-          "up": [0, 0, 1],
-          "scale": 1
+        "drum": {
+          "gap": 5.05,
+          "rise": 3.84
         }
       },
-      "existing": false,
-      "extraPoint": {
-        "width": 5.4,
-        "height": 4.95,
-        "length": 10.4,
-        "side": "bottom"
-      },
       "saddle": {
-        "center": [-0.1, 2.15, 0.44],
-        "size": [2.3, 6.1, 0.92]
+        "center": [-1.306, 5.3, -0.905],
+        "size": [1.8, 3.4, 2.45]
       }
     },
     {
-      "id": "rt-06-low",
+      "id": "rt-05-low",
       "location": "Right Torso",
       "section": "right-torso",
       "facing": "front",
@@ -1170,7 +1144,7 @@
       "supportMaterial": "armor",
       "anchor": {
         "kind": "seat",
-        "seatId": "rt-06-low",
+        "seatId": "rt-05-low",
         "rest": {
           "origin": [5.22, 1.1, 27.7],
           "forward": [0, 1, 0],
@@ -1188,6 +1162,35 @@
       "saddle": {
         "center": [-0.02, 4.4, 0.9],
         "size": [2.6, 6, 1.4]
+      }
+    },
+    {
+      "id": "rt-06-post",
+      "location": "Right Torso",
+      "section": "right-torso",
+      "facing": "front",
+      "group": "upper",
+      "supportMaterial": "armor",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "rt-06-post",
+        "rest": {
+          "origin": [5.2, -11.1, 47.5],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "existing": false,
+      "extraPoint": {
+        "width": 5.4,
+        "height": 4.95,
+        "length": 10.4,
+        "side": "bottom"
+      },
+      "saddle": {
+        "center": [0.1, 7.4, -4.5],
+        "size": [2.2, 3.8, 10]
       }
     },
     {

@@ -32,7 +32,7 @@ import { assembleCustomMount } from '../assembleCustomMount';
 import { seatHardware } from '../seatHardware';
 import { groupBounds } from '../surfaces';
 import { LEVELS, MountLevel, transformByFrame } from '../weaponGeometry';
-import { gunExtents, gunFactors } from '../weaponSize';
+import { drumBox, gunExtents, gunFactors } from '../weaponSize';
 
 const TONNAGE = 75;
 const sizing = { tonnage: TONNAGE };
@@ -256,9 +256,10 @@ describe('an extra point which names the side a gun lies on', () => {
 });
 
 describe('a point which asks for a round housing', () => {
-  const wide = { width: 8, height: 8, length: LENGTH };
+  const wide = { width: 12, height: 12, length: LENGTH };
+  const drum = { gap: 6, rise: 4 };
   const round = seat('ra-top', 18, {
-    extraPoint: { ...wide, side: GunSide.Bottom, drum: true },
+    extraPoint: { ...wide, side: GunSide.Bottom, drum },
   });
   const drawn = (gun: ModuleStyle, level: (typeof LEVELS)[number]) =>
     seatHardware(round, [gun], level, sizing).weapons[0];
@@ -284,13 +285,38 @@ describe('a point which asks for a round housing', () => {
 
   for (const level of LEVELS) {
     it.each(launchers)(
-      'fills its room with a round %s on ' + level,
+      'draws a round %s at its own size on ' + level,
       (style) => {
         const { far, lo, hi } = spread(drawn(style, level));
+        const size = drumBox(style, sizing)!;
         expect(far).toBeLessThan(1.06);
-        expect(hi[0] - lo[0]).toBeCloseTo(wide.width, 3);
-        expect(hi[2] - lo[2]).toBeCloseTo(wide.height, 3);
-        expect(hi[1] - lo[1]).toBeCloseTo(wide.length, 3);
+        expect(hi[0] - lo[0]).toBeCloseTo(size.width, 3);
+        expect(hi[2] - lo[2]).toBeCloseTo(size.width, 3);
+        expect(hi[1] - lo[1]).toBeCloseTo(size.length, 3);
+      },
+    );
+    it(
+      'lies between its two edges, or on both when it is wider, on ' + level,
+      () => {
+        const local = invertFrame(round.anchor.rest);
+        const sunk: boolean[] = [];
+        for (const [style] of launchers) {
+          const { weapons } = seatHardware(round, [style], level, sizing);
+          const { lo, hi } = groupBounds(
+            transformByFrame(weapons[0], local),
+            G.Upper,
+          );
+          const [radius, axis] = [(hi[2] - lo[2]) / 2, (hi[2] + lo[2]) / 2];
+          sunk.push(2 * radius <= drum.gap);
+          // The edges stand half the gap to each side of the axis.
+          if (2 * radius <= drum.gap) expect(lo[2]).toBeCloseTo(0, 3);
+          else
+            expect(Math.hypot(drum.gap / 2, axis - drum.rise)).toBeCloseTo(
+              radius,
+              3,
+            );
+        }
+        expect(new Set(sunk).size).toBe(2);
       },
     );
     it('keeps the shape and size of any other gun on ' + level, () => {
@@ -300,6 +326,35 @@ describe('a point which asks for a round housing', () => {
       expect(hi[2] - lo[2]).toBeCloseTo(height, 3);
     });
   }
+
+  it('gives every launcher its own radius, just wide enough for its tubes', () => {
+    const radius = (style: ModuleStyle) => drumBox(style, sizing)!.width / 2;
+    const racks = [
+      'missile.lrm.s1.r5',
+      'missile.lrm.s2.r10',
+      'missile.lrm.s2.r15',
+      'missile.lrm.s3.r20',
+    ] as const;
+    // Three rows of 3, 4 and 3 tubes, 1.4 apart, and one rim around them.
+    const mouth = gunFactors(racks[1], sizing).mouth!;
+    expect(radius(racks[1]) / mouth).toBeCloseTo(1.5 * 1.4 + 0.5 + 0.82, 5);
+    for (let i = 1; i < racks.length; i++)
+      expect(radius(racks[i])).toBeGreaterThan(radius(racks[i - 1]) * 1.15);
+    expect(drumBox('laser.s2', sizing)).toBeUndefined();
+    // The room of the point only says which launchers it takes.
+    const other = seat('ra-top', 18, {
+      extraPoint: { ...wide, width: 9, height: 9, side: GunSide.Bottom, drum },
+    });
+    for (const [style] of launchers) {
+      const [a, b] = [round, other].map((point) =>
+        groupBounds(
+          seatHardware(point, [style], MountLevel.Studio, sizing).weapons[0],
+          G.Upper,
+        ),
+      );
+      expect(a).toEqual(b);
+    }
+  });
 
   it.each(launchers)(
     'opens every tube of %s at the table size in an armored shell',
@@ -341,20 +396,25 @@ describe('a point which asks for a round housing', () => {
     },
   );
 
-  it('takes a launcher whatever its box and refuses any other use', () => {
-    // An LRM 10 is wider than this room.
-    const low = { width: 3, height: 3, length: LENGTH, side: GunSide.Bottom };
-    const boxed = seat('ra-top', 18, { extraPoint: low });
-    const drum = seat('ra-top', 18, { extraPoint: { ...low, drum: true } });
+  it('takes a launcher by the size of its housing and refuses any other use', () => {
+    // The box of an LRM 10 fits this room, and its round housing does not.
+    const { width } = drumBox('missile.lrm.s2.r10', sizing)!;
+    const side = GunSide.Bottom;
+    const low = { width: width - 0.2, height: width - 0.2, length: 20, side };
     const load = [mount('a', 'lrm-10', 'LRM 10')];
-    expect(placed([wrist, boxed], load)).toEqual({ a: 'ra-front' });
-    expect(placed([wrist, drum], load)).toEqual({ a: 'ra-top' });
+    const point = (extraPoint: ISeatHardpoint['extraPoint']) =>
+      placed([wrist, seat('ra-top', 18, { extraPoint })], load);
+    expect(point(low)).toEqual({ a: 'ra-top' });
+    expect(point({ ...low, drum })).toEqual({ a: 'ra-front' });
+    expect(point({ ...low, width, height: width, drum })).toEqual({
+      a: 'ra-top',
+    });
     expect(hardpointTableErrors(table([round]))).toEqual([]);
     for (const extraPoint of [
-      { ...wide, drum: true as const },
-      { ...wide, side: GunSide.Left, drum: true as const },
-      { ...wide, height: 7, side: GunSide.Bottom, drum: true as const },
-      { ...wide, side: GunSide.Bottom, drum: 'laser.s2' as unknown as true },
+      { ...wide, drum },
+      { ...wide, side: GunSide.Left, drum },
+      { ...wide, side: GunSide.Bottom, drum: { gap: 0, rise: 4 } },
+      { ...wide, side: GunSide.Bottom, drum: true as unknown as typeof drum },
     ])
       expect(
         hardpointTableErrors(

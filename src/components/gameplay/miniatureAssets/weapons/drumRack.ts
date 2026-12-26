@@ -1,8 +1,8 @@
 /**
  * A launcher in a round housing: a long drum lying front to back, armoured
  * like the body, with the tubes in its open front and a vaned vent behind.
- * Its point says how wide and long it is. The tubes have the mouths of the
- * size table and spread over the round front.
+ * It is just wide enough for its tubes, which have the mouths of the size
+ * table (drumBox in weaponSize.ts).
  * @spec docs/miniature-weapon-mounts.md
  */
 import {
@@ -10,6 +10,8 @@ import {
   type P,
   type Sculpt,
 } from '@/components/gameplay/miniatureWorkshop/sculpture/sculpt';
+
+import { DRUM_PITCH, DRUM_RISE } from './layout';
 
 const { Armor: armor, Frame: graphite, Weapon: steel } = M;
 
@@ -20,9 +22,6 @@ interface IDrumSize {
   /** Clear width of one tube. */
   readonly mouth: number;
 }
-
-/** Distance between two rows, for tubes one apart in a row. */
-const RISE = 0.9;
 
 /** Turned about the bore. Stations are [y, radius] and may run back inside. */
 function turned(
@@ -127,19 +126,14 @@ export function drumRack(
       0.05,
     );
   const r = mouth / 2;
-  // The tubes stand twice their width apart, or closer to stay on the plate.
   const middle = (rows.length - 1) / 2;
-  const reach = Math.max(
-    ...rows.map((n, i) => Math.hypot((n - 1) / 2, (i - middle) * RISE)),
-  );
-  const pitch = Math.min(mouth * 2, (R * 0.84 - mouth / 2) / (reach || 1));
   const bore = f.close ? 16 : 8;
-  const wall = Math.min(pitch / 2, mouth * 0.68);
+  const wall = (mouth * DRUM_RISE) / 2;
   for (const [i, n] of rows.entries())
     for (let k = 0; k < n; k++) {
       const at = [
-        (k - (n - 1) / 2) * pitch,
-        (middle - i) * pitch * RISE,
+        (k - (n - 1) / 2) * mouth * DRUM_PITCH,
+        (middle - i) * mouth * DRUM_RISE,
       ] as const;
       const tag = i + '-' + k;
       const front = length - 0.12;
@@ -177,7 +171,7 @@ export function drumRack(
       'clasp' + side,
       steel,
       [side * R * 0.62, seam, R * 0.7],
-      [0.34, 0.62, 0.3],
+      [R * 0.13, 0.62, R * 0.1],
       0.05,
       0.08,
     );

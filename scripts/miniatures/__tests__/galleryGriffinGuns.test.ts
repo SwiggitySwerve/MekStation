@@ -260,13 +260,14 @@ withPrint(
 
 for (const level of LEVELS) {
   withPrint(
-    'lays every right launcher beside the head in the same round housing on ' +
+    'lays every right launcher beside the head in a round housing of its own size on ' +
       level,
     async () => {
       const { stock, tonnage, [level]: found } = await measured();
       const { table } = found.record;
       const own = sectionTrees(found);
       const scale = heightOf(found) / 100;
+      const helmet = own(S.HEAD).tree.box;
       const drums: string[] = [];
       for (const { id, roster } of stock)
         assembleCustomMount(
@@ -283,43 +284,47 @@ for (const level of LEVELS) {
             const [style] = styles;
             if (seat.location !== L.RIGHT_TORSO || !style || !drumRows(style))
               return hardware;
-            drums.push([id, seat.id, launcherOpenings(style)].join(' '));
             const [drum] = hardware.weapons;
             const { lo, hi } = groupBounds(drum, seat.group);
             const [x, z] = [0, 2].map((i) => (lo[i] + hi[i]) / 2);
             const R = (hi[0] - lo[0]) / 2;
-            // Beside the helmet, as wide as the gap to the shoulder allows.
-            expect(x / scale).toBeCloseTo(13.1, 1);
-            expect(z / scale).toBeCloseTo(91, 1);
-            expect(R / scale).toBeGreaterThan(7.7);
+            drums.push(
+              [id, launcherOpenings(style), (R / scale).toFixed(1)].join(' '),
+            );
+            expect(x / scale).toBeCloseTo(13.75, 1);
+            if (style === 'missile.lrm.s2.r10') {
+              // Narrower than the helmet and level with its dome, 88.3 high.
+              expect(R).toBeLessThan(helmet.max.x * 0.65);
+              expect((z + R) / scale).toBeCloseTo(88.7, 0);
+            }
             const far = drum.flatMap(({ positions }) =>
               Array.from({ length: positions.length / 3 }, (_, i) =>
                 Math.hypot(positions[3 * i] - x, positions[3 * i + 2] - z),
               ),
             );
             expect(Math.max(...far) / R).toBeLessThan(1.06);
-            expect(hi[1] - lo[1]).toBeGreaterThan(3 * R);
             const gun = meshTree([...drum, ...hardware.supports]);
             expect(crosses(gun, own(S.HEAD).tree)).toBe(false);
             expect(crosses(gun, own(S.RIGHT_UPPER_ARM).tree)).toBe(false);
             return hardware;
           },
         );
+      // Version, tubes and radius of the housing.
       expect(drums.sort()).toEqual([
-        'griffin-c rt-04-drum 10',
-        'griffin-grf-1ds rt-04-drum 20',
-        'griffin-grf-1m rt-04-drum 20',
-        'griffin-grf-1n rt-04-drum 10',
-        'griffin-grf-2n rt-04-drum 6',
-        'griffin-grf-2n2 rt-04-drum 6',
-        'griffin-grf-3m rt-04-drum 20',
-        'griffin-grf-3n rt-04-drum 10',
-        'griffin-grf-5k rt-04-drum 10',
-        'griffin-grf-5m rt-04-drum 10',
-        'griffin-grf-6cs rt-04-drum 15',
-        'griffin-grf-6r rt-04-drum 1',
-        'griffin-grf-6s rt-04-drum 15',
-        'griffin-grf-6s2 rt-04-drum 15',
+        'griffin-c 10 5.1',
+        'griffin-grf-1ds 20 7.1',
+        'griffin-grf-1m 20 7.1',
+        'griffin-grf-1n 10 5.1',
+        'griffin-grf-2n 6 5.0',
+        'griffin-grf-2n2 6 5.0',
+        'griffin-grf-3m 20 7.1',
+        'griffin-grf-3n 10 5.1',
+        'griffin-grf-5k 10 5.1',
+        'griffin-grf-5m 10 5.1',
+        'griffin-grf-6cs 15 6.1',
+        'griffin-grf-6r 1 3.1',
+        'griffin-grf-6s 15 6.1',
+        'griffin-grf-6s2 15 6.1',
       ]);
     },
   );

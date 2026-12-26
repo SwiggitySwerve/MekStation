@@ -85,6 +85,22 @@ export function drumRows(style: ModuleStyle): readonly number[] | undefined {
     : undefined;
 }
 
+/** From one tube of a round housing to the next, and from row to row, in
+ * widths of a tube. */
+export const DRUM_PITCH = 1.4;
+export const DRUM_RISE = DRUM_PITCH * 0.9;
+
+/** From the middle of a round housing to its farthest tube, middle to
+ * middle, in widths of a tube. */
+export function drumReach(rows: readonly number[]): number {
+  const middle = (rows.length - 1) / 2;
+  return Math.max(
+    ...rows.map((n, i) =>
+      Math.hypot(((n - 1) / 2) * DRUM_PITCH, (i - middle) * DRUM_RISE),
+    ),
+  );
+}
+
 /** Which way columns are counted, which way rows run, and the bore. */
 const { Across: A, Down: D, Outward: O } = LayoutDirection;
 const GRID_AXES: Record<
