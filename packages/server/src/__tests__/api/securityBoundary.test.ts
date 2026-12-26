@@ -45,6 +45,7 @@ jest.mock('@/lib/multiplayer/server/getDefaultMatchStore', () => ({
 jest.mock('@/lib/multiplayer/server/InMemoryPlayerStore', () => ({
   getDefaultPlayerStore: () => ({
     getOrCreatePlayer: mockGetOrCreatePlayer,
+    updateProfile: jest.fn(),
   }),
 }));
 
@@ -69,6 +70,7 @@ import tokenHandler from '@/pages/api/multiplayer/auth/token';
 import inviteHandler from '@/pages/api/multiplayer/invites/[roomCode]';
 import matchesHandler from '@/pages/api/multiplayer/matches';
 import unlockHandler from '@/pages/api/vault/identity/unlock';
+import { EXISTING_IDENTITY_PASSWORD_MAX_LENGTH } from '@/services/vault/identityLimits';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { encodeTokenForWire } from '@/types/multiplayer/Player';
@@ -139,9 +141,12 @@ describe('API security boundaries', () => {
     mockSignData.mockResolvedValue(new Uint8Array([1, 2, 3, 4]));
   });
 
-  it('rejects malformed token bodies before repository or KDF work', async () => {
+  it('rejects passwords above the legacy sign-in limit before repository or KDF work', async () => {
     const { req, res } = apiRequest(
-      { password: 'x'.repeat(2048), displayName: 'Host' },
+      {
+        password: 'x'.repeat(EXISTING_IDENTITY_PASSWORD_MAX_LENGTH + 1),
+        displayName: 'Host',
+      },
       forwardedFor(10),
     );
 
@@ -150,6 +155,19 @@ describe('API security boundaries', () => {
     expect(res.statusCode).toBe(400);
     expect(mockGetActive).not.toHaveBeenCalled();
     expect(mockUnlockIdentity).not.toHaveBeenCalled();
+  });
+
+  it('accepts legacy passwords beyond the setup limit for sign-in', async () => {
+    const password = 'x'.repeat(2048);
+    const { req, res } = apiRequest(
+      { password, displayName: 'Host' },
+      forwardedFor(12),
+    );
+
+    await tokenHandler(req, res);
+
+    expect(res.statusCode).toBe(200);
+    expect(mockUnlockIdentity).toHaveBeenCalledWith(storedIdentity, password);
   });
 
   it('rate-limits token KDF work and returns Retry-After', async () => {
