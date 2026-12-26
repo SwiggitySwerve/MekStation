@@ -19,7 +19,7 @@ import {
   LOOK_UP_ONLY_REFUSAL,
   parseUnitReference,
 } from '@/types/unit/UnitIndex';
-import { generateUUID } from '@/utils/uuid';
+import { generateUUID, newRecordId } from '@/utils/uuid';
 
 import { getSQLiteService } from '../persistence/SQLiteService';
 import {
@@ -32,7 +32,7 @@ export function createForceOperation(
   slotCount: number = getDefaultSlotCount(request.forceType),
 ): IForceOperationResult {
   const db = getSQLiteService().getDatabase();
-  const id = `force-${generateUUID()}`;
+  const id = request.id ?? newRecordId('force');
   const now = new Date().toISOString();
 
   try {
