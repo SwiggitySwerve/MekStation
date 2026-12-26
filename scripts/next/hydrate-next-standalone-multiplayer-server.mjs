@@ -10,6 +10,7 @@ import {
   isDeploymentFile,
   pruneDeploymentFiles,
 } from './deployment-files.mjs';
+import { keepSavesOrExit } from './keep-saves.mjs';
 import {
   assertNativeBindingsLoad,
   NATIVE_CHECK_SKIP_ENV,
@@ -280,6 +281,9 @@ function validateHydrationDestinations(runtimePackages = []) {
 
 async function main() {
   assertExists(standaloneDir, 'Next standalone output');
+  // Packing for the desktop app hydrates again a build somebody may have played
+  // in; pruneDeploymentFiles below removes saves from it.
+  keepSavesOrExit(root);
   assertExists(generatedServerPath, 'generated Next standalone server');
   assertExists(path.join(nextDir, 'static'), 'Next static assets');
   assertExists(path.join(root, 'server.js'), 'custom multiplayer server');
