@@ -20,9 +20,10 @@ export interface IWeaponSlot {
 
 export interface IWeaponLayout {
   readonly slots: readonly IWeaponSlot[];
-  /** These guns fill one opening together: they take it before any single gun
-   * does, in whatever order the loadout lists them. The first bank of a seat
-   * for which all guns are there wins. Its `support` replaces the saddle. */
+  /** These guns fill one opening together, in whatever order the loadout lists
+   * them. The first bank of a seat for which all guns are there wins, unless a
+   * larger gun outside it wants the opening: that gun then has it alone. The
+   * `support` of a bank replaces the saddle. */
   readonly bank?: true;
   /** Local bearing block for a bracket whose weapons sit proud of the armor. */
   readonly support?: {
@@ -78,20 +79,19 @@ export function weaponLayout(
   };
 }
 
-/** The first bank whose guns are all among these, by their places in the list. */
-export function bankOf(
+/** Every bank whose guns are all among these, by their places in the list. */
+export function banksOf(
   layouts: readonly IWeaponLayout[] | undefined,
   styles: readonly ModuleStyle[],
-): readonly number[] | undefined {
-  for (const { bank, slots } of layouts ?? []) {
-    if (!bank) continue;
+): readonly (readonly number[])[] {
+  return (layouts ?? []).flatMap(({ bank, slots }) => {
+    if (!bank) return [];
     const taken = new Set<number>();
     for (const slot of slots) {
       const at = styles.findIndex((s, i) => s === slot.style && !taken.has(i));
-      if (at < 0) break;
+      if (at < 0) return [];
       taken.add(at);
     }
-    if (taken.size === slots.length)
-      return Array.from(taken).sort((a, b) => a - b);
-  }
+    return [Array.from(taken).sort((a, b) => a - b)];
+  });
 }

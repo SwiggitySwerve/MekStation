@@ -7,32 +7,77 @@ import type { ISeatHardpoint } from '../miniatureHierarchy/hardpoints';
 import type { IMiniatureMount } from '../miniatureWorkshop/loadout/types';
 import type { ISeatRequest } from './extraPointFit';
 
-import { bankOf } from '../miniatureHierarchy/weaponLayouts';
+import { banksOf } from '../miniatureHierarchy/weaponLayouts';
+import { parseStyle } from './weapons/styles';
+import { gunBox, SIZE_TOLERANCE, type IGunSizing } from './weaponSize';
 
-/** Seat every bank whose guns are all there and record its guns in `at`. The
- * other requests come back without the seats that are taken now. `now` gives
- * each seat as it is drawn, with the banks of a points file. */
+/** The room a gun fills at its table size. */
+function roomOf({ style }: ISeatRequest, sizing: IGunSizing): number {
+  const { width, height, length } = gunBox(style, sizing);
+  return width * height * length;
+}
+
+/** Whether a gun is larger than another one. Two versions of one weapon, such
+ * as a laser and its longer ER twin, are equals. */
+function isLarger(
+  gun: ISeatRequest,
+  other: ISeatRequest,
+  sizing: IGunSizing,
+): boolean {
+  const [a, b] = [gun, other].map(({ style }) => parseStyle(style));
+  const equals =
+    a.family === b.family && a.size === b.size && a.rating === b.rating;
+  return (
+    !equals &&
+    roomOf(gun, sizing) > roomOf(other, sizing) * (1 + SIZE_TOLERANCE)
+  );
+}
+
+/** Who fills an opening which has banks: the first complete bank that no gun
+ * outside it is larger than, else the largest gun alone. */
+function inOpening(
+  seat: ISeatHardpoint,
+  there: readonly ISeatRequest[],
+  sizing: IGunSizing,
+): readonly ISeatRequest[] {
+  const styles = there.map(({ style }) => style);
+  for (const places of banksOf(seat.weaponLayouts, styles)) {
+    const bank = places.map((i) => there[i]);
+    const outsized = there.some(
+      (gun) =>
+        !bank.includes(gun) && bank.every((own) => isLarger(gun, own, sizing)),
+    );
+    if (!outsized) return bank;
+  }
+  // Array.sort is stable: of two equal guns the earlier one comes first.
+  return [...there]
+    .sort((a, b) => roomOf(b, sizing) - roomOf(a, sizing))
+    .slice(0, 1);
+}
+
+/** Fill every opening which has banks and record its guns in `at`. The other
+ * requests come back without the seats that are taken now. `now` gives each
+ * seat as it is drawn, with the banks of a points file. */
 export function seatBanks(
   requests: readonly ISeatRequest[],
   seats: readonly ISeatHardpoint[],
   now: ReadonlyMap<ISeatHardpoint, ISeatHardpoint>,
   at: Map<ISeatRequest, ISeatHardpoint>,
+  sizing: IGunSizing,
 ): readonly ISeatRequest[] {
   const taken = new Set<ISeatHardpoint>();
   for (const seat of seats) {
+    const drawn = now.get(seat);
+    if (!drawn?.weaponLayouts?.some(({ bank }) => bank)) continue;
     const there = requests.filter(
       (r) =>
         !r.fallback &&
         !at.has(r) &&
         r.ranked.some((option) => option.seat === seat),
     );
-    const bank = bankOf(
-      now.get(seat)?.weaponLayouts,
-      there.map(({ style }) => style),
-    );
-    if (!bank) continue;
+    if (!there.length) continue;
     taken.add(seat);
-    for (const i of bank) at.set(there[i], seat);
+    for (const gun of inOpening(drawn, there, sizing)) at.set(gun, seat);
   }
   if (!taken.size) return requests;
   return requests.map((request) => {

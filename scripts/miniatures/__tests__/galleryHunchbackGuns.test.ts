@@ -446,4 +446,70 @@ for (const level of LEVELS) {
       }
     },
   );
+
+  withPrint(
+    'keeps the cannon in the housing beside small guns on ' + level,
+    async () => {
+      const { stock, tonnage, [level]: found } = await measured();
+      const { surfaces, record } = found;
+      const verifier = createGalleryVerifier(
+        surfaces,
+        record.table,
+        level,
+        tonnage,
+      );
+      const stockOf = (id: string) =>
+        stock.find((s) => s.id === id)!.roster.loadout;
+      const small = (name: string) =>
+        row(L.RIGHT_TORSO, [name, name]).map((gun) => ({
+          ...gun,
+          instanceId: 'added:' + gun.instanceId,
+        }));
+      const ten = 'mount:Right Torso:ac-10:0';
+      for (const [cannon, rest, added] of [
+        ['mount:Right Torso:ac-20:0', stockOf(reference), small(laser)],
+        [
+          'mount:Center Torso:lb-20-x-ac:0',
+          stockOf('hunchback-hbk-5s'),
+          small(laser),
+        ],
+        [
+          ten,
+          stockOf('hunchback-hbk-4h').filter(
+            (m) => m.location !== L.RIGHT_TORSO || m.instanceId === ten,
+          ),
+          small('ER Medium Laser'),
+        ],
+      ] as const) {
+        const [a, b] = added;
+        for (const loadout of [
+          [...rest, a, b],
+          [a, b, ...rest],
+          [b, ...rest, a],
+          [...rest, b, a].reverse(),
+        ]) {
+          const { placements, leftOff } = assembleCustomMount({
+            assetId,
+            level,
+            tonnage,
+            table: record.table,
+            loadout,
+            bodySurfaces: [],
+          });
+          const at = (id: string) =>
+            placements.find((p) => p.instanceId === id)?.hardpointId;
+          expect([cannon, at(cannon), leftOff]).toEqual([
+            cannon,
+            'rt-front',
+            [],
+          ]);
+          expect(added.map((gun) => at(gun.instanceId)).sort()).toEqual([
+            'rt-01-chin-inner',
+            'rt-02-chin-outer',
+          ]);
+          expect(verifier.checkLoadout(loadout)).toEqual([]);
+        }
+      }
+    },
+  );
 }

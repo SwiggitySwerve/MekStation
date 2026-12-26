@@ -156,6 +156,79 @@ describe('a bank of guns', () => {
     expect([a, c].sort()).toEqual(['spare-1', 'spare-2']);
   });
 
+  const cannon = gun('x', 'ac-20');
+  const orders = <T>(list: readonly T[]): T[][] =>
+    list.length < 2
+      ? [[...list]]
+      : list.flatMap((first, i) =>
+          orders([...list.slice(0, i), ...list.slice(i + 1)]).map((rest) => [
+            first,
+            ...rest,
+          ]),
+        );
+
+  it('yields to a larger gun of its section, in any order of the loadout', () => {
+    for (const guns of orders([cannon, laser('a'), laser('b'), laser('c')])) {
+      const { x, ...lasers } = seats(assemble(table, guns));
+      expect([guns.map((g) => g.instanceId), x]).toEqual([
+        guns.map((g) => g.instanceId),
+        'house',
+      ]);
+      expect(Object.values(lasers).sort()).toEqual([
+        'spare-1',
+        'spare-2',
+        'spare-3',
+      ]);
+    }
+  });
+
+  it('gives a larger gun the opening before a single smaller one', () => {
+    for (const guns of orders([cannon, laser('a')]))
+      expect(seats(assemble(table, guns))).toEqual({
+        x: 'house',
+        a: 'spare-1',
+      });
+  });
+
+  it('keeps the opening for a bank with that gun in it', () => {
+    const own = seat('house', 0, {
+      weaponLayouts: [
+        bank('laser.s2', 'laser.s2'),
+        bank('autocannon.s3.r20', 'laser.s2', 'laser.s2'),
+      ],
+    });
+    for (const guns of orders([cannon, laser('a'), laser('b')]))
+      expect(seats(assemble([own, spare(1), spare(2)], guns))).toEqual({
+        x: 'house',
+        a: 'house',
+        b: 'house',
+      });
+  });
+
+  it('does not yield to a gun of its own kind and class, or elsewhere', () => {
+    const er = gun('e', 'er-medium-laser');
+    const far = gun('f', 'ac-20', L.CENTER_TORSO);
+    for (const guns of orders([er, laser('a'), laser('b'), laser('c'), far]))
+      expect(seats(assemble([chest, ...table], guns))).toEqual({
+        a: 'house',
+        b: 'house',
+        c: 'house',
+        e: 'spare-1',
+        f: 'ct-front',
+      });
+  });
+
+  it('compares two kinds of launcher by size', () => {
+    const fives = seat('house', 0, {
+      weaponLayouts: [bank('missile.lrm.s1.r5', 'missile.lrm.s1.r5')],
+    });
+    const six = gun('s', 'srm-6');
+    for (const guns of orders([six, gun('a', 'lrm-5'), gun('b', 'lrm-5')]))
+      expect(seats(assemble([fives, spare(1), spare(2)], guns)).s).toBe(
+        'house',
+      );
+  });
+
   it('leaves the opening to one gun when the others are missing', () => {
     expect(seats(assemble(table, [laser('a'), laser('b')]))).toEqual({
       a: 'house',

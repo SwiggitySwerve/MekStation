@@ -7,9 +7,11 @@ import { attachedGroups } from '../bodies/attach';
 import { brokenParts, buildBody, repeatedParts } from '../bodies/build';
 import { hunchback } from '../bodies/hunchback';
 import { stance } from '../bodies/hunchback/legs';
+import list from '../bodies/hunchback/parts.json';
 import { areaOf, bounds, check } from '../bodies/measure';
 import { cross, sub, unit, type Mesh, type Vec3 } from '../bodies/mesh';
 import { encodeStl, readTriangles } from '../bodies/stlFile';
+import { readStl } from '../stl';
 
 const parts = hunchback();
 const mesh = parts.flatMap((part) => part.mesh);
@@ -185,6 +187,16 @@ describe('Hunchback body', () => {
     const written = readTriangles(encodeStl(mesh).bytes);
     expect(check(written).open).toBe(0);
     expect(attachedGroups(written)).toHaveLength(1);
+  });
+
+  it('lists every part for the paint in the order it is built', () => {
+    expect(list.sha256).toBe(pinned);
+    expect(list.parts).toEqual(
+      parts.map((part) => [
+        part.name,
+        readStl(encodeStl(part.mesh).bytes).indices.length / 3,
+      ]),
+    );
   });
 
   it('writes the pinned geometry from the registered builder without a print', () => {

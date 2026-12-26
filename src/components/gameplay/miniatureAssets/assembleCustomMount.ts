@@ -280,8 +280,8 @@ function assignSeats(
   /** The point of every gun that has one. */
   const at = new Map<ISeatRequest, ISeatHardpoint>();
   const used = new Set<ISeatHardpoint>();
-  // Guns that fill one opening together take it before any single gun does.
-  const inOrder = seatBanks(all, seats, now, at);
+  // An opening for several guns is filled first, by a bank or its main gun.
+  const inOrder = seatBanks(all, seats, now, at, sizing);
   for (const seat of at.values()) used.add(seat);
   const requests = inOrder.filter((request) => !at.has(request));
   const free = (points: readonly ISeatHardpoint[], style: ModuleStyle) =>
