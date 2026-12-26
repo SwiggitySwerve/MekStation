@@ -193,6 +193,38 @@ describe('CampaignDashboardPage advance buttons', () => {
     global.fetch = originalFetch;
   });
 
+  /** @spec docs/OWNER-DECISIONS.md#shared-history-and-repair */
+  it('identifies a playable copy by its repair record and links to the ledger', () => {
+    const original = mockCampaignStore.getState().campaign!;
+    mockCampaignStore.setState({
+      campaign: {
+        ...original,
+        battleCorrections: [
+          {
+            correctedAt: '2026-12-24T00:00:00Z',
+            repairOf: { campaignId: 'old', name: 'First Company' },
+            lost: {
+              backTo: '3025-01-01',
+              from: '3025-01-02',
+              battleIds: [],
+              recountedBattleIds: [],
+              balanceChange: 0,
+              transactions: 0,
+              pilots: [],
+              missions: [],
+              units: [],
+            },
+          },
+        ],
+      },
+    });
+    render(<CampaignDashboardPage />);
+    expect(screen.getByText(/original.*kept/i)).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: 'Repair History' }),
+    ).toHaveAttribute('href', `/gameplay/campaigns/${original.id}/gm-ledger`);
+  });
+
   it.each(HEADER_BUTTONS)(
     '(B9) idle: %s reaches the page handler once per click',
     async (testId, handler) => {

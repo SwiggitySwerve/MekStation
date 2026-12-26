@@ -71,6 +71,8 @@ export type CampaignPageId =
 interface CampaignNavigationProps {
   campaignId: string;
   currentPage: CampaignPageId;
+  /** Only the dashboard manages the live original. */
+  deleteOriginal?: () => Promise<void>;
   /** The page has no tab of its own and stands below `currentPage`. */
   belowCurrentPage?: boolean;
   /**
@@ -91,6 +93,7 @@ interface NavTab {
 export function CampaignNavigation({
   campaignId,
   currentPage,
+  deleteOriginal,
   belowCurrentPage = false,
   coopSession,
 }: CampaignNavigationProps): React.ReactElement {
@@ -317,6 +320,10 @@ export function CampaignNavigation({
       {coopSession && (
         <CoopCredentialRenewal matchId={getCoopMatchId(coopSession)} />
       )}
+      <CampaignRepairNotice
+        campaignId={campaignId}
+        deleteOriginal={canUseGmLedger ? deleteOriginal : undefined}
+      />
       <nav
         className="relative flex flex-wrap items-center gap-1 pb-2 max-sm:gap-2 max-sm:pb-0"
         role="navigation"
@@ -409,7 +416,6 @@ export function CampaignNavigation({
           <ModeAvailabilityNotice mode="coop" />
         </div>
       )}
-      <CampaignRepairNotice campaignId={campaignId} />
       {currentPage !== 'options' && (
         <CampaignBackupNotice campaignId={campaignId} />
       )}

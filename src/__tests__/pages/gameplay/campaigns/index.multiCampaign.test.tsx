@@ -390,6 +390,7 @@ describe('CampaignsListPage multi-campaign backend list', () => {
     ).not.toBeInTheDocument();
   });
 
+  /** @spec docs/OWNER-DECISIONS.md#shared-history-and-repair */
   it('leads to a damaged campaign by its name, next to healthy cards', async () => {
     const campaigns: ICampaignSummary[] = [
       {
@@ -415,6 +416,7 @@ describe('CampaignsListPage multi-campaign backend list', () => {
     ];
     const omissionsHeader = encodeCampaignListOmissions([
       { id: 'ghost/camp', name: 'Grüne Geister', reason: 'corrupt' },
+      { id: 'newer', name: 'Snow Owls', reason: 'corrupt' },
     ]);
     (globalThis as unknown as { fetch: jest.Mock }).fetch = jest.fn(
       async () => ({
@@ -434,6 +436,12 @@ describe('CampaignsListPage multi-campaign backend list', () => {
     expect(
       await screen.findByTestId('campaigns-list-omissions'),
     ).toBeInTheDocument();
+    const omitted = screen.getByTestId('campaigns-list-omissions');
+    expect(omitted).not.toHaveTextContent(/damage|repair/i);
+    expect(within(omitted).getAllByRole('listitem')).toHaveLength(2);
+    expect(
+      within(omitted).getByRole('link', { name: 'Snow Owls' }),
+    ).toHaveTextContent('Check Save');
     expect(screen.getByRole('link', { name: 'Grüne Geister' })).toHaveAttribute(
       'href',
       '/gameplay/campaigns/ghost%2Fcamp',

@@ -15,6 +15,10 @@ import {
 import { CampaignRepairNotice, DamagedCampaignPage } from '../CampaignRepair';
 
 const mockPush = jest.fn();
+const mockToast = jest.fn();
+jest.mock('@/components/shared/Toast', () => ({
+  toast: (value: unknown) => mockToast(value),
+}));
 jest.mock('next/router', () => ({ useRouter: () => ({ push: mockPush }) }));
 
 const lost = {
@@ -82,13 +86,130 @@ const press = (name: string) =>
   });
 
 describe('a campaign that cannot be opened', () => {
+  it('explains the wait without diagnosing the campaign before the answer', () => {
+    (global.fetch as jest.Mock).mockImplementationOnce(
+      () => new Promise(() => {}),
+    );
+    render(<DamagedCampaignPage campaignId="c" />);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /checking for a usable save/i,
+    );
+    expect(screen.queryByText(/damaged/i)).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Back to Campaigns' }),
+    ).toHaveAttribute('href', '/gameplay/campaigns');
+  });
+
+  it('leads Snow Owls to an update, never to deletion or repair', async () => {
+    info = {
+      ...broken,
+      name: 'Snow Owls',
+      damage: 'newer',
+      save: null,
+      detail: 'A newer version saved this campaign.',
+    };
+    await show(<DamagedCampaignPage campaignId="c" />);
+    const page = screen.getByTestId('damaged-campaign');
+    expect(page).toHaveTextContent(/Snow Owls.*Read Only.*Update Required/);
+    expect(page).not.toHaveTextContent(/damaged|repair|delete/i);
+    expect(
+      screen.queryByRole('button', { name: 'Manage Original' }),
+    ).toBeNull();
+    await press('Update Help');
+    expect(screen.getByRole('dialog')).toHaveTextContent(/Check for Updates/);
+    expect(requests()).toHaveLength(1);
+  });
+
+  it('reports an unchanged backup without presenting zeroes as losses', async () => {
+    info = {
+      ...broken,
+      save: {
+        ...broken.save!,
+        source: 'backup',
+        lost: {
+          ...lost,
+          from: lost.backTo,
+          balanceChange: 0,
+          battleIds: [],
+          recountedBattleIds: [],
+        },
+      },
+    };
+    await show(<DamagedCampaignPage campaignId="c" />);
+    await press('Review Repair');
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent(/same campaign day and balance/i);
+    expect(dialog).toHaveTextContent(/no later battles/i);
+    expect(dialog).toHaveTextContent(/pilots, units and missions/i);
+    expect(dialog).not.toHaveTextContent(/→|Pending Battles/);
+  });
+
+  it('checks for an existing copy after losing a POST reply and never posts twice', async () => {
+    await show(<DamagedCampaignPage campaignId="c" />);
+    await press('Review Repair');
+    info = { ...broken, repaired: { campaignId: 'copy', name: 'Known Copy' } };
+    (global.fetch as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+    await press('Create Repaired Copy');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText(/Known Copy/)).toBeVisible();
+    await press('Open Repaired Campaign');
+    expect(requests().map(([method]) => method)).toEqual([
+      'GET',
+      'POST',
+      'GET',
+    ]);
+    expect(mockPush).toHaveBeenCalledWith('/gameplay/campaigns/copy');
+  });
+
+  it('requires a fresh check if neither the POST nor its follow-up answered', async () => {
+    await show(<DamagedCampaignPage campaignId="c" />);
+    await press('Review Repair');
+    (global.fetch as jest.Mock)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockRejectedValueOnce(new Error('offline'));
+    await press('Create Repaired Copy');
+    expect(screen.getByRole('alert')).toHaveTextContent(/could not confirm/i);
+    expect(screen.queryByRole('button', { name: 'Retry Repair' })).toBeNull();
+    await press('Check Again');
+    expect(requests().map(([method]) => method)).toEqual([
+      'GET',
+      'POST',
+      'GET',
+      'GET',
+    ]);
+    expect(screen.getByRole('button', { name: 'Review Repair' })).toBeEnabled();
+  });
+
+  it('retries a dropped response against the newly reviewed save', async () => {
+    await show(<DamagedCampaignPage campaignId="c" />);
+    await press('Review Repair');
+    info = { ...broken, save: { ...broken.save!, version: 8 } };
+    posted = { ok: true, body: {} };
+    await press('Create Repaired Copy');
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent(/could not confirm/i);
+    expect(screen.getByRole('alert')).toHaveTextContent(/save changed/i);
+    posted = { ok: true, body: { campaignId: 'new' } };
+    await press('Retry Repair');
+    expect(requests().at(-1)?.[2]).toEqual({ source: 'battle', version: 8 });
+  });
+
   it('says what the last good save holds and what is lost', async () => {
     await show(<DamagedCampaignPage campaignId="c/1" />);
     expect(
       screen.getByRole('heading', { name: 'Grey Wolves' }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/cannot be read/)).toHaveTextContent(
-      /kept as it is and takes no changes/,
+    const notice = screen.getByTestId('damaged-campaign');
+    expect(notice).toHaveTextContent(/Read Only/);
+    expect(notice).toHaveTextContent(/cannot be read/);
+    expect(notice).toHaveTextContent(day('3025-06-01'));
+    expect(notice).toHaveTextContent(/playable copy/i);
+    expect(
+      screen.queryByRole('button', { name: 'Create Repaired Copy' }),
+    ).toBeNull();
+    await press('Review Repair');
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      /original stays unchanged/i,
     );
     const save = screen.getByTestId('campaign-repair-save');
     expect(save).toHaveTextContent(`Campaign Day${day('3025-06-01')}`);
@@ -98,16 +219,20 @@ describe('a campaign that cannot be opened', () => {
     expect(gone).toHaveTextContent(
       `${day('3025-06-20')} → ${day('3025-06-01')}`,
     );
-    expect(gone).toHaveTextContent('Battles Counted Again1');
-    expect(gone).toHaveTextContent('Later Battles That No Longer Count1');
+    expect(gone).toHaveTextContent('Pending Battles1');
+    expect(gone).toHaveTextContent('Balance Change');
+    expect(gone).toHaveTextContent('19 days');
+    expect(screen.getByRole('dialog')).toHaveTextContent(/advance a day/i);
+    expect(gone).toHaveTextContent('Battles Excluded1');
     // Nobody can count them, so no zero is claimed.
     expect(gone).not.toHaveTextContent('Transactions');
-    expect(screen.getByText(/need a new invitation/)).toBeInTheDocument();
+    expect(screen.getByText(/new invitation/)).toBeInTheDocument();
   });
 
   it('repairs from the save it showed and opens the new campaign', async () => {
     await show(<DamagedCampaignPage campaignId="c/1" />);
-    await press('Repair Campaign');
+    await press('Review Repair');
+    await press('Create Repaired Copy');
     expect(requests().at(-1)).toEqual([
       'POST',
       '/api/campaigns/c%2F1/repair',
@@ -119,7 +244,8 @@ describe('a campaign that cannot be opened', () => {
   it('says why it was not repaired and stays', async () => {
     posted = { ok: false, body: { error: 'A co-op session is running.' } };
     await show(<DamagedCampaignPage campaignId="c" />);
-    await press('Repair Campaign');
+    await press('Review Repair');
+    await press('Create Repaired Copy');
     expect(screen.getByRole('alert')).toHaveTextContent('session is running');
     expect(mockPush).not.toHaveBeenCalled();
   });
@@ -131,8 +257,18 @@ describe('a campaign that cannot be opened', () => {
     };
     await show(<DamagedCampaignPage campaignId="c" />);
     expect(
-      screen.queryByRole('button', { name: 'Repair Campaign' }),
+      screen.queryByRole('button', { name: 'Review Repair' }),
     ).not.toBeInTheDocument();
+    expect(screen.getByTestId('damaged-campaign')).toHaveTextContent(
+      'Grey Wolves (Repaired)',
+    );
+    await press('Manage Original');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete Original' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      'Grey Wolves (Repaired) stays',
+    );
+    await press('Cancel');
+    expect(requests()).toHaveLength(1);
     await press('Open Repaired Campaign');
     expect(mockPush).toHaveBeenCalledWith('/gameplay/campaigns/old');
   });
@@ -140,18 +276,30 @@ describe('a campaign that cannot be opened', () => {
   it('offers nothing without a good save, and deletes only when asked twice', async () => {
     info = { ...broken, save: null };
     await show(<DamagedCampaignPage campaignId="c" />);
-    expect(screen.getByText(/cannot be repaired/)).toBeInTheDocument();
+    expect(screen.getByText(/No Usable Save/)).toBeInTheDocument();
+    await press('Export Help');
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      /Preferences.*Data.*Export Data/,
+    );
+    await press('Close dialog');
     expect(
-      screen.queryByRole('button', { name: 'Repair Campaign' }),
+      screen.queryByRole('button', { name: 'Review Repair' }),
     ).not.toBeInTheDocument();
-    await press('Delete Damaged Campaign');
+    expect(screen.queryByRole('menuitem')).toBeNull();
+    await press('Manage Original');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete Original' }));
     expect(requests()).toHaveLength(1);
-    await press('Delete Campaign');
+    await press('Delete Original');
     expect(requests().at(-1)?.slice(0, 2)).toEqual([
       'DELETE',
       '/api/campaigns/c',
     ]);
     expect(mockPush).toHaveBeenCalledWith('/gameplay/campaigns');
+    expect(mockToast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringMatching(/Grey Wolves.*deleted/i),
+      }),
+    );
   });
 });
 
@@ -177,16 +325,16 @@ describe('over a campaign that opens', () => {
     info = history;
     noteCampaignDamage('c', damagedAnswer);
     await show(<CampaignRepairNotice campaignId="c" />);
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      /Read Only.*Step 2 of the 4.*New changes are not saved/,
+    expect(screen.getByTestId('campaign-repair-notice')).toHaveTextContent(
+      /Read Only.*Step 2 of the 4/,
     );
-    await press('Repair Campaign');
+    await press('Review Repair');
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent('Salvage Pool125');
     expect(dialog).not.toHaveTextContent('Nothing of the campaign is lost');
     expect(within(dialog).queryByText('What Is Lost')).not.toBeInTheDocument();
     expect(requests()).toHaveLength(1);
-    await press('Repair Campaign');
+    await press('Create Repaired Copy');
     expect(mockPush).toHaveBeenCalledWith('/gameplay/campaigns/new');
   });
 
@@ -205,7 +353,7 @@ describe('over a campaign that opens', () => {
     };
     noteCampaignDamage('c', damagedAnswer);
     await show(<CampaignRepairNotice campaignId="c" />);
-    await press('Repair Campaign');
+    await press('Review Repair');
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent(/salvage pool will be 0/i);
     expect(dialog).toHaveTextContent(/pilots and contracts/i);
@@ -217,7 +365,30 @@ describe('over a campaign that opens', () => {
     info = history;
     await show(<CampaignRepairNotice campaignId="c" />);
     await act(async () => noteCampaignBlocked('c'));
-    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.getByTestId('campaign-repair-notice')).toBeInTheDocument();
+  });
+
+  it('keeps the read-only warning and a retry when the check fails', async () => {
+    info = history;
+    noteCampaignDamage('c', damagedAnswer);
+    (global.fetch as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+    await show(<CampaignRepairNotice campaignId="c" />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Read Only');
+    await press('Check Again');
+    expect(screen.getByRole('button', { name: 'Review Repair' })).toBeEnabled();
+  });
+
+  it('offers only the dashboard deletion callback after confirmation', async () => {
+    info = history;
+    const remove = jest.fn(async () => {});
+    noteCampaignDamage('c', damagedAnswer);
+    await show(<CampaignRepairNotice campaignId="c" deleteOriginal={remove} />);
+    await press('Manage Original');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete Original' }));
+    expect(remove).not.toHaveBeenCalled();
+    await press('Delete Original');
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(requests()).toHaveLength(1);
   });
 
   it('offers no repair for a campaign of a newer version', async () => {
@@ -230,6 +401,10 @@ describe('over a campaign that opens', () => {
     noteCampaignDamage('c', damagedAnswer);
     await show(<CampaignRepairNotice campaignId="c" />);
     expect(screen.getByRole('status')).toHaveTextContent(/newer version/);
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /changes won’t be saved/i,
+    );
+    expect(screen.queryByRole('button', { name: /repair|delete/i })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Update Help' })).toBeEnabled();
   });
 });

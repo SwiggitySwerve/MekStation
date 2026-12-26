@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStore } from 'zustand';
@@ -23,6 +24,7 @@ import { Button, Notice, PageLayout } from '@/components/ui';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useLeaveSignal } from '@/hooks/useLeaveSignal';
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
+import { canUseCampaignGmControls } from '@/lib/campaign/campaignAuthority';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import { factionName } from '@/lib/campaign/factionName';
@@ -50,6 +52,7 @@ import {
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { syncLaunchedMission } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.launch';
 import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
+import { useCampaignDamageStore } from '@/stores/campaign/campaignRepair';
 import { generateId } from '@/stores/campaign/campaignRosterStore.helpers';
 import { withRoomAdvice } from '@/stores/campaign/campaignStorageFull';
 import { forgetUnsavedCopy } from '@/stores/campaign/campaignWindowCopies';
@@ -123,6 +126,20 @@ export default function CampaignDashboardPage(): React.ReactElement {
   });
   const campaign = routeLoader.campaign;
   const hostsSession = useHostsCoopSession(campaign?.coopSession);
+  const readOnly = useCampaignDamageStore(({ damaged }) =>
+    campaign ? !!damaged[campaign.id] : false,
+  );
+  const repair = campaign?.battleCorrections?.findLast(
+    (entry) => 'repairOf' in entry && entry.repairOf,
+  );
+  const repairedAt = repair?.correctedAt;
+  // The app scrolls its main pane, which survives navigation between campaigns.
+  useEffect(() => {
+    if (repairedAt && !router.asPath?.includes('#')) {
+      const main = document.querySelector('main');
+      if (main) main.scrollTop = 0;
+    }
+  }, [campaign?.id, repairedAt, router.asPath]);
   const { battles, refresh: readBattles } = useCoopBattles(
     campaign?.id,
     campaign?.coopSession,
@@ -342,27 +359,27 @@ export default function CampaignDashboardPage(): React.ReactElement {
     untilLeft,
   ]);
 
-  const handleDeleteCampaign = useCallback(async () => {
-    if (!campaign) return;
+  const deleteCampaign = async () => {
+    if (!campaign) throw new Error('The campaign is no longer open.');
+    const response = await fetch(
+      `/api/campaigns/${encodeURIComponent(campaign.id)}`,
+      { method: 'DELETE', headers: coopRecordAuthHeaders(campaign) },
+    );
+    if (!response.ok) {
+      const refusal = readSaveRefusal(await response.json().catch(() => null));
+      throw new Error(
+        refusal?.message ?? `MekStation answered with error ${response.status}`,
+      );
+    }
 
+    clearLiveCampaign();
+    forgetUnsavedCopy(campaign.id);
+  };
+
+  const handleDeleteCampaign = async () => {
     setDeleteError(null);
     try {
-      const response = await fetch(
-        `/api/campaigns/${encodeURIComponent(campaign.id)}`,
-        { method: 'DELETE', headers: coopRecordAuthHeaders(campaign) },
-      );
-      if (!response.ok) {
-        const refusal = readSaveRefusal(
-          await response.json().catch(() => null),
-        );
-        throw new Error(
-          refusal?.message ??
-            `MekStation answered with error ${response.status}`,
-        );
-      }
-
-      clearLiveCampaign();
-      forgetUnsavedCopy(campaign.id);
+      await deleteCampaign();
       setShowDeleteConfirm(false);
       await router.push('/gameplay/campaigns');
     } catch (error) {
@@ -370,7 +387,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
         error instanceof Error ? error.message : 'failed to delete campaign';
       setDeleteError(`Campaign could not be deleted: ${message}`);
     }
-  }, [campaign, router]);
+  };
 
   if (!isClient || routeLoader.isLoadingCampaign) {
     return (
@@ -414,6 +431,8 @@ export default function CampaignDashboardPage(): React.ReactElement {
   return (
     <PageLayout
       title={campaign.name}
+      backLink={readOnly || repair ? '/gameplay/campaigns' : undefined}
+      backLabel="Back to Campaigns"
       subtitle={`Faction: ${factionName(campaign.factionId)}`}
       maxWidth="wide"
       headerContent={
@@ -426,7 +445,29 @@ export default function CampaignDashboardPage(): React.ReactElement {
         />
       }
     >
+      {repair && !readOnly && (
+        <p role="status" className="mb-3 text-sm">
+          Playable copy. The original was kept unchanged.{' '}
+          {canUseCampaignGmControls(campaign.coopSession, hostsSession) && (
+            <Link
+              prefetch={false}
+              className="inline-flex min-h-8 items-center text-sky-400 underline pointer-coarse:min-h-11"
+              href={`/gameplay/campaigns/${encodeURIComponent(campaign.id)}/gm-ledger`}
+            >
+              Repair History
+            </Link>
+          )}
+        </p>
+      )}
+      <PendingOutcomesBanner
+        outcomes={pendingOutcomes}
+        recoveredIds={repair?.lost.recountedBattleIds}
+        applyErrors={applyErrors}
+        readOnly={readOnly}
+        guest={campaign.coopSession?.mode === 'guest'}
+      />
       <CampaignNavigation
+        deleteOriginal={deleteCampaign}
         campaignId={campaign.id}
         currentPage="dashboard"
         coopSession={campaign.coopSession}
@@ -470,11 +511,6 @@ export default function CampaignDashboardPage(): React.ReactElement {
       {campaign.coopSession && sharePanel}
       {dayWarningDialog}
 
-      <PendingOutcomesBanner
-        outcomes={pendingOutcomes}
-        applyErrors={applyErrors}
-      />
-
       {liveCampaign && (
         <BattleLossOffers campaign={liveCampaign} isAdvancing={isAdvancing} />
       )}
@@ -510,7 +546,10 @@ export default function CampaignDashboardPage(): React.ReactElement {
         />
       )}
 
-      <CampaignDashboard />
+      <CampaignDashboard
+        readOnly={readOnly}
+        pendingInBanner={pendingOutcomes.length > 0}
+      />
 
       <CampaignOperationsCard
         finishedCount={finishedMissionCount(missions, liveCampaign?.missions)}
@@ -565,7 +604,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
         <p className="text-text-theme-secondary text-sm">
           Created {new Date(campaign.createdAt).toLocaleDateString()}
         </p>
-        <HostOnly to="delete this campaign" evenDamaged>
+        <HostOnly to="delete this campaign">
           <Button
             variant="danger"
             onClick={() => setShowDeleteConfirm(true)}
@@ -576,7 +615,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
         </HostOnly>
       </div>
       <ConfirmDialog
-        isOpen={showDeleteConfirm}
+        isOpen={!readOnly && showDeleteConfirm}
         title="Delete Campaign?"
         confirmLabel="Delete Campaign"
         onCancel={() => setShowDeleteConfirm(false)}

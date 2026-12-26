@@ -4,7 +4,7 @@ import { useRouter } from 'next/router';
  * Campaigns List Page
  * Browse, search, and manage campaign configurations.
  */
-import { Fragment, useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useStore } from 'zustand';
 
 import type { ICampaignListOmission } from '@/lib/campaign/persistence';
@@ -160,7 +160,8 @@ function campaignToEntry(
 
 /**
  * Banner listing campaigns the server stored but could not project.
- * Healthy cards still render; this is the visible list-omission signal.
+ * Healthy cards still render. An omitted record may simply need an update.
+ * @spec docs/OWNER-DECISIONS.md#shared-history-and-repair
  */
 function CampaignListOmissionsNotice({
   omitted,
@@ -176,21 +177,28 @@ function CampaignListOmissionsNotice({
       className="mb-4"
       data-testid="campaigns-list-omissions"
     >
-      {plural(omitted.length, 'damaged campaign')} cannot be read. Open{' '}
-      {omitted.length === 1 ? 'it' : 'one'} to repair it:{' '}
-      {omitted.map(({ id, name }, index) => (
-        <Fragment key={id}>
-          {index > 0 && ', '}
-          <Link
-            href={`/gameplay/campaigns/${encodeURIComponent(id)}`}
-            prefetch={false}
-            className="text-text-theme-primary font-semibold underline"
-          >
-            {name || 'Unnamed Campaign'}
-          </Link>
-        </Fragment>
-      ))}
-      .
+      <h2 className="text-base font-semibold">
+        Needs Attention ({omitted.length})
+      </h2>
+      <ul className="mt-2 grid gap-2">
+        {omitted.map(({ id, name }) => (
+          <li key={id}>
+            <Link
+              href={`/gameplay/campaigns/${encodeURIComponent(id)}`}
+              prefetch={false}
+              aria-label={name || 'Unnamed Campaign'}
+              className="border-border-theme-strong/60 hover:bg-surface-raised flex min-h-11 items-center justify-between gap-2 rounded-md border px-3 py-1 md:pointer-fine:min-h-8"
+            >
+              <span className="min-w-0 text-base font-semibold">
+                {name || 'Unnamed Campaign'}
+              </span>
+              <span className="flex shrink-0 items-center gap-1">
+                Check Save <AppIcon name="arrow-right" size="inline" />
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </Notice>
   );
 }
@@ -309,7 +317,10 @@ export default function CampaignsListPage(): React.ReactElement {
   const newCampaign = (
     <Button
       variant={
-        campaignListError && campaigns.length === 0 ? 'secondary' : 'primary'
+        (campaignListError && campaigns.length === 0) ||
+        campaignListOmissions.length
+          ? 'secondary'
+          : 'primary'
       }
       onClick={handleCreateCampaign}
       data-testid="create-campaign-btn"
@@ -324,6 +335,8 @@ export default function CampaignsListPage(): React.ReactElement {
       title="Campaigns"
       subtitle="Go on with a campaign, or start a new one."
       maxWidth="wide"
+      backLink="/gameplay"
+      backLabel="Back to Gameplay"
       headerContent={isEmpty ? undefined : newCampaign}
     >
       {/* Beside the list where there is room: a long list never hides it. */}
