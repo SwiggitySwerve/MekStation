@@ -24,6 +24,7 @@ import {
   type IRuntimePhysicalWeaponUsage,
 } from './gameSessionPhysicalWeaponUsage';
 import { coordToKey, hexDistance } from './hexMath';
+import { lostLocations } from './legDamage';
 import { hasNativeHitTable } from './nativeAttackHitEvents';
 import {
   physicalAttackLimbsUsedThisTurn,
@@ -154,7 +155,7 @@ function buildAttackerStateFields(
         options.twoHandedZweihander ?? context.twoHandedZweihander,
       usage: attackerWeaponUsage,
     }),
-    attackerDestroyedLocations: attackerState.destroyedLocations,
+    attackerDestroyedLocations: lostLocations(attackerState),
     attackerUnitType:
       context.attackerUnitType ??
       attackerState.unitType ??

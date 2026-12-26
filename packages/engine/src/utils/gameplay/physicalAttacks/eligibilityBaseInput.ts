@@ -6,6 +6,7 @@ import { targetIsSwarmingInfantryOnAttacker } from '../battlearmor/swarm';
 import { chainWhipInputFields } from '../chainWhipHold';
 import { buildDefaultComponentDamageState } from '../componentDamage';
 import { paysForSpotting } from '../designatorMarkers';
+import { lostLocations } from '../legDamage';
 import { raisedShieldArms } from '../shields';
 import { physicalAttackCircumstances } from './circumstances';
 import { isTargetDirectlyAhead, isTargetInFrontArc } from './displacement';
@@ -150,7 +151,7 @@ export function buildEligibilityBaseInput(options: {
     pilotingSkill: context.attackerPilotingSkill,
     componentDamage,
     heat: attacker.heat,
-    attackerDestroyedLocations: attacker.destroyedLocations,
+    attackerDestroyedLocations: lostLocations(attacker),
     attackerUnitType: context.attackerUnitType ?? attacker.unitType,
     attackerMovementMode: context.attackerMovementMode,
     attackerConversionMode:

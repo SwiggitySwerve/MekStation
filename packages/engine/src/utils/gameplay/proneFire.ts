@@ -13,7 +13,7 @@ import {
   weaponCandidateLocations,
 } from './criticalWeaponManifestStatus';
 import { normalizeWeaponMountLocation } from './hullDownRestrictions';
-import { legDamage } from './legDamage';
+import { legDamage, lostLocations } from './legDamage';
 import { PRONE_FIRE_ONE_ARM } from './proneFireId';
 
 type Arm = 'left_arm' | 'right_arm';
@@ -28,6 +28,7 @@ export type ProneShooter = Partial<
     | 'combatState'
     | 'destroyedLocations'
     | 'componentDamage'
+    | 'coreBreachedLeg'
     | 'weaponLocationById'
     | 'criticalSlotManifest'
     | 'crewType'
@@ -115,7 +116,7 @@ function placeBlockedReason(
 ): string | undefined {
   const sound = hasSoundLegs(unit);
   if (unit.isQuad && sound) return undefined;
-  const lost = (arm: Arm) => unit.destroyedLocations?.includes(arm) ?? false;
+  const lost = (arm: Arm) => lostLocations(unit).includes(arm);
   const armsLost = [lost('left_arm'), lost('right_arm')].filter(Boolean).length;
   if (unit.isQuad) {
     if (legDamage(unit, true).lost.length >= 3)

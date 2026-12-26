@@ -895,6 +895,8 @@ export interface IUnitGameState {
   readonly coreLegDamage?: true;
   /** Set only when the battle plays the Core rule for 'Mechs without legs. */
   readonly coreLeglessImmobile?: true;
+  /** Set only when the battle plays the Core rule for breached legs. */
+  readonly coreBreachedLeg?: true;
   /** Set only when the battle plays the Core rule for clearing jams. */
   readonly coreJamClearing?: true;
   /** Set only when the battle plays the Core rule for autocannon criticals. */

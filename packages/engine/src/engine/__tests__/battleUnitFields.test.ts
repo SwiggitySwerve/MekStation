@@ -79,6 +79,7 @@ const SOURCE = {
   airConditions: 'scenario',
   coreLegDamage: 'scenario',
   coreLeglessImmobile: 'scenario',
+  coreBreachedLeg: 'scenario',
   coreJamClearing: 'scenario',
   coreAutocannonHits: 'scenario',
   coreFlamers: 'scenario',

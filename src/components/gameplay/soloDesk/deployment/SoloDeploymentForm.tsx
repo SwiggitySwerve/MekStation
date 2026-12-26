@@ -224,7 +224,13 @@ export function SoloDeploymentForm({
             ))}
           </ul>
         </fieldset>
-        {offer && <OfferTerms offer={offer} chosen />}
+        {offer && (
+          <OfferTerms
+            // Fighters help only the enemy the server matches.
+            offer={opponentRef ? { ...offer, airSupport: false } : offer}
+            chosen
+          />
+        )}
       </div>
 
       <div>

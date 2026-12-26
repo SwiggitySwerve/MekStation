@@ -10,6 +10,7 @@ import type {
 } from '@/types/gameplay';
 
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+import { lostLocations } from '@/utils/gameplay/legDamage';
 
 type MovementStateFacts = Pick<
   ITacticalCommandContext,
@@ -66,6 +67,6 @@ export function movementStateFacts(
     activeUnitComponentDamage: unit?.componentDamage,
     activeUnitCriticalSlots: unit?.criticalSlotManifest,
     activeUnitGyroType: unit?.gyroType,
-    activeUnitDestroyedLocations: unit?.destroyedLocations,
+    activeUnitDestroyedLocations: unit ? lostLocations(unit) : undefined,
   };
 }

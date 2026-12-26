@@ -33,6 +33,9 @@ export function OfferTerms({
     { label: 'Draw pays', value: formatCBills(offer.draw) },
     { label: 'Defeat pays', value: formatCBills(offer.defeat) },
     { label: 'Salvage share', value: `${offer.salvagePercent}%` },
+    ...(offer.airSupport
+      ? [{ label: 'Enemy Aircraft', value: 'Fighters seen nearby' }]
+      : []),
   ];
   return (
     <CampaignPanel

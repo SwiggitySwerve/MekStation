@@ -6,7 +6,7 @@ import { itemAt } from '@/utils/indexed';
 import type { ILegged } from '../legLocations';
 import type { IPSRModifier } from './types';
 
-import { legDamage, type LegActuator } from '../legDamage';
+import { legDamage, type ILegState, type LegActuator } from '../legDamage';
 
 interface ILegPilotingInput extends Partial<
   Pick<IUnitGameState, 'componentDamage' | 'destroyedLocations'>
@@ -81,7 +81,7 @@ function chargedLegs(lost: number, fourLegged: boolean): number {
  * counts them as lost, so this is the difference.
  */
 export function lostLegModifier(
-  unit: ILegged & { readonly destroyedLocations?: readonly string[] },
+  unit: ILegged & ILegState,
   lostNow: number,
 ): number {
   const fourLegged = unit.isQuad === true;

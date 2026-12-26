@@ -8,6 +8,7 @@ import type {
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import { MovementType } from '@/types/gameplay';
 
+import { isLegLost } from '../legDamage';
 import { legLocations } from '../legLocations';
 import { getStandingCost } from './validation';
 
@@ -17,7 +18,11 @@ export const HULL_DOWN_DESTROYED_SUPPORT_LOCATION_MP_PENALTY = 99;
 
 type HullDownEntryUnitState = Pick<
   IUnitGameState,
-  'componentDamage' | 'destroyedLocations' | 'hullDown' | 'prone'
+  | 'componentDamage'
+  | 'coreBreachedLeg'
+  | 'destroyedLocations'
+  | 'hullDown'
+  | 'prone'
 >;
 
 const NON_HIP_LEG_ACTUATORS: readonly ActuatorType[] = [
@@ -102,7 +107,7 @@ export function getProneHullDownEntryCost(
   let cost = PRONE_HULL_DOWN_ENTRY_BASE_MP_COST;
   const componentDamage = unit.componentDamage;
   for (const location of hullDownSupportLocations(capability)) {
-    if (unit.destroyedLocations.includes(location)) {
+    if (isLegLost(unit, location)) {
       return cost + HULL_DOWN_DESTROYED_SUPPORT_LOCATION_MP_PENALTY;
     }
     cost += countNonHipLegActuatorCrits(componentDamage, location);
@@ -119,9 +124,8 @@ export function hullDownSupportDestroyedReason(
   capability: IMovementCapability,
 ): string | null {
   if (!unit.prone) return null;
-  const destroyed = new Set(unit.destroyedLocations);
   return hullDownSupportLocations(capability).some((location) =>
-    destroyed.has(location),
+    isLegLost(unit, location),
   )
     ? 'Cannot enter hull-down with a destroyed leg/support location'
     : null;

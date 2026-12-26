@@ -72,10 +72,11 @@ CampaignNewDayManager.java:2230-2258).
   nothing. The enemy (`selectBattleOpponents`) comes from its faction's table
   where there is one, at the contract's equipment rating. The percentage is the
   difficulty option times 85 to 120%, plus 5 points
-  for each level of enemy morale (our own rule). The enemy may have half as many
-  units again as the player, and at least two more (`largestEnemy`, our own
-  rule; MekHQ adds lances until the strength is met). A co-op mission with more
-  than nine player units gets a larger map (`missionMapRadius`).
+  for each level of enemy morale (our own rule). The enemy stops adding
+  units at 95% of that strength and may have twice as many units as the
+  player (`largestEnemy`, our own rule; MekHQ adds lances until the
+  strength is met). A mission with more than eight player units gets a larger map
+  (`missionMapRadius`).
 - **Reinforcements** (`../encounter/missionArrivals.ts`): a force from outside
   the battle's company rolls once, when the player launches. Until then the page
   shows only the chances. The result is saved on the battle

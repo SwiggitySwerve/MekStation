@@ -52,6 +52,15 @@ it('shows the options with what they do and sends each change by keyboard', asyn
     ...desk.options,
     enemyVehicles: true,
   });
+  const aircraft = screen.getByRole('switch', { name: 'Enemy Aircraft' });
+  expect(aircraft).toHaveAccessibleDescription(/fighters/);
+  await userEvent.click(aircraft);
+  expect(onSave).toHaveBeenLastCalledWith({
+    kind: 'SetOptions',
+    expected: desk.head,
+    ...desk.options,
+    enemyAircraft: true,
+  });
 });
 
 it('is off while a request runs and absent while the desk has no options', () => {

@@ -1,6 +1,6 @@
 /**
- * Choose the medical system, fatigue and whether enemies bring vehicles between
- * missions, as the options page of other campaigns does: only the options
+ * Choose the medical system, fatigue and whether enemies bring vehicles and
+ * fighters between missions, as the options page of other campaigns does: only the options
  * change. Stored injuries,
  * recovery counters and fatigue stay, and later days read them under the new
  * options. Alternate Medical heals only by a day's checks, so it needs the care
@@ -14,6 +14,7 @@ import { betweenSoloMissions } from '@/lib/campaign/authority/soloRoster';
 import { enemyLancesOf } from '@/lib/campaign/encounter/enemyLances';
 import { fatigueOptions } from '@/lib/campaign/fatigue/fatigue';
 import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
+import { NEW_CAMPAIGN_AIR_SUPPORT } from '@/lib/campaign/presetService';
 import { readSoloOperation } from '@/services/campaignPersistence/SoloOperationStore';
 import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
 import { campaignOptionsWith } from '@/types/campaign/options/workingOptions';
@@ -40,6 +41,7 @@ export function soloOptionsOf(options: ICampaignOptions): ISoloOptions {
     medicalSystem: options.medicalSystem ?? MedicalSystem.STANDARD,
     useFatigue: fatigueOptions({ options }).useFatigue,
     enemyVehicles: enemyLancesOf(options, undefined) !== undefined,
+    enemyAircraft: (options.enemyAirSupport ?? 0) > 0,
   };
 }
 
@@ -59,7 +61,7 @@ export function setSoloOptions(
   access: ISoloCampaignAccess,
   input: unknown,
 ): void {
-  const { expected, medicalSystem, useFatigue, enemyVehicles } =
+  const { expected, medicalSystem, useFatigue, enemyVehicles, enemyAircraft } =
     soloOptionsSchema.parse(input);
   const db = soloDatabase();
   db.transaction(() => {
@@ -69,11 +71,14 @@ export function setSoloOptions(
     const saved = soloOptionsOf(body.options);
     const sameEnemies =
       enemyVehicles === undefined || saved.enemyVehicles === enemyVehicles;
+    const sameAircraft =
+      enemyAircraft === undefined || saved.enemyAircraft === enemyAircraft;
     // Already so: a retry after a lost reply. Nothing to write.
     if (
       saved.medicalSystem === medicalSystem &&
       saved.useFatigue === useFatigue &&
-      sameEnemies
+      sameEnemies &&
+      sameAircraft
     )
       return;
     assertSoloOperationHead(source.head, expected);
@@ -85,14 +90,20 @@ export function setSoloOptions(
       throw new SoloOperationConflict('medical');
     if (!betweenSoloMissions(body, !!readSoloOperation(db, campaignId)))
       throw new SoloOperationConflict('pending');
+    const enemies = sameEnemies
+      ? body.options
+      : withEnemyVehicles(body.options, enemyVehicles);
     saveSoloProgress(db, access, source, {
       ...body,
       updatedAt: new Date().toISOString(),
       options: campaignOptionsWith(
         campaignOptionsWith(
-          sameEnemies
-            ? body.options
-            : withEnemyVehicles(body.options, enemyVehicles),
+          sameAircraft
+            ? enemies
+            : {
+                ...enemies,
+                enemyAirSupport: enemyAircraft ? NEW_CAMPAIGN_AIR_SUPPORT : 0,
+              },
           'medicalSystem',
           medicalSystem,
         ),

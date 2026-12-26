@@ -96,6 +96,8 @@ export interface ISoloOffer {
   readonly salvagePercent: number;
   /** The last mission's employer asks again; absent on any other offer. */
   readonly followUp?: true;
+  /** Whether fighters help the enemy the server matches. */
+  readonly airSupport?: boolean;
 }
 /** A battle edited after its review was prepared, with its settings now. */
 export interface ISoloEditedBattle {
