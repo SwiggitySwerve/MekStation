@@ -210,7 +210,11 @@ describe('the guns of a loadout', () => {
 });
 
 /** A surface without a single triangle, which nothing can see. */
-const VOID: IMiniatureSurface = { ...ARM, positions: [], indices: [] };
+const VOID: IMiniatureSurface = {
+  ...ARM,
+  positions: new Float32Array(),
+  indices: new Uint32Array(),
+};
 
 describe('a gun which draws nothing', () => {
   it.each([
