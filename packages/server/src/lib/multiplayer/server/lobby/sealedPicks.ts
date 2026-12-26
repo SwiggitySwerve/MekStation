@@ -174,6 +174,7 @@ export async function assertPickAdmitted(
     await admitMatchUnits(
       [{ unitId: unitRef, unitRef, side: 'player' }],
       config.environmentalConditions,
+      { secret: true },
     );
   } catch (error) {
     if (!(error instanceof MatchUnitsRefusedError)) throw error;
@@ -207,8 +208,9 @@ function savedDesignValue(unitRef: string): readonly number[] {
   try {
     const stats = calculateUnitStats(unitRef);
     return 'missingUnit' in stats ? [] : [stats.bv];
-  } catch (error) {
-    logger.warn(`[sealedPicks] '${unitRef}' has no Battle Value`, error);
+  } catch {
+    // Not which one: the host may play against it and can read the log.
+    logger.warn('[sealedPicks] a saved design has no Battle Value');
     return [];
   }
 }
@@ -287,7 +289,9 @@ export async function launchedUnits(
   });
   try {
     return concealedRoster(
-      await admitMatchUnits(entries, config.environmentalConditions),
+      await admitMatchUnits(entries, config.environmentalConditions, {
+        secret: true,
+      }),
     );
   } catch (error) {
     if (!(error instanceof MatchUnitsRefusedError)) throw error;

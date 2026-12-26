@@ -278,7 +278,9 @@ async function handleInbound({
   }
 
   const envelope = parsedEnvelope.data;
-  logger.log(`[mp-socket] inbound ${envelope.kind} matchId=${matchId}`);
+  // Not the orders: a host who plays could count the other side's.
+  if (envelope.kind !== 'Intent')
+    logger.log(`[mp-socket] inbound ${envelope.kind} matchId=${matchId}`);
   if (envelope.matchId !== matchId) {
     closeWithTypedError({
       socket,

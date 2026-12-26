@@ -459,7 +459,7 @@ export async function deriveServerAdaptedUnits(
     const fullUnit = catalog.getByIdSync(gameUnit.unitRef);
     if (fullUnit === null) {
       logger.warn(
-        `[matchUnitBootstrap] unit '${gameUnit.id}' (unitRef '${gameUnit.unitRef}') ` +
+        `[matchUnitBootstrap] unit '${gameUnit.id}' ` +
           'not found in the server canonical catalog - skipping',
       );
       continue;
