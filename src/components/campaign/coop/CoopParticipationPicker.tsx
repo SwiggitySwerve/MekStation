@@ -87,7 +87,7 @@ export function CoopParticipationPicker({
     hostHiddenInformation === undefined
       ? {
           deploy: 'Command your force on the battlefield.',
-          'command-hq': 'Manage the campaign without deploying a force.',
+          'command-hq': 'Manage the campaign from HQ.',
         }
       : {
           deploy: hidden

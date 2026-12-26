@@ -6,6 +6,7 @@ import type { IMissionReadinessProjection } from '@/lib/campaign/readiness/missi
 import type { ArrivalOf } from '@/lib/campaign/readiness/useMissionArrivals';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
+import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 
 import { CampaignAvailabilityFooter } from '@/components/campaign/CampaignAvailabilityFooter';
 import { CampaignFactList } from '@/components/campaign/CampaignFactList';
@@ -59,6 +60,7 @@ interface ISinglePlayerMissionLaunchSurfaceProps {
 }
 
 interface ICoopMissionLaunchSurfaceProps {
+  readonly localChoice: CoopParticipationChoice;
   readonly battle?: IContractBattle;
   /** The ground the host chose; null: the mission's own. */
   readonly ground: MissionGround | null;
@@ -262,6 +264,7 @@ export function SinglePlayerMissionLaunchSurface({
 }
 
 export function CoopMissionLaunchSurface({
+  localChoice,
   battle,
   ground,
   onGroundChange,
@@ -298,6 +301,13 @@ export function CoopMissionLaunchSurface({
   const groundText =
     chosenGround ??
     (guest ? `${ownGround}, Unless the Host Changes It` : ownGround);
+  const facts = battle
+    ? battleFacts(battle, loadedCampaign, () => groundText)
+    : [];
+  const joinGoal =
+    guest && !battleOpen
+      ? facts.find(({ label }) => label === 'Goal')
+      : undefined;
   const disabled =
     isLaunching ||
     (!guest &&
@@ -356,8 +366,10 @@ export function CoopMissionLaunchSurface({
               data-testid="coop-launch-waiting"
               className="text-text-theme-secondary text-sm [overflow-wrap:anywhere]"
             >
-              Waiting for {waitingFor ?? 'the other player'}&apos;s pick - the
-              launch button enables once every player chooses.
+              Waiting for {waitingFor ?? 'the other player'}&apos;s pick
+              {guest
+                ? '.'
+                : ' - the launch button enables once every player chooses.'}
             </p>
           ) : null}
 
@@ -382,18 +394,32 @@ export function CoopMissionLaunchSurface({
           <Notice data-testid="coop-launch-error">{launchError}</Notice>
 
           {battleNotice}
-          {guest && !battleOpen ? (
-            <p className="text-text-theme-secondary text-sm">
-              The host starts this mission.
-            </p>
-          ) : null}
           {dayAdvanceInFlight && !guest ? (
             <p role="status" className="text-text-theme-secondary text-sm">
               The campaign clock is advancing.
             </p>
           ) : null}
           {!battleOpen && (
-            <div className="flex flex-wrap justify-end gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {guest && (
+                <div className="min-w-0 flex-[1_1_12rem] text-sm [overflow-wrap:anywhere]">
+                  {joinGoal && (
+                    <p className="text-text-theme-primary mb-1">
+                      <strong>{joinGoal.label}</strong> ·{' '}
+                      <span>{joinGoal.value}</span>
+                    </p>
+                  )}
+                  <p
+                    id="coop-join-guidance"
+                    className="text-text-theme-secondary"
+                  >
+                    <span>The host starts this mission.</span>{' '}
+                    {localChoice === 'deploy'
+                      ? 'Join opens the battle if it’s ready.'
+                      : 'Join returns you to the campaign.'}
+                  </p>
+                </div>
+              )}
               {!guest && (
                 <SettleCoopBattleButton
                   disabled={disabled}
@@ -408,6 +434,7 @@ export function CoopMissionLaunchSurface({
                 disabled={disabled}
                 isLoading={isLaunching}
                 aria-busy={isLaunching}
+                aria-describedby={guest ? 'coop-join-guidance' : undefined}
                 onClick={onLaunch}
               >
                 {isLaunching
@@ -427,7 +454,7 @@ export function CoopMissionLaunchSurface({
               <CampaignFactList
                 className="[overflow-wrap:anywhere] sm:[&_dd]:text-left sm:[&>div]:grid sm:[&>div]:grid-cols-[8rem_minmax(0,1fr)]"
                 data-testid="coop-launch-battle"
-                facts={battleFacts(battle, loadedCampaign, () => groundText)}
+                facts={facts.filter((fact) => fact !== joinGoal)}
               />
             </CampaignPanel>
           )}
