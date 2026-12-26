@@ -181,6 +181,11 @@ const NOT_SESSIONS: Readonly<Record<string, readonly string[]>> = {
   // The battle as it would stand after a turn, to weigh a shot; nothing is
   // appended to it.
   'src/engine/aiShelterFire.ts#fireAt': ['...session'],
+  // The battle before a ruling, to weigh an attack; nothing is appended to it.
+  'src/utils/gameplay/gmAttackLosses.ts#ruledLosses': ['...session'],
+  'src/lib/campaign/processors/financialProcessor.ts#processMonthlyBills': [
+    '...step',
+  ],
   'src/components/gameplay/HexMapDisplay/HexMapDisplay.state.tsx#useHexMapDisplayState':
     ['...cellInteractions'],
   'src/components/multiplayer/NetworkedGameSurface.tsx#NetworkedGameSurface': [
