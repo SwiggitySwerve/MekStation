@@ -358,6 +358,41 @@ async function checkLoss(page: Page, friendly: boolean, info: TestInfo) {
         (el) => getComputedStyle(el, '::after').borderRightWidth,
       ),
     ).not.toBe('0px');
+    if (width === 460) {
+      const models = page.getByTestId('tabletop-mech');
+      await expect(models).toHaveCount(2);
+      await expectClearUnitNames(page, panel);
+      await expectNoOverlap(
+        [
+          { label: 'Turn Order', locator: panel },
+          { label: 'Result', locator: result },
+          { label: 'Unit 1', locator: models.first() },
+          { label: 'Unit 2', locator: models.last() },
+        ],
+        'Short landscape roster',
+      );
+      await expectNoOverlap(
+        [
+          {
+            label: 'Morale',
+            locator: panel.getByText('Morale', { exact: true }),
+          },
+          { label: 'Alpha', locator: panel.getByTestId('morale-row-player') },
+          { label: 'Bravo', locator: panel.getByTestId('morale-row-opponent') },
+        ],
+        'Roster morale',
+      );
+      const left = (await panel.boundingBox())!;
+      expect(
+        (await result.boundingBox())!.x - left.x - left.width,
+      ).toBeGreaterThanOrEqual(8);
+      await expect(panel.getByTestId('battle-goal-full')).toBeInViewport({
+        ratio: 1,
+      });
+      await result
+        .getByRole('link', { name: 'Watch Replay' })
+        .tap({ trial: true });
+    }
     if (keyboard) await unit.press('Enter');
     else {
       await page.screenshot({

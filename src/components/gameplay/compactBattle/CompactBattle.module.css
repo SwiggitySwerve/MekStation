@@ -1673,6 +1673,41 @@ section.panel[data-battle-panel='roster'] {
     transform: translate(-50%, -50%);
   }
 }
+/* On a short, narrow board the units sit under opposite corners of
+   the open roster and result. Keep the meters in one row above the
+   lower unit and anchor the result below the upper unit. */
+@container battle (450px <= width < 500px) and (height < 400px) {
+  .battle[data-finished] .roster [data-testid='morale-indicator'] {
+    column-gap: 46px;
+  }
+  .battle[data-finished] .roster .moraleCaption {
+    width: fit-content;
+    margin: -20px auto 0;
+    line-height: 20px;
+  }
+  .battle[data-finished] .roster [data-testid='battle-goal-full'] {
+    margin: 1px 6px 5px;
+    text-align: center;
+  }
+  .battle[data-panel='roster'] .serviceNotice:has(> [data-battle-result]) {
+    top: auto;
+    bottom: var(--notice-inset);
+    left: calc(
+      var(--panel-left) + var(--tool-step) + var(--unit-name-width) + 12px
+    );
+    right: var(--notice-inset);
+    width: auto;
+    padding-left: 0;
+    transform: none;
+  }
+  .battle[data-panel='roster'] .serviceNotice > [data-battle-result] {
+    padding: 4px;
+  }
+  .battle[data-panel='roster'] [data-battle-result] > * {
+    margin-top: 2px;
+    line-height: 1.2;
+  }
+}
 /* The full-width rail switches to a row at lg. In this panel the forces
    and their morale always stack, with one scroller owned by the panel. */
 .roster [data-testid='tactical-turn-rail'] {
