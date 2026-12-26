@@ -153,7 +153,7 @@ describe('through the home door', () => {
   const campaign = () => fixture.entry.campaignId;
   const REFUSED = {
     status: 403,
-    body: expect.stringContaining('Not Available Here'),
+    body: expect.stringContaining('Request Unavailable'),
   };
 
   it('tells a member which battle runs and where it opens, and no more', async () => {
