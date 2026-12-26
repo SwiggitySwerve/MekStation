@@ -15,6 +15,8 @@ import {
 } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 
+import { hasFaces } from './meshRays.test-support';
+
 /** A bare body and the loadouts to look at. */
 export interface IFittedView extends Pick<
   ICustomMountInput,
@@ -45,7 +47,7 @@ export interface IFittedGuns {
 
 /** Every loadout with the guns it puts on the body. It throws where there is
  * nothing to look at: without loadouts, for a loadout without guns, and for a
- * gun which is left off or not drawn. */
+ * gun which is left off, not drawn or drawn without any part. */
 export function fittedGuns({
   loadouts,
   assetId,
@@ -62,15 +64,17 @@ export function fittedGuns({
       (seat, styles, at, sizing) => {
         const hardware = seatHardware(seat, styles, at, sizing);
         supports.push(...hardware.supports);
-        hardware.weapons.forEach((surfaces, i) =>
+        hardware.weapons.forEach((surfaces, i) => {
+          if (!hasFaces(surfaces))
+            throw Error(`${id} draws nothing on ${seat.id}`);
           guns.push({
             seat,
             style: styles[i],
             surfaces,
             supports: hardware.supports,
             sizing,
-          }),
-        );
+          });
+        });
         return hardware;
       },
     );
