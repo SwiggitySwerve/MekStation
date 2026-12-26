@@ -4,7 +4,7 @@
  * load that screen.
  */
 import dynamic from 'next/dynamic';
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 
 import { LoadingState } from '@/components/ui';
 import { isAtHomeDoor } from '@/utils/browserPage';
@@ -21,9 +21,11 @@ export function HomeDoorGate({
 }: {
   readonly children: React.ReactNode;
 }): React.ReactElement {
+  // An expired marker cannot turn an open guest tab into the host's app.
+  const [guestPage] = useState(isAtHomeDoor);
   const atDoor = useSyncExternalStore(
     noSubscription,
-    isAtHomeDoor,
+    () => guestPage,
     () => false,
   );
   return atDoor ? <HomeDoorGuest>{children}</HomeDoorGuest> : <>{children}</>;

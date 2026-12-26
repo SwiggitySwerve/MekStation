@@ -4,6 +4,7 @@ import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchSt
 import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
 import { isMatchParticipant } from '@/lib/multiplayer/server/matchParticipant';
 
+import type { IDoorGuest, IDoorGuests } from './homeDoorGuests';
 import type { IDoorGame } from './homeDoorPolicy';
 
 /**
@@ -34,4 +35,17 @@ export async function mayEnterGame(
       ?.players.some((player) => player.playerId === playerId) ??
       false)
   );
+}
+
+/** Check the seat before spending one of the listener's eight places. */
+export async function returningGuest(
+  { game, guests }: { readonly game: IDoorGame; readonly guests: IDoorGuests },
+  session: string | undefined,
+): Promise<IDoorGuest | 'not-playing' | undefined> {
+  const playerId = guests.returning(session);
+  if (!playerId) return undefined;
+  if (!(await mayEnterGame(game, playerId))) return 'not-playing';
+  // A newer session may have replaced this one while the store answered.
+  const guest = guests.guestOf(session);
+  return guest?.playerId === playerId ? guest : undefined;
 }

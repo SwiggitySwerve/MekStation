@@ -11,6 +11,7 @@
 import { useEffect } from 'react';
 
 import { useToast } from '@/components/shared/Toast';
+import { isAtHomeDoor } from '@/utils/browserPage';
 
 /**
  * Hook to detect and display offline/online status
@@ -28,10 +29,15 @@ import { useToast } from '@/components/shared/Toast';
  * }
  * ```
  */
-export function useOfflineIndicator(): void {
+export function useOfflineIndicator(pathname?: string): void {
   const { showToast, dismissToast } = useToast();
 
+  // A hosted battle uses the page's own server and reports its actual
+  // connection. Neither it nor a guest at the home door needs the internet.
+  const localGame =
+    pathname === '/multiplayer/lobby/[roomCode]' || isAtHomeDoor();
   useEffect(() => {
+    if (localGame) return;
     let warningId: string | null = null;
 
     const handleOffline = () => {
@@ -64,5 +70,5 @@ export function useOfflineIndicator(): void {
       window.removeEventListener('offline', handleOffline);
       if (warningId !== null) dismissToast(warningId);
     };
-  }, [showToast, dismissToast]);
+  }, [showToast, dismissToast, localGame]);
 }

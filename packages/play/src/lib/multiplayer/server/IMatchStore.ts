@@ -630,9 +630,16 @@ export interface IKeptGuest {
 
 /** The home door guests of each game. */
 export interface IHomeGuestBook {
-  find(matchId: string, sessionDigest: string): IKeptGuest | undefined;
-  /** Adds a guest, or updates the one with the same player id. */
-  keep(matchId: string, guest: IKeptGuest): void;
+  find(
+    matchId: string,
+    sessionDigest: string,
+  ): (IKeptGuest & { readonly lastJoinedAt: string }) | undefined;
+  /** Names for the host, including guests who have not connected again yet. */
+  list(
+    matchId: string,
+  ): readonly Pick<IKeptGuest, 'playerId' | 'displayName'>[];
+  /** Adds or updates a guest and returns the time the session began. */
+  keep(matchId: string, guest: IKeptGuest): string;
   /** Whether the player joined this game through the home door. */
   holds(matchId: string, playerId: string): boolean;
 }

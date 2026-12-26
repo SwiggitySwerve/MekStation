@@ -4,13 +4,17 @@
  *
  * @jest-environment node
  */
+
+import { once } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { WebSocket, WebSocketServer } from 'ws';
 
 import type { MatchStatus } from '@/types/multiplayer/MatchStatus';
 
 import { BATTLE_STARTED } from '@/lib/multiplayer/homeDoorGame';
+import { scanLink } from '@/lib/multiplayer/homeDoorStatus';
 import {
   startRewindableDuel,
   WARM_RECONNECT_GUEST,
@@ -23,6 +27,7 @@ import {
   _setDefaultMatchStoreForTests,
 } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
+import { credentialProtocols } from '@/lib/multiplayer/socketCredentialProtocol';
 
 import { createHomeDoor, type IHomeDoor } from '../homeDoor';
 
@@ -126,16 +131,22 @@ beforeEach(async () => {
   (await startRewindableDuel(store, false)).host.stopServing();
   _setCombatJournalAuthorityModeForTests(null);
   setBattle('lobby', 'nobody');
-  door = createHomeDoor({
+  door = makeDoor();
+  await openDoor();
+});
+
+function makeDoor(): IHomeDoor {
+  const sockets = new WebSocketServer({ noServer: true });
+  return createHomeDoor({
     port: 0,
     listAddresses: () => [
       { name: 'lo-test', address: '127.0.0.1', netmask: '255.0.0.0' },
     ],
     handleRequest: async (_req, res) => void res.end('app'),
-    acceptSocket: () => undefined,
+    acceptSocket: (request, socket, head) =>
+      sockets.handleUpgrade(request, socket, head, () => undefined),
   });
-  await openDoor();
-});
+}
 
 afterEach(async () => {
   await door.close();
@@ -144,14 +155,16 @@ afterEach(async () => {
   fs.rmSync(root, { recursive: true, force: true });
 });
 
-it('takes a player back after the door was opened again and after a restart', async () => {
-  let robin = await cookieOf('Robin');
+it('takes the same cookie, page and socket back on a fresh listener and database handle', async () => {
+  const robin = await cookieOf('Robin');
   const playerId = await playerOf(robin);
   setBattle('active', playerId);
   await expectServed(robin);
-
+  const before = store
+    .getDatabase()
+    .prepare('SELECT * FROM mp_home_guests')
+    .all();
   await openDoor();
-  robin = await cookieOf('Robin', robin);
   expect(await playerOf(robin)).toBe(playerId);
   await expectServed(robin);
 
@@ -159,10 +172,51 @@ it('takes a player back after the door was opened again and after a restart', as
   store.close();
   store = new DurableMatchStore({ path: file });
   _setDefaultMatchStoreForTests(store);
+  door = makeDoor();
   await openDoor();
-  robin = await cookieOf('Robin', robin);
-  expect(await playerOf(robin)).toBe(playerId);
+  expect(door.status()).toMatchObject({
+    guests: [{ playerId, displayName: 'Robin', connected: false }],
+  });
   await expectServed(robin);
+  const reply = await ask(IDENTITY, robin, 'POST');
+  expect(reply.status).toBe(200);
+  expect(reply.headers.getSetCookie()).toEqual([]);
+  const identity = await reply.json();
+  expect(identity.playerId).toBe(playerId);
+  const socket = new WebSocket(
+    url.replace('http:', 'ws:') + '/api/multiplayer/socket?matchId=' + MATCH,
+    [...credentialProtocols(identity.token)],
+    { headers: { cookie: robin } },
+  );
+  await once(socket, 'open');
+  expect(door.status()).toMatchObject({
+    guests: [{ playerId, connected: true }],
+  });
+  socket.close();
+  expect(
+    store.getDatabase().prepare('SELECT * FROM mp_home_guests').all(),
+  ).toEqual(before);
+});
+
+it('refuses an unknown, expired or other game session even under the right cookie name', async () => {
+  const robin = await cookieOf('Robin');
+  const name = robin.split('=')[0];
+  await store.createMatch({ ...warmReconnectMeta, matchId: 'another' });
+  await openDoor('another', 'camp-1');
+  const elsewhere = await cookieOf('Robin');
+  await openDoor();
+  store
+    .getDatabase()
+    .prepare('UPDATE mp_home_guests SET last_joined_at = ? WHERE match_id = ?')
+    .run(new Date(Date.now() - 60 * 86400000).toISOString(), MATCH);
+  for (const cookie of [
+    robin,
+    name + '=' + 'a'.repeat(43),
+    name + '=' + elsewhere.split('=')[1],
+  ]) {
+    expect((await ask(IDENTITY, cookie, 'POST')).status).toBe(403);
+    expect((await ask(PAGE, cookie)).status).toBe(403);
+  }
 });
 
 it('turns away who took no seat, and a stranger with the right code', async () => {
@@ -223,4 +277,150 @@ it('takes anybody with the code into a co-op campaign, running or not', async ()
   await expect(
     (await ask('/api/door/game', kim)).json(),
   ).resolves.toMatchObject({ kind: 'campaign', matchId: 'session-1' });
+});
+
+it('keeps a running battle isolated when a waiting lobby reuses its code', async () => {
+  await store.updateMatchMeta(MATCH, { roomCode: 'ABC234' });
+  const held = await cookieOf('Robin');
+  const invite = '/api/multiplayer/invites/ABC234';
+  expect(await (await ask(invite, held)).json()).toMatchObject({
+    matchId: MATCH,
+    status: 'lobby',
+  });
+  setBattle('active', await playerOf(held));
+  await store.updateMatchMeta(MATCH, { roomCode: null });
+  await store.createMatch({
+    ...warmReconnectMeta,
+    matchId: 'waiting',
+    status: 'lobby',
+    roomCode: 'ABC234',
+  });
+  expect((await store.getMatchByRoomCode('ABC234'))?.matchId).toBe('waiting');
+  expect((await ask(invite, held)).status).toBe(404);
+  expect(await (await ask(IDENTITY, held, 'POST')).json()).toMatchObject({
+    matchId: MATCH,
+  });
+});
+
+it.each([
+  { roomCode: 'DEF567', restart: true },
+  { roomCode: 'ABC234', restart: true },
+  { roomCode: 'ABC234', restart: false },
+])(
+  'checks a saved lobby link before opening another battle ($roomCode, restart $restart)',
+  async ({ roomCode, restart }) => {
+    await store.updateMatchMeta(MATCH, { roomCode: 'ABC234' });
+    const saved = scanLink(url, code, MATCH).slice(url.length);
+    const legacyQr = '/?code=' + code;
+    const a = await cookieOf('Robin');
+    setBattle('active', await playerOf(a));
+    await store.updateMatchMeta(MATCH, { roomCode: null });
+    const bId = 'd49117e4-8e91-4315-809f-b3c19c1219b0';
+    await store.createMatch({
+      ...warmReconnectMeta,
+      matchId: bId,
+      status: 'lobby',
+      roomCode,
+    });
+    const bind = async (roomCode: string) => {
+      await door.open({ address: '127.0.0.1', matchId: bId, roomCode });
+      const status = door.status();
+      if (!status.open) throw new Error('closed');
+      ({ url, code } = status);
+    };
+    await bind(roomCode);
+    const bQr = scanLink(url, code, bId).slice(url.length);
+    const b = await cookieOf('Robin');
+    const newPlayer = await playerOf(b);
+    await store.updateMatchMeta(bId, {
+      status: 'active',
+      roomCode: null,
+      seats: warmReconnectMeta.seats!.map((s, i) =>
+        i === 1
+          ? { ...s, occupant: { playerId: newPlayer, displayName: 'Robin' } }
+          : s,
+      ),
+    });
+    if (restart) await bind(bId);
+    else
+      expect(
+        await door.open({ resume: true, matchId: bId, roomCode: bId }),
+      ).toEqual({ ok: true });
+    const cookies = a + '; ' + b;
+    expect(await playerOf(cookies)).toBe(newPlayer);
+    const response = await ask(PAGE, cookies);
+    expect(response.status).toBe(409);
+    expect(response.headers.get('location')).toBeNull();
+    const choice = await response.text();
+    expect(choice).toContain('Open the Current Game');
+    const link = choice.match(/href="([^"]+)">Open the Current Game/)?.[1];
+    if (!link) throw new Error('No way to open the second game');
+    expect(await (await ask(link, cookies)).text()).toBe('app');
+    expect((await ask(link, a)).status).toBe(403);
+    // Earlier releases kept the session without recording the lobby code.
+    // That cookie might belong to this very link, even if B alone has a code.
+    const upgraded = a.split(';')[0] + '; ' + b;
+    const current = '/multiplayer/lobby/' + roomCode;
+    // The browser sends lobby cookies only on the lobby path. A legacy QR
+    // never recorded a game ID and the original listener's code has expired.
+    for (const jar of [cookies, upgraded]) {
+      const atRoot = jar
+        .split('; ')
+        .filter((c) => !c.startsWith('mekstation_door_lobby_'))
+        .join('; ');
+      for (const path of [
+        saved,
+        legacyQr,
+        '/',
+        '/multiplayer',
+        '/?game=' + MATCH,
+      ]) {
+        const other = await ask(path, atRoot);
+        expect({ path, status: other.status }).toEqual({ path, status: 409 });
+        expect(other.headers.get('location')).toBeNull();
+        expect(await other.text()).toContain('Open the Current Game');
+      }
+      for (const path of [bQr, '/?game=' + bId]) {
+        const same = await ask(path, atRoot);
+        expect(same.status).toBe(303);
+        expect(
+          await (await ask(same.headers.get('location')!, jar)).text(),
+        ).toBe('app');
+      }
+    }
+    expect((await ask(legacyQr, b)).status).toBe(303);
+    const oldLink = await ask(current, upgraded);
+    expect(oldLink.status).toBe(409);
+    expect(await oldLink.text()).toContain('Open the Current Game');
+    // One matching association is enough, even with other codes in this browser.
+    const correct = await ask(current, current === PAGE ? b : cookies);
+    if (restart)
+      expect(correct.headers.get('location')).toBe('/multiplayer/lobby/' + bId);
+    else expect(await correct.text()).toBe('app');
+    const legacy = await ask(current, b.split(';')[0]);
+    expect(legacy.headers.get('location')).toBeNull();
+    expect(await legacy.text()).toContain('Open the Current Game');
+  },
+);
+
+it('prior lobby observers cannot fill returning player places after a restart', async () => {
+  const observers: string[] = [];
+  for (let i = 0; i < 8; i++) observers.push(await cookieOf('Visitor ' + i));
+  await openDoor();
+  const robin = await cookieOf('Robin');
+  const seat = await playerOf(robin);
+  setBattle('active', seat);
+  await openDoor();
+  for (const visitor of observers) {
+    await ask('/?code=ABC23456', visitor);
+    expect((await ask(IDENTITY, visitor, 'POST')).status).toBe(409);
+    const ws = new WebSocket(
+      url.replace('http:', 'ws:') + '/api/multiplayer/socket?matchId=' + MATCH,
+      { headers: { cookie: visitor } },
+    );
+    const [, response] = await once(ws, 'unexpected-response');
+    expect(response.statusCode).toBe(403);
+    response.resume();
+  }
+  expect(await playerOf(robin)).toBe(seat);
 });

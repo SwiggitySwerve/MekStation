@@ -8,7 +8,7 @@ export type AwayGameState =
   | 'following'
   /** It does not answer; it is asked again by itself. */
   | 'away'
-  /** The door was opened anew: the code on the host's screen is needed. */
+  /** The door does not admit this session to the game right now. */
   | 'needs-code'
   /** The battle is over and all of it is here. */
   | 'finished';

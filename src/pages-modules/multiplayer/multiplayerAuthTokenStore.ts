@@ -22,6 +22,10 @@ function storageKey(roomCode: string): string {
   return `${STORAGE_PREFIX}${roomCode.toUpperCase()}`;
 }
 
+function launchedKey(roomCode: string): string {
+  return LAUNCHED_PREFIX + roomCode.toUpperCase();
+}
+
 function getSessionStorage(): Storage | null {
   if (typeof window === 'undefined') return null;
   return window.sessionStorage ?? null;
@@ -47,6 +51,11 @@ export function storeMultiplayerToken(
   if (!storage) return;
   const stored: IStoredMultiplayerAuth = { state, matchId };
   storage.setItem(storageKey(roomCode), JSON.stringify(stored));
+  // A confirmed new game can reuse the code of a battle this tab saw launch.
+  // Keep the shortcut across renewals, but never let it override a new seat.
+  const launched = readLaunchedMatchId(roomCode);
+  if (matchId && launched && launched !== matchId)
+    storage.removeItem(launchedKey(roomCode));
 }
 
 export function readMultiplayerToken(
@@ -121,16 +130,10 @@ export function clearMultiplayerTokenCredential(roomCode: string): void {
 
 /** Keeps that the match of this room has started: its invite is gone for good. */
 export function storeLaunchedMatch(roomCode: string, matchId: string): void {
-  getSessionStorage()?.setItem(
-    LAUNCHED_PREFIX + roomCode.toUpperCase(),
-    matchId,
-  );
+  getSessionStorage()?.setItem(launchedKey(roomCode), matchId);
 }
 
 /** The match this tab has seen start in the room, if any. */
 export function readLaunchedMatchId(roomCode: string): string | null {
-  return (
-    getSessionStorage()?.getItem(LAUNCHED_PREFIX + roomCode.toUpperCase()) ??
-    null
-  );
+  return getSessionStorage()?.getItem(launchedKey(roomCode)) ?? null;
 }

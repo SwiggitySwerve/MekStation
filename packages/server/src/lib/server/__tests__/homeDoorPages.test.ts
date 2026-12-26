@@ -1,0 +1,96 @@
+/** @spec src/components/ui/UI-SCORE.md — guest actions work without the app shell. */
+import type { ServerResponse } from 'node:http';
+
+import {
+  writeBookmarkChoice,
+  writeEntryPage,
+  writeRefusal,
+  writeWayIn,
+} from '../homeDoorPages';
+
+function show(write: (res: ServerResponse) => void): void {
+  const end = jest.fn();
+  write({ writeHead: jest.fn(), end } as unknown as ServerResponse);
+  document.documentElement.innerHTML = end.mock.calls[0][0];
+  expect(document.querySelector('script, link')).toBeNull();
+}
+
+afterEach(() => {
+  document.head.replaceChildren();
+  document.body.replaceChildren();
+});
+
+function expectPrimary(action: Element): void {
+  const style = getComputedStyle(action);
+  expect(style.minHeight).toBe('44px');
+  expect(style.display).toBe('flex');
+  expect(style.backgroundColor).toBe('rgb(251, 191, 36)');
+  expect(style.color).toBe('rgb(7, 18, 28)');
+}
+
+it('gives the code form a touch-sized primary action without changing submission', () => {
+  show((res) => writeEntryPage(res, 200, '', 'ABCD1234'));
+  const form = document.querySelector('form')!;
+  expect(form.method).toBe('post');
+  expect(form.getAttribute('action')).toBe('/door');
+  expect(new FormData(form).get('code')).toBe('ABCD1234');
+  const submit = form.querySelector('button[type="submit"]')!;
+  expect(form.checkValidity()).toBe(false);
+  expect(getComputedStyle(submit).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+  form.querySelector('input[name="name"]')!.setAttribute('value', 'Robin');
+  expect(form.checkValidity()).toBe(true);
+  expectPrimary(submit);
+});
+
+it('explains how to return before asking for the code and name', () => {
+  show((res) => writeEntryPage(res, 200));
+  expect(document.querySelector('main')!.textContent).toMatch(
+    /browser you joined with[\s\S]+Code[\s\S]+Your Name/,
+  );
+  expect(document.querySelectorAll('input:required')).toHaveLength(2);
+});
+
+const confirmed = '/multiplayer/lobby/ABC234?game=current';
+
+it('helps a guest check a bookmark before going ahead', () => {
+  show(writeRefusal);
+  expect(document.body.textContent).toContain('browser you joined with');
+  expect(document.querySelector('a')?.textContent).toBe('Open the Game Page');
+  show((res) => writeBookmarkChoice(res, confirmed));
+  expect(document.body.textContent).toMatch(/different battle[\s\S]+new link/);
+  expect(document.querySelector('a')?.textContent).toBe(
+    'Open the Current Game',
+  );
+});
+
+it.each([
+  [
+    'bookmark choice',
+    (res: ServerResponse) => writeBookmarkChoice(res, confirmed),
+    confirmed,
+  ],
+  ['refusal', writeRefusal, '/'],
+  ['welcome', writeWayIn, '/'],
+] as const)(
+  'makes the %s link a primary action and keeps its destination',
+  (_, write, href) => {
+    show(write);
+    const link = document.querySelector('a')!;
+    expect(link.getAttribute('href')).toBe(href);
+    expectPrimary(link);
+  },
+);
+
+it.each([undefined, confirmed])(
+  'uses the same welcome destination for the refresh and the link (%s)',
+  (page) => {
+    show((res) => writeWayIn(res, page));
+    const target = page ?? '/';
+    expect(
+      document
+        .querySelector('meta[http-equiv="refresh"]')
+        ?.getAttribute('content'),
+    ).toBe('0;url=' + target);
+    expect(document.querySelector('a')?.getAttribute('href')).toBe(target);
+  },
+);

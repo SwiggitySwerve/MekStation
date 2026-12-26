@@ -16,40 +16,30 @@ import {
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { getCoopMatchId } from '@/types/campaign/CoopSession';
-import {
-  decodeTokenFromWire,
-  type IPlayerToken,
-} from '@/types/multiplayer/Player';
 
 import { joinCoopCampaign } from '../gameplay/campaigns/joinCoopCampaign';
 import { BackToGame } from './BackToGame';
+import { guestSeat, type IGuestSeat } from './homeDoorIdentity';
+import { HomeDoorReturn } from './HomeDoorReturn';
 import { storeMultiplayerToken } from './multiplayerAuthTokenStore';
 
 /** A guest's token lives six hours; a new one is taken well before that. */
 const RENEW_MS = 60 * 60 * 1000;
 
-/** Who this guest is, and the game the door is open for. */
-interface IGuestSeat {
-  readonly wireToken: string;
-  readonly token: IPlayerToken;
-  readonly displayName: string;
-  readonly matchId: string;
-  readonly roomCode: string;
-  readonly campaignId?: string;
-}
-
-/** Ask the door for this guest's player and keep it where the pages read. */
-async function takeSeat(): Promise<IGuestSeat> {
-  const res = await fetch('/api/door/identity', { method: 'POST' });
-  if (!res.ok) throw new Error('refused');
-  const { token: wireToken, ...data } = (await res.json()) as Omit<
-    IGuestSeat,
-    'token' | 'wireToken'
-  > & { readonly token: string };
-  const token = decodeTokenFromWire(wireToken);
-  if (!token) throw new Error('malformed');
-  const seat = { ...data, wireToken, token };
-  const { matchId, roomCode, displayName } = seat;
+async function takeSeat(
+  signal: AbortSignal,
+  expectedMatch?: string,
+  expectedPlayer?: string,
+): Promise<IGuestSeat> {
+  const seat = await guestSeat(signal);
+  if (
+    !seat ||
+    signal.aborted ||
+    (expectedMatch && seat.matchId !== expectedMatch) ||
+    (expectedPlayer && seat.token.playerId !== expectedPlayer)
+  )
+    throw new Error('refused');
+  const { matchId, roomCode, displayName, wireToken, token } = seat;
   if (!seat.campaignId) {
     storeMultiplayerToken(roomCode, { wireToken, token, displayName }, matchId);
     return seat;
@@ -89,12 +79,16 @@ export function HomeDoorGuest({
   const store = useCampaignStore();
   const [seat, setSeat] = useState<IGuestSeat | null>(null);
   const [failed, setFailed] = useState(false);
+  const confirmed =
+    typeof router.query.game === 'string' ? router.query.game : undefined;
 
   useEffect(() => {
+    if (!router.isReady) return;
     const attempt = new AbortController();
     const { signal } = attempt;
+    let renewal: ReturnType<typeof setInterval> | undefined;
     const enter = async (): Promise<void> => {
-      const taken = await takeSeat();
+      const taken = await takeSeat(signal, confirmed);
       const held = store.getState().campaign;
       const joined =
         held?.id === taken.campaignId &&
@@ -107,27 +101,25 @@ export function HomeDoorGuest({
           auth: taken,
           signal,
         });
-      if (!signal.aborted) setSeat(taken);
+      if (signal.aborted) return;
+      setSeat(taken);
+      // The host may later open a different battle on this address.
+      renewal = setInterval(
+        () =>
+          void takeSeat(signal, taken.matchId, taken.token.playerId).catch(
+            () => undefined,
+          ),
+        RENEW_MS,
+      );
     };
     enter().catch(() => !signal.aborted && setFailed(true));
-    const renewal = setInterval(
-      () => void takeSeat().catch(() => undefined),
-      RENEW_MS,
-    );
     return () => {
       attempt.abort();
       clearInterval(renewal);
     };
-  }, [store]);
+  }, [store, router.isReady, confirmed]);
 
-  if (failed) {
-    return (
-      <Notice tone="warning" className="m-4" action={<BackToGame />}>
-        This computer could not get back into the game. Ask the host for the
-        address and a new code.
-      </Notice>
-    );
-  }
+  if (failed) return <HomeDoorReturn matchId={confirmed} />;
   if (!seat || !router.isReady) {
     return <LoadingState message="Joining the game..." />;
   }

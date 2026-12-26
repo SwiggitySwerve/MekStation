@@ -4,6 +4,7 @@
  * the record of the battle (`GET /api/door/record/<matchId>/<from>`).
  */
 
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type {
   IMatchRecordEntry,
   IMatchRecordHeader,
@@ -60,3 +61,13 @@ export type DoorRecordAnswer =
       readonly finished: boolean;
     }
   | IMatchRecordRefusal;
+
+/** The first host keeps control of this computer's network if the lead moves. */
+export function mayOpenHomeDoor(meta: IMatchMeta, playerId: string): boolean {
+  return (
+    meta.hostPlayerId === playerId ||
+    (meta.status === 'active' &&
+      !meta.coopCampaign &&
+      meta.firstHost?.playerId === playerId)
+  );
+}

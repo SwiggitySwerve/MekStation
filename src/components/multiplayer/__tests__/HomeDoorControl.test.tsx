@@ -231,11 +231,11 @@ it('calls only a player of the battle away, not somebody without a seat', async 
   ];
   current = { addresses, status: { ...openState.status, guests } };
   const { unmount } = render(control());
-  expect(await screen.findByText('Robin (away), Eve (away)')).toBeVisible();
+  expect(await screen.findByText('Robin is away. Eve is away.')).toBeVisible();
   unmount();
   render(control({ status: 'active' }));
   expect(
-    await screen.findByText('Robin (away), Eve (not in this battle)'),
+    await screen.findByText('Robin is away. Eve (not in this battle)'),
   ).toBeVisible();
 });
 
@@ -329,4 +329,12 @@ it('while only designs are shared still offers to let a friend join', async () =
       { timeout: 4000 },
     ),
   ).toBeInTheDocument();
+});
+
+it('tells the host when the connection closes with Turn Off beside it', async () => {
+  current = openState;
+  render(control({ status: 'completed' }));
+  expect(await screen.findByText(/closes by itself/i)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Turn Off' })).toBeEnabled();
+  expect(screen.queryByText('ABCD EFGH')).not.toBeInTheDocument();
 });

@@ -14,6 +14,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 
 import type {
@@ -72,6 +73,13 @@ function fetchReturning(
       json: async () => Promise.resolve({ lobbies, spectatable }),
     } as Response),
   );
+}
+
+function openAfterConnection(join: (id: string) => void) {
+  return async (id: string, prepare?: () => Promise<unknown>) => {
+    if (prepare) await prepare();
+    join(id);
+  };
 }
 
 describe('MatchBrowser', () => {
@@ -144,6 +152,159 @@ describe('MatchBrowser', () => {
       await screen.findByRole('link', { name: /^Return to Host One vs AI/ }),
     ).toHaveAttribute('href', '/multiplayer/lobby/match-7');
     expect(screen.queryByRole('link', { name: /^Watch/ })).toBeNull();
+  });
+
+  it('opens the saved home connection before going to the running battle', async () => {
+    const fetchImpl = fetchReturning(
+      [],
+      [runningMatch({ own: true, resumeHome: true })],
+    );
+    global.fetch = fetchImpl;
+    const join = jest.fn();
+    render(
+      <MatchBrowser
+        wireToken="tok"
+        onJoinLobby={openAfterConnection(join)}
+        refreshMs={0}
+      />,
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: /^Resume Battle/ }),
+    );
+    expect(fetchImpl).toHaveBeenCalledWith(
+      '/api/multiplayer/home-door',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ Authorization: 'Bearer tok' }),
+        body: JSON.stringify({ matchId: 'm1', resume: true }),
+      }),
+    );
+    await waitFor(() => expect(join).toHaveBeenCalledWith('m1'));
+  });
+
+  /** @spec docs/OPEN-WORK.md R4 */
+  it('keeps one local action on the refused save across a refresh, even with the same players', async () => {
+    const saved = runningMatch({ own: true, resumeHome: true });
+    const other = runningMatch({
+      matchId: 'another',
+      own: true,
+      createdAt: '2026-05-10T01:00:00.000Z',
+    });
+    const fetchImpl = fetchReturning([], [other, saved]);
+    global.fetch = fetchImpl;
+    const join = jest.fn();
+    render(
+      <MatchBrowser
+        wireToken="tok"
+        onJoinLobby={openAfterConnection(join)}
+        refreshMs={0}
+      />,
+    );
+    const resume = await screen.findByRole('button', {
+      name: /^Resume Battle Host One vs AI, Created/,
+    });
+    const [home, previous] = screen.getAllByTestId('match-browser-running-row');
+    expect(home).toContainElement(resume);
+    expect(home).toHaveTextContent('1 vs 1');
+    expect(home).toHaveTextContent(/saved home network/i);
+    expect(screen.queryByText(/Create a match and send/)).toBeNull();
+    expect(
+      within(previous).getByRole('link', { name: /^Return to/ }),
+    ).toHaveAttribute('href', '/multiplayer/lobby/another');
+    const reason = 'Choose a network in the battle to let friends back in.';
+    fetchImpl.mockResolvedValueOnce({
+      ok: false,
+      status: 409,
+      json: async () => ({ error: reason }),
+    } as Response);
+    fireEvent.click(resume);
+    expect(await within(home).findByText(reason)).toBeVisible();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('match-browser-refresh'));
+    });
+    const local = within(home).getByRole('button', {
+      name: 'Open on This Computer',
+    });
+    expect(local).toHaveAccessibleDescription(
+      /Host One vs AI.*Created.*Choose a network/,
+    );
+    expect(within(home).getAllByRole('button')).toEqual([local]);
+    expect(home).not.toHaveTextContent(
+      /saved home network|reopens your home connection/i,
+    );
+    expect(previous).not.toHaveTextContent(reason);
+    await act(async () => {
+      fireEvent.click(local);
+    });
+    expect(join.mock.calls).toEqual([['m1']]);
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+
+  it('offers to return locally when the saved network is gone', async () => {
+    const fetchImpl = fetchReturning(
+      [],
+      [runningMatch({ own: true, resumeHome: true })],
+    );
+    global.fetch = fetchImpl;
+    const join = jest.fn();
+    render(
+      <MatchBrowser
+        wireToken="tok"
+        onJoinLobby={openAfterConnection(join)}
+        refreshMs={0}
+      />,
+    );
+    const button = await screen.findByRole('button', {
+      name: /^Resume Battle/,
+    });
+    fetchImpl.mockResolvedValueOnce({
+      ok: false,
+      status: 409,
+      json: async () => ({ error: 'Network changed.' }),
+    } as Response);
+    fireEvent.click(button);
+    expect(await screen.findByText('Network changed.')).toBeVisible();
+    expect(join).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /^Resume Battle/ })).toBeNull();
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Open on This Computer' }),
+      );
+    });
+    expect(join).toHaveBeenCalledWith('m1');
+  });
+
+  it('keeps the server error and retries a temporary failure on the same battle', async () => {
+    const fetchImpl = fetchReturning(
+      [],
+      [runningMatch({ own: true, resumeHome: true })],
+    );
+    global.fetch = fetchImpl;
+    const join = jest.fn();
+    render(
+      <MatchBrowser
+        wireToken="tok"
+        onJoinLobby={openAfterConnection(join)}
+        refreshMs={0}
+      />,
+    );
+    const resume = await screen.findByRole('button', {
+      name: /^Resume Battle/,
+    });
+    fetchImpl.mockResolvedValueOnce({
+      ok: false,
+      status: 503,
+      json: async () => ({ error: 'Try again later.' }),
+    } as Response);
+    fireEvent.click(resume);
+    expect(await screen.findByText('Try again later.')).toBeVisible();
+    expect(join).not.toHaveBeenCalled();
+    expect(screen.queryByText('Open on This Computer')).toBeNull();
+    await act(async () => {
+      fireEvent.click(resume);
+    });
+    expect(join.mock.calls).toEqual([['m1']]);
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
   });
 
   it('offers a Watch link to the spectator page for each running match', async () => {

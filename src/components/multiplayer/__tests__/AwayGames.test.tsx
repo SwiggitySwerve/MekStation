@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 
 import type { IAwayGame } from '@/lib/multiplayer/awayGame';
 
@@ -65,7 +71,7 @@ it('joins, opens the game in the browser and lists it', async () => {
     { matchId: 'match-1' },
   ]);
   expect(
-    await screen.findByText(/A copy of each battle is kept here/),
+    await screen.findByRole('heading', { name: 'Return as Robin' }),
   ).toBeVisible();
   // The code works for this opening of the door only.
   expect(screen.getByRole('textbox', { name: 'Code' })).toHaveValue('');
@@ -79,6 +85,113 @@ it('shows the reason when the host refuses', async () => {
   expect(window.open).not.toHaveBeenCalled();
 });
 
+it('leads with the saved seat and opens it without using the device name or a code', async () => {
+  useIdentityStore.setState({ suggestedName: 'Dana' });
+  games = [
+    ...Array.from({ length: 5 }, (_, i) => ({
+      ...game,
+      matchId: String(i),
+      state: 'finished' as const,
+    })),
+    { ...game, matchId: 'other', displayName: 'Lee', state: 'needs-code' },
+    game,
+  ];
+  const onHasReturn = jest.fn();
+  const { rerender, container } = render(
+    <AwayGames onHasReturn={onHasReturn} />,
+  );
+  const list = await screen.findByRole('list', { name: 'Games You Joined' });
+  const first = within(list).getAllByRole('listitem')[0];
+  expect(
+    within(first).getByRole('heading', { name: 'Return as Robin' }),
+  ).toBeVisible();
+  expect(first).toHaveTextContent(game.address);
+  expect(first).toHaveTextContent('No code needed.');
+  expect(first).toHaveTextContent(
+    'A copy of each battle is kept here once it is over.',
+  );
+  const open = within(first).getByRole('button', { name: 'Open the Game' });
+  expect(open).toHaveAccessibleDescription(/Robin/);
+  expect(open).toAppearBefore(screen.getByLabelText('Address'));
+  expect(onHasReturn).toHaveBeenLastCalledWith(true);
+  expect([...container.querySelectorAll('button.bg-accent')]).toEqual([open]);
+  rerender(<AwayGames onHasReturn={onHasReturn} secondary />);
+  expect(container.querySelector('button.bg-accent')).toBeNull();
+  fireEvent.click(open);
+  await waitFor(() =>
+    expect(window.open).toHaveBeenCalledWith(URL_OF_GAME, '_blank', 'noopener'),
+  );
+  expect(posted).toEqual([{ matchId: game.matchId }]);
+  expect(screen.getByLabelText('Your Name')).toHaveValue('Dana');
+});
+
+it('keeps a failed return beside the saved seat, ahead of the new join form', async () => {
+  games = [game];
+  refusal = 'The host is not answering.';
+  render(<AwayGames />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Open the Game' }));
+  expect(await screen.findByText(refusal)).toAppearBefore(
+    screen.getByLabelText('Address'),
+  );
+  expect(window.open).not.toHaveBeenCalled();
+});
+
+it('asks for a fresh invitation and prepares only the chosen game for code entry', async () => {
+  games = [
+    {
+      ...game,
+      state: 'needs-code',
+      displayName: 'Lee',
+      matchId: 'other',
+      address: '192.168.1.9:3816',
+    },
+    { ...game, state: 'needs-code' },
+  ];
+  render(<AwayGames />);
+  const list = await screen.findByRole('list', { name: 'Games You Joined' });
+  const [first, second] = within(list).getAllByRole('listitem');
+  const mainAction = within(first).getByRole('button', { name: 'Enter Code' });
+  expect(mainAction).toHaveClass('bg-accent');
+  expect(mainAction).toAppearBefore(screen.getByLabelText('Address'));
+  const row = within(second);
+  expect(row.getByRole('heading', { name: 'Return as Robin' })).toBeVisible();
+  expect(row.getByText('Invitation Needed')).toBeVisible();
+  expect(
+    row.getByText(/Ask the host for a new Home Network code/),
+  ).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Open the Game' })).toBeNull();
+  const code = screen.getByLabelText('Code');
+  fireEvent.change(code, { target: { value: 'OLD CODE' } });
+  fireEvent.click(row.getByRole('button', { name: 'Enter Code' }));
+  expect(posted).toEqual([]);
+  expect(screen.getByLabelText('Address')).toHaveValue(game.address);
+  expect(screen.getByLabelText('Your Name')).toHaveValue('Robin');
+  expect(code).toHaveValue('');
+  expect(code).toHaveFocus();
+  fireEvent.change(code, { target: { value: 'ABCD EFGH' } });
+  const join = screen.getByRole('button', { name: 'Join Game' });
+  expect(join).toHaveClass('bg-accent');
+  expect(mainAction).not.toHaveClass('bg-accent');
+  fireEvent.click(join);
+  await waitFor(() => expect(window.open).toHaveBeenCalled());
+  expect(posted[0]).toEqual({
+    address: game.address,
+    name: 'Robin',
+    code: 'ABCD EFGH',
+  });
+});
+
+it('keeps joining first when the only saved battle is over', async () => {
+  games = [{ ...game, state: 'finished' }];
+  const onHasReturn = jest.fn();
+  render(<AwayGames onHasReturn={onHasReturn} />);
+  const finished = await screen.findByText(/is in your Replay Library/);
+  const join = screen.getByRole('button', { name: 'Join Game' });
+  expect(join).toAppearBefore(finished);
+  expect(onHasReturn).toHaveBeenLastCalledWith(false);
+  expect(screen.queryByRole('heading', { name: /Return as/ })).toBeNull();
+});
+
 it('offers to open only a game that answers', async () => {
   games = [
     game,
@@ -89,6 +202,7 @@ it('offers to open only a game that answers', async () => {
       matchId: 'm4',
       kind: 'campaign',
       state: 'away',
+      campaignKeptAt: game.joinedAt,
       savedBattles: 2,
       notice: 'May differ.',
     },
@@ -99,6 +213,11 @@ it('offers to open only a game that answers', async () => {
     1,
   );
   expect(screen.getByText(/2 battles are in your Replay/)).toBeVisible();
+  expect(screen.getByText(/Trying again automatically/)).toBeVisible();
+  expect(
+    screen.getByRole('link', { name: 'Read the Campaign' }),
+  ).toHaveAttribute('href', '/multiplayer/joined/m4');
+  expect(screen.getAllByRole('button', { name: 'Enter Code' })).toHaveLength(1);
   expect(screen.getByText('May differ.')).toBeVisible();
 });
 

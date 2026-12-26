@@ -41,18 +41,25 @@ export interface IHomeDoorControlProps {
   };
   /** A player of the running battle is not connected. */
   readonly friendAway?: boolean;
+  readonly completed?: boolean;
 }
 
 /** Somebody can use the code and still get no seat; nobody waits for them. */
-const guestState = (
-  { connected, playerId }: IHomeDoorGuestStatus,
-  playerIds: readonly string[] | undefined,
-): string =>
-  playerIds && !playerIds.includes(playerId)
-    ? 'not in this battle'
-    : connected
-      ? 'connected'
-      : 'away';
+function guestList(
+  guests: readonly IHomeDoorGuestStatus[],
+  playerIds?: readonly string[],
+): string {
+  if (!guests.length) return 'Nobody has joined yet.';
+  const away: string[] = [];
+  const others: string[] = [];
+  for (const { displayName, playerId, connected } of guests) {
+    if (playerIds && !playerIds.includes(playerId))
+      others.push(`${displayName} (not in this battle)`);
+    else if (connected) others.push(`${displayName} (connected)`);
+    else away.push(`${displayName} is away.`);
+  }
+  return [...away, others.join(', ')].join(' ').trim();
+}
 
 export function HomeDoorPanel({
   matchId,
@@ -60,6 +67,7 @@ export function HomeDoorPanel({
   inBattle = false,
   seatsFull = false,
   friendAway = false,
+  completed = false,
   playerIds,
 }: {
   readonly matchId: string;
@@ -68,6 +76,7 @@ export function HomeDoorPanel({
   readonly inBattle?: boolean;
   readonly seatsFull?: boolean;
   readonly friendAway?: boolean;
+  readonly completed?: boolean;
   /** Who has a seat in the running battle. */
   readonly playerIds?: readonly string[];
 }): React.ReactElement | null {
@@ -91,6 +100,22 @@ export function HomeDoorPanel({
     ) : null;
   }
   const turnOff = () => void ask({ method: 'DELETE' });
+  if (completed)
+    return isOpen ? (
+      <section
+        data-testid="home-door-control"
+        aria-label="Home Network"
+        className="border-border-theme bg-surface-deep text-text-theme-secondary flex shrink-0 flex-wrap items-center justify-between gap-2 border px-2 py-1 text-sm"
+      >
+        <span>
+          {designs
+            ? 'The battle closes by itself. Shared designs stay available.'
+            : 'The home connection closes by itself after the battle.'}
+        </span>
+        <Button onClick={turnOff}>Turn Off</Button>
+        <Notice>{error}</Notice>
+      </section>
+    ) : null;
   const address = homeAddress(addresses, picked);
   const pictured = isOpen && !inBattle;
 
@@ -119,15 +144,8 @@ export function HomeDoorPanel({
               {`${status.code.slice(0, 4)} ${status.code.slice(4)}`}
             </span>
           </span>
-          <span>
-            {status.guests.length === 0
-              ? 'Nobody has joined yet.'
-              : status.guests
-                  .map(
-                    (guest) =>
-                      `${guest.displayName} (${guestState(guest, playerIds)})`,
-                  )
-                  .join(', ')}
+          <span className="min-w-0 [overflow-wrap:anywhere]">
+            {guestList(status.guests, playerIds)}
           </span>
           {designs > 0 && (
             <span>
@@ -143,6 +161,12 @@ export function HomeDoorPanel({
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
+          {inBattle && (
+            <span>
+              A player is away. Reopen the home connection so friends can
+              return.
+            </span>
+          )}
           {elsewhere && (
             <span className="basis-full">
               Your home network connection is still open for another game.
@@ -216,7 +240,7 @@ export function HomeDoorPanel({
       {pictured && (
         <figure className="flex shrink-0 flex-col gap-1 max-sm:mt-2 sm:w-32 sm:items-center">
           <PictureCode
-            text={scanLink(status.url, status.code)}
+            text={scanLink(status.url, status.code, status.matchId)}
             label="Picture code with the address and the code"
           />
           <figcaption className="text-xs sm:text-center">
@@ -233,6 +257,7 @@ export function HomeDoorControl({
   auth,
   session,
   friendAway,
+  completed,
 }: IHomeDoorControlProps): React.ReactElement | null {
   const lobby = session.lobbyState;
   if (!lobby) return null;
@@ -252,6 +277,7 @@ export function HomeDoorControl({
       seatsFull={
         !lobby.seats.some((seat) => seat.kind === 'human' && !seat.occupant)
       }
+      completed={completed || lobby.status === 'completed'}
       friendAway={friendAway && lobby.status === 'active'}
       playerIds={
         inBattle
