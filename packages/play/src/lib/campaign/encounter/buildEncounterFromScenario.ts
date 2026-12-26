@@ -331,7 +331,7 @@ export function formatScenarioType(scenarioType: string): string {
  * largest included.
  */
 const roomyRadius = (playerUnits: number): number =>
-  Math.ceil(Math.sqrt(7.5 * playerUnits) - 0.5);
+  Math.ceil(Math.sqrt(9 * playerUnits) - 0.5);
 
 /** The map radius of a mission: the middle board size, or more when crowded. */
 export function missionMapRadius(playerUnits: number): number {

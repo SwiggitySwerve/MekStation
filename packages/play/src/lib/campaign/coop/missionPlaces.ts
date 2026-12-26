@@ -7,12 +7,12 @@ export const MISSION_DEPLOY_LIMIT = 3;
 export const COOP_FORCE_UNIT_LIMIT = 8;
 
 /**
- * The most units an enemy sends against `playerUnits`: half as many again, and
- * at least two more. MekHQ has no limit; with fewer, lighter designs could not
- * reach the strength of a large force.
+ * The most units an enemy sends against `playerUnits`: twice as many.
+ * MekHQ has no limit; with fewer, lighter designs could not reach the strength
+ * of a large force.
  */
 export function largestEnemy(playerUnits: number): number {
-  return playerUnits + Math.max(2, Math.floor(playerUnits / 2));
+  return 2 * playerUnits;
 }
 
 /** Most units an employer sends to one battle (`employerAllies.ts`). */
