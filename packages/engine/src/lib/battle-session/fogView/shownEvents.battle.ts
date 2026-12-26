@@ -42,8 +42,23 @@ import {
 } from './shownEvents.rule';
 
 /** A field only that side reads. */
-function ofSide(side: GameSide): Field {
+function ofSide(side: GameSide): (value: unknown, cut: ICut) => unknown {
   return (value, cut) => (cut.audience.audience === side ? value : undefined);
+}
+
+// The recording includes both pairs if either side has a bonus. An
+// unmodified score needs only its public roll, regardless of the other side.
+function ownScore(side: GameSide.Player | GameSide.Opponent): Field {
+  const own = ofSide(side);
+  return (value, cut) => {
+    const { payload } = cut;
+    if (
+      payload[`${side}Modifier`] === 0 &&
+      payload[`${side}Total`] === payload[`${side}Roll`]
+    )
+      return undefined;
+    return own(value, cut);
+  };
 }
 
 /**
@@ -263,11 +278,11 @@ export const BATTLE_RULES = {
   [GameEventType.InitiativeRolled]: publicRule({
     playerRoll: 'open',
     opponentRoll: 'open',
-    playerModifier: ofSide(GameSide.Player),
-    opponentModifier: ofSide(GameSide.Opponent),
+    playerModifier: ownScore(GameSide.Player),
+    opponentModifier: ownScore(GameSide.Opponent),
     // A total less its roll is the modifier.
-    playerTotal: ofSide(GameSide.Player),
-    opponentTotal: ofSide(GameSide.Opponent),
+    playerTotal: ownScore(GameSide.Player),
+    opponentTotal: ownScore(GameSide.Opponent),
     tacticalGeniusRerollSide: ownSideName,
     tacticalGeniusSecondRerollSide: ownSideName,
     playerOriginalRoll: ofSide(GameSide.Player),

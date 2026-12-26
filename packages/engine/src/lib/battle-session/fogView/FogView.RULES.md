@@ -98,7 +98,8 @@ tell that the other side has entries.
 - There a unit's marks (TAG, Narc, iNarc) are known with the unit, but not which
   other side set them. Whoever sees the shooter is told as it happens.
 - Of the initiative everybody reads each side's last roll. Modifiers, and the
-  ties that give them away, are for the side itself.
+  ties that give them away, are for the side itself. Show an unmodified
+  score as the roll alone, whether or not the other side has a bonus.
 - Dice (`rolls`) are told to nobody: the first event of a command carries the
   dice of all its events. The results are told with each event.
 - The game master has the full record. They may tell the other side, or one of
