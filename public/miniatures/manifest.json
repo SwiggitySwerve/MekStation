@@ -1227,6 +1227,13 @@
       "listing": "https://www.thingiverse.com/thing:3967995",
       "license": "https://creativecommons.org/licenses/by/4.0/",
       "note": "Daniel Graham (Dridge) describes this Hornet as a scratch build in Microsoft 3D Builder. Converted from the complete 10 mm print."
+    },
+    "enforcer-original": {
+      "title": "Enforcer (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model built in code for MekStation."
     }
   },
   "bodies": [
@@ -6093,6 +6100,41 @@
           "thumbnail": {
             "sha256": "b2d14e99cef1212a076105f2d1108c5ed4b3fe86f97efd027bc8feed6454ca50",
             "bytes": 12250
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "enforcer-enf-4r",
+      "chassis": "Enforcer",
+      "tonnage": 50,
+      "variantIds": [
+        "enforcer-enf-4r",
+        "enforcer-enf-5a-enforcer-ii",
+        "enforcer-enf-5d",
+        "enforcer-enf-5r"
+      ],
+      "defaultModel": "enforcer-original",
+      "models": [
+        {
+          "id": "enforcer-original",
+          "name": "Original",
+          "source": "enforcer-original",
+          "original": "Enforcer-ENF-4R.stl",
+          "sourceHash": "a819c7b9ccb188d9aad8955c5d646c3de03924f4a47f588933fc9499903f5353",
+          "board": {
+            "sha256": "e8ac6e7eb15f541db3f3a0c33ea21a02023169d1ebe6a0dd80a7b3f0e101f57c",
+            "bytes": 416676,
+            "triangles": 8870
+          },
+          "studio": {
+            "sha256": "e38a6ecc7b623902492a9bf80f97d1a75ad462f11eea17e432f0da45f67f5458",
+            "bytes": 1383824,
+            "triangles": 42156
+          },
+          "thumbnail": {
+            "sha256": "3ea8cc1fad202ab370f2eebbe7e29f189502df3bae77cff3e1b37317246d0bc7",
+            "bytes": 15264
           }
         }
       ]

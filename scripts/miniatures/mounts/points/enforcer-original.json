@@ -1,0 +1,75 @@
+{
+  "body": "enforcer-original",
+  "surfaceHash": {
+    "studio": "7ba318f25328bffcd99df5e1aa9122fb051d1cb4d861ccd8e923beb7f40dd5f6",
+    "board": "99649b9d7699c78d35607d1c0f048ada029365cb81c03976489824f4b76e01f8"
+  },
+  "seats": [
+    {
+      "id": "la-front",
+      "location": "Left Arm",
+      "section": "left-forearm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "la-front",
+        "rest": {
+          "origin": [-12.544, 8.6765, 31.164],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 0.8528481012658228
+        }
+      },
+      "existing": true,
+      "moved": {
+        "from": [-12.403125, 8.862081086846846, 31.696875],
+        "why": "Continue the round end of the left forearm."
+      }
+    },
+    {
+      "id": "lt-front",
+      "location": "Left Torso",
+      "section": "left-torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "lt-front",
+        "rest": {
+          "origin": [-4.606, 6.6675, 31.85],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1.0079113924050631
+        }
+      },
+      "existing": true,
+      "moved": {
+        "from": [-6.890625, 5.754508451147925, 37.209374999999994],
+        "why": "Center the gun on the round housing beside the belly."
+      }
+    },
+    {
+      "id": "ra-front",
+      "location": "Right Arm",
+      "section": "right-forearm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "ra-front",
+        "rest": {
+          "origin": [12.544, 9.093, 32.7075],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1.0079113924050631
+        }
+      },
+      "existing": true,
+      "moved": {
+        "from": [12.403125, 9.21038384787644, 32.615624999999994],
+        "why": "Continue the flat end of the right forearm above its tray."
+      }
+    }
+  ]
+}
