@@ -176,6 +176,15 @@ it('changes hands without a cover while moves are open', () => {
   expect(screen.getByRole('button', { name: 'Pass Activation' })).toBeEnabled();
 });
 
+it('keeps the current side at the screen when orders become sealed', () => {
+  const { show } = openBattle(battleAt(GamePhase.Movement));
+  const shooting = battleAt(GamePhase.WeaponAttack);
+  show(shooting);
+  expect(cover()).toBeNull();
+  show(passPhaseActivation(shooting, ALPHA));
+  expect(cover()).toHaveTextContent('Pass to Bravo');
+});
+
 it('covers the board until the next side has taken over the screen', () => {
   const start = battleAt(GamePhase.WeaponAttack);
   const { show } = openBattle(start);
@@ -290,9 +299,14 @@ it('shows a player with one side none of this', () => {
   expect(screen.queryByTestId('shared-turn')).toBeNull();
 });
 
-it.each(['Alpha', 'Bravo'])(
-  'keeps a paused %s vote private until Continue',
-  (side) => {
+it.each([
+  { side: 'Alpha', lobbyFirst: false },
+  { side: 'Bravo', lobbyFirst: false },
+  { side: 'Alpha', lobbyFirst: true },
+  { side: 'Bravo', lobbyFirst: true },
+])(
+  'keeps a paused $side vote private until Continue (lobby first: $lobbyFirst)',
+  ({ side, lobbyFirst }) => {
     const alpha = side === 'Alpha';
     const start = battleAt(GamePhase.WeaponAttack, true);
     const session = alpha ? start : passPhaseActivation(start, ALPHA);
@@ -307,10 +321,10 @@ it.each(['Alpha', 'Bravo'])(
     const pending = alpha ? 'bravo-2' : 'alpha-2';
     const send = jest.fn(() => true);
     const answer = jest.fn();
-    render(
+    const page = (mirror: IGameSession | null) => (
       <NetworkedGameSurface
-        mirrorSession={session}
-        mirrorEvents={session.events}
+        mirrorSession={mirror}
+        mirrorEvents={mirror?.events ?? []}
         seats={seats}
         playerId={HOST}
         hostPlayerId={HOST}
@@ -339,8 +353,10 @@ it.each(['Alpha', 'Bravo'])(
             },
           ],
         }}
-      />,
+      />
     );
+    const { rerender } = render(page(lobbyFirst ? null : session));
+    if (lobbyFirst) rerender(page(session));
     const pause = () => screen.getByTestId('match-pause-overlay');
     expect(pause()).toHaveTextContent(
       alpha ? 'Waiting for Cal' : 'Waiting for Bea',
@@ -361,7 +377,15 @@ it.each(['Alpha', 'Bravo'])(
     expect(pause()).toHaveTextContent(
       alpha ? 'Bea wants to concede' : 'Cal wants to concede',
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Agree to Concede' }));
+    const dialog = screen.getByRole('dialog', { name: 'Agree to Concede?' });
+    expect(dialog).toHaveAccessibleDescription(/your side loses immediately/);
+    fireEvent.click(screen.getByTestId('concede-button-cancel'));
+    expect(dialog).not.toBeInTheDocument();
+    expect(send).not.toHaveBeenCalled();
+    expect(answer).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
+    expect(answer).toHaveBeenCalledTimes(1);
     expect(answer).toHaveBeenCalledWith({
       kind: 'DeclineConcede',
       side: alpha ? 'player' : 'opponent',

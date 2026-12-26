@@ -95,12 +95,14 @@ export function useSharedScreen({
   if (!several) return null;
 
   const state = session?.currentState;
+  // The first seat is only a fallback while the battle is loading.
+  const changingHands =
+    atScreen !== side && state?.status === GameStatus.Active;
   const covered =
-    atScreen !== side &&
-    state?.status === GameStatus.Active &&
+    changingHands &&
     ((turnOf !== null && ordersAreSealed(state)) || holdsSecrets(view));
   // In the open phases the screen changes hands without a word.
-  if (!covered && atScreen !== side) setAtScreen(side);
+  if (changingHands && !covered) setAtScreen(side);
   return {
     heldSides,
     side,
