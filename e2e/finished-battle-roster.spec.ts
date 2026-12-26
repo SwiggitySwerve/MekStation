@@ -717,53 +717,61 @@ for (const [ending, hostOutcome, guestOutcome] of [
     }
   });
 
-test('phone Match Details keeps both units clear after Hold Position and concession @game @multiplayer', async ({
-  browser,
-  request,
-}) => {
-  test.setTimeout(120_000);
-  const host = await browser.newPage({ viewport: DESKTOP });
-  const guest = await browser.newPage({
-    viewport: DESKTOP,
-    hasTouch: true,
-    isMobile: true,
-  });
-  let ids: readonly string[] = [];
-  try {
-    const { identityIds } = await launchOneVersusOne({
-      browser,
-      request,
-      hostPage: host,
-      guestPage: guest,
-      hostName: 'Dana',
-      guestName: 'Cal',
-      hostPassword: 'HostPassword123!',
-      guestPassword: 'GuestPassword123!',
-      mapRadius: 5,
-      first: 'guest',
+for (const device of ['phone', 'desktop'])
+  test(`${device} Match Details keeps both units clear after Hold Position and concession @game @multiplayer`, async ({
+    browser,
+    request,
+  }) => {
+    test.setTimeout(120_000);
+    const host = await browser.newPage({ viewport: DESKTOP });
+    const guest = await browser.newPage({
+      viewport: DESKTOP,
+      hasTouch: device === 'phone',
+      isMobile: device === 'phone',
     });
-    ids = identityIds;
-    await guest.setViewportSize({ width: 390, height: 844 });
-    // Rejoin during Movement with the phone’s initial camera.
-    await guest.reload();
-    await (await holdPosition(guest)).click();
-    await holdPosition(host);
-    for (const page of [host, guest]) {
-      await (await showEventLogToggle(page)).click();
-      await page.getByTestId('event-log-close').click();
+    let ids: readonly string[] = [];
+    try {
+      const { identityIds } = await launchOneVersusOne({
+        browser,
+        request,
+        hostPage: host,
+        guestPage: guest,
+        hostName: 'Dana',
+        guestName: 'Cal',
+        hostPassword: 'HostPassword123!',
+        guestPassword: 'GuestPassword123!',
+        mapRadius: device === 'phone' ? 5 : 8,
+        first: 'guest',
+      });
+      ids = identityIds;
+      if (device === 'phone') {
+        await guest.setViewportSize({ width: 390, height: 844 });
+        // Rejoin during Movement with the phone’s initial camera.
+        await guest.reload();
+      }
+      await (await holdPosition(guest)).click();
+      await holdPosition(host);
+      for (const page of [host, guest]) {
+        await (await showEventLogToggle(page)).click();
+        await page.getByTestId('event-log-close').click();
+      }
+      await openBattleDetails(guest, 'Match Details');
+      await guest.getByTestId('concede-button').click();
+      await guest.getByTestId('concede-button-confirm').click();
+      await expect(guest.getByTestId('match-result')).toContainText('DEFEAT');
+      const panel = battlePanel(guest);
+      await expect(panel).toHaveAttribute('data-battle-panel', 'details');
+      await expectClearBoard(guest, panel);
+      await closeBattlePanel(guest);
+      await expectClearUnitNames(guest);
+      for (const player of [guest, host]) {
+        await openBattleDetails(player, 'Match Details');
+        await expectClearBoard(player, battlePanel(player));
+        await closeBattlePanel(player);
+        await expectClearUnitNames(player);
+      }
+    } finally {
+      await Promise.all([host.close(), guest.close()]);
+      await deleteIdentities(request, ids);
     }
-    await openBattleDetails(guest, 'Match Details');
-    await guest.getByTestId('concede-button').click();
-    await guest.getByTestId('concede-button-confirm').click();
-    await expect(guest.getByTestId('match-result')).toContainText('DEFEAT');
-    const panel = battlePanel(guest);
-    await expect(panel).toHaveAttribute('data-battle-panel', 'details');
-    await expectClearBoard(guest, panel);
-    await closeBattlePanel(guest);
-    await openBattleDetails(guest, 'Match Details');
-    await expectClearBoard(guest, panel);
-  } finally {
-    await Promise.all([host.close(), guest.close()]);
-    await deleteIdentities(request, ids);
-  }
-});
+  });
