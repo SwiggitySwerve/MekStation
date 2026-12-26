@@ -502,16 +502,23 @@ describe('two players on one side of a hosted match', () => {
     expect(viewport).toHaveClass('grid', 'grid-rows-[auto_minmax(0,1fr)]');
   }
 
+  function expectViewerSide(roster: HTMLElement, side: string) {
+    const label = screen.getByText('You · ' + side);
+    expect(label).toBeVisible();
+    expect(roster).not.toContainElement(label);
+    expect(roster).toHaveAccessibleDescription('You · ' + side);
+  }
+
   it.each([
     ['pid_cal', 'Bravo', 'Alpha'],
     ['pid_bea', 'Alpha', 'Bravo'],
   ])(
-    'identifies only %s’s own side on the roster control even on Dana’s turn',
+    'identifies only %s’s own side beside the roster control even on Dana’s turn',
     (id, own, other) => {
       show(id);
       const roster = screen.getByTestId('compact-focus');
-      expect(within(roster).getByText('You · ' + own)).toBeVisible();
-      expect(roster).toHaveAccessibleDescription('You · ' + own);
+      expectViewerSide(roster, own);
+      expect(screen.queryByText('You · ' + other)).toBeNull();
       expect(roster).not.toHaveTextContent(other);
       expect(roster).not.toHaveTextContent(/pid_|Dana|Bea|Cal/);
       openDetails();
@@ -532,10 +539,9 @@ describe('two players on one side of a hosted match', () => {
       expect(
         within(roster).getByText(name, { selector: 'strong' }),
       ).toBeVisible();
-      expect(within(roster).getByText('Enemy')).toBeVisible();
+      expect(within(roster).getByText('Viewing Enemy')).toBeVisible();
       expect(roster).toHaveAccessibleName(`Viewing Enemy ${name}, team roster`);
-      expect(roster).toHaveAccessibleDescription('You · ' + own);
-      expect(within(roster).getByText('You · ' + own)).toBeVisible();
+      expectViewerSide(roster, own);
     },
   );
 
@@ -550,19 +556,20 @@ describe('two players on one side of a hosted match', () => {
     expect(onSendGameIntent).not.toHaveBeenCalled();
   });
 
-  it('identifies a returning guest before the first roll, inside the Forces button', () => {
+  it('identifies a returning guest before the first roll, beside the Forces button', () => {
     show('pid_cal', crewBattle('elimination', true));
     const forces = screen.getByTestId('compact-focus');
     expect(forces).toHaveAccessibleName('Forces, team roster');
-    expect(within(forces).getByText('You · Bravo')).toBeVisible();
+    expectViewerSide(forces, 'Bravo');
     expect(forces).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('never labels the board’s default side as a spectator’s own', () => {
     show('pid_watcher', battle, null, undefined, { spectator: true });
-    expect(screen.getByTestId('compact-focus')).not.toHaveTextContent(
-      /You ·|Enemy/,
-    );
+    const roster = screen.getByTestId('compact-focus');
+    expect(screen.queryByText(/^You ·/)).toBeNull();
+    expect(roster).not.toHaveAccessibleDescription(/You ·/);
+    expect(roster).not.toHaveTextContent('Enemy');
     openDetails();
     expect(screen.getByTestId('networked-surface-side')).not.toHaveTextContent(
       'You ·',
