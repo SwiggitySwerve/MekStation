@@ -4,8 +4,12 @@ import type { IClientWebSocket } from '@/lib/multiplayer/client';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
-import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
+import {
+  IntentNoticeKind,
+  useMultiplayerSession,
+} from '@/hooks/useMultiplayerSession';
 import { useP2PCommandGate } from '@/hooks/useP2PCommandGate';
+import { passActivationIntent } from '@/lib/multiplayer/gameIntentMap';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
@@ -518,6 +522,86 @@ function emitReplayBody(socket: MockSocket, events: readonly unknown[]): void {
     toSeq: Math.max(0, events.length - 1),
   });
 }
+
+describe('useMultiplayerSession last order', () => {
+  beforeEach(() => {
+    useGameplayStore.getState().reset();
+    sessionStorage.clear();
+  });
+
+  /** A page that has the battle on its screen. */
+  function openPage() {
+    const page = mountLifecycleSession();
+    act(() => emitReplay(page.sockets[0], []));
+    const orders = () =>
+      page.sockets[0].sent
+        .map((text) => JSON.parse(text) as { kind: string; intentId?: string })
+        .filter(({ kind }) => kind === 'Intent');
+    return { ...page, orders };
+  }
+
+  it('tells after a reload what became of the order nobody had answered', () => {
+    const page = openPage();
+    act(() => page.result.current.sendIntent({ kind: 'AdvancePhase' }));
+    const [order] = page.orders();
+    page.unmount();
+
+    const back = openPage();
+    expect(back.orders()).toEqual([order]);
+    expect(back.result.current.intentError).toBeNull();
+    act(() =>
+      back.sockets[0].emit({
+        kind: 'IntentAck',
+        matchId: 'match-1',
+        ts,
+        intentId: order.intentId!,
+      }),
+    );
+    expect(back.result.current.intentError).toEqual({
+      kind: IntentNoticeKind.LastOrderAccepted,
+      order: 'End Phase',
+    });
+    // Closed by the player, it is not told once more.
+    act(() => back.result.current.clearIntentError());
+    back.unmount();
+    const again = openPage();
+    expect(again.result.current.intentError).toBeNull();
+    again.unmount();
+  });
+
+  it('still has the reason of a refusal that the reload swept away', () => {
+    const page = openPage();
+    act(() => page.result.current.sendIntent({ kind: 'AdvancePhase' }));
+    const [order] = page.orders();
+    act(() =>
+      page.sockets[0].emit({
+        kind: 'Error',
+        matchId: 'match-1',
+        ts,
+        code: 'INVALID_INTENT',
+        reason: 'It is not your turn.',
+        intentId: order.intentId,
+      }),
+    );
+    const refusal = { code: 'INVALID_INTENT', reason: 'It is not your turn.' };
+    expect(page.result.current.intentError).toEqual(refusal);
+    page.unmount();
+
+    const back = openPage();
+    expect(back.result.current.intentError).toEqual({
+      ...refusal,
+      order: 'End Phase',
+    });
+    // The next order takes its place.
+    act(() => {
+      back.result.current.sendGameIntent(
+        passActivationIntent('pid_host', 'unit-1'),
+      );
+    });
+    expect(back.result.current.intentError).toBeNull();
+    back.unmount();
+  });
+});
 
 describe('useMultiplayerSession game surface', () => {
   beforeEach(() => {

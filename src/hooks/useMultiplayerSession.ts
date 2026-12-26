@@ -54,6 +54,7 @@ import type {
 } from '@/types/multiplayer/Protocol';
 
 import { toServerIntent } from '@/lib/multiplayer/gameIntentMap';
+import { lastOrderStore } from '@/lib/multiplayer/lastOrder';
 import {
   buildMirrorSessionGated,
   type MirrorSessionGateResult,
@@ -95,6 +96,8 @@ export interface IMultiplayerError {
   readonly kind?: IntentNoticeKind;
   readonly code?: string;
   readonly reason?: string;
+  /** The last order in words, when this says what became of it. */
+  readonly order?: string;
 }
 
 /**
@@ -343,6 +346,7 @@ export function useMultiplayerSession(
         ? { ...payload, from: shownPhase.current }
         : payload,
     );
+    setIntentError((notice) => (notice?.order ? null : notice));
     return true;
   }, []);
 
@@ -350,9 +354,14 @@ export function useMultiplayerSession(
     clientRef.current?.reconnectNow();
   }, []);
 
+  const playerId = auth?.playerId;
   const clearIntentError = useCallback(() => {
     setIntentError(null);
-  }, []);
+    // The player has read it, so a reload need not tell it again.
+    if (!matchId || !playerId) return;
+    const lastOrder = lastOrderStore(matchId, playerId);
+    if (lastOrder.read()?.answer) lastOrder.write(null);
+  }, [matchId, playerId]);
 
   return {
     status: mirrorBlocked

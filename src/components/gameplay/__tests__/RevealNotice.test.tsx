@@ -1,97 +1,158 @@
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
-import type { IFogContact } from '@/types/gameplay/FogView';
+import type { IGameEvent } from '@/types/gameplay';
+import type { FogDetail, IFogContact } from '@/types/gameplay/FogView';
 
-import { Facing, GameSide } from '@/types/gameplay';
+import { Facing, GamePhase, GameSide } from '@/types/gameplay';
 import { makeToken } from '@/utils/gameplay/__tests__/combatProjectionShared/fixtures';
+import { createUnitRevealedEvent } from '@/utils/gameplay/gameEvents/unitRevealed';
 
 import { RevealNotice } from '../RevealNotice';
 
-const told = (q: number, more: Partial<IFogContact> = {}): IFogContact => ({
-  detail: 'identified',
-  seen: false,
-  turn: 2,
-  told: true,
-  lastKnown: { position: { q, r: 0 }, facing: Facing.North },
-  ...more,
-});
 const token = (id: string, name: string) =>
   makeToken({ unitId: id, name, side: GameSide.Opponent });
 const TOKENS = [token('red-1', 'Warhammer WHM-6R'), token('red-2', 'Contact')];
 
+/** What the game master said, `minute` minutes into the battle. */
+const reveal = (
+  unitId: string,
+  minute: number,
+  detail: FogDetail = 'identified',
+  bySight?: true,
+): IGameEvent => ({
+  ...createUnitRevealedEvent('battle', minute, 2, GamePhase.Movement, {
+    unitId,
+    detail,
+    ...(bySight && { bySight }),
+  }),
+  timestamp: `2026-12-26T20:0${minute}:00.000Z`,
+});
+
+const contact = (
+  detail: FogDetail,
+  more: Partial<IFogContact> = {},
+): IFogContact => ({
+  detail,
+  seen: false,
+  turn: 2,
+  lastKnown: { position: { q: 1, r: 0 }, facing: Facing.North },
+  ...more,
+});
+
 function show(
-  contacts: Readonly<Record<string, IFogContact>> = {},
-  locatedUnitIds: ReadonlySet<string> = new Set(['red-1', 'red-2']),
+  events: readonly IGameEvent[] = [],
+  {
+    contacts = {
+      'red-1': contact('identified'),
+      'red-2': contact('identified'),
+    },
+    locatedUnitIds = new Set(['red-1', 'red-2']),
+  }: {
+    readonly contacts?: Readonly<Record<string, IFogContact>>;
+    readonly locatedUnitIds?: ReadonlySet<string>;
+  } = {},
 ) {
   const onShow = jest.fn();
-  const notice = (now: Readonly<Record<string, IFogContact>>) => (
+  const notice = (now: readonly IGameEvent[]) => (
     <RevealNotice
-      contacts={now}
+      reader="battle:player"
+      events={now}
+      contacts={contacts}
       tokens={TOKENS}
       locatedUnitIds={locatedUnitIds}
       onShow={onShow}
     />
   );
-  const { rerender } = render(notice(contacts));
-  return { onShow, tell: (now: typeof contacts) => rerender(notice(now)) };
+  const { rerender } = render(notice(events));
+  return {
+    onShow,
+    tell: (now: readonly IGameEvent[]) => rerender(notice(now)),
+  };
 }
 const notice = () => screen.queryByTestId('reveal-notice');
+const close = () =>
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 
 describe('the notice that the game master showed a unit', () => {
+  beforeEach(() => localStorage.clear());
+
   it('names the unit, and shows it on the map once', () => {
     const { tell, onShow } = show();
     expect(notice()).not.toBeInTheDocument();
-    tell({ 'red-1': told(1) });
+    tell([reveal('red-1', 1)]);
     expect(notice()).toHaveTextContent(
       'The game master shows you a unit: Warhammer',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Show on Map' }));
     expect(onShow).toHaveBeenCalledWith('red-1');
-    tell({ 'red-1': told(1) });
     expect(notice()).not.toBeInTheDocument();
   });
 
   it('gives no design away that the player was not told', () => {
-    const { tell } = show();
-    tell({ 'red-1': told(1, { detail: 'contact' }) });
+    show([reveal('red-1', 1, 'contact')], {
+      contacts: { 'red-1': contact('contact') },
+    });
     expect(notice()).toHaveTextContent('The game master shows you a unit');
     expect(notice()).not.toHaveTextContent('Warhammer');
   });
 
   it('offers no way to a unit the map cannot show, as in the 3D view', () => {
-    const { tell } = show({}, new Set());
-    tell({ 'red-1': told(1) });
+    show([reveal('red-1', 1)], { locatedUnitIds: new Set() });
     expect(notice()).toHaveTextContent('Warhammer');
     expect(screen.queryByRole('button', { name: 'Show on Map' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    close();
     expect(notice()).not.toBeInTheDocument();
   });
 
-  it('is not news what the battle opened with', () => {
-    const { tell } = show({ 'red-1': told(1) });
+  it('tells it of a unit in sight, and tells no find', () => {
+    const contacts = { 'red-1': contact('exact', { seen: true }) };
+    const { tell } = show([reveal('red-1', 1, 'identified', true)], {
+      contacts,
+    });
     expect(notice()).not.toBeInTheDocument();
-    // Told again after the unit moved on.
-    tell({ 'red-1': told(4) });
-    expect(notice()).toBeInTheDocument();
+    tell([reveal('red-1', 1, 'identified', true), reveal('red-1', 2, 'exact')]);
+    expect(notice()).toHaveTextContent('Warhammer');
   });
 
-  it('says nothing of a unit in sight, and goes when it comes into sight', () => {
-    const { tell } = show();
-    const { told: _told, ...inSight } = told(1, { seen: true });
-    tell({ 'red-1': inSight });
-    expect(notice()).not.toBeInTheDocument();
-    tell({ 'red-1': told(2) });
+  it('tells once, after a reload, what came while the player was away', () => {
+    show([reveal('red-1', 1)]);
+    close();
+    cleanup();
+
+    // Red-2 was shown while the page was gone.
+    const all = [reveal('red-1', 1), reveal('red-2', 2)];
+    show(all);
+    expect(notice()).toHaveTextContent('Contact');
+    expect(notice()).not.toHaveTextContent('of 2');
+    cleanup();
+
+    // Not answered yet: a reload does not swallow it.
+    show(all);
     expect(notice()).toBeInTheDocument();
-    tell({ 'red-1': inSight });
+    close();
+    cleanup();
+
+    show(all);
     expect(notice()).not.toBeInTheDocument();
+  });
+
+  it('tells it again when the game master says it again', () => {
+    const { tell } = show([reveal('red-1', 1)]);
+    close();
+    tell([reveal('red-1', 1), reveal('red-1', 5)]);
+    expect(notice()).toBeInTheDocument();
+    close();
+    // Gone back to before the second time, and told once more.
+    tell([reveal('red-1', 1), reveal('red-1', 7)]);
+    expect(notice()).toBeInTheDocument();
   });
 
   it('goes through several units one by one', () => {
     const { tell, onShow } = show();
-    tell({ 'red-1': told(1), 'red-2': told(2) });
+    tell([reveal('red-1', 1), reveal('red-2', 2)]);
     expect(notice()).toHaveTextContent('1 of 2');
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    close();
     expect(notice()).not.toHaveTextContent('of 2');
     fireEvent.click(screen.getByRole('button', { name: 'Show on Map' }));
     expect(onShow.mock.calls).toEqual([['red-2']]);

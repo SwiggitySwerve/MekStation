@@ -330,3 +330,79 @@ describe('shared-side observation from side assignments', () => {
     expect(canPlayerSeeUnit('guest', 'guest-unit', state)).toBe(false);
   });
 });
+
+/** An aircraft that flew from one hex to another this turn. */
+function flown(
+  from: number,
+  to: number,
+  overrides: Partial<VisibilityTestUnit> = {},
+): VisibilityTestUnit {
+  const path = Array.from({ length: to - from + 1 }, (_, index) => ({
+    q: from + index,
+    r: 0,
+  }));
+  return makeUnit(
+    'aircraft',
+    GameSide.Opponent,
+    { q: to, r: 0 },
+    {
+      combatState: {
+        kind: 'aero',
+        state: {
+          altitude: 5,
+          airborneState: 'airborne',
+          flight: { path, facings: path.map(() => 1) },
+        },
+      } as unknown as IUnitGameState['combatState'],
+      ...overrides,
+    },
+  );
+}
+
+describe('sight of an aircraft that passed (MegaMek Compute.java:4523-4528)', () => {
+  const sees = (
+    aircraft: VisibilityTestUnit,
+    grid: IHexGrid = makeClearLineGrid(0, 20),
+    observer = makeUnit('own', GameSide.Player, { q: 0, r: 0 }),
+  ) => {
+    const state = makeState([observer, aircraft], grid);
+    const one = canPlayerSeeUnit(PLAYER_ID, aircraft.id, state);
+    expect(visibleUnitsForPlayer(PLAYER_ID, state).includes(aircraft.id)).toBe(
+      one,
+    );
+    return one;
+  };
+
+  it('measures from the closest hex of its flight, up to where it is now', () => {
+    expect(sees(flown(5, 18))).toBe(true);
+    expect(sees(flown(11, 18))).toBe(false);
+  });
+
+  it('still needs a clear line to where it is now', () => {
+    const hidden = makeGrid(
+      Array.from({ length: 21 }, (_, q) =>
+        makeHex(q, 0, TerrainType.Clear, q === 15 ? 20 : 0),
+      ),
+    );
+    expect(sees(flown(5, 18), hidden)).toBe(false);
+  });
+
+  it('measures a wreck from where it lies, whatever it flew before', () => {
+    expect(sees(flown(5, 18, { destroyed: true }))).toBe(false);
+  });
+
+  it('gives another aircraft no such help', () => {
+    const observer = { ...flown(0, 0), id: 'own', side: GameSide.Player };
+    expect(sees(flown(5, 18), undefined, observer)).toBe(false);
+  });
+});
+
+it('sees nothing through an own unit that is out of the battle', () => {
+  const enemy = makeUnit('enemy', GameSide.Opponent, { q: 1, r: 0 });
+  for (const out of [{ destroyed: true }, { hasRetreated: true }]) {
+    const own = makeUnit('own', GameSide.Player, { q: 0, r: 0 }, out);
+    const state = makeState([own, enemy]);
+    expect(canPlayerSeeUnit(PLAYER_ID, 'enemy', state)).toBe(false);
+    expect(visibleUnitsForPlayer(PLAYER_ID, state)).toEqual(['own']);
+  }
+});

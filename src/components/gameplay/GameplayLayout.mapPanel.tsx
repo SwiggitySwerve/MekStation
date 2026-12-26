@@ -530,17 +530,22 @@ export function GameplayMapPanel({
         <FoundNotice
           key={`${session.id}:${playerSide}`}
           contacts={session.currentState.fogView.contacts}
+          events={session.events}
           tokens={mapTokens}
         />
       )}
       {session.currentState.fogView && (
-        <RevealNotice
-          key={session.id}
-          contacts={session.currentState.fogView.contacts}
-          tokens={mapTokens}
-          locatedUnitIds={controls.locatedUnitIds}
-          onShow={controls.centerOnUnit}
-        />
+        <BattleOutlet into="news">
+          <RevealNotice
+            key={`${session.id}:${playerSide}`}
+            reader={`${session.id}:${playerSide}`}
+            events={session.events}
+            contacts={session.currentState.fogView.contacts}
+            tokens={mapTokens}
+            locatedUnitIds={controls.locatedUnitIds}
+            onShow={controls.centerOnUnit}
+          />
+        </BattleOutlet>
       )}
       <PhaseChangeAnnouncer
         phase={session.currentState.phase}

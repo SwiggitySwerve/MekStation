@@ -207,6 +207,22 @@ const foundNotice = (page: Page, text: string): Promise<void> =>
     .filter({ hasText: text })
     .waitFor({ timeout: 60_000 });
 
+/** From the next load on, the page's line loses its orders when told to. */
+async function breakableLine(page: Page): Promise<{ losesOrders: boolean }> {
+  const line = { losesOrders: false };
+  await page.routeWebSocket(
+    (url) => url.pathname.endsWith('/api/multiplayer/socket'),
+    (route) => {
+      const server = route.connectToServer();
+      route.onMessage((message) => {
+        const { kind } = JSON.parse(message.toString()) as { kind: string };
+        if (!(line.losesOrders && kind === 'Intent')) server.send(message);
+      });
+    },
+  );
+  return line;
+}
+
 test('each side and a watcher learn of the enemy only by finding it', async ({
   browser,
   request,
@@ -441,12 +457,47 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
     await guest.page.setViewportSize({ width: 1440, height: 900 });
 
     // After a reload the game master still runs the battle and sees it all.
+    const line = await breakableLine(master.page);
     await master.page.reload();
     for (const id of [MINE, THEIRS])
       await expect(unit(master.page, id)).toBeVisible({ timeout: 30_000 });
     await expect(
       master.page.getByRole('button', { name: /Reveal or Correct/ }),
     ).toBeVisible();
+
+    // A reload does not swallow a reveal, and one answered stays answered.
+    const notice = guest.page.getByTestId('reveal-notice');
+    await expect(notice).toContainText('Warhammer');
+    await guest.page.reload();
+    await expect(notice).toContainText('Warhammer', { timeout: 30_000 });
+    await pictures(info, guest.page, 'told-after-reload');
+    await notice.getByRole('button', { name: 'Close' }).click();
+    await guest.page.reload();
+    await expect(unit(guest.page, MINE)).toBeVisible({ timeout: 30_000 });
+    await expect(notice).toHaveCount(0);
+
+    // The line loses the next order, and the page with it.
+    await master.page
+      .getByRole('button', { name: /Reveal or Correct/ })
+      .click();
+    await row.locator('summary').click();
+    line.losesOrders = true;
+    await row.getByRole('button', { name: 'Everything' }).click();
+    await master.page.waitForTimeout(1_000);
+    await expect(notice).toHaveCount(0);
+    line.losesOrders = false;
+    await master.page.reload();
+    const lastOrder = master.page.getByTestId('intent-notice-toast');
+    await expect(lastOrder).toHaveText(
+      'Your last order was accepted: Reveal Unit.',
+      { timeout: 30_000 },
+    );
+    await expect(notice).toContainText('Warhammer');
+    await pictures(info, master.page, 'last-order');
+    await lastOrder.getByRole('button', { name: 'Dismiss notice' }).click();
+    await master.page.reload();
+    await expect(unit(master.page, MINE)).toBeVisible({ timeout: 30_000 });
+    await expect(lastOrder).toHaveCount(0);
   } finally {
     await Promise.all(
       [master, guest].map(({ page }) => page.context().close()),

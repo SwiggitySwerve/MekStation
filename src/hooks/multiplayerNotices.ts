@@ -3,8 +3,10 @@
 import type { Dispatch, SetStateAction } from 'react';
 
 import type { IStreamReplaced } from '@/lib/multiplayer/client';
+import type { ILastOrder } from '@/lib/multiplayer/lastOrder';
 
 import { wentBackSentence } from '@/components/gameplay/battleLog/rewindLogRow';
+import { orderName } from '@/lib/multiplayer/lastOrder';
 
 import type { IMultiplayerError } from './useMultiplayerSession';
 
@@ -21,6 +23,29 @@ export enum IntentNoticeKind {
   WentBack = 'went-back',
   /** Another player, or this one, took over as host. */
   HostChanged = 'host-changed',
+  /** What became of the last order, once this page or its line was lost. */
+  LastOrderAccepted = 'last-order-accepted',
+  LastOrderMissed = 'last-order-missed',
+  LastOrderUndone = 'last-order-undone',
+}
+
+const LAST_ORDER_KINDS = {
+  accepted: IntentNoticeKind.LastOrderAccepted,
+  missed: IntentNoticeKind.LastOrderMissed,
+  undone: IntentNoticeKind.LastOrderUndone,
+} as const;
+
+/** What the client says of the last order, for the player's notice. */
+export function lastOrderNotice({
+  order,
+  answer,
+}: ILastOrder): IMultiplayerError | null {
+  const name = orderName(order.intent);
+  if (!answer || !name) return null;
+  if (answer.result !== 'refused')
+    return { kind: LAST_ORDER_KINDS[answer.result], order: name };
+  const { code, reason } = answer;
+  return { code, reason, order: name };
 }
 
 /** Shown when another stream dropped orders still awaiting an answer. */

@@ -26,8 +26,13 @@ tell that the other side has entries.
   for them included. Sight is the sight of the battle rules
   (`utils/gameplay/visibility.ts`). Wrecks and units that left the map see
   nothing.
+- A unit on the ground sees an aircraft in flight whose path came near enough
+  this turn, if the line to where it is now is clear (MegaMek 48fcb2f64,
+  `Compute.java:4523-4528`, `LosEffects.java:524-526`).
 - The computer plays each unit on what its side sees now
-  (`viewerKnownSessionUnits`), on either side.
+  (`viewerKnownSessionUnits`), on either side. It chooses its targets by the
+  places the units really have, not by where an aircraft is shown for a shot,
+  and the battle checks each order the same way.
 - An enemy unit is first a **contact**: a place, a facing, how it moved and
   stands. It is **identified** (design, size, rough condition in quarters) and
   then known **exactly** (the record sheet), one step at each change of phase

@@ -1,41 +1,64 @@
 /**
- * Tells a player on the map that the game master showed them a unit out of
- * their sight. It stays until it is answered, or the unit comes into sight.
+ * Tells a player on the map that the game master showed them a unit, in sight
+ * or not. It stays until it is answered on this device, also over a reload, so
+ * a reveal that came while the player was away is told when they are back.
  */
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 
-import type { IUnitToken } from '@/types/gameplay';
-import type { IFogContact, IFogViewState } from '@/types/gameplay/FogView';
+import type { IGameEvent, IUnitToken } from '@/types/gameplay';
+import type { IFogViewState } from '@/types/gameplay/FogView';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { MAP_TOLD_PAINT } from '@/constants/mapOverlays';
 
+import { gameMasterReveals, type IGameMasterReveal } from './gameMasterReveals';
 import { deriveLabelNames } from './tabletop/labelNames';
 
-interface INews {
-  readonly unitId: string;
-  readonly detail: IFogContact['detail'];
-  /** What was said. The same unit in another hex is news again. */
-  readonly key: string;
+/** The last thing said of each unit, in the order it was said. */
+const newsIn = (events: readonly IGameEvent[]): readonly IGameMasterReveal[] =>
+  gameMasterReveals(events).filter(
+    ({ unitId }, index, all) =>
+      !all.slice(index + 1).some((later) => later.unitId === unitId),
+  );
+
+const storageKey = (reader: string): string =>
+  `mekstation.reveals-answered.v1:${reader}`;
+
+/** The reveals this reader answered on this device. */
+function readAnswered(reader: string): ReadonlySet<string> {
+  try {
+    const keys: unknown = JSON.parse(
+      localStorage.getItem(storageKey(reader)) ?? '[]',
+    );
+    return new Set(Array.isArray(keys) ? keys.map(String) : []);
+  } catch {
+    return new Set();
+  }
 }
 
-/** One entry for each unit whose place is the word of the game master. */
-const newsIn = (contacts: IFogViewState['contacts']): readonly INews[] =>
-  Object.entries(contacts).flatMap(([unitId, contact]) => {
-    const { told, lastKnown, detail, turn } = contact;
-    if (!told || !lastKnown) return [];
-    const { q, r } = lastKnown.position;
-    return [{ unitId, detail, key: [unitId, detail, turn, q, r].join() }];
-  });
+function writeAnswered(reader: string, keys: ReadonlySet<string>): void {
+  try {
+    localStorage.setItem(storageKey(reader), JSON.stringify([...keys]));
+  } catch {
+    // Without storage it is only told again after a reload.
+  }
+}
 
+/** Mount it anew for another `reader`. */
 export function RevealNotice({
+  reader,
+  events,
   contacts,
   tokens,
   locatedUnitIds,
   onShow,
 }: {
+  /** The battle and the side that reads. */
+  readonly reader: string;
+  /** The log of the side. */
+  readonly events: readonly IGameEvent[];
   readonly contacts: IFogViewState['contacts'];
   readonly tokens: readonly IUnitToken[];
   /** The units the map can move to; none in the 3D view. */
@@ -43,20 +66,21 @@ export function RevealNotice({
   /** Moves the map to the unit. */
   readonly onShow: (unitId: string) => void;
 }): React.ReactElement | null {
-  const news = newsIn(contacts);
-  // What the battle opened with, or was told before a reload, is not news.
-  const [answered, setAnswered] = useState<ReadonlySet<string>>(
-    () => new Set(news.map(({ key }) => key)),
-  );
+  const news = useMemo(() => newsIn(events), [events]);
+  const [answered, setAnswered] = useState(() => readAnswered(reader));
   const open = news.filter(({ key }) => !answered.has(key));
   const [first] = open;
   if (!first) return null;
-  const { unitId, detail, key } = first;
+  const { unitId, key } = first;
   const name =
-    detail === 'contact'
+    (contacts[unitId]?.detail ?? 'contact') === 'contact'
       ? undefined
       : deriveLabelNames(tokens).get(unitId)?.full;
-  const answer = () => setAnswered((before) => new Set(before).add(key));
+  const answer = () => {
+    const now = new Set(answered).add(key);
+    writeAnswered(reader, now);
+    setAnswered(now);
+  };
   return (
     <div
       role="status"

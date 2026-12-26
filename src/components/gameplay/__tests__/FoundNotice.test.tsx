@@ -1,10 +1,12 @@
 import '@testing-library/jest-dom';
 import { act, render, screen } from '@testing-library/react';
 
+import type { IGameEvent } from '@/types/gameplay';
 import type { FogDetail, IFogContact } from '@/types/gameplay/FogView';
 
-import { Facing, GameSide } from '@/types/gameplay';
+import { Facing, GamePhase, GameSide } from '@/types/gameplay';
 import { makeToken } from '@/utils/gameplay/__tests__/combatProjectionShared/fixtures';
+import { createUnitRevealedEvent } from '@/utils/gameplay/gameEvents/unitRevealed';
 
 import { FOUND_NOTICE_MS, FoundNotice } from '../FoundNotice';
 
@@ -29,11 +31,12 @@ const TOKENS = [
 ];
 
 function show(contacts: Contacts = {}) {
-  const notice = (now: Contacts) => (
-    <FoundNotice contacts={now} tokens={TOKENS} />
+  const notice = (now: Contacts, events: readonly IGameEvent[]) => (
+    <FoundNotice contacts={now} events={events} tokens={TOKENS} />
   );
-  const { rerender } = render(notice(contacts));
-  return (now: Contacts) => rerender(notice(now));
+  const { rerender } = render(notice(contacts, []));
+  return (now: Contacts, events: readonly IGameEvent[] = []) =>
+    rerender(notice(now, events));
 }
 const notice = () => screen.queryByTestId('found-notice');
 
@@ -82,5 +85,24 @@ describe('the notice that the own side found a unit', () => {
     expect(notice()).not.toBeInTheDocument();
     look({ 'red-1': contact('identified') });
     expect(notice()).not.toBeInTheDocument();
+  });
+
+  it('does not take for a find what the game master tells of a unit in sight', () => {
+    const shown = (detail: FogDetail) =>
+      createUnitRevealedEvent('battle', 1, 2, GamePhase.Movement, {
+        unitId: 'red-1',
+        detail,
+      });
+    const look = show({ 'red-1': contact('contact') });
+    look({ 'red-1': contact('identified'), 'red-2': contact('contact') }, [
+      shown('identified'),
+    ]);
+    expect(notice()).toHaveTextContent('New Contact');
+    expect(notice()).not.toHaveTextContent('Warhammer');
+    // What the side finds out beyond that is its own.
+    look({ 'red-1': contact('exact'), 'red-2': contact('contact') }, [
+      shown('identified'),
+    ]);
+    expect(notice()).toHaveTextContent('Fully Known: Warhammer');
   });
 });

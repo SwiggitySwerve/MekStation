@@ -3,6 +3,7 @@ import {
   GameSide,
   type IGameEvent,
   type IHexCoordinate,
+  type IUnitGameState,
   type IUnitRevealedPayload,
 } from '@/types/gameplay';
 /**
@@ -36,17 +37,22 @@ export const NO_KNOWLEDGE: FogKnowledge = {
 const isAway = (unit: VisibilityState['units'][string]): boolean =>
   unit.hasRetreated === true || isOffMap(unit);
 
-/**
- * The state as `side` looks at it: sight belongs to the side, not to a person,
- * and its own wrecks and units that left the map see nothing.
- */
-function asSeenBy(side: GameSide, state: VisibilityState): VisibilityState {
-  const units = Object.fromEntries(
-    Object.entries(state.units).filter(
-      ([, unit]) => unit.side !== side || !(unit.destroyed || isAway(unit)),
-    ),
-  );
-  return { ...state, units, sideOwners: null, sideAssignments: null };
+/** The state as a side looks at it: sight is the side's, not a person's. */
+const asSeenBySides = (state: VisibilityState): VisibilityState => ({
+  ...state,
+  sideOwners: null,
+  sideAssignments: null,
+});
+
+/** The unit in another hex, where it has not flown. */
+function standingAt(
+  unit: IUnitGameState,
+  position: IHexCoordinate,
+): IUnitGameState {
+  const { combatState } = unit;
+  if (combatState?.kind !== 'aero') return { ...unit, position };
+  const { flight: _, ...state } = combatState.state;
+  return { ...unit, position, combatState: { kind: 'aero', state } };
 }
 
 /** Whether a unit like `unitId` would be in the side's sight in this hex. */
@@ -58,8 +64,8 @@ export function sideSeesHex(
 ): boolean {
   const unit = state.units[unitId] ?? state.passengers?.[unitId]?.unit;
   if (!unit) return false;
-  const units = { ...state.units, [unitId]: { ...unit, position } };
-  return canPlayerSeeUnit(side, unitId, asSeenBy(side, { ...state, units }));
+  const units = { ...state.units, [unitId]: standingAt(unit, position) };
+  return canPlayerSeeUnit(side, unitId, asSeenBySides({ ...state, units }));
 }
 
 const further = (one: FogDetail, other: FogDetail): FogDetail =>
@@ -158,7 +164,7 @@ export function knowledgeAfter(
   tells = true,
 ): FogKnowledge {
   const known = (side: GameSide): SideKnowledge => {
-    const inSight = new Set(visibleUnitsForPlayer(side, asSeenBy(side, state)));
+    const inSight = new Set(visibleUnitsForPlayer(side, asSeenBySides(state)));
     const contactWith = (unitId: string) =>
       contactAfter(
         before[side]?.[unitId],

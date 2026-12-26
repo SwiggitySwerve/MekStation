@@ -501,6 +501,8 @@ export interface IIntentErrorToastProps {
   readonly kind?: IntentNoticeKind;
   readonly code?: string;
   readonly reason?: string;
+  /** The last order in words, when the notice says what became of it. */
+  readonly order?: string;
   readonly onDismiss: () => void;
 }
 
@@ -524,10 +526,30 @@ const REFUSAL_WORDS: Readonly<Record<string, string>> = {
     'The record of this battle is damaged, so it takes no more orders.',
 };
 
-/** A new host is news, orders dropped by a rewind a warning, the rest refusals. */
-function noticeTone(kind: IntentNoticeKind | undefined): NoticeTone {
-  if (kind === IntentNoticeKind.HostChanged) return 'info';
-  return kind === IntentNoticeKind.PendingOrdersCleared ? 'warning' : 'error';
+/** A refusal has no kind of its own. */
+const NOTICE_TONES: Partial<Record<IntentNoticeKind, NoticeTone>> = {
+  [IntentNoticeKind.HostChanged]: 'info',
+  [IntentNoticeKind.PendingOrdersCleared]: 'warning',
+  [IntentNoticeKind.LastOrderAccepted]: 'success',
+  [IntentNoticeKind.LastOrderMissed]: 'warning',
+  [IntentNoticeKind.LastOrderUndone]: 'warning',
+};
+
+/** What became of the last order; without a kind it was refused. */
+function lastOrderSentence(
+  kind: IntentNoticeKind | undefined,
+  order: string,
+): string {
+  switch (kind) {
+    case IntentNoticeKind.LastOrderAccepted:
+      return `Your last order was accepted: ${order}.`;
+    case IntentNoticeKind.LastOrderMissed:
+      return `Your last order was not carried out: ${order}. ${OUT_OF_DATE}`;
+    case IntentNoticeKind.LastOrderUndone:
+      return `Your last order no longer counts: ${order}. The battle went back to an earlier point.`;
+    default:
+      return `Your last order was refused: ${order}. `;
+  }
 }
 
 /**
@@ -541,6 +563,7 @@ export function IntentErrorToast({
   kind,
   code,
   reason,
+  order,
   onDismiss,
 }: IIntentErrorToastProps): React.ReactElement {
   const informational =
@@ -549,7 +572,7 @@ export function IntentErrorToast({
     // The board lies under this notice.
     <div className="bg-tactical-surface rounded-lg">
       <Notice
-        tone={noticeTone(kind)}
+        tone={(kind && NOTICE_TONES[kind]) ?? 'error'}
         data-testid={
           informational ? 'intent-notice-toast' : 'intent-error-toast'
         }
@@ -566,6 +589,7 @@ export function IntentErrorToast({
         }
       >
         <span data-code={code}>
+          {order && lastOrderSentence(kind, order)}
           {informational ? (
             reason
           ) : (

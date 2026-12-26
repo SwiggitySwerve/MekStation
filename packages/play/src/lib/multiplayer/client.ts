@@ -50,6 +50,12 @@ import {
 import { readClientBattleOpening } from '@/utils/gameplay/battleOpening';
 
 import { credentialExpired } from './credentialExpiry';
+import {
+  orderName,
+  type ILastOrder,
+  type ILastOrderStore,
+  type OrderAnswer,
+} from './lastOrder';
 import { createReconnector, type IReconnector } from './reconnector';
 import { startOpenDeadline, startSilenceDeadline } from './silenceDeadline';
 import {
@@ -70,7 +76,8 @@ export type IClientEventName =
   | 'reconnect' // reconnection attempt scheduled
   | 'lifecycle' // public transport/delivery snapshot changed
   | 'wentBackTo' // the last rewind, named at the start of each replay
-  | 'streamReplaced'; // a replay replaces every event applied so far
+  | 'streamReplaced' // a replay replaces every event applied so far
+  | 'lastOrder'; // what became of an order given before the page or line was lost
 
 /** What `streamReplaced` tells. */
 export interface IStreamReplaced {
@@ -156,6 +163,8 @@ export interface IConnectOptions {
   socketFactory?: WebSocketFactory;
   /** Disable auto-reconnect (tests, controlled shutdown). */
   reconnect?: boolean;
+  /** Keeps the last order over a reload; without it a reload forgets it. */
+  lastOrder?: ILastOrderStore;
 }
 
 // Internal state
@@ -185,6 +194,13 @@ interface IClientState {
       awaitingPublication: boolean;
     }
   >;
+  /** The last order of the battle, with its answer once there is one. */
+  lastOrder: ILastOrder | null;
+  readonly lastOrderStore?: ILastOrderStore;
+  /** The last order is from an earlier page, and no replay has begun yet. */
+  lastOrderIsOld: boolean;
+  /** The page or the line was lost since the order: tell its answer. */
+  tellsLastOrder: boolean;
   /** Which server history the applied delivery numbers and orders name. */
   streamGeneration?: string;
   /** When the last rewind this page knows of happened. */
@@ -339,13 +355,18 @@ const SERVER_MESSAGE_HANDLERS: Record<
       const clearedPendingIntentCount = sameGeneration
         ? 0
         : state.pendingIntents.size;
-      if (!sameGeneration) state.pendingIntents.clear();
+      if (!sameGeneration) {
+        state.pendingIntents.clear();
+        // That orders were dropped is told with the replacement.
+        if (!state.lastOrderIsOld) keepLastOrder(state, null);
+      }
       emit('streamReplaced', {
         matchId: start.matchId,
         clearedPendingIntentCount,
         ...(wentBack ? { wentBackTo } : {}),
       } satisfies IStreamReplaced);
     }
+    if (state.lastOrderIsOld) takeUpLastOrder(state, emit, start);
     state.replayBuffer = [];
     state.ready = false;
   },
@@ -479,8 +500,9 @@ const SERVER_MESSAGE_HANDLERS: Record<
     )) {
       // Authority stamps the id onto the first event a command
       // produces, so this is the client learning its command landed.
-      settlePendingIntent(
+      acceptIntent(
         state,
+        emit,
         (event as { payload?: { intentId?: unknown } }).payload?.intentId,
       );
       if (!state.ready) {
@@ -503,9 +525,9 @@ const SERVER_MESSAGE_HANDLERS: Record<
       emitSequenceCollision(emit);
     }
   },
-  IntentAck: ({ message, state }) => {
+  IntentAck: ({ message, state, emit }) => {
     if (message.kind === 'IntentAck')
-      settlePendingIntent(state, message.intentId);
+      acceptIntent(state, emit, message.intentId);
   },
   Heartbeat: ({ message, state, resendPending, answerHeartbeat }) => {
     answerHeartbeat(message.ts);
@@ -546,6 +568,11 @@ const SERVER_MESSAGE_HANDLERS: Record<
           error.recoveryAction === RETRY_PENDING_ADMISSION))
     )
       return;
+    // Ids are never used twice, so the server means an earlier try of it.
+    if (pending && error.code === 'DUPLICATE_INTENT') {
+      acceptIntent(state, emit, error.intentId);
+      return;
+    }
     // Other refusals are final, including a failure before commit.
     settlePendingIntent(state, error.intentId);
     emit('error', {
@@ -554,6 +581,14 @@ const SERVER_MESSAGE_HANDLERS: Record<
       conflictHead: error.conflictHead,
       recoveryAction: error.recoveryAction,
     });
+    answerLastOrder(
+      state,
+      emit,
+      error.intentId,
+      error.code === 'STALE_BRANCH' && state.tellsLastOrder
+        ? { result: 'missed' }
+        : { result: 'refused', code: error.code, reason: error.reason },
+    );
     // A late refusal can arrive after a replacement already cleared the
     // order. Refresh the projection in either case, once per replay.
     if (error.code === 'STALE_BRANCH' && error.intentId && state.ready) {
@@ -810,6 +845,7 @@ export function connect(
   // strings pass through (legacy/test path).
   const wireToken: string = encodeMatchSocketToken(auth.token);
   const listeners = new Map<IClientEventName, Set<IClientEventHandler>>();
+  const lastOrder = options.lastOrder?.read() ?? null;
 
   const state: IClientState = {
     socket: null,
@@ -819,6 +855,10 @@ export function connect(
     unreadableAnswers: 0,
     pendingLiveEvents: [],
     pendingIntents: new Map(),
+    lastOrder,
+    lastOrderStore: options.lastOrder,
+    lastOrderIsOld: lastOrder !== null,
+    tellsLastOrder: false,
     replayBuffer: [],
     appliedIdentityByDelivery: new Map(),
     appliedIdentities: new Map(),
@@ -1065,6 +1105,8 @@ function handleSocketMessage(
 function handleSocketClose(runtime: IClientRuntime, code?: number): void {
   runtime.state.socket = null;
   runtime.state.ready = false;
+  if (runtime.state.lastOrder && !runtime.state.lastOrder.answer)
+    runtime.state.tellsLastOrder = true;
   // The replacement socket replays from the last applied cursor. Neither
   // an unfinished replay nor live traffic queued behind it has applied.
   runtime.state.replayBuffer = [];
@@ -1690,6 +1732,11 @@ function sendClientIntent(
     envelope: parsed.data,
     awaitingPublication: false,
   });
+  if (parsed.data.kind === 'Intent' && orderName(intent)) {
+    runtime.state.lastOrderIsOld = false;
+    runtime.state.tellsLastOrder = false;
+    keepLastOrder(runtime.state, { order: parsed.data });
+  }
   emitLifecycle(runtime);
   try {
     runtime.state.socket.send(JSON.stringify(parsed.data));
@@ -1738,6 +1785,70 @@ function resendPendingIntents(
  */
 function settlePendingIntent(state: IClientState, intentId: unknown): void {
   if (typeof intentId === 'string') state.pendingIntents.delete(intentId);
+}
+
+/** The server carried the command out, now or when it first came. */
+function acceptIntent(
+  state: IClientState,
+  emit: ClientEmit,
+  intentId: unknown,
+): void {
+  settlePendingIntent(state, intentId);
+  answerLastOrder(state, emit, intentId, { result: 'accepted' });
+}
+
+function keepLastOrder(state: IClientState, last: ILastOrder | null): void {
+  state.lastOrder = last;
+  state.lastOrderStore?.write(last);
+}
+
+/** Notes the first answer to the last order, and tells it if it was awaited. */
+function answerLastOrder(
+  state: IClientState,
+  emit: ClientEmit,
+  intentId: unknown,
+  answer: OrderAnswer,
+): void {
+  const last = state.lastOrder;
+  if (!last || last.answer || last.order.intentId !== intentId) return;
+  const answered = { ...last, answer };
+  keepLastOrder(state, answered);
+  if (state.tellsLastOrder) emit('lastOrder', answered);
+  state.tellsLastOrder = false;
+}
+
+/**
+ * The order an earlier page of this tab gave last. One without an answer is
+ * sent once more when the replay ends, under its own id and for the history it
+ * was given in, as after a lost connection. Another history means that the
+ * battle was taken back, or that the server shows this player another stream.
+ */
+function takeUpLastOrder(
+  state: IClientState,
+  emit: ClientEmit,
+  start: Extract<IServerMessage, { kind: 'ReplayStart' }>,
+): void {
+  const last = state.lastOrder;
+  state.lastOrderIsOld = false;
+  if (!last) return;
+  const { order, answer } = last;
+  const sameHistory =
+    order.expectedHead?.streamGeneration === start.streamGeneration;
+  if (!sameHistory && start.wentBackTo && answer?.result !== 'refused') {
+    keepLastOrder(state, { order, answer: { result: 'undone' } });
+  } else if (!sameHistory && !answer) {
+    keepLastOrder(state, { order, answer: { result: 'missed' } });
+  }
+  if (state.lastOrder?.answer) {
+    emit('lastOrder', state.lastOrder);
+    return;
+  }
+  if (order.intentId === undefined) return;
+  state.tellsLastOrder = true;
+  state.pendingIntents.set(order.intentId, {
+    envelope: order,
+    awaitingPublication: false,
+  });
 }
 
 function addClientListener(
