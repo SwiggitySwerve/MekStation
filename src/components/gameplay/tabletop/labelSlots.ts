@@ -139,13 +139,15 @@ export function leaderFor(
 
 /** Run the connector between columns of movement prices. For distant
  * labels start at the heading well, then try both sides of it. Search in
- * plate coordinates so fractional screen positions never skip a corner. */
+ * plate coordinates so fractional screen positions never skip a corner.
+ * `mayReach` only skips lanes that some obstacle is known to close. */
 export function verticalLeader(
   rect: ILabelRect,
   anchor: ILabelPoint,
   model: IModelBox,
   obstacles: readonly ILabelRect[],
   refine = false,
+  mayReach: (x: number, edge: number, below: boolean) => boolean = () => true,
 ): ILabelPlacement['leader'] {
   const below = rect.y > anchor.y;
   const edge = below ? rect.y : rect.y + rect.height;
@@ -159,6 +161,7 @@ export function verticalLeader(
     for (const offset of [start + side * step, start - side * step]) {
       if (offset < SIDE_GAP || offset > right) continue;
       const x = rect.x + offset;
+      if (!mayReach(x, edge, below)) continue;
       const from = { x, y: edge };
       const dx = x - anchor.x;
       const to =

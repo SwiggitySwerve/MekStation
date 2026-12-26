@@ -1,4 +1,6 @@
 {
+  "src/components/gameplay/__tests__/GameplayLayout.labelPasses.test.tsx": 3000,
+  "src/components/gameplay/HexMapDisplay/__tests__/labelLayoutPasses.test.tsx": 2000,
   "packages/engine/src/engine/__tests__/playersBattle.test.ts": 8000,
   "src/components/gameplay/__tests__/EventLogDisplay.shownEvents.test.ts": 3000,
   "src/pages-modules/gameplay/games/__tests__/gameSessionPage.hiddenBattle.test.tsx": 12000,

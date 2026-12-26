@@ -96,6 +96,8 @@ export interface MapGesturePreview {
   readonly viewportRect: () => ViewportRect | null;
   /** Laid-out viewport size; null until measured (and always in jsdom). */
   readonly viewportSize: ViewportSize | null;
+  /** The committed camera an ease to a hex left from; null when at rest. */
+  readonly easeFrom: CameraState | null;
   /** Overscan in px: MAP_OVERSCAN_PX once the viewport is measured, else 0. */
   readonly overscan: number;
 }
@@ -107,9 +109,11 @@ export function useMapGesturePreview({
   panRef,
   zoomRef,
   viewBoxRef,
+  easeRafRef,
   setPan,
   setZoom,
 }: {
+  readonly easeRafRef: MutableRefObject<number | null>;
   readonly pan: CameraPoint;
   readonly zoom: number;
   readonly viewBox: ViewBox;
@@ -125,6 +129,7 @@ export function useMapGesturePreview({
   const appliedRef = useRef<ScreenTransform>(IDENTITY_SCREEN_TRANSFORM);
   const commitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [viewportSize, setViewportSize] = useState<ViewportSize | null>(null);
+  const [easeFrom, setEaseFrom] = useState<CameraState | null>(null);
   const overscan = viewportSize ? MAP_OVERSCAN_PX : 0;
   const overscanRef = useRef(overscan);
   overscanRef.current = overscan;
@@ -156,7 +161,11 @@ export function useMapGesturePreview({
     cancelPendingCommit();
     setPan(panRef.current);
     setZoom(zoomRef.current);
-  }, [cancelPendingCommit, panRef, setPan, setZoom, zoomRef]);
+    // An ease commits on every frame; keep the camera of its first one.
+    const rendered = renderedRef.current;
+    const easing = easeRafRef.current !== null;
+    setEaseFrom((from) => (easing ? (from ?? rendered) : null));
+  }, [cancelPendingCommit, easeRafRef, panRef, setPan, setZoom, zoomRef]);
 
   // Draws the live camera; returns true when it committed instead.
   const apply = useCallback(
@@ -268,6 +277,7 @@ export function useMapGesturePreview({
       cancelPendingCommit,
       viewportRect,
       viewportSize,
+      easeFrom,
       overscan,
     }),
     [
@@ -277,6 +287,7 @@ export function useMapGesturePreview({
       cancelPendingCommit,
       viewportRect,
       viewportSize,
+      easeFrom,
       overscan,
     ],
   );
