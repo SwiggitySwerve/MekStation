@@ -51,6 +51,34 @@ export function activityDateOf(
   );
 }
 
+/**
+ * The campaign and unit in the id of a line about repairs that wait for parts
+ * (`dayEventActivity.ts`). Before 25 December 2026 the unit stood in a sentence.
+ */
+const WAITING_UNIT =
+  /^(.+)-standing-repair_blocked-(?:Repair blocked for )?(.+?)(?:: missing parts)?-\d+$/;
+
+/**
+ * The entries, oldest first, with one line about the waiting repairs of each
+ * unit: the latest. Saves from before 25 December 2026 can hold one for each
+ * repair. The save itself is left as it is.
+ */
+export function withLatestWaitingRepairs(
+  entries: readonly IActivityLogEntry[],
+): readonly IActivityLogEntry[] {
+  const latest = new Map<string, IActivityLogEntry>();
+  const unitOf = ({ id }: IActivityLogEntry) =>
+    WAITING_UNIT.exec(id)?.slice(1).join();
+  for (const entry of entries) {
+    const unit = unitOf(entry);
+    if (unit) latest.set(unit, entry);
+  }
+  return entries.filter((entry) => {
+    const unit = unitOf(entry);
+    return !unit || latest.get(unit) === entry;
+  });
+}
+
 /** The date as a row's field, or nothing. */
 function shownDate(
   entry: Parameters<typeof activityDateOf>[0],
@@ -193,7 +221,9 @@ export function displayRowsFromCampaignActivityFeed(
   start?: Date,
 ): readonly ICampaignActivityDisplayRow[] {
   if (feed.source === 'local') {
-    return joinContractEnds(toLocalActivityDisplayRows(feed.entries, start));
+    return joinContractEnds(
+      toLocalActivityDisplayRows(withLatestWaitingRepairs(feed.entries), start),
+    );
   }
   if (
     feed.source === 'authoritative' &&
