@@ -5,12 +5,14 @@ import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import {
   factionForceEntries,
   loadRatedForces,
+  loadVehicleForces,
 } from '@/constants/scenario/rats/factionForces';
 import { coopMissionMatchConfig } from '@/lib/campaign/coop/coopMissionMatchConfig';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGameSession';
+import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
 import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
@@ -178,6 +180,7 @@ async function launched(
   arrivals?: MissionArrivals,
   battle: IContractBattle = BATTLE,
   ownLance: readonly string[] = [],
+  options?: ICampaign['options'],
 ) {
   const marauder = (unitId: string) => ({
     unitId,
@@ -235,7 +238,7 @@ async function launched(
   );
 
   const result = await materializeCampaignMissionEncounter({
-    campaign: { ...campaign, refitOrders: [] },
+    campaign: { ...campaign, refitOrders: [], options },
     missionId: contract.id,
     battle,
     arrivals,
@@ -280,6 +283,38 @@ it('opens a new encounter with the battle’s map, goal and enemy', async () => 
       { type: 'turn_limit', turnLimit: 10 },
     ],
   });
+});
+
+it('puts the troops of an enemy vehicle inside it', async () => {
+  await loadVehicleForces();
+  const options = {
+    ...createDefaultCampaignOptions(),
+    enemyMechLances: 0,
+    enemyMixedLances: 0,
+    enemyVehicleLances: 1,
+  };
+  let found: Record<string, unknown> | undefined;
+  for (let n = 0; n < 40 && !found; n += 1) {
+    const { calls } = await launched(
+      4,
+      undefined,
+      { ...BATTLE, id: `scn-${n}` },
+      [],
+      options,
+    );
+    const design = Object.fromEntries(
+      enemiesOf(calls).map((unitId, slot) => [`slot-2-${slot}`, unitId]),
+    );
+    const { mapConfig } = calls.find(
+      ({ url }) => url === '/api/encounters/enc-battle',
+    )!.body as { mapConfig: { aboard?: Record<string, string> } };
+    found = mapConfig.aboard;
+    for (const [troops, vehicle] of Object.entries(mapConfig.aboard ?? {})) {
+      expect(design[troops]).toMatch(/^(infantry|battlearmor):/);
+      expect(design[vehicle]).toMatch(/^vehicles:/);
+    }
+  }
+  expect(found).toBeDefined();
 });
 
 it('sends a whole company, against more than twelve, on a larger map', async () => {

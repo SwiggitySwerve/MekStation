@@ -44,7 +44,10 @@ export interface IRatModel {
   readonly clanOrMixed: boolean;
   /** Star League or later technology on a unit that is not Clan. */
   readonly starLeague: boolean;
-  /** A trailer: it has its weight in the table and is never drawn. */
+  /**
+   * It has its weight in the table and is never drawn: a trailer, or troops too
+   * heavy for every vehicle.
+   */
   readonly neverDrawn?: boolean;
 }
 
@@ -181,6 +184,8 @@ export const VEHICLE_WEIGHTS = [
 ];
 /** No aircraft is ultra-light either, and none is above heavy (:100). */
 export const AIRCRAFT_WEIGHTS = [0, 45, 70, 100];
+/** Infantry has no weight classes: all of it is in the first. */
+export const TROOP_WEIGHTS = [0];
 
 /** Light to assault: what an ordinary force draws from. */
 const WEIGHT_CLASSES = [1, 2, 3, 4];

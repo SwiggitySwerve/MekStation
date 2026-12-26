@@ -75,7 +75,8 @@ CampaignNewDayManager.java:2230-2258).
   for each level of enemy morale (our own rule). The enemy stops adding
   units at 95% of that strength and may have twice as many units as the
   player (`largestEnemy`, our own rule; MekHQ adds lances until the
-  strength is met). A mission with more than eight player units gets a larger map
+  strength is met). The troops in its vehicles count toward both, and start
+  inside (`enemyTroops.ts`). A mission with more than eight player units gets a larger map
   (`missionMapRadius`).
 - **Reinforcements** (`../encounter/missionArrivals.ts`): a force from outside
   the battle's company rolls once, when the player launches. Until then the page

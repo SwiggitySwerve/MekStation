@@ -135,6 +135,13 @@ describe('a campaign without vehicles', () => {
   });
 });
 
+it('leaves people on foot out of air that harms them', () => {
+  expect(enemyLancesOf(options, { taint: 'tainted' })).toEqual({
+    ...MIX,
+    armoredTroopsOnly: true,
+  });
+});
+
 const battle = (enemy: string, year: number) => ({
   id: 'battle',
   enemy,

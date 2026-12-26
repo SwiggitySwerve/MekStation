@@ -585,13 +585,19 @@ export function admitCoopMission(
       ? `${drawnFrom}:${resolveCampaignSeed({ id: mission.campaignId, rngSeed })}`
       : drawnFrom,
   });
-  const opponents = [...enemies, ...trucks].map(
-    (unit, index): IMatchUnitBootstrapEntry => ({
-      unitId: `coop-opponent:${createHash('sha256')
-        .update(JSON.stringify([mission.campaignId, mission.missionId, index]))
-        .digest('hex')}`,
-      unitRef: unit.unitRef,
+  const opponentId = (index: number): string =>
+    `coop-opponent:${createHash('sha256')
+      .update(JSON.stringify([mission.campaignId, mission.missionId, index]))
+      .digest('hex')}`;
+  const opponents = [
+    ...enemies,
+    ...trucks.map(({ unitRef }) => ({ unitRef, ridesIn: undefined })),
+  ].map(
+    ({ unitRef, ridesIn }, index): IMatchUnitBootstrapEntry => ({
+      unitId: opponentId(index),
+      unitRef,
       side: 'opponent',
+      ...(ridesIn !== undefined && { startAboard: opponentId(ridesIn) }),
     }),
   );
   // The employer's units come from the saved battle, never from the request.

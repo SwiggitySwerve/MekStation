@@ -139,6 +139,8 @@ export interface IMatchUnitBootstrapEntry extends Omit<
   readonly startHex?: IHexCoordinate;
   /** Co-op: the turn a unit from elsewhere arrives. Absent: it starts on the map. */
   readonly arrivesOnTurn?: number;
+  /** Co-op: the enemy vehicle this unit starts in, by its unit id. */
+  readonly startAboard?: string;
 }
 
 /** A unit chosen in a lobby whose players choose their own. */

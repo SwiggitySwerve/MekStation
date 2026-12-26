@@ -138,7 +138,7 @@ function opponentUnits(
     unitLimit: sideRoom(radius, SOLO_DEPLOYMENT_MAX_UNITS),
     seed: `${campaignId}:${missionId}`,
     canFight: opponentCanFight(conditions),
-  }).map(({ unitRef }) => ({ unitRef }));
+  }).map(({ bv: _bv, ...unit }) => unit);
 }
 
 /** `leaderRef` is the pilot who leads the force; without one of them in it,
@@ -148,7 +148,7 @@ function persistForce(
   units: readonly AssignedForceUnit[],
   campaignId?: string,
   leaderRef?: string,
-): string {
+): { readonly forceId: string; readonly aboard: Record<string, string> } {
   const forceType = soloFormationFor(units.length);
   if (!forceType) throw new Error('Too many units for one formation');
   const repository = getForceRepository();
@@ -158,9 +158,13 @@ function persistForce(
     0,
     units.findIndex(({ pilotRef }) => pilotRef && pilotRef === leaderRef),
   );
+  const aboard: Record<string, string> = {};
   units.forEach((unit, index) => {
     const slot = slots[index];
     if (!slot) throw new Error('Formation slot is missing');
+    const carrier =
+      unit.ridesIn === undefined ? undefined : slots[unit.ridesIn];
+    if (carrier) aboard[slot.id] = carrier.id;
     created(
       repository.updateAssignment(slot.id, {
         unitId: unit.unitRef,
@@ -176,7 +180,7 @@ function persistForce(
       }),
     );
   });
-  return forceId;
+  return { forceId, aboard };
 }
 
 /** Fresh persisted pilots, so the AI never claims a campaign pilot. */
@@ -184,7 +188,7 @@ function opponentPilots(
   units: readonly AssignedForceUnit[],
 ): AssignedForceUnit[] {
   return units.map((unit, index) => ({
-    unitRef: unit.unitRef,
+    ...unit,
     pilotRef: created(
       getPilotRepository().create({
         identity: { name: `Opposing Pilot ${index + 1}` },
@@ -261,7 +265,7 @@ export function materializeSoloDeployment(
     scenarioId,
     name: mission?.name ?? scenarioId,
   });
-  const playerForceId = persistForce(
+  const { forceId: playerForceId } = persistForce(
     'Campaign deployment',
     player,
     campaignId,
@@ -269,7 +273,7 @@ export function materializeSoloDeployment(
       (pilot) => pilot.isCommander,
     )?.pilotId,
   );
-  const opponentForceId = persistForce(
+  const { forceId: opponentForceId, aboard } = persistForce(
     'Opposing force',
     opponentPilots(opponents),
   );
@@ -277,7 +281,10 @@ export function materializeSoloDeployment(
     getEncounterService().updateEncounter(encounterId, {
       playerForceId,
       opponentForceId,
-      mapConfig: settings.mapConfig,
+      mapConfig: {
+        ...settings.mapConfig,
+        ...(Object.keys(aboard).length > 0 && { aboard }),
+      },
       victoryConditions: settings.victoryConditions,
       ...(airSupport && { optionalRules: [ENEMY_AIR_SUPPORT] }),
     }),

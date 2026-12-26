@@ -1,7 +1,8 @@
 /**
- * Writes which faction fields which 'Mech, vehicle and aircraft in which year,
- * and which factions a player may fight, from MegaMek's data repository
- * (mm-data) and our unit catalog:
+ * Writes which faction fields which 'Mech, vehicle, infantry, battle armor and
+ * aircraft in which year, how many tons of troops a vehicle carries, and which factions a
+ * player may fight, from MegaMek's data repository (mm-data) and our
+ * unit catalog:
  *
  *   node --import tsx scripts/faction-forces/generate.ts \
  *     --source <mm-data checkout> [--check] [--unmatched]
@@ -22,6 +23,7 @@ import type {
   IFactionForcesFile,
   IFactionForcesTables,
   IRatedForcesFile,
+  ITroopSpaceFile,
   IWholeForcesFile,
 } from '../../packages/engine/src/constants/scenario/rats/factionForcesFile';
 import type { IEnemyFactionsFile } from '../../packages/engine/src/constants/scenario/rats/ratTypes';
@@ -30,11 +32,13 @@ import type { IStarMapFile } from '../../packages/play/src/lib/starmap/starMapFi
 
 import { airDoom } from '../../packages/engine/src/engine/adapters/CompendiumAdapter.air';
 import { calculateUnitBV } from '../../packages/engine/src/utils/construction/bvAdapter';
+import { computeInfantryCarryingWeightFromContract } from '../../packages/engine/src/utils/construction/infantry/carryingWeight';
 import { buildFactionForces, type IForceFaction } from './build-faction-forces';
 import { createUnitMatcher, type ICatalogUnit } from './match-units';
 import {
   AIRCRAFT_WEIGHTS,
   MECH_WEIGHTS,
+  TROOP_WEIGHTS,
   VEHICLE_WEIGHTS,
 } from './rat-generator';
 import {
@@ -52,7 +56,10 @@ const SEED = path.join(
 const OUTPUT = path.join(SEED, 'faction-forces.json');
 const RATED_OUTPUT = path.join(SEED, 'faction-forces-rated.json');
 const VEHICLES_OUTPUT = path.join(SEED, 'faction-forces-vehicles.json');
+const INFANTRY_OUTPUT = path.join(SEED, 'faction-forces-infantry.json');
+const BATTLE_ARMOR_OUTPUT = path.join(SEED, 'faction-forces-battle-armor.json');
 const AIRCRAFT_OUTPUT = path.join(SEED, 'faction-forces-aircraft.json');
+const TROOP_SPACE_OUTPUT = path.join(SEED, 'troop-space.json');
 const ENEMIES_OUTPUT = path.join(SEED, 'enemy-factions.json');
 const CATALOG = path.join(REPO, 'public/data/units');
 const EQUIPMENT = path.join(REPO, 'public/data/equipment/official');
@@ -138,6 +145,42 @@ const leastRatingOf = (tags: readonly string[]): number =>
   !tags.some((tag) => ['PIRATE', 'REBEL', 'MINOR'].includes(tag))
     ? 3
     : 0;
+
+/** A platoon's file states no tons; a squad weighs one for each trooper. */
+function platoonTons(unit: ICatalogUnit): number {
+  const weight = computeInfantryCarryingWeightFromContract(
+    readJson(path.join(CATALOG, 'infantry', unit.path)),
+  );
+  // One nobody can weigh is never carried.
+  return weight.available ? weight.weightDesign : Infinity;
+}
+
+/**
+ * The tons of each troop space of the vehicles in `forces` that have one. A
+ * VTOL or WiGE is left out: it carries nobody in a battle (`carriesNobody`).
+ */
+function troopSpaceOf(forces: IWholeForcesFile): ITroopSpaceFile['vehicles'] {
+  const { units } = readJson<{ units: readonly ICatalogUnit[] }>(
+    path.join(CATALOG, 'vehicles', 'index.json'),
+  );
+  const paths = new Map(
+    units.map((unit) => [`vehicles:${unit.id}`, unit.path]),
+  );
+  return Object.fromEntries(
+    forces.designs.flatMap(([id]) => {
+      const { transporters = [], motionType } = readJson<{
+        transporters?: readonly string[];
+        motionType: string;
+      }>(path.join(CATALOG, 'vehicles', paths.get(id)!));
+      if (['VTOL', 'WiGE'].includes(motionType)) return [];
+      const tons = transporters.flatMap((line) => {
+        const [kind = '', size] = line.toLowerCase().split(':');
+        return kind === 'troopspace' ? [Number(size)] : [];
+      });
+      return tons.length > 0 ? [[id, tons]] : [];
+    }),
+  );
+}
 
 /** The playable factions that have a table, by code. */
 function enemyFactionsOf(
@@ -250,6 +293,7 @@ function main(): void {
     folder: string,
     label: string,
     classWeights: readonly number[],
+    mostTons?: number,
   ) {
     const catalog = readJson<{ units: readonly ICatalogUnit[] }>(
       path.join(CATALOG, folder, 'index.json'),
@@ -257,6 +301,7 @@ function main(): void {
       ...unit,
       // A battle's name for it (`formatUnitReference`).
       id: kind === 'mechs' ? unit.id : `${folder}:${unit.id}`,
+      tonnage: kind === 'infantry' ? platoonTons(unit) : unit.tonnage,
     }));
     const byId = new Map(catalog.map((unit) => [unit.id, unit]));
     const matcher = createUnitMatcher({
@@ -265,6 +310,7 @@ function main(): void {
       readUnit: (unit) => readJson(path.join(CATALOG, folder, unit.path)),
       introductory,
       kind: label,
+      mostTons,
     });
     const eras = documents.map(([year, root]) =>
       readEra(year, root, matcher.match, kind),
@@ -308,6 +354,22 @@ function main(): void {
     'Vehicle',
     VEHICLE_WEIGHTS,
   );
+  const troopSpace = troopSpaceOf(vehicles);
+  const mostTons = Math.max(...Object.values(troopSpace).flat());
+  const { whole: infantry } = forcesOf(
+    'infantry',
+    'infantry',
+    'Infantry',
+    TROOP_WEIGHTS,
+    mostTons,
+  );
+  const { whole: battleArmor } = forcesOf(
+    'battleArmor',
+    'battlearmor',
+    'Battle armor',
+    TROOP_WEIGHTS,
+    mostTons,
+  );
   const { whole: aircraft } = forcesOf(
     'aircraft',
     'aerospace',
@@ -318,7 +380,15 @@ function main(): void {
     [OUTPUT, format(ordinary)],
     [RATED_OUTPUT, format(rated)],
     [VEHICLES_OUTPUT, format(vehicles)],
+    [INFANTRY_OUTPUT, format(infantry)],
+    [BATTLE_ARMOR_OUTPUT, format(battleArmor)],
     [AIRCRAFT_OUTPUT, format(aircraft)],
+    [
+      TROOP_SPACE_OUTPUT,
+      `{\n"vehicles": {\n${Object.entries(troopSpace)
+        .map(([id, tons]) => `${JSON.stringify(id)}: ${JSON.stringify(tons)}`)
+        .join(',\n')}\n}\n}\n`,
+    ],
     [
       ENEMIES_OUTPUT,
       // Indented as oxfmt would leave it.

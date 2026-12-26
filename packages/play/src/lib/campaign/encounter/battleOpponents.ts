@@ -14,9 +14,15 @@ import {
 } from '@/lib/campaign/factionUnitTables';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { isContract, type IMission } from '@/types/campaign/Mission';
+import { UnitTypeCategory } from '@/types/scenario';
 
 import { drawAirSupport } from './enemyAirSupport';
-import { rollEnemyKinds, type IEnemyLances } from './enemyLances';
+import {
+  ordinaryRating,
+  rollEnemyKinds,
+  type IEnemyLances,
+} from './enemyLances';
+import { drawTroops } from './enemyTroops';
 import { stableStringHash } from './materializeCampaignMissionEncounter.forceUnits';
 
 /** Forces drawn before the one closest to the wanted strength is taken. */
@@ -60,10 +66,18 @@ export function enemyForceName(enemy: string): string {
   return factionTitle(name) || 'Pirates';
 }
 
+export interface IBattleOpponent {
+  readonly unitRef: string;
+  readonly bv: number;
+  /** The place in the list of the vehicle it starts in. */
+  readonly ridesIn?: number;
+}
+
 /**
  * Needs `loadStarMap`, `loadRatedForces` for an enemy with a rating,
  * `loadVehicleForces` for one with vehicles and `loadAircraftForces` for one with
- * air support, whose fighters are last in the list.
+ * air support, whose fighters are last in the list. The troops a vehicle brings
+ * follow it in the list and count toward the strength and the places.
  */
 export function selectBattleOpponents({
   battle,
@@ -93,16 +107,23 @@ export function selectBattleOpponents({
   readonly seed: string;
   /** Whether a design can fight in this battle; others are never drawn. */
   readonly canFight?: (unitRef: string) => boolean;
-}): readonly { readonly unitRef: string; readonly bv: number }[] {
+}): readonly IBattleOpponent[] {
   const strength = (playerBV * battle.strengthPercent) / 100;
   const year = Number(battle.offeredOn.slice(0, 4));
   const able = ({ entries }: IUnitTable) => ({
     entries: entries.filter(({ sourceUnitId }) => canFight(sourceUnitId)),
   });
   const mechs = able(fieldedUnitTable(battle.enemy, year, equipment));
-  const vehicles = lances
-    ? able(fieldedVehicleTable(battle.enemy, year, equipment))
-    : { entries: [] };
+  const none: IUnitTable = { entries: [] };
+  const motorPool = (kind?: Parameters<typeof fieldedVehicleTable>[3]) =>
+    lances
+      ? able(fieldedVehicleTable(battle.enemy, year, equipment, kind))
+      : none;
+  const vehicles = motorPool();
+  const troops = {
+    infantry: lances?.armoredTroopsOnly ? none : motorPool('infantry'),
+    battleArmor: motorPool('battleArmor'),
+  };
   const mostUnits = Math.min(largestEnemy(playerUnits), unitLimit);
   const seeded = new SeededRandom(stableStringHash(`${seed}:${battle.id}`));
   const random = () => seeded.next();
@@ -119,6 +140,15 @@ export function selectBattleOpponents({
             maxUnits,
             bvTolerance: NEAR,
             randomFn: random,
+            carried: ({ sourceUnitId, unitType }) =>
+              unitType === UnitTypeCategory.Vehicle
+                ? drawTroops(
+                    sourceUnitId,
+                    troops,
+                    equipment ?? ordinaryRating(battle.enemy),
+                    random,
+                  )
+                : [],
           }),
         ),
       );
@@ -174,8 +204,14 @@ export function selectBattleOpponents({
     fighters.pop();
     force = ground();
   }
-  return [...force, ...fighters].map(({ sourceUnitId, bv }) => ({
-    unitRef: sourceUnitId,
-    bv,
+  const comesItself = ({ unitType }: IRATEntry): boolean =>
+    unitType !== UnitTypeCategory.Infantry &&
+    unitType !== UnitTypeCategory.BattleArmor;
+  return [...force, ...fighters].map((unit, place, all) => ({
+    unitRef: unit.sourceUnitId,
+    bv: unit.bv,
+    ...(!comesItself(unit) && {
+      ridesIn: all.slice(0, place).findLastIndex(comesItself),
+    }),
   }));
 }

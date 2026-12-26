@@ -3,7 +3,7 @@
  * faction and data year, the share of every design in the table a force of that
  * faction draws from, salvage included. faction-forces.json holds an ordinary
  * force, faction-forces-rated.json what differs from it for each equipment
- * rating; the vehicles and the aircraft have both in one file.
+ * rating; the vehicles and the troops they carry have both in one file.
  */
 import {
   encodeShare,
@@ -249,8 +249,8 @@ export function buildFactionForces(input: IFactionForcesInput): {
       if (leaveOut?.(code, content)) continue;
       if (rows.size === 0) {
         // No ratings reach it and it has no parent; it holds systems all the
-        // same, so it takes the general table.
-        tables.set(code, fallback);
+        // same, so it takes the general table. An empty general one stays empty.
+        tables.set(code, code === fallback ? rows : fallback);
         continue;
       }
       const twin = byContent.get(content);

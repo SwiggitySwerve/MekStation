@@ -1,13 +1,13 @@
 /**
- * Which 'Mechs, vehicles and aircraft a faction fields in which year and how
- * often, from MegaMek's force generator (seed/faction-forces.json, written by
- * scripts/faction-forces; CC BY-NC-SA 4.0, its notice is in the file).
+ * Which 'Mechs, vehicles, troops and aircraft a faction fields in which year and
+ * how often, from MegaMek's force generator (seed/faction-forces.json, written by scripts/faction-forces;
+ * CC BY-NC-SA 4.0, its notice is in the file).
  *
  * The file is large, so it is a download of its own: `loadFactionForces`
  * fetches it once, and after that `factionForceEntries` answers at once. What a
  * better or worse equipped force fields is a second one, `loadRatedForces`, and
- * the vehicles of every force a third, `loadVehicleForces`, and its aircraft a
- * fourth, `loadAircraftForces`.
+ * the vehicles of every force with the troops they carry a third,
+ * `loadVehicleForces`, and its aircraft a fourth, `loadAircraftForces`.
  */
 import { UnitTypeCategory } from '@/types/scenario';
 import { itemAt } from '@/utils/indexed';
@@ -21,6 +21,7 @@ import {
   type IFactionForcesFile,
   type IFactionForcesTables,
   type IRatedForcesFile,
+  type ITroopSpaceFile,
   type IWholeForcesFile,
 } from './factionForcesFile';
 
@@ -121,7 +122,14 @@ const notLoaded = (): Error =>
   new Error('The faction forces are not loaded yet. Try again in a moment.');
 
 let loaded: IFactionForces | undefined;
-let vehicles: IFactionForces | undefined;
+let motorPool:
+  | {
+      readonly vehicles: IFactionForces;
+      readonly infantry: IFactionForces;
+      readonly battleArmor: IFactionForces;
+      readonly troopSpace: ITroopSpaceFile['vehicles'];
+    }
+  | undefined;
 let aircraft: IFactionForces | undefined;
 let loading: Promise<IFactionForcesFile> | undefined;
 let loadingRated: Promise<void> | undefined;
@@ -173,11 +181,21 @@ export async function loadRatedForces(): Promise<void> {
   await loadingRated;
 }
 
-/** The same for the vehicles, rated or not. */
+/** The same for the vehicles and the troops they carry, rated or not. */
 export async function loadVehicleForces(): Promise<void> {
-  loadingVehicles ??= import('./seed/faction-forces-vehicles.json').then(
-    (file) => {
-      vehicles = wholeForces(file, UnitTypeCategory.Vehicle);
+  loadingVehicles ??= Promise.all([
+    import('./seed/faction-forces-vehicles.json'),
+    import('./seed/faction-forces-infantry.json'),
+    import('./seed/faction-forces-battle-armor.json'),
+    import('./seed/troop-space.json'),
+  ]).then(
+    ([vehicles, infantry, battleArmor, troopSpace]) => {
+      motorPool = {
+        vehicles: wholeForces(vehicles, UnitTypeCategory.Vehicle),
+        infantry: wholeForces(infantry, UnitTypeCategory.Infantry),
+        battleArmor: wholeForces(battleArmor, UnitTypeCategory.BattleArmor),
+        troopSpace: troopSpace.default.vehicles,
+      };
     },
     (error: unknown) => {
       loadingVehicles = undefined;
@@ -218,14 +236,18 @@ export function factionForceEntries(
   return loaded.entries(code, year, rating);
 }
 
-/** `factionForceEntries` for vehicles; `loadVehicleForces` comes first. */
+/**
+ * `factionForceEntries` for vehicles, or for the troops they carry with their
+ * weight as cargo in `tonnage`; `loadVehicleForces` comes first.
+ */
 export function factionVehicleEntries(
   code: string,
   year: number,
   rating?: number,
+  kind: 'vehicles' | 'infantry' | 'battleArmor' = 'vehicles',
 ): readonly IRATEntry[] {
-  if (!vehicles) throw notLoaded();
-  return vehicles.entries(code, year, rating);
+  if (!motorPool) throw notLoaded();
+  return motorPool[kind].entries(code, year, rating);
 }
 
 /** `factionForceEntries` for aircraft; `loadAircraftForces` comes first. */
@@ -236,4 +258,10 @@ export function factionAircraftEntries(
 ): readonly IRATEntry[] {
   if (!aircraft) throw notLoaded();
   return aircraft.entries(code, year, rating);
+}
+
+/** The tons of each troop space of a unit; `loadVehicleForces` comes first. */
+export function troopSpaceOf(unitRef: string): readonly number[] {
+  if (!motorPool) throw notLoaded();
+  return motorPool.troopSpace[unitRef] ?? [];
 }

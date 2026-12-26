@@ -1463,6 +1463,7 @@
   "packages/server/src/lib/campaign/battle/__tests__/soloEncounter.test.ts": 11120,
   "packages/server/src/lib/campaign/battle/__tests__/soloEncounterAuthority.test.ts": 3790,
   "packages/server/src/lib/campaign/battle/__tests__/soloEncounterProtection.test.ts": 1170,
+  "packages/server/src/lib/campaign/battle/__tests__/soloEnemyTroops.test.ts": 6100,
   "packages/server/src/lib/campaign/battle/__tests__/soloFieldCare.test.ts": 9200,
   "packages/server/src/lib/campaign/battle/__tests__/soloSmallUnits.test.ts": 7000,
   "packages/server/src/lib/campaign/battle/__tests__/soloMission.test.ts": 5000,

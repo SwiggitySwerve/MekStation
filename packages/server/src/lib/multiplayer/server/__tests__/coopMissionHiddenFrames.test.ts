@@ -8,6 +8,7 @@ import type { IHexGrid } from '@/types/gameplay';
 
 import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
+import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import {
   GameEventType,
   GamePhase,
@@ -20,6 +21,7 @@ import {
   refusals,
   type ICrewOptions,
 } from './coopUnitControl.test-helpers';
+import { publicCatalogFetch } from './publicCatalogFetch.test-helpers';
 
 // The browser match log does not exist on the server.
 jest.mock('@/lib/p2p/matchLogStorage', () => {
@@ -203,6 +205,79 @@ describe('a mission with hidden information', () => {
     expect(sent('guest')).toContain('unit-guest');
     expect(sent('guest')).not.toContain(ENEMY);
     expect(sent('gm')).toContain(ENEMY);
+  });
+});
+
+describe('enemy troops that start inside a vehicle, with hidden information', () => {
+  const realFetch = global.fetch;
+  beforeEach(() => {
+    resetCanonicalUnitService();
+    global.fetch = publicCatalogFetch();
+  });
+  afterEach(() => {
+    global.fetch = realFetch;
+    resetCanonicalUnitService();
+  });
+
+  /** `named` with a transport for an enemy, and a platoon in it. */
+  const withTroops = (meta: IMatchMeta): IMatchMeta => ({
+    ...named(meta),
+    unitBootstrap: named(meta).unitBootstrap?.flatMap((unit) =>
+      unit.side === 'opponent'
+        ? [
+            { ...unit, unitRef: 'vehicles:heavy-tracked-apc-mg' },
+            {
+              unitId: 'enemy-troops',
+              unitRef: 'infantry:foot-platoon-ccaf-rifle-2367+',
+              side: 'opponent' as const,
+              startAboard: 'opponent-unit',
+            },
+          ]
+        : [unit],
+    ),
+  });
+  /** The platoon, its design, and that somebody is aboard. */
+  const TROOPS = ['enemy-troops', 'foot-platoon', 'passengersAboard'];
+  const told = (playerId: string) =>
+    TROOPS.filter((word) => sent(playerId).includes(word));
+  const PLAYERS = ['host', 'guest', 'ally'];
+
+  it('says nothing of them while their vehicle is out of sight', async () => {
+    await open({ separateGm: true, meta: withTroops });
+    const { passengers, units } = battle.state;
+    expect(passengers?.['enemy-troops']?.carrierId).toBe('opponent-unit');
+    expect(units['opponent-unit'].passengersAboard).toBe(1);
+    expect(sent('gm')).toContain('enemy-troops');
+    for (const player of PLAYERS) expect(told(player)).toEqual([]);
+    const meta = await battle.store.getMatchMeta(CREW_MATCH);
+    expect(JSON.stringify(matchMetaFor(meta, 'guest'))).not.toContain(
+      'enemy-troops',
+    );
+
+    // The game master names the vehicle, not who is in it.
+    await battle.order('gm', {
+      kind: 'RevealUnit',
+      unitId: 'opponent-unit',
+      detail: 'exact',
+    });
+    for (const player of PLAYERS) {
+      expect(sent(player)).toContain(ENEMY);
+      expect(told(player)).toEqual([]);
+    }
+  });
+
+  it('shows that somebody is aboard once the vehicle is in sight', async () => {
+    await open({
+      separateGm: true,
+      terrain: undefined,
+      mapRadius: 5,
+      meta: withTroops,
+    });
+    for (const player of PLAYERS) {
+      expect(told(player)).toContain('passengersAboard');
+      // Seen, not recognised: neither design is told yet.
+      expect(told(player)).not.toContain('foot-platoon');
+    }
   });
 });
 

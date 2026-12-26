@@ -77,6 +77,8 @@ export async function createAssignedForceWithUnits({
   readonly totalBV: number;
   /** The turn each late unit arrives, by its slot. */
   readonly arrivals: Readonly<Record<string, number>>;
+  /** The vehicle each unit starts in, both by their slot. */
+  readonly aboard: Readonly<Record<string, string>>;
 }> {
   if (!forceType) throw new Error('Too many units for one formation');
   const id = newRecordId('force');
@@ -101,11 +103,13 @@ export async function createAssignedForceWithUnits({
   );
 
   const arrivals: Record<string, number> = {};
-  units.forEach(({ arrivesOnTurn }, index) => {
-    if (arrivesOnTurn)
-      arrivals[itemAt(force.assignments, index).id] = arrivesOnTurn;
+  const aboard: Record<string, string> = {};
+  const slotOf = (index: number) => itemAt(force.assignments, index).id;
+  units.forEach(({ arrivesOnTurn, ridesIn }, index) => {
+    if (arrivesOnTurn) arrivals[slotOf(index)] = arrivesOnTurn;
+    if (ridesIn !== undefined) aboard[slotOf(index)] = slotOf(ridesIn);
   });
-  return { forceId: force.id, totalBV: force.stats.totalBV, arrivals };
+  return { forceId: force.id, totalBV: force.stats.totalBV, arrivals, aboard };
 }
 
 export async function createConfiguredEncounter({
@@ -115,6 +119,7 @@ export async function createConfiguredEncounter({
   battle,
   playerUnits,
   arrivals,
+  aboard,
   fetchImpl,
 }: {
   readonly campaign: CampaignMissionSource;
@@ -125,6 +130,8 @@ export async function createConfiguredEncounter({
   readonly playerUnits: number;
   /** The player's late units (`IMapConfiguration.arrivals`). */
   readonly arrivals: Readonly<Record<string, number>>;
+  /** The enemy's troops in their vehicles (`IMapConfiguration.aboard`). */
+  readonly aboard: Readonly<Record<string, string>>;
   readonly fetchImpl: FetchImpl;
 }): Promise<string> {
   const createResponse = await fetchImpl('/api/encounters', {
@@ -164,6 +171,7 @@ export async function createConfiguredEncounter({
       mapConfig: {
         ...mapConfig,
         ...(Object.keys(arrivals).length > 0 && { arrivals }),
+        ...(Object.keys(aboard).length > 0 && { aboard }),
       },
       victoryConditions,
       optionalRules: missionOptionalRules(battle, campaign.options),
@@ -286,7 +294,7 @@ export async function opponentsFor({
       ...request,
       playerBV,
       canFight: (unitRef) => !doomed.has(unitRef),
-    }).map(({ unitRef }) => ({ unitRef }));
+    }).map(({ bv: _bv, ...unit }) => unit);
     if (air)
       await Promise.all(
         units.map(async (unit) => {
