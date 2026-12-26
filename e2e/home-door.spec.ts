@@ -204,7 +204,7 @@ test('a friend joins the battle over the home network with the code', async ({
     await closeDoor(request);
     await openDoor(host);
     await expect(
-      reopened.getByRole('heading', { name: 'No Seat on This Device' }),
+      reopened.getByRole('heading', { name: 'Join Again' }),
     ).toBeVisible({
       timeout: 30_000,
     });

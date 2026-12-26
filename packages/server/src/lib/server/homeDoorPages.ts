@@ -54,7 +54,6 @@ form label:has(+ #name:invalid){color:#fbbf24}
 input::placeholder{color:#a2acb3;opacity:1}
 input + .problem{margin-top:.5rem}
 strong{color:#f6f4ed}
-main:has(> .choice){margin-top:22svh}
 details,.alternative{margin-top:1.5rem;padding-top:1rem;border-top:1px solid #394249}
 .returning,.alternative{font-size:.875rem}
 button + .returning{margin-top:.5rem}

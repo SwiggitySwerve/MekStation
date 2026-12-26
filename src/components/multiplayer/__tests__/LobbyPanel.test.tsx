@@ -703,13 +703,16 @@ describe('the next step', () => {
     expect(launch).toBeDisabled();
     fireEvent.click(launch);
     expect(onIntent).not.toHaveBeenCalled();
-    // One press opens the seat. The server takes a player's seat back only
-    // through the computer, so both steps go out in this order.
+    // One order, so the server decides it by who is connected at that moment.
     fireEvent.click(screen.getByRole('button', { name: 'Free Bravo Seat' }));
     expect(onIntent.mock.calls).toEqual([
-      [{ kind: 'SetAiSlot', slotId: 'bravo-1' }],
       [{ kind: 'SetHumanSlot', slotId: 'bravo-1' }],
     ]);
+  });
+
+  it('offers no Free Seat for a player who is connected', () => {
+    renderLobby('host', duel({ ready: true }, { occupant: guest }));
+    expect(screen.queryByRole('button', { name: /^Free/ })).toBeNull();
   });
 
   it('does not ask a player who is gone to get ready', () => {

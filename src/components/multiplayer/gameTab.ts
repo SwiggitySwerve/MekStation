@@ -7,16 +7,49 @@
 /** The game tabs this page opened, by battle. A reload forgets them. */
 const opened = new Map<string, Window>();
 
-/** Whether the tab that got this game is still there. */
-export function gameIsOpen(matchId: string): boolean {
-  return opened.get(matchId)?.closed === false;
+const OPEN_GAME = 'mekstation:open-game';
+const ANSWER_MS = 1500;
+
+/**
+ * Asks the tab that got this game to open its new address, and resolves to
+ * whether it does. Only a page of that same door hears it. Nobody answers when
+ * the tab shows something else or the host has an older MekStation.
+ */
+function reuse(matchId: string, url: string): Promise<boolean> {
+  const tab = opened.get(matchId);
+  if (!tab || tab.closed) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    const timer = setTimeout(() => resolve(false), ANSWER_MS);
+    port1.onmessage = () => {
+      clearTimeout(timer);
+      resolve(true);
+    };
+    tab.postMessage({ type: OPEN_GAME, url }, new URL(url).origin, [port2]);
+  });
+}
+
+/**
+ * The game's side of `reuse`. The address must be this door's own entry, which
+ * any page can open in a new tab anyway; its pass is checked there.
+ */
+export function onOpenGame(open: (url: string) => void): () => void {
+  const listen = ({ data, ports }: MessageEvent): void => {
+    if (data?.type !== OPEN_GAME || !URL.canParse(data.url)) return;
+    const { origin, pathname } = new URL(data.url);
+    if (origin !== window.location.origin || pathname !== '/door/enter') return;
+    ports[0]?.postMessage(true);
+    open(data.url);
+  };
+  window.addEventListener('message', listen);
+  return () => window.removeEventListener('message', listen);
 }
 
 export interface IGameTab {
   /** Where this page can write until the game opens. */
   readonly body: HTMLElement | null;
-  /** Sends the tab to its game; false when there is no tab to send. */
-  go(matchId: string, url: string): boolean;
+  /** Sends the game to the tab it already has, else to this one, if any. */
+  go(matchId: string, url: string): Promise<'opened' | 'reused' | 'no-tab'>;
   /** Closes a tab that has not gone to its game. */
   close(): void;
 }
@@ -28,14 +61,22 @@ export function openGameTab(): IGameTab {
   if (window.electronAPI)
     return {
       body: null,
-      go(_matchId, url) {
+      async go(_matchId, url) {
         window.open(url, '_blank', 'noopener');
-        return true;
+        return 'opened';
       },
       close: () => undefined,
     };
 
   let tab = window.open('', '_blank');
+  // The player may have opened another site in it. Firefox would replace it.
+  const unused = (): Window | null => {
+    try {
+      return tab?.location.href === 'about:blank' ? tab : null;
+    } catch {
+      return null;
+    }
+  };
   if (tab) {
     // The game's page is another computer's. It gets no way back to this one.
     tab.opener = null;
@@ -43,19 +84,17 @@ export function openGameTab(): IGameTab {
   }
   return {
     body: tab?.document.body ?? null,
-    go(matchId, url) {
-      if (!tab || tab.closed) return false;
-      try {
-        tab.location.replace(url);
-      } catch {
-        return false; // The player went elsewhere in it.
-      }
-      opened.set(matchId, tab);
+    async go(matchId, url) {
+      if (await reuse(matchId, url)) return 'reused';
+      const free = unused();
+      if (!free || free.closed) return 'no-tab';
+      free.location.replace(url);
+      opened.set(matchId, free);
       tab = null;
-      return true;
+      return 'opened';
     },
     close() {
-      tab?.close();
+      unused()?.close();
       tab = null;
     },
   };

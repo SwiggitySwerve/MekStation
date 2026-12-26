@@ -1169,10 +1169,12 @@ describe('a friend returning at the home door', () => {
   it('says what works after a refused socket and clears it when the socket returns', async () => {
     const { rerender } = render(<LobbyPage />);
     expect(
-      await screen.findByRole('heading', { name: 'No Seat on This Device' }),
+      await screen.findByRole('heading', { name: 'Join Again' }),
     ).toBeVisible();
     expect(
-      screen.getByText(/seat move to another device\? Keep playing there/),
+      screen.getByText(
+        /another game open, or your seat may be on another device/,
+      ),
     ).toBeVisible();
     expect(screen.getByText(/code can’t restore your seat/)).toBeVisible();
     const enter = screen.getByRole('link', { name: 'Ask to Join' });
@@ -1186,7 +1188,7 @@ describe('a friend returning at the home door', () => {
     mockSession = baseSession('active');
     rerender(<LobbyPage />);
     expect(await screen.findByTestId('networked-game-surface')).toBeVisible();
-    expect(screen.queryByText(/No Seat/)).toBeNull();
+    expect(screen.queryByText('Join Again')).toBeNull();
   });
 
   it('offers a new place, not the old seat, while the game is a lobby', async () => {
@@ -1200,7 +1202,9 @@ describe('a friend returning at the home door', () => {
       await screen.findByRole('heading', { name: 'Join Again' }),
     ).toBeVisible();
     expect(
-      screen.getByText(/Ask to Join.*new invitation code.*new player/),
+      screen.getByText(
+        /Ask to Join.*invitation code works only while the lobby/,
+      ),
     ).toBeVisible();
     expect(
       screen.getByRole('link', { name: 'Back to Join Options' }),
@@ -1244,6 +1248,46 @@ describe('a friend returning at the home door', () => {
           await jest.advanceTimersByTimeAsync(RECONNECT_MAX_MS * 4);
         });
         expect(readSeat).toHaveBeenCalledTimes(asked);
+      } finally {
+        jest.useRealTimers();
+      }
+    },
+  );
+
+  it.each([
+    ['refused', null, 'closed'],
+    ['unreachable', expect.any(String), 'connecting'],
+  ] as const)(
+    'shows a finished battle without its result as over, not as live (%s)',
+    async (answer, address, status) => {
+      jest.useFakeTimers();
+      try {
+        if (answer === 'unreachable')
+          readSeat.mockRejectedValue(new Error('offline'));
+        const active = baseSession('active');
+        mockSession = {
+          ...active,
+          status: 'connecting',
+          clientLifecycle: reconnecting,
+          lobbyState: { ...active.lobbyState!, status: 'completed' },
+        };
+        render(<LobbyPage />);
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(RECONNECT_MAX_MS * 2);
+        });
+        // Only a refusal ends the wait for the result.
+        expect(mockUseSession.mock.lastCall?.[0]).toEqual(address);
+        expect(screen.queryByTestId('match-closed-panel') !== null).toBe(
+          status === 'closed',
+        );
+        if (status === 'closed') {
+          expect(
+            screen.getByText(/result did not reach this page/),
+          ).toBeVisible();
+          expect(
+            screen.queryByRole('button', { name: /End Phase/ }),
+          ).toBeNull();
+        }
       } finally {
         jest.useRealTimers();
       }
@@ -1339,7 +1383,7 @@ describe('a friend returning at the home door', () => {
       });
       render(<LobbyPage />);
       expect(
-        await screen.findByRole('heading', { name: 'No Seat on This Device' }),
+        await screen.findByRole('heading', { name: 'Join Again' }),
       ).toBeVisible();
       expect(readMultiplayerToken(mockRoom)?.matchId).toBe('match-1');
       expect(readMultiplayerToken('OTHER')).toBeNull();

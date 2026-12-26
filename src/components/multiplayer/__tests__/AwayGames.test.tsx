@@ -46,18 +46,38 @@ function blankTab() {
     closed: false,
     opener: window as Window | null,
     document: document.implementation.createHTMLDocument(),
+    /** Another site is in the tab; this page may not read its address. */
+    elsewhere: false,
+    /** Whether a page of the game is there to answer. */
+    answers: true,
+    asked: [] as unknown[],
     location: {
+      get href() {
+        if (tab.elsewhere) throw new DOMException('Blocked', 'SecurityError');
+        return 'about:blank';
+      },
       replace(url: string) {
         // The game's page must not reach back to this one.
         expect(tab.opener).toBeNull();
         opened.push(url);
+        tab.elsewhere = true;
       },
+    },
+    postMessage(message: unknown, origin: string, [port]: [MessagePort]) {
+      tab.asked.push([message, origin]);
+      if (tab.answers) port.postMessage(true);
     },
     close() {
       tab.closed = true;
     },
   };
   return tab;
+}
+
+/** Delivers at once; jsdom has no message channel. */
+class FakeChannel {
+  port1: { onmessage?: () => void } = {};
+  port2 = { postMessage: () => this.port1.onmessage?.() };
 }
 
 /** A browser that blocks new tabs, as it does seconds after a click. */
@@ -76,6 +96,7 @@ beforeEach(() => {
   posted.length = 0;
   opened.length = 0;
   tabs.splice(0).forEach((tab) => tab.close());
+  Object.assign(global, { MessageChannel: FakeChannel });
   window.open = jest.fn((url) => {
     expect(url).toBe('');
     const tab = blankTab();
@@ -1352,32 +1373,41 @@ describe('the tab of the game', () => {
     }
   });
 
-  it.each(['Cancel Request', 'a refusal', 'leaving the page'] as const)(
-    'closes again after %s',
-    async (end) => {
-      jest.useFakeTimers();
-      try {
-        waiting = true;
-        const { unmount } = render(<AwayGames />);
-        askToJoin();
-        await screen.findByTestId('away-check-word');
-        expect(tabs[0]!.closed).toBe(false);
-        if (end === 'Cancel Request')
-          fireEvent.click(screen.getByRole('button', { name: end }));
-        else if (end === 'leaving the page') unmount();
-        else {
-          refusal = 'The host declined.';
-          await act(async () => {
-            await jest.advanceTimersByTimeAsync(3000);
-          });
-        }
-        expect(tabs[0]!.closed).toBe(true);
-        expect(opened).toEqual([]);
-      } finally {
-        jest.useRealTimers();
+  it.each([
+    'Cancel Request',
+    'a refusal',
+    'the time limit',
+    'leaving the page',
+    'a reload',
+  ] as const)('closes again after %s', async (end) => {
+    jest.useFakeTimers();
+    try {
+      waiting = true;
+      const { unmount } = render(<AwayGames />);
+      askToJoin();
+      await screen.findByTestId('away-check-word');
+      expect(tabs[0]!.closed).toBe(false);
+      if (end === 'Cancel Request')
+        fireEvent.click(screen.getByRole('button', { name: end }));
+      else if (end === 'leaving the page') unmount();
+      // A reload runs no cleanup of the page's components.
+      else if (end === 'a reload') fireEvent(window, new Event('pagehide'));
+      else if (end === 'the time limit')
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(DEVICE_WAIT_MS);
+        });
+      else {
+        refusal = 'The host declined.';
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(3000);
+        });
       }
-    },
-  );
+      expect(tabs[0]!.closed).toBe(true);
+      expect(opened).toEqual([]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 
   it.each(['the browser blocks it', 'the player closes it'] as const)(
     'leaves one clear button when %s',
@@ -1433,20 +1463,87 @@ describe('the tab of the game', () => {
     },
   );
 
-  it('is not opened a second time while the game has one', async () => {
+  it('closes again after a wrong code', async () => {
+    refusal = 'The code is not right.';
+    render(<AwayGames />);
+    fillAndJoin();
+    expect(await screen.findByText(refusal)).toBeVisible();
+    expect(tabs[0]!.closed).toBe(true);
+    expect(opened).toEqual([]);
+  });
+
+  it.each(['Allow', 'Decline'] as const)(
+    'is left alone after %s when the player went to another site in it',
+    async (answer) => {
+      jest.useFakeTimers();
+      try {
+        waiting = true;
+        render(<AwayGames />);
+        askToJoin();
+        await screen.findByTestId('away-check-word');
+        tabs[0]!.elsewhere = true;
+        if (answer === 'Allow') waiting = false;
+        else refusal = DEVICE_DECLINED;
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(3000);
+        });
+        expect(opened).toEqual([]);
+        expect(tabs[0]!.closed).toBe(false);
+        if (answer === 'Allow')
+          expect(screen.getByText(/did not open a tab/)).toBeVisible();
+      } finally {
+        jest.useRealTimers();
+      }
+    },
+  );
+
+  // After Forget and a new Allow the first tab still says Join Again.
+  it.each(['Ask to Join', 'Join With Code', 'Open as Robin'] as const)(
+    'is the one the game already has, also through %s',
+    async (route) => {
+      games = [game];
+      render(<AwayGames />);
+      const open = await screen.findByRole('button', { name: 'Open as Robin' });
+      fireEvent.click(open);
+      await waitFor(() => expect(opened).toHaveLength(1));
+      if (route === 'Open as Robin') fireEvent.click(open);
+      else {
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: 'Join a Different Game by Invitation',
+          }),
+        );
+        if (route === 'Ask to Join') askToJoin();
+        else fillAndJoin();
+      }
+      expect(
+        await screen.findByText(/already open in another tab/),
+      ).toBeVisible();
+      expect(tabs[0]!.asked).toEqual([
+        [
+          { type: 'mekstation:open-game', url: URL_OF_GAME },
+          'http://192.168.1.20:3816',
+        ],
+      ]);
+      expect(tabs.map((tab) => tab.closed)).toEqual([false, true]);
+      expect(opened).toHaveLength(1);
+      tabs[0]!.close();
+      fireEvent.click(screen.getByRole('button', { name: 'Open as Robin' }));
+      await waitFor(() => expect(opened).toHaveLength(2));
+    },
+  );
+
+  it('is a new one when the first no longer shows the game', async () => {
     games = [game];
     render(<AwayGames />);
     const open = await screen.findByRole('button', { name: 'Open as Robin' });
     fireEvent.click(open);
     await waitFor(() => expect(opened).toHaveLength(1));
+    tabs[0]!.answers = false;
     fireEvent.click(open);
-    expect(
-      await screen.findByText(/already open in another tab/),
-    ).toBeVisible();
-    expect(window.open).toHaveBeenCalledTimes(1);
-    tabs[0]!.close();
-    fireEvent.click(open);
-    await waitFor(() => expect(opened).toHaveLength(2));
+    await waitFor(() => expect(opened).toHaveLength(2), { timeout: 3000 });
+    expect(tabs.map((tab) => tab.closed)).toEqual([false, false]);
+    expect(screen.queryByText(/was already open/)).toBeNull();
   });
 
   it('leaves the desktop app to open the game in the browser', async () => {

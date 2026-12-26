@@ -1284,6 +1284,14 @@ describe('Allow on the home network', () => {
     expect(told.body).toContain('<h1>The Host Declined</h1>');
     expect(other.status).toBe(403);
     expect(other.body).toContain('<h1>Request Unavailable</h1>');
+    // Nor does a MekStation that sends the browser's ticket without its proof.
+    const checks = a.Cookie.split('; ')
+      .map((pair) => pair.split('=')[1]!)
+      .map((value) => post('check', { ticket: value }));
+    for (const reply of await Promise.all(checks)) {
+      expect(reply.status).toBe(403);
+      expect(reply.body).not.toContain('declined');
+    }
     expect(
       (
         await send(
@@ -1303,6 +1311,10 @@ describe('Allow on the home network', () => {
     expect(status().requests!.length).toBeLessThanOrEqual(8);
     jest.spyOn(Date, 'now').mockReturnValue(Date.now() + DEVICE_REQUEST_MS);
     expect(status().requests).toEqual([]);
+    // The answer is kept no longer than the request would have been.
+    const late = await send(port, 'GET', a.wait, { Cookie: a.Cookie });
+    expect(late.status).toBe(403);
+    expect(late.body).toContain('<h1>Request Unavailable</h1>');
     expect(
       (await door.decide(matchId, { action: 'allow', requestId: b.requestId }))
         .ok,

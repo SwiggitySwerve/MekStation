@@ -106,10 +106,27 @@ test('the game opens after a slow Allow and a slow return, once each', async ({}
   expect(await tab.evaluate(() => window.opener)).toBeNull();
   await expect(form()).toBeVisible();
   const open = form().getByRole('button', { name: 'Open as Robin' });
-  await open.click();
-  await expect(form().getByText(/already open in another tab/)).toBeVisible();
+  const other = 'Join a Different Game by Invitation';
+  const inTab = form().getByText(/already open in another tab/);
+  for (const route of ['Open as Robin', 'Ask to Join', 'Join With Code']) {
+    if (route !== 'Open as Robin') {
+      await form().getByRole('button', { name: other }).click();
+      await expect(inTab).toBeHidden();
+      await fillHomeAddress(form(), door.url);
+      await form().getByLabel('Your Name').fill('Robin');
+      if (route === 'Join With Code')
+        await form().getByLabel('Invitation Code').fill(door.code);
+    }
+    await form().getByRole('button', { name: route }).click();
+    await expect(inTab).toBeVisible();
+    // The game's own tab took the new address, and no other stayed.
+    expect(await gameTab()).toBe(tab);
+    await tab.waitForURL(`${door.url}/multiplayer/lobby/*?game=${matchId}`);
+    await expect(tab.locator('[data-slot-id="bravo-1"]')).toContainText('You', {
+      timeout: 20_000,
+    });
+  }
   await picture(friend, info, 'game-tab-already-open', open);
-  expect(friend.context().pages()).toHaveLength(2);
 
   await tab.close();
   await friend.route('**/api/multiplayer/away-games', async (route) => {
@@ -170,7 +187,6 @@ test('a forgotten guest’s seat is freed with one button, and a finished battle
     timeout: 30_000,
   });
   await picture(lost, info, 'forgotten-in-lobby');
-  await lost.close();
   const free = seat.getByRole('button', { name: 'Free Bravo Seat' });
   await expect(free).toBeVisible({ timeout: 20_000 });
   await picture(host, info, 'free-seat', free);
@@ -181,7 +197,10 @@ test('a forgotten guest’s seat is freed with one button, and a finished battle
     .getByRole('button', { name: 'Join a Different Game by Invitation' })
     .click();
   await (await ask()).getByRole('button', { name: 'Allow' }).click();
+  // The tab that said Join Again has the game now.
+  await expect(form().getByText(/already open in another tab/)).toBeVisible();
   const game = await gameTab();
+  expect(game).toBe(lost);
   await expect(seat).toContainText('Robin', { timeout: 20_000 });
   await launchHomeBattle(host, game);
   await openBattleDetails(game, 'Match Details');

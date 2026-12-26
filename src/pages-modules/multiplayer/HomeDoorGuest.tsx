@@ -8,6 +8,7 @@ import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 
 import { useBattleViewport } from '@/components/common/BattleViewport';
+import { onOpenGame } from '@/components/multiplayer/gameTab';
 import { LoadingState, Notice } from '@/components/ui';
 import {
   clearCoopCampaignToken,
@@ -91,6 +92,11 @@ export function HomeDoorGuest({
         ? roomCode
         : undefined;
 
+  const bareCode = router.pathname === '/multiplayer/lobby/[roomCode]';
+
+  // The friend's own MekStation reuses this tab, whatever it shows now.
+  useEffect(() => onOpenGame((url) => navigateHomeEntry(url, 'replace')), []);
+
   useEffect(() => {
     if (!router.isReady) return;
     const attempt = new AbortController();
@@ -131,8 +137,8 @@ export function HomeDoorGuest({
     const check = () => {
       void enter().catch(() => {
         if (signal.aborted) return;
-        // Retry only a known destination. A bare code can be reassigned.
-        if (!confirmed) return setProblem('refused');
+        // Retry only a known destination. A bare room code can be reassigned.
+        if (!confirmed && bareCode) return setProblem('refused');
         setProblem('waiting');
         retry = setTimeout(check, RECONNECT_MAX_MS);
       });
@@ -143,7 +149,7 @@ export function HomeDoorGuest({
       clearTimeout(retry);
       clearInterval(renewal);
     };
-  }, [store, router.isReady, confirmed]);
+  }, [store, router.isReady, confirmed, bareCode]);
 
   // A restart can promote a lobby to a battle URL while the first read is in flight.
   // Resolve the new page through the door. The old room's storage is unrelated.

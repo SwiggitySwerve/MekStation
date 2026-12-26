@@ -24,6 +24,7 @@ import {
 import { useDeviceSignIn } from '@/pages-modules/multiplayer/useDeviceSignIn';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 import { ensureNoPassword } from '@/stores/useIdentityStore';
+import { GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 
 /** Which match it is, as far as this browser saw it in a list. */
 function WatchedMatch({
@@ -155,7 +156,14 @@ export default function SpectatePage(): React.ReactElement {
   return (
     <LobbyMatchFrame notice={sessionErrorNotice(session)}>
       <NetworkedGameSurface
-        roomHeader={<LobbyMatchHeader />}
+        roomHeader={
+          <LobbyMatchHeader
+            finished={
+              session.mirrorSession?.currentState.status ===
+              GameStatus.Completed
+            }
+          />
+        }
         fitViewport
         compactAvailability
         mirrorSession={session.mirrorSession}

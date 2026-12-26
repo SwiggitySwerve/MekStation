@@ -37,7 +37,7 @@ import {
   useIdentitySelector,
 } from '@/stores/useIdentityStore';
 
-import { gameIsOpen, openGameTab, type IGameTab } from './gameTab';
+import { openGameTab, type IGameTab } from './gameTab';
 
 const URL_PATH = '/api/multiplayer/away-games';
 const REFRESH_MS = 5000;
@@ -154,7 +154,7 @@ async function ask<T>(body?: object, signal?: AbortSignal): Promise<T> {
 const TAB_NOT_OPENED =
   'Your browser did not open a tab for the game. Open it here.';
 const GAME_IS_OPEN =
-  'This game is already open in another tab. Go to that tab, or close it to open the game again.';
+  'This game was already open in another tab. Go to that tab.';
 
 interface IAwayGamesProps {
   readonly onJoined?: () => void;
@@ -277,9 +277,10 @@ export function AwayGames({
       const { url } = await ask<{ url: string }>({ matchId }, signal);
       if (signal?.aborted) return;
       onReady?.();
-      if (!opening.go(matchId, url)) {
+      const outcome = await opening.go(matchId, url);
+      if (outcome !== 'opened') {
         setReturning(matchId);
-        setError(TAB_NOT_OPENED);
+        setError(outcome === 'reused' ? GAME_IS_OPEN : TAB_NOT_OPENED);
       }
       setTab(null);
     },
@@ -381,11 +382,6 @@ export function AwayGames({
     setWaiting(null);
     setPassword('');
     if (game.state === 'following') {
-      if (gameIsOpen(game.matchId)) {
-        setReturning(game.matchId);
-        setError(GAME_IS_OPEN);
-        return;
-      }
       void run((opening) => openGame(game.matchId, opening), game.matchId);
     } else if (game.state === 'needs-code') {
       setRequestOnly(false);

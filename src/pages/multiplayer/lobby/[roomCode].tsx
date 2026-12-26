@@ -69,6 +69,9 @@ interface IResolveError {
   readonly message: string;
 }
 
+const RESULT_MISSED =
+  'The battle is over, but its result did not reach this page. The host can show it to you.';
+
 const INVITE_FAILED = 'The invite could not be opened';
 
 /**
@@ -454,10 +457,14 @@ export default function LobbyPage(): React.ReactElement {
     resolution?.matchId ?? null,
     auth,
   );
+  const hasResult =
+    live.mirrorSession?.currentState.status === GameStatus.Completed;
   const session: typeof live = left
     ? {
         ...live,
-        status: 'ready',
+        ...(hasResult
+          ? { status: 'ready' }
+          : { status: 'closed', closedInfo: { reason: RESULT_MISSED } }),
         error: null,
         clientLifecycle: undefined,
         reconnectNow: null,
@@ -476,8 +483,6 @@ export default function LobbyPage(): React.ReactElement {
   )?.slotId;
   const [lastSeat, setLastSeat] = useState(ownSeat);
   if (ownSeat !== undefined && ownSeat !== lastSeat) setLastSeat(ownSeat);
-  const hasResult =
-    session.mirrorSession?.currentState.status === GameStatus.Completed;
   const completed = session.lobbyState?.status === 'completed' || hasResult;
   const forgetNotice = useForgetNotice(
     launchedMatchId,
@@ -661,6 +666,7 @@ export default function LobbyPage(): React.ReactElement {
           roomHeader={
             <>
               <LobbyMatchHeader
+                finished={completed}
                 finishedGuest={atDoor && completed ? exitLocation : undefined}
                 roomCode={atDoor || isMatchId(roomCode) ? undefined : roomCode}
               />

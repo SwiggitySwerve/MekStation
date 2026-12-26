@@ -21,6 +21,13 @@ it('labels the room code in view and keeps the preview warning available', () =>
   );
 });
 
+it('does not warn that a finished battle may stop early', () => {
+  render(<LobbyMatchHeader finished />);
+  expect(screen.getByText('Preview').closest('summary')).toHaveTextContent(
+    /^Preview$/,
+  );
+});
+
 it('shows no room code to a watcher', () => {
   render(<LobbyMatchHeader />);
   expect(screen.queryByText(/Room Code/)).toBeNull();

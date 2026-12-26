@@ -47,6 +47,7 @@ const page = () => (
 
 beforeEach(() => {
   window.sessionStorage.clear();
+  jest.mocked(navigateHomeEntry).mockClear();
   fetchMock.mockReset().mockResolvedValue({
     ok: true,
     json: async () => ({
@@ -189,7 +190,7 @@ it('stops the initial retry when a different game answers a running bookmark', a
     await act(async () => {
       await jest.advanceTimersByTimeAsync(RECONNECT_MAX_MS * 3);
     });
-    expect(screen.getByText('No Seat on This Device')).toBeVisible();
+    expect(screen.getByText('Join Again')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Ask to Join' })).toHaveAttribute(
       'href',
       '/?game=' + running,
@@ -260,6 +261,75 @@ it('joins the co-op campaign before one of its pages mounts', async () => {
   expect(await screen.findByText('the page')).toBeInTheDocument();
 });
 
+it.each([
+  ['/gameplay/campaigns/[id]', { id: 'camp-1' }],
+  ['/gameplay/encounters/[id]', { id: 'mission-1' }],
+])(
+  'waits out a network fault on %s and returns by itself',
+  async (pathname, query) => {
+    document.cookie = 'mekstation_door=1; Path=/';
+    mockRouter.pathname = pathname;
+    mockRouter.query = query;
+    jest.useFakeTimers();
+    try {
+      fetchMock.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          token,
+          displayName: 'Robin',
+          matchId: 'session-1',
+          roomCode: 'ABC234',
+          campaignId: 'camp-1',
+        }),
+      });
+      render(page());
+      expect(
+        await screen.findByRole('heading', { name: 'Waiting for the Host' }),
+      ).toBeVisible();
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(RECONNECT_MAX_MS);
+      });
+      expect(screen.getByText('the page')).toBeVisible();
+    } finally {
+      jest.useRealTimers();
+    }
+  },
+);
+
+it('goes to a new address of the game when the friend’s own MekStation asks', async () => {
+  document.cookie = 'mekstation_door=1; Path=/';
+  // A forgotten device: the tab still says Join Again.
+  fetchMock.mockResolvedValue({ ok: false, status: 403 });
+  const { unmount } = render(page());
+  await screen.findByRole('heading', { name: 'Join Again' });
+  const answer = jest.fn();
+  const send = (data: unknown) =>
+    fireEvent(
+      window,
+      Object.assign(new Event('message'), {
+        data,
+        ports: [{ postMessage: answer }],
+      }),
+    );
+  const type = 'mekstation:open-game';
+  const pass = '/door/enter?pass=x&game=match-1';
+  send({ type, url: 'http://elsewhere.test' + pass });
+  send({ type, url: window.location.origin + '/api/door/identity' });
+  send({ type, url: 'no address' });
+  send(null);
+  expect(answer).not.toHaveBeenCalled();
+  expect(navigateHomeEntry).not.toHaveBeenCalled();
+  send({ type, url: window.location.origin + pass });
+  expect(answer).toHaveBeenCalledTimes(1);
+  expect(navigateHomeEntry).toHaveBeenCalledWith(
+    window.location.origin + pass,
+    'replace',
+  );
+  unmount();
+  send({ type, url: window.location.origin + pass });
+  expect(answer).toHaveBeenCalledTimes(1);
+});
+
 it('refuses another campaign than the one the door is open for', async () => {
   document.cookie = 'mekstation_door=1; Path=/';
   fetchMock.mockResolvedValue({
@@ -299,9 +369,10 @@ it('gives a guest refused during page load both ways to join again', async () =>
   ).toBeVisible();
   expect(
     screen.getByText(
-      /no longer in the host’s game.*Ask to Join, or use a new invitation code/,
+      /may have removed this device, opened another game or started the battle/,
     ),
   ).toBeVisible();
+  expect(screen.getByText(/works only while the lobby is open/)).toBeVisible();
   expect(
     screen.getByRole('link', { name: 'Back to Join Options' }),
   ).toHaveAttribute('href', '/');
