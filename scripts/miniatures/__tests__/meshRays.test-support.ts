@@ -1,12 +1,19 @@
 /**
- * How many shells of a mesh a point is in.
+ * What a mesh holds, and how many of its shells a point is in.
  * @spec docs/miniature-weapon-mounts.md
  */
 import { Ray, Triangle, Vector3 } from 'three';
 
+import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
+
 import type { meshTree } from '../mounts/checks';
 
 export type Tree = ReturnType<typeof meshTree>;
+
+/** Whether there is anything to look at. A list of surfaces without a single
+ * triangle would pass every check. */
+export const hasFaces = (surfaces: readonly IMiniatureSurface[]): boolean =>
+  surfaces.some(({ indices }) => indices.length >= 3);
 
 /** How many shells the start of a ray is in. The faces ahead of it which look
  * away close a shell around it, the others open one farther on. */

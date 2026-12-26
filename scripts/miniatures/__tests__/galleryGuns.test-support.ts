@@ -28,33 +28,42 @@ export function row(location: L, names: readonly string[]): IMiniatureMount[] {
   }));
 }
 
+const launchers = [
+  'SRM 2',
+  'SRM 4',
+  'SRM 6',
+  'Streak SRM 2',
+  'Streak SRM 6',
+  'LRM 5',
+  'LRM 10',
+  'LRM 15',
+  'LRM 20',
+  'MML 3',
+  'MML 5',
+  'MML 7',
+  'MML 9',
+  'ATM 3',
+  'ATM 6',
+  'ATM 9',
+  'ATM 12',
+];
+
 /** Custom loadouts which each fitted model has to carry with a free face and
- * a clear window: a launcher of every size on both sides of the chest, and a
- * rear gun at each place for one. The 47 lasers of `sections` only count the
+ * a clear window: a launcher of every size on both sides of the chest and on
+ * both arms, and a rear gun at each place for one. The 47 lasers of `sections` only count the
  * places, and nobody builds such a mech. */
 export const customLoadouts = [
-  ...[
-    'SRM 2',
-    'SRM 4',
-    'SRM 6',
-    'Streak SRM 2',
-    'Streak SRM 6',
-    'LRM 5',
-    'LRM 10',
-    'LRM 15',
-    'LRM 20',
-    'MML 3',
-    'MML 5',
-    'MML 7',
-    'MML 9',
-    'ATM 3',
-    'ATM 6',
-    'ATM 9',
-    'ATM 12',
-  ].map((name) => ({
-    id: 'chest ' + name,
-    loadout: [L.LEFT_TORSO, L.RIGHT_TORSO].flatMap((l) => row(l, [name])),
-  })),
+  ...(
+    [
+      ['chest', L.LEFT_TORSO, L.RIGHT_TORSO],
+      ['arms', L.LEFT_ARM, L.RIGHT_ARM],
+    ] as const
+  ).flatMap(([place, ...sides]) =>
+    launchers.map((name) => ({
+      id: `${place} ${name}`,
+      loadout: sides.flatMap((l) => row(l, [name])),
+    })),
+  ),
   {
     id: 'rear',
     loadout: [L.CENTER_TORSO, L.LEFT_TORSO, L.RIGHT_TORSO].flatMap((l) =>
