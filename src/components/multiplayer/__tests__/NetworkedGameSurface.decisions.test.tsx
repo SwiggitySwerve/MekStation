@@ -5,7 +5,9 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { AwaitedPlayers } from '../NetworkedGameSurface.away';
 import {
+  ConcedeControl,
   ConcessionNotice,
+  PauseConcession,
   type IConcession,
 } from '../NetworkedGameSurface.concede';
 import { MatchPauseOverlay } from '../NetworkedGameSurface.overlays';
@@ -58,6 +60,46 @@ describe('decisions while a player is away', () => {
     expect(screen.queryByRole('button', { name: /Computer/ })).toBeNull();
   });
 
+  it('identifies a watcher across the reconnect window without offering a vote or a substitute', () => {
+    const watcher: IMatchSeat = {
+      ...seats[0],
+      kind: 'spectator',
+      slotId: 'observer',
+      occupant: { playerId: 'eve', displayName: 'Eve' },
+    };
+    const view = (reconnecting: string[], playerId = 'eve') => (
+      <AwaitedPlayers
+        seats={[...seats, watcher]}
+        playerId={playerId}
+        hostPlayerId="dana"
+        onAway={jest.fn()}
+        pendingSlots={['Bea']}
+        disconnectedSlots={['Bea']}
+        away={{
+          marked: [],
+          reconnecting,
+          votes: [{ slotId: 'Dana', by: 'dana', standIn: 'gives-up' }],
+        }}
+      />
+    );
+    const { rerender } = render(view(['bea']));
+    expect(screen.getByText('Spectating')).toBeVisible();
+    expect(screen.getByText(/After 20 seconds, Dana/)).toBeVisible();
+    expect(screen.queryByRole('button')).toBeNull();
+    rerender(view([]));
+    expect(screen.getByText('Spectating')).toBeVisible();
+    expect(screen.getByText(/Dana decides who plays for Bea/)).toBeVisible();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByText(/concede|vote|gives-up/i)).toBeNull();
+    rerender(view([], 'cal'));
+    expect(screen.queryByText('Spectating')).toBeNull();
+    rerender(view([], 'dana'));
+    expect(screen.queryByText('Spectating')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Take Over For Bea' }),
+    ).toBeEnabled();
+  });
+
   it('distinguishes agreeing from suggesting the computer and explains a presence check', () => {
     const onAway = jest.fn();
     const view = (playerId: string) => (
@@ -76,11 +118,17 @@ describe('decisions while a player is away', () => {
     );
     const { rerender } = render(view('dana'));
     const check = screen.getByRole('button', { name: 'Check on Bea' });
-    expect(check).toHaveAccessibleDescription(/30 seconds.*away/);
+    expect(check).toHaveAccessibleDescription(
+      /asks if Bea is here.*once asked.*30 seconds.*away/i,
+    );
+    expect(screen.getByText('Waiting for Bea to agree.')).toAppearBefore(
+      screen.getByText('You chose the computer.'),
+    );
+    expect(onAway).not.toHaveBeenCalled();
     expect(screen.getByText('Waiting for Bea to agree.')).toAppearBefore(check);
     rerender(view('bea'));
     expect(screen.getByText('Dana chose the computer.')).toBeVisible();
-    expect(screen.getByText('You can agree or keep waiting.')).toBeVisible();
+    expect(screen.getByText('To keep waiting, do nothing.')).toBeVisible();
     expect(screen.queryByText(/Do you agree to let/)).toBeNull();
     fireEvent.click(
       screen.getByRole('button', { name: 'Agree to Computer Control for Cal' }),
@@ -111,6 +159,44 @@ describe('private concession decisions', () => {
       onDecline={jest.fn()}
     />
   );
+
+  it('keeps concession reachable under Match Options and still asks before sending', () => {
+    const send = jest.fn();
+    render(
+      <PauseConcession>
+        <ConcedeControl enabled authorityKey="cal" onConcede={send} />
+      </PauseConcession>,
+    );
+    const options = screen.getByRole('group', { name: 'Match Options' });
+    const concede = screen.getByRole('button', { name: 'Concede' });
+    expect(options).toContainElement(concede);
+    expect(concede).toBeVisible();
+    fireEvent.click(concede);
+    expect(
+      screen.getByRole('dialog', { name: 'Concede Match?' }),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('distinguishes confirming the vote from opening the decision', () => {
+    render(vote({ ...proposal, agreed: false, open: [], by: ['Dana'] }));
+    fireEvent.click(screen.getByRole('button', { name: 'Agree to Concede' }));
+    expect(screen.getByRole('button', { name: 'Confirm Vote' })).toBeVisible();
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription(
+      /your side loses immediately/,
+    );
+    expect(onConcede).not.toHaveBeenCalled();
+  });
+
+  it('states the remaining team’s agreement once when the last unanswered teammate leaves', () => {
+    render(vote({ ...proposal, open: [] }));
+    expect(screen.getByTestId('concession-notice')).toHaveTextContent(
+      'All teammates still here and fighting have agreed.Your side loses if you confirm.',
+    );
+    expect(screen.queryByText(/No more votes/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Take Back' })).toBeEnabled();
+  });
 
   it('explains when a missing vote stops counting only for an open team proposal', () => {
     const { rerender } = render(vote(proposal));

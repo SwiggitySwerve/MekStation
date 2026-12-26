@@ -729,17 +729,17 @@ section.panel[data-battle-panel='orders'] {
     max-height: min(50cqh, var(--panel-room));
   }
 }
-/* Keep an expanded decision beside the map on desktop and below it on tall
-   phones. A floating panel would cover the zoom controls or the units.
-   With the decision closed the field remains the only in-flow child. */
+/* Live Match Details shares the field from the moment it opens. Dock it
+   beside the map on desktop and below it on phones, including while the
+   player is reading a presence check or has yet to choose a decision. */
 @media (min-width: 960px) {
   .battle[data-panel='details'] {
     flex-direction: row;
   }
 }
-.panel[data-battle-panel='details']:has(
-    [data-testid='declare-result'][open],
-    [data-testid='concede-button'][aria-expanded='true']
+.battle:not([data-finished])
+  > .panel[data-battle-panel='details']:has(
+    [data-testid='networked-surface-side']
   ) {
   @container battle (width >= 960px) {
     position: relative;
@@ -755,7 +755,7 @@ section.panel[data-battle-panel='orders'] {
     right: var(--panel-right);
     margin-inline: auto;
   }
-  @container battle (width < 480px) and (height >= 800px) {
+  @container battle (width < 480px) and (height >= 600px) {
     position: relative;
     flex: none;
     width: auto;
@@ -2096,6 +2096,31 @@ section.panel .teamList svg {
   pointer-events: auto;
   box-shadow: var(--button-rim);
   backdrop-filter: blur(5px);
+}
+/* The opening movement choice sits beside the route icon. Leave the
+   centre pair of camera turns and the right edge of the board clear. */
+.row .startMove {
+  width: max-content;
+  max-width: min(136px, 50% - 50px);
+  gap: 5px;
+  padding-inline: 7px;
+  font-size: 14px;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+@container battle (orientation: landscape) {
+  /* Facing shares the row in landscape. */
+  .row .startMove {
+    max-width: min(136px, 50% - 50px - var(--tool-step));
+  }
+}
+.row .startMove.primaryMove {
+  background-color: var(--tactical-primary);
+  color: var(--tactical-surface);
+}
+[data-presence-response] .row .primaryMove {
+  background-color: var(--tool-glass);
+  color: var(--tactical-text-strong);
 }
 .row .risk,
 .row .moveButton[data-move-step='recompose'] {

@@ -43,6 +43,25 @@ interface IConcedeControlProps {
   readonly onConcede: () => void;
 }
 
+/** Keep the optional loss action separate from waiting and substitution. */
+export function PauseConcession({
+  children,
+}: React.PropsWithChildren): React.ReactElement {
+  const title = React.useId();
+  return (
+    <div
+      role="group"
+      aria-labelledby={title}
+      className="border-border-theme mt-2 flex w-full max-w-sm flex-wrap items-center justify-between gap-2 border-t pt-2"
+    >
+      <h3 id={title} className="text-text-theme-secondary text-sm font-medium">
+        Match Options
+      </h3>
+      {children}
+    </div>
+  );
+}
+
 const STEP_LABELS = {
   propose: 'Propose to Concede',
   agree: 'Agree to Concede',
@@ -99,9 +118,11 @@ export function ConcedeControl({
       confirmLabel={
         step === 'propose'
           ? 'Send Proposal'
-          : step || sideName
-            ? label
-            : 'Concede Match'
+          : step === 'agree'
+            ? 'Confirm Vote'
+            : sideName
+              ? label
+              : 'Concede Match'
       }
       triggerClassName={
         step === 'propose'
@@ -171,7 +192,7 @@ export function ConcessionNotice({
         className="text-balance"
         action={
           answers && (
-            <div className="ml-auto flex min-w-0 flex-wrap justify-end gap-2 has-[[data-order-confirmation]]:ml-7 has-[[data-order-confirmation]]:basis-full [&_[data-order-confirmation]]:border-0 [&_[data-order-confirmation]]:bg-transparent [&_[data-order-confirmation]]:p-0">
+            <div className="ml-auto flex min-w-0 flex-wrap justify-end gap-2 has-[[data-order-confirmation]]:ml-7 has-[[data-order-confirmation]]:basis-full [&_[data-order-confirmation]]:border-0 [&_[data-order-confirmation]]:bg-transparent [&_[data-order-confirmation]]:p-0 [&_[data-order-confirmation]_button.text-danger:enabled]:text-red-200">
               {agreed && open.length > 0 ? (
                 decline
               ) : (
@@ -189,8 +210,9 @@ export function ConcessionNotice({
       >
         {complete && (
           <p>
-            No more votes are needed. Everyone still here and fighting has
-            agreed.
+            {by.length === 0
+              ? 'All teammates still here and fighting have agreed.'
+              : 'No more votes are needed. Everyone still here and fighting has agreed.'}
           </p>
         )}
         {(!complete || by.length > 0) && (

@@ -109,6 +109,7 @@ import {
 import { markBoardSelection } from './NetworkedGameSurface.boardMarks';
 import {
   ConcedeControl,
+  PauseConcession,
   ConcessionNotice,
 } from './NetworkedGameSurface.concede';
 import { NetworkedGmCorrection } from './NetworkedGameSurface.gmCorrection';
@@ -456,7 +457,7 @@ function NetworkedBattle({
     // A mission has its own rule: its host takes over from anybody at once.
     onAway: unitOwners ? undefined : onAway,
   };
-  useBackByAnyAction(awayProps);
+  const presenceResponse = useBackByAnyAction(awayProps);
   const crew = useCrewCommand({
     session: mirrorSession,
     missionOwners: unitOwners,
@@ -728,6 +729,27 @@ function NetworkedBattle({
       key={handoff ? 'handoff' : 'pause'}
       info={pauseNotice}
       rejoin={rejoin}
+      matchOptions={
+        !handoff &&
+        !unitOwners && (
+          <>
+            {concession}
+            {localSide !== null && crew.concession.kind !== 'open' && (
+              <PauseConcession>
+                <ConcedeControl
+                  enabled={!crew.offline}
+                  authorityKey={`${mirrorSession.id}:${localSide}`}
+                  sideName={shared ? freeForAllName(shared.side) : undefined}
+                  step={
+                    crew.concession.kind === 'propose' ? 'propose' : undefined
+                  }
+                  onConcede={concede}
+                />
+              </PauseConcession>
+            )}
+          </>
+        )
+      }
       footer={roomHeader}
       seats={seats}
       markedPlayerId={away?.marked.includes(playerId) ? playerId : undefined}
@@ -751,26 +773,10 @@ function NetworkedBattle({
             />
           )
         ) : (
-          <>
-            <AwaitedPlayers
-              {...awayProps}
-              pendingSlots={pauseNotice.pendingSlots}
-            />
-            {concession}
-            {localSide !== null && crew.concession.kind !== 'open' && (
-              <div className="border-border-theme w-full max-w-sm border-t pt-3">
-                <ConcedeControl
-                  enabled={!crew.offline}
-                  authorityKey={`${mirrorSession.id}:${localSide}`}
-                  sideName={shared ? freeForAllName(shared.side) : undefined}
-                  step={
-                    crew.concession.kind === 'propose' ? 'propose' : undefined
-                  }
-                  onConcede={concede}
-                />
-              </div>
-            )}
-          </>
+          <AwaitedPlayers
+            {...awayProps}
+            pendingSlots={pauseNotice.pendingSlots}
+          />
         ))}
     </MatchPauseOverlay>
   );
@@ -993,6 +999,9 @@ function NetworkedBattle({
       >
         <div
           data-testid="networked-map-viewport"
+          data-presence-response={
+            (showCrew && !paused && presenceResponse) || undefined
+          }
           inert={Boolean(pauseNotice ?? shared?.onTakeOver)}
           // Nothing of the board may lie above the cover.
           className={`grid h-full grid-cols-1 grid-rows-[auto_minmax(0,1fr)] ${pauseNotice || handoff ? 'isolate' : ''} ${handoff ? 'invisible' : ''}`}

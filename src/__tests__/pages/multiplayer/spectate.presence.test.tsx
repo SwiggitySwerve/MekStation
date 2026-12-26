@@ -121,7 +121,7 @@ it('announces only the public handover in the same live region with no visible u
   mockSession = watch();
   const { rerender } = render(<SpectatePage />);
   const before = screen.queryByTestId('unit-control-notice');
-  expect(screen.queryByText(/plays for them/)).toBeNull();
+  expect(screen.queryByText(/plays for Guest/)).toBeNull();
 
   const { turn, phase } = mockSession.mirrorSession.currentState;
   const change = createUnitControlChangedEvent({
@@ -144,7 +144,7 @@ it('announces only the public handover in the same live region with no visible u
   expect(notice.closest('[inert], [aria-hidden="true"]')).toBeNull();
   expect(notice).toBeVisible();
   expect(notice.textContent).toBe(
-    'Guest is away. Rival plays for them until the next phase after they return.',
+    'Rival plays for Guest. Guest regains control next phase after returning.',
   );
   expect(
     screen.queryByRole('button', { name: /take over|concede|agree|give up/i }),

@@ -107,6 +107,44 @@ describe('EventLogDisplay floating drawer', () => {
     });
   });
 
+  it('labels movement and both initiative rolls without guessing a winner or a first mover', () => {
+    const [roll, move] = makeLog(2);
+    renderFloating(0, {
+      events: [
+        {
+          ...roll,
+          payload: {
+            playerRoll: 9,
+            opponentRoll: 4,
+            playerModifier: 1,
+            playerTotal: 10,
+            winner: GameSide.Opponent,
+            movesFirst: GameSide.Player,
+          },
+        },
+        move,
+      ],
+    });
+    fireEvent.click(trigger());
+    const entries = screen.getAllByTestId('event-row');
+    // The opposing modifier is private. Only the recorded winner is known,
+    // and the player who won has yet to choose the acting order.
+    expect(entries[1]).toHaveAttribute(
+      'title',
+      expect.stringContaining('Opponent wins'),
+    );
+    expect(entries[1]).not.toHaveTextContent(/wins|first/);
+    const rows = entries.map((row) => {
+      const copy = row.cloneNode(true) as HTMLElement;
+      copy.querySelectorAll('.sr-only').forEach((node) => node.remove());
+      return copy.textContent?.replace(/\s+/g, ' ').trim();
+    });
+    expect(rows).toEqual([
+      'ATL-7K Movement 2 MP',
+      'Initiative Player 9 + 1 = 10 vs Opponent 4',
+    ]);
+  });
+
   it('distinguishes grouped entries from the source event count', () => {
     const events = [
       createGameStartedEvent('evwin', 0, GameSide.Player),

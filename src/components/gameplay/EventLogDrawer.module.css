@@ -100,7 +100,7 @@
   font-size: 16px;
 }
 .drawer input[type='search']::placeholder {
-  color: var(--text-secondary);
+  color: var(--text-primary);
   opacity: 1;
 }
 .drawer h3,
@@ -112,7 +112,13 @@
   min-height: 2rem;
   overflow-wrap: anywhere;
 }
-@media (pointer: coarse) {
+.drawer [data-testid='event-row'] [data-ui-icon],
+.drawer [data-testid='event-log-close'] [data-ui-icon] {
+  /* Shared inline icons set their own dimensions. */
+  width: 1.25rem !important;
+  height: 1.25rem !important;
+}
+@media (pointer: coarse), (max-width: 599.98px) {
   .drawer [data-testid='event-row'] {
     min-height: 2.75rem;
   }

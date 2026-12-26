@@ -184,7 +184,7 @@ describe('co-op unit control on the battle screen', () => {
     ],
     [
       'pid_guest',
-      'The host commands Atlas and Locust for now. You take over again at the start of the next phase.',
+      'The host commands Atlas and Locust. You regain control next phase.',
     ],
   ])('tells %s who commands the missing player units', (playerId, sentence) => {
     renderFor(playerId, taken);
@@ -227,7 +227,9 @@ describe('co-op unit control on the battle screen', () => {
       'pid_guest',
       control(battle, 'pid_ally', 'owner-disconnected', ['player-2']),
     );
-    expect(notice()).toHaveTextContent('A teammate commands Locust for now.');
+    expect(notice()).toHaveTextContent(
+      'A teammate commands Locust. You regain control next phase.',
+    );
   });
 
   it.each([
@@ -238,20 +240,23 @@ describe('co-op unit control on the battle screen', () => {
     expect(notice()).toHaveTextContent(sentence);
   });
 
-  it('leads with my next-phase return when a teammate already has control back', () => {
+  it('keeps a teammate’s return in the log while I wait for the next phase', () => {
     const bothAway = control(taken, 'pid_host', 'owner-disconnected', [
       'player-3',
     ]);
     renderFor('pid_ally', control(bothAway, 'pid_guest', 'owner-returned'));
     expect(notice().firstElementChild).toHaveTextContent(
-      'The host commands Awesome for now.',
+      'The host commands Awesome. You regain control next phase.',
     );
-    expect(notice().lastElementChild).toHaveTextContent(
-      'A player is back and commands Atlas and Locust again.',
-    );
+    expect(notice().children).toHaveLength(1);
+    fireEvent.click(screen.getByTestId('compact-menu'));
+    fireEvent.click(screen.getByTestId('event-log-toggle'));
+    const history = screen.getByTestId('event-log-content');
+    expect(history).toHaveTextContent(/Atlas.*player is back/);
+    expect(history).toHaveTextContent(/Locust.*player is back/);
   });
 
-  it('announces my own handback before another player’s return', () => {
+  it('announces only my own handback in a success banner when two players return', () => {
     const bothAway = control(taken, 'pid_host', 'owner-disconnected', [
       'player-3',
     ]);
@@ -263,9 +268,8 @@ describe('co-op unit control on the battle screen', () => {
     expect(notice().firstElementChild).toHaveTextContent(
       'Welcome back. You command Awesome again.',
     );
-    expect(notice().lastElementChild).toHaveTextContent(
-      'A player is back and commands Atlas and Locust again.',
-    );
+    expect(notice().firstElementChild).toHaveClass('text-emerald-100');
+    expect(notice().children).toHaveLength(1);
   });
 
   it('tells the owner once that their unit is not theirs yet', () => {
@@ -554,6 +558,10 @@ describe('two players on one side of a hosted match', () => {
         reason: 'owner-disconnected',
       }),
     );
+    show('pid_bea', taken);
+    expect(notice().textContent).toBe('You regain Locust next phase.');
+    expect(notice().firstElementChild).toHaveClass('text-amber-100');
+    cleanup();
     show('pid_cal', taken);
     expectAboveMap(notice());
     expect(notice()).toHaveTextContent(
@@ -583,6 +591,9 @@ describe('two players on one side of a hosted match', () => {
     expect(concede).toBeEnabled();
     const reason = within(concession).getByText(/Only your side sees this/);
     expect(reason).toBeVisible();
+    expect(reason).toHaveTextContent(
+      'Only your side sees this proposal. All teammates here and fighting must agree.',
+    );
     // Keep the reason beside the button, with wrapping for very narrow panels.
     expect(concession).toHaveClass('flex', 'flex-wrap', 'items-center');
     expect(reason).not.toHaveClass('basis-full');
@@ -713,7 +724,7 @@ describe('two players on one side of a hosted match', () => {
       ).toHaveClass('sr-only');
       const waiting = screen.getByTestId('sp-advance-phase-button');
       expect(waiting).toHaveAccessibleName('Waiting for Dana');
-      expect(waiting).toHaveTextContent('Dana’s turn');
+      expect(waiting).toHaveTextContent('Dana’s Turn');
       expect(within(waiting).getByText('Atlas')).toBeVisible();
       expect(waiting).toHaveAccessibleDescription(teammateActiveReason('Dana'));
       expect(button('Decline')).toBeNull();
@@ -866,7 +877,7 @@ describe('two players on one side of a hosted match', () => {
         'You and Bea must agree on who plays for Cal.',
       );
       expect(text()).toHaveTextContent('Bea chose the computer.');
-      expect(text()).toHaveTextContent('You can agree or keep waiting.');
+      expect(text()).toHaveTextContent('To keep waiting, do nothing.');
       expect(
         overlay().getByRole('button', {
           name: 'Agree to Computer Control for Cal',
@@ -918,6 +929,11 @@ describe('two players on one side of a hosted match', () => {
 
     it('lets a player without a teammate here concede, after a question', () => {
       show('pid_cal', battle, pausedFor('alpha-2'));
+      const options = overlay().getByRole('group', { name: 'Match Options' });
+      expect(overlay().getByText(/nobody loses/)).toAppearBefore(options);
+      expect(
+        within(options).getByRole('button', { name: 'Concede' }),
+      ).toBeVisible();
       press('Concede');
       fireEvent.click(screen.getByTestId('concede-button-confirm'));
       expect(onSendGameIntent).toHaveBeenCalledTimes(1);
@@ -1078,6 +1094,9 @@ describe('two players on one side of a hosted match', () => {
     it('reads it on the board while somebody plays for them', () => {
       show('pid_bea', battle, null, marked);
       expect(screen.getByText('You are marked as away.')).toBeVisible();
+      expect(screen.getByTestId('networked-map-viewport')).toHaveAttribute(
+        'data-presence-response',
+      );
       fireEvent.click(screen.getByRole('button', { name: 'I Am Back' }));
       expect(onAway).toHaveBeenCalledWith({ kind: 'EndAway' });
     });
@@ -1104,11 +1123,17 @@ describe('two players on one side of a hosted match', () => {
         );
       } else {
         expectAboveMap(here);
+        expect(screen.getByTestId('networked-map-viewport')).toHaveAttribute(
+          'data-presence-response',
+        );
       }
       fireEvent.keyDown(document.body, { key: 'a' });
       expect(onAway).toHaveBeenCalledWith({ kind: 'EndAway' });
       cleanup();
       show('pid_dana', battle, paused, asked);
+      expect(screen.getByTestId('networked-map-viewport')).not.toHaveAttribute(
+        'data-presence-response',
+      );
       expect(screen.getByText(/^Waiting for Bea to respond\./)).toBeVisible();
       expect(screen.queryByRole('button', { name: 'Check on Bea' })).toBeNull();
     });

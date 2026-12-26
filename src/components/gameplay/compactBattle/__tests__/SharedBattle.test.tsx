@@ -145,13 +145,20 @@ it.each([390, 1440])(
     render(<NetworkedGameSurface {...peer} />);
     const orders = screen.getByTestId('compact-orders');
     expect(orders).toHaveAccessibleName(/Plot or stay/);
-    expect(within(orders).getByText('Move')).toBeVisible();
+    const label = width === 390 ? 'Move or Pass' : 'Move';
+    expect(within(orders).getByText(label)).toBeVisible();
+    expect(orders).toHaveAccessibleName(new RegExp(label));
+    expect(orders.querySelector('[data-icon-name="route"]')).toBeVisible();
+    expect(orders).toHaveClass('startMove', 'primaryMove');
     expect(screen.getByRole('button', { name: 'Shut Down' })).toBeEnabled();
     if (width === 390) {
-      expect(within(orders).getByText('or Pass')).toBeVisible();
+      expect(
+        screen.queryByRole('button', { name: 'Pass Activation' }),
+      ).toBeNull();
       fireEvent.click(orders);
+      expect(orders).not.toHaveClass('primaryMove');
     } else {
-      expect(within(orders).queryByText('or Pass')).toBeNull();
+      expect(orders).not.toHaveTextContent('or Pass');
     }
     expect(peer.onSendGameIntent).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Pass Activation' }));
@@ -173,7 +180,7 @@ it('announces whose turn it is and keeps the phase action unavailable while wait
   expect(waiting).toBeDisabled();
   expect(waiting).toHaveAccessibleName('Waiting for opponent');
   expect(waiting.closest('[role="status"]')).toHaveTextContent(
-    'Opponent’s turn',
+    'Opponent’s Turn',
   );
   fireEvent.click(waiting);
   expect(peer.onSendGameIntent).not.toHaveBeenCalled();
@@ -221,6 +228,9 @@ it('reviews hosted Eject and Concede beside the sender, never over the map', () 
   const concede = details.getByTestId('concede-button');
   fireEvent.click(concede);
   const review = details.getByRole('group', { name: 'Concede Match?' });
+  const movement = screen.getByTestId('compact-orders');
+  expect(movement).toBeEnabled();
+  expect(movement).not.toHaveClass('primaryMove');
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(within(review).getByTestId('concede-button-cancel')).toHaveFocus();
   fireEvent.click(details.getByTestId('concede-button-cancel'));
