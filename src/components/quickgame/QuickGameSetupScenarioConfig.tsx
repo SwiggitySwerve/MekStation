@@ -6,15 +6,12 @@ import type {
 } from '@/types/quickgame';
 
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
+import { CoreRuleFolds } from '@/components/gameplay/CoreRuleFolds';
 import { Button, Card, Select } from '@/components/ui';
-import { Disclosure } from '@/components/ui/Disclosure';
 import { Switch } from '@/components/ui/Switch';
 import {
   BATTLE_SETUP_RULES,
-  CORE_RULES,
-  CORE_RULES_HEADING,
   isSetupRuleOn,
-  ruleGroupTitle,
   withSetupRule,
   type IBattleSetupRule,
 } from '@/constants/scenario/battleSetupRules';
@@ -259,11 +256,7 @@ function BattleRulesControl({
   return (
     <>
       {BATTLE_SETUP_RULES.map(ruleSwitch)}
-      <Disclosure
-        title={ruleGroupTitle(CORE_RULES_HEADING, CORE_RULES, chosen)}
-      >
-        <div className="space-y-6">{CORE_RULES.map(ruleSwitch)}</div>
-      </Disclosure>
+      <CoreRuleFolds stored={chosen} renderRule={ruleSwitch} />
     </>
   );
 }

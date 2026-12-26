@@ -23,7 +23,7 @@ import {
   CLEAR_TURRET_JAM_ORDER,
   clearWeaponJamOrder,
   stealthArmorOrder,
-  UNIT_ORDER_TEXT,
+  unitOrderText,
 } from '../../unitSystemOrders';
 import {
   activeUnitTurnAvailability,
@@ -63,6 +63,7 @@ export function buildUnitSystemCommands(
     | 'activeUnitOrders'
     | 'activeUnitCharges'
     | 'activeUnitDetonation'
+    | 'activeUnitAttacksWhileClearing'
   >,
 ): readonly ITacticalCommand[] {
   return [
@@ -76,6 +77,7 @@ export function buildUnitSystemCommands(
     ...(ctx?.activeUnitOrders ?? []).map((order) =>
       unitOrderCommand(
         order,
+        ctx?.activeUnitAttacksWhileClearing,
         order === 'detonate' ? ctx?.activeUnitDetonation : undefined,
       ),
     ),
@@ -87,9 +89,10 @@ export const UNIT_ORDER_COMMAND = 'facing.order';
 
 function unitOrderCommand(
   order: OfferedUnitOrder,
+  attacksWhileClearing?: true,
   amount?: ICommandAmount,
 ): ITacticalCommand {
-  const { label, detail } = UNIT_ORDER_TEXT[order];
+  const { label, detail } = unitOrderText(order, attacksWhileClearing);
   return {
     ...ClearTurretJamCommand,
     id: `${UNIT_ORDER_COMMAND}.${order}`,

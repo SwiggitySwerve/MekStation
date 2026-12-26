@@ -47,7 +47,11 @@ import {
 } from './helpers/gmTwoPlayerRewind';
 import { viewerHeadFromFrames } from './helpers/gmTwoPlayerViewerHead';
 import { plotHostedWalk } from './helpers/hostedMovementBudget';
-import { battleAdvance, openBattleDetails } from './helpers/sharedBattle';
+import {
+  battleAdvance,
+  openBattleDetails,
+  showEventLogToggle,
+} from './helpers/sharedBattle';
 
 const SPECTATOR_PASSWORD = 'RewindPackSpec123!';
 
@@ -100,6 +104,17 @@ test('E2E-40 combat rewind creates replacement branch @rewind-pack @E2E-40', asy
     );
     await expect(pass(match.hostPage)).toBeEnabled({ timeout: 20_000 });
     await expect(pass(match.guestPage)).toHaveCount(0);
+    // The other player reads it at once, and in the log after a reload.
+    const { guestPage } = match;
+    await expect(guestPage.getByTestId('intent-notice-toast')).toHaveText(
+      'The game master went back to Turn 1, Movement.',
+    );
+    await guestPage.reload();
+    await (await showEventLogToggle(guestPage)).click();
+    await expect(
+      guestPage.getByText('Back to Turn 1, Movement (GM)'),
+    ).toBeVisible();
+    await expect(guestPage.getByTestId('intent-notice-toast')).toHaveCount(0);
   });
 });
 

@@ -193,6 +193,7 @@ export default function SpectatePage(): React.ReactElement {
         closedInfo={session.closedInfo}
         onReconnect={session.reconnectNow}
         intentError={session.intentError}
+        wentBackTo={session.wentBackTo}
         onClearIntentError={session.clearIntentError}
         onSendGameIntent={session.sendGameIntent}
         clientLifecycle={session.clientLifecycle}

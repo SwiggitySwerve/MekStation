@@ -136,6 +136,7 @@ export function wireViewer(
     },
     url: 'ws://wired-viewer.test/socket',
     setClosedInfo: ignoreState,
+    setWentBackTo: ignoreState,
     setClientLifecycle: lifecycle.set,
     setError: ignoreState,
     setEvents: cell<readonly unknown[]>([]).set,

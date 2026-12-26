@@ -3,6 +3,7 @@ import type {
   ICriticalHitResolvedPayload,
 } from '@/types/gameplay';
 
+import { isAutocannon } from '../autocannonModes';
 import { isRiscPulseModuleName } from '../riscPulseModule';
 
 export function normalizeEquipmentText(value: string): string {
@@ -25,16 +26,7 @@ export function isRiscLaserPulseModuleLinkedCritical(
 export function isAutocannonCriticalComponent(
   payload: ICriticalHitResolvedPayload,
 ): boolean {
-  const text =
-    `${payload.weaponId ?? ''} ${payload.componentName}`.toLowerCase();
-  return (
-    /\b(?:uac|rac|ac)\s*\/?\s*\d+\b/.test(text) ||
-    /\b(?:ultra|rotary)\s+ac\s*\/?\s*\d+\b/.test(text) ||
-    /\blb[\s-]?\d+[\s-]?x\s*ac\b/.test(text) ||
-    /\blb[\s-]?x\s*ac\s*\/?\s*\d+\b/.test(text) ||
-    /\bauto\s*cannon\s*\/?\s*\d+\b/.test(text) ||
-    /\bautocannon\s*\/?\s*\d+\b/.test(text)
-  );
+  return isAutocannon(payload.weaponId ?? '', payload.componentName);
 }
 
 export function artemisFcsKindForComponent(

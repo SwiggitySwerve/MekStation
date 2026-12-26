@@ -221,6 +221,7 @@ describe('linkHostedEncounter', () => {
       { turnLimit: config.turnLimit + 1 },
       { optionalRules: ['fog'] },
       { terrain: TerrainPreset.Rough },
+      { mapNumber: 7 },
       { board: BOARD },
     ]) {
       expect(

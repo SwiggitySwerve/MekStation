@@ -6,6 +6,7 @@
 import { z } from 'zod';
 
 import { TerrainPreset } from '@/types/encounter';
+import { mapNumberSchema } from '@/types/gameplay/BattleLimits';
 import { FOG_DETAILS } from '@/types/gameplay/FogView';
 import { importedBoardSchema } from '@/utils/gameplay/importedBoard';
 
@@ -17,7 +18,10 @@ const HIDDEN_KEY = 'mekstation.campaign.missionHidden';
 const draftSchema = z.object({
   battle: z.string(),
   ground: z.union([
-    z.strictObject({ terrain: z.enum(TerrainPreset) }),
+    z.strictObject({
+      terrain: z.enum(TerrainPreset),
+      mapNumber: mapNumberSchema.optional(),
+    }),
     z.strictObject({ board: importedBoardSchema }),
   ]),
 });

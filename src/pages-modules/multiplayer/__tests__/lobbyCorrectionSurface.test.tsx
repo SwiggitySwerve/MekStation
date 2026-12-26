@@ -189,6 +189,7 @@ function activeSession(): IUseMultiplayerSessionResult {
     lastSeq: -1,
     mirrorSession: mirror,
     mirrorEvents: events,
+    wentBackTo: null,
     mirrorBlocked: null,
     sendGameIntent: jest.fn(() => true),
     intentError: null,

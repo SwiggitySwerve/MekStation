@@ -87,6 +87,7 @@ function resolvePhysicalDamageResult(
 ): PhysicalDamageResult {
   const damageState = buildDamageState(
     options.unitBefore,
+    options.state.phase,
     options.sourceUnitId === options.unitId || !options.sourceUnitId
       ? undefined
       : options.state.units[options.sourceUnitId]?.position,

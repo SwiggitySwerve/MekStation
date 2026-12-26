@@ -19,20 +19,13 @@ import { itemAt } from '@/utils/indexed';
 import type { IIndirectFireProjection } from './combatProjection.indirectFire';
 import type { ICombatLineOfSightContext } from './combatProjection.los';
 
-import { flightAttackModifier } from './aerospace/flightAttack';
 import { buildSecondaryTargetState } from './attackTargets';
-import {
-  buildC3TargetingOptions,
-  buildEnvironmentalAttackModifiers,
-} from './combatProjection.conditions';
+import { buildC3TargetingOptions } from './combatProjection.conditions';
+import { buildAttackContextModifiers } from './combatProjection.contextModifiers';
 import {
   boardNarcPodModifiers,
   isTagDesignatorWeapon,
 } from './designatorMarkers';
-import {
-  ghostTargetEffect,
-  ghostTargetModifiers,
-} from './electronicWarfare/ghostTargets';
 import { directMortarModifiers } from './indirectFire';
 import { loadedSemiGuided } from './indirectFireSemiGuided';
 import { impossibleRangeModifier } from './toHit/rangeModifiers';
@@ -40,14 +33,8 @@ export { deriveIndirectFireProjection } from './combatProjection.indirectFire';
 import { minimumRangeForWeapons } from './combatProjection.targeting';
 import { isGroundToGroundGameAttack } from './groundToGround';
 import { terrainFeaturesAt } from './sessionTerrain';
-import { unitAbilityIds } from './spaModifiers/canonicalize';
 import { rangedTargetNumber } from './toHit/aggregation';
 import { calculateVolleyToHit } from './toHit/c3';
-import {
-  calculateEnhancedImagingTerrainModifier,
-  calculateInterveningTerrainModifier,
-} from './toHit/environmentModifiers';
-import { probeWoodsRelief } from './toHit/probeRelief';
 import {
   applySemiGuidedTag,
   semiGuidedTagPreviewNote,
@@ -87,6 +74,7 @@ interface IToHitProjectionResult {
   readonly c3BenefitApplied?: boolean;
   readonly c3SpotterId?: string | null;
   readonly c3SpotterRange?: number | null;
+  readonly c3UnderEcm?: true;
 }
 
 type UnitState = IGameState['units'][string];
@@ -110,65 +98,6 @@ function formatToHitReason(
         `${modifier.name} ${modifier.value >= 0 ? '+' : ''}${modifier.value}`,
     )
     .join(', ')}`;
-}
-
-export function buildAttackContextModifiers({
-  state,
-  attackerUnit,
-  targetUnit,
-  targetTerrainModifier,
-  targetTerrainFeatures = [],
-  interveningTerrainEffects,
-  environmentalConditions,
-  weapon,
-}: {
-  readonly state: IGameState;
-  readonly attackerUnit: IGameState['units'][string];
-  readonly targetUnit: IGameState['units'][string];
-  readonly targetTerrainModifier?: IToHitModifierDetail | null;
-  readonly targetTerrainFeatures?: readonly ITerrainFeature[];
-  readonly interveningTerrainEffects: readonly ILOSInterveningTerrainEffect[];
-  readonly environmentalConditions?: IEnvironmentalConditions;
-  readonly weapon?: Pick<IWeaponStatus, 'id' | 'name'>;
-}): readonly IToHitModifierDetail[] {
-  return [
-    calculateInterveningTerrainModifier(interveningTerrainEffects),
-    targetTerrainModifier,
-    calculateEnhancedImagingTerrainModifier({
-      abilities: unitAbilityIds(attackerUnit),
-      neuralInterfaceActive: attackerUnit.neuralInterfaceActive,
-      targetTerrain: targetTerrainFeatures,
-      target: targetUnit,
-      interveningEffects: interveningTerrainEffects,
-    }),
-    probeWoodsRelief({
-      state,
-      attackerId: attackerUnit.id,
-      targetId: targetUnit.id,
-      interveningEffects: interveningTerrainEffects,
-      targetTerrain: targetTerrainFeatures,
-    }),
-    ...ghostTargetModifiers(
-      ghostTargetEffect(state, attackerUnit, targetUnit),
-      {
-        isTag: weapon !== undefined && isTagDesignatorWeapon(weapon),
-        followsTag:
-          targetUnit.tagDesignated === true &&
-          weapon !== undefined &&
-          loadedSemiGuided(usableAmmo(attackerUnit), weapon),
-      },
-    ),
-    flightAttackModifier(attackerUnit, targetUnit, weapon?.name),
-    ...buildEnvironmentalAttackModifiers({
-      environmentalConditions,
-      weapon,
-      attackerUnit,
-      targetUnit,
-    }),
-  ].filter(
-    (modifier): modifier is IToHitModifierDetail =>
-      modifier !== null && modifier !== undefined,
-  );
 }
 
 function buildProjectionAttackerState(
@@ -400,6 +329,9 @@ export function deriveToHitProjection(
       targetTerrainFeatures: terrainFeaturesAt(input.grid, targetUnit.position),
       interveningTerrainEffects,
       environmentalConditions: input.environmentalConditions,
+      ...(input.indirectFire?.available && {
+        lineFrom: input.indirectFire.spotterId,
+      }),
       weapon: weapons[0],
     }),
   });
@@ -426,5 +358,6 @@ export function deriveToHitProjection(
     c3BenefitApplied: c3Result?.benefitApplied,
     c3SpotterId: c3Result?.spotterId,
     c3SpotterRange: c3Result?.spotterRange,
+    c3UnderEcm: c3Result?.underEcm,
   };
 }

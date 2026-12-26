@@ -4,7 +4,7 @@ import { AcquisitionsPanel } from '@/components/campaign/command/AcquisitionsPan
 import { PartsStoresPanel } from '@/components/campaign/command/PartsStoresPanel';
 import { useDayWarningGate } from '@/components/campaign/useDayWarningGate';
 import { useStarMap } from '@/components/campaign/useStarMap';
-import { shownArrival } from '@/lib/campaign/acquisition/heldDeliveries';
+import { ordersAsShown } from '@/lib/campaign/acquisition/heldDeliveries';
 import { orderableParts } from '@/lib/campaign/acquisition/orderableParts';
 import { partAvailability } from '@/lib/campaign/acquisition/partTechnology';
 import { searchOdds } from '@/lib/campaign/acquisition/searchOdds';
@@ -141,16 +141,7 @@ export default function AcquisitionsPage(): React.ReactElement {
               campaign.currentDate.getUTCFullYear(),
             )
           }
-          shoppingList={{
-            items: shoppingList.items.map((item) =>
-              item.status === 'in_transit' && item.deliveryDate
-                ? {
-                    ...item,
-                    deliveryDate: shownArrival(campaign, item.deliveryDate),
-                  }
-                : item,
-            ),
-          }}
+          shoppingList={ordersAsShown(campaign)}
           partsInventory={partsInventory}
           repairNeeds={partsNeeded(
             campaign.repairQueue,

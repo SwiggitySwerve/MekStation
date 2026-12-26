@@ -70,6 +70,11 @@ const MUTATIONS: Readonly<
     (p) => (p['pilot'] = 'gunner'),
     (p) => (p['awake'] = 'yes'),
   ],
+  consciousness_rolled: [
+    (p) => delete p['roll'],
+    (p) => (p['pilot'] = 'gunner'),
+    (p) => (p['awake'] = 'yes'),
+  ],
   unit_destroyed: [
     (p) => delete p['unitId'],
     (p) => (p['salvageable'] = true),

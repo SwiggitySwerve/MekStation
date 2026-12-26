@@ -41,6 +41,8 @@ interface IHeatShot {
   readonly damage: number;
   /** `Heat` for a flamer set to heat, and for a rack that fires infernos. */
   readonly mode?: WeaponFireMode;
+  /** What a flamer that also heats does before a building shelters the target. */
+  readonly flameDamage?: number;
 }
 
 interface IHitEffect {
@@ -51,6 +53,36 @@ interface IHitEffect {
 /** A flamer or fluid gun that can heat its target instead of damaging it. */
 export function isFlamer(weaponId: string, weaponName?: string): boolean {
   return /flamer/i.test(weaponTypeText(weaponId, weaponName));
+}
+
+/**
+ * Whether the unit's flamer damages and heats at once, as the Core house rule
+ * has it. A platoon's still does one or the other (MegaMek 48fcb2f64
+ * FlamerHandler.java:86-95, InfantryWeapon.java:324-372).
+ */
+export function heatsAndDamages(
+  unit:
+    | Partial<Pick<IUnitGameState, 'combatState' | 'coreFlamers'>>
+    | undefined,
+  weaponId: string,
+  weaponName?: string,
+): boolean {
+  return (
+    unit?.coreFlamers === true &&
+    unit.combatState?.kind !== 'platoon' &&
+    isFlamer(weaponId, weaponName)
+  );
+}
+
+/** The shot, with the damage its flames are counted by if it heats as well. */
+export function withFlames<Shot extends IHeatShot>(
+  shooter: Parameters<typeof heatsAndDamages>[0],
+  shot: Shot,
+  flameDamage = shot.damage,
+): Shot {
+  return heatsAndDamages(shooter, shot.weaponId, shot.weaponName)
+    ? { ...shot, flameDamage }
+    : shot;
 }
 
 /**
@@ -211,13 +243,19 @@ export function hitEffect(
   optionalRules?: readonly string[],
 ): IHitEffect {
   if (!tracksHeat(target)) return { damage: shot.damage };
-  const heatOnly = shot.mode === 'Heat';
-  const heat = heatOnly ? heatInsteadOfDamage(shot) : plasmaHeat(shot, d6);
+  const { flameDamage } = shot;
+  const flames = flameDamage !== undefined;
+  const heatOnly = shot.mode === 'Heat' && !flames;
+  const heat = flames
+    ? flamerHeat({ ...shot, damage: flameDamage })
+    : heatOnly
+      ? flamerHeat(shot)
+      : plasmaHeat(shot, d6);
   if (heat === undefined) return { damage: shot.damage };
   const damage = heatOnly ? 0 : shot.damage;
   // The armor that is left once the hit is on it, so after reflective armor
-  // has halved it (PlasmaRifleHandler.java:81,101). Only a plasma hit does
-  // damage here, and it is an energy hit.
+  // has halved it (PlasmaRifleHandler.java:81,101). Only plasma and flames do
+  // damage here, and both are energy hits.
   const armor = target.armor[location] ?? 0;
   const armorType = target.armorTypeByLocation?.[location];
   const armorLeft =
@@ -242,11 +280,7 @@ function plasmaHeat(shot: IHeatShot, d6: D6Roller): number | undefined {
 }
 
 /** An ER flamer heats for half its damage (FlamerHandlerHelper.java:60-63). */
-function heatInsteadOfDamage({
-  weaponId,
-  weaponName,
-  damage,
-}: IHeatShot): number {
+function flamerHeat({ weaponId, weaponName, damage }: IHeatShot): number {
   return /\ber[\s-]?flamer/i.test(weaponTypeText(weaponId, weaponName))
     ? Math.max(1, Math.floor(damage / 2))
     : damage;

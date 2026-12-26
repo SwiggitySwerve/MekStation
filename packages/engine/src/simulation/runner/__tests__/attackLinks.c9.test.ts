@@ -20,7 +20,10 @@ describe('C9 runner commits', () => {
     const after = applyDamageResultToState(
       before,
       'a',
-      { ...buildDamageState(before.units.a), destroyed: true },
+      {
+        ...buildDamageState(before.units.a, GamePhase.WeaponAttack),
+        destroyed: true,
+      },
       { unitDestroyed: true, locationDamages: [], destructionCause: 'damage' },
     );
     expect(after.units.a.destroyed).toBe(true);
