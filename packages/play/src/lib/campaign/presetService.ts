@@ -1,8 +1,10 @@
 import {
   createDefaultCampaignOptions,
+  type ICampaign,
   type ICampaignOptions,
 } from '@/types/campaign/Campaign';
 import {
+  ALL_PRESETS,
   CampaignPreset,
   PRESET_CASUAL,
   PRESET_STANDARD,
@@ -68,6 +70,18 @@ export function applyPreset(
     ...presetDef.overrides,
   };
 }
+
+/** The preset a campaign was made from; one that never stored it has Custom. */
+export const presetOf = ({
+  activePreset,
+}: Pick<ICampaign, 'activePreset'>): IPresetDefinition =>
+  ALL_PRESETS.find(({ id }) => id === activePreset) ?? PRESET_CUSTOM;
+
+/** What a campaign made today from the same preset and type starts with. */
+export const newCampaignOptions = (
+  campaign: Pick<ICampaign, 'activePreset' | 'campaignType'>,
+): ICampaignOptions =>
+  applyPreset(presetOf(campaign).id, campaign.campaignType);
 
 export function exportPreset(options: ICampaignOptions): string {
   return JSON.stringify(options, null, 2);

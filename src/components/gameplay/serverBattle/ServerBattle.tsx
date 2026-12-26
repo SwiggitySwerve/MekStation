@@ -59,6 +59,7 @@ export interface IServerBattleProps {
   readonly mode: IServerBattleControls['mode'];
   readonly viewerId?: string;
   readonly paused?: boolean;
+  readonly wentBackTo?: IServerBattleControls['wentBackTo'];
   /** Set for somebody who only watches: shown instead of the orders. */
   readonly watching?: React.ReactNode;
   readonly detailsAction?: React.ReactNode;
@@ -137,12 +138,16 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
   const { playerAdapted } = props;
   // Only this player's own catalog loadouts are known to the screen.
   const { units } = session.currentState;
+  const grid = useMemo(
+    () => createRecoveredGridFromSession(session),
+    [session],
+  );
   const weaponsOf = useCallback(
     (id: string) => {
       const own = playerAdapted?.find((unit) => unit.id === id);
-      return own ? weaponsNow(own.weapons, units[id]) : [];
+      return own ? weaponsNow(own.weapons, units[id], grid) : [];
     },
-    [playerAdapted, units],
+    [playerAdapted, units, grid],
   );
   const tonnageOf = useCallback(
     (id: string) => playerAdapted?.find((unit) => unit.id === id)?.tonnage,
@@ -181,6 +186,7 @@ function ProjectedBattle({
   viewerId,
   mode,
   paused,
+  wentBackTo,
   watching,
   detailsAction,
   details,
@@ -209,11 +215,11 @@ function ProjectedBattle({
     const own = (playerAdapted ?? []).filter(
       (u) => present[u.id]?.side === playerSide,
     );
+    const grid = createRecoveredGridFromSession(session);
     const mounts = new Map(
-      own.map((u) => [u.id, weaponsNow(u.weapons, state.units[u.id])]),
+      own.map((u) => [u.id, weaponsNow(u.weapons, state.units[u.id], grid)]),
     );
     const { movementByUnit, tonnageByUnit } = projectAdaptedUnits(own);
-    const grid = createRecoveredGridFromSession(session);
     const read: IGameplaySessionPort = {
       getGrid: () => grid,
       getSession: () => session,
@@ -312,6 +318,7 @@ function ProjectedBattle({
         paused,
         watching,
         detailsAction,
+        wentBackTo,
         source,
         details,
         detailsLabel: mode === 'hosted' ? 'Match Details' : 'Campaign',

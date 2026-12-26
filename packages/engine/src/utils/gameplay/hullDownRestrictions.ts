@@ -2,9 +2,11 @@ import type {
   VehicleLocation,
   VTOLLocation,
 } from '@/types/construction/UnitLocation';
+import type { CombatLocation } from '@/types/gameplay/CombatLocationTypes';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
 import { TokenUnitType } from '@/types/gameplay';
+import { getFrontCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 export const HULL_DOWN_LEG_WEAPON_BLOCKED_REASON =
@@ -137,6 +139,22 @@ export function normalizeWeaponMountLocation(
   if (!normalized) return undefined;
 
   return MOUNT_LOCATION_ALIASES.get(normalized) ?? normalized;
+}
+
+const REAR_TORSO_SHORTHAND: Readonly<Record<string, string>> = {
+  ctr: 'center_torso',
+  ltr: 'left_torso',
+  rtr: 'right_torso',
+};
+
+/** The normalized name, and that of the front for the rear of a torso. */
+export function canonicalWeaponMountLocation(
+  location: string | null | undefined,
+): string | undefined {
+  const normalized = normalizeWeaponMountLocation(location);
+  if (!normalized) return undefined;
+  const expanded = REAR_TORSO_SHORTHAND[normalized] ?? normalized;
+  return getFrontCombatLocation(expanded as CombatLocation);
 }
 
 export function isLegMountedWeaponLocation(

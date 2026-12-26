@@ -1,5 +1,6 @@
 import type { IWeaponAttack } from '@/types/gameplay';
 
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { nemesisInterceptors } from '@/utils/gameplay/designatorMarkers';
 /**
@@ -53,7 +54,7 @@ export function withNemesisShots(
       {
         weapon: { id: weapon.weaponId, name: weapon.weaponName },
         ammunition: weapon.weaponName,
-        ammoState: entryAt(units, input.attackerId).ammoState,
+        ammoState: usableAmmo(entryAt(units, input.attackerId)),
         indirect: weapon.mode === 'Indirect',
         artemisLinked: weapon.guidance !== undefined,
       },

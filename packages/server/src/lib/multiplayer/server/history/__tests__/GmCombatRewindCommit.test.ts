@@ -269,6 +269,7 @@ describe('commitGmCombatRewind', () => {
       probe: probe(),
       readOutcomeId: async () => null,
       isMatchCompleted: async () => false,
+      hostRefusal: async () => null,
       priorHeadRevision: HEAD_REVISION,
       viewerIds: [...VIEWERS],
       verification: { registry: REGISTRY, projector: projector() },
@@ -502,6 +503,28 @@ describe('commitGmCombatRewind', () => {
         expect(candidateStatuses()).toMatchObject([{ status: 'blocked' }]);
         expect(leases().readLiveLease(STREAM)).toBeNull();
         expect(census().supersessions).toEqual([]);
+      },
+    );
+
+    it.each(['gm-role-required', 'fog-preview-unsupported'] as const)(
+      'blocks the verified candidate if the host may no longer go back: %s',
+      async (reason) => {
+        const before = effectiveHead();
+        let asked = 0;
+        const result = await commitGmCombatRewind(
+          deps({
+            hostRefusal: async () =>
+              ++asked === 1 ? null : { kind: 'refused', reason, detail: '' },
+          }),
+          gmAuthority(),
+          request(),
+        );
+
+        expect(asked).toBe(2);
+        expect(result).toMatchObject({ kind: 'refused', reason });
+        expect(effectiveHead()).toEqual(before);
+        expect(candidateStatuses()).toMatchObject([{ status: 'blocked' }]);
+        expect(leases().readLiveLease(STREAM)).toBeNull();
       },
     );
 

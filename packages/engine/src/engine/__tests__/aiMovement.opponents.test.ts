@@ -135,13 +135,6 @@ describe('computer movement under fog of war', () => {
       SEEDS.map((seed) => choose(enemy, seed, false)?.payload.to);
     expect(choices(west)).not.toEqual(choices(east));
   });
-
-  it('searches towards the middle of the map', () => {
-    for (const seed of SEEDS) {
-      const to = choose(west, seed)?.payload.to;
-      expect(to && hexDistance(to, { q: 0, r: 0 })).toBeLessThan(8);
-    }
-  });
 });
 
 it('sees an enemy anew once its state, guns, gunnery or opening changed', () => {

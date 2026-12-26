@@ -1,9 +1,11 @@
 /**
- * MegaMek's force generator table (ratgenerator at 48fcb2f64) for BattleMeks
- * with no roles and no network. "RG" below is RATGenerator.java, "FR"
+ * MegaMek's force generator table (ratgenerator at 48fcb2f64) for one
+ * kind of unit, with no roles and no network. "RG" below is RATGenerator.java, "FR"
  * FactionRecord.java, "AR" AvailabilityRating.java, "CR" ChassisRecord.java and
  * "AU" AbstractUnitRecord.java.
  */
+
+import { VEHICLE_WEIGHT_CLASS_LIMITS } from '../../packages/engine/src/utils/construction/vehicle/weightClass';
 
 export interface IRatFaction {
   readonly key: string;
@@ -42,6 +44,8 @@ export interface IRatModel {
   readonly clanOrMixed: boolean;
   /** Star League or later technology on a unit that is not Clan. */
   readonly starLeague: boolean;
+  /** A trailer: it has its weight in the table and is never drawn. */
+  readonly neverDrawn?: boolean;
 }
 
 export interface IRatChassis {
@@ -166,9 +170,17 @@ function calcAvailability(
   return Math.max(value, 0);
 }
 
-/** 0 ultra-light, 1 light, 2 medium, 3 heavy, 4 assault, 5 superheavy. */
-const weightClassOf = (tonnage: number): number =>
-  [19, 35, 55, 75, 100].filter((most) => tonnage > most).length;
+/**
+ * The heaviest of each weight class: ultra-light, light, medium, heavy and
+ * assault. No vehicle is ultra-light (EntityWeightClass.java:78-79).
+ */
+export const MECH_WEIGHTS = [19, 35, 55, 75, 100];
+export const VEHICLE_WEIGHTS = [
+  0,
+  ...VEHICLE_WEIGHT_CLASS_LIMITS.map(([heaviest]) => heaviest),
+];
+/** No aircraft is ultra-light either, and none is above heavy (:100). */
+export const AIRCRAFT_WEIGHTS = [0, 45, 70, 100];
 
 /** Light to assault: what an ordinary force draws from. */
 const WEIGHT_CLASSES = [1, 2, 3, 4];
@@ -176,7 +188,13 @@ const WEIGHT_CLASSES = [1, 2, 3, 4];
 type Shares = Map<IRatModel, number>;
 type Tech = 'pctOmni' | 'pctClan' | 'pctSL';
 
-export function createRatGenerator(source: IRatSource) {
+export function createRatGenerator(
+  source: IRatSource,
+  classWeights: readonly number[] = MECH_WEIGHTS,
+) {
+  /** 0 ultra-light, 1 light, 2 medium, 3 heavy, 4 assault, 5 superheavy. */
+  const weightClassOf = (tonnage: number): number =>
+    classWeights.filter((most) => tonnage > most).length;
   const byKey = new Map(source.factions.map((f) => [f.key, f]));
 
   /** FR:301-315: a faction with fewer than two ratings uses a parent's. */
@@ -356,6 +374,26 @@ export function createRatGenerator(source: IRatSource) {
    * the caller's to check.
    */
   function lookUp(
+    ratings: ReadonlyMap<string, IRating>,
+    faction: IRatFaction | undefined,
+    lineageYear: number,
+    year?: number,
+  ): IRating | undefined {
+    // Every equipment rating asks for the same ones.
+    const known =
+      lookedUp.get(ratings) ?? new Map<string, IRating | undefined>();
+    lookedUp.set(ratings, known);
+    const key = `${faction?.key} ${lineageYear} ${year}`;
+    if (!known.has(key))
+      known.set(key, lookUpAnew(ratings, faction, lineageYear, year));
+    return known.get(key);
+  }
+  const lookedUp = new Map<
+    ReadonlyMap<string, IRating>,
+    Map<string, IRating | undefined>
+  >();
+
+  function lookUpAnew(
     ratings: ReadonlyMap<string, IRating>,
     faction: IRatFaction | undefined,
     lineageYear: number,

@@ -14,6 +14,8 @@ import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { GameEventType, GameSide } from '@/types/gameplay';
 import { FOG_FRAME_TYPE, type FogAudience } from '@/types/gameplay/FogView';
 
+import type { INetworkedGameSurfaceProps } from '../NetworkedGameSurface';
+
 import { NetworkedGameSurface } from '../NetworkedGameSurface';
 
 const RECORD = hostedFogBattle('fog-match');
@@ -137,7 +139,10 @@ describe('the board of a battle with hidden information', () => {
 
 describe('the page of a co-op mission with hidden information', () => {
   /** The host in Command HQ holds the open record; a guest there does not. */
-  function showMission(session: IGameSession) {
+  function showMission(
+    session: IGameSession,
+    over: Partial<INetworkedGameSurfaceProps> = {},
+  ) {
     const reveal = jest.fn();
     render(
       <NetworkedGameSurface
@@ -155,6 +160,7 @@ describe('the page of a co-op mission with hidden information', () => {
         unitOwners={new Map([['blue-1', 'blue']])}
         spectator
         onRevealUnit={reveal}
+        {...over}
       />,
     );
     return reveal;
@@ -183,8 +189,46 @@ describe('the page of a co-op mission with hidden information', () => {
     expect(screen.getByText('Correct a Value')).toBeInTheDocument();
   });
 
-  it('offers neither to anybody who holds only a view', () => {
-    showMission(mirror('watcher', 3));
+  it('warns the game master what the company will remember of a rewind', async () => {
+    const open = buildMirrorSessionGated(RECORD.slice(0, 3));
+    if (open.kind !== 'session') throw new Error(open.kind);
+    showMission(open.session, {
+      onPreviewRewind: jest.fn().mockResolvedValue({
+        kind: 'preview',
+        matchId: 'fog-match',
+        targetRevision: 2,
+        priorHead: { branchId: 'root', revision: 3, effectiveGeneration: 1 },
+        changedViewerIds: [],
+        entries: [],
+        learned: [
+          {
+            side: GameSide.Player,
+            units: [{ unitId: 'red-1', then: null, now: 'contact' }],
+            secrets: [],
+          },
+        ],
+      }),
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Rewind Battle…' }));
+    const warning = await screen.findByTestId('gm-rewind-learned');
+    expect(warning).toHaveTextContent('Your Company');
+    expect(warning).toHaveTextContent(/Found 1 unit: \w/);
+    expect(warning).not.toHaveTextContent(/red-1|Unidentified/);
+  });
+
+  it('offers no rewind to a host who plays a side', () => {
+    const own = mirror(GameSide.Player, 3);
+    showMission(own, {
+      spectator: false,
+      verifiedLocalSide: GameSide.Player,
+      onPreviewRewind: jest.fn(),
+    });
+    expect(screen.queryByText('Rewind Battle…')).toBeNull();
+  });
+
+  it('offers none of it to anybody who holds only a view', () => {
+    showMission(mirror('watcher', 3), { onPreviewRewind: jest.fn() });
+    expect(screen.queryByText('Rewind Battle…')).toBeNull();
     expect(screen.queryByTestId('game-master-reveal')).toBeNull();
     expect(screen.queryByText('Correct a Value')).toBeNull();
   });

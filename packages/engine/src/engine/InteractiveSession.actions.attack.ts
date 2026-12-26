@@ -24,6 +24,7 @@ import {
   targetCoverOptionsForUnitState,
 } from '@/utils/gameplay/terrainCover';
 import { calculateTargetTerrainModifierFromHex } from '@/utils/gameplay/toHit';
+import { reachesOnlyLegs } from '@/utils/gameplay/underwaterAttacks';
 import { sessionCombatState } from '@/utils/gameplay/unitRosterTypes';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 import {
@@ -326,6 +327,10 @@ function declareAttackGroup(
           mode: 'Indirect' as const,
         }))
       : usableWeaponAttacks,
+  ).map((weapon) =>
+    input.grid && reachesOnlyLegs(input.grid, weapon, attackerUnit, targetUnit)
+      ? { ...weapon, onlyLegs: true as const }
+      : weapon,
   );
   const firstShot = itemAt(declaredWeapons, 0);
   let session = declareAttack(

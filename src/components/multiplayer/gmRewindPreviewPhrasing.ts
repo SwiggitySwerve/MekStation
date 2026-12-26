@@ -89,14 +89,14 @@ const GM_REWIND_REFUSAL_PHRASING: Readonly<
   'rewind-target-inside-order':
     'That point lies in the middle of an order. Choose a point between two orders.',
   // The two members below are answered by the preview ROUTE, not the
-  // module: a match with no authoritative history yet, and a fogged match
-  // the preview cannot honestly describe. They arrived with the route and
-  // the compiler refused this map until each had its sentence, which is
-  // exactly the tripwire the total record exists to be.
+  // module: a match with no authoritative history yet, and a match with
+  // hidden information whose host plays on a side of it. They arrived with
+  // the route and the compiler refused this map until each had its sentence,
+  // which is exactly the tripwire the total record exists to be.
   'no-authoritative-history':
     'This match has no authoritative history to rewind yet. Play a turn first, then ask again.',
   'fog-preview-unsupported':
-    'This match uses fog of war, and a rewind preview cannot yet show what each player would see. No rewind was made.',
+    'This battle has hidden information. Only a game master who holds no side can take it back, because the preview shows what the sides hide from each other.',
   // Commit-only: preview cannot produce these because it writes nothing.
   'candidate-verification-failed':
     'The proposed rewind did not match this match history. Nothing was changed.',
@@ -203,7 +203,7 @@ const ARMED: IGmRewindArm = Object.freeze({
 });
 
 export const PREVIEW_UNBUILT_REASON =
-  'This build cannot ask the server for a rewind preview yet.';
+  'Going back is not possible in this battle yet.';
 export const CONFIRM_UNBUILT_REASON =
   'This build can show the effect of a rewind but cannot apply one yet.';
 export const CONFIRM_NEEDS_PREVIEW_REASON =

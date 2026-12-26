@@ -318,7 +318,7 @@ describe('Phone movement draft: direct Lock In', () => {
     expect(more).toHaveAttribute('aria-expanded', 'true');
     expect(ledger).not.toBeVisible();
     expect(posture).not.toBeVisible();
-    const cost = within(panel()).getByRole('button', { name: 'Movement cost' });
+    const cost = within(panel()).getByRole('button', { name: 'Movement Cost' });
     const stances = within(panel()).getByRole('button', { name: 'Posture' });
     await userEvent.click(cost);
     expect(cost).toHaveAttribute('aria-expanded', 'true');

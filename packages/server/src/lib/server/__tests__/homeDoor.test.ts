@@ -514,8 +514,8 @@ describe('home door session', () => {
     expect(accepted).toEqual(['match-1']);
     const status = door.status();
     expect(status.open && status.guests).toEqual([
-      { displayName: 'Robin', connected: true },
-      { displayName: 'Sam', connected: false },
+      { displayName: 'Robin', playerId: mine.playerId, connected: true },
+      { displayName: 'Sam', playerId: theirs.playerId, connected: false },
     ]);
   });
 

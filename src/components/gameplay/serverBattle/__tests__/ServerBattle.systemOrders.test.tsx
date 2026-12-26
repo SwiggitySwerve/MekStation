@@ -222,7 +222,7 @@ describe('a campaign battle', () => {
     render(<Campaign battle={ammunitionBattle()} />);
     expect(corner().queryByRole('button', { name: /^Dump/ })).toBeNull();
     await userEvent.click(screen.getByTestId('compact-orders'));
-    for (const name of ['More movement options', 'Unit actions'])
+    for (const name of ['More movement options', 'Unit Actions'])
       await userEvent.click(screen.getByRole('button', { name }));
     const label = 'Dump Ammunition (AC/20, Right Torso, 5 rounds)';
     await userEvent.click(screen.getAllByRole('button', { name: label })[0]);

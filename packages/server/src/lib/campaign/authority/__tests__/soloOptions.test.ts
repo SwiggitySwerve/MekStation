@@ -37,19 +37,23 @@ const both = {
   medicalSystem: MedicalSystem.ADVANCED,
   useFatigue: true,
 } as const;
+/** A new campaign's enemies bring vehicles, and the page may not ask. */
+const saved = { ...both, enemyVehicles: true };
 
 function enroll(mode: SoloMode, access: Access = freshAccess()) {
   enrollSoloWorkspace(access, twoUnitCompany(), mode);
   return { access, desk: soloOperationDesk(access) };
 }
 
-it('accepts only the two options', () => {
+it('accepts only its own options', () => {
   const valid = {
     kind: 'SetOptions',
     expected: { kind: 'snapshot', version: 1 },
     ...both,
   };
   expect(soloOptionsSchema.parse(valid)).toEqual(valid);
+  const vehicles = { ...valid, enemyVehicles: false };
+  expect(soloOptionsSchema.parse(vehicles)).toEqual(vehicles);
   for (const bad of [
     { ...valid, healingRateMultiplier: 10 },
     { ...valid, options: { startingFunds: 1 } },
@@ -69,7 +73,7 @@ it('is one of the owner commands and answers with the changed desk', async () =>
   });
   if (command.kind !== 'SetOptions') throw new Error('Wrong command');
   expect(await executeSoloRequest(access, command)).toMatchObject({
-    desk: { options: both },
+    desk: { options: saved },
   });
 });
 
@@ -79,6 +83,7 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     expect(desk.options).toEqual({
       medicalSystem: MedicalSystem.STANDARD,
       useFatigue: false,
+      enemyVehicles: true,
     });
     const command = {
       kind: 'SetOptions',
@@ -88,7 +93,7 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     setSoloOptions(access, command);
     restart();
     const set = soloOperationDesk(access);
-    expect(set.options).toEqual(both);
+    expect(set.options).toEqual(saved);
     expect(set.head).not.toEqual(desk.head);
     expect(set.balance).toBe(desk.balance);
     expect(set.pilots).toEqual(desk.pilots);
@@ -105,6 +110,33 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     });
     restart();
     expect(soloOperationDesk(access).options).toEqual(desk.options);
+  });
+
+  it('turns enemy vehicles off and on again', () => {
+    const { access, desk } = enroll(mode);
+    const lances = () => {
+      const { body } = readSoloSource(soloDatabase(), access).record;
+      const { enemyMechLances, enemyMixedLances, enemyVehicleLances } =
+        body.options;
+      return [enemyMechLances, enemyMixedLances, enemyVehicleLances];
+    };
+    const before = lances();
+    const set = (enemyVehicles: boolean) => {
+      setSoloOptions(access, {
+        kind: 'SetOptions',
+        expected: soloOperationDesk(access).head,
+        ...desk.options,
+        enemyVehicles,
+      });
+      expect(soloOperationDesk(access).options).toEqual({
+        ...desk.options,
+        enemyVehicles,
+      });
+    };
+    set(false);
+    expect(lances().slice(1)).toEqual([0, 0]);
+    set(true);
+    expect(lances()).toEqual(before);
   });
 
   it('refuses another owner, a stale head, a failed write and an open deployment', () => {
@@ -137,7 +169,7 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
       /changed/i,
     );
     const set = soloOperationDesk(access);
-    expect(set.options).toEqual(both);
+    expect(set.options).toEqual(saved);
 
     prepareSoloOperation(access, {
       ...operationSettings,

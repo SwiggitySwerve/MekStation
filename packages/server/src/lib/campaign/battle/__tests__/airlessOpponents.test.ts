@@ -22,6 +22,7 @@ const drawPirates = (seed: number, atmosphere?: AtmosphereCondition) =>
   selectBattleOpponents({
     battle: missionBattleTerms('raid', undefined, '3025-01-01'),
     equipment: undefined,
+    lances: undefined,
     playerBV: 900,
     playerUnits: 1,
     seed: `campaign-${seed}`,

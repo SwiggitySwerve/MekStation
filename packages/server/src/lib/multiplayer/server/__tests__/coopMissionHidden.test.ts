@@ -13,6 +13,7 @@ import {
   missionBattleTerms,
   selectBattleOpponents,
 } from '@/lib/campaign/encounter/battleOpponents';
+import { enemyLancesOf } from '@/lib/campaign/encounter/enemyLances';
 import { resolveCampaignSeed } from '@/lib/campaign/utils/campaignRng';
 import { DOOR_GUEST_HEADER } from '@/lib/server/homeDoorCampaign';
 import matchHandler from '@/pages/api/multiplayer/matches/[id]';
@@ -175,6 +176,7 @@ describe('the enemy of a hidden mission', () => {
         body.currentDate,
       ),
       equipment: undefined,
+      lances: enemyLancesOf(body.options, undefined),
       playerBV: fieldedBattleValue(
         CAMPAIGN,
         refs.map((unitRef) => ({ unitRef })),

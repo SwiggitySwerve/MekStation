@@ -29,6 +29,9 @@ const UNIT_FIELDS = {
   playedBy: 'public',
   // The usual start hexes are known to all, and so is the ground.
   startHex: 'public',
+  // Tells who rides where, also for a vehicle still on its way. Without it the
+  // passengers would stand on the map and move the others along the row.
+  aboard: 'public',
   pilotSpas: 'public',
   abilities: 'owner',
   unitType: 'public',
@@ -72,6 +75,7 @@ const UNIT_FIELDS = {
   vehicleInit: 'public',
   campaignCondition: 'public',
 
+  startAboard: 'owner',
   activeMASC: 'owner',
   activeProbes: 'owner',
   mineDispensers: 'owner',
@@ -102,6 +106,8 @@ const UNIT_FIELDS = {
   nonFusionEngine: 'owner',
   hasIndustrialTSM: 'owner',
   standsWithoutHeat: 'owner',
+  structureTypeByLocation: 'owner',
+  unlikeLegsModifier: 'owner',
   airSeal: 'owner',
   hasMASC: 'owner',
   hasStealthArmor: 'owner',

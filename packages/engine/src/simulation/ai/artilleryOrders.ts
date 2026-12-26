@@ -5,6 +5,7 @@
  */
 import type { IGameState, IHexGrid, IUnitGameState } from '@/types/gameplay';
 
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { mayOrderArtillery } from '@/utils/gameplay/artillery/artillerySupport';
 import {
   artilleryWeapon,
@@ -141,7 +142,7 @@ export function chooseArtilleryOrder(
   const unit = log.currentState.units[unitId];
   if (!unit || !mayOrderArtillery(log, unitId, weapons)) return undefined;
   const room = heatRoom(choice);
-  const marks = hasHomingRounds(unit.ammoState)
+  const marks = hasHomingRounds(usableAmmo(unit))
     ? markChances(log, unit.side, choice.weaponsByUnit)
     : undefined;
   return Object.values(known)

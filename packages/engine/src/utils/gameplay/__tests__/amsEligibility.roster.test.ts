@@ -30,11 +30,9 @@ import {
   type IAmmoSlotState,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 
-import {
-  getEligibleReactiveAMSMounts,
-  usableAMSAmmoState,
-} from '../amsEligibility';
+import { getEligibleReactiveAMSMounts } from '../amsEligibility';
 import { getLiveWeaponLegality } from '../attackLegality';
 
 function makeAmmoBin(overrides: Partial<IAmmoSlotState> = {}): IAmmoSlotState {
@@ -345,8 +343,16 @@ describe('amsEligibility sibling roster legality, manifest fallback, and missing
       legal: true,
     });
 
-    const usable = usableAMSAmmoState(defender.ammoState, defender);
-    expect(Object.keys(usable ?? {})).toEqual(['ams-bin-rt']);
+    const usable = usableAmmo(defender);
+    expect(
+      Object.values(usable ?? {}).map(({ binId, remainingRounds }) => [
+        binId,
+        remainingRounds,
+      ]),
+    ).toEqual([
+      ['ams-bin-lt', 0],
+      ['ams-bin-rt', 6],
+    ]);
 
     // If ONLY the missing ammo bin exists, ballistic AMS is ineligible while Laser AMS stays eligible.
     const onlyMissingAmmoDefender = makeDefender({

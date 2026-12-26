@@ -7,20 +7,15 @@
 import type {
   IGameEvent,
   IGameSession,
-  IGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 
 import { applyViewChanges } from '@/lib/battle-session/fogView/viewPatch';
+import { viewSession } from '@/lib/battle-session/fogView/viewSession';
 import {
   FOG_FRAME_TYPE,
   type IFogFramePayload,
   type IFogView,
 } from '@/types/gameplay/FogView';
-import {
-  GameEventType,
-  GamePhase,
-} from '@/types/gameplay/GameSessionInterfaces';
-import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 
 /** While the battle runs: the frames so far, in order. */
 export interface IFogViewStream {
@@ -65,24 +60,6 @@ export function readFogStream(
   };
 }
 
-/** The opening as this player knows it: the log's names and map come from it. */
-function knownOpening(gameId: string, view: IFogView): IGameEvent {
-  return {
-    id: `${gameId}:shown:opening`,
-    gameId,
-    sequence: 0,
-    timestamp: view.createdAt,
-    type: GameEventType.GameCreated,
-    turn: 0,
-    phase: GamePhase.Initiative,
-    payload: {
-      ...view.opening,
-      config: view.config,
-      units: Object.values(view.roster),
-    },
-  };
-}
-
 /** The battle as the frames tell it, or null before the first one. */
 export function fogMirrorSession({
   frames,
@@ -96,12 +73,5 @@ export function fogMirrorSession({
   const shown = frames.flatMap(
     (frame) => frameOf(frame).events as readonly IGameEvent[],
   );
-  return hydrateGameSessionFromEvents(
-    first.gameId,
-    [
-      knownOpening(first.gameId, view),
-      ...shown.map((event, index) => ({ ...event, sequence: index + 1 })),
-    ],
-    { view: view.state as unknown as IGameState },
-  );
+  return viewSession(first.gameId, view, shown);
 }

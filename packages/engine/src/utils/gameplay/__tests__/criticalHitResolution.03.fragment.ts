@@ -147,7 +147,7 @@ describe('weapon critical effects', () => {
       DEFAULT_COMPONENT_DAMAGE,
       makeDiceRoller([1]),
       1,
-      { optionalRules: ['PLAYTEST_3'] },
+      { target: { armor: {} }, optionalRules: ['PLAYTEST_3'] },
     );
 
     expect(result.hits).toHaveLength(1);

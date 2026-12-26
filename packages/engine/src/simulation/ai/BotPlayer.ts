@@ -7,6 +7,7 @@ import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import type { IMovementCostContext } from '@/utils/gameplay/movement/costContext';
 
 import { GameEventType, MovementType } from '@/types/gameplay';
+import { airSupportIsOver } from '@/utils/gameplay/aerospace/airSupport';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 import { hexDistance } from '@/utils/gameplay/hexMath';
@@ -147,7 +148,8 @@ export class BotPlayer implements IAIPlayer {
    * computer player has forced withdrawal on by default and heads for the
    * nearest edge (48fcb2f64, BehaviorSettings.java:157-163,
    * ForcedWithdrawalTracker). It holds for the rest of the battle: the caller
-   * adds the event to the log before the unit moves or fires.
+   * adds the event to the log before the unit moves or fires. An enemy's air
+   * support also leaves when it has done its part (`airSupport.ts`).
    */
   evaluateRetreat(
     unit: IRetreatCandidate,
@@ -156,7 +158,13 @@ export class BotPlayer implements IAIPlayer {
     if (unit.destroyed || unit.isRetreating) return null;
     if (this.behavior.retreatEdge === 'none') return null;
     const sessionUnit = currentState.units[unit.unitId];
-    if (!sessionUnit || !isUnitCrippled(sessionUnit)) return null;
+    if (!sessionUnit) return null;
+    const reason = isUnitCrippled(sessionUnit)
+      ? 'crippled'
+      : airSupportIsOver(config, currentState, sessionUnit)
+        ? 'air_support_over'
+        : undefined;
+    if (!reason) return null;
 
     const edge =
       missionExitEdge(currentState, unit.unitId) ??
@@ -164,7 +172,7 @@ export class BotPlayer implements IAIPlayer {
     if (!edge) return null;
     return {
       type: GameEventType.RetreatTriggered,
-      payload: { unitId: unit.unitId, edge, reason: 'crippled' },
+      payload: { unitId: unit.unitId, edge, reason },
     };
   }
 

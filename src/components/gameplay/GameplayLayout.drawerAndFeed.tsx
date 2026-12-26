@@ -1,6 +1,7 @@
 import React from 'react';
 
 import type { IGameEvent } from '@/types/gameplay';
+import type { IWentBackTo } from '@/types/multiplayer/Protocol';
 
 import { EventLogDisplay } from './EventLogDisplay';
 import { RecordSheetDrawer } from './GameplayLayout.sections';
@@ -32,6 +33,7 @@ export function GameplayEventLogSlot({
   floating,
   locatedUnitIds,
   onCenterUnit,
+  wentBackTo,
 }: {
   readonly floating: boolean;
   readonly visibleEvents: readonly IGameEvent[];
@@ -40,6 +42,7 @@ export function GameplayEventLogSlot({
   readonly actorLookup: Record<string, string>;
   readonly locatedUnitIds: ReadonlySet<string>;
   readonly onCenterUnit: (unitId: string) => void;
+  readonly wentBackTo?: IWentBackTo | null;
 }): React.ReactElement {
   const centerRow = React.useCallback(
     (_eventId: string, unitId?: string) => {
@@ -57,6 +60,7 @@ export function GameplayEventLogSlot({
       actorLookup={actorLookup}
       locatedUnitIds={locatedUnitIds}
       onRowFocus={centerRow}
+      wentBackTo={wentBackTo}
     />
   );
 }

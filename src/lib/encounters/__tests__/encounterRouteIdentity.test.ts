@@ -200,17 +200,27 @@ describe('encounter page links', () => {
   });
 
   it('end the encounter trail at the encounter or at its child page', () => {
-    const trail = [
+    const start = [
       { label: 'Home', href: '/' },
       { label: 'Gameplay', href: '/gameplay' },
-      { label: 'Encounters', href: '/gameplay/encounters' },
     ];
-    expect(buildEncounterBreadcrumbs('Night Raid')).toEqual([
+    const trail = [
+      ...start,
+      { label: 'Campaigns', href: '/gameplay/campaigns' },
+      { label: 'Campaign', href: '/gameplay/campaigns/camp-1' },
+      { label: 'Missions', href: '/gameplay/campaigns/camp-1/missions' },
+    ];
+    expect(buildEncounterBreadcrumbs('Night Raid', null)).toEqual([
+      ...start,
+      { label: 'Encounters', href: '/gameplay/encounters' },
+      { label: 'Night Raid' },
+    ]);
+    expect(buildEncounterBreadcrumbs('Night Raid', 'camp-1')).toEqual([
       ...trail,
       { label: 'Night Raid' },
     ]);
     expect(
-      buildEncounterBreadcrumbs('Night Raid', {
+      buildEncounterBreadcrumbs('Night Raid', 'camp-1', {
         label: 'Pre-Battle',
         encounterHref: '/gameplay/encounters/enc-1?campaignId=camp-1',
       }),

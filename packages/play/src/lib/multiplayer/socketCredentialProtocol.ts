@@ -25,6 +25,9 @@ export const WS_PROTOCOL_VERSION = 'mekstation.v1';
 /** Prefix of the credential-bearing subprotocol. Never echoed. */
 export const WS_CREDENTIAL_PREFIX = 'mekstation.token.';
 
+/** Closes a socket whose sign-in the server does not accept. */
+export const WS_SIGN_IN_REFUSED = 4401;
+
 /** Rewrite standard base64 text into the subprotocol-safe alphabet. */
 export function toBase64Url(base64: string): string {
   return base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

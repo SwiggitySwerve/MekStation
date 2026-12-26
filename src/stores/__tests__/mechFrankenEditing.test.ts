@@ -7,9 +7,11 @@ import { join } from 'node:path';
 
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
+import { BattleMechFrankenMek } from '@/services/validation/rules/battlemech/BattleMechFrankenMek';
 import { getUnitEditHistory } from '@/stores/unit/unitEditHistory';
 import { createUnitStore } from '@/stores/unit/useUnitStore';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { Era } from '@/types/temporal/Era';
@@ -21,6 +23,7 @@ import {
 import { getEditorMechWeight } from '@/utils/construction/editorMechWeight';
 import { frankenMekRefusal } from '@/utils/construction/frankenMek';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
+import { projectMechValidation } from '@/utils/validation/mechValidationProjection';
 
 const experimental = (
   configuration = MechConfiguration.BIPED,
@@ -176,6 +179,22 @@ describe('building a FrankenMek', () => {
     expect(store.getState().frankenStructure).toEqual(uniform.frankenStructure);
   });
 
+  it("fits the armor to the 'Mech again when one main structure type is chosen, and undo brings the donors back", () => {
+    const store = createUnitStore(experimental());
+    store.getState().setFrankenMek(true);
+    store.getState().setFrankenDonorTonnage(MechLocation.LEFT_LEG, 100);
+    store.getState().setLocationArmor(MechLocation.LEFT_LEG, 42);
+    const donors = store.getState().frankenStructure;
+    expect(store.getState().armorAllocation[MechLocation.LEFT_LEG]).toBe(42);
+    store.getState().setInternalStructureType(ENDO_STEEL_IS);
+    expect(store.getState().frankenStructure).toBeUndefined();
+    // A 50t leg has 12 internal structure, so 24 armor at most.
+    expect(store.getState().armorAllocation[MechLocation.LEFT_LEG]).toBe(24);
+    getUnitEditHistory(store).getState().undo();
+    expect(store.getState().frankenStructure).toEqual(donors);
+    expect(store.getState().armorAllocation[MechLocation.LEFT_LEG]).toBe(42);
+  });
+
   it('keeps auto-allocated armor within each donor limit', () => {
     const store = createUnitStore(experimental());
     store.getState().setFrankenMek(true);
@@ -237,5 +256,230 @@ describe('building a FrankenMek', () => {
     store.getState().setFrankenMek(true);
     expect(store.getState()).toBe(loaded);
     expect(store.getState().isModified).toBe(false);
+  });
+});
+
+const TEMAX = '5-civil-war/standard/Temax Cat Ninjabolt TMC-NB.json';
+const published = (file: string): UnitState =>
+  new UnitLoaderService().mapToUnitState(
+    parseUnit(
+      JSON.parse(
+        readFileSync(
+          join(process.cwd(), 'public/data/units/battlemechs', file),
+          'utf8',
+        ),
+      ),
+    ),
+    true,
+  );
+/** "Left Arm: ENDO x2" for each location with structure slots. */
+const structureSlots = (state: UnitState): Record<string, number> => {
+  const counts: Record<string, number> = {};
+  for (const item of state.equipment) {
+    if (!item.equipmentId.startsWith('internal-structure')) continue;
+    const key = `${item.location ?? 'unplaced'} ${item.name}`;
+    counts[key] = (counts[key] ?? 0) + (item.slots?.length ?? 1);
+  }
+  return counts;
+};
+const { ENDO_STEEL_IS, ENDO_STEEL_CLAN, ENDO_COMPOSITE, STANDARD, REINFORCED } =
+  InternalStructureType;
+
+describe('the structure type of one location', () => {
+  const franken = (configuration?: MechConfiguration) => {
+    const store = createUnitStore(experimental(configuration));
+    store.getState().setFrankenMek(true);
+    return store;
+  };
+
+  // Mek.java:802-845.
+  it.each([
+    [MechLocation.HEAD, 1, 0],
+    [MechLocation.CENTER_TORSO, 1, 1],
+    [MechLocation.LEFT_TORSO, 3, 1],
+    [MechLocation.RIGHT_ARM, 2, 1],
+    [MechLocation.LEFT_LEG, 1, 1],
+  ])('gives the %s its slots', (location, innerSphere, compact) => {
+    const store = franken();
+    const setType = store.getState().setFrankenStructureType;
+    for (const [type, count] of [
+      [ENDO_STEEL_IS, innerSphere],
+      [ENDO_STEEL_CLAN, compact],
+      [ENDO_COMPOSITE, compact],
+      [REINFORCED, 0],
+    ] as const) {
+      setType(location, type);
+      expect(
+        Object.values(structureSlots(store.getState())).reduce(
+          (sum, slots) => sum + slots,
+          0,
+        ),
+      ).toBe(count);
+    }
+  });
+
+  it('gives a quad front leg the one slot of a leg', () => {
+    const store = franken(MechConfiguration.QUAD);
+    store
+      .getState()
+      .setFrankenStructureType(MechLocation.FRONT_LEFT_LEG, ENDO_STEEL_IS);
+    expect(Object.values(structureSlots(store.getState()))).toEqual([1]);
+  });
+
+  it('saves, reopens and is undone', () => {
+    const store = franken();
+    store
+      .getState()
+      .setFrankenStructureType(MechLocation.LEFT_TORSO, ENDO_STEEL_IS);
+    const built = store.getState();
+    expect(built.frankenStructure?.typeByLocation).toMatchObject({
+      LEFT_TORSO: 'ENDO_STEEL',
+      RIGHT_TORSO: 'STANDARD',
+    });
+    expect(built.internalStructureType).toBe(STANDARD);
+
+    const reopened = reopen(built);
+    expect(reopened.frankenStructure).toEqual(built.frankenStructure);
+    expect(structureSlots(reopened)).toEqual(structureSlots(built));
+    expect(reopened.bvContext?.sourceOnlySlots ?? []).toEqual([]);
+
+    getUnitEditHistory(store).getState().undo();
+    expect(structureSlots(store.getState())).toEqual({});
+    expect(store.getState().frankenStructure?.typeByLocation?.LEFT_TORSO).toBe(
+      'STANDARD',
+    );
+  });
+
+  it("is the whole 'Mech's type once every location has it", () => {
+    const store = franken();
+    const { setFrankenStructureType } = store.getState();
+    const locations = [
+      MechLocation.HEAD,
+      MechLocation.CENTER_TORSO,
+      MechLocation.LEFT_TORSO,
+      MechLocation.RIGHT_TORSO,
+      MechLocation.LEFT_ARM,
+      MechLocation.RIGHT_ARM,
+      MechLocation.LEFT_LEG,
+      MechLocation.RIGHT_LEG,
+    ];
+    for (const location of locations.slice(1))
+      setFrankenStructureType(location, REINFORCED);
+    expect(store.getState().internalStructureType).toBe(STANDARD);
+    setFrankenStructureType(MechLocation.HEAD, REINFORCED);
+    expect(store.getState().internalStructureType).toBe(REINFORCED);
+    expect(store.getState().frankenStructure?.type).toBe('REINFORCED');
+    // Twice the 5 tons of a standard 50-ton frame.
+    expect(structureWeight(store.getState())).toBe(10);
+  });
+
+  it('leaves a slot without a free cell unplaced', () => {
+    const store = franken();
+    // The head has one free cell; an item takes it.
+    store.getState().setFrankenStructureType(MechLocation.HEAD, ENDO_STEEL_IS);
+    const [slot] = store.getState().equipment;
+    store.getState().setFrankenStructureType(MechLocation.HEAD, STANDARD);
+    store.setState({
+      equipment: [{ ...slot, equipmentId: 'other', instanceId: 'other' }],
+    });
+    store.getState().setFrankenStructureType(MechLocation.HEAD, ENDO_STEEL_IS);
+    expect(structureSlots(store.getState())).toEqual({
+      [`unplaced ${slot.name}`]: 1,
+    });
+  });
+
+  it('takes the unplaced slots of a whole type first', () => {
+    const store = createUnitStore(experimental());
+    store.getState().setInternalStructureType(ENDO_STEEL_IS);
+    store.getState().setFrankenMek(true);
+    store.getState().setFrankenStructureType(MechLocation.LEFT_TORSO, STANDARD);
+    expect(Object.values(structureSlots(store.getState()))).toEqual([11]);
+  });
+
+  it('gives way to one type when the design stops being a FrankenMek', () => {
+    for (const stop of [
+      (store: ReturnType<typeof franken>) =>
+        store.getState().setFrankenMek(false),
+      (store: ReturnType<typeof franken>) =>
+        store.getState().setConfiguration(MechConfiguration.QUAD),
+    ]) {
+      const store = franken();
+      store
+        .getState()
+        .setFrankenStructureType(MechLocation.LEFT_LEG, ENDO_STEEL_IS);
+      stop(store);
+      expect(store.getState().frankenStructure).toBeUndefined();
+      expect(structureSlots(store.getState())).toEqual({});
+    }
+  });
+});
+
+describe('a published FrankenMek', () => {
+  it.each([
+    [TEMAX, 4],
+    ['5-civil-war/standard/Schwerer Gustav Unknown.json', 7],
+    ["6-dark-age/standard/Hunchback HBK-LGN-Pin 'Anastasia'.json", 8],
+    ["6-dark-age/standard/Hunchback HBK-LGN-Pin 'Drizella'.json", 4],
+  ])('opens with movable structure slots: %s', (file, count) => {
+    const state = published(file);
+    expect(
+      Object.values(structureSlots(state)).reduce((a, b) => a + b, 0),
+    ).toBe(count);
+    expect(
+      state.bvContext?.sourceOnlySlots?.filter(
+        ({ kind }) => kind === 'structure-marker',
+      ) ?? [],
+    ).toEqual([]);
+  });
+
+  it('loses only the slots of the location that changes', () => {
+    const store = createUnitStore(published(TEMAX));
+    store.getState().setFrankenStructureType(MechLocation.RIGHT_ARM, STANDARD);
+    const saved = reopen(store.getState());
+    expect(Object.keys(structureSlots(saved)).sort()).toEqual([
+      expect.stringContaining('Left Leg'),
+      expect.stringContaining('Right Leg'),
+    ]);
+  });
+});
+
+describe('the structure slots of a published design made a FrankenMek', () => {
+  /** What the check says once FrankenMek is on; first the type may change. */
+  const faults = (file: string, type?: InternalStructureType) => {
+    const source = readFileSync(
+      join('public/data/units/battlemechs', `${file}.json`),
+      'utf8',
+    );
+    const store = createUnitStore(
+      new UnitLoaderService().mapToUnitState(
+        parseUnit(JSON.parse(source)),
+        true,
+      ),
+    );
+    if (type) store.getState().setInternalStructureType(type);
+    store.getState().setRulesLevel(RulesLevel.EXPERIMENTAL);
+    store.getState().setFrankenMek(true);
+    expect(store.getState().frankenStructure).toBeDefined();
+    const unit = projectMechValidation(store.getState(), {
+      totalStructuralWeight: 0,
+      equipmentRegistryReady: false,
+      equipmentCatalog: [],
+    });
+    return BattleMechFrankenMek.validate({ unit } as Parameters<
+      typeof BattleMechFrankenMek.validate
+    >[0]).errors.map(({ message }) => message);
+  };
+
+  it.each([
+    '1-age-of-war/advanced/Thorn THE-N',
+    // Its slots stay read-only cells of the source.
+    '5-civil-war/standard/Omega SHP-4X',
+  ])('%s: those a type change replaced do not count', (file) => {
+    expect(faults(file)).toEqual([]);
+    expect(faults(file, InternalStructureType.STANDARD)).toEqual([]);
+  });
+
+  it('counts prototype Endo Steel as the Endo Steel the editor shows', () => {
+    expect(faults('3-succession-wars/standard/Marauder MAD-4X')).toEqual([]);
   });
 });

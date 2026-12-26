@@ -23,8 +23,8 @@ describe('the Hidden Information setting', () => {
   });
 
   it('reads a match from before the choice as the full reveal', () => {
-    expect(hiddenInformationSummary({ fogOfWar: true })).toContain(
-      'Everything About Units You Find',
+    expect(hiddenInformationSummary({ fogOfWar: true })).toBe(
+      'Hidden Information, Everything',
     );
   });
 });

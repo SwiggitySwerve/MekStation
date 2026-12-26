@@ -16,6 +16,7 @@ import {
   type IBattleMechArmorLimitOptions,
 } from '@/utils/construction/armorCalculations/limits';
 import { specialArmorFor } from '@/utils/gameplay/damage/specialArmor';
+import { legLocations } from '@/utils/gameplay/legLocations';
 
 import { runnerCriticalLocationFromCatalogLocation } from './UnitHydrationLocations';
 
@@ -133,10 +134,10 @@ export function hasHardenedLegArmor(fullUnit: IFullUnit): boolean {
   const identity = mekChassisIdentityFromUnitData(
     fullUnit as Record<string, unknown>,
   );
-  const legs = ['left_leg', 'right_leg', 'center_leg'];
-  if (identity === 'quad' || identity === 'quadvee') {
-    legs.push('left_arm', 'right_arm');
-  }
+  const legs = legLocations({
+    isQuad: identity === 'quad' || identity === 'quadvee',
+    isTripod: true,
+  });
   return legs.some((leg) => specialArmorFor(types?.[leg]) === 'hardened');
 }
 

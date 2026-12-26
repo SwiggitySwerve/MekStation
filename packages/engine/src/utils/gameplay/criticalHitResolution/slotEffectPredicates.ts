@@ -4,6 +4,8 @@ import type {
   ICriticalSlotEntry,
 } from './types';
 
+import { isAutocannon } from '../autocannonModes';
+import { usesCoreAutocannonHits } from '../coreRules';
 import { hasPlaytest3Rule } from '../optionalRuleKeys';
 import { isRiscPulseModuleName } from '../riscPulseModule';
 
@@ -14,14 +16,16 @@ export function addUniqueString(
   return values?.includes(value) ? values : [...(values ?? []), value];
 }
 
-export function isPlaytest3FirstAutocannonCritical(
+/** The first critical on an autocannon, where a rule makes it hold. */
+export function isFirstAutocannonCritical(
   slot: ICriticalSlotEntry,
   componentDamage: IComponentDamageState,
   options: ICriticalEffectOptions,
 ): boolean {
   const key = autocannonCriticalKey(slot);
   return (
-    hasPlaytest3Rule(options.optionalRules) &&
+    (hasPlaytest3Rule(options.optionalRules) ||
+      usesCoreAutocannonHits(options.optionalRules)) &&
     isAutocannonCriticalSlot(slot) &&
     !(componentDamage.playtestAutocannonFirstCrits ?? []).includes(key)
   );
@@ -167,20 +171,9 @@ export function representedHotLoadedWeaponExplosionDamage(
 }
 
 function isAutocannonCriticalSlot(slot: ICriticalSlotEntry): boolean {
-  if (slot.componentType !== 'weapon' && slot.componentType !== 'equipment') {
-    return false;
-  }
-
-  const text = `${slot.weaponId ?? ''} ${slot.componentName}`.toLowerCase();
   return (
-    /\b(?:uac|rac|ac)\s*\/?\s*\d+\b/.test(text) ||
-    /\b(?:ultra|rotary)\s+ac\s*\/?\s*\d+\b/.test(text) ||
-    /\blb[\s-]?\d+[\s-]?x\s*ac\b/.test(text) ||
-    /\blb[\s-]?x\s*ac\s*\/?\s*\d+\b/.test(text) ||
-    /\bhvac\s*\/?\s*\d+\b/.test(text) ||
-    /\bhyper[-\s]?velocity\s+auto\s*cannon\s*\/?\s*\d+\b/.test(text) ||
-    /\bauto\s*cannon\s*\/?\s*\d+\b/.test(text) ||
-    /\bautocannon\s*\/?\s*\d+\b/.test(text)
+    (slot.componentType === 'weapon' || slot.componentType === 'equipment') &&
+    isAutocannon(slot.weaponId ?? '', slot.componentName)
   );
 }
 

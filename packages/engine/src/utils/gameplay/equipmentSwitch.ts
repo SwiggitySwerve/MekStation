@@ -1,9 +1,9 @@
-import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
-
 /**
  * The orders that charge a PPC capacitor, switch a Blue Shield or vibroblade,
  * or turn a directional torso mount.
  */
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
+
 import { getWeaponData } from '@/engine/adapters/CompendiumAdapter.weaponData';
 import {
   GameEventType,
@@ -25,14 +25,17 @@ import {
   type ShieldMode,
 } from '@/types/gameplay/GameSessionStatusEvents';
 import { plural } from '@/utils/formatting/plural';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 
 import type { DiceRoller } from './diceTypes';
 import type { IOrderLog } from './orderLog';
 
 import { ammoFeedOrders } from './ammoFeedChoice';
+import { isCoolantPodBin } from './ammoTracking/state';
 import { armFlipOrders } from './armFlip';
 import { getLiveWeaponLegality } from './attackLegality';
 import { bloodStalkerOrders } from './bloodStalker';
+import { coolantPodOrders } from './coolantPods';
 import { crewSwapOrders } from './crewSeats';
 import { mountOrders } from './directionalTorsoMounts';
 import { createEventBase } from './gameEvents/base';
@@ -217,11 +220,13 @@ function ammoDumpOrders(unit: IUnitGameState): readonly IEquipmentOrder[] {
   const limit = vehicle
     ? 'no flanking or jumping, no fire from this bin, and a rear hit explodes it.'
     : 'no running or jumping, no fire from this bin, and a rear torso hit explodes it.';
-  return Object.values(unit.ammoState ?? {}).flatMap(
+  return Object.values(usableAmmo(unit) ?? {}).flatMap(
     (bin): IEquipmentOrder[] => {
-      // A one-shot round is part of its launcher.
+      // A one-shot round is part of its launcher, and a coolant pod is no
+      // ammunition bin (AmmoType.java:17210).
       if (
         bin.weaponId !== undefined ||
+        isCoolantPodBin(bin) ||
         bin.dump === 'dumping' ||
         bin.remainingRounds <= 0
       )
@@ -296,6 +301,7 @@ function activationOrders(
     ...ghostTargetSwitchOrders(log.currentState, unit),
     ...shield,
     ...radicalHeatSinkOrders(unit),
+    ...coolantPodOrders(unit),
     ...ammoDumpOrders(unit),
     ...shieldOrders(unit),
     ...capacitorOrders(log, unit),

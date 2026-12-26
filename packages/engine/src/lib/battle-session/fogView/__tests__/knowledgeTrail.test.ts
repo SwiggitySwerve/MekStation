@@ -1,8 +1,19 @@
 /** The game master's own fold agrees with what the sides are really told. */
-import { GameEventType, GameSide } from '@/types/gameplay';
+import type { IGameCreatedPayload, IGameEvent } from '@/types/gameplay';
 
+import { GameEventType, GameSide } from '@/types/gameplay';
+import { applyEvent, createInitialGameState } from '@/utils/gameplay/gameState';
+import { buildVisibilityState } from '@/utils/gameplay/visibility';
+
+import { FoldedGrid } from '../foldedGrid';
+import { knowledgeAfter, NO_KNOWLEDGE } from '../knowledge';
 import { KnowledgeTrail } from '../knowledgeTrail';
-import { deviceView, fogBattle, recordedFold } from './fogBattle.test-helpers';
+import {
+  deviceView,
+  fogBattle,
+  recordedFold,
+  severalSidedBattle,
+} from './fogBattle.test-helpers';
 
 const RECORD = fogBattle();
 const END = RECORD.findIndex(({ type }) => type === GameEventType.GameEnded);
@@ -28,6 +39,30 @@ describe('KnowledgeTrail', () => {
         expect(known[side]).toEqual(contactsTold(side, steps));
     }
   });
+
+  it.each([
+    ['two sides', RECORD],
+    ['four sides', severalSidedBattle(4)],
+  ])(
+    'judges sight again wherever it can have changed, with %s',
+    (_, record: readonly IGameEvent[]) => {
+      const opening = record[0].payload as IGameCreatedPayload;
+      const board = new FoldedGrid();
+      const trail = new KnowledgeTrail();
+      let state = createInitialGameState(record[0].gameId);
+      let knowledge = NO_KNOWLEDGE;
+      record.forEach((event, index) => {
+        state = applyEvent(state, event);
+        const sight = buildVisibilityState(state, {
+          grid: board.at(opening, state),
+          optionalRules: opening.config.optionalRules,
+          rosterUnits: opening.units,
+        });
+        knowledge = knowledgeAfter(knowledge, event, sight);
+        expect(trail.after(record.slice(0, index + 1))).toEqual(knowledge);
+      });
+    },
+  );
 
   it('goes back when an order is put in its earlier place', () => {
     const steps = CHECKS.at(-1)!;

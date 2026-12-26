@@ -29,6 +29,7 @@ import { sameNormalizedUnitIdentity } from '@/types/unit/UnitReference';
 import { arrivalsOfSide } from '@/utils/gameplay/arrivalTurn';
 import { projectAssignedPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
 import { assertSkirmishUnitReference } from '@/utils/gameplay/preBattleSessionBuilder';
+import { itemAt } from '@/utils/indexed';
 import { composeUnitName } from '@/utils/unit/composeUnitName';
 
 import { assignedPilot } from './assignedPilot';
@@ -74,6 +75,10 @@ interface IBuildPreparedBattleDataInput {
   readonly allies?: readonly IBattleAlly[];
   /** The encounter's late units (`IMapConfiguration.arrivals`). */
   readonly arrivals?: Readonly<Record<string, number>> | null;
+  /** Aircraft that start on the ground (`IMapConfiguration.onGround`). */
+  readonly onGround?: readonly string[] | null;
+  /** Who starts in which vehicle (`IMapConfiguration.aboard`). */
+  readonly aboard?: Readonly<Record<string, string>> | null;
 }
 
 export interface IPreparedBattleData {
@@ -137,15 +142,25 @@ function buildSessionUnitId(
   return `${side}-${slotIndex + 1}-${unitRef}`;
 }
 
+/** The units as this battle names them, an aircraft of `onGround` landed. */
 function withSessionScopedAdaptedUnitIds(
   assignments: readonly AssignedForceUnit[],
   adaptedUnits: readonly IAdaptedUnit[],
   side: GameSide,
+  onGround: readonly string[] | null | undefined,
 ): IAdaptedUnit[] {
-  return adaptedUnits.map((unit, index) => ({
-    ...unit,
-    id: buildSessionUnitId(side, index, assignments[index]?.unitId ?? unit.id),
-  }));
+  return adaptedUnits.map((unit, index) => {
+    const slot = assignments[index];
+    return {
+      ...unit,
+      id: buildSessionUnitId(side, index, slot?.unitId ?? unit.id),
+      ...(unit.aerospaceInit &&
+        slot &&
+        onGround?.includes(slot.id) && {
+          aerospaceInit: { ...unit.aerospaceInit, altitude: 0 },
+        }),
+    };
+  });
 }
 
 /**
@@ -323,6 +338,7 @@ function buildGameUnit(
   pilots: readonly IPilot[],
   optionalRules: readonly string[] | undefined,
   arrivalOf: ReturnType<typeof arrivalsOfSide>,
+  carrierId: string | undefined,
 ): IGameUnit {
   const pilot = getAssignedPilot(assignment.pilotId, pilots);
   const { gunnery, piloting } = getPilotSkills(assignment.pilotId, pilots);
@@ -338,6 +354,7 @@ function buildGameUnit(
     ...projectAssignedPilotAbilities(pilot, optionalRules, assignment.position),
     ...frozenCustomDefinition(adapted),
     ...arrivalOf(assignment.id),
+    ...(carrierId !== undefined && { startAboard: carrierId }),
   };
 }
 
@@ -352,12 +369,24 @@ function buildGameUnits(
   playerResolvedUnitRefs: readonly (string | undefined)[] = [],
   optionalRules?: readonly string[],
   arrivals?: Readonly<Record<string, number>> | null,
+  aboard?: Readonly<Record<string, string>> | null,
 ): IGameUnit[] {
   const arrivalIn = (side: readonly AssignedForceUnit[]) =>
     arrivalsOfSide(
       side.map(({ id }) => id),
       arrivals,
+      aboard,
     );
+  const carrierIn = (
+    side: GameSide,
+    assignments: readonly AssignedForceUnit[],
+    { id }: AssignedForceUnit,
+  ): string | undefined => {
+    const at = assignments.findIndex((carrier) => carrier.id === aboard?.[id]);
+    return at < 0
+      ? undefined
+      : buildSessionUnitId(side, at, itemAt(assignments, at).unitId);
+  };
   const playerArrival = arrivalIn(playerAssignments);
   const opponentArrival = arrivalIn(opponentAssignments);
   return [
@@ -372,6 +401,7 @@ function buildGameUnits(
         pilots,
         optionalRules,
         playerArrival,
+        carrierIn(GameSide.Player, playerAssignments, assignment),
       ),
     ),
     ...opponentAssignments.map((assignment, index) =>
@@ -385,6 +415,7 @@ function buildGameUnits(
         pilots,
         optionalRules,
         opponentArrival,
+        carrierIn(GameSide.Opponent, opponentAssignments, assignment),
       ),
     ),
   ];
@@ -433,6 +464,8 @@ export async function buildPreparedBattleData({
   optionalRules,
   allies = [],
   arrivals,
+  onGround,
+  aboard,
 }: IBuildPreparedBattleDataInput): Promise<IPreparedBattleData> {
   const forceAssignments =
     playerForce?.assignments.filter(hasAssignedUnit) ?? [];
@@ -467,11 +500,13 @@ export async function buildPreparedBattleData({
     playerAssignments,
     playerAdapted,
     GameSide.Player,
+    onGround,
   );
   const opponentSessionAdapted = withSessionScopedAdaptedUnitIds(
     opponentAssignments,
     opponentAdapted,
     GameSide.Opponent,
+    onGround,
   );
 
   const gameUnits = buildGameUnits(
@@ -485,6 +520,7 @@ export async function buildPreparedBattleData({
     playerResolvedUnitRefs,
     optionalRules,
     arrivals,
+    aboard,
   );
   const allyIds = new Set(
     playerSessionAdapted.slice(forceAssignments.length).map(({ id }) => id),

@@ -374,7 +374,10 @@ test.describe('Campaign economy browser proof', () => {
         await expect(
           page.getByTestId('repair-ticket-ticket-armor-ct'),
         ).toContainText('6h');
-        await page.getByTestId('repair-ticket-down-ticket-armor-ct').click();
+        await page
+          .locator('[data-testid^="repair-location-down-"]')
+          .first()
+          .click();
         const repairPriorities = await page.evaluate(() => {
           type StoreApi = { getState: () => Record<string, any> };
           type ExposedStore = StoreApi | (() => StoreApi);
@@ -499,6 +502,8 @@ test.describe('Campaign economy browser proof', () => {
         await expect(page.getByTestId('finances-balance')).toContainText(
           '2,500,000 C-bills',
         );
+        await page.getByTestId('loan-input-principal').fill('1000000');
+        await page.getByTestId('loan-without-limits').check();
         await page.getByTestId('loan-submit').click();
         await expect(page.getByTestId('finances-balance')).toContainText(
           '3,500,000 C-bills',

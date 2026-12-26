@@ -61,6 +61,65 @@ async function renameForce(
   );
 }
 
+/** What everybody has as a 'Mech pilot, their second trade, in the first mission. */
+const AS_MEK_PILOT = { gunnery: 2, piloting: 7 };
+
+/** Makes everybody a Vehicle Driver by first trade, as the host. Returns the id of the first unit, which is the guest's force. */
+async function giveSecondTrades(host: Page): Promise<string> {
+  const { status, unitId } = await host.evaluate(
+    async ({ gunnery, piloting }) => {
+      const { campaign, campaignRoster, campaignPersistence } =
+        window.__ZUSTAND_STORES__!;
+      const state = campaign.getState();
+      await state.updateCampaign({
+        options: { ...state.campaign!.options, useTradeSkills: true },
+      });
+      const roster = campaignRoster.getState();
+      roster.applyPilotPatches(
+        new Map(
+          roster.pilots.map(({ pilotId }) => [
+            pilotId,
+            {
+              primaryRole: 'Vehicle Driver',
+              secondaryRole: 'Pilot',
+              tradeSkills: { 'Gunnery/Mek': gunnery, 'Piloting/Mek': piloting },
+            } as Partial<(typeof roster.pilots)[number]>,
+          ]),
+        ),
+      );
+      campaignPersistence.getState().markDirty();
+      const { status } = await campaignPersistence.getState().saveCampaign();
+      return { status, unitId: roster.units[0].unitId };
+    },
+    AS_MEK_PILOT,
+  );
+  expect(status).toBe('saved');
+  return unitId;
+}
+
+/** Notes the skills of every player unit the server tells this page of. */
+function notePlayerSkills(page: Page): Map<string, object> {
+  const told = new Map<string, object>();
+  const look = (value: unknown): void => {
+    if (!value || typeof value !== 'object') return;
+    const { id, side, gunnery, piloting } = value as Record<string, unknown>;
+    if (
+      typeof id === 'string' &&
+      side === 'player' &&
+      typeof gunnery === 'number'
+    )
+      told.set(id, { gunnery, piloting });
+    Object.values(value).forEach(look);
+  };
+  page.on('websocket', (socket) =>
+    socket.on('framereceived', ({ payload }) => {
+      const text = payload.toString();
+      if (text.startsWith('{')) look(JSON.parse(text));
+    }),
+  );
+  return told;
+}
+
 /** The guest stays on Forces while the host gives a force a new role and name. */
 async function changeForceBeforeGuest(
   host: Page,
@@ -73,17 +132,23 @@ async function changeForceBeforeGuest(
     'data-sync-state',
     'live',
   );
-  const role = (page: Page) => page.getByLabel('Contract Role').last();
-  const type = (page: Page) => page.getByLabel('Force Type').last();
-  await expect(role(guest)).toBeDisabled();
-  await expect(role(guest)).not.toHaveValue('training');
-  await role(host).selectOption('training');
-  await expect(role(guest)).toHaveValue('training');
-  const standard = await type(guest).inputValue();
-  await type(host).selectOption('Security');
-  await expect(type(guest)).toHaveValue('Security');
-  await type(host).selectOption(standard);
-  await expect(type(guest)).toHaveValue(standard);
+  const settings = host
+    .locator('[data-testid^="force-settings-"]')
+    .filter({ hasText: 'Type:' })
+    .last();
+  await settings.locator('summary').click();
+  // A guest reads the settings and has nothing to change them with.
+  const read = (text: string) => guest.getByText(text, { exact: true });
+  await expect(read('Role: Front Line').last()).toBeVisible();
+  await expect(guest.getByLabel('Contract Role')).toHaveCount(0);
+  await expect(read('Role: Training')).toHaveCount(0);
+  await settings.getByLabel('Contract Role').selectOption('training');
+  await expect(read('Role: Training')).toBeVisible();
+  const type = settings.getByLabel('Force Type');
+  await type.selectOption('Security');
+  await expect(read('Type: Security')).toBeVisible();
+  await type.selectOption('Standard');
+  await expect(read('Type: Security')).toHaveCount(0);
   await renameForce(host, 'Second Lance', 'Second Lance Alpha');
   await expect(guest.getByText('Second Lance Alpha').first()).toBeVisible();
 }
@@ -162,10 +227,16 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
     const { campaignId, launchPath, missionsPath } =
       await startCoopMissionCampaign(host, guest, request, 'Co-op Mission');
     await changeForceBeforeGuest(host, guest, campaignId);
+    const guestUnit = await giveSecondTrades(host);
+    const told = [host, guest].map(notePlayerSkills);
     await pickForces(host, guest, launchPath);
     await cutLaunchShort(host, guest, missionsPath);
     await launchAndWatch(host);
     await takeFirstTurn(guest);
+    // The host leads without units. The guest's crew fights with the skills of
+    // the trade a 'Mech asks for, on both screens.
+    for (const units of told)
+      expect([...units]).toEqual([[guestUnit, AS_MEK_PILOT]]);
 
     await expectOnlyHostCanConcede(guest);
     await concede(host);
@@ -192,7 +263,12 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
       await pickForces(host, guest, launchPath);
       if (board) await chooseBoard(host, guest);
       if (waitsOn === 'missions') {
-        const list = guest.waitForResponse(/\/matches\/[^/]+\/battles$/);
+        // Not an answer to the page the guest is leaving: its body is gone.
+        const list = guest.waitForResponse(
+          (response) =>
+            /\/matches\/[^/]+\/battles$/.test(response.url()) &&
+            guest.url().endsWith(missionsPath),
+        );
         await guest.goto(missionsPath);
         expect(await (await list).json()).toEqual({ battles: [] });
       }
@@ -342,7 +418,7 @@ test('a guest learns of a hidden enemy only when the game master reveals it', as
     const setting = host.getByTestId('coop-mission-hidden');
     await setting.locator('summary').click();
     await setting.getByRole('combobox').selectOption('identified');
-    await expect(setting).toContainText('cannot be rewound');
+    await expect(setting).toContainText('and rewind the battle');
     await setting.scrollIntoViewIfNeeded();
     await both(host, 'launch');
 
@@ -396,13 +472,14 @@ test('a guest learns of a hidden enemy only when the game master reveals it', as
       await expect(token(guest, other.unitId)).toHaveCount(0);
     await both(guest, 'revealed');
 
-    // A host who deploys nothing may also correct a value.
+    // A host who deploys nothing may also correct a value. The ally is a 'Mech;
+    // the enemy can be a vehicle, which has no heat.
     const form = host.getByTestId('networked-gm-correction');
     if (!(await form.isVisible()))
       await host.getByRole('button', { name: /Reveal or Correct/ }).click();
     await form.getByText('Correct a Value').click();
     await form.getByLabel('Correction').selectOption({ label: 'Heat or Ammo' });
-    await form.getByLabel('Unit', { exact: true }).selectOption(unitId);
+    await form.getByLabel('Unit', { exact: true }).selectOption(ally);
     await form.getByLabel('Heat', { exact: true }).fill('3');
     await form.getByTestId('gm-correction-apply').click();
     await expect(form.getByTestId('gm-correction-status')).toHaveText(

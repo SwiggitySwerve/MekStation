@@ -25,10 +25,9 @@ import {
   intactECMSuites,
   isStealthArmorActive,
 } from './fromUnits';
+import { GHOST_TARGETS } from './ghostTargetsId';
 import { probeRange } from './probe';
 import { isLineUnderAngelECM, isLineUnderECM } from './status';
-
-export const GHOST_TARGETS = 'ghost_targets';
 
 /** What the opening adds to the battle's first state when the rule is on. */
 export function seedGhostTargetsRule(
@@ -155,22 +154,36 @@ export function isJammedInPlace(
 }
 
 /**
+ * Whether the unit has an active probe that works where it stands. Any enemy
+ * ECM there stops it, but only an Angel suite stops a Beagle probe or, with
+ * the Core house rule, a Bloodhound instead (Entity.java:6853-6900,
+ * TWRulesEquipment.java:225-236, CoreRulesEquipment.java:182-193).
+ */
+export function hasWorkingProbe(
+  state: IGameState,
+  unit: IUnitGameState,
+): boolean {
+  if (state.electromagneticInterference || probeRange(unit) === 0) return false;
+  const [mount] = unit.activeProbes ?? [];
+  const resists = state.coreProbeEcm
+    ? mount?.type === 'bloodhound'
+    : /beagle/i.test(mount?.sourceEquipmentId ?? '');
+  return !isJammedInPlace(
+    state,
+    unit,
+    resists ? isLineUnderAngelECM : isLineUnderECM,
+  );
+}
+
+/**
  * A working active probe sees through ghost targets, unless the unit's own
- * stealth armor is on (Entity.java:6853-6900). Only an Angel suite jams a
- * Beagle probe (TWRulesEquipment.java:225-236).
+ * stealth armor is on.
  */
 export function seesThroughGhostTargets(
   state: IGameState,
   unit: IUnitGameState,
 ): boolean {
-  if (state.electromagneticInterference || probeRange(unit) === 0) return false;
-  const beagle = /beagle/i.test(
-    unit.activeProbes?.[0]?.sourceEquipmentId ?? '',
-  );
-  return (
-    !isStealthArmorActive(unit) &&
-    !isJammedInPlace(state, unit, beagle ? isLineUnderAngelECM : isLineUnderECM)
-  );
+  return !isStealthArmorActive(unit) && hasWorkingProbe(state, unit);
 }
 
 export function isPlatoon(unit: IUnitGameState): boolean {

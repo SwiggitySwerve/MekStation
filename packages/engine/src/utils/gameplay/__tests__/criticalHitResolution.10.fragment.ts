@@ -72,7 +72,7 @@ describe('equipment slots in manifest', () => {
       DEFAULT_COMPONENT_DAMAGE,
       makeDiceRoller([1]),
       1,
-      { secondaryEffects: false },
+      { target: { armor: {} }, secondaryEffects: false },
     );
     const withSecondaryEffects = resolveCriticalHits(
       'unit-1',
@@ -81,7 +81,7 @@ describe('equipment slots in manifest', () => {
       DEFAULT_COMPONENT_DAMAGE,
       makeDiceRoller([1]),
       1,
-      { secondaryEffects: true },
+      { target: { armor: {} }, secondaryEffects: true },
     );
 
     expect(withoutSecondaryEffects.hits[0].effect).toEqual({
@@ -139,6 +139,7 @@ describe('equipment slots in manifest', () => {
       roller,
       1,
       {
+        target: { armor: {} },
         pilotAbilities: ['edge_when_explosion'],
         edgePointsRemaining: 1,
         turn: 3,

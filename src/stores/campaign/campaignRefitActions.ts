@@ -175,6 +175,8 @@ export function quoteRefit(
   readonly onTheWay: IRefitSupply['onTheWay'];
   /** What it orders; work waits until all of it has arrived. */
   readonly toBuy: IRefitSupply['toBuy'];
+  /** What it buys too much; that goes into stores with the finished refit. */
+  readonly leftOver: IRefitSupply['leftOver'];
   /** Those of them that are never found, by name. */
   readonly barred: readonly string[];
   /** What it may not buy, one sentence a part; part of `refusal`. */

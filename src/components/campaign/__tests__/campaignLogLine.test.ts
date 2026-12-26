@@ -63,6 +63,12 @@ describe('campaignLogLine', () => {
     ],
     [
       'finances',
+      'Defaulted on a loan of 1,000 C-bills: handed over Stinger',
+      'loan',
+      '<loan defaulted:>1,000 C-bills: handed over Stinger',
+    ],
+    [
+      'finances',
       'Contract "Garrison" final payment: 9 C-bills',
       'moneyIn',
       '<contract>"Garrison"<moneyIn final payment>9 C-bills',
@@ -478,6 +484,21 @@ describe('campaignLogLine', () => {
       '<maintenance>Atlas AS7-D<failed no technician time>',
     ],
     [
+      'No technician had time to maintain Dr. No. Maintenance lowered the quality of Dr. No from D to E.',
+      'maintenance',
+      '<maintenance>Dr. No<failed no technician time><worse quality>D →E.',
+    ],
+    [
+      'No technician had time to maintain Dr. No. Maintenance raised the quality of Dr. No from D to C.',
+      'maintenance',
+      '<maintenance>Dr. No<failed no technician time><better quality>D →C.',
+    ],
+    [
+      'No technician had time to maintain Atlas. Maintenance lowered the quality of Atlas from D to E. A bad maintenance check damaged Atlas: 2 armor.',
+      'maintenance',
+      '<maintenance>Atlas<failed no technician time><worse quality>D →E.<damaged bad maintenance ·>2 armor.',
+    ],
+    [
       'A bad maintenance check damaged Atlas: 2 armor.',
       'damaged',
       '<damaged bad maintenance ·>Atlas: 2 armor.',
@@ -515,6 +536,16 @@ describe('campaignLogLine', () => {
       '<passed Nothing to report>',
     ],
     ['Rest for 11 days · 11 days', 'date', 'Rest · 11 days'],
+    [
+      'Repair blocked for Atlas AS7-D: 3 repairs wait for parts',
+      'repair',
+      '<repair>Atlas AS7-D: 3 repairs wait for parts',
+    ],
+    [
+      'Repairs of Atlas AS7-D: 11 jobs joined into 4',
+      'repair',
+      '<repair>Atlas AS7-D: 11 jobs joined into 4',
+    ],
   ] as const)('%s', (message, kind, shown) => {
     const line = campaignLogLine('technical', message);
     expect(line.kind).toBe(kind);

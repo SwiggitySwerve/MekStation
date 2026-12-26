@@ -49,6 +49,22 @@ describe('resolveWeaponHit — partial cover leg-hit conversion', () => {
     expect(result.units.target.armor.right_leg).toBe(41);
   });
 
+  it.each([
+    [true, 0],
+    [false, 1],
+  ])(
+    'hides a front leg but no arm (four legs: %s)',
+    (targetIsQuad, damageEvents) => {
+      // Roll [1,3] → 2d6 total 4 → FRONT table → right_arm.
+      const events: IGameEvent[] = [];
+      resolveWeaponHit(resolveArgs(events, true, [1, 3], { targetIsQuad }));
+
+      expect(
+        events.filter((e) => e.type === GameEventType.DamageApplied),
+      ).toHaveLength(damageEvents);
+    },
+  );
+
   it('routes a covered leg hit into represented building cover state', () => {
     const events: IGameEvent[] = [];
     const grid = makeDamageableCoverGrid({ constructionFactor: 12 });

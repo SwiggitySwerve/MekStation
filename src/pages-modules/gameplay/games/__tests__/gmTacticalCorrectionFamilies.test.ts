@@ -485,10 +485,13 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
       attackSequence,
       weaponId: 'laser',
       hit: false,
+      was: { hit: true, location: 'left_arm', damage: 12 },
       changes: [{ location: 'left_arm', armor: 10, structure: 8 }],
     });
     expect(value.status).toBe('ready');
-    expect(value.publicEffect?.summary).toBe('Unit A · Attack by Unit B: Miss');
+    expect(value.publicEffect?.summary).toBe(
+      'Unit A · Attack by Unit B: Miss instead of 12 points at Left Arm',
+    );
     expect(approve(value)).toMatchObject({ family: 'attack', hit: false });
     engine.advancePhase();
     expect(engine.getState().units.a.armor).toEqual(ARMOR);

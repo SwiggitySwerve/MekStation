@@ -137,6 +137,15 @@ function octaveNoise(
   return total / maxValue;
 }
 
+/** Smooth noise over a square of `size`: patches first, then their ragged edge. */
+export function createNoise(
+  rng: SeededRandom,
+  size: number,
+): (x: number, y: number) => number {
+  const gradients = createGradients(rng, size);
+  return (x, y) => octaveNoise(gradients, size, x, y, 2, 0.5);
+}
+
 function selectTerrainFromWeights(
   weights: Partial<Record<TerrainType, number>>,
   roll: number,

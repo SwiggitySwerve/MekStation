@@ -160,7 +160,11 @@ const SIGNS: Readonly<Record<string, ISign>> = {
   backwards: { icon: 'backwards' },
 
   // Results of blows and what a hit did.
-  Hit: { icon: 'impact', className: DANGER, when: '^Hit(?=$|,)' },
+  Hit: {
+    icon: 'impact',
+    className: DANGER,
+    when: '^Hit(?=$|,| →)|(?<=→ )Hit$',
+  },
   // A critical: "Engine hit", not "to be hit" or "AC/20 hit Atlas".
   hit: {
     icon: 'criticals',
@@ -189,7 +193,7 @@ const SIGNS: Readonly<Record<string, ISign>> = {
     className: DANGER,
     when: 'loses(?= (?:\\d+|a) trooper)',
   },
-  trooper: { icon: 'pilot', when: '(?<=\\ba )trooper' },
+  trooper: { icon: 'pilot', when: '(?<=\\ba |\\b1 )trooper' },
   troopers: { icon: 'pilot', when: '(?<=\\d )troopers' },
   'wiped out': { icon: 'destroyed', className: DANGER },
   'pilot wound': { icon: 'wound', className: DANGER },
@@ -224,6 +228,10 @@ const SIGNS: Readonly<Record<string, ISign>> = {
   'Shut down': { icon: 'power', className: WARNING },
   'shut down': { icon: 'power', className: WARNING },
   shutdown: { icon: 'power', className: WARNING },
+  // A taser's effects, each before the turns it lasts.
+  'shut down, turns:': { icon: 'power', className: WARNING },
+  'systems disrupted, turns:': { icon: 'shock', className: WARNING },
+  'feedback, turns:': { icon: 'shock', className: WARNING },
   'came to': { icon: 'check', className: GOOD, when: 'came to(?= \\(|$)' },
   'Pilot ejected': LOG_KINDS.ejected,
 

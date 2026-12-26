@@ -27,7 +27,7 @@ const OWNED_FILES = [
     'RecordSheetPanels.sections.tsx',
     'RecordSheetDisplay.tsx',
     'WeaponRow.tsx',
-    'ArmorPipRail.tsx',
+    'RemainingPoints.tsx',
     'WithdrawControl.tsx',
     'ConcedeButton.tsx',
   ].map((name) => join(GAMEPLAY_DIR, name)),

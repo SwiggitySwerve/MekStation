@@ -26,6 +26,19 @@ function canReadAgain(): boolean {
   );
 }
 
+/** Reads the saved campaign again. An edit made meanwhile stops the read. */
+export async function readSavedCampaignAgain(
+  campaignId: string,
+): Promise<void> {
+  if (!canReadAgain()) return;
+  await useCampaignPersistenceStore
+    .getState()
+    .refreshAfterCommittedCommand(
+      { kind: 'committed', state: { campaignId } },
+      { isCurrent: canReadAgain },
+    );
+}
+
 /** Bring this window to the saved version, or keep its change for the player. */
 function catchUpWithSavedCampaign(saved: ICampaignSaveAnnouncement): void {
   const state = useCampaignPersistenceStore.getState();
@@ -50,11 +63,7 @@ function catchUpWithSavedCampaign(saved: ICampaignSaveAnnouncement): void {
     return;
   }
   if (canReadAgain()) {
-    // An edit made while the row is being read stops the read.
-    void state.refreshAfterCommittedCommand(
-      { kind: 'committed', state: { campaignId: saved.campaignId } },
-      { isCurrent: canReadAgain },
-    );
+    void readSavedCampaignAgain(saved.campaignId);
     return;
   }
   if (state.saveState === 'conflict') return;

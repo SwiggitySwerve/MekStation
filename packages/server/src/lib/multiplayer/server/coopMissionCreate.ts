@@ -9,7 +9,11 @@ import type {
   IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
 
-import { loadRatedForces } from '@/constants/scenario/rats/factionForces';
+import {
+  loadRatedForces,
+  loadVehicleForces,
+  loadAircraftForces,
+} from '@/constants/scenario/rats/factionForces';
 import { samePinnedCustomVersions } from '@/lib/multiplayer/server/coopMissionCustomRevision';
 import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
 import { loadStarMap } from '@/lib/starmap/starMap';
@@ -17,6 +21,7 @@ import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { UnsupportedBattleUnitError } from '@/types/unit/CombatUnitFamily';
 import { hashState } from '@/utils/events/hashUtils';
 
+import type { ICampaignHostRegistryEntry } from './CampaignHostRegistry';
 import type { IMatchHostBootstrap } from './ServerMatchHostBootstrap';
 
 import { getCampaignHostRegistry } from './CampaignHostRegistry';
@@ -30,6 +35,7 @@ import {
 } from './coopMissionAdmission';
 import { sameCoopBoundDesigns } from './coopMissionAssignedDesign';
 import { readCurrentCoopMission } from './coopMissionOutcome';
+import { readCoopArrivalSpeeds } from './coopReinforcements';
 import { getDefaultMatchStore } from './getDefaultMatchStore';
 import { getMatchHostRegistry } from './MatchHostRegistry';
 import {
@@ -57,13 +63,15 @@ async function readMission(
   }
 }
 
-/** The route's create of a co-op mission match. */
-export async function createCoopMissionMatch(
-  body: CreateCoopMissionMatchBody,
+/**
+ * The live session of a mission its host launches, with the tables the enemy
+ * is drawn from loaded. Refuses everybody else.
+ */
+export async function openCoopMissionSession(
+  mission: CreateCoopMissionMatchBody['coopCampaign'],
   actorId: string,
-): Promise<IMatchMeta> {
+): Promise<ICampaignHostRegistryEntry> {
   getSQLiteService().initialize();
-  const mission = body.coopCampaign;
   requireCoopMissionMember(mission, actorId);
   const entry = await getCampaignHostRegistry().getOrCreate(mission.sessionId);
   if (
@@ -77,8 +85,23 @@ export async function createCoopMissionMatch(
     throw new CoopMissionRefusal(403, 'COOP_MISSION_HOST_REQUIRED');
   }
   // Admission draws the enemy from the tables that come with the map, or from
-  // those of its rating.
-  await Promise.all([loadStarMap(), loadRatedForces()]);
+  // those of its rating, its vehicles and its aircraft.
+  await Promise.all([
+    loadStarMap(),
+    loadRatedForces(),
+    loadVehicleForces(),
+    loadAircraftForces(),
+  ]);
+  return entry;
+}
+
+/** The route's create of a co-op mission match. */
+export async function createCoopMissionMatch(
+  body: CreateCoopMissionMatchBody,
+  actorId: string,
+): Promise<IMatchMeta> {
+  const mission = body.coopCampaign;
+  const entry = await openCoopMissionSession(mission, actorId);
   const store = getDefaultMatchStore();
   const config = { ...body.config, fogOfWar: body.config.fogOfWar ?? false };
   const created = await entry.host.runBatchExclusive(async () => {
@@ -104,7 +127,8 @@ export async function createCoopMissionMatch(
     const { matchId } = current;
     let meta = current.match;
     if (!meta) {
-      const admitted = admitCoopMission(body, entry, actorId);
+      const speeds = await readCoopArrivalSpeeds(body);
+      const admitted = admitCoopMission(body, entry, actorId, speeds);
       const fingerprint = fingerprintFor(
         admitted.unitBootstrap,
         admitted.houseRules,
@@ -182,7 +206,7 @@ export async function createCoopMissionMatch(
         .getDatabase()
         .transaction(() => {
           // Re-admit after catalog IO, rechecking each copy's digest and record.
-          const readmitted = admitCoopMission(body, entry, actorId);
+          const readmitted = admitCoopMission(body, entry, actorId, speeds);
           if (
             fingerprintFor(readmitted.unitBootstrap, readmitted.houseRules) !==
               fingerprint ||
@@ -247,7 +271,7 @@ export async function createCoopMissionMatch(
     }
     throw error;
   }
-  // The mission's next battle has its own ground.
-  entry.setMissionGround(mission.missionId);
+  // The mission's next battle has its own ground and arrivals.
+  entry.setHostChoices(mission.missionId, {});
   return created;
 }

@@ -47,6 +47,12 @@ interface ICoopMissionLaunchInput {
 
 export class CoopMissionCheckpointConflict extends Error {}
 export class CoopMissionLaunchRefusal extends Error {}
+/** The server rolled for these forces first; the next launch starts the battle. */
+export class CoopReinforcementsRolled extends Error {
+  constructor(readonly forces: readonly string[]) {
+    super('The reinforcements have rolled.');
+  }
+}
 
 const attempts = new WeakMap<object, Map<string, IAttempt>>();
 
@@ -119,7 +125,9 @@ export async function runCoopMissionLaunch(
       const receipt = await attempt.progress.launch();
       if (!receipt.ok) {
         if (!receipt.retryable) attempt.progress = { stage: 'preparing' };
-        throw new CoopMissionLaunchRefusal(receipt.error);
+        throw receipt.rolled
+          ? new CoopReinforcementsRolled(receipt.rolled)
+          : new CoopMissionLaunchRefusal(receipt.error);
       }
       attempt.progress = { stage: 'checkpointing', receipt, resync: false };
     }

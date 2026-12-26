@@ -160,10 +160,33 @@ describe('patchwork armor in the editor and after a library save', () => {
 });
 
 describe('isSourceMarkerRemoved', () => {
-  const types = {
-    armorType: ArmorTypeEnum.FERRO_LAMELLOR,
-    internalStructureType: InternalStructureType.ENDO_STEEL_CLAN,
+  const location = MechLocation.LEFT_ARM;
+  const context = {
+    types: {
+      armorType: ArmorTypeEnum.FERRO_LAMELLOR,
+      internalStructureType: InternalStructureType.ENDO_STEEL_CLAN,
+    },
+    source: {},
   } as Parameters<typeof isSourceMarkerRemoved>[1];
+
+  it("follows the type of its own location in a FrankenMek's draft", () => {
+    const structure = {
+      type: 'ENDO_STEEL_CLAN',
+      typeByLocation: { LEFT_ARM: 'STANDARD', RIGHT_ARM: 'ENDO_STEEL_CLAN' },
+    };
+    const removed = (place: MechLocation) =>
+      isSourceMarkerRemoved(
+        { kind: 'structure-marker', location: place },
+        context,
+        {
+          armorType: ArmorTypeEnum.FERRO_LAMELLOR,
+          structureType: InternalStructureType.ENDO_STEEL_CLAN,
+          frankenStructure: structure,
+        },
+      );
+    expect(removed(MechLocation.LEFT_ARM)).toBe(true);
+    expect(removed(MechLocation.RIGHT_ARM)).toBe(false);
+  });
 
   it.each([
     [
@@ -200,9 +223,12 @@ describe('isSourceMarkerRemoved', () => {
   ] as const)(
     '%s with armor %s and structure %s: %s',
     (kind, armor, structure, removed) => {
-      expect(isSourceMarkerRemoved({ kind }, types, armor, structure)).toBe(
-        removed,
-      );
+      expect(
+        isSourceMarkerRemoved({ kind, location }, context, {
+          armorType: armor,
+          structureType: structure,
+        }),
+      ).toBe(removed);
     },
   );
 });

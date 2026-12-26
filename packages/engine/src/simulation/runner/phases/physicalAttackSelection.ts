@@ -18,6 +18,7 @@ import {
   type IRuntimePhysicalWeaponUsage,
 } from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 import { hexDistance } from '@/utils/gameplay/hexMath';
+import { clearingTakesAttacks } from '@/utils/gameplay/movement/jamClearingMove';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import {
   chooseBestPhysicalAttack,
@@ -93,7 +94,7 @@ export function isInactivePhysicalAttackUnit(
     unit.hasRetreated ||
     unit.hasEjected ||
     unit.shutdown ||
-    unit.clearingJams === true ||
+    clearingTakesAttacks(unit) ||
     unit.cameOffHost === true ||
     !unit.pilotConscious
   );

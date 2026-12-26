@@ -58,6 +58,7 @@ import {
   createGridFromHexTerrain,
   createGridFromTerrainPreset,
 } from '@/utils/gameplay/sessionTerrain';
+import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 
 import type { IAdaptedUnit } from '../types';
 
@@ -659,8 +660,8 @@ describe('GameEngine', () => {
         }
         expect(digestReplayCheckpointState(strippedEvents)).toBe(
           seed === 42
-            ? 'a355c1a05b8bcaa70c5f61acf7f4dc404481b3c39629a2134a4b596e51d0c6e5'
-            : '1ca37d742fad762bf13fd2f97d6fc9996614b1f7b21e5bda47d5d29170fc3b7d',
+            ? '93dd3d42e0466fe64da26d251d932f63086c4958d0799c64d86c4c5bda5a234a'
+            : 'c217102b517d410cf1c05c035be64343709814577695cca8997ab772bd057704',
         );
         const actual = {
           seed,
@@ -706,25 +707,28 @@ describe('GameEngine', () => {
         // Both again: initiative decides which side acts first. In that order
         // the engine hit matters to seed 108 in turn 10, and in turn 11 of seed
         // 42 a 'Mech runs on once it stood up.
+        // Both again: damaged leg structure asks for no piloting roll, which is all
+        // that changed in seed 42. In turn 6 of seed 108 a kick takes a leg off,
+        // and the 'Mech falls without a roll (Mek.java:6279-6284).
         expect(actual).toEqual(
           {
             '42': {
               seed: 42,
               declarations: 46,
               events:
-                '8768af1420f8256b7c66974ea9bf6a87bffd0a60088f91c7469fb99fec2a4fc3',
+                'bf3da20cb43437d037c22753749c6632d09def2b8b1d7b790baefacf301dbf55',
               outcome: { winner: 'draw', reason: 'turn_limit', turns: 20 },
               units:
                 'ab5a36b7ef3e1e224c89d3d6ed536b5de0dc3dceea8bfe0187c43ec8976f3d97',
             },
             '108': {
               seed: 108,
-              declarations: 56,
+              declarations: 53,
               events:
-                '98b58afb93d1f8d7aa498276d0dea5120e1bc81d9349317ea8d969c2867a9605',
-              outcome: { winner: 'player', reason: 'destruction', turns: 16 },
+                'b1443cec40f0d3c9bd4cd4f4e66e87a0a6c8af228e04642dbba9ad09fe1603a4',
+              outcome: { winner: 'player', reason: 'destruction', turns: 17 },
               units:
-                'db0e9bebfeb50c5f53e9b79cbb7f2ac5f40209b73912e402061df8e2f91cf762',
+                '3ac7187474f610eae95573b56c925f3061169b97f821f5a4722cf7c1fd17c612',
             },
           }[seed],
         );
@@ -1222,7 +1226,9 @@ describe('GameEngine', () => {
       expect(grid.hexes.get('0,0')?.terrain).toBe(TerrainType.Road);
       expect(
         Array.from(grid.hexes.values()).some(
-          (hex) => hex.terrain === TerrainType.Building && hex.elevation === 1,
+          ({ terrain, elevation }) =>
+            terrainFeaturesFromString(terrain)[0]?.type ===
+              TerrainType.Building && elevation === 0,
         ),
       ).toBe(true);
     });

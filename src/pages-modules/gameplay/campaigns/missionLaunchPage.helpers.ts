@@ -14,8 +14,8 @@ import {
   battleSetup,
   missionMapRadius,
 } from '@/lib/campaign/encounter/buildEncounterFromScenario';
+import { missionOptionalRules } from '@/lib/campaign/encounter/enemyAirSupport';
 import { EncounterStatus, TerrainPreset } from '@/types/encounter';
-import { campaignOptionalRules } from '@/utils/gameplay/quirkModifiers';
 
 export function routeParam(
   value: string | string[] | undefined,
@@ -88,7 +88,7 @@ function browserSearchParam(name: string): string | null {
 
 /** What the host fights on instead of the ground the weather gives. */
 export type MissionGround =
-  | { readonly terrain: TerrainPreset }
+  | { readonly terrain: TerrainPreset; readonly mapNumber?: number }
   | { readonly board: IImportedBoard };
 
 /** The map of a mission: the battle's own, with the host's ground if chosen. */
@@ -133,7 +133,7 @@ export function buildLaunchEncounter(
     status: EncounterStatus.Ready,
     mapConfig,
     victoryConditions: battle ? battleSetup(battle).victoryConditions : [],
-    optionalRules: campaignOptionalRules(campaign.options),
+    optionalRules: missionOptionalRules(battle, campaign.options),
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     campaignMeta: {

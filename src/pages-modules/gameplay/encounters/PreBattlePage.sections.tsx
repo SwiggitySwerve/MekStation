@@ -2,12 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 
 import type { IForceReference, IMapConfiguration } from '@/types/encounter';
 import type { IForce } from '@/types/force';
+import type { EncounterMission } from '@/types/scenario/BattleMission';
 import type { IBriefedAlly } from '@/utils/gameplay/forceSummaryBuilder';
 
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
+import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
 import { MAP_RADIUS_OPTIONS } from '@/components/gameplay/generatedEncounterMap';
 import { MapBoardControl } from '@/components/gameplay/MapBoardControl';
 import { Badge, Card, Select } from '@/components/ui';
+import { Disclosure } from '@/components/ui/Disclosure';
 import {
   battleConditions,
   describeBattleConditions,
@@ -24,7 +27,14 @@ import {
 } from '@/utils/gameplay/minefields/minefieldSetting';
 
 import { settingLabel } from './settingLabel';
-import { ArrivalNote, SlotArrival, type SlotArrivals } from './SlotArrival';
+import {
+  ArrivalNote,
+  SlotArrival,
+  SlotOnGround,
+  type SlotArrivals,
+  type SlotsOnGround,
+} from './SlotArrival';
+import { rideOf, SlotRide, type SlotRides } from './SlotRide';
 
 function resolveAssignedUnitName(
   unitNameByRef: ReadonlyMap<string, string>,
@@ -94,8 +104,14 @@ function useCanonicalUnitNameById(
   return unitNameById;
 }
 
-interface ForceCardProps extends SlotArrivals {
+/** The slot holds an aircraft, by the family its reference names. */
+const isAircraft = (unitId: string | null): boolean =>
+  normalizeUnitReferenceSafe(unitId ?? '')?.startsWith('aerospace:') === true;
+
+interface ForceCardProps extends SlotArrivals, SlotsOnGround, SlotRides {
   title: string;
+  /** The force's name beside its encounter; the stored one repeats the mission. */
+  name: string | undefined;
   forceRef: IForceReference;
   force: IForce | undefined;
   side: 'player' | 'opponent';
@@ -105,16 +121,38 @@ interface ForceCardProps extends SlotArrivals {
 
 export function ForceCard({
   title,
+  name,
   forceRef,
   force,
   side,
   arrivals,
   onArrivals,
+  onGround,
+  onOnGround,
+  aboard,
+  rides,
+  onAboard,
   allies = [],
 }: ForceCardProps): React.ReactElement {
   const isOpponent = side === 'opponent';
   const accentColor = isOpponent ? 'red' : 'cyan';
   const unitNameById = useCanonicalUnitNameById(force);
+  const assigned = (force?.assignments ?? [])
+    .filter((assignment) => assignment.unitId)
+    .map((assignment) => ({
+      ...assignment,
+      name:
+        resolveAssignedUnitName(unitNameById, assignment.unitId) ??
+        `Slot ${assignment.slot}`,
+    }));
+  // Two vehicles of one design are told apart by their slots.
+  const nameOf = (slotId: string): string => {
+    const slot = assigned.find(({ id }) => id === slotId);
+    if (!slot) return '';
+    return assigned.filter(({ name }) => name === slot.name).length > 1
+      ? `${slot.name} (Slot ${slot.slot})`
+      : slot.name;
+  };
 
   return (
     <Card
@@ -140,7 +178,7 @@ export function ForceCard({
             className="text-text-theme-primary font-medium"
             data-testid={`${side}-force-name`}
           >
-            {forceRef.forceName}
+            {name}
           </p>
           <p
             className="text-text-theme-muted mt-1 text-sm"
@@ -152,41 +190,50 @@ export function ForceCard({
 
         {force && force.assignments.length > 0 ? (
           <div className="space-y-2" data-testid={`${side}-unit-list`}>
-            {force.assignments
-              .filter((assignment) => assignment.unitId)
-              .map((assignment) => ({
-                ...assignment,
-                name:
-                  resolveAssignedUnitName(unitNameById, assignment.unitId) ??
-                  `Slot ${assignment.slot}`,
-              }))
-              .map((assignment) => (
-                <div
-                  key={assignment.id}
-                  className="bg-surface-raised border-border-theme-subtle flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2"
-                >
-                  <div className="text-text-theme-primary min-w-0 flex-1 text-sm">
-                    {assignment.name}
-                    {assignment.pilotId && (
-                      <span
-                        className="text-text-theme-muted ml-2 text-xs"
-                        data-testid="pilot-assignment-indicator"
-                      >
-                        (pilot assigned)
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-text-theme-muted text-xs">
-                    {titleWords(assignment.position)}
-                  </div>
+            {assigned.map((assignment) => (
+              <div
+                key={assignment.id}
+                className="bg-surface-raised border-border-theme-subtle flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2"
+              >
+                <div className="text-text-theme-primary min-w-0 flex-1 text-sm">
+                  {assignment.name}
+                  {assignment.pilotId && (
+                    <span
+                      className="text-text-theme-muted ml-2 text-xs"
+                      data-testid="pilot-assignment-indicator"
+                    >
+                      (pilot assigned)
+                    </span>
+                  )}
+                </div>
+                <div className="text-text-theme-muted text-xs">
+                  {titleWords(assignment.position)}
+                </div>
+                <SlotRide
+                  slotId={assignment.id}
+                  unitName={assignment.name}
+                  nameOf={nameOf}
+                  aboard={aboard}
+                  rides={rides}
+                  onAboard={onAboard}
+                />
+                {rideOf(assignment.id, { aboard, rides }) === undefined && (
                   <SlotArrival
                     slotId={assignment.id}
                     unitName={assignment.name}
                     arrivals={arrivals}
                     onArrivals={onArrivals}
                   />
-                </div>
-              ))}
+                )}
+                {isAircraft(assignment.unitId) && (
+                  <SlotOnGround
+                    slotId={assignment.id}
+                    onGround={onGround}
+                    onOnGround={onOnGround}
+                  />
+                )}
+              </div>
+            ))}
             {allies.map(({ name, battleValue }, index) => (
               <div
                 key={`${name}-${index}`}
@@ -326,12 +373,18 @@ interface MapConfigEditorProps {
   mapConfig: IMapConfiguration;
   onChange: (next: Partial<IMapConfiguration>) => void;
   disabled?: boolean;
+  /** Set when no other part of the page draws the map. */
+  showMap?: boolean;
+  /** What the battle is about; a convoy has a road on the map. */
+  mission?: EncounterMission;
 }
 
 export function MapConfigEditor({
   mapConfig,
   onChange,
   disabled = false,
+  showMap = false,
+  mission,
 }: MapConfigEditorProps): React.ReactElement {
   const hexCount = (radius: number) => 1 + 3 * radius * (radius + 1);
 
@@ -374,7 +427,7 @@ export function MapConfigEditor({
         )}
         <div className="mt-4">
           <h4 className="text-text-theme-secondary mb-2 text-sm font-medium">
-            Map
+            Map Board
           </h4>
           <MapBoardControl
             board={mapConfig.board}
@@ -384,6 +437,22 @@ export function MapConfigEditor({
               onChange(board ? { board, radius: board.radius } : { board })
             }
           />
+          {showMap && (
+            <Disclosure
+              title="Map"
+              className="border-border-theme-subtle mt-3 max-w-xl rounded border"
+            >
+              <DeploymentZonePreview
+                radius={mapConfig.radius}
+                preset={mapConfig.terrain}
+                mapNumber={mapConfig.mapNumber}
+                board={mapConfig.board}
+                mission={mission}
+                onNewMap={(mapNumber) => onChange({ mapNumber })}
+                disabled={disabled}
+              />
+            </Disclosure>
+          )}
         </div>
         <div className="mt-4">
           <Select

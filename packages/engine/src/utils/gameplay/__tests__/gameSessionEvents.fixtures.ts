@@ -154,6 +154,20 @@ export function makeReconnectHostEvents(): readonly IGameEvent[] {
     2,
   );
   add(
+    GameEventType.UnitShocked,
+    {
+      unitId: 'unit-1',
+      sourceUnitId: 'attacker',
+      source: 'mech-taser',
+      roll: 7,
+      effect: 'interference',
+      turns: 3,
+      penalty: 2,
+      heat: true,
+    },
+    2,
+  );
+  add(
     GameEventType.EmpMinefieldEffectApplied,
     {
       unitId: 'unit-1',

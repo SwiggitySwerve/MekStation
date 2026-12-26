@@ -16,7 +16,7 @@ import { dfaMissFall } from '@/utils/gameplay/gameSessionPhysicalFalls';
 import { applyUnitFell } from '@/utils/gameplay/gameState/pilotingState';
 import {
   createDamagePSR,
-  createLegDamagePSR,
+  createKickedPSR,
 } from '@/utils/gameplay/pilotingSkillRolls';
 
 import { SeededRandom } from '../../core/SeededRandom';
@@ -66,7 +66,7 @@ describe('C6a runner PSRs and fall posture', () => {
     const original = state(
       unit({
         damageThisPhase: 19,
-        pendingPSRs: [createLegDamagePSR('target')],
+        pendingPSRs: [createKickedPSR('target')],
       }),
     );
     expect(applyDamageThresholdPSR(original, 'target')).toBe(original);
@@ -82,7 +82,7 @@ describe('C6a runner PSRs and fall posture', () => {
     expect(twice).toBe(once);
     expect(
       twice.units.target.pendingPSRs?.map((psr) => psr.reasonCode),
-    ).toEqual([PSRTrigger.LegDamage, PSRTrigger.PhaseDamage20Plus]);
+    ).toEqual([PSRTrigger.Kicked, PSRTrigger.PhaseDamage20Plus]);
     expect(twice.units.control.pendingPSRs).toEqual([]);
     expect(
       applyDamageThresholdPSR(

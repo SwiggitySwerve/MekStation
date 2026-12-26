@@ -205,6 +205,8 @@ const ALLOWED: Record<string, string> = {
     'names the enemy of a mission its caller already launches; never writes',
   'lib/campaign/encounter/missionArrivals.ts':
     'when the units of a battle its caller launches arrive; never writes',
+  'lib/campaign/contracts/interception.ts':
+    'adds a battle beside one its caller launches; openBattles offers none of an inert contract',
   'lib/campaign/fastForward/fastForwardFixture.ts': 'test fixture builder',
   'stores/campaign/contractBattleActions.ts':
     'asks interdictionForces, which offers only for selectActiveContracts',

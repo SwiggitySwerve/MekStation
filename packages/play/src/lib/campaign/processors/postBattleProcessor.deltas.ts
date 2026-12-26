@@ -30,6 +30,7 @@ import type { IOutcomeUnitWritePlan } from '../battleUnitManifest';
 import type { ICampaignWithBattleState } from './planBattleOutcome';
 
 import { refitsToCarryHitsThrough } from '../refit/refitDamagedParts';
+import { withLimbsLeftBehind } from '../repair/blownOffLimb';
 import { crewResults, pilotResult, trackedPeople } from './crewResults';
 import {
   applyPilotDelta,
@@ -241,7 +242,10 @@ export function applyOutcomeDeltas({
     try {
       const next = applyUnitDelta(
         unitStates[rosterUnitId],
-        { ...delta, unitId: rosterUnitId },
+        {
+          ...(wonByPlayer ? delta : withLimbsLeftBehind(delta)),
+          unitId: rosterUnitId,
+        },
         outcome.matchId,
         nowIso,
         isLostOnField(outcome, delta, wonByPlayer),

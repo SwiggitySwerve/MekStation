@@ -230,6 +230,21 @@ it('shows corrected troopers on the replay tokens', () => {
     damage(5, 'squad', 'trooper_1', 1),
     damage(6, 'squad', 'trooper_3', 0),
     damage(7, 'platoon', 'platoon', 12),
+    ...(
+      [
+        ['squad', 'trooper_3', 1],
+        ['platoon', 'platoon', 20],
+      ] as const
+    ).map(([unitId, location, structure], index) =>
+      event(8 + index, {
+        family: 'attack',
+        unitId,
+        attackerId: 'foe',
+        attackSequence: 2,
+        hit: false,
+        changes: [{ location, armor: 0, structure }],
+      }),
+    ),
   ];
   const at = (sequence: number) =>
     deriveHexMapStateFromEvents(events, sequence).tokens;
@@ -239,6 +254,8 @@ it('shows corrected troopers on the replay tokens', () => {
   });
   expect(troopers).toEqual([4, 4, 5, 4]);
   expect(at(7)[1]).toMatchObject({ infantryCount: 12 });
+  // An attack taken back gives its troopers back.
+  expect(at(9)).toMatchObject([{ trooperCount: 5 }, { infantryCount: 20 }]);
 });
 
 it('counts a trooper who was dead before the battle when a correction brings him back', () => {

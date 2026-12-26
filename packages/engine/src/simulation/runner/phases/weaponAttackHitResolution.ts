@@ -33,6 +33,7 @@ import { humanTroCriticalModifier } from '@/utils/gameplay/criticalHitResolution
 import { lostThisPhase } from '@/utils/gameplay/criticalHitResolution/phaseLosses';
 import {
   armorNegatedHit,
+  criticalRollTargetOf,
   hardenedCriticalModifier,
   phaseDamageOf,
   resolveDamage,
@@ -44,15 +45,17 @@ import {
   popUpMineCriticalModifier,
   weaponHitKind,
 } from '@/utils/gameplay/damage/specialArmor';
-import { hitEffect, withTargetHeat } from '@/utils/gameplay/damage/targetHeat';
+import {
+  hitEffect,
+  withFlames,
+  withTargetHeat,
+} from '@/utils/gameplay/damage/targetHeat';
+import { isFragmentationBin } from '@/utils/gameplay/fragmentation';
 import {
   determineCalledHitLocation,
   determineHitLocation,
 } from '@/utils/gameplay/hitLocation';
-import {
-  getPrototypeCriticalHitModifier,
-  resolveLowProfileGlancingHit,
-} from '@/utils/gameplay/quirkModifiers';
+import { resolveLowProfileGlancingHit } from '@/utils/gameplay/quirkModifiers';
 import { criticalSlotsNow } from '@/utils/gameplay/weaponExplosion';
 import { entryAt } from '@/utils/indexed';
 
@@ -89,10 +92,7 @@ import {
   persistDamageManifest,
   resolveWeaponHitDamage,
 } from './weaponAttackHitResolutionState';
-import {
-  applyCriticalPSRTriggers,
-  applyLegDamagePSR,
-} from './weaponAttackPsrTriggers';
+import { applyCriticalPSRTriggers } from './weaponAttackPsrTriggers';
 
 /**
  * Resolve a single confirmed weapon hit against a target unit: roll the
@@ -129,6 +129,8 @@ export function resolveWeaponHit(options: {
    * p. 53) — the cover absorbs the shot.
    */
   partialCover: boolean;
+  /** The shot reaches the legs and nothing else. */
+  onlyLegs?: boolean;
   /** The location of the target the shot was aimed at. */
   aimedLocation?: AimedLocation;
   calledShotDirection?: CalledShot;
@@ -218,7 +220,8 @@ export function resolveWeaponHit(options: {
     projectileResolved: projectileCount !== undefined,
   });
   const reaching = native ? shelter(glancing.damage) : weapon.damage;
-  if (native && reaching === 0 && glancing.damage > 0) {
+  const harmless = weapon.damage === 0 && isFragmentationBin(options.roundBin);
+  if (harmless || (native && reaching === 0 && glancing.damage > 0)) {
     appendAttackResolvedEvent({
       events,
       gameId,
@@ -296,6 +299,7 @@ export function resolveWeaponHit(options: {
     firingArc,
     location,
     partialCover,
+    onlyLegs: options.onlyLegs,
     damageableCoverProvider,
     grid,
     d6Roller,
@@ -337,12 +341,16 @@ export function resolveWeaponHit(options: {
 
   const targetBefore = entryAt(currentState.units, targetId);
   const { damage, targetHeat } = hitEffect(
-    {
-      weaponId: weapon.id,
-      weaponName: weapon.name,
-      damage: damageReaching,
-      mode: options.mode,
-    },
+    withFlames(
+      currentState.units[unitId],
+      {
+        weaponId: weapon.id,
+        weaponName: weapon.name,
+        damage: damageReaching,
+        mode: options.mode,
+      },
+      shotDamage,
+    ),
     targetBefore,
     location,
     d6Roller,
@@ -379,6 +387,7 @@ export function resolveWeaponHit(options: {
   }
   const damageState = buildDamageState(
     targetBefore,
+    currentState.phase,
     currentState.units[unitId]?.position,
   );
 
@@ -396,11 +405,7 @@ export function resolveWeaponHit(options: {
     targetBefore.componentDamage ?? buildDefaultComponentDamageState();
   const criticalHitModifier =
     lowProfileCriticalHitModifier +
-    humanTroCriticalModifier(currentState.units[unitId], targetBefore) +
-    getPrototypeCriticalHitModifier(
-      targetBefore.unitQuirks,
-      targetBefore.unitType,
-    );
+    humanTroCriticalModifier(currentState.units[unitId], targetBefore);
   const lostBefore = lostThisPhase(
     events,
     targetId,
@@ -472,7 +477,6 @@ export function resolveWeaponHit(options: {
       {
         pilotAbilities: targetBefore.abilities ?? [],
         edgePointsRemaining: damageStateAfterCriticals.edgePointsRemaining,
-        armor: damageStateAfterCriticals.armor,
         destroyedLocations: damageStateAfterCriticals.destroyedLocations,
         // This hit's own losses are not in the log yet.
         lostThisPhase: (at) =>
@@ -491,6 +495,8 @@ export function resolveWeaponHit(options: {
         turn: currentState.turn,
         unitId: targetId,
         criticalHitModifier: criticalHitModifier + modifier,
+        target: criticalRollTargetOf(damageStateAfterCriticals),
+        struckLocation: firstHit?.location as CombatLocation | undefined,
         optionalRules,
         gyroType: targetBefore.gyroType,
         crewSeats: damageStateAfterCriticals.crewSeats,
@@ -688,13 +694,6 @@ export function resolveWeaponHit(options: {
     currentState,
     damageResultForCriticals.criticalEvents,
   );
-  currentState = applyLegDamagePSR({
-    currentState,
-    events,
-    gameId,
-    targetId,
-    damageResult: damageResultForCriticals,
-  });
 
   // Emit `PilotHit` for raw head-hit wounds (suppressed when a
   // cockpit-crit already emitted one).

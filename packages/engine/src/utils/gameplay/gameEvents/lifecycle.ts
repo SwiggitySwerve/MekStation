@@ -26,6 +26,7 @@ import { searchlightOpening } from '../searchlights';
 import { withStartHexes } from '../startHexes';
 import { badAirOpening } from '../thinAir';
 import { TORSO_LOSS_OPENING } from '../torsoLoss';
+import { withPassengersAboard } from '../transport/startAboard';
 import { createEventBase } from './base';
 
 interface ICreateGameCreatedEventInput {
@@ -107,7 +108,8 @@ export function createGameCreatedEvent(
       ? { minefields: input.minefields }
       : {}),
   };
-  const payload = { ...opening, units: withStartHexes(opening) };
+  const seated = { ...opening, units: withPassengersAboard(opening) };
+  const payload = { ...seated, units: withStartHexes(seated) };
   return {
     ...createEventBase(
       input.gameId,

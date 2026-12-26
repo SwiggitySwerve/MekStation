@@ -61,6 +61,7 @@ import {
   type StructureKind,
   type IHexAttackResolvedPayload,
   type IPilotWakeUpRolledPayload,
+  type IConsciousnessRolledPayload,
   type IStartupAttemptPayload,
   type IStealthBonusPayload,
   type ISwarmAttachedPayload,
@@ -80,6 +81,7 @@ import {
   type IUnitBoardedPayload,
   type IUnitGotOffPayload,
   type IUnitRetreatedPayload,
+  type IUnitShockedPayload,
   type IUnitStoodPayload,
   type IVehicleCrewStunnedPayload,
   type IVehicleImmobilizedPayload,
@@ -101,8 +103,13 @@ import {
   ammoFeedOrderText,
   isAmmoFeedOrder,
 } from '@/utils/gameplay/ammoFeedOrder';
+import { isCoolantPodBin } from '@/utils/gameplay/ammoTracking/state';
 import { ARM_FLIP_ORDER_ID, armFlipOrderText } from '@/utils/gameplay/armFlip';
 import { stalkedBy } from '@/utils/gameplay/bloodStalker';
+import {
+  coolantPodOrder,
+  type CoolantPodMode,
+} from '@/utils/gameplay/coolantPods';
 import {
   isMountOrder,
   mountOrderText,
@@ -287,6 +294,24 @@ function correctedLocation({
   return `${place}: armor ${armor}, ${inside} ${structure}`;
 }
 
+/** What an attack did, in points the record sheet lost. */
+function attackDid({
+  hit,
+  location,
+  damage,
+  groups,
+}: Partial<
+  Pick<
+    Extract<IGmCorrectionAppliedPayload, { family: 'attack' }>,
+    'hit' | 'location' | 'damage'
+  > & { readonly groups: readonly unknown[] }
+>): string {
+  if (!hit) return 'Miss';
+  if (damage === undefined || location === undefined) return 'Hit';
+  if (location === PLATOON_LOCATION) return plural(damage, 'trooper');
+  return `${plural(damage, 'point')} at ${groups ? 'several locations' : unitLocationDisplayLabel(location)}`;
+}
+
 /**
  * What a game master set, without saying who or why. Hidden information can
  * cut the new value from the event; then only what kind of value it was.
@@ -323,10 +348,10 @@ export function gmCorrectionText(
     case 'attack': {
       const by = p.attackerId ? ` by ${unitName(p.attackerId)}` : '';
       // Hidden information can cut what the attack did.
-      if (p.hit === false) return `Attack${by}: Miss`;
-      return p.location && p.damage !== undefined
-        ? `Attack${by}: ${p.damage} damage to ${humanLocation(p.location)}`
-        : `Attack${by} corrected`;
+      if (typeof p.hit !== 'boolean') return `Attack${by} corrected`;
+      // Older recordings do not hold what it did before.
+      const before = p.was ? ` instead of ${attackDid(p.was)}` : '';
+      return `Attack${by}: ${attackDid(p)}${before}`;
     }
     case 'equipment':
       // Hidden information can cut which piece it was.
@@ -335,6 +360,38 @@ export function gmCorrectionText(
         : 'Critical hit taken back';
   }
 }
+
+/** What shocked the unit. Fog keeps it from who does not know the shooter. */
+export const shockName = ({ source }: Partial<IUnitShockedPayload>): string =>
+  source === undefined
+    ? 'Shock'
+    : source === 'discharge-armor'
+      ? 'Discharge'
+      : 'Taser';
+
+/**
+ * What a taser or a discharge did, and for how many turns: `before` and `after`
+ * stand around the number.
+ */
+export const shockOutcome = (
+  { effect, turns, location }: IUnitShockedPayload,
+  before: string,
+  after: string,
+): string => {
+  const lasting = turns ? before + turns + after : '';
+  switch (effect) {
+    case 'none':
+      return 'no effect';
+    case 'interference':
+      return `systems disrupted${lasting}`;
+    case 'shutdown':
+      return `shut down${lasting}`;
+    case 'feedback':
+      return `feedback${lasting}`;
+    case 'trooper-lost':
+      return location ? `${humanLocation(location)} killed` : 'trooper killed';
+  }
+};
 
 function crashText({ damage, landing, lost }: IAircraftCrashedPayload): string {
   const roll = landing
@@ -368,7 +425,7 @@ const UNIT_ORDER_LOG_TEXT: Readonly<Record<UnitOrder, string>> = {
   'shut-down': 'Shut down',
   'start-up': 'Started up',
   dodge: 'Dodging: +2 to physical attacks against it this turn',
-  'clear-jam': 'Clearing a jam, so it makes no attacks this turn',
+  'clear-jam': 'Clearing a jam this turn',
   detonate: "Suicide implants set off; they go before this turn's fire",
   'detonate-half':
     "Suicide implants of half the troopers set off; they go before this turn's fire",
@@ -408,6 +465,13 @@ function ghostTargetText(
       : `${maker} tries to ${act} ${target} with a ghost target${rolled}${GHOST_TARGET_RESULT[p.result]}${own}`;
 }
 
+const COOLANT_POD_TEXT: Readonly<Record<CoolantPodMode, string>> = {
+  dump: 'uses a coolant pod this turn',
+  safe: 'uses its coolant pods when it runs too hot',
+  efficient: 'uses its coolant pods only in full',
+  off: 'keeps its coolant pods',
+};
+
 /** What an equipment order says in the log. */
 function equipmentOrderText(
   p: IEquipmentSwitchedPayload,
@@ -440,6 +504,8 @@ function equipmentOrderText(
     }[shield.mode];
     return `${name(p.unitId)} ${held} (${humanLocation(shield.arm)})`;
   }
+  const coolant = coolantPodOrder(p.weaponId);
+  if (coolant) return `${name(p.unitId)} ${COOLANT_POD_TEXT[coolant]}`;
   if (p.weaponId === CREW_SWAP_ORDER_ID)
     return `${name(p.unitId)} ${p.on ? 'has its crew swap seats at the end of the turn' : 'keeps its crew seats as they are'}`;
   return ammoDumpOrderBin(p.weaponId) !== undefined
@@ -564,7 +630,10 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   ),
   [GameEventType.AmmoConsumed]: condition<IAmmoConsumedPayload>(
     'Ammo used',
-    (p) => `Used ${plural(p.roundsConsumed, 'round')} of ${p.weaponType} ammo`,
+    (p) =>
+      isCoolantPodBin(p)
+        ? 'Used a coolant pod'
+        : `Used ${plural(p.roundsConsumed, 'round')} of ${p.weaponType} ammo`,
   ),
   [GameEventType.AMSInterception]: condition<
     IRedactedAMSInterceptionPayload & Partial<IAMSInterceptionPayload>
@@ -573,7 +642,9 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     (p) =>
       p.incomingProjectiles === undefined
         ? `Shot down ${plural(p.projectilesIntercepted, 'missile')}`
-        : `Shot down ${p.projectilesIntercepted} of ${plural(p.incomingProjectiles, 'missile')}`,
+        : p.resolution === 'attack-value'
+          ? `Took ${p.projectilesIntercepted} of ${plural(p.incomingProjectiles, 'point')} of damage off the missiles`
+          : `Shot down ${p.projectilesIntercepted} of ${plural(p.incomingProjectiles, 'missile')}`,
     'defenderId',
   ),
   [GameEventType.DesignatorMarkerApplied]:
@@ -605,6 +676,11 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     'Pilot recovery',
     (p) =>
       `${p.crewRole ?? 'Pilot'} ${p.awake ? 'came to' : 'still unconscious'}${rollComparison(p.roll, p.targetNumber)}`,
+  ),
+  [GameEventType.ConsciousnessRolled]: condition<IConsciousnessRolledPayload>(
+    'Consciousness roll',
+    (p) =>
+      `${p.crewRole ?? 'Pilot'} ${p.awake ? 'stayed conscious' : 'knocked unconscious'}${rollComparison(p.roll, p.targetNumber)}${p.edgeSupersededRoll === undefined ? '' : `, Edge replaced a ${p.edgeSupersededRoll}`}`,
   ),
   [GameEventType.StartupAttempt]: condition<IStartupAttemptPayload>(
     'Restart attempt',
@@ -658,6 +734,11 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
       (p) =>
         `EMP mine: ${{ none: 'no effect', interference: 'systems disrupted', shutdown: 'shut down' }[p.effect]} (rolled ${p.modifiedRoll})`,
     ),
+  [GameEventType.UnitShocked]: condition<IUnitShockedPayload>(
+    'Shocked',
+    (p) =>
+      `${shockName(p)}: ${p.effect ? shockOutcome(p, ' for ', p.turns === 1 ? ' turn' : ' turns') : 'effect not known'}${rollComparison(p.roll + (p.modifier ?? 0))}`,
+  ),
   [GameEventType.UnitStuck]: condition('Stuck in the terrain'),
   [GameEventType.AircraftCrashed]: condition<IAircraftCrashedPayload>(
     'Came down',

@@ -97,6 +97,8 @@ export interface LaunchCoopMissionAdmission {
     readonly lostBattles?: readonly string[];
     /** Hidden information, as the game master chose it for this battle. */
     readonly hidden?: HiddenInformation;
+    /** The game master lets other forces arrive later in this battle. */
+    readonly forcesArriveLater?: boolean;
     readonly fetchImpl?: typeof fetch;
   };
 }
@@ -143,6 +145,8 @@ export type LaunchCoopMissionResult =
       readonly error: string;
       /** An uncertain remote response or local failure can resume the captured request. */
       readonly retryable?: boolean;
+      /** The forces the server rolled for; nothing is launched yet. */
+      readonly rolled?: readonly string[];
     };
 
 // Launch
@@ -222,6 +226,7 @@ export async function launchCoopMission(
       config: {
         mapRadius: matchConfig.mapRadius,
         terrain: matchConfig.terrain,
+        mapNumber: matchConfig.mapNumber,
         board: matchConfig.board,
         turnLimit: matchConfig.turnLimit,
         ...(mission.hidden ?? { fogOfWar: false }),
@@ -243,6 +248,7 @@ export async function launchCoopMission(
         sessionId: mission.sessionId,
         missionId: mission.missionId,
         expectedHead: mission.expectedHead,
+        ...(mission.forcesArriveLater && { forcesArriveLater: true as const }),
         contributions: contributions.map((contribution) => ({
           forceId: contribution.force.id,
           choice: contribution.participation,
@@ -265,6 +271,7 @@ export async function launchCoopMission(
       );
       const reply = (await response.json().catch(() => ({}))) as {
         readonly missionMatchId?: unknown;
+        readonly rolled?: readonly string[];
         readonly code?: unknown;
         readonly error?: unknown;
       };
@@ -301,6 +308,13 @@ export async function launchCoopMission(
         error: `Mission creation refused (${response.status} ${reason})`,
       };
     }
+    if (reply.rolled)
+      return {
+        ok: false,
+        retryable: false,
+        rolled: reply.rolled,
+        error: 'The reinforcements have rolled. Launch the mission again.',
+      };
     if (typeof reply.missionMatchId !== 'string') {
       return {
         ok: false,
@@ -579,6 +593,7 @@ interface IPrepareCoopMissionLaunchInput {
     readonly pilots: ISelectUnitReadinessInput['pilots'];
   };
   readonly hidden?: HiddenInformation;
+  readonly forcesArriveLater?: boolean;
   readonly beforeLaunch: () => void;
   readonly launch: typeof launchCoopMission;
 }
@@ -593,6 +608,7 @@ export async function prepareCoopMissionLaunch({
   selectedUnits,
   roster,
   hidden,
+  forcesArriveLater,
   beforeLaunch,
   launch,
 }: IPrepareCoopMissionLaunchInput): Promise<CoopMissionLaunchOperation> {
@@ -706,6 +722,7 @@ export async function prepareCoopMissionLaunch({
               mission: {
                 ...identity,
                 hidden,
+                forcesArriveLater,
                 expectedHead: {
                   branchId: launchHead.branchId,
                   revision: launchHead.revision,

@@ -11,7 +11,10 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { z } from 'zod';
 
-import { loadRatedForces } from '@/constants/scenario/rats/factionForces';
+import {
+  loadRatedForces,
+  loadVehicleForces,
+} from '@/constants/scenario/rats/factionForces';
 import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
 import { StaleHouseRulesError } from '@/lib/campaign/authority/campaignRulesCommand';
 import { SoloSeatRefused } from '@/lib/campaign/authority/soloAssignment';
@@ -253,6 +256,7 @@ export default async function handler(
       loadStarMap(),
       loadCrewEquipment(),
       command?.kind === 'Prepare' && loadRatedForces(),
+      command?.kind === 'Prepare' && loadVehicleForces(),
     ]);
     if (command) {
       answer(await executeSoloRequest(access, command));

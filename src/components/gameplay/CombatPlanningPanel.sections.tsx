@@ -11,6 +11,7 @@ import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Disclosure } from '@/components/ui/Disclosure';
 import { MovementType } from '@/types/gameplay';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { ammoFromWeapons } from '@/utils/gameplay/ammoTracking/weapons';
 
 import { CommitMoveButton } from './CommitMoveButton';
@@ -184,7 +185,8 @@ function useAmmoMap(
   weapons: readonly IWeapon[],
   selected: ISelectedUnitProjection,
 ): Record<string, number> {
-  const { ammo, ammoState } = selected.state;
+  const { ammo } = selected.state;
+  const ammoState = usableAmmo(selected.state);
   return useMemo(
     () =>
       ammoState === undefined ? ammo : ammoFromWeapons(weapons, ammoState),

@@ -14,6 +14,12 @@ const PARTS = [
   },
 ] as const;
 
+/** Choose a part in the order form, which starts without one. */
+async function choosePart(name: string) {
+  await userEvent.type(screen.getByRole('combobox', { name: 'Part' }), name);
+  await userEvent.click(screen.getByRole('option', { name: new RegExp(name) }));
+}
+
 function renderPanel(rated?: AvailabilityRating) {
   const onAddRequest = jest.fn();
   render(
@@ -46,6 +52,7 @@ function renderPanel(rated?: AvailabilityRating) {
 
 it("orders a rated part with the part's own availability", async () => {
   const onAddRequest = renderPanel(AvailabilityRating.B);
+  await choosePart('Medium Laser');
   const field = screen.getByTestId('acquisition-availability');
   expect(field).toBeDisabled();
   expect(field).toHaveValue('B');
@@ -65,6 +72,7 @@ it("orders a rated part with the part's own availability", async () => {
 
 it('leaves the choice to the player for a part with no known rating', async () => {
   const onAddRequest = renderPanel();
+  await choosePart('Medium Laser');
   const field = screen.getByTestId('acquisition-availability');
   expect(field).toHaveAccessibleDescription(
     'Not known for this part. You choose.',
@@ -101,6 +109,7 @@ it('orders ammunition by the round, as a consumable', async () => {
       funds={0}
     />,
   );
+  await choosePart('LRM 20 Ammo');
   expect(screen.getByLabelText('Rounds')).toBeInTheDocument();
   await userEvent.click(screen.getByTestId('acquisition-add-request'));
   expect(onAddRequest).toHaveBeenCalledWith(

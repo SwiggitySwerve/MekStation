@@ -28,10 +28,10 @@ describe('P2P guest full baseline replacement', () => {
   });
 
   it.each([12, 0])(
-    'replaces 12 held events and %s stored events with the host full 20-event stream',
+    'replaces 12 held events and %s stored events with the host full 21-event stream',
     async (storedCount) => {
       const events = makeReconnectHostEvents();
-      expect(events).toHaveLength(20);
+      expect(events).toHaveLength(21);
       const host = hydrateGameSessionFromEvents('match-1', events);
       const prefix = hydrateGameSessionFromEvents(
         'match-1',
@@ -121,12 +121,12 @@ describe('P2P guest full baseline replacement', () => {
       });
       await waitFor(() => expect(setLive).toHaveBeenCalledTimes(1));
       const guest = useGameplayStore.getState().interactiveSession;
-      expect(guest?.getSession().events).toHaveLength(20);
+      expect(guest?.getSession().events).toHaveLength(21);
       expect(
         new Set(guest?.getSession().events.map((event) => event.id)).size,
-      ).toBe(20);
+      ).toBe(21);
       expect(guest?.getSession().events.map((event) => event.sequence)).toEqual(
-        Array.from({ length: 20 }, (_, i) => i),
+        Array.from({ length: 21 }, (_, i) => i),
       );
       expect(guest?.getSession().currentState).toStrictEqual(host.currentState);
       expect(useGameplayStore.getState().session?.currentState).toStrictEqual(

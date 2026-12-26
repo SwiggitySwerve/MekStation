@@ -4,8 +4,10 @@ export {
   applyInternalDamageWithTransfer,
 } from './location';
 export { takeOffLocation } from './finalize';
+export { criticalRollTargetOf } from './helpers';
 export {
   applyPilotDamage,
+  consciousnessOptions,
   consciousnessTargetForHits,
   resolvePilotConsciousnessCheck,
   resolvePilotWakeUpCheck,
@@ -15,6 +17,7 @@ export { resolveDamage, resolveInternalDamage } from './resolve';
 export {
   armorNegatedHit,
   hardenedCriticalModifier,
+  explosionPhaseDamage,
   explosionPhaseDamageField,
   phaseDamageField,
   phaseDamageOf,

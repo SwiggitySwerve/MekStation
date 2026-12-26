@@ -5,6 +5,7 @@
 import type Database from 'better-sqlite3';
 
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
+import type { IWentBackTo } from '@/types/multiplayer/Protocol';
 
 import {
   materializeBranchPath,
@@ -78,6 +79,29 @@ export async function readActivatedBranchGameEvents(
     events.push(event.payload);
   }
   return events;
+}
+
+/**
+ * Where the rewind that opened `branchId` led, or undefined when that is no
+ * stored rewind branch. `events` is the branch's game log.
+ */
+export function readWentBackTo(
+  matchId: string,
+  branchId: string,
+  events: readonly IGameEvent[],
+): IWentBackTo | undefined {
+  const sqlite = getSQLiteService();
+  if (!sqlite.isInitialized()) return undefined;
+  const branch = new SQLiteEventHistoryBranchStore(
+    sqlite.getDatabase(),
+  ).readBranch(matchStreamRef(matchId), branchId);
+  // The journal counts from 1 and the battle's own events from 0.
+  const last = events.find(
+    ({ sequence }) => sequence + 1 === branch?.baseRevision,
+  );
+  return branch && last
+    ? { turn: last.turn, phase: last.phase, at: branch.createdAt }
+    : undefined;
 }
 
 /** The effective rewind path a restart folds, as read from one handle. */

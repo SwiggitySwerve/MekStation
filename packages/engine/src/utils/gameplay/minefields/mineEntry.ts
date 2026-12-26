@@ -10,9 +10,7 @@ import type {
   IGameState,
   IHexCoordinate,
   IHexGrid,
-  ILocationDamage,
   IMinefieldChangedPayload,
-  IPendingPSR,
   IRepresentedMinefieldState,
   IUnitGameState,
 } from '@/types/gameplay';
@@ -25,18 +23,14 @@ import {
   hexEquals,
   keyToCoord,
 } from '@/utils/gameplay/hexMath';
-import {
-  isLegLocation,
-  roll2d6,
-  type D6Roller,
-} from '@/utils/gameplay/hitLocation';
+import { roll2d6, type D6Roller } from '@/utils/gameplay/hitLocation';
 import { determinePhysicalHitLocation } from '@/utils/gameplay/physicalAttacks';
-import { createLegDamagePSR } from '@/utils/gameplay/pilotingSkillRolls';
 import { hasSPA } from '@/utils/gameplay/spaModifiers';
 import { entryAt } from '@/utils/indexed';
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import { isSmallUnit } from '../infantry/identity';
+import { legLocations } from '../legLocations';
 import { setOffEmp } from './empPulse';
 import {
   blastInfantry,
@@ -56,12 +50,12 @@ export interface IMineHost {
   readonly grid: IHexGrid;
   readonly d6Roller: D6Roller;
   readonly tonnageOf: (unitId: string) => number | undefined;
-  /** One blow of damage to a 'Mech location; returns what it did. */
+  /** One blow of damage to a 'Mech location. */
   readonly strikeMech: (
     unitId: string,
     location: CombatLocation,
     damage: number,
-  ) => readonly Pick<ILocationDamage, 'location' | 'structureDamage'>[];
+  ) => void;
   /** After a unit's last blow: the 20+ damage check and its destruction. */
   readonly settleMech: (unitId: string) => void;
   /** One blow from the front on a vehicle's, ProtoMech's or platoon's own tables. */
@@ -76,7 +70,6 @@ export interface IMineHost {
   readonly infernoSalvo: (unitId: string, missiles: number) => void;
   /** The motive roll a mine makes a vehicle take, as from a side hit. */
   readonly shakeVehicleMotive: (unitId: string) => void;
-  readonly queuePsr: (unitId: string, psr: IPendingPSR) => void;
   /**
    * Roll what a struck 'Mech owes at once. Left out, the rolls wait for the end
    * of the phase, as they do after a jump or a push.
@@ -236,7 +229,7 @@ export function fallIntoMinedHex(host: IMineHost, unitId: string): void {
   }
   if (roll2d6(host.d6Roller).total < FALL_MINE_DETONATION_TARGET) return;
   setOffOnMech(
-    { ...host, queuePsr: () => undefined, settleMech: () => undefined },
+    { ...host, settleMech: () => undefined },
     unitId,
     unit.position,
     minefield,
@@ -459,29 +452,14 @@ export function blastMechLegs(
   damage: number,
 ): void {
   if (damage <= 0 || !Number.isFinite(damage)) return;
-  const legs: CombatLocation[] = ['left_leg', 'right_leg'];
-  if (host.state().units[unitId]?.isTripod) legs.push('center_leg');
-  for (const leg of legs) {
+  const mech = host.state().units[unitId];
+  if (!mech) return;
+  for (const leg of legLocations(mech)) {
     const unit = host.state().units[unitId];
     if (!unit || unit.destroyed) break;
-    strike(host, unitId, leg, damage);
+    host.strikeMech(unitId, leg, damage);
   }
   host.settleMech(unitId);
-}
-
-/** One blow, and the piloting check a damaged leg structure owes. */
-function strike(
-  host: IMineHost,
-  unitId: string,
-  location: CombatLocation,
-  damage: number,
-): void {
-  const struck = host.strikeMech(unitId, location, damage);
-  if (entryAt(host.state().units, unitId).destroyed) return;
-  const legStructureHit = struck.some(
-    (hit) => isLegLocation(hit.location) && hit.structureDamage > 0,
-  );
-  if (legStructureHit) host.queuePsr(unitId, createLegDamagePSR(unitId));
 }
 
 function changeAfterDetonation(
@@ -559,8 +537,9 @@ function strikeByDensity(
     if (!unit || unit.destroyed) break;
     const location = determinePhysicalHitLocation('kick', host.d6Roller, {
       isTripod: unit.isTripod,
+      isQuad: unit.isQuad,
     });
-    strike(host, unitId, location, Math.min(MINE_CLUSTER, left));
+    host.strikeMech(unitId, location, Math.min(MINE_CLUSTER, left));
   }
   host.settleMech(unitId);
 }

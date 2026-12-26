@@ -6,13 +6,14 @@
 import type { IMovementCapability, IUnitGameState } from '@/types/gameplay';
 
 import { isHeavyDutyGyro } from '../gyroRules';
+import { legLocations } from '../legLocations';
 import { withWalkMP } from './movementCapability';
 import {
   isExplicitQuadVeeVehicleMode,
   isRuntimeConversionInProgress,
 } from './runtimeConversionMode';
 
-const LEGS = ['left_leg', 'right_leg', 'left_arm', 'right_arm'] as const;
+const LEGS = legLocations({ isQuad: true });
 
 /** The slot of each leg that holds its track or wheel. */
 const DRIVE_SLOT = 5;
@@ -42,12 +43,14 @@ export function isDrivingQuadVee(unit: ChassisState): boolean {
   );
 }
 
-function legSlots(unit: DriveState) {
+function legSlots(unit: Pick<DriveState, 'criticalSlotManifest'>) {
   return LEGS.map((leg) => ({ leg, slots: unit.criticalSlotManifest?.[leg] }));
 }
 
 /** Wheels instead of tracks. */
-export function hasQuadVeeWheels(unit: DriveState): boolean {
+export function hasQuadVeeWheels(
+  unit: Pick<DriveState, 'criticalSlotManifest'>,
+): boolean {
   return legSlots(unit).some(({ slots }) =>
     slots?.some(({ componentName }) => /wheel/i.test(componentName)),
   );

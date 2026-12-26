@@ -53,7 +53,7 @@ import { logger } from '@/utils/logger';
 
 import { mountedPartsOf } from '../maintenance/maintenanceParts';
 import { crewTradeOf } from '../personnel/crewTrade';
-import { rememberSpares, sparesOf, withSparesAsSaved } from './knownSpares';
+import { lacksSpares, rememberSpares, withSparesAsSaved } from './knownSpares';
 import { readUnitDesign } from './readUnitDesign';
 import {
   lacksSplitWeapons,
@@ -318,7 +318,7 @@ async function withMissingFacts(
   const whole = priced && limits.crewRole && !uncounted && !unfed && !still;
   // The server cannot read an unlinked custom design, so none is seated here.
   const seatsUnread = unit.unitSource !== 'custom' && lacksSeats(limits);
-  const sparesUnread = mech && !sparesOf(limits);
+  const sparesUnread = mech && lacksSpares(limits);
   if (!unitRef || (whole && !seatsUnread && !sparesUnread)) return null;
   try {
     const design = await readUnitDesign({ unitRef, sourceVersion }, readCustom);
@@ -331,7 +331,8 @@ async function withMissingFacts(
       vesselCrew,
       ...facilities
     } = designFacts(design);
-    const seats = unit.unitSource === 'custom' ? {} : { mechCrew, vesselCrew };
+    const seats =
+      unit.unitSource === 'custom' ? {} : { crewRole, mechCrew, vesselCrew };
     rememberSeats(limits, seats);
     rememberSpares(limits, newPrice?.spares);
     if (whole) return null;

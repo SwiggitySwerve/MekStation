@@ -110,7 +110,10 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
         'Co-op Campaign',
         DEFAULT_COOP_FACTION_ID,
         applyPreset(DEFAULT_COOP_PRESET, DEFAULT_COOP_FACTION_ID),
-        { startDate: campaignDateFrom(startDate) },
+        {
+          preset: DEFAULT_COOP_PRESET,
+          startDate: campaignDateFrom(startDate),
+        },
       );
       createdCampaignId = campaignId;
       cleanupAttempt = async () => {

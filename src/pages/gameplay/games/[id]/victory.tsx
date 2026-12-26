@@ -45,6 +45,7 @@ import { DataTable } from '@/components/ui/DataTable';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { KindSign, UnitEndSign } from '@/components/ui/LogKind';
 import { PageError } from '@/components/ui/PageLayout';
+import { encounterHome } from '@/lib/encounters/encounterRouteIdentity';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameSide } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_QUERY } from '@/types/gameplay/ReplayFidelityVersion';
@@ -70,7 +71,7 @@ export interface VictoryScreenProps {
    * the session is part of a campaign (config.contractId set), surface
    * a "Continue to Review" CTA that navigates to the post-battle
    * review screen. The Phase 1 victory screen stays available for
-   * standalone matches via the existing "Back to Encounter Hub" CTA.
+   * standalone matches, with the link back to the encounters.
    */
   readonly reviewHref?: string | null;
   /**
@@ -106,6 +107,7 @@ export function VictoryScreen({
 
   const reasonText = battleEndLabel(report, outcome);
   const winnerName = freeForAllWinner(report);
+  const home = encounterHome(session.config.campaignId);
 
   const unitColumns: DataColumn<IPostBattleReport['units'][number]>[] = [
     ...UNIT_RESULT_COLUMNS,
@@ -191,7 +193,7 @@ export function VictoryScreen({
           {/* Wave 5: when this match is part of a campaign, surface a
             primary "Continue to Review" CTA — the player flows into the
             post-battle review page where the outcome is applied to the
-            campaign and the contract closes out. The encounter-hub link
+            campaign and the contract closes out. The link back
             stays available as a secondary action. */}
           <div className="mt-10 flex flex-col items-center gap-3">
             {reviewHref ? (
@@ -206,11 +208,11 @@ export function VictoryScreen({
             ) : null}
             <Link
               prefetch={false}
-              href="/gameplay/encounters"
+              href={home.backLink}
               className={buttonClasses(reviewHref ? 'secondary' : 'primary')}
               data-testid="victory-back"
             >
-              Back to Encounter Hub
+              {home.backLabel}
             </Link>
             <SaveReplayButton gameId={session.id} events={session.events} />
             <PostBattleResultLinks

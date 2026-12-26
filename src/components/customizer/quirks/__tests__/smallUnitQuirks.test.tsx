@@ -1,7 +1,7 @@
 /**
  * Quirks of battle armor, infantry and ProtoMech designs: shown on their
- * editor's card and removable; battle armor also takes the quirks a battle or
- * campaign applies to it.
+ * editor's card and removable; battle armor and ProtoMechs also take the quirks
+ * a battle or campaign applies to them.
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
@@ -12,8 +12,10 @@ import {
   catalogBattle,
   type CatalogUnitFile,
 } from '@/engine/__tests__/catalogBattle';
+import { BlkExportService } from '@/services/conversion/BlkExportServiceCore';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import { importBLKDefinition } from '@/services/units/importBLKDefinition';
 import { mapFamilyState } from '@/services/units/unitLoaderService/unitLoader';
 import {
   clearAllBattleArmorStores,
@@ -227,21 +229,6 @@ const SHOWN_ONLY = [
       };
     },
   },
-  {
-    family: 'protomech',
-    file: 'protomechs/Minotaur XP',
-    open: (source: unknown) => {
-      const store = createProtoMechStore(load('protomech', source));
-      return {
-        store,
-        tab: (
-          <ProtoMechStoreContext.Provider value={store}>
-            <ProtoMechStructureTab />
-          </ProtoMechStoreContext.Provider>
-        ),
-      };
-    },
-  },
 ] as const;
 
 describe.each(SHOWN_ONLY)('$family quirks', ({ file, open }) => {
@@ -267,6 +254,59 @@ describe.each(SHOWN_ONLY)('$family quirks', ({ file, open }) => {
     render(open(bare).tab);
 
     expect(screen.queryByRole('heading', { name: 'Quirks' })).toBeNull();
+  });
+});
+
+describe('ProtoMech quirks', () => {
+  const MINOTAUR = 'protomechs/Minotaur XP';
+  const open = (source: unknown = catalogFile(MINOTAUR)) => {
+    const store = createProtoMechStore(load('protomech', source));
+    const { unmount } = render(
+      <ProtoMechStoreContext.Provider value={store}>
+        <ProtoMechStructureTab />
+      </ProtoMechStoreContext.Provider>,
+    );
+    return { store, unmount };
+  };
+
+  it('offers what a battle applies to a ProtoMech', () => {
+    const { quirks: _, ...bare } = catalogFile(MINOTAUR);
+    open(bare);
+
+    expect(offered()).toEqual([
+      'poor_targeting_long',
+      'poor_targeting_medium',
+      'poor_targeting_short',
+      'poor_work',
+      'prototype',
+      'sensor_ghosts',
+    ]);
+  });
+
+  it('keeps what is added and removed through save, export and import', async () => {
+    const { store, unmount } = open({
+      ...catalogFile(MINOTAUR),
+      quirks: ['distracting', 'obsolete:3090'],
+    });
+    give('sensor_ghosts');
+    press('Remove Distracting');
+    const quirks = ['obsolete:3090', 'sensor_ghosts'];
+
+    const saved = save(store.getState());
+    expect(saved.quirks).toEqual(quirks);
+    const written = new BlkExportService().export(store.getState());
+    expect(written.errors).toEqual([]);
+    const imported = await importBLKDefinition(written.content);
+    if (!imported.success) throw new Error(imported.error.message);
+    expect(imported.data.definition.quirks).toEqual(quirks);
+
+    unmount();
+    expect(save(open(saved).store.getState()).quirks).toEqual(quirks);
+  });
+
+  it('saves an untouched design with the quirks it came with', () => {
+    const { store } = open();
+    expect(save(store.getState()).quirks).toEqual(['distracting', 'prototype']);
   });
 });
 

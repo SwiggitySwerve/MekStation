@@ -154,6 +154,18 @@ function evicted(campaign: ICampaign, kind: RentalKind): ICampaign {
   return { ...campaign, missions };
 }
 
+/** What the rented facilities cost on the first of a month, in C-bills. */
+export const monthlyRent = (campaign: ICampaign): number =>
+  RENTALS.reduce(
+    (sum, rental) =>
+      sum +
+      new Money(
+        rentedCount(campaign, rental.kind) *
+          rentalPrice(campaign.options, rental),
+      ).rounded().amount,
+    0,
+  );
+
 /** One line of the day report about a rent bill. */
 export interface IRentNews {
   readonly text: string;

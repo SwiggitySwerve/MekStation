@@ -5,6 +5,7 @@
 
 export interface IHomeDoorGuestStatus {
   readonly displayName: string;
+  readonly playerId: string;
   readonly connected: boolean;
 }
 

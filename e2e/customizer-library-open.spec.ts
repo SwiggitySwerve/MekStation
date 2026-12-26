@@ -715,7 +715,7 @@ for (const viewport of VIEWPORTS) {
           // The locations are edited in one place; the diagram only shows them.
           await expect(diagram.getByRole('spinbutton')).toHaveCount(0);
           const captions = diagram.locator(
-            ':scope > .grid [aria-label*=" armor:"] > div > span:first-child',
+            ':scope > .grid [aria-label*=" armor:"] > span:first-child',
           );
           await expect(captions).not.toHaveCount(0);
           for (const caption of await captions.all())

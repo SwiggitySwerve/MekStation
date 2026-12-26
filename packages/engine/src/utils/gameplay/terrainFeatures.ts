@@ -221,11 +221,11 @@ const MAX_CONSTRUCTION_FACTOR = 100;
  * tracing can split or erase generated footprints, and it is the last to roll,
  * so the factors move nothing else on a seed's map.
  */
-function assignBuildingComponents(
+export function assignBuildingComponents(
   out: IHexTerrain[],
   width: number,
   height: number,
-  rng: SeededRandom,
+  factorOfNext: () => number,
 ): void {
   const buildingHexes = new Set(
     out.flatMap((hex, idx) =>
@@ -265,9 +265,7 @@ function assignBuildingComponents(
     const anchorQ = anchorIdx % width;
     const anchorR = Math.floor(anchorIdx / width);
     const buildingId = `building-${anchorQ}-${anchorR}`;
-    const constructionFactor =
-      MIN_CONSTRUCTION_FACTOR +
-      rng.nextInt(MAX_CONSTRUCTION_FACTOR - MIN_CONSTRUCTION_FACTOR + 1);
+    const constructionFactor = factorOfNext();
 
     for (const idx of component) {
       out[idx] = stampHex(itemAt(out, idx), TerrainType.Building, {
@@ -389,7 +387,14 @@ export function applyPresetFeatures(
     }
   }
 
-  assignBuildingComponents(out, width, height, rng);
+  assignBuildingComponents(
+    out,
+    width,
+    height,
+    () =>
+      MIN_CONSTRUCTION_FACTOR +
+      rng.nextInt(MAX_CONSTRUCTION_FACTOR - MIN_CONSTRUCTION_FACTOR + 1),
+  );
 
   // Pavement auto-fill — every still-natural hex orthogonally
   // adjacent to a building becomes pavement (D4).

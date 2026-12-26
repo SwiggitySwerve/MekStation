@@ -18,13 +18,19 @@ import {
   resolveExplosionDamage,
 } from '@/utils/gameplay/ammoTracking';
 import { lostThisPhase } from '@/utils/gameplay/criticalHitResolution/phaseLosses';
-import { explosionPhaseDamageField } from '@/utils/gameplay/damage';
+import {
+  explosionPhaseDamage,
+  explosionPhaseDamageField,
+} from '@/utils/gameplay/damage';
 import {
   hasAutomaticSeat,
   recordedBattlefield,
   resolveEjection,
 } from '@/utils/gameplay/ejection';
-import { findExplodingAmmoBin } from '@/utils/gameplay/gameSessionAttackResolution.ammoExplosions';
+import {
+  findExplodingAmmoBin,
+  wentWithLimb,
+} from '@/utils/gameplay/gameSessionAttackResolution.ammoExplosions';
 import { dumpingBinsHit } from '@/utils/gameplay/gameState/ammoDump';
 import { applyPilotHit } from '@/utils/gameplay/gameState/damageResolution';
 import { applyUnitEjected } from '@/utils/gameplay/gameState/unitExitState';
@@ -94,6 +100,7 @@ export function applyCritAmmoExplosions(
   for (const evt of damageResult.criticalEvents ?? []) {
     const target = entryAt(currentState.units, targetId);
     if (target.destroyed) break;
+    if (wentWithLimb(evt)) continue;
     // Null for an empty bin, or equipment without represented explosion damage.
     const explosion = resolveCriticalExplosion(
       evt,
@@ -249,6 +256,7 @@ export function applyExplosion(
   if (seatFires) {
     entering = hurtPilot(state);
     const ejection = resolveEjection(entryAt(entering.units, targetId), {
+      phase: entering.phase,
       ...recordedBattlefield(events, entering),
       reason: 'automatic',
       turn: state.turn,
@@ -267,7 +275,7 @@ export function applyExplosion(
 
   const cascade = resolveExplosionDamage({
     unit,
-    damageState: buildDamageState(unit),
+    damageState: buildDamageState(unit, entering.phase),
     location: explosion.location,
     totalDamage: explosion.damage,
     d6Roller,
@@ -303,7 +311,7 @@ export function applyExplosion(
         // Armor blown off and structure lost count toward the 20-point roll
         // (TWRulesExplosions.java:118-119, TWDamageManager.java:1012,1086).
         damageThisPhase: locationDamages.reduce(
-          (sum, hit) => sum + hit.armorDamage + hit.structureDamage,
+          (sum, hit) => sum + explosionPhaseDamage(hit),
           damaged.damageThisPhase ?? 0,
         ),
       },
@@ -411,7 +419,6 @@ function resolveCriticalExplosion(
   if (
     (evt.payload.componentType === 'equipment' ||
       evt.payload.componentType === 'weapon') &&
-    evt.payload.destroyed &&
     evt.payload.explosionDamage !== undefined &&
     evt.payload.explosionDamage > 0
   ) {

@@ -16,6 +16,11 @@ import {
 import { isCenterTorso } from '@/types/campaign/UnitCombatState';
 
 import { returnRepairedWreck } from './beyondRepair';
+import {
+  lostAfterStructure,
+  torsoToRebuildFirst,
+  withLimbReattached,
+} from './blownOffLimb';
 import { withoutReplacedComponent } from './repairQueueBuilder';
 
 /**
@@ -89,7 +94,7 @@ function repairedState(
       return restockAmmo(state, ticket, maxState, updatedAt);
     case 'component':
       return {
-        ...state,
+        ...withLimbReattached(state, ticket),
         destroyedComponents: withoutReplacedComponent(
           state.destroyedComponents,
           ticket,
@@ -145,12 +150,9 @@ function repairStructure(
     updatedAt,
   );
   const location = ticket.location;
-  const destroyedLocations = location
-    ? repaired.destroyedLocations.filter((loc) => loc !== location)
-    : repaired.destroyedLocations;
   return {
     ...repaired,
-    destroyedLocations,
+    destroyedLocations: lostAfterStructure(state, ticket),
     // Only a rebuilt center torso brings back a unit that could not fight. A
     // recovered wreck instead waits until nothing on it is broken.
     combatReady:
@@ -242,7 +244,7 @@ export function completeRepairTicket(
 ):
   | {
       readonly kind: 'blocked';
-      readonly reason: 'ticket-terminal' | 'missing-parts';
+      readonly reason: 'ticket-terminal' | 'missing-parts' | 'side-torso-first';
     }
   | {
       readonly kind: 'completed';
@@ -254,6 +256,8 @@ export function completeRepairTicket(
     return { kind: 'blocked', reason: 'ticket-terminal' };
   if (!hasRequiredParts(inventory, ticket.partsRequired, compatibleAmmo))
     return { kind: 'blocked', reason: 'missing-parts' };
+  if (state && torsoToRebuildFirst(state, ticket))
+    return { kind: 'blocked', reason: 'side-torso-first' };
   return {
     kind: 'completed',
     ticket: {

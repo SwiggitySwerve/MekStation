@@ -44,6 +44,15 @@ function compareNames(left: string, right: string): number {
   );
 }
 
+/** By name, so that 'Gestalt' in its quotes stands under G. */
+function compareChassis(left: IChassisEntry, right: IChassisEntry): number {
+  const unquoted = (name: string) => name.replace(/['"]/g, '');
+  return (
+    compareNames(unquoted(left.name), unquoted(right.name)) ||
+    compareNames(left.name, right.name)
+  );
+}
+
 function normalizeChassisSearch(value: string): string {
   return value
     .normalize('NFKD')
@@ -125,7 +134,7 @@ export function buildChassisIndex(source: unknown): IChassisIndex {
           ),
       };
     })
-    .sort((a, b) => compareNames(a.name, b.name));
+    .sort(compareChassis);
 
   return {
     schemaVersion: 1,

@@ -48,11 +48,15 @@ jest.mock('@/pages-modules/gameplay/campaigns/campaignPageShell', () => ({
   CampaignPageFrameFromShell: ({ children }: React.PropsWithChildren) => (
     <div>{children}</div>
   ),
-  renderCampaignCommandFeedback: ({
+  CampaignCommandBody: ({
     actionError,
-  }: {
-    actionError?: string | null;
-  }) => (actionError ? <p data-testid="action-error">{actionError}</p> : null),
+    children,
+  }: React.PropsWithChildren<{ actionError?: string | null }>) => (
+    <>
+      {actionError && <p data-testid="action-error">{actionError}</p>}
+      {children}
+    </>
+  ),
 }));
 
 const LOCUST_PRICE = 1_512_400;

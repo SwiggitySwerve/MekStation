@@ -224,6 +224,42 @@ describe('NetworkedBattleHistory', () => {
     expect(rowsText()).not.toContain('Hip actuator');
   });
 
+  it('shows where the game master went back to, before what was played since', () => {
+    const session = startSession(false);
+    const { rerender } = render(
+      <NetworkedBattleHistory session={session} events={session.events} />,
+    );
+    fireEvent.click(trigger());
+    expect(rowsText()).not.toContain('Back to');
+    const order = (sequence: number, second: string): IGameEvent => ({
+      ...invalid(sequence, 'InsufficientMP', `Needs ${sequence}`),
+      timestamp: `2099-01-01T00:00:${second}.000Z`,
+    });
+    rerender(
+      <NetworkedBattleHistory
+        session={session}
+        events={[...session.events, order(20, '10'), order(21, '30')]}
+        wentBackTo={{
+          turn: 1,
+          phase: GamePhase.Movement,
+          at: '2099-01-01T00:00:20.000Z',
+        }}
+      />,
+    );
+    // The newest line comes first.
+    const [newest, line, before] = screen.getAllByTestId('event-row');
+    expect(newest).toHaveTextContent('Needs 21');
+    expect(line).toHaveTextContent('Back to Turn 1, Movement (GM)');
+    expect(line).toHaveAttribute(
+      'title',
+      'The game master went back to Turn 1, Movement.',
+    );
+    expect(line.querySelector('[data-icon-name="undo"]')).not.toBeNull();
+    expect(before).toHaveTextContent('Needs 20');
+    searchFor('back to turn 1');
+    expect(matchCount()).toBe('1 of 1');
+  });
+
   it('names the side that goes first', () => {
     const session = startSession(false);
     render(

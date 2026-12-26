@@ -10,6 +10,17 @@ import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 export const CLEARING_JAM_MOVE_REASON =
   'This unit is clearing a jam: it may walk or stand still, but not run or jump';
 
+/**
+ * Whether clearing a jam costs the unit its attacks this turn, as it does
+ * except under the Core house rule (MegaMek 48fcb2f64a1b
+ * CoreRulesWeapons.getRACUnjamRestriction, Entity.java:11897).
+ */
+export function clearingTakesAttacks(
+  unit: Pick<IUnitGameState, 'clearingJams' | 'coreJamClearing'>,
+): boolean {
+  return unit.clearingJams === true && !unit.coreJamClearing;
+}
+
 /** Why a clearing unit may not move this way, or undefined when it may. */
 export function clearingJamMoveRefusal(
   unit: Pick<IUnitGameState, 'clearingJams'>,

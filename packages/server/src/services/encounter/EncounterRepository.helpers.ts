@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import type { IEncounterWithRawForceIds } from '@/services/encounter/EncounterRepository.types';
 
 import { recalculateEncounterLifecycleStatus } from '@/services/encounter/EncounterLifecycle';
@@ -15,7 +17,11 @@ import {
   TerrainPreset,
   SCENARIO_TEMPLATES,
 } from '@/types/encounter';
-import { arrivalTurnsSchema } from '@/utils/gameplay/arrivalTurn';
+import { mapNumberSchema } from '@/types/gameplay/BattleLimits';
+import {
+  arrivalTurnsSchema,
+  startAboardSchema,
+} from '@/utils/gameplay/arrivalTurn';
 import { importedBoardError } from '@/utils/gameplay/importedBoard';
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
 import { logger } from '@/utils/logger';
@@ -148,7 +154,7 @@ export function buildEncounterUpdateParts(
   }
   if (input.mapConfig !== undefined) {
     updates.push('map_config_json = ?');
-    const { minefields, board, arrivals, ...mapConfig } = {
+    const { minefields, board, arrivals, onGround, aboard, ...mapConfig } = {
       ...existing.mapConfig,
       ...input.mapConfig,
     };
@@ -156,12 +162,21 @@ export function buildEncounterUpdateParts(
     params.push(
       JSON.stringify({
         ...mapConfig,
+        mapNumber: mapNumberSchema.optional().parse(mapConfig.mapNumber),
         ...(minefields && {
           minefields: minefieldSettingSchema.parse(minefields),
         }),
         ...(arrivals &&
           Object.keys(arrivals).length > 0 && {
             arrivals: arrivalTurnsSchema.parse(arrivals),
+          }),
+        ...(onGround &&
+          onGround.length > 0 && {
+            onGround: z.array(z.string()).parse(onGround),
+          }),
+        ...(aboard &&
+          Object.keys(aboard).length > 0 && {
+            aboard: startAboardSchema.parse(aboard),
           }),
         // A board is cut to its own radius, so no other radius can apply.
         ...(board && { board, radius: board.radius }),

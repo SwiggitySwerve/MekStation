@@ -30,6 +30,7 @@ import type {
 
 import { GameEventType } from '@/types/gameplay';
 
+import { tellsTeam, UNTOLD_TEAM } from './marks';
 import { displacements } from './shownEvents.movement';
 import { FALL_ON_UNIT } from './shownEvents.nested';
 import {
@@ -56,6 +57,18 @@ export const SHEET: Gate = { attacker: 'exact' };
 // Facts of the target.
 const ON: Gate = { target: 'contact' };
 const ON_SHEET: Gate = { target: 'exact' };
+/** The side a mark is from: also known by seeing who set it. */
+const markingTeam: Field = (team, { audience: { audience, sides }, reads }) =>
+  reads('attacker', 'contact') || tellsTeam(team, audience, sides)
+    ? team
+    : undefined;
+/** The pod taken off, without the side it is from if that is another one. */
+const brushedPod: Field = (pod, { audience: { audience, sides }, reads }) => {
+  if (!isRecord(pod) || !reads('target', 'exact')) return undefined;
+  return tellsTeam(pod.teamId, audience, sides)
+    ? pod
+    : { ...pod, teamId: UNTOLD_TEAM };
+};
 // Facts that lie between the two, and so locate one from the other.
 const BETWEEN: Gate = { attacker: 'contact', target: 'contact' };
 const NUMBER: Gate = { attacker: 'identified', target: 'contact' };
@@ -82,6 +95,7 @@ export function weaponRows(number: Gate, working: Gate): Field {
       calledShotDirection: WEAPON,
       guidance: WEAPON,
       mode: WEAPON,
+      onlyLegs: number,
       aimedLocation: number,
       weaponId: WEAPON,
       weaponName: WEAPON,
@@ -93,6 +107,7 @@ export function weaponRows(number: Gate, working: Gate): Field {
       // Whom it bursts at is shown with the burst.
       flakTargetId: { attacker: 'owner' },
       damage: WEAPON,
+      attackValues: WEAPON,
       heat: SHEET,
       shortRange: WEAPON,
       mediumRange: WEAPON,
@@ -299,7 +314,7 @@ export const ATTACK_RULES = {
     limb: BY,
     hitTable: ON,
     twoHandedZweihander: SHEET,
-    selectedINarcPod: ON_SHEET,
+    selectedINarcPod: brushedPod,
     blockerStepOutDecision: stepOut,
   } satisfies Record<keyof IPhysicalAttackDeclaredPayload, Field>),
   [GameEventType.PhysicalAttackResolved]: partyRule(PARTIES, {
@@ -316,7 +331,7 @@ export const ATTACK_RULES = {
     fallsOnUnits: each(FALL_ON_UNIT),
     automaticHit: BETWEEN,
     automaticHitReason: WORKING,
-    selectedINarcPod: ON_SHEET,
+    selectedINarcPod: brushedPod,
     rolls: COMMAND_DICE,
     chainWhipGrapple: BETWEEN,
     foundClub: BY,
@@ -332,7 +347,7 @@ export const ATTACK_RULES = {
     persistent: 'open',
     turn: 'open',
     location: ON,
-    teamId: 'open',
+    teamId: markingTeam,
     fromNextTurn: 'open',
   } satisfies Record<keyof IDesignatorMarkerAppliedPayload, Field>),
   [GameEventType.SwarmAttached]: partyRule(SQUAD, {

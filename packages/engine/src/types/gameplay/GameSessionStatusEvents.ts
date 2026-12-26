@@ -178,6 +178,20 @@ export interface IPilotWakeUpRolledPayload {
   readonly crewRole?: MechCrewRole;
 }
 
+/** The one roll of a phase to stay conscious (see `coreConsciousness.ts`). */
+export interface IConsciousnessRolledPayload {
+  readonly unitId: string;
+  readonly targetNumber: number;
+  readonly roll: number;
+  readonly awake: boolean;
+  /** Of a crew of several: the one who rolled. */
+  readonly crewRole?: MechCrewRole;
+  /** The failed roll that a point of Edge replaced by `roll`. */
+  readonly edgeSupersededRoll?: number;
+  readonly edgeTrigger?: string;
+  readonly edgePointsRemaining?: number;
+}
+
 export interface ICommandResultPublishedPayload {
   readonly source: 'host-command' | 'host-gm-intervention';
   readonly result: unknown;
@@ -198,7 +212,8 @@ export interface IAMSInterceptionPayload {
   readonly attackerId: string;
   readonly incomingWeaponId: string;
   readonly amsWeaponId: string;
-  readonly resolution: 'cluster-table' | 'single-missile';
+  /** With `attack-value` the projectiles are points of damage. */
+  readonly resolution: 'cluster-table' | 'single-missile' | 'attack-value';
   readonly incomingProjectiles: number;
   readonly projectilesIntercepted: number;
   readonly projectilesRemaining: number;
@@ -290,7 +305,10 @@ export interface ILocationDestroyedPayload {
   readonly location: string;
   readonly cascadedTo?: string;
   readonly viaTransfer?: boolean;
-  /** An arm or leg blown off whole, which stays lying in the hex. */
+  /**
+   * An arm, leg or head blown off whole, whatever it had left. Absent on a head
+   * in older records.
+   */
   readonly blownOff?: true;
 }
 
@@ -386,7 +404,11 @@ export interface IRetreatTriggeredPayload {
   readonly unitId: string;
   readonly edge: MapEdge;
   /** Battles before December 2026 name the two reasons used until then. */
-  readonly reason: 'crippled' | 'structural_threshold' | 'vital_crit';
+  readonly reason:
+    | 'crippled'
+    | 'air_support_over'
+    | 'structural_threshold'
+    | 'vital_crit';
 }
 
 /**
@@ -661,8 +683,27 @@ export type IGmCorrectionAppliedPayload =
       /** The kind of a physical attack, which has no weapon. */
       readonly attackType?: string;
       readonly hit: boolean;
+      /** The first location hit, and all the points lost. */
       readonly location?: string;
       readonly damage?: number;
+      /** Each location's share, when there is more than one. */
+      readonly groups?: readonly {
+        readonly location: string;
+        readonly damage: number;
+      }[];
+      /**
+       * What the attack counted for until this ruling. Absent in battles
+       * recorded before it was kept.
+       */
+      readonly was?: {
+        readonly hit: boolean;
+        readonly location?: string;
+        readonly damage?: number;
+        readonly groups?: readonly {
+          readonly location: string;
+          readonly damage: number;
+        }[];
+      };
       readonly changes: readonly {
         readonly location: string;
         readonly armor: number;
@@ -833,6 +874,33 @@ export interface IEmpMinefieldEffectAppliedPayload {
   readonly source: 'minefield';
 }
 
+/**
+ * What a taser or a ProtoMech's Electric Discharge armor did to a unit; for
+ * the taser of a squad also what came back on the squad itself.
+ */
+export interface IUnitShockedPayload {
+  readonly unitId: string;
+  readonly sourceUnitId: string;
+  readonly source: 'mech-taser' | 'battle-armor-taser' | 'discharge-armor';
+  /** 2D6, before `modifier`. */
+  readonly roll: number;
+  readonly modifier?: number;
+  readonly effect:
+    | 'none'
+    | 'interference'
+    | 'shutdown'
+    | 'trooper-lost'
+    | 'feedback';
+  /** Turns it lasts, this one included. */
+  readonly turns?: number;
+  /** What interference adds to the unit's shots and piloting rolls. */
+  readonly penalty?: number;
+  /** Interference also heats the unit. */
+  readonly heat?: true;
+  /** The trooper lost. */
+  readonly location?: string;
+}
+
 /** An order to charge the capacitor of `weaponId`, or to switch a vibroblade or the Blue Shield. */
 export interface IEquipmentSwitchedPayload {
   readonly unitId: string;
@@ -989,6 +1057,8 @@ export interface IAircraftCrashedPayload {
   readonly displacements?: readonly IPhysicalDisplacement[];
   /** It is lost whatever the damage: in water or off the map. */
   readonly lost?: 'water' | 'off-map';
+  /** Rough ground or rubble broke its landing gear. */
+  readonly gearHit?: true;
 }
 
 /**
@@ -1028,6 +1098,7 @@ export type GameEventPayload =
   | IHeatPayload
   | IPilotHitPayload
   | IPilotWakeUpRolledPayload
+  | IConsciousnessRolledPayload
   | ICommandResultPublishedPayload
   | IAmmoExplosionPayload
   | IUnitDestroyedPayload
@@ -1035,6 +1106,7 @@ export type GameEventPayload =
   | ITerrainChangedPayload
   | IMinefieldChangedPayload
   | IEmpMinefieldEffectAppliedPayload
+  | IUnitShockedPayload
   | ICriticalHitResolvedPayload
   | IPSRTriggeredPayload
   | IPSRResolvedPayload

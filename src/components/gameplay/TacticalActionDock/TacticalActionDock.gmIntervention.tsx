@@ -93,7 +93,7 @@ export function GmInterventionConfirmationPanel({
       aria-describedby={
         approvalIssueId ? `${detailId} ${approvalIssueId}` : detailId
       }
-      className="border-border-theme bg-surface-raised max-w-md rounded border p-3 text-sm shadow outline-none"
+      className="border-border-theme bg-surface-raised max-w-md rounded border p-3 text-sm shadow outline-none [&_:is(input,select)]:scroll-mb-20"
       data-testid="gm-intervention-confirmation"
       data-gm-preview-status={preview.status}
     >
@@ -169,7 +169,8 @@ export function GmInterventionConfirmationPanel({
         )}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      {/* In reach however long the form is. */}
+      <div className="bg-surface-raised sticky bottom-0 mt-1 flex flex-wrap items-center gap-2 py-2">
         <Button
           variant="primary"
           type="button"

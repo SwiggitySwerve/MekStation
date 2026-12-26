@@ -116,6 +116,7 @@ function hostedEncounterConfigError(
   const local = coopMissionMatchConfig(encounter);
   return local.mapRadius === match.mapRadius &&
     local.terrain === match.terrain &&
+    local.mapNumber === match.mapNumber &&
     toCanonicalJson(local.board ?? null) ===
       toCanonicalJson(match.board ?? null) &&
     local.turnLimit === match.turnLimit &&

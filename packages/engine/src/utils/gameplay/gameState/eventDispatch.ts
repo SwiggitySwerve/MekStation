@@ -13,6 +13,7 @@ import {
   type IDamageAppliedPayload,
   type IDesignatorMarkerAppliedPayload,
   type IEmpMinefieldEffectAppliedPayload,
+  type IUnitShockedPayload,
   type IFacingChangedPayload,
   type IGameCreatedPayload,
   type IGameEndedPayload,
@@ -43,6 +44,7 @@ import {
   type IPhysicalAttackResolvedPayload,
   type IPilotHitPayload,
   type IPilotWakeUpRolledPayload,
+  type IConsciousnessRolledPayload,
   type IPSRResolvedPayload,
   type IPSRTriggeredPayload,
   type IRetreatTriggeredPayload,
@@ -81,6 +83,7 @@ import { withTargetHeat } from '../damage/targetHeat';
 import { applyCoolingFlawChecked } from '../flawedCooling';
 import { applyGhostTargetRolled } from '../ghostTargetState';
 import { applySearchlightChecked } from '../searchlights';
+import { applyUnitShocked } from '../tasers';
 import {
   applyAttackDeclared,
   applyAttackLocked,
@@ -96,6 +99,7 @@ import {
   applyCriticalHitResolved,
   applyDamageApplied,
   applyHeatChange,
+  applyConsciousnessRolled,
   applyPilotHit,
   applyPilotWakeUpRolled,
   applyUnitDestroyed,
@@ -170,6 +174,7 @@ import {
 import { applyMinefieldChanged, applyTerrainChanged } from './terrainReducer';
 import { applyUnitControlChanged } from './unitControlState';
 import { applyUnitOrderGiven, applyWeaponJamChanged } from './unitOrderState';
+import { updateUnitState } from './unitStatePatch';
 import {
   applyVehicleMotiveDamaged,
   applyVTOLCrashCheck,
@@ -304,6 +309,9 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
   [GameEventType.HeatGenerated]: withPayload<IHeatPayload>(applyHeatChange),
   [GameEventType.HeatDissipated]: withPayload<IHeatPayload>(applyHeatChange),
   [GameEventType.PilotHit]: withPayload<IPilotHitPayload>(applyPilotHit),
+  [GameEventType.ConsciousnessRolled]: withPayload<IConsciousnessRolledPayload>(
+    applyConsciousnessRolled,
+  ),
   [GameEventType.PilotWakeUpRolled]: withPayload<IPilotWakeUpRolledPayload>(
     applyPilotWakeUpRolled,
   ),
@@ -396,6 +404,12 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
     withPayload<IEmpMinefieldEffectAppliedPayload>(
       applyEmpMinefieldEffectApplied,
     ),
+  [GameEventType.UnitShocked]: withPayload<IUnitShockedPayload>(
+    (state, payload) =>
+      updateUnitState(state, payload.unitId, (unit) =>
+        applyUnitShocked(unit, payload),
+      ),
+  ),
   [GameEventType.SwarmAttached]:
     withPayload<ISwarmAttachedPayload>(applySwarmAttached),
   [GameEventType.SwarmDismounted]:

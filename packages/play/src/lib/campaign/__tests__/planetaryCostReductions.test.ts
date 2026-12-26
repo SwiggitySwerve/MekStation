@@ -9,7 +9,7 @@ import { CampaignType } from '@/types/campaign/CampaignType';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
 
-import { selectDailyCostProjection } from '../campaignCommandSelectors';
+import { selectDailyCostProjection } from '../dailyCostProjection';
 import { planetaryCostShare } from '../planetaryCostReductions';
 
 const ON = {
@@ -91,11 +91,14 @@ describe('planetary cost reductions', () => {
     expect(planetaryCostShare(traveling, 'refit')).toBe(1);
   });
 
+  const maintenanceShown = (campaign: ICampaign) =>
+    selectDailyCostProjection(campaign, [], new Map()).perDay.find(
+      ({ id }) => id === 'maintenance',
+    )?.amount ?? 0;
+
   it('shows the cheaper maintenance in the daily forecast', () => {
-    const full = selectDailyCostProjection(company({}), 0).maintenance;
+    const full = maintenanceShown(company({}));
     expect(full).toBeGreaterThan(0);
-    expect(selectDailyCostProjection(company(ON), 0).maintenance).toBe(
-      full / 2,
-    );
+    expect(maintenanceShown(company(ON))).toBe(full / 2);
   });
 });

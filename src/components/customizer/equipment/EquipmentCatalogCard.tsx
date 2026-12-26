@@ -11,10 +11,7 @@ import {
   equipmentRowName,
   equipmentTechLabel,
 } from '@/utils/equipment/equipmentTechSide';
-import {
-  PLAIN_ROUND_LABEL,
-  plainRoundNote,
-} from '@/utils/equipment/roundBattleNote';
+import { catalogRoundNote } from '@/utils/equipment/roundBattleNote';
 import { getWeaponById } from '@/utils/equipment/weapons/utilities';
 import { formatTons } from '@/utils/formatting';
 import { formatTonnage } from '@/utils/physical/tonnage';
@@ -65,7 +62,7 @@ export function EquipmentCatalogCard({
   const weapon = useMemo(() => getWeaponById(equipment.id), [equipment.id]);
   const round = getEquipmentLoader().getAmmunitionById(equipment.id);
   const shotsPerTon = round?.shotsPerTon;
-  const plainNote = plainRoundNote(round?.variant);
+  const roundNote = catalogRoundNote(round);
   // A battle armor bin holds single shots, not a ton of them.
   const capacity = isBattleArmorRound(equipment)
     ? `${shotsPerTon} ${shotsPerTon === 1 ? 'shot' : 'shots'}`
@@ -112,7 +109,7 @@ export function EquipmentCatalogCard({
     shotsPerTon !== undefined
       ? [
           [plainField(capacity), ...sizeFields],
-          ...(plainNote ? [[plainField(PLAIN_ROUND_LABEL)]] : []),
+          ...(roundNote ? [[plainField(roundNote.label)]] : []),
         ]
       : weapon
         ? [
@@ -202,7 +199,7 @@ export function EquipmentCatalogCard({
             >
               {equipment.category}
               {shotsPerTon !== undefined && ` · ${capacity}`}
-              {plainNote && ` · ${PLAIN_ROUND_LABEL}`}
+              {roundNote && ` · ${roundNote.label}`}
               {mountedCount > 0 && (
                 <>
                   {' · '}
@@ -290,9 +287,9 @@ export function EquipmentCatalogCard({
             />
             <Detail label="Battle Value" value={equipment.battleValue} />
           </dl>
-          {plainNote && (
+          {roundNote && (
             <p className="text-text-theme-secondary col-span-full text-xs">
-              {plainNote}
+              {roundNote.text}
             </p>
           )}
           {variable && (

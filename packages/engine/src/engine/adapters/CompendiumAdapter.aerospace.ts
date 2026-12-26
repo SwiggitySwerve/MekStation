@@ -112,6 +112,22 @@ function fuelRate(
   return engine?.type === 'FUSION' ? {} : { fuelRate: 0.5 };
 }
 
+/**
+ * A conventional fighter's airframe or a support aircraft's chassis for taking
+ * off straight up, or from a short runway (Aero.java:2211,
+ * FixedWingSupport.java:141).
+ */
+function runwayGear(
+  { vstol }: IFullUnit,
+  { equipment = [] }: ReturnType<typeof UnitContract.parse>,
+): { readonly vstol?: true; readonly stol?: true } {
+  const has = (gear: RegExp) => equipment.some(({ id }) => gear.test(id));
+  return {
+    ...(vstol === true || has(/^vstolchassismod$/i) ? { vstol: true } : {}),
+    ...(has(/^stolchassismod$/i) ? { stol: true } : {}),
+  };
+}
+
 export function tryAdaptAerospaceUnit(
   fullUnit: IFullUnit,
   options: IAdaptUnitOptions,
@@ -192,6 +208,7 @@ export function tryAdaptAerospaceUnit(
     ...(/spheroid/i.test(definition.motionType ?? '')
       ? { spheroid: true as const }
       : {}),
+    ...runwayGear(fullUnit, definition),
     ...(bombCapacity ? { bombCapacity } : {}),
     ...(bayCapacity ? { bayCapacity } : {}),
   };

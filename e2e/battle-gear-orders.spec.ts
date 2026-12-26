@@ -126,7 +126,7 @@ async function giveOrder(
 }
 
 /** Open one of the tools behind "More movement options". */
-async function openMovementTool(page: Page, name: 'Posture' | 'Unit actions') {
+async function openMovementTool(page: Page, name: 'Posture' | 'Unit Actions') {
   const panel = await openOrders(page);
   const more = panel.getByRole('button', { name: 'More movement options' });
   if (await more.isVisible()) await more.click();
@@ -327,7 +327,7 @@ test('a tank uses its supercharger and turns both its turrets @game', async ({
         .getByRole('button', { name: 'More movement options', exact: true })
         .click();
       await page
-        .getByRole('button', { name: 'Unit actions', exact: true })
+        .getByRole('button', { name: 'Unit Actions', exact: true })
         .click();
     }
     await expect(supercharger).toBeInViewport({ ratio: 1 });
@@ -510,7 +510,7 @@ test('an Atlas dumps an ammunition bin from its unit actions @game', async ({
   const question = page.getByRole('group', { name: `${label}?` });
   const confirm = question.getByRole('button', { name: `Confirm ${label}` });
   await onBothScreens(page, info, 'dump', async () => {
-    await openMovementTool(page, 'Unit actions');
+    await openMovementTool(page, 'Unit Actions');
     await dump.scrollIntoViewIfNeeded();
     await expect(dump).toBeInViewport({ ratio: 1 });
   });

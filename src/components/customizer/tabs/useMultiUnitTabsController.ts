@@ -14,9 +14,11 @@ import {
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { useUIBehaviorStore } from '@/stores/useUIBehaviorStore';
 import { plural } from '@/utils/formatting/plural';
+import { logger } from '@/utils/logger';
 
 import type { CreateUnit } from './NewTabModal.constants';
 
+import { dropUnchangedDraftOnClose } from '../shared/draftDiscard';
 import { createNewUnitWithRouting } from './MultiUnitTabsCreateUnit';
 import {
   getLibrarySaveDisabledReason,
@@ -161,8 +163,20 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
     [router, getLastSubTab, storeSelectTab],
   );
 
+  const getTabById = useCallback(
+    (tabId: string) =>
+      useTabManagerStore.getState().tabs.find((tab) => tab.id === tabId),
+    [],
+  );
+
   const performCloseTab = useCallback(
     (tabId: string) => {
+      const tab = getTabById(tabId);
+      if (tab) {
+        dropUnchangedDraftOnClose(tab).catch((error: unknown) =>
+          logger.warn('The closed browser draft was not deleted:', error),
+        );
+      }
       storeCloseTab(tabId);
 
       const newState = useTabManagerStore.getState();
@@ -184,13 +198,7 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
         );
       }
     },
-    [storeCloseTab, router],
-  );
-
-  const getTabById = useCallback(
-    (tabId: string) =>
-      useTabManagerStore.getState().tabs.find((tab) => tab.id === tabId),
-    [],
+    [getTabById, storeCloseTab, router],
   );
 
   const {

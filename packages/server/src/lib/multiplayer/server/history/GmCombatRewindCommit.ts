@@ -93,7 +93,7 @@ export async function commitGmCombatRewind<TState>(
   const stream = matchStreamRef(request.matchId);
   const refusal = rewindBoundaryRefusal(
     deps.db,
-    await readRewindBoundary(deps, request.matchId),
+    await readRewindBoundary(deps, request.matchId, request.actor),
   );
   if (refusal) return refusal;
 
@@ -212,10 +212,15 @@ async function runCorrection<TState>(
     });
 
     await deps.onLeaseHeld?.(lease);
-    // Verification and impact analysis can yield to a terminal command
-    // or a campaign delivery. Refresh the match facts, then hold the
-    // journal write lock from the final inbox check through activation.
-    const boundary = await readRewindBoundary(deps, request.matchId);
+    // Verification and impact analysis can yield to a terminal command,
+    // a campaign delivery or a change of host or seats. Refresh the match
+    // facts, then hold the journal write lock from the final inbox check
+    // through activation.
+    const boundary = await readRewindBoundary(
+      deps,
+      request.matchId,
+      request.actor,
+    );
     const fence = held;
     const activated = deps.db
       .transaction(() => {

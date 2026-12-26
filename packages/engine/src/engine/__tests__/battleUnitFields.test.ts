@@ -78,6 +78,11 @@ const SOURCE = {
   gravity: 'scenario',
   airConditions: 'scenario',
   coreLegDamage: 'scenario',
+  coreLeglessImmobile: 'scenario',
+  coreJamClearing: 'scenario',
+  coreAutocannonHits: 'scenario',
+  coreFlamers: 'scenario',
+  coreConsciousness: 'scenario',
   designatedClusterWeaponType: 'pilot',
   designatedUnitType: 'pilot',
   commandsForce: 'pilot',
@@ -100,12 +105,18 @@ const SOURCE = {
   cockpitType: {
     unit: `${MEKS}/4-clan-invasion/advanced/Dragon Fire DGR-6FC2 (Gregory)`,
   },
+  unlikeLegsModifier: {
+    unit: `${MEKS}/5-civil-war/standard/Temax Cat Ninjabolt TMC-NB`,
+  },
   heatSinks: { unit: ATLAS },
   heatSinkType: { unit: ATLAS },
   hasTSM: { unit: `${MEKS}/3-succession-wars/standard/Raven RVN-3X` },
   nonFusionEngine: { unit: 'vehicles/Vedette Medium Tank (Light Gauss)' },
   hasIndustrialStructure: {
     unit: `${MEKS}/1-age-of-war/advanced/Peacekeeper PK-6 SecurityMech`,
+  },
+  structureTypeByLocation: {
+    unit: `${MEKS}/6-dark-age/advanced/Hunchback HBK-7R`,
   },
   standsWithoutHeat: {
     unit: `${MEKS}/1-age-of-war/standard/Lumberjack LM1-A`,
@@ -225,6 +236,7 @@ const SOURCE = {
   hexesMovedThisTurn: 'battle',
   movedBackwardThisTurn: 'battle',
   movingOnAfterFall: 'battle',
+  roadBonusLost: 'battle',
   usedMechanicalJumpBoosterThisTurn: 'battle',
   activeMASC: 'battle',
   activeSupercharger: 'battle',
@@ -232,6 +244,7 @@ const SOURCE = {
   superchargerUsedThisTurn: 'battle',
   mascTurnsUsed: 'battle',
   superchargerTurnsUsed: 'battle',
+  shock: 'battle',
   impHits: 'battle',
   impHitsLastTurn: 'battle',
   mascFailureLevelIncreasedLastTurn: 'battle',

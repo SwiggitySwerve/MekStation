@@ -67,6 +67,8 @@ export interface IProtoMechCombatState {
   readonly hasMyomerBooster?: true;
   readonly hasPartialWing?: true;
   readonly meleeSystem?: 'standard' | 'quad';
+  /** Electric Discharge armor (`tasers.ts`). */
+  readonly dischargeArmor?: true;
   /** Seed only; live wounds are the unit state's `pilotWounds`. */
   readonly pilotWounded: boolean;
   /** Seed only; ProtoMechs have no engine critical at pinned MegaMek. */
@@ -107,6 +109,7 @@ interface ICreateProtoCombatStateParams {
   readonly hasMyomerBooster?: true;
   readonly hasPartialWing?: true;
   readonly meleeSystem?: 'standard' | 'quad';
+  readonly dischargeArmor?: true;
 }
 
 /**
@@ -140,5 +143,6 @@ export function createProtoMechCombatState(
     ...(params.hasMyomerBooster ? { hasMyomerBooster: true } : {}),
     ...(params.hasPartialWing ? { hasPartialWing: true } : {}),
     ...(params.meleeSystem ? { meleeSystem: params.meleeSystem } : {}),
+    ...(params.dischargeArmor ? { dischargeArmor: true } : {}),
   };
 }

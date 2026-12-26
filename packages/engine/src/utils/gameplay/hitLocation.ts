@@ -20,6 +20,7 @@ export { type D6Roller, defaultD6Roller, rollD6, roll2d6 } from './diceTypes';
 import { entryAt, itemAt } from '@/utils/indexed';
 
 import { type D6Roller, defaultD6Roller, rollD6, roll2d6 } from './diceTypes';
+import { isLegLocation } from './legLocations';
 import {
   createEdgeState,
   resolveEdgeBattleMechTrigger,
@@ -268,7 +269,7 @@ const BELOW_TABLE: D6Table = [
 /** A tripod's legs share one more die (TripodMek.java:792-825). */
 function belowLocation(die: number, d6: D6Roller, isTripod?: boolean) {
   const location = itemAt(BELOW_TABLE, die - 1);
-  if (!isTripod || !isLegLocation(location)) return location;
+  if (!isTripod || !isLegLocation(location, {})) return location;
   const leg = rollD6(d6);
   return leg <= 2 ? 'right_leg' : leg <= 4 ? 'center_leg' : 'left_leg';
 }
@@ -369,9 +370,13 @@ function buildHitLocationResult(
   const table = getHitLocationTable(arc);
   let location = entryAt(table, roll.total);
 
-  if (options.hullDown && arc === FiringArc.Front && isLegLocation(location)) {
+  if (
+    options.hullDown &&
+    arc === FiringArc.Front &&
+    isLegLocation(location, {})
+  ) {
     location = 'center_torso';
-  } else if (options.isTripod && isLegLocation(location)) {
+  } else if (options.isTripod && isLegLocation(location, {})) {
     const legDie =
       typeof options.tripodLegRoll === 'number'
         ? options.tripodLegRoll
@@ -475,18 +480,6 @@ export function rerollHeadHitWithEdge(
       edgeSupersededLocation: location,
     },
   };
-}
-
-/**
- * Check if a combat location is a leg.
- * MegaMek 48fcb2f64 `TripodMek.java:101-103` includes `LOC_CENTER_LEG`.
- */
-export function isLegLocation(location: string): boolean {
-  return (
-    location === 'left_leg' ||
-    location === 'right_leg' ||
-    location === 'center_leg'
-  );
 }
 
 /**

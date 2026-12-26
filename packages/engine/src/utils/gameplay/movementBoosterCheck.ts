@@ -9,7 +9,6 @@
  * (MovePathHandler.java:1868-1900).
  */
 import type {
-  CombatLocation,
   IMovementCapability,
   IPendingPSR,
   IUnitGameState,
@@ -39,6 +38,7 @@ import {
 import { appendCritInducedAmmoExplosionEvents } from './gameSessionAttackResolution.ammoExplosions';
 import { emitCriticalEvents } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
+import { legLocations } from './legLocations';
 import { computeEffectiveMP, motiveMPPenalty } from './motiveDamage';
 import {
   hasWorkingMASC,
@@ -333,7 +333,7 @@ function appendFailureDamage<Log extends ICombatLog>(
   }
   if (!failure.hitsEveryLeg) return current;
 
-  for (const leg of legsOf(unit)) {
+  for (const leg of legLocations(unit)) {
     if (unit.destroyedLocations.includes(leg)) continue;
     current = hitSlot(current, unitId, d6Roller, (manifest) => ({
       location: leg,
@@ -389,6 +389,7 @@ function hitSlot<Log extends ICombatLog>(
     unitId,
     choice.location,
     unit.componentDamage ?? buildDefaultComponentDamageState(),
+    { optionalRules: session.config.optionalRules },
   ).events;
   const { phase, turn } = session.currentState;
   return appendCritInducedAmmoExplosionEvents({
@@ -401,14 +402,4 @@ function hitSlot<Log extends ICombatLog>(
     targetId: unitId,
     d6Roller,
   });
-}
-
-/** Every leg location of the unit: a quad's front legs sit in the arm slots. */
-function legsOf(unit: IUnitGameState): readonly CombatLocation[] {
-  return [
-    'left_leg',
-    'right_leg',
-    ...(unit.isTripod ? (['center_leg'] as const) : []),
-    ...(unit.isQuad ? (['left_arm', 'right_arm'] as const) : []),
-  ];
 }

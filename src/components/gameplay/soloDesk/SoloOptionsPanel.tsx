@@ -88,6 +88,13 @@ export function SoloOptionsPanel({
           disabled={busy}
           onChange={(useFatigue) => save({ useFatigue })}
         />
+        <Switch
+          label="Enemy Vehicles"
+          description="Enemies bring tanks and VTOLs as well as 'Mechs, and stay about as strong. A strong company meets fewer of them."
+          checked={options.enemyVehicles === true}
+          disabled={busy}
+          onChange={(enemyVehicles) => save({ enemyVehicles })}
+        />
       </div>
     </CampaignPanel>
   );

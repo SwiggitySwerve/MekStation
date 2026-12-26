@@ -9,6 +9,7 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { criticalRollModifier } from '@/utils/gameplay/criticalHitResolution/criticalRollModifier';
 import { hitEffect } from '@/utils/gameplay/damage/targetHeat';
 
 import { catalogBattle } from './catalogBattle';
@@ -47,6 +48,42 @@ describe('special armor on aircraft', () => {
           first.location.slice(1).replace(/ /g, '')
       ];
     expect(before - first.armorRemaining).toBe(lost);
+  });
+});
+
+/** TWGameManager.java:23254-23264. */
+describe('Anti-Penetrative Ablation armor of a catalog BattleMech', () => {
+  const NYX = 'battlemechs/6-dark-age/experimental/Nyx NX-110';
+
+  it.each([
+    [4, 5, 0],
+    [5, 5, 1],
+  ])(
+    'a through-armor critical roll of %i and %i gives %i',
+    (first, second, criticals) => {
+      const battle = catalogBattle(AWESOME, 10, NYX);
+      const gun = battle.attacker.weapons.find(({ name }) => name === 'PPC')!;
+      // It hits, and two ones strike the center torso through the armor. A
+      // critical roll takes the first of two dice each time.
+      const { events } = battle.fire(
+        [gun.id],
+        [6, 6, 1, 1, first, 1, second, 1],
+      );
+      expect(
+        events.filter(({ type }) => type === GameEventType.CriticalHitResolved),
+      ).toHaveLength(criticals);
+    },
+  );
+
+  it('counts the armor of the side that was struck', () => {
+    const { target } = catalogBattle(AWESOME, 10, NYX);
+    const bareBack = {
+      ...target,
+      armor: { ...target.armor, center_torso_rear: 0 },
+    };
+    expect(criticalRollModifier(target, 'center_torso_rear')).toBe(-2);
+    expect(criticalRollModifier(bareBack, 'center_torso_rear')).toBe(0);
+    expect(criticalRollModifier(bareBack, 'center_torso')).toBe(-2);
   });
 });
 

@@ -43,6 +43,7 @@ import { runCollapses, runFires } from './phases/runnerFires';
 import {
   checkRunnerCooling,
   checkRunnerSearchlights,
+  rollRunnerConsciousness,
   searchRunnerMines,
 } from './phases/runnerUnitFall';
 import { runInitiativePhase } from './phases/turnOrder';
@@ -296,8 +297,16 @@ export class SimulationRunner {
       );
       lightsRolled = events.length;
     };
+    const rollConsciousness = () => {
+      currentState = rollRunnerConsciousness(
+        currentState,
+        fallContext,
+        coolingDice,
+      );
+    };
     const checkCooling = () => {
       checkLights();
+      rollConsciousness();
       currentState = checkRunnerCooling(currentState, fallContext, coolingDice);
     };
     let turn = 1;
@@ -309,11 +318,7 @@ export class SimulationRunner {
 
     while (turn <= turnLimit) {
       currentState = { ...currentState, turn };
-      // Ask again after movement once the computer takes off or lands.
-      const weaponsByUnit = weaponsAboard(
-        this.weaponsByUnit,
-        currentState.units,
-      );
+      let weaponsByUnit = weaponsAboard(this.weaponsByUnit, currentState.units);
       const swept = vehiclesSweepingINarcPods(currentState, events, turn - 1);
       currentState = resetTurnState(currentState, swept);
       events.push(
@@ -383,6 +388,12 @@ export class SimulationRunner {
 
       currentState = runWithdrawalPhase(currentState, fallContext, settings);
       checkCooling();
+      // From here on the guns fire from where the units now are.
+      weaponsByUnit = weaponsAboard(
+        this.weaponsByUnit,
+        currentState.units,
+        grid,
+      );
 
       // Buildings a phase's damage brought down fall when it is over.
       let phaseStart = events.length;
@@ -502,6 +513,7 @@ export class SimulationRunner {
         state: currentState,
         random,
       });
+      rollConsciousness();
       currentState = runWithdrawalPhase(currentState, fallContext, settings);
       phaseStart = events.length;
       currentState = runFires(
