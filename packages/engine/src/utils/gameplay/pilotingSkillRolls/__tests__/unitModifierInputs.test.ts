@@ -58,7 +58,7 @@ describe('buildPsrUnitModifierInputs', () => {
       hasDNICockpitMod: undefined,
       isQuadMek: true,
       isTripodMek: false,
-      destroyedLocations: undefined,
+      destroyedLocations: [],
       unitType: 'BattleMech',
     });
     expect(
