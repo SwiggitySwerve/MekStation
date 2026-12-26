@@ -4,10 +4,10 @@ import type {
   SerializedCampaignBody,
 } from '@/types/campaign/SerializedCampaign';
 
+import { checkCampaign } from '@/lib/campaign/authority/campaignHealth';
 import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHostInstance';
 import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campaignRecordJournalSave';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
-import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
@@ -20,8 +20,7 @@ export function writableCoopRecord(
   campaignId: string,
 ): SerializedCampaign | null {
   if (!getSQLiteService().isInitialized()) return null;
-  const marker = readCampaignMigrationMarker(campaignId);
-  if (marker.kind !== 'ok' || marker.marker.state !== 'journal') return null;
+  if (!checkCampaign(campaignId).hasLog) return null;
   const stored = readCampaign(campaignId);
   return stored.kind === 'ok' ? stored.record : null;
 }

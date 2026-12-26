@@ -272,25 +272,56 @@ export function writeCampaignUnitConstruction(
 }
 
 /**
- * Record the constructions a save kept, as rows of the table, for the campaign
- * `campaignId` made from it. A row that fails its digest is left out: the unit
- * then has no copy, as one from before copies were kept.
+ * Plan once for the warning and the write. A later refit may have replaced
+ * the original, so a fallback must match the assignment kept with the save.
  */
-export function copyCampaignUnitConstructions(
+export function repairDesigns(
   db: Database.Database,
-  rows: readonly unknown[],
   campaignId: string,
-): void {
-  for (const row of rows as readonly IRow[]) {
-    let record: ICampaignUnitConstruction;
-    try {
-      record = toRecord(row);
-    } catch (error) {
-      logger.warn('[CampaignRepair] a kept design was damaged', error);
-      continue;
+  designs: Readonly<Record<string, readonly unknown[]>>,
+): {
+  readonly records: readonly ICampaignUnitConstruction[];
+  readonly missing: readonly string[];
+} {
+  // A damaged row can lose even its identity. Read both tables separately
+  // so the intact assignment still identifies the copy to recover.
+  const byUnit = (raw: readonly unknown[] | undefined) => {
+    const indexed = new Map<string, IRow>();
+    for (const row of (Array.isArray(raw) ? raw : []) as IRow[]) {
+      if (isNonEmpty(row?.unit_id)) indexed.set(row.unit_id, row);
     }
-    writeCampaignUnitConstruction(db, { ...record, campaignId });
+    return indexed;
+  };
+  const rows = byUnit(designs.campaign_unit_construction);
+  const expected = byUnit(designs.campaign_unit_assignment);
+  const records: ICampaignUnitConstruction[] = [];
+  const missing: string[] = [];
+  for (const unitId of new Set([...expected.keys(), ...rows.keys()])) {
+    const row = rows.get(unitId);
+    const digest = expected.get(unitId)?.digest ?? row?.digest;
+    if (row && row.campaign_id === campaignId && row.digest === digest) {
+      try {
+        const record = toRecord(row);
+        assertValid(record);
+        records.push(record);
+        continue;
+      } catch (error) {
+        logger.warn('[CampaignRepair] a kept design was damaged', error);
+      }
+    }
+    try {
+      const original = readVerifiedAssignment(db, campaignId, unitId);
+      if (original && original.digest === digest) {
+        assertValid(original.record);
+        records.push(original.record);
+        continue;
+      }
+    } catch (error) {
+      if (!(error instanceof CampaignUnitConstructionError)) throw error;
+    }
+    missing.push(unitId);
   }
+  return { records, missing };
 }
 
 /** Where a unit's built-in copy stays after a refit replaced it. */

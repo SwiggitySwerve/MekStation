@@ -3,8 +3,8 @@
  * a new campaign made from its last good save.
  *
  * The damaged campaign's record, log, designs and kept saves are only read here.
- * They stay until the player deletes the campaign. Its pilots, who can serve in
- * several campaigns, go back with the save as they do for a corrected battle.
+ * They stay until the player deletes the campaign. A pilot's battle records stay under
+ * their original campaign. The new roster inherits only the retained credit.
  * The repaired campaign has its own id
  * and starts its own log, so a friend's device that still holds the damaged
  * campaign cannot go on in it: it needs a new invitation.
@@ -26,149 +26,42 @@ import type {
   SerializedCampaignBody,
 } from '@/types/campaign/SerializedCampaign';
 
-import {
-  lossOfRepair,
-  repairedCampaign,
-} from '@/lib/campaign/battle/battleCorrection';
-import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '@/lib/campaign/persistence/campaignMigration';
-import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
+import { repairedCampaign } from '@/lib/campaign/battle/battleCorrection';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import {
   battlesCountedSince,
   campaignSaveNow,
-  movePilotsToRepair,
   readNewestBattleSave,
-  restorePilots,
   type ICampaignBattleSave,
 } from '@/services/campaignPersistence/CampaignBattleSaves';
-import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
+import { latestCampaignRepair } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import {
-  readCampaign,
-  type CampaignReadResult,
-} from '@/services/campaignPersistence/CampaignPersistenceService';
-import { copyCampaignUnitConstructions } from '@/services/campaignPersistence/CampaignUnitConstructionStore';
+  repairOrigin,
+  creditRepairPilots,
+} from '@/services/campaignPersistence/campaignRepairPilots';
+import {
+  repairDesigns,
+  writeCampaignUnitConstruction,
+} from '@/services/campaignPersistence/CampaignUnitConstructionStore';
+import { validateAssignmentClaims } from '@/services/campaignPersistence/captureAssignedConstructions';
 import { hasSoloBinding } from '@/services/campaignPersistence/SoloCampaignStore';
 import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
-import { lostBattleIds } from '@/types/campaign/BattleCorrection';
-import {
-  CAMPAIGN_EVENT_TYPES,
-  SOLO_CAMPAIGN_SNAPSHOT_VERSION,
-} from '@/types/campaign/CampaignSync';
 
 import { salvageChange, savedBody } from '../battle/campaignBattleCorrection';
-import {
-  CAMPAIGN_STREAM_TYPE,
-  type ICampaignJournalEnvelope,
-} from '../sync/JournalCampaignEventStore';
+import { type ICampaignJournalEnvelope } from '../sync/JournalCampaignEventStore';
 import { readNewestCampaignBackup } from './campaignBackupFiles';
+import { checkCampaign } from './campaignHealth';
 import { getOrCreateHostInstanceId } from './campaignHostInstance';
 import { saveCampaignRecordThroughJournal } from './campaignRecordJournalSave';
-import {
-  readIntactJournalState,
-  resolveCampaignAuthorityFromStores,
-} from './resolveCampaignAuthorityFromStores';
-
-export interface IFoundDamage {
-  readonly damage: CampaignDamage;
-  readonly detail: string;
-  /** Why the server takes no save, for the program that asked. */
-  readonly reason: string;
-}
+import { authoritativeStateFromSerializedCampaign } from './campaignSourceGenesis';
+import { readIntactJournal } from './resolveCampaignAuthorityFromStores';
+export { checkCampaign, type IFoundDamage } from './campaignHealth';
 
 const openJournal = (db: Database.Database) =>
   new SQLiteEventJournal<ICampaignJournalEnvelope>(db, () =>
     new Date().toISOString(),
   );
-
-/** Whether the log has a step this version does not know. */
-function hasNewerStep(db: Database.Database, campaignId: string): boolean {
-  return (
-    db
-      .prepare(
-        `SELECT 1 FROM event_journal_events
-          WHERE stream_type = ? AND stream_id = ? AND branch_id = ?
-            AND (event_version > ? OR event_type NOT IN
-              (${CAMPAIGN_EVENT_TYPES.map(() => '?').join(', ')}))
-          LIMIT 1`,
-      )
-      .get(
-        CAMPAIGN_STREAM_TYPE,
-        campaignId,
-        ROOT_EVENT_BRANCH_ID,
-        SOLO_CAMPAIGN_SNAPSHOT_VERSION,
-        ...CAMPAIGN_EVENT_TYPES,
-      ) !== undefined
-  );
-}
-
-const NEWER: IFoundDamage = {
-  damage: 'newer',
-  detail:
-    'This campaign was saved by a newer version of MekStation. Update MekStation to go on with it.',
-  reason: 'newer-version',
-};
-
-/** The schema version of a stored record that can be parsed; 0 for others. */
-function storedSchemaVersion(
-  db: Database.Database,
-  campaignId: string,
-): number {
-  const version: unknown = db
-    .prepare(
-      `SELECT json_extract(CASE WHEN json_valid(payload) THEN payload
-                                ELSE '{}' END, '$.schemaVersion')
-         FROM campaigns WHERE id = ?`,
-    )
-    .pluck()
-    .get(campaignId);
-  return typeof version === 'number' ? version : 0;
-}
-
-/**
- * Why the campaign takes no changes, null for a sound one and for an id without
- * any stored record or log; and whether its shared log takes its saves.
- */
-export async function checkCampaign(campaignId: string): Promise<{
-  readonly damage: IFoundDamage | null;
-  readonly hasLog: boolean;
-}> {
-  const db = getSQLiteService().getDatabase();
-  const stored = readCampaign(campaignId);
-  const damaged = (damage: IFoundDamage) => ({ damage, hasLog: false });
-  if (storedSchemaVersion(db, campaignId) > CURRENT_CAMPAIGN_SCHEMA_VERSION)
-    return damaged(NEWER);
-  if (stored.kind !== 'not_found' && !isReadable(stored))
-    return damaged({
-      damage: 'record',
-      detail: 'The saved campaign is damaged and cannot be read.',
-      reason: 'record-damaged',
-    });
-  const authority = await resolveCampaignAuthorityFromStores(
-    {
-      readMarker: (id) => readCampaignMigrationMarker(id, db),
-      journal: () => openJournal(db),
-    },
-    campaignId,
-  );
-  if (authority.kind === 'blocked')
-    return damaged({
-      damage: 'history',
-      detail: authority.detail ?? "This campaign's history cannot be read.",
-      reason: authority.reason,
-    });
-  const hasLog = authority.kind === 'journal';
-  return hasLog && hasNewerStep(db, campaignId)
-    ? damaged(NEWER)
-    : { damage: null, hasLog };
-}
-
-const isReadable = (
-  stored: CampaignReadResult,
-): stored is CampaignReadResult & { kind: 'ok' } =>
-  stored.kind === 'ok' &&
-  Array.isArray(stored.record.body?.forces) &&
-  Array.isArray(stored.record.body.finances?.transactions);
 
 interface IGoodSave {
   readonly source: IRepairSave['source'];
@@ -201,8 +94,36 @@ const readColumns = (
 /** Reads a kept save; null for one of another computer's or a damaged one. */
 function goodBody(save: ICampaignBattleSave): SerializedCampaignBody | null {
   try {
-    const body = savedBody(save);
-    return save.record.authority?.role === 'replica' ? null : body;
+    if (
+      !Array.isArray(save.outcomes) ||
+      !Array.isArray(save.pilots) ||
+      !save.designs ||
+      !Number.isSafeInteger(save.journalRevision)
+    )
+      return null;
+    const saved = savedBody(save);
+    if (
+      !Number.isSafeInteger(save.record.version) ||
+      save.record.version < 1 ||
+      save.outcomes.some(
+        (outcome) => typeof outcome?.matchId !== 'string' || !outcome.matchId,
+      )
+    )
+      return null;
+    // Exercise the same repair and journal projection as the write before
+    // preferring this candidate to an older save.
+    const body = repairedCampaign({
+      saved,
+      current: saved,
+      outcomes: save.outcomes,
+      campaignId: saved.id,
+      name: saved.name,
+      nowIso: save.record.savedAt,
+    });
+    const envelope = { ...save.record, body };
+    validateAssignmentClaims(envelope);
+    authoritativeStateFromSerializedCampaign(envelope);
+    return saved;
   } catch {
     return null;
   }
@@ -228,8 +149,14 @@ function lastGoodSave(
         }
       : null;
   }
-  const battle = readNewestBattleSave(db, campaignId);
-  const backup = readNewestCampaignBackup(db, campaignId, true)?.backup;
+  const verified = new Map<ICampaignBattleSave, SerializedCampaignBody>();
+  const accepts = (save: ICampaignBattleSave) => {
+    const saved = goodBody(save);
+    if (saved) verified.set(save, saved);
+    return !!saved;
+  };
+  const battle = readNewestBattleSave(db, campaignId, accepts);
+  const backup = readNewestCampaignBackup(db, campaignId, accepts)?.backup;
   const found = [
     battle && {
       source: 'battle' as const,
@@ -243,7 +170,7 @@ function lastGoodSave(
     },
   ]
     .flatMap((entry) => {
-      const saved = entry && goodBody(entry.save);
+      const saved = entry && verified.get(entry.save);
       return entry && saved ? { ...entry, saved } : [];
     })
     .toSorted((a, b) => b.save.record.version - a.save.record.version)[0];
@@ -273,7 +200,7 @@ function lastBattleOf(body: SerializedCampaignBody): IRepairSave['lastBattle'] {
   return last
     ? {
         missionName:
-          body.missions.find(([id]) => id === last.contractId)?.[1].name ??
+          body.missions?.find(([id]) => id === last.contractId)?.[1].name ??
           null,
         countedOn: last.appliedOn ?? body.currentDate,
       }
@@ -285,19 +212,69 @@ function repairOf(
   db: Database.Database,
   campaignId: string,
 ): ICampaignName | null {
-  return (
-    (db
-      .prepare(
-        `SELECT id AS campaignId, name FROM campaigns
-          WHERE instr(payload, '"repairOf"') > 0 AND EXISTS (
-            SELECT 1 FROM json_each(
-              CASE WHEN json_valid(payload) THEN payload ELSE '{}' END,
-              '$.body.battleCorrections')
-             WHERE json_extract(value, '$.repairOf.campaignId') = ?)
-          ORDER BY saved_at DESC LIMIT 1`,
-      )
-      .get(campaignId) as ICampaignName | undefined) ?? null
-  );
+  const copy = latestCampaignRepair(db, campaignId);
+  return copy?.name == null
+    ? null
+    : { campaignId: copy.campaignId, name: copy.name };
+}
+
+/** Both the preview and the write use the same verified inputs. */
+function planRepair(
+  db: Database.Database,
+  good: IGoodSave,
+  columns: ICampaignColumns,
+  repairedId: string,
+  nowIso: string,
+) {
+  const { save, saved, current, source } = good;
+  const { campaignId } = save.record;
+  const body = repairedCampaign({
+    saved,
+    current,
+    outcomes: save.outcomes,
+    campaignId: repairedId,
+    name: columns.name,
+    nowIso,
+  });
+  const log = readIntactJournal(db, campaignId);
+  const latest = log.state;
+  const atSave =
+    source === 'record'
+      ? log
+      : readIntactJournal(db, campaignId, save.journalRevision);
+  const journalState =
+    source === 'record'
+      ? { ...latest, houseRules: saved.houseRules ?? latest.houseRules }
+      : earlierJournalState();
+  /** What only the log holds, as it was at the save. */
+  function earlierJournalState(): typeof latest {
+    const then = atSave.state;
+    const change = salvageChange(
+      db,
+      { ...save.record, body: { ...body, id: campaignId } },
+      save,
+      [],
+    );
+    return {
+      ...then,
+      houseRules: latest.houseRules ?? saved.houseRules,
+      salvagePool: Math.max(0, then.salvagePool + change),
+    };
+  }
+
+  const designs = repairDesigns(db, campaignId, save.designs);
+  const lost: IRepairSave['lost'] = {
+    ...body.battleCorrections!.at(-1)!.lost,
+    salvagePool: journalState.salvagePool,
+    journalIncomplete:
+      atSave.incomplete || (source === 'record' && atSave.revision === 0),
+    designs: designs.missing.map(
+      (id) =>
+        saved.rosterProjection?.units.find((unit) => unit.unitId === id)
+          ?.unitName ?? 'Unknown unit',
+    ),
+  };
+  return { body, journalState, designs, lost };
 }
 
 /**
@@ -315,7 +292,7 @@ export async function campaignRepairInfo(
     hasSoloBinding(db, campaignId)
   )
     return null;
-  const found = (await checkCampaign(campaignId)).damage;
+  const found = checkCampaign(campaignId, db).damage;
   if (!found) return null;
   const { damage, detail } = found;
   const good =
@@ -330,7 +307,7 @@ export async function campaignRepairInfo(
       savedAt: good.savedAt,
       date: good.saved.currentDate,
       lastBattle: lastBattleOf(good.saved),
-      lost: lossOfRepair(good.saved, good.current, good.save.outcomes),
+      lost: planRepair(db, good, columns, campaignId, columns.savedAt).lost,
     },
     repaired: repairOf(db, campaignId),
   };
@@ -360,50 +337,30 @@ export async function repairCampaign(
 ): Promise<CampaignRepairResult> {
   const db = getSQLiteService().getDatabase();
   const columns = readColumns(db, campaignId);
-  const found = columns && (await checkCampaign(campaignId)).damage;
+  const found = columns && checkCampaign(campaignId, db).damage;
   if (!found || found.damage === 'newer') return { kind: 'none' };
   const good = lastGoodSave(db, campaignId, found.damage, columns);
   if (!good) return { kind: 'none' };
-  const { save, saved, current, source } = good;
+  const { save, source } = good;
   if (source !== shown.source || save.record.version !== shown.version)
     return { kind: 'changed' };
 
   const nowIso = new Date().toISOString();
   const repairedId = `campaign-${randomUUID()}`;
-  const body = repairedCampaign({
-    saved,
-    current,
-    outcomes: save.outcomes,
-    campaignId: repairedId,
-    name: columns.name,
+  const { body, journalState, designs } = planRepair(
+    db,
+    good,
+    columns,
+    repairedId,
     nowIso,
-  });
-  const latest = readIntactJournalState(db, campaignId);
-  const journalState =
-    source === 'record'
-      ? { ...latest, houseRules: saved.houseRules ?? latest.houseRules }
-      : earlierJournalState();
-  /** What only the log holds, as it was at the save. */
-  function earlierJournalState(): typeof latest {
-    const then = readIntactJournalState(db, campaignId, save.journalRevision);
-    const change = salvageChange(
-      db,
-      { ...save.record, body: { ...body, id: campaignId } },
-      save,
-      [],
-    );
-    return {
-      ...then,
-      houseRules: latest.houseRules ?? saved.houseRules,
-      salvagePool: Math.max(0, then.salvagePool + change),
-    };
-  }
+  );
   const envelope: SerializedCampaign = {
     ...save.record,
     campaignId: repairedId,
     savedAt: nowIso,
     body,
   };
+  const origin = repairOrigin(save.record, body);
   try {
     const result = await saveCampaignRecordThroughJournal(openJournal(db), {
       purpose: 'genesis',
@@ -412,26 +369,17 @@ export async function repairCampaign(
       hostInstanceId: getOrCreateHostInstanceId(db),
       occurredAt: nowIso,
       copy: {
+        repairOf: origin,
         journalState,
         before: () => {
           const earlier = repairOf(db, campaignId);
           if (earlier) throw new AlreadyRepaired(earlier.campaignId);
-          copyCampaignUnitConstructions(
-            db,
-            save.designs.campaign_unit_construction ?? [],
-            repairedId,
-          );
-          if (source !== 'record')
-            restorePilots(
-              db,
-              save,
-              new Set([
-                ...save.outcomes.map(({ matchId }) => matchId),
-                ...lostBattleIds(body),
-              ]),
-              [],
-            );
-          movePilotsToRepair(db, campaignId, repairedId);
+          for (const design of designs.records)
+            writeCampaignUnitConstruction(db, {
+              ...design,
+              campaignId: repairedId,
+            });
+          creditRepairPilots(db, origin, body, source);
         },
       },
     });

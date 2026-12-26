@@ -26,7 +26,10 @@ import {
   ROOT_EVENT_BRANCH_ID,
   type IEventJournal,
 } from '@/lib/events/journal/EventJournalContract';
-import { scanSQLiteStreamPage } from '@/lib/events/journal/SQLiteEventJournalHydration';
+import {
+  hydrateSQLiteEventRow,
+  scanSQLiteStreamPage,
+} from '@/lib/events/journal/SQLiteEventJournalHydration';
 
 import { SQLiteEventJournal } from '../../events/journal/SQLiteEventJournal';
 import {
@@ -71,6 +74,18 @@ class DamagedLog extends Error {
   }
 }
 
+function streamHead(db: Database.Database, campaignId: string) {
+  return db
+    .prepare(
+      `SELECT stream_revision AS revision, event_digest AS digest
+       FROM event_journal_stream_heads
+      WHERE stream_type = ? AND stream_id = ? AND branch_id = ?`,
+    )
+    .get(CAMPAIGN_STREAM_TYPE, campaignId, ROOT_EVENT_BRANCH_ID) as
+    | { readonly revision: number; readonly digest: string }
+    | undefined;
+}
+
 /**
  * Checks the campaign's stored log. Every stored event is read on every call,
  * but only those whose stored content has not passed before are parsed and
@@ -83,17 +98,10 @@ function checkStoredLog(
   campaignId: string,
 ): ICheckedLog {
   const stream = [CAMPAIGN_STREAM_TYPE, campaignId, ROOT_EVENT_BRANCH_ID];
-  const readHead = db.prepare(
-    `SELECT stream_revision AS revision, event_digest AS digest
-       FROM event_journal_stream_heads
-      WHERE stream_type = ? AND stream_id = ? AND branch_id = ?`,
-  );
   // One transaction: an append by another process between two reads would
   // look like a missing event.
   return db.transaction((): ICheckedLog => {
-    const head = readHead.get(...stream) as
-      | { readonly revision: number; readonly digest: string }
-      | undefined;
+    const head = streamHead(db, campaignId);
     let revision = 0;
     let digest: unknown = null;
     try {
@@ -157,11 +165,17 @@ function checkStoredLog(
  * `through`: from its last snapshot, or from the first step, as far as every
  * step after it is whole.
  */
-export function readIntactJournalState(
+export function readIntactJournal(
   db: Database.Database,
   campaignId: string,
   through = Number.MAX_SAFE_INTEGER,
-): ICampaignAuthoritativeState {
+): {
+  readonly state: ICampaignAuthoritativeState;
+  readonly incomplete: boolean;
+  readonly revision: number;
+} {
+  const head = streamHead(db, campaignId);
+  let usableThrough = 0;
   let usable: ICampaignEvent[] = [];
   let part: ICampaignEvent[] | null = [];
   let last = { revision: 0, digest: null as unknown };
@@ -176,7 +190,7 @@ export function readIntactJournalState(
         afterRevision: last.revision,
         limit: EVENT_JOURNAL_MAX_PAGE_SIZE,
       },
-      (row, _relations, hydrate) => {
+      (row, relations, hydrate) => {
         const revision = Number(row.streamRevision);
         const follows =
           revision === last.revision + 1 &&
@@ -187,16 +201,46 @@ export function readIntactJournalState(
         try {
           event = hydrate().payload.campaignEvent;
         } catch {
-          // What follows needs a snapshot to start from.
+          // The head stores an independent copy of the final digest. Only
+          // recover the payload if the normal journal verifier accepts it.
+          if (head?.revision === revision && head.digest !== row.eventDigest) {
+            try {
+              event = hydrateSQLiteEventRow<ICampaignJournalEnvelope>(
+                { ...row, eventDigest: head.digest },
+                relations,
+              ).payload.campaignEvent;
+            } catch {
+              // A damaged payload still needs a later intact snapshot.
+            }
+          }
         }
         if (!event || !follows) part = null;
         if (event?.type === 'CampaignSnapshotPublished') part = [event];
         else if (event) part?.push(event);
-        if (part) usable = part;
+        if (part) {
+          usable = part;
+          usableThrough = revision;
+        }
       },
     );
   } while (count === EVENT_JOURNAL_MAX_PAGE_SIZE && last.revision < through);
-  return replayCampaignEvents(campaignId, usable);
+  const expected =
+    through === Number.MAX_SAFE_INTEGER
+      ? Math.max(head?.revision ?? 0, last.revision)
+      : through;
+  return {
+    state: replayCampaignEvents(campaignId, usable),
+    incomplete: usableThrough < expected,
+    revision: usableThrough,
+  };
+}
+
+export function readIntactJournalState(
+  db: Database.Database,
+  campaignId: string,
+  through?: number,
+): ICampaignAuthoritativeState {
+  return readIntactJournal(db, campaignId, through).state;
 }
 
 /** What is wrong with a log of `total` steps that still has `stored`. */
@@ -213,6 +257,34 @@ function damageSentence(
     : `${missing} of the ${total} steps in this campaign's history are missing, the first is step ${step}.`;
 }
 
+function authorityOf(
+  read: CampaignMarkerRead,
+  log: ICheckedLog,
+): CampaignAuthorityMode {
+  return resolveCampaignAuthorityMode({
+    marker: read.kind === 'ok' ? read.marker : null,
+    markerUnreadable: read.kind === 'corrupt',
+    journalHasStream: log.hasStream,
+    journalDamage: log.damage,
+  });
+}
+
+/** The same decision on a borrowed SQLite handle, without yielding between check and write. */
+export function resolveStoredCampaignAuthority(
+  db: Database.Database,
+  campaignId: string,
+  read: CampaignMarkerRead,
+): CampaignAuthorityMode {
+  if (read.kind === 'ok' && read.marker.state === 'journal') {
+    try {
+      return authorityOf(read, checkStoredLog(db, campaignId));
+    } catch {
+      // An unreadable journal is blocked like a missing stream.
+    }
+  }
+  return authorityOf(read, { hasStream: false });
+}
+
 /**
  * Resolves authority for one campaign against the live stores.
  *
@@ -226,46 +298,21 @@ export async function resolveCampaignAuthorityFromStores(
   campaignId: string,
 ): Promise<CampaignAuthorityMode> {
   const read = deps.readMarker(campaignId);
-  if (read.kind === 'corrupt') {
-    return resolveCampaignAuthorityMode({
-      marker: null,
-      markerUnreadable: true,
-      journalHasStream: false,
-    });
-  }
-  if (read.kind === 'not_found') {
-    return resolveCampaignAuthorityMode({
-      marker: null,
-      journalHasStream: false,
-    });
-  }
-  if (read.marker.state !== 'journal') {
-    return resolveCampaignAuthorityMode({
-      marker: read.marker,
-      journalHasStream: false,
-    });
-  }
-
-  let log: ICheckedLog = { hasStream: false };
+  if (read.kind !== 'ok' || read.marker.state !== 'journal')
+    return authorityOf(read, { hasStream: false });
   try {
     const journal = deps.journal();
-    log =
-      journal instanceof SQLiteEventJournal
-        ? journal.withConnection((db) => checkStoredLog(db, campaignId))
-        : {
-            hasStream:
-              (await new JournalCampaignEventStore(journal).highestSequence(
-                campaignId,
-              )) >= 0,
-          };
+    if (journal instanceof SQLiteEventJournal)
+      return journal.withConnection((db) =>
+        resolveStoredCampaignAuthority(db, campaignId, read),
+      );
+    return authorityOf(read, {
+      hasStream:
+        (await new JournalCampaignEventStore(journal).highestSequence(
+          campaignId,
+        )) >= 0,
+    });
   } catch {
-    // An unreadable journal for a journal-authority campaign is the same
-    // situation as a missing one: what must NOT happen is quietly serving
-    // the snapshot instead, which the resolver refuses either way.
+    return authorityOf(read, { hasStream: false });
   }
-  return resolveCampaignAuthorityMode({
-    marker: read.marker,
-    journalHasStream: log.hasStream,
-    journalDamage: log.damage,
-  });
 }

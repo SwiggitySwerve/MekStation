@@ -293,4 +293,47 @@ describe('DELETE /api/multiplayer/matches/:id on a co-op campaign session', () =
     expect(meta.status).toBe('lobby');
     expect(meta.roomCode).toBe(invite);
   });
+  it.each(['listing sessions', 'checking active battles'])(
+    'does not end a session when the host reconnects while %s',
+    async (phase) => {
+      const campaignId = await savedCampaign();
+      const old = await hostSession(campaignId);
+      const db = getSQLiteService().getDatabase();
+      const stored = readCampaign(campaignId);
+      if (stored.kind !== 'ok') throw Error(stored.kind);
+      const { writeCampaignBackup } =
+        await import('@/lib/campaign/authority/campaignBackupFiles');
+      const { campaignSaveNow } =
+        await import('@/services/campaignPersistence/CampaignBattleSaves');
+      writeCampaignBackup(db, {
+        ...campaignSaveNow(db, campaignId)!,
+        madeAt: AT,
+      });
+      db.prepare("update campaigns set payload='{' where id=?").run(campaignId);
+      _resetCampaignHostRegistry();
+      const store = getDefaultMatchStore();
+      const list = store.listMatches.bind(store);
+      const registry = getCampaignHostRegistry();
+      let wasLive = false;
+      const matches = jest.spyOn(store, 'listMatches');
+      if (phase === 'checking active battles')
+        matches.mockImplementationOnce(list);
+      matches.mockImplementationOnce(async (...args) => {
+        const rows = await list(...args);
+        await registry.getOrCreate(old);
+        wasLive = registry.liveEntryFor(campaignId)?.matchId === old;
+        return rows;
+      });
+      const result = await call(repairHandler, 'POST', {
+        id: campaignId,
+        body: { source: 'backup', version: stored.record.version },
+      });
+      expect([
+        wasLive,
+        result.status,
+        !!(await store.getMatchMeta(old)).coopSessionEndedAt,
+        !!registry.liveEntryFor(campaignId),
+      ]).toEqual([true, 409, false, true]);
+    },
+  );
 });

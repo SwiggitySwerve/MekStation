@@ -1,4 +1,6 @@
-/** What a player reads about a damaged campaign, and the way to the repair. */
+/** What a player reads about a damaged campaign, and the way to the repair.
+ * @spec docs/OWNER-DECISIONS.md#shared-history-and-repair
+ */
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
 import type { ICampaignRepairInfo } from '@/types/campaign/CampaignRepair';
@@ -21,6 +23,7 @@ const lost = {
   battleIds: ['b1'],
   recountedBattleIds: ['b2'],
   balanceChange: -5000,
+  salvagePool: 125,
   transactions: 0,
   pilots: [],
   units: [],
@@ -89,6 +92,7 @@ describe('a campaign that cannot be opened', () => {
     );
     const save = screen.getByTestId('campaign-repair-save');
     expect(save).toHaveTextContent(`Campaign Day${day('3025-06-01')}`);
+    expect(save).toHaveTextContent('Salvage Pool125');
     expect(save).toHaveTextContent(`Garrison on Galatea, ${day('3025-05-20')}`);
     const gone = screen.getByTestId('battle-correction-loss');
     expect(gone).toHaveTextContent(
@@ -178,11 +182,35 @@ describe('over a campaign that opens', () => {
     );
     await press('Repair Campaign');
     const dialog = screen.getByRole('dialog');
-    expect(dialog).toHaveTextContent('Nothing of the campaign is lost');
+    expect(dialog).toHaveTextContent('Salvage Pool125');
+    expect(dialog).not.toHaveTextContent('Nothing of the campaign is lost');
     expect(within(dialog).queryByText('What Is Lost')).not.toBeInTheDocument();
     expect(requests()).toHaveLength(1);
     await press('Repair Campaign');
     expect(mockPush).toHaveBeenCalledWith('/gameplay/campaigns/new');
+  });
+
+  it('shows the recovered pool and unavailable designs before confirming', async () => {
+    info = {
+      ...history,
+      save: {
+        ...history.save!,
+        lost: {
+          ...lost,
+          journalIncomplete: true,
+          salvagePool: 0,
+          designs: ['Locust'],
+        },
+      },
+    };
+    noteCampaignDamage('c', damagedAnswer);
+    await show(<CampaignRepairNotice campaignId="c" />);
+    await press('Repair Campaign');
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent(/salvage pool will be 0/i);
+    expect(dialog).toHaveTextContent(/pilots and contracts/i);
+    expect(dialog).toHaveTextContent(/Locust/);
+    expect(dialog).toHaveTextContent(/end the co-op session first/i);
   });
 
   it('comes up when a save is refused because of the damage', async () => {

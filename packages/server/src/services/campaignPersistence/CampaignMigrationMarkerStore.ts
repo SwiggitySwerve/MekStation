@@ -64,3 +64,27 @@ export function writeCampaignMigrationMarker(
      ON CONFLICT(campaign_id) DO UPDATE SET payload = @payload`,
   ).run({ campaignId: marker.campaignId, payload: JSON.stringify(marker) });
 }
+
+/**
+ * Look up the playable repair by its server-owned marker. For XP accounting
+ * at a particular save, include deleted copies whose receipts still stand.
+ */
+export function latestCampaignRepair(
+  db: Database.Database,
+  campaignId: string,
+  version?: number,
+): { readonly campaignId: string; readonly name: string | null } | undefined {
+  return db
+    .prepare(`
+    SELECT m.campaign_id AS campaignId, c.name
+      FROM campaign_authority_migration m
+      LEFT JOIN campaigns c ON c.id = m.campaign_id
+     WHERE json_extract(CASE WHEN json_valid(m.payload) THEN m.payload END, '$.repairOf.campaignId') = @campaignId
+       AND CASE WHEN @version IS NULL THEN c.id IS NOT NULL
+                ELSE json_extract(CASE WHEN json_valid(m.payload) THEN m.payload END, '$.repairOf.version') = @version END
+     ORDER BY m.rowid DESC LIMIT 1
+  `)
+    .get({ campaignId, version: version ?? null }) as
+    | { campaignId: string; name: string | null }
+    | undefined;
+}

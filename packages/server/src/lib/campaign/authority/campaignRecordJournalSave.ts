@@ -10,6 +10,7 @@
 
 import type Database from 'better-sqlite3';
 
+import type { ICampaignRepairOrigin } from '@/lib/campaign/authority/campaignCutoverMarker';
 import type { SQLiteEventJournalWriter } from '@/lib/events/journal/SQLiteEventJournalWriter';
 import type {
   ICampaignAuthoritativeState,
@@ -192,6 +193,7 @@ export async function saveCampaignRecordThroughJournal(
      * `before` wrote are the copy's.
      */
     readonly copy?: {
+      readonly repairOf: ICampaignRepairOrigin;
       readonly journalState: ICampaignAuthoritativeState;
       readonly before: () => void;
     };
@@ -292,7 +294,10 @@ export async function saveCampaignRecordThroughJournal(
         battles?.writeReceipts(appended.receipt);
         if (genesis) {
           writeCampaignMigrationMarker(
-            createJournalNativeMarker(campaignId),
+            {
+              ...createJournalNativeMarker(campaignId),
+              ...(input.copy && { repairOf: input.copy.repairOf }),
+            },
             db,
           );
         }

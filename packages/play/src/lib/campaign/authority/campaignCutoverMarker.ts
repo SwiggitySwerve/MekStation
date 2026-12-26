@@ -32,7 +32,20 @@ export interface IImportedCampaignBaseline {
   };
 }
 
+/**
+ * The origin of a repaired journal. The marker and pilot credits survive
+ * deleting its playable row. They let a second repair recognise experience
+ * already paid without touching the damaged campaign.
+ */
+export interface ICampaignRepairOrigin {
+  readonly campaignId: string;
+  readonly version: number;
+  /** The roster total after the inherited results counted, before new play. */
+  readonly earned?: Readonly<Record<string, number>>;
+}
+
 export interface ICampaignCutoverMarker {
+  readonly repairOf?: ICampaignRepairOrigin;
   readonly campaignId: string;
   readonly state: CampaignAuthorityMigrationState;
   readonly projectorVersion: number;

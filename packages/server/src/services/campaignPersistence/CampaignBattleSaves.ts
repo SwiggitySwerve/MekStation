@@ -18,6 +18,7 @@ import type { IPilotBattleRecord } from '@/types/pilot';
 import { pilotHeldBySoloWorkspace } from '@/api-routes/legacySoloWorkspaceGuard';
 import { newlyCountedBattles } from '@/lib/campaign/battle/battleCorrection';
 
+import { recordRepairRecount } from './campaignRepairPilots';
 import { deleteCampaignUnitConstructions } from './CampaignUnitConstructionStore';
 import { findSoloWorkspace } from './SoloWorkspaceStore';
 
@@ -160,6 +161,7 @@ export function keepSaveBeforeBattle(
   );
   if (outcomes.length === 0 || findSoloWorkspace(db, campaignId)) return;
   const save = saveOf(db, row.payload, outcomes);
+  recordRepairRecount(db, next, battles);
   db.prepare(
     `INSERT OR REPLACE INTO campaign_battle_saves
        (campaign_id, version, battle_ids, save) VALUES (?, ?, ?, ?)`,
@@ -214,19 +216,25 @@ export function readSaveBeforeBattle(
 export function readNewestBattleSave(
   db: Database.Database,
   campaignId: string,
+  accepts: (save: ICampaignBattleSave) => boolean,
 ): ICampaignBattleSave | null {
   const saves = db
     .prepare(
-      `SELECT save FROM campaign_battle_saves
+      `SELECT version, save FROM campaign_battle_saves
         WHERE campaign_id = ? ORDER BY version DESC`,
     )
-    .pluck()
-    .iterate(campaignId) as IterableIterator<Buffer>;
-  for (const save of saves) {
+    .iterate(campaignId) as IterableIterator<{ version: number; save: Buffer }>;
+  for (const { version, save } of saves) {
     try {
-      return JSON.parse(
+      const parsed = JSON.parse(
         gunzipSync(save).toString('utf8'),
       ) as ICampaignBattleSave;
+      if (
+        parsed.record.campaignId === campaignId &&
+        parsed.record.version === version &&
+        accepts(parsed)
+      )
+        return parsed;
     } catch {
       // An older one may be whole.
     }
@@ -247,38 +255,6 @@ export function battlesCountedSince(
     )
     .pluck()
     .all(campaignId, version) as string[];
-}
-
-/**
- * The pilots of `campaignId` go on in `repairedId`: the experience they already
- * brought home counts there too, and so do the battles in their records.
- */
-export function movePilotsToRepair(
-  db: Database.Database,
-  campaignId: string,
-  repairedId: string,
-): void {
-  db.prepare(
-    `INSERT INTO pilot_campaign_xp (pilot_id, campaign_id, credited)
-     SELECT pilot_id, ?, credited FROM pilot_campaign_xp WHERE campaign_id = ?`,
-  ).run(repairedId, campaignId);
-  const save = db.prepare('UPDATE pilots SET battle_records = ? WHERE id = ?');
-  const pilots = db
-    .prepare(
-      `SELECT id, battle_records AS records FROM pilots
-        WHERE EXISTS (SELECT 1 FROM json_each(battle_records)
-                       WHERE json_extract(value, '$.campaignId') = ?)`,
-    )
-    .all(campaignId) as readonly { id: string; records: string }[];
-  for (const { id, records } of pilots) {
-    if (pilotHeldBySoloWorkspace(db, id)) continue;
-    const moved = (JSON.parse(records) as IPilotBattleRecord[]).map((entry) =>
-      entry.campaignId === campaignId
-        ? { ...entry, campaignId: repairedId }
-        : entry,
-    );
-    save.run(JSON.stringify(moved), id);
-  }
 }
 
 /** Drops the saves from `version` on: the campaign they belong to is gone. */
@@ -340,7 +316,10 @@ export function restorePilots(
     ) as IPilotBattleRecord[];
     return {
       battle_records: JSON.stringify(
-        records.filter(({ matchId }) => !battles.has(matchId)),
+        records.filter(
+          (entry) =>
+            entry.campaignId !== campaignId || !battles.has(entry.matchId),
+        ),
       ),
       awards: JSON.stringify(
         withoutBattleAwards(

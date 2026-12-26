@@ -46,15 +46,18 @@ type ResponseBody =
  */
 async function endSessionsOf(campaignId: string): Promise<string | null> {
   const registry = getCampaignHostRegistry();
-  if (registry.liveEntryFor(campaignId))
-    return 'A co-op session of this campaign is running. End it, or close MekStation and start it again, then repair the campaign.';
+  const running =
+    'A co-op session of this campaign is running. End it before repairing the campaign.';
   const matches = await getDefaultMatchStore().listMatches();
+  if (registry.liveEntryFor(campaignId)) return running;
   for (const { matchId, coopCampaign, coopSessionEndedAt } of matches) {
     if (coopCampaign?.campaignId !== campaignId || coopSessionEndedAt) continue;
-    if ((await registry.endSession(matchId)) === 'battle-in-progress')
+    const ended = await registry.endIdleSession(matchId, campaignId);
+    if (ended === 'live') return running;
+    if (ended === 'battle-in-progress')
       return 'A battle of this campaign is still being fought. Finish or end it first.';
   }
-  return null;
+  return registry.liveEntryFor(campaignId) ? running : null;
 }
 
 export default async function handler(

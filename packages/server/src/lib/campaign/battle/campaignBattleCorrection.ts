@@ -29,6 +29,8 @@ import {
   campaignBeforeBattle,
   canSpare,
 } from '@/lib/campaign/battle/battleCorrection';
+import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '@/lib/campaign/persistence/campaignMigration';
+import { canLoadCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
 import { seatState } from '@/lib/campaign/personnel/vehicleCrew';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import {
@@ -39,7 +41,6 @@ import {
   restorePilots,
   type ICampaignBattleSave,
 } from '@/services/campaignPersistence/CampaignBattleSaves';
-import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import {
   campaignRecordRow,
   type CampaignSaveResult,
@@ -51,9 +52,9 @@ import { GameSide } from '@/types/gameplay';
 
 import type { ICampaignJournalEnvelope } from '../sync/JournalCampaignEventStore';
 
+import { checkCampaign } from '../authority/campaignHealth';
 import { getOrCreateHostInstanceId } from '../authority/campaignHostInstance';
 import { saveCampaignRecordThroughJournal } from '../authority/campaignRecordJournalSave';
-import { resolveCampaignAuthorityFromStores } from '../authority/resolveCampaignAuthorityFromStores';
 import { readCombatOutcomeReceipt } from '../sync/campaignCombatOutcomeInbox';
 import { battleConsequences } from './countedBattles';
 
@@ -62,7 +63,13 @@ export function savedBody({
   record,
 }: ICampaignBattleSave): SerializedCampaignBody {
   const hydrated = hydrateCampaignRecord(record, record.instanceId);
-  if (hydrated.kind === 'failed')
+  if (
+    hydrated.kind === 'failed' ||
+    hydrated.record.authority.role !== 'source' ||
+    record.schemaVersion > CURRENT_CAMPAIGN_SCHEMA_VERSION ||
+    record.campaignId !== hydrated.record.body?.id ||
+    !canLoadCampaignBody(hydrated.record.body)
+  )
     throw new BattleCorrectionError('The save before the battle is damaged.');
   return hydrated.record.body;
 }
@@ -188,17 +195,13 @@ export async function goBackToSave({
   const journal = new SQLiteEventJournal<ICampaignJournalEnvelope>(db, () =>
     new Date().toISOString(),
   );
-  const authority = await resolveCampaignAuthorityFromStores(
-    {
-      readMarker: (id) => readCampaignMigrationMarker(id, db),
-      journal: () => journal,
-    },
-    campaignId,
-  );
-  if (authority.kind === 'blocked')
+  const { damage, hasLog } = checkCampaign(campaignId, db);
+  if (damage?.damage === 'history')
     throw new BattleCorrectionError(
       "The campaign's log is damaged, so the campaign cannot go back to an earlier save.",
     );
+  if (damage || save.record.campaignId !== campaignId)
+    return { kind: 'conflict', current };
   const envelope: SerializedCampaign = { ...current, savedAt: nowIso, body };
   const before = () => restoreAssignedDesigns(db, save);
   const after = () => {
@@ -216,7 +219,7 @@ export async function goBackToSave({
     dropBattleSaves(db, campaignId, save.record.version);
   };
   const hostInstanceId = getOrCreateHostInstanceId(db);
-  if (authority.kind === 'journal') {
+  if (hasLog) {
     const result = await saveCampaignRecordThroughJournal(journal, {
       purpose: 'checkpoint',
       envelope,

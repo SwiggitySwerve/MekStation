@@ -303,3 +303,13 @@ export function deserializeCampaignBody(
     unitDeliveries: body.unitDeliveries,
   } as ICampaign);
 }
+
+/** The page loader owns the shape. Validate without reserializing and dropping unknown fields. */
+export function canLoadCampaignBody(body: SerializedCampaignBody): boolean {
+  try {
+    deserializeCampaignBody(body);
+    return true;
+  } catch {
+    return false;
+  }
+}

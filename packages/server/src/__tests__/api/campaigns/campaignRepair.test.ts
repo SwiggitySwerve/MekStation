@@ -9,6 +9,7 @@ import { createMocks, type Body } from 'node-mocks-http';
 import fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { gzipSync, gunzipSync } from 'node:zlib';
 
 import type { ICampaignRepairResponse } from '@/types/campaign/CampaignRepair';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
@@ -22,6 +23,7 @@ import { creditBattlePilots } from '@/lib/campaign/battle/creditBattlePilots';
 import { planCoopBattle } from '@/lib/campaign/coop/coopBattleResult';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
 import { campaignPilotRecords } from '@/lib/campaign/personnel/campaignPilotRecords';
 import {
   toJournalBatch,
@@ -29,10 +31,18 @@ import {
 } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { resolveCampaignSeed } from '@/lib/campaign/utils/campaignRng';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
+import { writableCoopRecord } from '@/lib/multiplayer/server/coopCampaignRecord';
 import idHandler from '@/pages/api/campaigns/[id]';
+import adoptHandler from '@/pages/api/campaigns/[id]/adopt';
 import repairHandler from '@/pages/api/campaigns/[id]/repair';
+import sharedHandler from '@/pages/api/campaigns/[id]/shared-log';
+import rosterHandler from '@/pages/api/pilots/campaign-roster';
 import { campaignSaveNow } from '@/services/campaignPersistence/CampaignBattleSaves';
-import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
+import {
+  readCampaign,
+  listCampaignSummaries,
+  storeRedeemedReplica,
+} from '@/services/campaignPersistence/CampaignPersistenceService';
 import { readCampaignUnitConstruction } from '@/services/campaignPersistence/CampaignUnitConstructionStore';
 import {
   getSQLiteService,
@@ -62,7 +72,7 @@ const mockMatches = jest.fn();
 jest.mock('@/lib/multiplayer/server/CampaignHostRegistry', () => ({
   getCampaignHostRegistry: () => ({
     liveEntryFor: mockLive,
-    endSession: mockEnd,
+    endIdleSession: mockEnd,
     getOrCreate: async () => null,
   }),
 }));
@@ -283,6 +293,7 @@ const stored = () =>
     'SELECT * FROM event_journal_stream_heads WHERE stream_id = ?',
     'SELECT * FROM campaign_battle_saves WHERE campaign_id = ?',
     'SELECT * FROM campaign_unit_construction WHERE campaign_id = ?',
+    'SELECT * FROM campaign_unit_assignment WHERE campaign_id = ?',
     'SELECT * FROM campaign_authority_migration WHERE campaign_id = ?',
   ].map((sql) => db().prepare(sql).all(ID));
 
@@ -424,17 +435,11 @@ it("counts the last battle and its pilot's experience once", async () => {
   const once = vaultPilot();
   cutOff();
   const repaired = await repair();
-  expect(ids(vaultPilot().battleRecords)).toEqual([]);
+  expect(vaultPilot().battleRecords).toEqual(once.battleRecords);
 
   await count(repaired.body.pendingBattleOutcomes![0]!, repaired.campaignId);
   const again = vaultPilot();
-  expect(again.battleRecords).toEqual(
-    once.battleRecords!.map((entry) => ({
-      ...entry,
-      campaignId: repaired.campaignId,
-      appliedOn: expect.anything(),
-    })),
-  );
+  expect(again.battleRecords).toEqual(once.battleRecords);
   expect(again.career).toMatchObject({
     xp: once.career!.xp,
     totalXpEarned: once.career!.totalXpEarned,
@@ -646,6 +651,18 @@ it('leaves a log alone that holds a step of a newer version', async () => {
   });
   expect(await look()).toMatchObject({ damage: 'newer', save: null });
   expect(await saveOver(record())).toMatchObject({ status: 409 });
+  // The independently verified newer step still protects a truncated row.
+  cutOff();
+  const info = await look();
+  const made = await call(repairHandler, 'POST', {
+    source: 'battle',
+    version: 2,
+  });
+  expect([info?.damage, info?.save?.source, made.status]).toEqual([
+    'newer',
+    undefined,
+    404,
+  ]);
 });
 
 it('keeps a key it does not know when it repairs', async () => {
@@ -696,7 +713,7 @@ describe('a co-op campaign', () => {
       { matchId: 'other', coopCampaign: { campaignId: 'else' } },
     ]);
     const repaired = await repair();
-    expect(mockEnd.mock.calls).toEqual([['m']]);
+    expect(mockEnd.mock.calls).toEqual([['m', ID]]);
     expect(repaired.body.coopSession).toBeUndefined();
     expect(repaired.campaignId).not.toBe(ID);
   });
@@ -725,4 +742,518 @@ describe('a co-op campaign', () => {
     expect(await start(ID)).toBe(409);
     expect(await start((await repair()).campaignId)).toBeNull();
   });
+});
+
+const xpRows = () =>
+  db().prepare('SELECT * FROM pilot_campaign_xp WHERE campaign_id=?').all(ID);
+const history = () =>
+  vaultPilot().battleRecords?.map(({ matchId, campaignId }) => [
+    matchId,
+    campaignId,
+  ]);
+it('history-only re-repair after deleting copy has battle records', async () => {
+  await play();
+  changeStep('event_digest = ?', 2, '0'.repeat(64));
+  const one = await repair();
+  await call(idHandler, 'DELETE', undefined, one.campaignId);
+  const two = await repair();
+  expect(two.campaignId).not.toBe(one.campaignId);
+  expect(history()).toEqual([['battle-1', ID]]);
+  expect(two.body.battleCorrections).toMatchObject([
+    { repairOf: { campaignId: ID } },
+  ]);
+});
+
+function damageNewest(
+  part:
+    | 'authority'
+    | 'design'
+    | 'id'
+    | 'forces'
+    | 'schema'
+    | 'version'
+    | 'outcome'
+    | 'roster'
+    | 'pilot'
+    | 'standings'
+    | 'missing design row',
+) {
+  const raw = db()
+    .prepare('select save from campaign_battle_saves where version=2')
+    .pluck()
+    .get() as Buffer;
+  const bad = JSON.parse(gunzipSync(raw).toString());
+  if (part === 'missing design row')
+    bad.designs.campaign_unit_construction = [null];
+  if (part === 'design') bad.designs.campaign_unit_construction[0].data = '{}';
+  if (part === 'authority') bad.record.authority.role = 'unknown';
+  if (part === 'id') bad.record.body.id = 'different';
+  if (part === 'forces') bad.record.body.forces = [null];
+  if (part === 'schema') bad.record.schemaVersion = 99;
+  if (part === 'version') bad.record.version = 47;
+  if (part === 'outcome') bad.outcomes = [null];
+  if (part === 'pilot') bad.record.body.rosterProjection.pilots = [null];
+  if (part === 'standings') bad.record.body.factionStandings = null;
+  if (part === 'roster') bad.record.body.rosterProjection.campaignId = 'other';
+  db()
+    .prepare('update campaign_battle_saves set save=? where version=2')
+    .run(gzipSync(JSON.stringify(bad)));
+}
+it.each([
+  'authority',
+  'id',
+  'forces',
+  'schema',
+  'version',
+  'outcome',
+  'roster',
+  'pilot',
+  'standings',
+] as const)('skips a parseable battle save with invalid %s', async (part) => {
+  await play();
+  cutOff();
+  damageNewest(part);
+  expect((await look())?.save?.version).toBe(1);
+  const a = await repair();
+  expect((await repair()).campaignId).toBe(a.campaignId);
+  expect(a.body.rosterProjection?.campaignId).toBe(a.campaignId);
+});
+it('repair atomic on forced journal failure', async () => {
+  await play();
+  cutOff();
+  const before = [stored(), xpRows(), history()];
+  db().exec(
+    "CREATE TRIGGER fail_append BEFORE INSERT ON event_journal_events BEGIN SELECT RAISE(ABORT,'simulate full disk'); END;",
+  );
+  expect(
+    (await call(repairHandler, 'POST', { source: 'battle', version: 2 }))
+      .status,
+  ).toBe(500);
+  expect([stored(), xpRows(), history()]).toEqual(before);
+  expect(db().prepare('select count(*) from campaigns').pluck().get()).toBe(1);
+});
+
+it('cut off newer schema_version column refuses repair', async () => {
+  await play();
+  cutOff();
+  db().prepare('update campaigns set schema_version=99 where id=?').run(ID);
+  const info = await look();
+  const res = await call(repairHandler, 'POST', {
+    source: 'battle',
+    version: 2,
+  });
+  expect([info?.damage, info?.save?.source, res.status]).toEqual([
+    'newer',
+    undefined,
+    404,
+  ]);
+});
+it.each(['newer', 'damaged log'] as const)(
+  'blocks backup restore on a campaign with a %s',
+  async (damage) => {
+    await put(first().body);
+    writeCampaignBackup(db(), {
+      ...campaignSaveNow(db(), ID)!,
+      madeAt: '2026-12-25T10:00:00.000Z',
+    });
+    await count(lostBattle('battle-1'));
+    await count(lostBattle('battle-2'));
+    if (damage === 'newer')
+      db()
+        .prepare(
+          "UPDATE campaigns SET schema_version=99,payload=json_set(payload,'$.schemaVersion',99,'$.body.newdata',123) where id=?",
+        )
+        .run(ID);
+    else changeStep('event_digest = ?', 2, '0'.repeat(64));
+    const before = stored();
+    const res = await call(sharedHandler, 'POST', {
+      action: 'restore',
+      baseVersion: record().version,
+    });
+    expect(res.status).toBe(409);
+    expect(stored()).toEqual(before);
+  },
+);
+
+it('body with missing finances can be reached from list', async () => {
+  await play();
+  const good = first();
+  const healthy = 'healthy';
+  expect(
+    (
+      await call(
+        idHandler,
+        'PUT',
+        {
+          baseVersion: 0,
+          envelope: {
+            ...good,
+            campaignId: healthy,
+            body: { ...good.body, id: healthy, rosterProjection: undefined },
+          },
+        },
+        healthy,
+      )
+    ).status,
+  ).toBe(200);
+  db()
+    .prepare(
+      "update campaigns set payload=json_remove(payload,'$.body.finances') where id=?",
+    )
+    .run(ID);
+  expect((await look())?.damage).toBe('record');
+  expect(listCampaignSummaries()).toMatchObject({
+    omitted: [{ id: ID }],
+    summaries: [{ id: healthy }],
+  });
+});
+
+it('unloadable forces are damaged', async () => {
+  await play();
+  const before = record();
+  const bad = JSON.parse(JSON.stringify(before));
+  bad.body.forces = [null];
+  db()
+    .prepare('update campaigns set payload=? where id=?')
+    .run(JSON.stringify(bad), ID);
+  expect(() => deserializeCampaignBody(bad.body)).toThrow();
+  expect([
+    (await look())?.damage,
+    (await call(idHandler, 'GET')).status,
+  ]).toEqual(['record', 500]);
+});
+it.each([
+  ['digest', 999, false],
+  ['payload', 0, true],
+] as const)(
+  'reports the actual salvage after damage to the final %s',
+  async (part, expected, incomplete) => {
+    await play();
+    const journalState = {
+      ...readCampaignJournalState(db(), ID),
+      salvagePool: 999,
+    };
+    const command = campaignSnapshotCommand({
+      envelope: record(),
+      purpose: 'checkpoint',
+      sequence: 4,
+      occurredAt: '2026-12-25T10:00:00.000Z',
+      journalState,
+    });
+    if (command.kind !== 'ready') throw Error(command.kind);
+    await new SQLiteEventJournal<ICampaignJournalEnvelope>(
+      db(),
+      () => '2026-12-25T10:00:00.000Z',
+    ).append(toJournalBatch(command));
+    expect(readCampaignJournalState(db(), ID).salvagePool).toBe(999);
+    if (part === 'digest') changeStep('event_digest = ?', 5, '0'.repeat(64));
+    else
+      changeStep(
+        'payload_json = replace(payload_json, ?, ?)',
+        5,
+        '"salvagePool":999',
+        '"salvagePool":888',
+      );
+    const before = stored();
+    const info = await look();
+    const repaired = await repair();
+    const actual = readCampaignJournalState(
+      db(),
+      repaired.campaignId,
+    ).salvagePool;
+    expect(stored()).toEqual(before);
+    expect(actual).toBe(expected);
+    expect(info?.save).toMatchObject({
+      source: 'record',
+      lost: { journalIncomplete: incomplete, salvagePool: actual },
+    });
+  },
+);
+function wounded(matchId: string, crew = pilotId) {
+  const outcome = lostBattle(matchId, crew);
+  return {
+    ...outcome,
+    unitDeltas: outcome.unitDeltas.map((delta) =>
+      delta.side === GameSide.Player
+        ? {
+            ...delta,
+            pilotState: {
+              conscious: true,
+              wounds: 1,
+              killed: false,
+              finalStatus: PilotFinalStatus.Wounded,
+            },
+          }
+        : delta,
+    ),
+  };
+}
+it('late original roster credit cannot double new credit', async () => {
+  await put(first().body);
+  await count(wounded('battle-1'));
+  const once = vaultPilot().career!.xp;
+  expect(once).toBeGreaterThan(0);
+  const sent = campaignPilotRecords(
+    ID,
+    record().body.rosterProjection!.pilots as never,
+  );
+  cutOff();
+  const repaired = await repair();
+  expect(
+    (await call(rosterHandler, 'POST', { ...sent, corrections: 0 })).status,
+  ).toBe(409);
+  await count(repaired.body.pendingBattleOutcomes![0]!, repaired.campaignId);
+  expect(vaultPilot().career!.xp).toBe(once);
+  const repairedRoster = campaignPilotRecords(
+    repaired.campaignId,
+    record(repaired.campaignId).body.rosterProjection!.pilots as never,
+  );
+  expect(
+    (await call(rosterHandler, 'POST', { ...repairedRoster, corrections: 1 }))
+      .status,
+  ).toBe(200);
+  const posted = await call(rosterHandler, 'POST', { ...sent, corrections: 0 });
+  expect([posted.status, vaultPilot().career!.xp]).toEqual([409, once]);
+  expect((await call(rosterHandler, 'POST', sent)).status).toBe(409);
+  expect(vaultPilot().career!.xp).toBe(once);
+});
+
+it('pilot hired after fallback save gets no lost battle on new campaign', async () => {
+  await put(first().body);
+  await count(lostBattle('battle-1'));
+  const hired = getPilotService().createPilot({
+    identity: { name: 'Joanna' },
+    type: PilotType.Persistent,
+    skills: { gunnery: 4, piloting: 5 },
+  }).id!;
+  const { body } = record();
+  const roster = body.rosterProjection!;
+  await put({
+    ...body,
+    rosterProjection: {
+      ...roster,
+      units: roster.units.map((u) => ({ ...u, pilotId: hired })),
+      pilots: [
+        ...roster.pilots,
+        {
+          ...first().body.rosterProjection!.pilots[0]!,
+          pilotId: hired,
+          pilotName: 'Joanna',
+        },
+      ],
+    },
+  });
+  await count(wounded('battle-2', hired));
+  db()
+    .prepare("update campaign_battle_saves set save=X'00' where version=3")
+    .run();
+  cutOff();
+  const info = await look();
+  expect(info?.save?.lost.battleIds).toEqual(['battle-2']);
+  const a = await repair();
+  expect(a.body.rosterProjection!.pilots.map((p) => p.pilotId)).not.toContain(
+    hired,
+  );
+  const pilot = getPilotRepository().getById(hired)!;
+  expect(pilot.battleRecords).toMatchObject([
+    { campaignId: ID, matchId: 'battle-2' },
+  ]);
+  expect([
+    pilot.battleRecords
+      ?.filter((r) => r.campaignId === a.campaignId)
+      .map((r) => r.matchId),
+    pilot.career!.xp,
+  ]).toEqual([[], 0]);
+});
+
+it.each(['design', 'missing design row'] as const)(
+  'recovers a damaged %s from the original assignment',
+  async (part) => {
+    await play();
+    cutOff();
+    damageNewest(part);
+    const before = readCampaignUnitConstruction(db(), ID, 'unit-a')!;
+    expect(before).not.toBeNull();
+    const info = await look();
+    const a = await repair();
+    const after = readCampaignUnitConstruction(db(), a.campaignId, 'unit-a');
+    expect(info?.save?.lost.units).toEqual([]);
+    expect(after?.data).toEqual(before.data);
+  },
+);
+
+it('pilot records left on source', async () => {
+  await put(first().body);
+  await count(wounded('b'));
+  const old = history();
+  changeStep('event_digest = ?', 2, '0'.repeat(64));
+  await repair();
+  expect(history()).toEqual(old);
+});
+
+it('keeps source history and credits on a fallback, even after a second recount', async () => {
+  await put(first().body);
+  await count(wounded('battle-1'));
+  const once = vaultPilot().career!;
+  cutOff();
+  const before = [stored(), xpRows(), history()];
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const a = await repair();
+    expect([stored(), xpRows(), history()]).toEqual(before);
+    await count(a.body.pendingBattleOutcomes![0]!, a.campaignId);
+    expect(vaultPilot().career).toEqual(once);
+    expect(history()).toEqual([['battle-1', ID]]);
+    expect(
+      (await call(idHandler, 'DELETE', undefined, a.campaignId)).status,
+    ).toBe(204);
+  }
+});
+
+it('does not credit a late page after its repaired campaign was deleted', async () => {
+  await put(first().body);
+  await count(wounded('battle-1'));
+  cutOff();
+  const a = await repair();
+  const old = campaignPilotRecords(
+    a.campaignId,
+    a.body.rosterProjection!.pilots as never,
+  );
+  await call(idHandler, 'DELETE', undefined, a.campaignId);
+  expect(
+    (await call(rosterHandler, 'POST', { ...old, corrections: 1 })).status,
+  ).toBe(409);
+});
+
+it('skips a newer broken backup as well as a broken battle save', async () => {
+  await put(first().body);
+  const ok = campaignSaveNow(db(), ID)!;
+  writeCampaignBackup(db(), { ...ok, madeAt: '2026-12-25T10:00:00.000Z' });
+  writeCampaignBackup(db(), {
+    ...ok,
+    record: {
+      ...ok.record,
+      body: { ...ok.record.body, forces: [null] as never },
+    },
+    madeAt: '2026-12-25T11:00:00.000Z',
+  });
+  cutOff();
+  expect((await look())?.save?.savedAt).toBe('2026-12-25T10:00:00.000Z');
+});
+it.each(['history', 'schema'] as const)(
+  'blocks co-op and roster writes on damaged %s',
+  async (kind) => {
+    await play();
+    const sent = campaignPilotRecords(
+      ID,
+      record().body.rosterProjection!.pilots as never,
+    );
+    if (kind === 'history') changeStep('event_digest = ?', 2, '0'.repeat(64));
+    else
+      db().prepare('update campaigns set schema_version=99 where id=?').run(ID);
+    expect(writableCoopRecord(ID)).toBeNull();
+    expect((await call(rosterHandler, 'POST', sent)).status).toBe(409);
+  },
+);
+it('warns about a design that neither copy can supply', async () => {
+  await play();
+  cutOff();
+  damageNewest('design');
+  db()
+    .prepare('DELETE FROM campaign_unit_construction WHERE campaign_id=?')
+    .run(ID);
+  expect((await look())?.save?.lost).toMatchObject({
+    designs: ['Locust LCT-1V'],
+  });
+});
+
+it('repair detects an unreadable mission list', async () => {
+  await play();
+  const before = record();
+  const bad = JSON.parse(JSON.stringify(before));
+  bad.body.missions = [null];
+  expect(() => deserializeCampaignBody(bad.body)).toThrow();
+  db()
+    .prepare('update campaigns set payload=? where id=?')
+    .run(JSON.stringify(bad), ID);
+  expect([(await look())?.damage, (await saveOver(before)).status]).toEqual([
+    'record',
+    409,
+  ]);
+});
+
+it('repair refuses a concurrent live entry', async () => {
+  await play();
+  cutOff();
+  mockMatches.mockImplementation(async () => {
+    mockLive.mockReturnValue({ matchId: 'm' });
+    return [{ matchId: 'm', coopCampaign: { campaignId: ID } }];
+  });
+  const res = await call(repairHandler, 'POST', {
+    source: 'battle',
+    version: 2,
+  });
+  expect([res.status, mockEnd.mock.calls.length]).toEqual([409, 0]);
+});
+
+it('refuses an import from a newer version before publishing a log', async () => {
+  const envelope = { ...first(), schemaVersion: 99 };
+  expect((await call(adoptHandler, 'POST', { envelope })).status).toBe(409);
+  expect(readCampaign(ID).kind).toBe('not_found');
+  expect(
+    db().prepare('SELECT count(*) FROM event_journal_events').pluck().get(),
+  ).toBe(0);
+});
+
+it('does not replace a newer imported replica', async () => {
+  const replica = {
+    ...first(),
+    authority: {
+      role: 'replica',
+      sourceInstanceId: 'another-host',
+      grantId: 'grant-1',
+      scopes: ['campaign'],
+    },
+  } as SerializedCampaign;
+  expect(storeRedeemedReplica(replica).kind).toBe('ok');
+  db().prepare('UPDATE campaigns SET schema_version=99 WHERE id=?').run(ID);
+  const before = stored();
+  expect(storeRedeemedReplica(replica).kind).toBe('refused');
+  expect(stored()).toEqual(before);
+});
+
+it('leaves the XP of another campaign alone through two repairs and recounts', async () => {
+  await put(first().body);
+  await count(wounded('battle-1'));
+  const base = vaultPilot().career!.xp;
+  applyCampaignPilotRecords(db(), {
+    campaignId: 'other',
+    pilots: [{ pilotId, earned: 7, unspent: 7 }],
+  });
+  cutOff();
+  const one = await repair();
+  await count(one.body.pendingBattleOutcomes![0]!, one.campaignId);
+  expect(vaultPilot().career!.xp).toBe(base + 7);
+  // A different battle earned after the recount must never pay for the next one.
+  await count(wounded('new'), one.campaignId);
+  const both = vaultPilot().career!.xp;
+  expect(both).toBeGreaterThan(base + 7);
+  await call(idHandler, 'DELETE', undefined, one.campaignId);
+  const two = await repair();
+  await count(two.body.pendingBattleOutcomes![0]!, two.campaignId);
+  expect(vaultPilot().career!.xp).toBe(both);
+  await count(wounded('another'), two.campaignId);
+  expect(vaultPilot().career!.xp).toBeGreaterThan(both);
+});
+
+it('recognises a repair from its journal even if the copy lost its correction list', async () => {
+  await play();
+  cutOff();
+  const one = await repair();
+  db()
+    .prepare(
+      "UPDATE campaigns SET payload=json_remove(payload,'$.body.battleCorrections') WHERE id=?",
+    )
+    .run(one.campaignId);
+  expect((await look())?.repaired?.campaignId).toBe(one.campaignId);
+  expect((await repair()).campaignId).toBe(one.campaignId);
 });

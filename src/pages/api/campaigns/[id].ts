@@ -84,13 +84,17 @@ import {
   REPLICA_NOT_SOURCE_REFUSAL_REASON,
   UNKNOWN_AUTHORITY_ROLE_REASON,
 } from '@/lib/campaign/authority/campaignAuthority';
+import {
+  checkCampaign,
+  NEWER_CAMPAIGN,
+} from '@/lib/campaign/authority/campaignHealth';
 import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHostInstance';
 import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campaignRecordJournalSave';
-import { checkCampaign } from '@/lib/campaign/authority/campaignRepair';
 import { saveOrdinaryCampaign } from '@/lib/campaign/authority/newCampaignRules';
 import { lacksSharedLog } from '@/lib/campaign/authority/sharedLogForOldCampaign';
 import { shareCountedBattles } from '@/lib/campaign/battle/countedBattles';
 import { savedMoneyRefusal } from '@/lib/campaign/finances/savedMoneyRefusal';
+import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '@/lib/campaign/persistence/campaignMigration';
 import { CAMPAIGN_SAVE_BODY_LIMIT } from '@/lib/campaign/persistence/campaignSaveLimit';
 import { dayPilotRecordsSchema } from '@/lib/campaign/personnel/dayPilotRecords';
 import { savedRefitRefusal } from '@/lib/campaign/refit/refitPipeline';
@@ -410,7 +414,7 @@ async function handler(
         return;
       }
       if (!isDoorGuest(req)) {
-        const { damage } = await checkCampaign(id);
+        const { damage } = checkCampaign(id);
         if (damage?.damage === 'record') {
           res.status(500).json({
             error: damage.detail,
@@ -456,13 +460,19 @@ async function handler(
           .json({ error: 'envelope campaignId does not match url id' });
         return;
       }
+      if (body.envelope.schemaVersion > CURRENT_CAMPAIGN_SCHEMA_VERSION) {
+        res.status(409).json({
+          error: NEWER_CAMPAIGN.detail,
+        });
+        return;
+      }
       // Task 5.7: authority is per campaign, read from the durable marker.
       // A campaign whose marker says journal but whose journal has no
       // stream must NOT take this write - accepting it would either start
       // a fresh log or silently fall back to snapshot authority the
       // marker has already superseded. It blocks, truthfully. So does one
       // whose record is damaged or newer: it is never written over.
-      const { damage, hasLog } = await checkCampaign(id);
+      const { damage, hasLog } = checkCampaign(id);
       if (damage) {
         res.status(409).json({
           error: `${damage.detail} ${WRITE_REFUSED[damage.damage]}`,

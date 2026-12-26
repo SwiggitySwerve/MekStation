@@ -10,7 +10,7 @@
 import type { NextApiResponse } from 'next';
 
 import { initializeApiDatabase } from '@/api-routes/routeHelpers';
-import { checkCampaign } from '@/lib/campaign/authority/campaignRepair';
+import { checkCampaign } from '@/lib/campaign/authority/campaignHealth';
 import { bodyHoldsInertContract } from '@/lib/campaign/persistence/lifecycleReaderGate';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 
@@ -49,7 +49,7 @@ export async function refuseCoopStartOnDamagedCampaign(
   res: NextApiResponse,
   campaignId: string,
 ): Promise<boolean> {
-  const { damage } = await checkCampaign(campaignId);
+  const { damage } = checkCampaign(campaignId);
   if (!damage) return false;
   res.status(409).json({
     error: `${damage.detail} It cannot be hosted.`,

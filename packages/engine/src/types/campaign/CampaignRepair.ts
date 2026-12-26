@@ -27,7 +27,13 @@ export interface IRepairSave {
    * What the damaged campaign had more. With an unreadable record only the
    * day, the balance and the battles are known; the lists are empty then.
    */
-  readonly lost: IBattleCorrectionLoss;
+  readonly lost: IBattleCorrectionLoss & {
+    /** The verified result, even when the original total cannot be known. */
+    readonly salvagePool?: number;
+    readonly journalIncomplete?: boolean;
+    /** Assigned designs missing from both the save and the original. */
+    readonly designs?: readonly string[];
+  };
 }
 
 export interface ICampaignRepairInfo {

@@ -31,14 +31,14 @@ type Save = NonNullable<ICampaignRepairInfo['save']>;
 
 /** What the last good save is, and what became of the time since. */
 const SOURCES: Readonly<Record<Save['source'], string>> = {
-  record:
-    'The campaign itself is whole, only its shared log is damaged. Nothing of the campaign is lost; the repaired one starts a new log.',
-  battle:
-    'It is from before the last battle. The result of that battle is kept and waits to be counted again.',
+  record: 'The repair keeps the saved campaign and starts a new shared log.',
+  battle: 'The results saved with this campaign wait to be counted again.',
   backup: 'It is the backup made before the campaign got its shared log.',
 };
 
-/** What the repair goes back to and what it cannot bring back. */
+/** What the repair goes back to and what it cannot bring back.
+ * @spec docs/OWNER-DECISIONS.md#shared-history-and-repair
+ */
 function RepairFacts({ save }: { readonly save: Save }): React.ReactElement {
   const { source, date, lastBattle, savedAt, lost } = save;
   return (
@@ -65,6 +65,15 @@ function RepairFacts({ save }: { readonly save: Save }): React.ReactElement {
                     .join(', ')
                 : 'None Yet',
             },
+            ...(lost.salvagePool !== undefined && !lost.journalIncomplete
+              ? [
+                  {
+                    label: 'Salvage Pool',
+                    icon: 'salvage' as const,
+                    value: lost.salvagePool,
+                  },
+                ]
+              : []),
             {
               label: 'Saved On',
               icon: 'clock',
@@ -79,6 +88,23 @@ function RepairFacts({ save }: { readonly save: Save }): React.ReactElement {
           {SOURCES[source]}
         </p>
       </section>
+      {lost.journalIncomplete && (
+        <Notice tone="warning">
+          Some shared history could not be recovered. The salvage pool will be{' '}
+          {lost.salvagePool}. Changes to pilots and contracts after the last
+          readable step may be lost.
+        </Notice>
+      )}
+      {!!lost.designs?.length && (
+        <Notice tone="warning">
+          These units will have no saved design.
+          <ul className="list-inside list-disc">
+            {lost.designs.map((name, index) => (
+              <li key={index}>{name}</li>
+            ))}
+          </ul>
+        </Notice>
+      )}
       {source !== 'record' && (
         <section>
           <h3 className="mb-1 text-sm font-semibold">What Is Lost</h3>
@@ -102,8 +128,8 @@ function WhatHappens({ name }: { readonly name: string }): React.ReactElement {
   return (
     <p className="text-text-theme-secondary text-sm">
       The repair makes a new campaign and opens it. {name} stays as it is until
-      you delete it. If friends play in it, that co-op session ends and they
-      need a new invitation.
+      you delete it. If friends are playing, end the co-op session first. They
+      need a new invitation to the repaired campaign.
     </p>
   );
 }
