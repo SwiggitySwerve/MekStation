@@ -298,8 +298,8 @@ export function TabletopLabels({
   const surface = useBattleSurface();
   const focus = surface?.focusedId;
   const shooting = !!surface?.shooting;
-  // The final shot review can occupy all nearby label slots on short boards.
-  const finalReview = !!surface?.finished && surface.panel === 'log';
+  // The result or final shots can occupy every nearby slot on short boards.
+  const finalReview = !!surface?.finished;
   const canFocus = focus ? surface.canFocus : undefined;
   // A hosted actor has no separate camera focus. Its name still needs
   // the same long placement search when move costs fill its nearby slots.

@@ -124,6 +124,7 @@ async function checkRoster(
       ratio: 1,
     });
     await expect(replay).toBeInViewport({ ratio: 1 });
+    await replay.tap({ trial: true });
     await expect(panel.getByTestId('compact-panel-close')).toBeInViewport({
       ratio: 1,
       timeout: 2000,
@@ -337,6 +338,10 @@ async function checkLoss(page: Page, friendly: boolean, info: TestInfo) {
       ],
       'Destroyed unit at ' + width,
     );
+    if (width !== DESKTOP.width)
+      await result
+        .getByRole('link', { name: 'Watch Replay' })
+        .tap({ trial: true });
     if (!keyboard)
       await page.screenshot({
         path: info.outputPath(`loss-${friendly}-${width}.png`),
@@ -348,7 +353,7 @@ async function checkLoss(page: Page, friendly: boolean, info: TestInfo) {
 async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
   await checkLoss(host, false, info);
   await checkLoss(guest, true, info);
-  for (const width of [568, 520, 390]) {
+  for (const width of [460, 568, 520, 390]) {
     await guest.setViewportSize({ width, height: width === 390 ? 844 : 320 });
     const review = guest.getByRole('button', { name: 'Review 2 shots' });
     await review.tap();
@@ -371,8 +376,42 @@ async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
     }
     await expect(shots).toContainText(/1 of 2/);
     await review.tap();
+    await expect(shots).toBeHidden();
+    await expect(
+      guest.getByRole('link', { name: 'Watch Replay' }),
+    ).toBeInViewport({ ratio: 1 });
     await checkLoss(guest, true, info);
   }
+
+  // With no room for the two columns, the open panel must own the space.
+  await guest.setViewportSize({ width: 400, height: 320 });
+  const replay = guest.getByRole('link', { name: 'Watch Replay' });
+  const result = guest.getByTestId('match-result');
+  await replay.tap({ trial: true });
+  const { panel } = await expectBattleRoster(guest);
+  await expect(result).toBeHidden();
+  await guest.screenshot({ path: info.outputPath('narrow-roster.png') });
+  await panel.getByRole('button', { name: /Marauder.*Eliminated/ }).tap();
+  await panel.getByRole('button', { name: 'Armor' }).tap();
+  await expect(result).toBeHidden();
+  await expect(panel.getByTestId('location-armor-head')).toBeInViewport({
+    ratio: 1,
+  });
+  await guest.screenshot({ path: info.outputPath('narrow-armor.png') });
+  await panel.getByTestId('compact-panel-close').tap();
+  await replay.tap({ trial: true });
+  const review = guest.getByRole('button', { name: 'Review 2 shots' });
+  await review.tap();
+  await expect(result).toBeHidden();
+  await guest.getByRole('button', { name: 'Next Shot' }).tap();
+  await expect(
+    guest.getByRole('region', { name: 'Shooting Results' }),
+  ).toContainText('2 of 2');
+  await guest.screenshot({ path: info.outputPath('narrow-shot.png') });
+  await review.tap();
+  await replay.tap({ trial: true });
+  await expectClearUnitNames(guest);
+  await guest.screenshot({ path: info.outputPath('narrow-result.png') });
 }
 
 for (const [ending, hostOutcome, guestOutcome] of [
@@ -435,6 +474,7 @@ for (const [ending, hostOutcome, guestOutcome] of [
         { width: 390, height: 844 },
         { width: 568, height: 320 },
         { width: 520, height: 320 },
+        { width: 460, height: 320 },
       ]) {
         await checkRoster(
           guest,

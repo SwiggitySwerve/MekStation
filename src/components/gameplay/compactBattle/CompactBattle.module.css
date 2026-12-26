@@ -15,10 +15,13 @@
   --panel-left: max(var(--edge), env(safe-area-inset-left));
   --sheet-width: 26rem;
   --notice-inset: calc(var(--edge) + var(--tool-step) + 4px);
-  --inspection-width: min(
-    var(--sheet-width),
-    56cqw,
-    100cqw - var(--panel-left) - 8px - var(--notice-inset) - 10.5rem
+  --inspection-width: clamp(
+    17.5rem,
+    min(
+      56cqw,
+      100cqw - var(--panel-left) - 8px - var(--notice-inset) - 10.5rem
+    ),
+    var(--sheet-width)
   );
   --volley-width: min(315px, 48cqw);
   --tool-glass: color-mix(in srgb, var(--tactical-surface) 58%, transparent);
@@ -1409,7 +1412,7 @@ section.panel[data-battle-panel='roster'] {
 }
 /* Keep the result above a phone sheet. With room for two columns, give
    the sheet the left edge and centre the result in the space beside it. */
-@container battle (width < 480px) {
+@container battle (width < 450px) and (height >= 600px) {
   .battle[data-finished] .panel[data-battle-panel='unit'] {
     max-height: min(
       var(--panel-room),
@@ -1417,7 +1420,7 @@ section.panel[data-battle-panel='roster'] {
     );
   }
 }
-@container battle (480px <= width < 82rem) {
+@container battle (450px <= width < 82rem) {
   .battle[data-finished] .panel[data-battle-panel='unit'] {
     width: var(--inspection-width);
   }
@@ -1434,9 +1437,28 @@ section.panel[data-battle-panel='roster'] {
     width: auto;
   }
 }
+/* A short board without room for two columns gives the open sheet or
+   shot controls priority. Closing it restores the result and replay. */
+@container battle (width < 450px) and (height < 600px) {
+  .battle:is([data-panel='unit'], [data-panel='log'], [data-panel='roster'])
+    .serviceNotice
+    > [data-battle-result] {
+    display: none;
+  }
+}
+@container battle (450px <= width < 520px) {
+  .battle[data-panel='unit'] .serviceNotice > [data-battle-result] {
+    padding: 4px;
+  }
+  .battle[data-panel='unit'] [data-battle-result] a {
+    white-space: normal;
+    line-height: 1.2;
+    padding-inline: 4px;
+  }
+}
 /* A short phone leaves little space for the result beside the sheet.
-   Keep the replay action on one line and the location headings distinct. */
-@container battle (480px <= width < 664px) {
+   Reserve room for the replay action and keep location headings distinct. */
+@container battle (450px <= width < 664px) {
   .serviceNotice > [data-battle-result] {
     padding-inline: 8px;
   }
@@ -1517,7 +1539,7 @@ section.panel[data-battle-panel='roster'] {
   font-size: 12px;
   height: 18px;
 }
-@container battle (width < 370px) or (480px <= width < 664px) {
+@container battle (width < 370px) or (450px <= width < 664px) {
   .battle[data-finished] .panel [data-testid='heat-threshold-labels'] {
     font-size: 10px;
   }
