@@ -4,10 +4,8 @@ import type {
   ICriticalHitResolvedPayload,
   IDamageAppliedPayload,
   IFormattedEvent,
-  IGameCreatedPayload,
   IGameEndedPayload,
   IGameEvent,
-  IGameUnit,
   IGmCorrectionAppliedPayload,
   IIndirectFireSpotterSelectedPayload,
   IInitiativeOrderSetPayload,
@@ -76,6 +74,7 @@ import {
   withMpSpent,
   woundsAt,
 } from './replayLogFolds';
+import { recordedUnits, shotReasons } from './replayLogReasons';
 import { equipmentOrderSign, systemRowParts } from './replayLogSystemRows';
 import { aftermathRow, moveRowParts } from './replayMoveRows';
 import { replayShotSentence } from './replayShotSentence';
@@ -151,12 +150,6 @@ function unitAt(
     ? (units.get(id) ?? { name: UNIDENTIFIED })
     : undefined;
 }
-
-/** The units the battle's opening names; none when it is not among the events. */
-const recordedUnits = (events: readonly IGameEvent[]): readonly IGameUnit[] => {
-  const opening = events.find((e) => e.type === GameEventType.GameCreated);
-  return (opening?.payload as IGameCreatedPayload | undefined)?.units ?? [];
-};
 
 /** Names and sides exactly as the map labels show them. */
 export function mapUnits(
@@ -291,9 +284,12 @@ function rowParts(
         target: unit(shot.targetId),
         roll: shot.roll,
         result: shot.hit
-          ? shot.hitGroups?.length
-            ? groupsAt(shot.hitGroups)
-            : (damageAt(shot.damage, shot.location) ?? 'Hit')
+          ? [
+              shot.hitGroups?.length
+                ? groupsAt(shot.hitGroups)
+                : (damageAt(shot.damage, shot.location) ?? 'Hit'),
+              ...shotReasons(events, index, shot.weapon),
+            ].join(' · ')
           : shot.covered
             ? 'Hit cover'
             : 'Miss',

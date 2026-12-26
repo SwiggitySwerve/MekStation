@@ -1077,7 +1077,7 @@ test('a mouse moves, turns, passes, scrolls the weapon wheel, twists, aims on th
   // A click on the open wheel stages that mount without a target.
   const weapon = firstMount.slice('weapon-toggle-'.length);
   await page.getByTestId(firstMount).click();
-  await expect(palette).toHaveAttribute('data-expanded', 'false');
+  await expect(palette).toHaveAttribute('data-expanded', 'true');
   await expect(current).toHaveAttribute('data-testid', firstMount);
   await expect(current).toHaveAttribute('data-staged', 'true');
   expect((await readBattleDraft(page)).attack.assignments).toEqual([]);

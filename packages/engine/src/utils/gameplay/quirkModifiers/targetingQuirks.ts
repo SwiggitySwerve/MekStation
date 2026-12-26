@@ -149,7 +149,7 @@ export function isLowProfileGlancingRoll(
  * attack roll falls in the glancing band above. This is separate from
  * MekStation's legacy local +1 to-hit helper above.
  */
-function isLowProfileGlancingBlow(
+export function isLowProfileGlancingBlow(
   targetQuirks: readonly string[] | undefined,
   attackRoll: number,
   toHitNumber: number,

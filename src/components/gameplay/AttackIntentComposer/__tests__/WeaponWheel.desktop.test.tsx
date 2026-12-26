@@ -117,7 +117,7 @@ it('turns one mount per mouse notch without aiming, then aims only the clicked m
   fireEvent.click(mount('laser'));
   expect(onAim).toHaveBeenCalledWith('laser');
   expect(onQuick).not.toHaveBeenCalled();
-  expect(palette()).toHaveAttribute('data-expanded', 'false');
+  expect(palette()).toHaveAttribute('data-expanded', 'true');
 });
 
 it('gathers small trackpad deltas into one step and leaves a zoom gesture to the browser', () => {
@@ -205,7 +205,7 @@ it('previews the mount under a resting mouse and ignores a touch that passes ove
   expect(onAim).not.toHaveBeenCalled();
 });
 
-it('picks with Space once and does not let the released key reopen the wheel', () => {
+it('picks with Space once and does not let the released key close the wheel', () => {
   const { onAim } = setup();
   grip().focus();
   expect(grip().getAttribute('aria-keyshortcuts')?.split(' ')).toEqual(
@@ -223,8 +223,9 @@ it('picks with Space once and does not let the released key reopen the wheel', (
   expect(fireEvent.keyDown(grip(), { key: ' ' })).toBe(false);
   expect(onAim).toHaveBeenCalledWith('laser');
   expect(fireEvent.keyUp(grip(), { key: ' ' })).toBe(false);
-  expect(palette()).toHaveAttribute('data-expanded', 'false');
+  expect(palette()).toHaveAttribute('data-expanded', 'true');
   expect(grip()).toHaveFocus();
+  fireEvent.keyDown(grip(), { key: 'Escape' });
   // An ordinary Space on the closed grip keeps its native click.
   expect(fireEvent.keyUp(grip(), { key: ' ' })).toBe(true);
 });

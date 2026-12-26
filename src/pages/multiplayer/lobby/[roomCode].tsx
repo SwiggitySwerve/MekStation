@@ -33,8 +33,10 @@ import {
 } from '@/pages-modules/multiplayer/LobbyMatchFrame';
 import {
   clearMultiplayerTokenCredential,
+  readLaunchedMatchId,
   readMultiplayerMatchId,
   readMultiplayerToken,
+  storeLaunchedMatch,
   storeMultiplayerToken,
 } from '@/pages-modules/multiplayer/multiplayerAuthTokenStore';
 import { useGmRewindProducers } from '@/pages-modules/multiplayer/useGmRewindProducers';
@@ -76,8 +78,12 @@ function useInviteResolution(roomCode: string | null): {
 
   useEffect(() => {
     if (!roomCode) return;
-    if (isMatchId(roomCode)) {
-      setResolution({ matchId: roomCode, status: 'active' });
+    // No invite names a running match, so a reload does not ask for one.
+    const running = isMatchId(roomCode)
+      ? roomCode
+      : readLaunchedMatchId(roomCode);
+    if (running) {
+      setResolution({ matchId: running, status: 'active' });
       return;
     }
     let cancelled = false;
@@ -462,6 +468,13 @@ export default function LobbyPage(): React.ReactElement {
     auth,
   );
   useAutoOccupySeat(session, tokenState);
+  const launchedMatchId = hasLaunched(session.lobbyState)
+    ? session.lobbyState?.matchId
+    : undefined;
+  useEffect(() => {
+    if (roomCode && launchedMatchId)
+      storeLaunchedMatch(roomCode, launchedMatchId);
+  }, [roomCode, launchedMatchId]);
   const ownSeat = session.lobbyState?.seats.find(
     (seat) => seat.occupant?.playerId === tokenState?.token.playerId,
   )?.slotId;

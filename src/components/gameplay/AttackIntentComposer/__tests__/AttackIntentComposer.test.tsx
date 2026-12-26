@@ -1210,11 +1210,11 @@ describe('compact shooting on the board', () => {
     expect(grip()).toHaveAttribute('aria-expanded', 'true');
     expect(palette().querySelectorAll('[data-wheel-offset]')).toHaveLength(2);
     fireEvent.click(mount('ppc-right'));
-    expect(grip()).toHaveAttribute('aria-expanded', 'false');
     expect(current()).toBe(mount('ppc-right'));
     expect(store().attackIntent.assignments).toEqual(one);
     expect(store().attackIntent.focusedTargetId).toBeNull();
     act(() => store().focusAttackTarget('t2'));
+    expect(grip()).toHaveAttribute('aria-expanded', 'false');
     const split = [...one, { weaponId: 'ppc-right', targetId: 't2' }];
     expect(store().attackIntent.assignments).toEqual(split);
     act(() => store().focusAttackTarget('t1'));
@@ -1337,7 +1337,7 @@ describe('compact shooting on the board', () => {
     expect(grip()).toHaveFocus();
     expect(store().attackIntent).toBe(before);
   });
-  it('browses past unavailable weapons with keys, wraps and changes the pending choice without accumulating shots', () => {
+  it('browses past unavailable weapons with keys, wraps and adds each choice to the waiting shots', () => {
     setup({
       weapons: Array.from({ length: 8 }, (_, i) =>
         weapon('gun-' + i, {
@@ -1357,11 +1357,11 @@ describe('compact shooting on the board', () => {
     fireEvent.keyDown(grip(), { key: 'ArrowUp' });
     fireEvent.keyDown(grip(), { key: 'Enter' });
     expect(grip()).toHaveFocus();
-    expect(grip()).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(grip());
+    expect(grip()).toHaveAttribute('aria-expanded', 'true');
     fireEvent.click(mount('gun-6'));
     act(() => store().focusAttackTarget('t1'));
     expect(store().attackIntent.assignments).toEqual([
+      { weaponId: 'gun-7', targetId: 't1' },
       { weaponId: 'gun-6', targetId: 't1' },
     ]);
   });
@@ -1428,6 +1428,28 @@ describe('compact shooting on the board', () => {
     fireEvent.click(screen.getByTestId('weapon-toggle-ppc-right'));
     expect(store().attackIntent.assignments).toHaveLength(1);
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  it('keeps every wheel pick and the open list until a target is tapped, and a second pick takes one off', () => {
+    setup({
+      weapons: Array.from({ length: 4 }, (_, i) =>
+        weapon('gun-' + i, { ranges: { short: 6, medium: 12, long: 18 } }),
+      ),
+    });
+    fireEvent.click(grip());
+    for (const id of ['gun-0', 'gun-1', 'gun-2', 'gun-1']) {
+      fireEvent.click(mount(id));
+      expect(grip()).toHaveAttribute('aria-expanded', 'true');
+      expect(current()).toBe(mount(id));
+    }
+    expect(mount('gun-0')).toHaveAttribute('data-staged', 'true');
+    expect(mount('gun-1')).not.toHaveAttribute('data-staged');
+    expect(mount('gun-2')).toHaveAttribute('data-staged', 'true');
+    act(() => store().focusAttackTarget('t1'));
+    expect(grip()).toHaveAttribute('aria-expanded', 'false');
+    expect(store().attackIntent.assignments).toEqual([
+      { weaponId: 'gun-0', targetId: 't1' },
+      { weaponId: 'gun-2', targetId: 't1' },
+    ]);
   });
   it('queues the next ready mount on the same enemy and removes the last shot without changing focus', () => {
     const c = reportedShotContext();

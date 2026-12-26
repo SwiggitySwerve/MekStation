@@ -278,18 +278,22 @@ export function GameplayMapPanel({
   const proneTurnMp = useGameplaySelector(
     (state) => selectSameHexTurn(state.movementIntent)?.finalFacingMpCost ?? 0,
   );
-  // A drafted turn while prone shows on the unit itself.
-  const proneTurnFacing = stayingProne ? intentComposer?.finalFacing : null;
+  // A drafted turn in the unit's own hex, standing or prone, shows on the
+  // unit itself. A route shows its facing at the last waypoint.
+  const turnFacing =
+    composerActive && !intentComposer?.lastWaypointHex
+      ? intentComposer?.finalFacing
+      : null;
   const shownTokens = useMemo(
     () =>
-      proneTurnFacing == null
+      turnFacing == null
         ? mapTokens
         : mapTokens.map((token) =>
             token.unitId === selectedUnit?.id
-              ? { ...token, facing: proneTurnFacing }
+              ? { ...token, facing: turnFacing }
               : token,
           ),
-    [mapTokens, proneTurnFacing, selectedUnit?.id],
+    [mapTokens, turnFacing, selectedUnit?.id],
   );
   const hoverBackward = useGameplaySelector(
     (state) => state.movementIntent.backward === true,

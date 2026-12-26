@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import { Facing, GamePhase } from '@/types/gameplay';
 
@@ -35,7 +35,8 @@ it('offers a turn at the current hex without committing a move, then follows the
   const { rerender } = render(
     <GameplayLayout {...props} intentComposer={intent} />,
   );
-  const origin = session.currentState.units['unit-player-1'].position;
+  const { position: origin, facing: ownFacing } =
+    session.currentState.units['unit-player-1'];
   const toggle = screen.getByRole('button', { name: /Turn in place/ });
   expect(toggle).toHaveAttribute('aria-expanded', 'false');
   expect(screen.queryByTestId('facing-picker')).toBeNull();
@@ -53,6 +54,18 @@ it('offers a turn at the current hex without committing a move, then follows the
   expect(onAction).not.toHaveBeenCalled();
   fireEvent.click(toggle);
   expect(screen.queryByTestId('facing-picker')).toBeNull();
+  // The unit itself shows a drafted turn. A route's facing belongs to its end.
+  const model = () =>
+    within(screen.getByTestId('unit-token-unit-player-1')).getByTestId(
+      'tabletop-mech',
+    );
+  rerender(
+    <GameplayLayout
+      {...props}
+      intentComposer={{ ...intent, finalFacing: Facing.South }}
+    />,
+  );
+  expect(model()).toHaveAttribute('data-heading-steps', String(Facing.South));
   rerender(
     <GameplayLayout
       {...props}
@@ -63,6 +76,7 @@ it('offers a turn at the current hex without committing a move, then follows the
       }}
     />,
   );
+  expect(model()).toHaveAttribute('data-heading-steps', String(ownFacing));
   expect(screen.queryByRole('button', { name: /Turn in place/ })).toBeNull();
   expect(screen.getByTestId('facing-picker-overlay')).toHaveAttribute(
     'data-anchor-hex',

@@ -89,6 +89,7 @@ import type { GmRewindPreviewOutcome } from './gmRewindPreviewPhrasing';
 
 import { GameMasterReveal } from './GameMasterReveal';
 import { knownBoard } from './knownBoard';
+import { MatchResult } from './MatchResult';
 import { NetworkedBattleHistory } from './NetworkedBattleHistory';
 import { NetworkedBattleHud } from './NetworkedBattleHud';
 import { NetworkedActionBar } from './NetworkedGameSurface.actionbar';
@@ -590,7 +591,18 @@ function NetworkedBattle({
       <>
         {watchTitle}
         {roomHeader}
-        <MatchClosedPanel info={closedInfo} />
+        <MatchClosedPanel
+          info={closedInfo}
+          result={
+            mirrorSession?.currentState.result && (
+              <MatchResult
+                session={mirrorSession}
+                side={localSide}
+                sideNames={sideNames}
+              />
+            )
+          }
+        />
         {review}
       </>
     );
@@ -887,6 +899,15 @@ function NetworkedBattle({
             }
             notice={
               <>
+                {/* A campaign mission shows its own result. */}
+                {completed && !unitOwners && (
+                  <MatchResult
+                    overBoard
+                    session={mirrorSession}
+                    side={spectator ? null : localSide}
+                    sideNames={sideNames}
+                  />
+                )}
                 {shared?.turnOf && !completed && (
                   <SharedTurn side={shared.turnOf} />
                 )}

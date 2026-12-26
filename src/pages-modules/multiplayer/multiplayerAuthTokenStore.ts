@@ -16,6 +16,7 @@
 import type { MultiplayerTokenState } from '../../lib/multiplayer/client/playerToken';
 
 const STORAGE_PREFIX = 'mekstation.multiplayer.token.';
+const LAUNCHED_PREFIX = 'mekstation.multiplayer.launched.';
 
 function storageKey(roomCode: string): string {
   return `${STORAGE_PREFIX}${roomCode.toUpperCase()}`;
@@ -116,4 +117,20 @@ export function clearMultiplayerTokenCredential(roomCode: string): void {
     return;
   }
   storage.removeItem(storageKey(roomCode));
+}
+
+/** Keeps that the match of this room has started: its invite is gone for good. */
+export function storeLaunchedMatch(roomCode: string, matchId: string): void {
+  getSessionStorage()?.setItem(
+    LAUNCHED_PREFIX + roomCode.toUpperCase(),
+    matchId,
+  );
+}
+
+/** The match this tab has seen start in the room, if any. */
+export function readLaunchedMatchId(roomCode: string): string | null {
+  return (
+    getSessionStorage()?.getItem(LAUNCHED_PREFIX + roomCode.toUpperCase()) ??
+    null
+  );
 }
