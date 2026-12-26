@@ -643,10 +643,10 @@ describe('a lost connection has twenty seconds to come back', () => {
     await battle.drop('guest');
     expect(waits()).toBe(true);
     expect(lobbyAway('host')?.reconnecting).toEqual(['guest']);
-    jest.advanceTimersByTime(19_000);
+    jest.advanceTimersByTime(19_999);
     await battle.idle();
     expect(await computer('host', 'bravo-1')).toEqual(REFUSED);
-    jest.advanceTimersByTime(1_000);
+    jest.advanceTimersByTime(1);
     await battle.idle();
     expect(lobbyAway('host')).toBeUndefined();
     expect(await computer('host', 'bravo-1')).toEqual([]);
