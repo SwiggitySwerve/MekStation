@@ -11,6 +11,40 @@ export interface IDoorState {
   readonly status: IHomeDoorStatus;
 }
 
+export interface IForgetNotice {
+  readonly name: string | undefined;
+  begin(): (name: string) => void;
+}
+
+/** The battle menu can unmount before or after Forget gets its answer. */
+export function useForgetNotice(
+  matchId: string | undefined,
+  waiting: boolean,
+): IForgetNotice {
+  const [notice, setNotice] = useState<{
+    matchId?: string;
+    name?: string;
+  } | null>(null);
+  useEffect(() => {
+    // On resume, retire both the notice and any reply still on its way.
+    setNotice((current) =>
+      waiting && current?.matchId === matchId ? current : null,
+    );
+  }, [matchId, waiting]);
+  return {
+    name: notice?.matchId === matchId ? notice?.name : undefined,
+    begin(): (name: string) => void {
+      const pending = { matchId };
+      setNotice(pending);
+      return (name: string) => {
+        setNotice((current) =>
+          current === pending ? { matchId, name } : current,
+        );
+      };
+    },
+  };
+}
+
 export function useHomeDoor() {
   const [state, setState] = useState<IDoorState | null>(null);
   const [error, setError] = useState<string | null>(null);

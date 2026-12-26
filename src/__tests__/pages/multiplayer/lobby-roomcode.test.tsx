@@ -1680,6 +1680,124 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
     };
   }
 
+  async function forgetGuest(rejected = false) {
+    const server = global.fetch;
+    let forgotten = false;
+    let finish!: () => void;
+    const reply = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    global.fetch = jest.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input) !== '/api/multiplayer/home-door')
+          return server(input, init);
+        if (init?.method === 'POST') {
+          forgotten = !rejected;
+          await reply;
+          if (rejected)
+            return {
+              ok: false,
+              json: async () => ({ error: 'Could not save the change.' }),
+            } as Response;
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            addresses: [],
+            status: {
+              open: true,
+              url: 'http://192.168.1.20:3816',
+              code: 'ABCDEFGH',
+              matchId: 'match-1',
+              guests: [
+                {
+                  displayName: 'Guest',
+                  playerId: 'pid_guest',
+                  connected: !forgotten,
+                },
+              ],
+              designs: [],
+              devices: forgotten
+                ? []
+                : [
+                    {
+                      deviceId: 'phone',
+                      kind: 'browser',
+                      displayName: 'Guest',
+                    },
+                  ],
+            },
+          }),
+        } as Response;
+      },
+    ) as typeof fetch;
+    mockSession = baseSession('active');
+    const { rerender } = render(<LobbyPage />);
+    await unlockVault();
+    const menu = await openBattleMenu();
+    fireEvent.click(await within(menu).findByText('Remembered Devices'));
+    fireEvent.click(within(menu).getByRole('button', { name: 'Forget' }));
+    return {
+      reply: () =>
+        act(async () => {
+          finish();
+          await reply;
+        }),
+      pause: async () => {
+        mockSession = paused(PLAYER_ID);
+        rerender(<LobbyPage />);
+        const pause = await screen.findByTestId('match-pause-overlay');
+        await within(pause).findByTestId('home-door-control');
+        return pause;
+      },
+      resume: async () => {
+        mockSession = baseSession('active');
+        rerender(<LobbyPage />);
+        await screen.findByTestId('home-door-control');
+        expect(screen.queryByTestId('match-pause-overlay')).toBeNull();
+      },
+    };
+  }
+
+  it.each(['before', 'after'])(
+    'keeps Forget success when the reply arrives %s the pause',
+    async (order) => {
+      const guest = await forgetGuest();
+      if (order === 'before') await guest.reply();
+      const pause = await guest.pause();
+      expect(within(pause).getByText('Guest is away.')).toBeVisible();
+      if (order === 'after') {
+        expect(screen.queryByText(/Forgot a device/)).toBeNull();
+        await guest.reply();
+      }
+      expect(
+        within(pause).getByText(/Forgot a device for Guest/),
+      ).toBeVisible();
+      expect(within(pause).queryByTestId('home-door-device')).toBeNull();
+      expect(pause).toHaveTextContent('Waiting for Guest to come back');
+      await guest.resume();
+      expect(screen.queryByText(/Forgot a device/)).toBeNull();
+    },
+  );
+
+  it('does not confirm a rejected Forget on a later pause', async () => {
+    const guest = await forgetGuest(true);
+    await guest.reply();
+    expect(screen.getByText('Could not save the change.')).toBeVisible();
+    const pause = await guest.pause();
+    expect(within(pause).getByText('Remembered Devices')).toBeVisible();
+    expect(screen.queryByText(/Forgot a device/)).toBeNull();
+  });
+
+  it('ignores a Forget reply from before the game resumed', async () => {
+    const guest = await forgetGuest();
+    await guest.pause();
+    await guest.resume();
+    await guest.reply();
+    await guest.pause();
+    expect(screen.queryByText(/Forgot a device/)).toBeNull();
+  });
+
   it('lets the only other player have the computer stand in', async () => {
     mockSession = paused(PLAYER_ID);
     render(<LobbyPage />);

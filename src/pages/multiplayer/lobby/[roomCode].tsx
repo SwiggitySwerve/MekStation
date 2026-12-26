@@ -18,6 +18,7 @@ import {
 } from '@/components/multiplayer/NetworkedGameSurfaceLoader';
 import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequired';
 import { RoomCode } from '@/components/multiplayer/RoomCode';
+import { useForgetNotice } from '@/components/multiplayer/useHomeDoor';
 import { Button, LoadingState, Notice } from '@/components/ui';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
 import {
@@ -467,6 +468,10 @@ export default function LobbyPage(): React.ReactElement {
   const completed =
     session.lobbyState?.status === 'completed' ||
     session.mirrorSession?.currentState.status === GameStatus.Completed;
+  const forgetNotice = useForgetNotice(
+    launchedMatchId,
+    !!session.pausedInfo?.pendingSlots.length,
+  );
   const closedCode = session.closedInfo?.code;
   const [expiredGuest, setExpiredGuest] = useState<string>();
   const renew = useCallback((auth: MultiplayerTokenState) => {
@@ -619,6 +624,7 @@ export default function LobbyPage(): React.ReactElement {
         completed={completed}
         friendAway={!completed && placement !== 'menu'}
         waiting={placement === 'pause'}
+        forgetNotice={forgetNotice}
       />
     );
     return (

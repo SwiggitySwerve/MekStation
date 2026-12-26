@@ -22,10 +22,15 @@ import { HomeDoorDevices } from './HomeDoorDevices';
 import { HomeNetworkSelect, homeAddress } from './HomeNetworkSelect';
 import { MenuOutlet, PauseRecoveryHost } from './NetworkedMenuOutlet';
 import { PictureCode } from './PictureCode';
-import { useHomeDoor } from './useHomeDoor';
+import {
+  type IForgetNotice,
+  useForgetNotice,
+  useHomeDoor,
+} from './useHomeDoor';
 
 export interface IHomeDoorControlProps {
   readonly matchId: string;
+  readonly forgetNotice?: IForgetNotice;
   readonly onPendingChange?: (pending: boolean) => void;
   /**
    * The viewer's own sign-in. Only the host's is shown the control, and in a
@@ -80,8 +85,10 @@ export function HomeDoorPanel({
   playerIds,
   marked,
   onPendingChange,
+  forgetNotice,
 }: {
   readonly matchId: string;
+  readonly forgetNotice?: IForgetNotice;
   readonly onPendingChange?: IHomeDoorControlProps['onPendingChange'];
   readonly auth: Pick<IHomeDoorControlProps['auth'], 'wireToken'>;
   /** Nothing while the door is shut and nobody is away. */
@@ -102,10 +109,8 @@ export function HomeDoorPanel({
   const designsId = useId();
   const panel = useRef<HTMLElement>(null);
   const [picked, setPicked] = useState('');
-  const [forgotten, setForgotten] = useState<{
-    matchId: string;
-    name: string;
-  } | null>(null);
+  const localNotice = useForgetNotice(matchId, waiting);
+  const forgotten = forgetNotice ?? localNotice;
   const pending = Boolean(
     state?.status.open &&
     state.status.matchId === matchId &&
@@ -179,7 +184,7 @@ export function HomeDoorPanel({
       </section>
     ) : null;
   const post = async (action: { address: string } | HomeDoorDeviceAction) => {
-    setForgotten(null);
+    const confirmForget = forgotten.begin();
     const response = await ask({
       method: 'POST',
       headers: {
@@ -197,7 +202,7 @@ export function HomeDoorPanel({
       const device = status.devices?.find(
         ({ deviceId }) => deviceId === action.deviceId,
       );
-      if (device) setForgotten({ matchId, name: device.displayName });
+      if (device) confirmForget(device.displayName);
     }
     return response;
   };
@@ -417,7 +422,7 @@ export function HomeDoorPanel({
           ) : (
             content
           )}
-          {isOpen && forgotten?.matchId === matchId && (
+          {isOpen && forgotten.name && (
             <Notice tone="success" className="mt-2">
               Forgot a device for {forgotten.name}. It needs permission to join
               again.
@@ -449,6 +454,7 @@ export function HomeDoorControl({
   auth,
   session,
   onPendingChange,
+  forgetNotice,
   friendAway,
   completed,
   waiting,
@@ -468,6 +474,7 @@ export function HomeDoorControl({
       matchId={matchId}
       auth={auth}
       onPendingChange={onPendingChange}
+      forgetNotice={forgetNotice}
       inBattle={inBattle}
       seatsFull={
         !lobby.seats.some((seat) => seat.kind === 'human' && !seat.occupant)
