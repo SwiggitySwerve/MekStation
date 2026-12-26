@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "campaignId": "pack:economy-midcampaign:campaign",
-  "savedAt": "2026-12-25T16:29:14.627Z",
-  "originDeviceId": "8a57101a-0485-4a0e-84c3-ec7ecee8fd1d",
+  "savedAt": "2026-12-26T03:25:24.247Z",
+  "originDeviceId": "e568f5b9-6ace-43d9-a365-aa823e63fc17",
   "version": 1,
   "body": {
     "id": "pack:economy-midcampaign:campaign",
@@ -31,7 +31,7 @@
         {
           "id": "fast-forward-fixture-contract",
           "name": "Fast-Forward Fixture Patrol Contract",
-          "status": "Partial Success",
+          "status": "Success",
           "type": "contract",
           "systemId": "Unknown System",
           "scenarioIds": [],
@@ -49,8 +49,8 @@
           },
           "salvageRights": "None",
           "commandRights": "House",
-          "createdAt": "2026-12-25T16:29:12.900Z",
-          "updatedAt": "2026-12-25T16:29:14.606Z",
+          "createdAt": "2026-12-26T03:25:23.849Z",
+          "updatedAt": "2026-12-26T03:25:24.241Z",
           "battles": [
             {
               "id": "scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-1",
@@ -84,11 +84,11 @@
           "description": "Daily salaries for 4 personnel"
         },
         {
-          "id": "tx-contract-close-fast-forward-fixture-contract-2026-12-25T16:29:14.606Z",
+          "id": "tx-contract-close-fast-forward-fixture-contract-2026-12-26T03:25:24.241Z",
           "type": "income",
-          "amount": 450000,
+          "amount": 700000,
           "date": "3025-06-14T00:00:00.000Z",
-          "description": "Final payment for contract Fast-Forward Fixture Patrol Contract (Partial Success)"
+          "description": "Final payment for contract Fast-Forward Fixture Patrol Contract (Success)"
         },
         {
           "id": "tx-salary-3025-06-14T00:00:00.000Z",
@@ -98,22 +98,22 @@
           "description": "Daily salaries for 4 personnel"
         }
       ],
-      "balance": 1449600
+      "balance": 1699600
     },
     "factionStandings": {
       "fixture-employer": {
         "factionId": "fixture-employer",
-        "regard": 0.8389666155301909,
+        "regard": 2.5168998465905728,
         "level": 4,
         "accoladeLevel": 0,
         "censureLevel": 0,
         "history": [
           {
             "date": "3025-06-14T00:00:00.000Z",
-            "delta": 0.8389666155301909,
-            "reason": "Contract partial: Fast-Forward Fixture Patrol Contract",
+            "delta": 2.5168998465905728,
+            "reason": "Contract success: Fast-Forward Fixture Patrol Contract",
             "previousRegard": 0,
-            "newRegard": 0.8389666155301909,
+            "newRegard": 2.5168998465905728,
             "previousLevel": 4,
             "newLevel": 4,
             "contractId": "fast-forward-fixture-contract"
@@ -123,17 +123,17 @@
       },
       "fixture-target": {
         "factionId": "fixture-target",
-        "regard": -0.41948330776509546,
+        "regard": -1.2584499232952864,
         "level": 4,
         "accoladeLevel": 0,
         "censureLevel": 0,
         "history": [
           {
             "date": "3025-06-14T00:00:00.000Z",
-            "delta": -0.41948330776509546,
-            "reason": "Contract partial: Fast-Forward Fixture Patrol Contract (opposing)",
+            "delta": -1.2584499232952864,
+            "reason": "Contract success: Fast-Forward Fixture Patrol Contract (opposing)",
             "previousRegard": 0,
-            "newRegard": -0.41948330776509546,
+            "newRegard": -1.2584499232952864,
             "previousLevel": 4,
             "newLevel": 4,
             "contractId": "fast-forward-fixture-contract"
@@ -157,9 +157,11 @@
       "rentedHospitalPrice": 0,
       "rentedKitchenPrice": 0,
       "rentedGuardPrice": 0,
+      "rentedRepairBayPrice": 0,
       "xpPerMission": 1,
       "xpPerKill": 1,
       "xpCostMultiplier": 1,
+      "useTradeSkills": true,
       "trackTimeInService": true,
       "useEdge": true,
       "scenarioXP": 1,
@@ -195,8 +197,12 @@
       "payForSecondaryRole": true,
       "maxLoanPercent": 50,
       "defaultLoanRate": 10,
+      "loanLimits": true,
       "taxFrequency": "annually",
-      "useFoodAndHousing": true,
+      "payForFood": false,
+      "payForHousing": false,
+      "financialYear": "annual",
+      "exportFinancialYear": false,
       "innerSphereUnitPriceMultiplier": 1,
       "clanUnitPriceMultiplier": 1,
       "mixedTechUnitPriceMultiplier": 1,
@@ -235,12 +241,14 @@
       "trainingCostsMoney": false,
       "trainingCostMultiplier": 1,
       "payForTransport": true,
+      "realJourneyCosts": false,
       "contractBasePayMultiplier": 1,
       "contractSupportMultiplier": 1,
       "contractBattleLossMultiplier": 1,
       "contractTransportMultiplier": 1,
       "contractSalvageMultiplier": 1,
       "useNonNegotiableTerms": true,
+      "reputationInBargaining": true,
       "repaySalvageOverage": false,
       "useClanSalvageClause": false,
       "restrictPartsByMission": false,
@@ -251,6 +259,7 @@
       "partSearchPeople": "support",
       "partSearchWaitDays": 7,
       "noExtinctParts": false,
+      "factionIntroductionYears": false,
       "variableTechLevel": false,
       "partSearchJumps": 2,
       "noClanTradeWithOthers": true,
@@ -339,6 +348,21 @@
       "coreSeatbelt": false,
       "coreWater": false,
       "coreArtillery": false,
+      "coreStandingUp": false,
+      "coreLegRolls": false,
+      "coreLeglessImmobile": false,
+      "coreBreachedLeg": false,
+      "coreStrikeProne": false,
+      "coreLargeInMelee": false,
+      "coreShieldBlows": false,
+      "coreJamClearing": false,
+      "coreAutocannonHits": false,
+      "coreFlamers": false,
+      "coreAntiMissile": false,
+      "coreC3UnderEcm": false,
+      "coreProbeSmoke": false,
+      "coreProbeEcm": false,
+      "coreConsciousness": false,
       "walkBackwardsLevels": false,
       "tacopsSprint": false,
       "narcImprovesToHit": false,
@@ -347,6 +371,10 @@
       "ecmLineEndsOnly": false,
       "probesSeeThroughWoods": false,
       "ghostTargets": false,
+      "enemyMechLances": 3,
+      "enemyMixedLances": 0,
+      "enemyVehicleLances": 0,
+      "enemyAirSupport": 0,
       "maxUnitsPerLance": 4,
       "maxLancesPerCompany": 3,
       "enforceFormationRules": false,
@@ -410,30 +438,28 @@
       "awardVeterancyAbilities": false,
       "useHRStrain": false,
       "useFactionModifiers": true,
+      "useRecentPromotionModifier": false,
       "useAtBScenarios": true
     },
     "campaignType": "mercenary",
     "createdAt": "3025-06-13T00:00:00.000Z",
-    "updatedAt": "2026-12-25T16:29:14.619Z",
+    "updatedAt": "2026-12-26T03:25:24.246Z",
     "unitCombatStates": {
       "ff-roster-unit-1": {
         "unitId": "ff-roster-unit-1",
         "currentArmorPerLocation": {
-          "head": 4,
-          "center_torso": 32,
-          "left_torso": 12,
-          "right_torso": 7,
-          "left_torso_rear": 5,
-          "center_torso_rear": 0
+          "head": 9,
+          "center_torso": 37,
+          "left_torso": 32,
+          "right_torso": 17
         },
         "currentStructurePerLocation": {
           "head": 3,
-          "center_torso": 19,
+          "center_torso": 31,
           "left_torso": 21,
           "right_torso": 21,
-          "left_torso_rear": 21,
-          "center_torso_rear": 19,
-          "right_torso_rear": 21
+          "right_torso_rear": 21,
+          "center_torso_rear": 31
         },
         "destroyedLocations": [],
         "destroyedComponents": [],
@@ -441,7 +467,7 @@
         "ammoRemaining": {},
         "combatReady": true,
         "lastCombatOutcomeId": null,
-        "lastUpdated": "2026-12-25T16:29:14.606Z"
+        "lastUpdated": "2026-12-26T03:25:24.241Z"
       }
     },
     "rosterProjection": {
@@ -572,11 +598,27 @@
           "contractId": "fast-forward-fixture-contract",
           "candidates": [],
           "totalEstimatedValue": 0,
-          "hostileTerritory": false
+          "hostileTerritory": false,
+          "order": [0]
         },
         "employerAward": {
           "side": "employer",
-          "candidates": [],
+          "candidates": [
+            {
+              "source": "unit",
+              "unitId": "opponent-1-awesome-aws-8q",
+              "designation": "Unknown Mech",
+              "destroyedFromBattle": "match-scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-1",
+              "finalStatus": "destroyed",
+              "damageLevel": "destroyed",
+              "originalValue": 2500000,
+              "recoveredValue": 0,
+              "recoveryPercentage": 0,
+              "repairCostEstimate": 0,
+              "disposition": "employer",
+              "status": "awarded"
+            }
+          ],
           "totalValue": 0,
           "estimatedRepairCost": 0
         },
@@ -588,16 +630,6 @@
         },
         "splitMethod": "contract",
         "processed": true
-      }
-    },
-    "salvageReports": {
-      "match-scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-1": {
-        "matchId": "match-scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-1",
-        "contractId": "fast-forward-fixture-contract",
-        "candidates": [],
-        "totalValueEmployer": 0,
-        "totalValueMercenary": 0,
-        "hostileTerritoryPenalty": 1
       }
     },
     "pendingBattleOutcomes": [],
@@ -631,23 +663,55 @@
     "unitPrestige": [
       {
         "unitId": "ff-roster-unit-1",
-        "score": 49,
+        "score": 62,
         "history": [
           {
             "matchId": "match-scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-1",
-            "delta": -1,
-            "scoreAfter": 49,
-            "reason": "Defeat, survived intact",
-            "appliedAt": "2026-12-25T16:29:14.606Z"
+            "delta": 12,
+            "scoreAfter": 62,
+            "reason": "Victory, survived intact",
+            "appliedAt": "2026-12-26T03:25:24.241Z"
           }
         ]
       }
     ],
+    "moraleState": "high",
+    "moraleTransitions": [
+      {
+        "from": "steady",
+        "to": "high",
+        "direction": "up",
+        "reason": "Morale rose: 1 recent victory",
+        "occurredAt": "3025-06-14T00:00:00.000Z"
+      }
+    ],
     "moraleCountedMatchIds": [
       "match-scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-1"
-    ]
+    ],
+    "prisoners": [
+      {
+        "id": "prisoner-match-scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-1-opponent-1-awesome-aws-8q",
+        "name": "Phelan Steiner",
+        "faction": "fixture-target",
+        "gunnery": 4,
+        "piloting": 5,
+        "capturedOn": "3025-06-14",
+        "matchId": "match-scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-1",
+        "contractId": "fast-forward-fixture-contract",
+        "willingToDefect": false,
+        "wounds": 1,
+        "contractEnded": true
+      }
+    ],
+    "prisonerRansomOffer": {
+      "prisonerIds": [
+        "prisoner-match-scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-1-opponent-1-awesome-aws-8q"
+      ],
+      "amount": 25000,
+      "offeredOn": "3025-06-14"
+    }
   },
-  "instanceId": "8a57101a-0485-4a0e-84c3-ec7ecee8fd1d",
+  "instanceId": "e568f5b9-6ace-43d9-a365-aa823e63fc17",
   "authority": {
     "role": "source"
   }

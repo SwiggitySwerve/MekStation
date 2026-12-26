@@ -1,14 +1,14 @@
 {
   "genesisSource": "fast-forward:economy-midcampaign",
-  "mintedAt": "2026-12-25T16:29:14.665Z",
-  "baseCommit": "b80a4a44f1f2041a162929107742592771d116b3",
+  "mintedAt": "2026-12-26T03:25:24.259Z",
+  "baseCommit": "ad01b73dd0f3e0f841db8ad7913122ef12430876",
   "invariantSummary": {
     "battles": [
       {
         "scenarioId": "scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-1",
         "contractId": "fast-forward-fixture-contract",
-        "winner": "draw",
-        "endReason": "turn_limit",
+        "winner": "player",
+        "endReason": "destruction",
         "unitDeltas": [
           {
             "unitId": "opponent-1-awesome-aws-8q",
@@ -16,17 +16,22 @@
             "destroyed": true,
             "finalStatus": "destroyed",
             "armorRemaining": {
-              "head": 9,
-              "center_torso": 20,
+              "head": 4,
+              "center_torso": 13,
               "left_torso": 0,
-              "right_torso": 10
+              "right_torso": 0,
+              "left_arm": 0,
+              "left_torso_rear": 0
             },
             "internalsRemaining": {
               "head": 3,
               "center_torso": 10,
-              "left_torso": 5,
+              "left_torso": 0,
               "right_torso": 5,
-              "left_torso_rear": 5
+              "left_torso_rear": 0,
+              "left_arm": 0,
+              "center_torso_rear": 10,
+              "right_torso_rear": 5
             }
           },
           {
@@ -36,8 +41,8 @@
             "finalStatus": "intact",
             "armorRemaining": {
               "head": 9,
-              "center_torso": 10,
-              "left_torso": 0,
+              "center_torso": 11,
+              "left_torso": 8,
               "right_torso": 0
             },
             "internalsRemaining": {
@@ -45,8 +50,8 @@
               "center_torso": 10,
               "left_torso": 5,
               "right_torso": 5,
-              "right_torso_rear": 5,
               "left_torso_rear": 5,
+              "right_torso_rear": 5,
               "center_torso_rear": 10
             }
           },
@@ -56,27 +61,24 @@
             "destroyed": false,
             "finalStatus": "intact",
             "armorRemaining": {
-              "head": 4,
-              "center_torso": 32,
-              "left_torso": 12,
-              "right_torso": 7,
-              "left_torso_rear": 5,
-              "center_torso_rear": 0
+              "head": 9,
+              "center_torso": 37,
+              "left_torso": 32,
+              "right_torso": 17
             },
             "internalsRemaining": {
               "head": 3,
-              "center_torso": 19,
+              "center_torso": 31,
               "left_torso": 21,
               "right_torso": 21,
-              "left_torso_rear": 21,
-              "center_torso_rear": 19,
-              "right_torso_rear": 21
+              "right_torso_rear": 21,
+              "center_torso_rear": 31
             }
           }
         ]
       }
     ],
-    "balanceDeltaCents": 44960000,
+    "balanceDeltaCents": 69960000,
     "transactions": [
       {
         "type": "expense",
@@ -88,7 +90,7 @@
       },
       {
         "type": "income",
-        "amountCents": 45000000
+        "amountCents": 70000000
       }
     ],
     "xpCounters": [
@@ -124,7 +126,7 @@
     "contractStatuses": [
       {
         "contractId": "fast-forward-fixture-contract",
-        "status": "Partial Success"
+        "status": "Success"
       }
     ],
     "repairTickets": []
