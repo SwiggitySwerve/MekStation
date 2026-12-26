@@ -740,7 +740,10 @@ it('retries a mismatched approval for the chosen seat without requiring a code',
     });
     const retry = screen.getByRole('button', { name: 'Retry as Robin' });
     expect(retry).toHaveAccessibleDescription(/different game open/);
-    expect(screen.getByLabelText('Invitation Code')).toHaveValue('');
+    expect(screen.queryByLabelText('Invitation Code')).toBeNull();
+    expect(retry).toHaveAccessibleDescription(
+      /host has opened the game you chose/,
+    );
     await act(async () => {
       fireEvent.click(retry);
     });
@@ -847,6 +850,8 @@ it('reports only pending requests and scrolls to the word after the hub reorders
     expect(word).toAppearBefore(cancel);
     fireEvent.click(cancel);
     expect(onWaitingChange.mock.calls).toEqual([[false], [true], [false]]);
+    expect(screen.queryByLabelText('Invitation Code')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ask to Join' })).toHaveFocus();
     expect(screen.queryByTestId('away-check-word')).toBeNull();
     await act(async () => {
       await jest.advanceTimersByTimeAsync(3000);
@@ -885,27 +890,26 @@ it('leads with the word then offers another request when approval is unconfirmed
     await act(async () => {
       await jest.advanceTimersByTimeAsync(2000);
     });
-    const code = screen.getByLabelText('Invitation Code');
-    expect(screen.getByText(refusal)).toAppearBefore(code);
     const retry = screen.getByRole('button', { name: 'Ask to Join' });
+    expect(screen.getByText(refusal)).toAppearBefore(retry);
     expect(retry).toHaveFocus();
     expect(retry).toHaveClass('bg-accent');
     expect(retry).toHaveAccessibleDescription(/couldn’t confirm approval/i);
-    expect(retry).toAppearBefore(code);
-    const join = screen.getByRole('button', { name: 'Join With Code' });
-    expect(code).toAppearBefore(join);
-    expect(join).toAppearBefore(
-      screen.getByRole('list', { name: 'Games You Joined' }),
-    );
-    expect(join).not.toHaveClass('bg-accent');
-    expect(join).toAppearBefore(screen.getByText(/Find the address and code/));
+    expect(screen.queryByLabelText('Invitation Code')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Join With Code' })).toBeNull();
+    const other = screen.getByRole('button', {
+      name: 'Join a Different Game by Invitation',
+    });
+    expect(retry).toAppearBefore(other);
+    expect(other).toAppearBefore(saved);
     expect(screen.getByLabelText('Your Name')).toHaveValue('Robin');
     expect(screen.getByLabelText('Address')).toHaveValue('192.168.1.20');
     expect(window.open).not.toHaveBeenCalled();
     refusal = null;
-    fireEvent.change(code, { target: { value: 'ABCD EFGH' } });
-    expect(join).toHaveClass('bg-accent');
-    fireEvent.click(join);
+    fireEvent.click(other);
+    expect(screen.getByLabelText('Address')).toHaveValue('');
+    expect(screen.getByLabelText('Invitation Code')).toHaveValue('');
+    fillAndJoin();
     await waitFor(() => expect(window.open).toHaveBeenCalledTimes(1));
     expect(posted.slice(-2)).toEqual([
       { address: '192.168.1.20', name: 'Robin', code: 'ABCD EFGH' },
@@ -915,6 +919,55 @@ it('leads with the word then offers another request when approval is unconfirmed
     jest.useRealTimers();
   }
 });
+
+it.each(['fresh', 'battle', 'campaign'] as const)(
+  'keeps a missed %s request on Ask even after another interruption',
+  async (kind) => {
+    jest.useFakeTimers();
+    try {
+      waiting = true;
+      if (kind !== 'fresh') games = [{ ...game, kind, state: 'needs-code' }];
+      render(<AwayGames />);
+      if (kind === 'fresh') askToJoin();
+      else {
+        fireEvent.click(
+          await screen.findByRole('button', { name: 'Enter Code' }),
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Ask to Join' }));
+      }
+      await screen.findByTestId('away-check-word');
+      refusal = DEVICE_APPROVAL_UNCONFIRMED;
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(2000);
+      });
+      const retry = screen.getByRole('button', { name: 'Ask to Join' });
+      expect(screen.queryByLabelText('Invitation Code')).toBeNull();
+      expect(screen.getByText(/new player/i)).toBeVisible();
+      const form = retry.closest('form')!;
+      fireEvent.submit(form);
+      expect(posted).toHaveLength(2);
+      refusal = 'The host is not answering.';
+      await act(async () => {
+        fireEvent.click(retry);
+      });
+      expect(screen.getByText(refusal)).toBeVisible();
+      expect(
+        screen.queryByRole('button', { name: 'Join With Code' }),
+      ).toBeNull();
+      expect(posted[2]).toEqual(posted[0]);
+      if (kind !== 'fresh')
+        expect(posted[2]).toMatchObject({ returnMatchId: game.matchId });
+      refusal = null;
+      waiting = false;
+      fireEvent.click(retry);
+      await waitFor(() => expect(window.open).toHaveBeenCalledTimes(1));
+      expect(posted[3]).toEqual(posted[0]);
+      expect(posted[4]).toEqual({ matchId: game.matchId });
+    } finally {
+      jest.useRealTimers();
+    }
+  },
+);
 
 it('asks again for the same selected game after the pickup window closes', async () => {
   jest.useFakeTimers();
@@ -1033,7 +1086,7 @@ it('collects a late approval on the first poll after two minutes', async () => {
   }
 });
 
-it('stops asking after the pickup window and leaves the code form available', async () => {
+it('stops polling after the pickup window and offers a separate invitation', async () => {
   jest.useFakeTimers();
   try {
     waiting = true;
@@ -1053,7 +1106,12 @@ it('stops asking after the pickup window and leaves the code form available', as
       await jest.advanceTimersByTimeAsync(10_000);
     });
     expect(posted).toHaveLength(count);
-    expect(screen.getByLabelText('Invitation Code')).toBeVisible();
+    expect(screen.queryByLabelText('Invitation Code')).toBeNull();
+    expect(
+      screen.getByRole('button', {
+        name: 'Join a Different Game by Invitation',
+      }),
+    ).toBeVisible();
     expect(window.open).not.toHaveBeenCalled();
   } finally {
     jest.useRealTimers();
