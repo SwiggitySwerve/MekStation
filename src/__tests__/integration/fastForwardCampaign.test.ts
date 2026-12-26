@@ -119,6 +119,9 @@ describe('fastForwardCampaign — capstone: full continuous chain, real engine c
     const fixture = buildFastForwardFixture({
       useRoleBasedSalaries: false,
       combatTeamCount: 1,
+      // The fighting 'Mech comes home damaged: one left on a lost field gets no
+      // repair ticket.
+      rngSeed: 6,
     });
     establishFastForwardCampaign(fixture.campaign);
     const store = useCampaignStore();

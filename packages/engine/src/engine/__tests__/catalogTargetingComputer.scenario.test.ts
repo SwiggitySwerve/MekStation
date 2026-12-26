@@ -83,8 +83,8 @@ describe('the targeting computer of a catalog unit in battle', () => {
       battle.session.getSession().currentState.units[battle.target.id];
     for (let turn = 0; turn < 3; turn++) {
       if (left().destroyedLocations.includes('left_torso')) break;
-      // Hit, left torso, and no critical hit.
-      battle.fire([gun.id], [6, 5, 4, 4, 1, 1, 1, 1]);
+      // Hit, left torso, no critical hit, and the checks of its feet passed.
+      battle.fire([gun.id], [6, 5, 4, 4, 1, 1, ...Array<number>(8).fill(6)]);
       battle.nextWeaponPhase();
     }
 

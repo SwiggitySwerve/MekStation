@@ -21,7 +21,7 @@ import {
 } from '@/utils/gameplay/gameEvents';
 import { createEventBase } from '@/utils/gameplay/gameEvents/base';
 import { appendEvent } from '@/utils/gameplay/gameSessionCore';
-import { fallFromLostLegs } from '@/utils/gameplay/gameSessionPSRResolution';
+import { resolvePendingPSRs } from '@/utils/gameplay/gameSessionPSRResolution';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { createDiceRoll } from '@/utils/gameplay/hitLocation';
 import { withHullBreaches } from '@/utils/gameplay/hullBreach';
@@ -93,7 +93,7 @@ function battle(
 const ON = [CORE_BREACHED_LEG];
 const unitOf = (session: IGameSession) => session.currentState.units.target;
 const phaseEnd = (session: IGameSession) =>
-  fallFromLostLegs(session, () => createDiceRoll(3, 4));
+  resolvePendingPSRs(session, () => createDiceRoll(3, 4));
 const falls = (events: readonly IGameEvent[]) =>
   events.flatMap(({ type, payload }) =>
     type === GameEventType.UnitFell ? [payload as IUnitFellPayload] : [],
@@ -135,7 +135,10 @@ describe('a breached leg', () => {
     expect(legModifiers(after)).toEqual([
       ['Left leg: hip actuator destroyed', 2],
     ]);
-    expect(phaseEnd(after)).toBe(after);
+    const rolled = checks(phaseEnd(after).events);
+    expect(rolled).toHaveLength(4);
+    expect(rolled.some(({ automaticFailure }) => automaticFailure)).toBe(false);
+    expect(rolled.map(({ reason }) => reason)).not.toContain('Leg breached');
   });
 
   it('fells the unit without a roll under the house rule, once', () => {

@@ -30,6 +30,9 @@ withSoloDatabase();
 
 const EXTRA_HEAT = 3;
 
+/** This campaign's battle is still fought in its second turn. */
+const LASTING_SEED = 2198;
+
 /** Cool one unit less in the last heat phase, under a fresh checksum. */
 function recordedByEarlierRules(battle: ICampaignBattle): {
   readonly save: ICampaignBattleSave;
@@ -68,7 +71,13 @@ function recordedByEarlierRules(battle: ICampaignBattle): {
 it.each(['unfinished', 'finished'] as const)(
   'opens, rewinds and settles an %s battle recorded under earlier rules',
   async (stage) => {
-    const { access, selection } = setupSolo('journal');
+    const { access, selection } = setupSolo(
+      'journal',
+      undefined,
+      undefined,
+      undefined,
+      LASTING_SEED,
+    );
     let battle = await launchSoloEncounter(access, {
       ...previewSoloEncounter(access, selection).request,
       launchId: 'earlier-rules',

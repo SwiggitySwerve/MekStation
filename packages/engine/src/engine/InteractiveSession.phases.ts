@@ -214,14 +214,16 @@ export function advanceInteractiveSessionPhase(
       () => context.diceRollerForResolvers() ?? missingDiceRoller,
       context.grid?.(),
     );
-    if (shelled !== session) session = settle(checkAndQueueDamagePSRs(shelled));
+    session = settle(checkAndQueueDamagePSRs(shelled));
     // A withdrawing unit that
     // moved onto its target edge exits here via `UnitRetreated`.
-    session = settlePhaseEnd(
-      session,
-      context.diceRollerForResolvers() ?? missingDiceRoller,
-      context.movementByUnit,
-      context.grid?.(),
+    session = settle(
+      settlePhaseEnd(
+        session,
+        context.diceRollerForResolvers() ?? missingDiceRoller,
+        context.movementByUnit,
+        context.grid?.(),
+      ),
     );
     session = runMoraleAndWithdrawalPass(session);
     session = applyMissionExits(session);
@@ -244,16 +246,17 @@ export function advanceInteractiveSessionPhase(
     // After weapon damage has
     // accumulated via the reducer, scan every unit and enqueue a
     // `TwentyPlusPhaseDamage` PSR on any that crossed 20 damage.
-    // Resolution deliberately waits for the End phase.
     session = checkAndQueueDamagePSRs(session);
     // Weapon-phase destruction
     // / vital crits feed the morale pass, which may break a side and
     // trip the Forced Withdrawal check.
-    session = settlePhaseEnd(
-      session,
-      context.diceRollerForResolvers() ?? missingDiceRoller,
-      context.movementByUnit,
-      context.grid?.(),
+    session = settle(
+      settlePhaseEnd(
+        session,
+        context.diceRollerForResolvers() ?? missingDiceRoller,
+        context.movementByUnit,
+        context.grid?.(),
+      ),
     );
     session = runMoraleAndWithdrawalPass(session);
     session = enterNextPhase(session);
@@ -275,14 +278,15 @@ export function advanceInteractiveSessionPhase(
     );
     session = settle(struck);
     // Physical-attack damage can
-    // also breach the 20+ threshold. Queue any new damage PSRs before
-    // the phase flips so they resolve in the End phase.
+    // also breach the 20+ threshold.
     session = checkAndQueueDamagePSRs(session);
-    session = settlePhaseEnd(
-      session,
-      context.diceRollerForResolvers() ?? missingDiceRoller,
-      context.movementByUnit,
-      context.grid?.(),
+    session = settle(
+      settlePhaseEnd(
+        session,
+        context.diceRollerForResolvers() ?? missingDiceRoller,
+        context.movementByUnit,
+        context.grid?.(),
+      ),
     );
     session = runMoraleAndWithdrawalPass(session);
     session = enterNextPhase(session);
@@ -307,7 +311,15 @@ export function advanceInteractiveSessionPhase(
         ? createLocationIndexRollerFromD6(heatD6Roller)
         : undefined,
     });
-    session = settle(session);
+    // A reactor that shut down asks for its check here (MegaMek 48fcb2f64
+    // HeatResolver.java:701, 747).
+    session = settle(
+      resolvePendingPSRs(
+        settle(session),
+        context.diceRollerForResolvers() ?? missingDiceRoller,
+        context.grid?.(),
+      ),
+    );
     session = checkSearchlights(
       session,
       context.diceRollerForResolvers() ?? missingDiceRoller,
@@ -334,9 +346,10 @@ export function advanceInteractiveSessionPhase(
     });
     applyChangedSessionTerrain(grid, session, blown);
     session = blown;
-    // Drain the PSR queue for
-    // every unit. Failures invoke `applyFall` (→ `UnitFell` +
-    // `PilotHit`) and clear the remaining queue on that unit.
+    // Roll what the End phase itself asked for, and what a battle recorded
+    // before every phase rolled its own checks still owes. Failures invoke
+    // `applyFall` (→ `UnitFell` + `PilotHit`) and clear the rest of that
+    // unit's queue.
     // A session with no injected roller cannot resolve a roll: it throws
     // rather than reading Math.random.
     session = resolvePendingPSRs(
@@ -366,11 +379,13 @@ export function advanceInteractiveSessionPhase(
     // forced-withdrawal pass runs before the game-over guard so a
     // forced withdrawal that empties the board is reflected in the
     // victory check this same advance.
-    session = settlePhaseEnd(
-      session,
-      context.diceRollerForResolvers() ?? missingDiceRoller,
-      context.movementByUnit,
-      context.grid?.(),
+    session = settle(
+      settlePhaseEnd(
+        session,
+        context.diceRollerForResolvers() ?? missingDiceRoller,
+        context.movementByUnit,
+        context.grid?.(),
+      ),
     );
     session = runMoraleAndWithdrawalPass(session);
     session = runSessionObjectivePass(session);

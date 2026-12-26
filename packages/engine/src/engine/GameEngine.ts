@@ -280,9 +280,10 @@ export class GameEngine {
       session = burnUnitsInFire(session, d6Roller, grid);
       // Artillery of earlier turns comes down before anyone fires.
       const shelled = resolveIncomingArtillery(session, () => diceRoller, grid);
-      if (shelled !== session)
-        session = breached(checkAndQueueDamagePSRs(shelled));
-      session = settlePhaseEnd(session, diceRoller, movementByUnit, grid);
+      session = breached(checkAndQueueDamagePSRs(shelled));
+      session = breached(
+        settlePhaseEnd(session, diceRoller, movementByUnit, grid),
+      );
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
       session = advancePhase(session);
       // From here on the guns fire from where the units now are.
@@ -320,7 +321,9 @@ export class GameEngine {
         }),
       );
       session = checkAndQueueDamagePSRs(session);
-      session = settlePhaseEnd(session, diceRoller, movementByUnit, grid);
+      session = breached(
+        settlePhaseEnd(session, diceRoller, movementByUnit, grid),
+      );
       session = advancePhase(session);
       // PhysicalAttack phase
       // body — declare melee attacks via the bot, then resolve them.
@@ -338,7 +341,9 @@ export class GameEngine {
         }),
       );
       session = checkAndQueueDamagePSRs(session);
-      session = settlePhaseEnd(session, diceRoller, movementByUnit, grid);
+      session = breached(
+        settlePhaseEnd(session, diceRoller, movementByUnit, grid),
+      );
       session = advancePhase(session);
       // The heat phase combines water depth with posture and working sinks.
       session = resolveHeatPhase(session, diceRoller, {
@@ -355,16 +360,16 @@ export class GameEngine {
           createLocationIndexRollerFromD6(d6Roller),
       });
       session = breached(session);
-      session = advancePhase(session);
-      // End phase: drain the PSR queue with the seeded dice, as the
-      // interactive session does, before the game-over check and before the
-      // next turn boundary would clear any PSR left unresolved.
+      // As the interactive session does: a reactor that shut down asks here.
       session = breached(resolvePendingPSRs(session, diceRoller, grid));
+      session = advancePhase(session);
       session = rollSessionControlRolls(session, d6Roller, grid);
       session = rollSessionPilotWakeUps(session, d6Roller);
       session = resolveSuffocation(session, d6Roller);
       session = resolveAirExposure(session, d6Roller);
-      session = settlePhaseEnd(session, diceRoller, movementByUnit, grid);
+      session = breached(
+        settlePhaseEnd(session, diceRoller, movementByUnit, grid),
+      );
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
       // A building that burned down falls on whoever is in it.
       const burned = collapseBuildings(

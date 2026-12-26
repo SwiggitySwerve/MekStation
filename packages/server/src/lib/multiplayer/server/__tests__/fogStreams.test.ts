@@ -175,7 +175,7 @@ describe('a match with hidden information', () => {
     async (id) => {
       const expected = delivered(live.sockets[id]!);
       let refused = 0;
-      for (const share of [0.2, 0.5, 0.8]) {
+      for (const share of [0.1, 0.5, 0.8]) {
         const falls = Math.floor(END * share);
         const store = await storeWith(RECORD.slice(0, falls));
         const host = await hostOf(store);

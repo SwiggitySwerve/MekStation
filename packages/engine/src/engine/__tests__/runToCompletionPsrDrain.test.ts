@@ -1,8 +1,7 @@
 /**
- * Auto-resolve drains the PSR queue at the End phase
- * (wire-interactive-terrain-psrs PR5). Before this, runToCompletion queued
- * PSRs (kicks, critical hits, terrain) and the next turn boundary dropped
- * them unresolved.
+ * Auto-resolve rolls the piloting checks of each phase when it ends (MegaMek
+ * 48fcb2f64 TWPhaseEndManager.java:157, 209, 240). Once it queued them and the
+ * next turn boundary dropped them.
  */
 
 import { describe, expect, it } from '@jest/globals';
@@ -18,6 +17,7 @@ import {
   MovementType,
   PSRTrigger,
   type ICoolingFlawCheckedPayload,
+  type IPSRResolvedPayload,
   type IDamageAppliedPayload,
   type IGameEvent,
   type IGameSession,
@@ -149,7 +149,7 @@ const raisedByGyroHit = (event: IGameEvent): boolean =>
   event.type === GameEventType.PSRTriggered &&
   (event.payload as { reasonCode?: string }).reasonCode === PSRTrigger.GyroHit;
 
-describe('GameEngine.runToCompletion End-phase PSR drain', () => {
+describe('GameEngine.runToCompletion PSR drain', () => {
   it('resolves queued checks before the last alternating round ends', () => {
     const opponent = adapted('opponent', GameSide.Opponent);
     const player = adapted('player', GameSide.Player);
@@ -190,7 +190,6 @@ describe('GameEngine.runToCompletion End-phase PSR drain', () => {
       }
       host.advancePhase();
     }
-    expect(host.getState().units[opponent.id].pendingPSRs).toHaveLength(1);
     host.advancePhase(); // physical to heat
     host.advancePhase(); // heat through the final end checks
     const game = host.getSession();
@@ -199,12 +198,12 @@ describe('GameEngine.runToCompletion End-phase PSR drain', () => {
       GameEventType.PSRTriggered,
       GameEventType.PSRResolved,
     ]);
-    expect(rolls[1].phase).toBe(GamePhase.End);
+    expect(rolls[1].phase).toBe(GamePhase.WeaponAttack);
     expect(game.currentState.units[opponent.id].pendingPSRs ?? []).toEqual([]);
     expect(game.events.at(-1)?.type).toBe(GameEventType.GameEnded);
   });
 
-  it('T-D1 resolves every queued PSR in its own turn, at the End phase', () => {
+  it('T-D1 resolves every queued PSR in its own turn and phase', () => {
     let queued = 0;
     // Retain both original runs. The small board also puts the one-hex
     // attacks in reach and produces an actual gyro-hit check.
@@ -218,26 +217,22 @@ describe('GameEngine.runToCompletion End-phase PSR drain', () => {
       [gyroHit, 1],
     ] as const) {
       const session = play(seed, mapRadius);
-      const byTurn = new Map<number, { triggered: number; resolved: number }>();
+      const byTurn = new Map<string, { triggered: number; resolved: number }>();
       for (const event of session.events.filter(isQueuedPsr)) {
-        const entry = byTurn.get(event.turn) ?? { triggered: 0, resolved: 0 };
+        const when = `${event.turn} ${event.phase}`;
+        const entry = byTurn.get(when) ?? { triggered: 0, resolved: 0 };
         if (event.type === GameEventType.PSRTriggered) {
           entry.triggered++;
           queued++;
         } else {
           entry.resolved++;
-          expect({ seed, turn: event.turn, phase: event.phase }).toEqual({
-            seed,
-            turn: event.turn,
-            phase: GamePhase.End,
-          });
         }
-        byTurn.set(event.turn, entry);
+        byTurn.set(when, entry);
       }
-      for (const [turn, counts] of byTurn) {
-        expect({ seed, turn, resolved: counts.resolved }).toEqual({
+      for (const [when, counts] of byTurn) {
+        expect({ seed, when, resolved: counts.resolved }).toEqual({
           seed,
-          turn,
+          when,
           resolved: counts.triggered,
         });
       }
@@ -262,8 +257,11 @@ describe('GameEngine.runToCompletion End-phase PSR drain', () => {
       let owed = 0;
       for (const seed of [1, 2, 3]) {
         const { id, events } = play(seed, 1, force);
+        let start = 0;
         events.forEach((event, index) => {
           if (event.type !== GameEventType.PhaseChanged) return;
+          const during = events.slice(start, index);
+          start = index;
           const { fromPhase } = event.payload as IPhaseChangedPayload;
           if (fromPhase !== phase) return;
           const { units } = deriveState(id, events.slice(0, index));
@@ -272,9 +270,15 @@ describe('GameEngine.runToCompletion End-phase PSR drain', () => {
             if (unit.destroyed || unit.prone) continue;
             if ((unit.damageThisPhase ?? 0) < 20) continue;
             owed++;
-            expect(unit.pendingPSRs?.map((psr) => psr.reasonCode)).toContain(
-              PSRTrigger.PhaseDamage20Plus,
-            );
+            expect(
+              during.filter(
+                ({ type, payload }) =>
+                  type === GameEventType.PSRResolved &&
+                  (payload as IPSRResolvedPayload).unitId === unit.id &&
+                  (payload as IPSRResolvedPayload).reasonCode ===
+                    PSRTrigger.PhaseDamage20Plus,
+              ),
+            ).toHaveLength(1);
           }
         });
       }

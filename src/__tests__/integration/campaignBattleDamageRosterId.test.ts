@@ -103,6 +103,9 @@ describe('campaign battle damage is recorded against the roster unit id (T1)', (
     const fixture = buildFastForwardFixture({
       useRoleBasedSalaries: false,
       combatTeamCount: 1,
+      // The fighting 'Mech comes home damaged: one left on a lost field gets no
+      // repair ticket.
+      rngSeed: 6,
     });
     establishFastForwardCampaign(fixture.campaign);
     const rosterUnitsBefore = useCampaignRosterStore.getState().units;

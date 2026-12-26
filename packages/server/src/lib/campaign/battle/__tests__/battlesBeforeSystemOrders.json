@@ -238,8 +238,8 @@
   },
   "simultaneous": {
     "pausedAfter": 14,
-    "pausedDigest": "593670006c4ebb80f58909e7d5ceb9cb4a94105c8b6bb9b3294a9dbc866a9aa4",
-    "finishedDigest": "8e1660d7af34420f97bbbef1f4297f55c7ec60e84e5bac7796a747b28ccb7e07",
+    "pausedDigest": "a9de4000e49a23aa2b461a215e8e7521cb338ac42fb81d220868984079f2405d",
+    "finishedDigest": "37c0ab4fada087f981efb0dac76d9b36db9d42286c867bd30c8f7645b08bf26a",
     "commands": [
       {
         "kind": "AdvancePhase"
@@ -438,16 +438,6 @@
       },
       {
         "kind": "AdvancePhase"
-      },
-      {
-        "kind": "Move",
-        "unitId": "player-1-awesome-aws-8q",
-        "to": {
-          "q": -1,
-          "r": 0
-        },
-        "facing": 5,
-        "movementType": "run"
       },
       {
         "kind": "Withdraw",
