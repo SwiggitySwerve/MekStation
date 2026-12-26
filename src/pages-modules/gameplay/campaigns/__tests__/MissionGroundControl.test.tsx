@@ -42,7 +42,7 @@ const onChange = jest.fn();
 describe('MissionGroundControl', () => {
   it("draws the map of the battle: the mission's own size, or the board", () => {
     const own = show(null, 12);
-    expect(screen.getByText(/^Radius 9 /)).toBeInTheDocument();
+    expect(screen.getByText(/^Radius 10 /)).toBeInTheDocument();
     own.unmount();
     show({ board: BOARD }, 12);
     expect(screen.getByText(/^Radius 5 /)).toBeInTheDocument();
@@ -71,8 +71,8 @@ describe('MissionGroundControl', () => {
   });
 
   it.each([
-    [4, false],
-    [5, true],
+    [3, false],
+    [4, true],
   ])('with %s units on a small board, warns: %s', (units, warns) => {
     show({ board: BOARD }, units);
     expect(screen.queryAllByText(/^This board is small for/)).toHaveLength(
