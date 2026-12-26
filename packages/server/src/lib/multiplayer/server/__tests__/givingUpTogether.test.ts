@@ -114,7 +114,7 @@ describe('lost acknowledgements in a journaled battle', () => {
     expect(votes('rival')).toBeUndefined();
     expect(await concede('guest')).toEqual([]);
     expect(refusals(await no())).toEqual([]);
-    expect(votes('guest')).toEqual(PROPOSED);
+    expect(votes('guest')).toEqual([{ ...PROPOSED[0], proposalNumber: 2 }]);
     const meta = await battle.store.getMatchMeta(CREW_MATCH);
     for (const id of PLAYERS)
       expect(JSON.stringify(matchMetaFor(meta, id))).not.toContain('private-');
@@ -165,6 +165,78 @@ describe('lost acknowledgements in a journaled battle', () => {
     },
   );
 });
+
+describe.each([false, true])(
+  'replacement concession, journal %s',
+  (authority) => {
+    const side = 'opponent';
+    const propose = { kind: 'Concede', side, proposalOnly: true } as const;
+    it.each(['Concede', 'DeclineConcede'] as const)(
+      'refuses delayed %s even after restarting with the replacement',
+      async (kind) => {
+        battle = await openSeated('2v2', PLAYERS, {}, authority);
+        const saved = await battle.store.getEvents(CREW_MATCH);
+        const visible = async () =>
+          matchMetaFor(await battle.store.getMatchMeta(CREW_MATCH), 'host');
+        const before = await visible();
+        expect(await order('guest', propose)).toEqual([]);
+        expect(await decline('guest')).toEqual([]);
+        expect(await order('guest', propose)).toEqual([]);
+        expect(await visible()).toEqual(before);
+        await battle.restart();
+        for (const id of PLAYERS) await battle.join(id);
+        const pending = votes('rival');
+        for (const proposalNumber of [undefined, 1, 3]) {
+          expect(
+            await order('rival', { kind, side, proposalNumber }),
+          ).toHaveLength(1);
+          expect(await battle.ended()).toBe(false);
+          expect(votes('guest')).toEqual(pending);
+          expect(await battle.store.getEvents(CREW_MATCH)).toEqual(saved);
+        }
+        expect(pending?.[0].proposalNumber).toBe(2);
+        expect(await order('rival', { kind, side, proposalNumber: 2 })).toEqual(
+          [],
+        );
+        expect(await battle.ended()).toBe(kind === 'Concede');
+        if (kind === 'DeclineConcede') expect(votes('guest')).toBeUndefined();
+      },
+    );
+    it('keeps a numbered answer from reopening a withdrawn vote on an older save', async () => {
+      battle = await openSeated('2v2', PLAYERS, {}, authority);
+      await battle.store.updateMatchMeta(CREW_MATCH, {
+        away: { marked: [], votes: PROPOSED },
+      });
+      const cancel = {
+        kind: 'DeclineConcede',
+        side,
+        proposalNumber: 1,
+      } as const;
+      const receipt = { intentId: 'withdraw-old' };
+      expect(refusals(await battle.order('guest', cancel, receipt))).toEqual(
+        [],
+      );
+      expect(
+        await order('rival', { kind: 'Concede', side, proposalNumber: 1 }),
+      ).toHaveLength(1);
+      expect(await order('guest', propose)).toEqual([]);
+      expect(refusals(await battle.order('guest', cancel, receipt))).toEqual(
+        [],
+      );
+      expect(
+        refusals(
+          await battle.order(
+            'guest',
+            { ...cancel, proposalNumber: 2 },
+            receipt,
+          ),
+        ),
+      ).toHaveLength(1);
+      expect(votes('guest')?.[0].proposalNumber).toBe(2);
+      expect(await battle.ended()).toBe(false);
+    });
+  },
+);
 
 describe('giving up together', () => {
   it('ends the battle once the teammate agrees', async () => {
@@ -241,7 +313,13 @@ describe('giving up together', () => {
     await open();
     for (const by of ['rival', 'guest']) {
       await concede('guest');
-      expect(await decline(by)).toEqual([]);
+      expect(
+        await order(by, {
+          kind: 'DeclineConcede',
+          side: 'opponent',
+          proposalNumber: votes(by)?.[0].proposalNumber ?? 1,
+        }),
+      ).toEqual([]);
       expect(votes('guest')).toBeUndefined();
       expect(votes('rival')).toBeUndefined();
     }

@@ -17,7 +17,7 @@ import {
   commandsAnyUnit,
   mayCommandUnit,
   seatUnitOwners,
-  playersGivingUp,
+  concessionVotes,
   playersWhoFight,
   unitCommander,
   type UnitOwners,
@@ -138,7 +138,8 @@ export function useCrewCommand({
         side,
         isHere({ seats, away, disconnectedSlots }),
       );
-      const agreed = playersGivingUp(away?.votes ?? [], seats, side);
+      const votes = concessionVotes(away?.votes ?? [], seats, side);
+      const agreed = votes.map(({ by }) => by);
       const others = fighting.filter((id) => id !== playerId);
       const open = others.filter((id) => !agreed.includes(id));
       if (agreed.length === 0)
@@ -147,6 +148,7 @@ export function useCrewCommand({
         ids.map((id) => commanderName(seats, id, hostPlayerId));
       return {
         kind: 'open',
+        proposalNumber: votes[0]?.proposalNumber ?? 1,
         agreed: agreed.includes(playerId),
         answers: fighting.includes(playerId) || agreed.includes(playerId),
         by: names(agreed.filter((id) => id !== playerId)),

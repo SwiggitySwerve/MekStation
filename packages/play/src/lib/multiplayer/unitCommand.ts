@@ -165,20 +165,24 @@ export function playersWhoFight(
   return Array.from(new Set(players));
 }
 
-/** The players who voted to give up for the side, in the order they did. */
 export function playersGivingUp(
+  ...args: Parameters<typeof concessionVotes>
+): readonly string[] {
+  return concessionVotes(...args).map(({ by }) => by);
+}
+
+/** The votes to give up for this side, in the order they were cast. */
+export function concessionVotes(
   votes: IAwayState['votes'],
   seats: readonly IMatchSeat[],
   side: string,
   units?: readonly { readonly side: string }[],
-): readonly string[] {
+): IAwayState['votes'] {
   const playing = seats.filter(isPlayingSeat);
   const sides = battleSidesOfSeats(playing, units);
-  return votes.flatMap(({ by, slotId, standIn }) => {
+  return votes.filter(({ slotId, standIn }) => {
     const seat = playing.find((each) => each.slotId === slotId);
-    return standIn === GIVES_UP && seat && sides.get(seat.side) === side
-      ? [by]
-      : [];
+    return standIn === GIVES_UP && seat && sides.get(seat.side) === side;
   });
 }
 

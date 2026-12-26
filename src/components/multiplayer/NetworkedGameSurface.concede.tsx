@@ -13,6 +13,7 @@ export type IConcession =
   | { readonly kind: 'propose' }
   | {
       readonly kind: 'open';
+      readonly proposalNumber: number;
       /** Whether this player has proposed it or agreed. */
       readonly agreed: boolean;
       /** Whether this player still has a say. */

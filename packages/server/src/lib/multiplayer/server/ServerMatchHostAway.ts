@@ -342,6 +342,7 @@ export async function handleAwayIntent(
         units,
         intent.side,
         receipt,
+        intent.proposalNumber,
       ),
       intent.side,
     );
