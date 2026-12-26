@@ -30,6 +30,8 @@ import {
   isBareShoulder,
   isCabLaserSeat,
   fixedHullBore,
+  isCradlePoint,
+  takesForearmLayouts,
   isWholeArmLauncherSeat,
 } from './hardpointSeatRules';
 import {
@@ -335,15 +337,7 @@ export function hardpointTableErrors(value: unknown): string[] {
       if (hp.weaponLayouts !== undefined) {
         const prepared =
           value.source === ChassisSource.PREPARED_BODY && !hp.customOnly;
-        const wrist =
-          candidate &&
-          hp.customOnly === true &&
-          hp.allowed === undefined &&
-          hp.group === MechPartGroup.Upper &&
-          hp.facing === HardpointFacing.FRONT &&
-          (hp.section === SectionId.LEFT_FOREARM ||
-            hp.section === SectionId.RIGHT_FOREARM) &&
-          isRecord(hp.barrelFit);
+        const forearm = candidate && takesForearmLayouts(hp);
         const cab =
           isCabLaserSeat(hp, configuration, rigid) &&
           isCabLaserLayout(hp.weaponLayouts, HEEL_INSET);
@@ -357,13 +351,13 @@ export function hardpointTableErrors(value: unknown): string[] {
               isLauncherStyle(l.slots[0]?.style),
           );
         if (
-          (!prepared && !wrist && !armRack && !cab && !shoulder) ||
+          (!prepared && !forearm && !armRack && !cab && !shoulder) ||
           !isRecord(hp.anchor) ||
           hp.anchor.kind !== HardpointAnchorKind.SEAT ||
           (hp.role ?? SeatRole.PRIMARY) !== SeatRole.PRIMARY
         )
           errors.push(
-            `${where}: weaponLayouts require a prepared primary seat, a measured gallery wrist or one-piece launcher arm, a bare shoulder or a fitted quad cab bracket`,
+            `${where}: weaponLayouts require a prepared primary seat, a measured gallery wrist or one-piece launcher arm, collared racks on a forearm bay, a bare shoulder or a fitted quad cab bracket`,
           );
       }
       if (
@@ -379,6 +373,14 @@ export function hardpointTableErrors(value: unknown): string[] {
         errors,
         shoulder ? HEEL_INSET : undefined,
       );
+      if (
+        isRecord(hp.extraPoint) &&
+        hp.extraPoint.cradle !== undefined &&
+        !isCradlePoint(hp, value.hardpoints)
+      )
+        errors.push(
+          `${where}: a shared cradle needs a square saddle, a place beside the center line and a plain seat on it which no other point shares`,
+        );
     }
   }
 

@@ -59,6 +59,8 @@ const recipe = z.strictObject({
       input.extend({
         id: slug,
         name: text,
+        /** Built without any weapons. */
+        bare: z.literal(true).optional(),
         designId: text.optional(),
         yUp: z.boolean().optional(),
         alignment: treatment
