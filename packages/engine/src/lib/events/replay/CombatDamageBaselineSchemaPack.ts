@@ -37,6 +37,7 @@ import {
   aerospaceDamageEventsSchema,
   refineDamageAppliedAerospace,
 } from './CombatAerospaceDamageSchemas';
+import { hasOwnHitPlaces } from './ownHitPlaces';
 
 /** The fifteen damage/heat/critical discriminants this pack owns. */
 export type CombatDamageEventType =
@@ -358,10 +359,7 @@ export function isUnrecordedMeleeBlow(
 ): boolean {
   const blow = unrecordedMeleeBlowSchema.safeParse(payload);
   if (!blow.success) return false;
-  const unit = units.find(({ id }) => id === blow.data.unitId);
-  return Boolean(
-    unit?.vehicleInit ?? unit?.protoMechInit ?? unit?.aerospaceInit,
-  );
+  return hasOwnHitPlaces(units.find(({ id }) => id === blow.data.unitId));
 }
 
 /** The thirteen runtime discriminant values this pack registers. */

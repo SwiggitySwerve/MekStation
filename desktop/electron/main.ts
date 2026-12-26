@@ -49,7 +49,7 @@ import {
   IDesktopAppConfig,
   IUpdateAvailableInfo,
 } from './main.config';
-import { exportData } from './main.export';
+import { exportData, serverHiddenMatches } from './main.export';
 import { DataImport, resumeImport, serverVersionRefusal } from './main.import';
 import { setupIpcHandlers } from './main.ipc';
 import { registerAppEvents } from './main.lifecycle';
@@ -422,6 +422,7 @@ class MekStationApp {
           appVersion: app.getVersion(),
           browserDataFile,
           databases: await serverDatabases(this.userDataPath),
+          hiddenMatches: () => serverHiddenMatches(PACKAGED_APP_ORIGIN),
           ownerWindow,
           settings: this.settingsService?.getAll() ?? null,
           userDataPath: this.userDataPath,

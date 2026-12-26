@@ -237,6 +237,7 @@ describe('Pilot XP spend from campaign — integration', () => {
       ) {
         expect(JSON.parse(body ?? '{}')).toEqual({
           campaign: { xpCostMultiplier: 1 },
+          purchaseId: expect.any(String),
         });
         const { pilots } = fetchHandler({
           url: '/api/pilots',

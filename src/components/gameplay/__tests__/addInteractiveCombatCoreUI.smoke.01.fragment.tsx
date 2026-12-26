@@ -1,3 +1,6 @@
+import { fogViewOf } from '@/testing/fogViewOf';
+import { Facing } from '@/types/gameplay';
+
 import * as H from './addInteractiveCombatCoreUI.smoke.test-helpers';
 
 const {
@@ -57,7 +60,7 @@ describe('12.1 Token selection swaps record sheet', () => {
     expect(screen.getByTestId('inspector-target')).toBeTruthy();
   });
 
-  it('projects fog-of-war token state from the session config', () => {
+  it('draws an unseen enemy where the view last knew it', () => {
     const session = createDemoSession();
     const foggedSession: IGameSession = {
       ...session,
@@ -75,6 +78,12 @@ describe('12.1 Token selection swaps record sheet', () => {
             position: { q: 20, r: 0 },
           },
         },
+        fogView: fogViewOf({
+          'unit-opponent-1': {
+            seen: false,
+            lastKnown: { position: { q: 2, r: 0 }, facing: Facing.North },
+          },
+        }),
       },
     };
 

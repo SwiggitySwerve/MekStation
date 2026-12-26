@@ -2,6 +2,7 @@
 import type { IPilot } from '@/types/pilot';
 
 import { withPilotRecords } from '@/lib/campaign/personnel/dayPilotRecords';
+import { generateUUID } from '@/utils/uuid';
 
 /** A request in flight whose answer holds pilots as the server had them. */
 export interface IPilotRead {
@@ -53,11 +54,36 @@ export interface IPilotChange {
   /** The change deletes the pilot. */
   readonly removes?: boolean;
   /**
-   * Whether the change was stored, asked when its answer was lost: from the
+   * For a purchase: what it asks for. It is sent again when its answer is lost,
+   * because its id makes the server count it once.
+   */
+  readonly purchase?: string;
+  /**
+   * For any other change: whether it was stored, asked when its answer was lost: from the
    * pilot as the server has them now (null when it has none) and as they were
    * shown when the change was sent.
    */
-  readonly stored: (now: IPilot | null, before: IPilot | undefined) => boolean;
+  readonly stored?: (now: IPilot | null, before: IPilot | undefined) => boolean;
+}
+
+/** The ids of purchases that got no answer yet, by what they ask for. */
+export const unansweredPurchases = new Map<string, string>();
+
+/**
+ * A request that takes experience from a pilot. Until it is answered, asking
+ * for the same again is the same purchase and takes the same id.
+ */
+export function pilotPurchase(
+  id: string,
+  route: string,
+  request: object,
+): IPilotChange {
+  const path = `/api/pilots/${id}/${route}`;
+  const purchase = `${path} ${JSON.stringify(request)}`;
+  const purchaseId = unansweredPurchases.get(purchase) ?? generateUUID();
+  unansweredPurchases.set(purchase, purchaseId);
+  const init = jsonRequest('POST', { ...request, purchaseId });
+  return { id, path, init, purchase };
 }
 
 export const jsonRequest = (method: string, body: unknown): RequestInit => ({

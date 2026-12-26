@@ -85,6 +85,7 @@ export function SkirmishLauncher({
     playerUnits,
     opponentUnits,
     SLOTS_PER_SIDE,
+    mapConfig.hiddenInformation,
   );
   const validationError = getSkirmishConfigError(config);
   const bv = computeBvTotals(config);
@@ -153,6 +154,7 @@ export function SkirmishLauncher({
         onNewMap={onNewMap}
         disabled={isLaunching}
         startsOn={startsOn}
+        hiddenInformation={mapConfig.hiddenInformation}
         mission={mission}
       />
 

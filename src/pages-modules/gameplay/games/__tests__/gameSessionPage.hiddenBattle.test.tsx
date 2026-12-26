@@ -11,7 +11,7 @@ import {
 
 import type { IGameSession } from '@/types/gameplay';
 
-import { useFogRedactedEvents } from '@/components/gameplay/GameplayLayout.fogEvents';
+import { eventsForViewer } from '@/components/gameplay/GameplayLayout.fogEvents';
 import { usePhaseQueueProjection } from '@/hooks/gameplay/usePhaseQueueProjection';
 import { hiddenBattle } from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
 import GameSessionPage from '@/pages-modules/gameplay/games/GameSessionPage';
@@ -158,9 +158,8 @@ it.each(['contact', 'exact'] as const)(
 );
 
 /** The log as the page shows it. */
-const logOf = (session: IGameSession) =>
-  renderHook(() => useFogRedactedEvents(session, 'player', null)).result
-    .current;
+const logOf = ({ events, config }: IGameSession) =>
+  eventsForViewer(events, config);
 
 it.each(['contact', 'exact'] as const)(
   'refuses a move into an unseen enemy without saying why, at "%s"',

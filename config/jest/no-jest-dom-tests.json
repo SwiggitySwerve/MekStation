@@ -1662,7 +1662,6 @@
   "packages/engine/src/utils/gameplay/__tests__/fireCrossing.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/firingArc.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/firingArcs.test.ts",
-  "packages/engine/src/utils/gameplay/__tests__/fogEventProjection.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/forceComparison.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/forceSummary.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/freeForAllInitiative.test.ts",

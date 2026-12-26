@@ -1,5 +1,6 @@
 import type { ICommandRejectionAuditPort } from '@/lib/multiplayer/server/audit/CommandRejectionAudit';
 import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
+import type { IGameConfig } from '@/types/gameplay/GameSessionInterfaces';
 import type { IIntent } from '@/types/multiplayer/Protocol';
 /** Hosted intent refusal wording and server-only diagnostics.
  */
@@ -7,6 +8,7 @@ import type { IErrorCode, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { REBUILD_RETRY_ACTION } from '@/lib/events/journal/EventHistoryCommandAdmission';
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
+import { hidesInformation } from '@/lib/multiplayer/server/fogMatchAdmission';
 import { nowIso, RETRY_COMMITTED_ORDER } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
 
@@ -69,6 +71,16 @@ export function committedOrderPendingMessage(
       : { reason: 'Command saved. Match history needs verification.' }),
   };
 }
+
+/**
+ * Why the engine refused an order, for the log. The hosting player can read
+ * the log and the reason can name units and hexes, so a battle with hidden
+ * information leaves it out.
+ */
+export const engineRefusal = (error: unknown, config: IGameConfig): string =>
+  error instanceof Error && !hidesInformation(config)
+    ? error.message
+    : 'Engine rejected intent';
 
 export function intentRefusalMessage(
   matchId: string,

@@ -31,13 +31,14 @@ function namesOf(
     .join(' and ');
 }
 
+/** False when this process writes no files. */
 export async function publishRecordReplay(
   matchId: string,
   { players }: Pick<IMatchRecordHeader, 'players'>,
   events: readonly IGameEvent[],
   title: string,
-): Promise<void> {
-  await publishServerReplay(events, deriveState(matchId, events), {
+): Promise<boolean> {
+  return publishServerReplay(events, deriveState(matchId, events), {
     // No encounter of this computer; the match id finds nothing.
     encounterId: matchId,
     encounterName: title,
@@ -56,7 +57,7 @@ export async function publishFinishedRecord(
   header: Pick<IMatchRecordHeader, 'players'>,
   events: readonly IGameEvent[],
   title: string,
-): Promise<void> {
+): Promise<boolean> {
   const sides = Array.from(new Set(header.players.map(({ side }) => side)))
     .map((side) => ({ side, name: namesOf(header.players, side) }))
     .filter(({ side, name }) => side && name);
@@ -65,7 +66,7 @@ export async function publishFinishedRecord(
     return publishRecordReplay(matchId, header, events, title);
   const state = deriveState(matchId, events);
   const winner = sides.find(({ side }) => side === state.result?.winner);
-  await publishPvPReplay(events, state, {
+  return publishPvPReplay(events, state, {
     playerName: first.name,
     opponentName: others.map(({ name }) => name).join(' vs '),
     // Between two sides the entry's own winner says it.

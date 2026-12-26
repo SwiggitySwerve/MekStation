@@ -8,7 +8,7 @@
  * fog-off log keep their raw text.
  */
 import '@testing-library/jest-dom';
-import { fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import {
@@ -21,7 +21,7 @@ import {
   createDemoWeapons,
 } from '@/__fixtures__/gameplay';
 import { GameplayLayout } from '@/components/gameplay/GameplayLayout';
-import { useFogRedactedEvents } from '@/components/gameplay/GameplayLayout.fogEvents';
+import { eventsForViewer } from '@/components/gameplay/GameplayLayout.fogEvents';
 import {
   Facing,
   GameEventType,
@@ -31,25 +31,12 @@ import {
   type IGameSession,
   type IMovementInvalidPayload,
 } from '@/types/gameplay';
-import { redactEventsForViewer } from '@/utils/gameplay/fogEventProjection';
 import { createMovementInvalidEvent } from '@/utils/gameplay/gameEvents';
 import {
   createGameSession,
   hydrateGameSessionFromEvents,
   startGame,
 } from '@/utils/gameplay/gameSessionCore';
-
-// Pass-through spy, so a test can compare against the projection's own list.
-jest.mock('@/utils/gameplay/fogEventProjection', () => {
-  const actual = jest.requireActual('@/utils/gameplay/fogEventProjection');
-  return {
-    ...actual,
-    redactEventsForViewer: jest.fn(actual.redactEventsForViewer),
-  };
-});
-const projectionSpy = redactEventsForViewer as jest.MockedFunction<
-  typeof redactEventsForViewer
->;
 
 const OWN = 'unit-player-1';
 const PATH_DETAIL =
@@ -203,23 +190,18 @@ describe('whose refused moves the live log shows', () => {
   });
 });
 
-describe('useFogRedactedEvents movement rejection copies', () => {
-  const hook = (session: IGameSession) =>
-    renderHook(
-      ({ current }: { current: IGameSession }) =>
-        useFogRedactedEvents(current, GameSide.Player, null),
-      { initialProps: { current: session } },
-    );
+describe('eventsForViewer movement rejection copies', () => {
+  const shownOf = ({ events, config }: IGameSession) =>
+    eventsForViewer(events, config);
   const invalids = (events: readonly IGameEvent[]) =>
     events.filter((event) => event.type === GameEventType.MovementInvalid);
 
   it('copies only the disclosing events, with a safe reason and no path cost', () => {
     const session = buildSession(true, ALL);
     const before = snapshot(session.events);
-    const { result } = hook(session);
 
     const stored = invalids(session.events);
-    const shown = invalids(result.current);
+    const shown = invalids(shownOf(session));
     expect(shown).toHaveLength(3);
     for (const index of [0, 1]) {
       expect(shown[index]).not.toBe(stored[index]);
@@ -240,34 +222,19 @@ describe('useFogRedactedEvents movement rejection copies', () => {
     expect(snapshot(session.events)).toBe(before);
   });
 
-  it('keeps the memoized list and the copies stable across renders', () => {
+  it('shows the same copy every time', () => {
     const session = buildSession(true, ALL);
-    const { result, rerender } = hook(session);
-    const first = result.current;
-    rerender({ current: session });
-    expect(result.current).toBe(first);
-    // A new session object with the same events reuses each copy.
-    rerender({ current: { ...session } });
-    invalids(result.current).forEach((event, index) =>
-      expect(event).toBe(invalids(first)[index]),
+    const first = invalids(shownOf(session));
+    invalids(shownOf(session)).forEach((event, index) =>
+      expect(event).toBe(first[index]),
     );
   });
 
-  it('returns the stored events unchanged when fog is off', () => {
-    const session = buildSession(false, ALL);
-    const { result } = hook(session);
-    expect(result.current).toBe(session.events);
-  });
-
-  it('returns the fog projection itself when nothing needs redaction', () => {
-    const session = buildSession(true, [['InsufficientMP', MP_DETAIL]]);
-    projectionSpy.mockClear();
-    const { result, rerender } = hook(session);
-    const first = result.current;
-    expect(projectionSpy).toHaveBeenCalledTimes(1);
-    expect(first).toBe(projectionSpy.mock.results[0].value.delivered);
-    rerender({ current: session });
-    expect(result.current).toBe(first);
-    expect(invalids(first)[0]).toBe(invalids(session.events)[0]);
+  it('returns the stored events when fog is off or nothing would tell', () => {
+    for (const session of [
+      buildSession(false, ALL),
+      buildSession(true, [['InsufficientMP', MP_DETAIL]]),
+    ])
+      expect(shownOf(session)).toBe(session.events);
   });
 });
