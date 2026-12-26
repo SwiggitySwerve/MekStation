@@ -92,7 +92,10 @@ function SavedGame({
   const description = useId();
   const { state, savedBattles } = game;
   return (
-    <li className="space-y-2 py-4 [overflow-wrap:anywhere] first:pt-0 last:pb-0">
+    <li
+      data-testid={`away-game-${game.matchId}`}
+      className="space-y-2 py-4 [overflow-wrap:anywhere] first:pt-0 last:pb-0"
+    >
       <div id={description} className="space-y-1">
         <h3 className="text-text-theme-primary text-base font-semibold">
           {state === 'finished' ? 'Played' : 'Return'} as {game.displayName}

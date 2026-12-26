@@ -58,13 +58,13 @@ async function launch(host: Page, game: Page) {
     });
 }
 
-async function finishAndKeepCopy(game: Page, join: Locator) {
+async function finishAndKeepCopy(game: Page, join: Locator, matchId: string) {
   await openBattleDetails(game, 'Match Details');
   await game.getByTestId('concede-button').click();
   await game.getByTestId('concede-button-confirm').click();
 
-  // Games are listed newest first. A copy from a previous game cannot count.
-  await expect(join.getByRole('listitem').first()).toContainText(
+  // A finished game moves below ongoing ones, including older campaigns.
+  await expect(join.getByTestId(`away-game-${matchId}`)).toContainText(
     'in your Replay Library',
     {
       timeout: 75_000,
@@ -118,7 +118,7 @@ test('a friend joins from their own MekStation and keeps the battle', async ({
     );
 
     await launch(host, game);
-    await finishAndKeepCopy(game, join);
+    await finishAndKeepCopy(game, join, match.matchId);
     await friend.goto(`${friends.url}/replay-library`);
     const row = friend.getByTestId(`replay-row-${match.matchId}`);
     await expect(row).toContainText('Dana vs Robin');
@@ -321,7 +321,7 @@ async function restartBattle(
     await closeBattlePanel(resumed);
 
     // The friend's own MekStation also finds the host again and keeps the end.
-    await finishAndKeepCopy(game, join);
+    await finishAndKeepCopy(game, join, match.matchId);
     await expect(control).toContainText(
       'The home connection closes by itself after the battle.',
     );
