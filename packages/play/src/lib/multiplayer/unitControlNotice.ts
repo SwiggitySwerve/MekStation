@@ -92,7 +92,12 @@ export function unitControlNotices({
       .map((event) => (event.payload as IUnitControlChangedPayload).unitId),
   );
   const names = new Map<string, string[]>();
-  for (const { unitId, owner, commander } of fieldCommands(owners, units)) {
+  // A returning player needs their own handback before other crew news.
+  // Keep the order of units within each group stable.
+  const commands = [...fieldCommands(owners, units)].sort(
+    (a, b) => Number(b.owner === playerId) - Number(a.owner === playerId),
+  );
+  for (const { unitId, owner, commander } of commands) {
     const sentence =
       commander === owner
         ? returned.has(unitId) && backInCommand(owner)
@@ -116,7 +121,7 @@ export function unitControlNotices({
         last.set(change.ownerPlayerId, change);
       }
     const own = new Set(
-      fieldCommands(owners, units).flatMap(({ unitId, owner, commander }) =>
+      commands.flatMap(({ unitId, owner, commander }) =>
         commander !== owner || returned.has(unitId) ? [owner] : [],
       ),
     );

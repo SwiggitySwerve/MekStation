@@ -86,6 +86,7 @@ export function HomeDoorPanel({
 }): React.ReactElement | null {
   const { state, error, ask } = useHomeDoor();
   const reasonId = useId();
+  const choiceId = useId();
   const connectionId = useId();
   const designsId = useId();
   const panel = useRef<HTMLElement>(null);
@@ -159,6 +160,15 @@ export function HomeDoorPanel({
   const showGuidance = inBattle && !completed && (!friendAway || waiting);
   const address = homeAddress(addresses, picked);
   const pictured = isOpen && !inBattle;
+  const needsChoice = waiting && addresses.length > 1 && !address;
+  const reopenDescription =
+    [
+      waiting && elsewhere && connectionId,
+      needsChoice && choiceId,
+      (waiting || !address) && reasonId,
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined;
 
   // The paused host needs the reopening action even on a narrow screen.
   const rejoining = inBattle && !isOpen;
@@ -177,7 +187,7 @@ export function HomeDoorPanel({
     </span>
   );
   const layout = waiting
-    ? 'mt-4 w-full max-w-md rounded-lg p-3 text-left [overflow-wrap:anywhere]'
+    ? 'mt-3 w-full max-w-sm rounded-lg p-2 text-left [overflow-wrap:anywhere]'
     : inBattle
       ? 'px-2 py-1'
       : folded
@@ -275,13 +285,20 @@ export function HomeDoorPanel({
             inRow
             unavailableId={reasonId}
           />
+          {needsChoice && (
+            <p id={choiceId}>Choose the network your friends use.</p>
+          )}
           {waiting && addresses.length > 0 ? (
-            <p id={reasonId}>
-              {address
-                ? 'Check that your friends use this network.'
-                : 'Choose the network your friends use.'}{' '}
-              You’ll get a new code if they need one.
-            </p>
+            <Disclosure title="Network Help" className="rounded-lg">
+              <p id={reasonId}>
+                {address && 'Check that your friends use this network. '}
+                You’ll get a new code if they need one.
+              </p>
+              <p>
+                Friends rejoin in the same browser. The local room code works
+                only on this computer.
+              </p>
+            </Disclosure>
           ) : (
             addresses.length > 1 &&
             !address && (
@@ -291,15 +308,9 @@ export function HomeDoorPanel({
             )
           )}
           <Button
-            variant={waiting ? 'primary' : 'secondary'}
+            variant="secondary"
             disabled={address === ''}
-            aria-describedby={
-              waiting && elsewhere
-                ? `${connectionId} ${reasonId}`
-                : waiting || !address
-                  ? reasonId
-                  : undefined
-            }
+            aria-describedby={reopenDescription}
             onClick={() =>
               void ask({
                 method: 'POST',

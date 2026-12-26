@@ -369,12 +369,23 @@ describe('while the board waits for a friend', () => {
     expect(screen.getByText('Home Network Closed')).toBeVisible();
     expect(start.closest('details')).toBeNull();
     expect(screen.getByText(/reopen .*network/i)).toAppearBefore(start);
+    expect(
+      screen.getByText('Choose the network your friends use.'),
+    ).toBeVisible();
     fireEvent.change(screen.getByRole('combobox', { name: 'Network' }), {
       target: { value: addresses[1]!.address },
     });
     expect(start).toBeEnabled();
-    expect(start).toHaveClass('bg-accent');
+    expect(start).not.toHaveClass('bg-accent');
     expect(start).toHaveAccessibleDescription(/friends.*network.*new code/i);
+    const help = screen.getByText('Network Help');
+    const instructions = screen.getByText(/local room code works only/i);
+    expect(instructions).not.toBeVisible();
+    fireEvent.click(help);
+    expect(instructions).toBeVisible();
+    fireEvent.click(help);
+    expect(instructions).not.toBeVisible();
+    expect(start).toBeVisible();
     expect(screen.getByLabelText('Network')).toHaveValue(addresses[1]!.address);
     fireEvent.click(start);
     expect(await screen.findByText('ABCD EFGH')).toBeVisible();
@@ -427,6 +438,28 @@ describe('while the board waits for a friend', () => {
     expect(warning).toAppearBefore(start);
     expect(start).toHaveAccessibleDescription(/closes it there.*new code/i);
     expect(screen.queryByText(openState.status.url)).toBeNull();
+  });
+
+  it('keeps the other game warning and the network choice together until a network is picked', async () => {
+    current = {
+      addresses,
+      status: { ...openState.status, matchId: 'match-2' },
+    };
+    render(waiting());
+    const start = await screen.findByRole('button', {
+      name: 'Let Friends Back In',
+    });
+    expect(start).toBeDisabled();
+    expect(start).toHaveAccessibleDescription(
+      /closes it there.*choose the network.*new code/i,
+    );
+    fireEvent.change(screen.getByLabelText('Network'), {
+      target: { value: addresses[1]!.address },
+    });
+    expect(start).toBeEnabled();
+    expect(start).toHaveAccessibleDescription(
+      /closes it there.*check that your friends.*new code/i,
+    );
   });
 
   it('explains a missing address without offering a code', async () => {

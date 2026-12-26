@@ -196,6 +196,7 @@ export interface IMatchPauseOverlayProps {
   /** The reader, when they are marked as away themselves. */
   readonly markedPlayerId?: string | undefined;
   readonly rejoin?: React.ReactNode;
+  readonly footer?: React.ReactNode;
   readonly children?: React.ReactNode;
 }
 
@@ -210,6 +211,7 @@ export function MatchPauseOverlay({
   seats = [],
   markedPlayerId,
   rejoin,
+  footer,
   children,
 }: IMatchPauseOverlayProps): React.ReactElement {
   const seconds = useGraceCountdown(info);
@@ -248,7 +250,7 @@ export function MatchPauseOverlay({
       role="alertdialog"
       aria-modal="true"
       aria-label="Match Paused"
-      className="bg-surface-deep/80 absolute inset-0 z-20 flex flex-col items-center justify-center-safe overflow-y-auto p-3 text-center [overflow-wrap:anywhere] backdrop-blur-sm [&>*]:shrink-0"
+      className="bg-surface-deep/80 absolute inset-0 z-20 flex flex-col items-center justify-center-safe overflow-y-auto p-3 text-center [overflow-wrap:anywhere] backdrop-blur-sm focus-visible:outline-none [&:focus-visible>h2]:outline-2 [&:focus-visible>h2]:outline-offset-4 [&>*]:shrink-0"
     >
       <h2 className="text-xl font-semibold text-amber-200">Match Paused</h2>
       {info.reason !== 'peer-pending' && (
@@ -272,11 +274,6 @@ export function MatchPauseOverlay({
           {hosted ? ' come back' : ' reconnect'}.
         </p>
       )}
-      {hosted && (
-        <p className="text-text-theme-secondary mt-2 max-w-sm text-sm">
-          There is no time limit, and nobody loses for being away.
-        </p>
-      )}
       {counting && (
         <p
           data-testid="match-pause-countdown"
@@ -291,11 +288,14 @@ export function MatchPauseOverlay({
           units until they return.
         </p>
       )}
-      <p className="text-text-theme-secondary mt-1 text-sm">
-        Battle controls are paused.
-      </p>
-      {rejoin}
       {children}
+      {hosted && (
+        <p className="text-text-theme-secondary my-2 max-w-sm text-sm text-balance">
+          There is no time limit, and nobody loses for being away.
+        </p>
+      )}
+      {rejoin}
+      {footer}
     </div>
   );
 }

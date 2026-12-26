@@ -729,6 +729,7 @@ function NetworkedBattle({
       key={handoff ? 'handoff' : 'pause'}
       info={pauseNotice}
       rejoin={rejoin}
+      footer={roomHeader}
       seats={seats}
       markedPlayerId={away?.marked.includes(playerId) ? playerId : undefined}
     >
@@ -772,7 +773,6 @@ function NetworkedBattle({
             )}
           </>
         ))}
-      {roomHeader}
     </MatchPauseOverlay>
   );
 

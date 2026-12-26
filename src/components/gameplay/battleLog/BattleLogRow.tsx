@@ -79,7 +79,14 @@ export function BattleLogRow({
       text={
         sign ? (
           <>
-            <Word className="sr-only">{sign.word}</Word> {show(sign.rest)}
+            <Word
+              className={
+                sign.caption ? (found ? MARKED : undefined) : 'sr-only'
+              }
+            >
+              {sign.word}
+            </Word>{' '}
+            {show(sign.rest)}
           </>
         ) : (
           show(row.text)

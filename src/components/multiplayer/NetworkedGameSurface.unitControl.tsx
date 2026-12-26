@@ -33,7 +33,7 @@ import { battleUnits } from '@/utils/gameplay/gameState/reinforcementState';
 
 import type { IConcession } from './NetworkedGameSurface.concede';
 
-import { isHere } from './NetworkedGameSurface.away';
+import { isHere, isReconnecting } from './NetworkedGameSurface.away';
 
 interface ICrewCommandInput {
   readonly session: IGameSession | null;
@@ -156,6 +156,11 @@ export function useCrewCommand({
         answers: fighting.includes(playerId) || agreed.includes(playerId),
         by: names(agreed.filter((id) => id !== playerId)),
         open: names(open),
+        reconnecting: names(
+          open.filter((id) =>
+            isReconnecting({ seats, away, disconnectedSlots }, id),
+          ),
+        ),
       };
     }
   }, [
