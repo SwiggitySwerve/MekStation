@@ -56,6 +56,7 @@ function makeHost() {
     detachSocket: jest.fn(),
     handleSessionJoin: jest.fn().mockResolvedValue(undefined),
     handleIntent: jest.fn().mockResolvedValue([]),
+    handleOrderInquiry: jest.fn().mockResolvedValue(undefined),
     recordIsClosed: jest.fn().mockResolvedValue(false),
     noteHeartbeat: jest.fn(),
     noteInbound: jest.fn(),
@@ -85,6 +86,36 @@ async function flushAsyncHandlers(): Promise<void> {
 }
 
 describe('bindMultiplayerSocketConnection', () => {
+  it('checks a hidden order privately without logging the inquiry', async () => {
+    const socket = new MockWireSocket();
+    const host = makeHost();
+    host.recordIsClosed.mockResolvedValue(true);
+    const logger = { log: jest.fn(), warn: jest.fn(), error: jest.fn() };
+    await bindMultiplayerSocketConnection({
+      socket,
+      registry: makeRegistry(host),
+      matchId: 'match-live',
+      verifiedPlayerId: 'pid_guest',
+      connectionKey: 'guest-key',
+      logger,
+    });
+    socket.inbound({
+      kind: 'OrderInquiry',
+      matchId: 'match-live',
+      ts: new Date().toISOString(),
+      intentId: 'private-order',
+    });
+    await flushAsyncHandlers();
+    expect(host.handleOrderInquiry).toHaveBeenCalledWith(
+      'guest-key',
+      'pid_guest',
+      'private-order',
+    );
+    expect(host.handleIntent).not.toHaveBeenCalled();
+    for (const output of Object.values(logger))
+      expect(output).not.toHaveBeenCalled();
+  });
+
   it('closes an unknown match with a typed error instead of a wave stub', async () => {
     const socket = new MockWireSocket();
     const registry = makeRegistry(null);

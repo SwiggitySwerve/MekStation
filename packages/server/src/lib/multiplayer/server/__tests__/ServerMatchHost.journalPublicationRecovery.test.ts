@@ -135,6 +135,66 @@ describe('ServerMatchHost stream generation across rewinds', () => {
     },
   );
 
+  it.each(['AdvancePhase', 'Concede'] as const)(
+    'publishes a committed %s after reconnecting while the journal is offline',
+    async (kind) => {
+      await withDuel(async ({ files, host, openGuest }) => {
+        const store = files.store();
+        const guest = await openGuest();
+        const original = issueLostOrder(guest, kind);
+        const offline = jest
+          .spyOn(store, 'isCapabilityDbAvailable')
+          .mockReturnValue(false);
+        try {
+          const reply = await host.handleIntent(
+            original,
+            guest.latest().connectionKey,
+            GUEST,
+          );
+          expect(reply).toMatchObject([
+            {
+              recoveryAction: 'retry-committed-order',
+              intentId: original.intentId,
+            },
+          ]);
+          guest.drop();
+          await guest.resume();
+          expect(guest.latest().reads).toContainEqual(
+            expect.objectContaining({
+              kind: 'OrderStatus',
+              intentId: original.intentId,
+              result: 'unconfirmed',
+            }),
+          );
+          expect(guest.sentIntents()).toEqual([original]);
+          expect(guest.client.lifecycle().pendingIntentCount).toBe(1);
+        } finally {
+          offline.mockRestore();
+        }
+        const committed = await store.getEvents(MATCH_ID);
+        expect(host.getSessionForTests().events.length).toBeLessThan(
+          committed.length,
+        );
+        jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
+        await untilHostIdle(host);
+        expect(guest.sentIntents()).toEqual([original, original]);
+        await deliverResends(host, guest);
+        jest.advanceTimersByTime(2 * HEARTBEAT_INTERVAL_MS);
+        await untilHostIdle(host);
+        expect(guest.sentIntents()).toEqual([original, original]);
+        expect(guest.client.lifecycle().pendingIntentCount).toBe(0);
+        expect(await counts(store, host)).toEqual(agreeing(committed.length));
+        expect(await store.getEvents(MATCH_ID)).toEqual(committed);
+        if (kind === 'Concede') {
+          expect(committed.at(-1)?.type).toBe(GameEventType.GameEnded);
+          expect((await store.getMatchMeta(MATCH_ID))?.status).toBe(
+            'completed',
+          );
+        }
+      });
+    },
+  );
+
   it('keeps a confirmed order through a temporary failure to verify membership', async () => {
     await withDuel(async ({ files, host, openGuest }) => {
       const store = files.store();

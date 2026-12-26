@@ -749,6 +749,8 @@ function NetworkedBattle({
       kind={intentError.kind}
       code={intentError.code}
       reason={intentError.reason}
+      order={intentError.order}
+      gmTools={runsBattle && !completed}
       onDismiss={onClearIntentError}
     />
   );
@@ -915,8 +917,10 @@ function NetworkedBattle({
               !completed &&
               runsBattle && (
                 <>
-                  {revealPanel ? 'Reveal or Correct' : correctionLabel}
-                  <small>Game Master</small>
+                  <span>
+                    {revealPanel ? 'Reveal or Correct' : correctionLabel}
+                  </span>
+                  <small>GM Tools</small>
                 </>
               )
             }

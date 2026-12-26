@@ -39,6 +39,7 @@ type HostLike = Pick<
   | 'detachSocket'
   | 'handleSessionJoin'
   | 'handleDeliveryAck'
+  | 'handleOrderInquiry'
   | 'handleIntent'
   | 'noteHeartbeat'
   | 'noteInbound'
@@ -346,6 +347,13 @@ async function dispatchEnvelope({
   switch (envelope.kind) {
     case 'Heartbeat':
       host.noteHeartbeat(socket, envelope.ts);
+      return;
+    case 'OrderInquiry':
+      await host.handleOrderInquiry(
+        connectionKey,
+        verifiedPlayerId,
+        envelope.intentId,
+      );
       return;
     case 'DeliveryAck':
       // The receipt moves only the VERIFIED principal's own row - the
