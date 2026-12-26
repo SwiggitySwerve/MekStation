@@ -46,6 +46,7 @@ const control = (
     friendAway?: boolean;
     firstHost?: string;
     full?: boolean;
+    marked?: readonly string[];
   } = {},
 ) => (
   <HomeDoorControl
@@ -54,6 +55,7 @@ const control = (
     friendAway={props.friendAway}
     session={{
       lobbyState: {
+        away: props.marked && { marked: props.marked },
         hostPlayerId: props.host ?? 'pid_host',
         status: props.status ?? 'lobby',
         firstHostPlayerId: props.firstHost,
@@ -560,4 +562,13 @@ describe('allowing a device at home', () => {
     expect(screen.queryByTestId('home-door-request')).toBeNull();
     expect(screen.queryByText('Remembered Devices')).toBeNull();
   });
+});
+
+it('calls a marked guest away even while their old page is connected', async () => {
+  current = openState;
+  render(
+    control({ status: 'active', friendAway: true, marked: ['pid_robin'] }),
+  );
+  expect(await screen.findByText('Robin is away.')).toBeVisible();
+  expect(screen.queryByText('Robin (connected)')).toBeNull();
 });

@@ -7,6 +7,7 @@ import {
   DEVICE_WAIT_MS,
   deviceChallenge,
 } from '@/lib/multiplayer/homeDoorDevices';
+import { homeEntry } from '@/lib/multiplayer/homeDoorStatus';
 import { verifySignature } from '@/services/vault/IdentityService';
 
 import type { IDeviceRequests, DoorAdmission } from './homeDoorDevices';
@@ -18,7 +19,12 @@ import {
   sessionOf,
   SESSION_AGE_MS,
 } from './homeDoorCookies';
-import { readDoorForm, doorName, requestedGameMatches } from './homeDoorEntry';
+import {
+  readDoorForm,
+  doorName,
+  requestedGameMatches,
+  entryRetry,
+} from './homeDoorEntry';
 import { redirect, writeJson } from './homeDoorHttp';
 import {
   writeBookmarkChoice,
@@ -31,6 +37,7 @@ import { doorGamePage, type IDoorGame } from './homeDoorPolicy';
 
 const DEVICE = 'mekstation_home_device';
 const TICKET = 'mekstation_home_request';
+const TRY_LATER = 'Too many requests. Try again in two minutes.';
 const WAIT = '/door/wait';
 
 function cookie(name: string, value: string, age: number): string {
@@ -86,7 +93,9 @@ function answer(
     return writeEntryPage(
       res,
       429,
-      'Too many requests. Try again in two minutes.',
+      TRY_LATER,
+      '',
+      browserSecret ? game.matchId : undefined,
     );
   if (result.kind !== 'waiting') return writeRefusal(res);
   const { ticket, word } = result;
@@ -135,7 +144,7 @@ export async function deviceRequest(
 <h1>Waiting for the Host</h1>
 <p>Check word <strong>${result.word}</strong></p>
 <p>Tell the host this word. Ask them to press Allow if it matches.</p>
-<p><a style="color:#67e8f9" href="/">Enter Code</a></p>`,
+<p><a href="${homeEntry(game.matchId)}">Enter Code</a></p>`,
     );
   }
   const form = await readDoorForm(req);
@@ -148,15 +157,11 @@ export async function deviceRequest(
       game,
       devices.check(form.get('ticket') ?? '', 'mekstation'),
     );
+  const retry = entryRetry(res, form);
   if (req.url !== '/door/request' && !devices.admitRequest(address))
-    return writeEntryPage(
-      res,
-      429,
-      'Too many requests. Try again in two minutes.',
-    );
+    return retry(429, TRY_LATER);
   const name = doorName(form);
-  if (!name)
-    return writeEntryPage(res, 400, 'Type a name of up to 64 characters.');
+  if (!name) return retry(400, 'Type a name of up to 64 characters.');
   if (req.url === '/door/challenge')
     return writeJson(res, 200, devices.challenge(name));
   // Host already matched the listener's exact bound address and port.

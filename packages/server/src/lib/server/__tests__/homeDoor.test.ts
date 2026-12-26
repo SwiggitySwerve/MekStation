@@ -842,6 +842,70 @@ describe('Allow on the home network', () => {
     expect(status().requests).toHaveLength(1);
   });
 
+  it('keeps the selected game on every approval retry and code link', async () => {
+    const form = { name: 'Robin', returnMatchId: matchId };
+    const empty = await post('ask', { ...form, name: '' });
+    const first = await post('ask', form);
+    const waiting = await send(port, 'GET', '/door/wait', {
+      Cookie: cookies(first),
+    });
+    for (let i = 1; i < 8; i++) await post('ask', form);
+    const full = await post('ask', form);
+    for (let i = 0; i < 2; i++) await post('ask', form);
+    const limited = await post('ask', form);
+    expect([empty.status, full.status, limited.status]).toEqual([
+      400, 429, 429,
+    ]);
+    for (const response of [empty, full, limited]) {
+      expect(response.body).toContain(
+        `name="returnMatchId" value="${matchId}"`,
+      );
+      expect(response.body).toContain('action="/door/return"');
+    }
+    expect(waiting.body).toContain(
+      `<a href="/?game=${matchId}">Enter Code</a>`,
+    );
+  });
+
+  it('offers a connected player only once the battle has marked them away and rechecks before Allow', async () => {
+    const held = await session(port, status().code, 'Robin');
+    const { playerId } = await identity(port, held);
+    const store = getDefaultMatchStore();
+    await store.updateMatchMeta(matchId, {
+      status: 'active',
+      roomCode: null,
+      seats: warmReconnectMeta.seats?.map((s, i) =>
+        i === 1 ? { ...s, occupant: { playerId, displayName: 'Robin' } } : s,
+      ),
+    });
+    const { requestId } = await ask('New phone');
+    const move = () =>
+      door.decide(matchId, { action: 'allow', requestId, playerId });
+    host.isPlayerConnected.mockReturnValue(true);
+    try {
+      expect(await awayGuests(matchId)).toEqual([]);
+      const mark = () =>
+        store.updateMatchMeta(matchId, {
+          away: { marked: [playerId], votes: [] },
+        });
+      await mark();
+      expect(await awayGuests(matchId)).toEqual([
+        { playerId, displayName: 'Robin' },
+      ]);
+      await store.updateMatchMeta(matchId, { away: { marked: [], votes: [] } });
+      expect((await move()).ok).toBe(false);
+      expect((await identity(port, held)).playerId).toBe(playerId);
+      await mark();
+      expect((await move()).ok).toBe(true);
+      expect(
+        (await send(port, 'POST', '/api/door/identity', { Cookie: held }))
+          .status,
+      ).toBe(403);
+    } finally {
+      host.isPlayerConnected.mockReturnValue(false);
+    }
+  });
+
   it('keeps the browser ticket through the last possible approval and pickup', async () => {
     const reply = await post('ask', { name: 'Bea' });
     const ticket = reply.headers['set-cookie']?.find((line) =>

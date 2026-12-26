@@ -37,6 +37,7 @@ export interface IHomeDoorControlProps {
       readonly hostPlayerId: string;
       readonly firstHostPlayerId?: string;
       readonly status: string;
+      readonly away?: { readonly marked: readonly string[] };
       readonly seats: readonly Pick<IMatchSeat, 'occupant' | 'kind'>[];
     } | null;
   };
@@ -49,6 +50,7 @@ export interface IHomeDoorControlProps {
 function guestList(
   guests: readonly IHomeDoorGuestStatus[],
   playerIds?: readonly string[],
+  marked?: readonly string[],
 ): string {
   if (!guests.length) return 'Nobody has joined yet.';
   const away: string[] = [];
@@ -56,7 +58,8 @@ function guestList(
   for (const { displayName, playerId, connected } of guests) {
     if (playerIds && !playerIds.includes(playerId))
       others.push(`${displayName} (not in this battle)`);
-    else if (connected) others.push(`${displayName} (connected)`);
+    else if (connected && !marked?.includes(playerId))
+      others.push(`${displayName} (connected)`);
     else away.push(`${displayName} is away.`);
   }
   return [...away, others.join(', ')].join(' ').trim();
@@ -70,6 +73,7 @@ export function HomeDoorPanel({
   friendAway = false,
   completed = false,
   playerIds,
+  marked,
 }: {
   readonly matchId: string;
   readonly auth: Pick<IHomeDoorControlProps['auth'], 'wireToken'>;
@@ -80,6 +84,7 @@ export function HomeDoorPanel({
   readonly completed?: boolean;
   /** Who has a seat in the running battle. */
   readonly playerIds?: readonly string[];
+  readonly marked?: readonly string[];
 }): React.ReactElement | null {
   const { state, error, ask } = useHomeDoor();
   const reasonId = useId();
@@ -162,7 +167,7 @@ export function HomeDoorPanel({
   const title = folded && inBattle ? 'Help Friends Rejoin' : 'Home Network';
   const guests = isOpen && (
     <span className="min-w-0 [overflow-wrap:anywhere]">
-      {guestList(status.guests, playerIds)}
+      {guestList(status.guests, playerIds, marked)}
     </span>
   );
   const content = (
@@ -329,6 +334,7 @@ export function HomeDoorControl({
       }
       completed={completed || lobby.status === 'completed'}
       friendAway={friendAway && lobby.status === 'active'}
+      marked={lobby.away?.marked}
       playerIds={
         inBattle
           ? lobby.seats.flatMap(({ occupant }) => occupant?.playerId ?? [])

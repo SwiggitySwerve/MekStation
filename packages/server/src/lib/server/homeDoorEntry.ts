@@ -54,6 +54,18 @@ export function requestedGameMatches(
   return selected === null ? !required : selected === game.matchId;
 }
 
+/** Every correction keeps the game that the guest originally selected. */
+export function entryRetry(res: ServerResponse, form: URLSearchParams) {
+  return (status: number, problem: string) =>
+    writeEntryPage(
+      res,
+      status,
+      problem,
+      '',
+      form.get('returnMatchId') ?? undefined,
+    );
+}
+
 export async function join(
   { game, guests }: IEntry,
   req: IncomingMessage,
@@ -69,14 +81,7 @@ export async function join(
   }
   if (!requestedGameMatches(form, game, savedReturn))
     return writeBookmarkChoice(res, '/', 412);
-  const retry = (status: number, problem: string) =>
-    writeEntryPage(
-      res,
-      status,
-      problem,
-      '',
-      form.get('returnMatchId') ?? undefined,
-    );
+  const retry = entryRetry(res, form);
   const name = doorName(form);
   if (!name) return retry(400, 'Type a name of up to 64 characters.');
   const verdict = guests.tryCode(form.get('code') ?? '', address);

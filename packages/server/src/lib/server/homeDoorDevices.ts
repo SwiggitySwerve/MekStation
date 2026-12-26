@@ -21,6 +21,7 @@ import { duplicateNumbers } from '@/lib/multiplayer/homeDoorStatus';
 import { playerLabel } from '@/lib/multiplayer/playerLabel';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { getMatchHostRegistry } from '@/lib/multiplayer/server/MatchHostRegistry';
+import { isAtTheTable } from '@/lib/multiplayer/server/playerPresence';
 import { MAX_SIDE_SEATS, SIDE_NAMES } from '@/types/multiplayer/Lobby';
 import { logger } from '@/utils/logger';
 
@@ -91,13 +92,14 @@ function eligible(meta: IMatchMeta, book: IHomeGuestBook) {
     meta.coopMission
   )
     return [];
+  const present = isAtTheTable({ isConnected: host.isPlayerConnected }, meta);
   return (meta.seats ?? []).flatMap(({ kind, occupant, side, seatNumber }) => {
     if (kind !== 'human' || !occupant) return [];
     const { playerId, displayName } = occupant;
     return playerId !== meta.hostPlayerId &&
       playerId !== meta.firstHost?.playerId &&
       book.holds(meta.matchId, playerId) &&
-      !host.isPlayerConnected(playerId)
+      !present(playerId)
       ? [{ playerId, displayName, side, seatNumber }]
       : [];
   });
