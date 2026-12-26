@@ -26,6 +26,7 @@ import {
 import React from 'react';
 
 import { modeAvailability } from '@/lib/multiplayer/modeAvailability';
+import { protectIdentity } from '@/stores/__tests__/identity.test-helpers';
 import {
   CampaignPreset,
   PRESET_STARTING_FUNDS,
@@ -252,6 +253,8 @@ async function mountAndHydrate(): Promise<void> {
 // =============================================================================
 // Tests
 // =============================================================================
+
+beforeEach(protectIdentity);
 
 describe('CampaignsListPage — co-op entry points', () => {
   afterEach(() => jest.restoreAllMocks());

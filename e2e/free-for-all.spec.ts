@@ -177,7 +177,7 @@ test('three friends at one computer fight until one side is left', async ({
     for (const seat of ['Bravo 1', 'Charlie 1'])
       await page
         .getByLabel(`${seat} Player`)
-        .selectOption({ label: 'This Computer' });
+        .selectOption({ label: 'At This Computer' });
     await picture('choose-units');
     await page.getByRole('button', { name: 'Create Match' }).click();
 

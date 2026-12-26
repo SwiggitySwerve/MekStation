@@ -2,7 +2,7 @@
  * Export Dialog Component
  *
  * Dialog for exporting units, pilots, or forces as shareable bundles.
- * Requires password for server-side signing.
+ * The server signs them; an identity with a password needs it for that.
  */
 
 import React, { useState, useCallback, useEffect, useId } from 'react';
@@ -129,6 +129,13 @@ export function ExportDialog({
 
   const publicIdentity = useIdentitySelector((state) => state.publicIdentity);
   const isUnlocked = useIdentitySelector((state) => state.isUnlocked);
+  const asksPassword = useIdentitySelector((state) => state.asksPassword);
+  const identityError = useIdentitySelector((state) => state.error);
+  const ensureIdentity = useIdentitySelector((state) => state.ensureIdentity);
+  useEffect(() => {
+    if (isOpen && !isUnlocked) void ensureIdentity();
+  }, [isOpen, isUnlocked, ensureIdentity]);
+  const lacksPassword = asksPassword === true && !password;
   const {
     exporting,
     result,
@@ -147,13 +154,13 @@ export function ExportDialog({
   }, [keepOpen, onKeepOpenChange]);
 
   const handleExport = useCallback(async () => {
-    if (!password) {
+    if (lacksPassword) {
       return;
     }
 
     const options: ExportOptions = {
       description: description || undefined,
-      password,
+      password: password || undefined,
     };
 
     const exportResult = await exportDialogContent(
@@ -178,6 +185,7 @@ export function ExportDialog({
     content,
     description,
     password,
+    lacksPassword,
     exportUnits,
     exportPilots,
     exportForces,
@@ -219,7 +227,9 @@ export function ExportDialog({
         footer={<Button onClick={handleClose}>Close</Button>}
       >
         <Notice tone="info">
-          You need to unlock your vault identity to export content.
+          {asksPassword
+            ? 'You need to unlock your vault identity to export content.'
+            : (identityError ?? 'Getting your identity ready...')}
         </Notice>
       </Dialog>
     );
@@ -261,7 +271,7 @@ export function ExportDialog({
       preventClose={exporting}
       footer={
         <>
-          {!password && (
+          {lacksPassword && (
             <p
               id={reasonId}
               className="text-text-theme-secondary mr-auto text-xs"
@@ -275,8 +285,8 @@ export function ExportDialog({
           <Button
             variant="primary"
             onClick={handleExport}
-            disabled={!password}
-            aria-describedby={password ? undefined : reasonId}
+            disabled={lacksPassword}
+            aria-describedby={lacksPassword ? reasonId : undefined}
             isLoading={exporting}
           >
             {exporting ? 'Exporting...' : 'Export'}
@@ -295,13 +305,15 @@ export function ExportDialog({
           rows={3}
         />
 
-        <Input
-          type="password"
-          label="Password (Required to Sign)"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="Enter your vault password"
-        />
+        {asksPassword && (
+          <Input
+            type="password"
+            label="Password (Required to Sign)"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Enter your vault password"
+          />
+        )}
 
         <div className="text-text-theme-secondary text-sm">
           Signed by:{' '}
