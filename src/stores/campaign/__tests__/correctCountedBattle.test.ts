@@ -52,6 +52,16 @@ afterEach(resetDayWorld);
 /** The world with real campaign routes, and pilot requests answered at once. */
 async function countedBattle(earlier: Partial<ICampaign> = {}) {
   const world = await buildBattleWorld('single');
+  // The saved launch maps Alpha's damage to this roster unit.
+  useCampaignRosterStore.getState().addUnit({
+    unitId: 'unit-alpha',
+    unitRef: 'locust-lct-1v',
+    unitSource: 'canonical',
+    unitName: 'Alpha',
+    chassisVariant: 'Locust LCT-1V',
+    readiness: 'Ready',
+    pilotId: world.pilotId,
+  });
   const pilotFetch = global.fetch;
   global.fetch = jest.fn(async (url: unknown, init?: RequestInit) => {
     const path = String(url);
