@@ -257,7 +257,6 @@ export function applyPhysicalCriticalHits(options: {
         optionalRules: options.optionalRules,
         pilotAbilities: unitBefore.abilities,
         edgePointsRemaining: unitBefore.edgePointsRemaining,
-        armor: unitBefore.armor,
         destroyedLocations: unitBefore.destroyedLocations,
         lostThisPhase: lostThisPhase(
           options.events,
@@ -268,6 +267,7 @@ export function applyPhysicalCriticalHits(options: {
         turn: currentState.turn,
         unitId: options.unitId,
         criticalHitModifier: options.criticalHitModifier,
+        target: unitBefore,
         gyroType: unitBefore.gyroType,
         crewSeats: unitBefore.crewSeats,
       },

@@ -33,6 +33,7 @@ import { humanTroCriticalModifier } from '@/utils/gameplay/criticalHitResolution
 import { lostThisPhase } from '@/utils/gameplay/criticalHitResolution/phaseLosses';
 import {
   armorNegatedHit,
+  criticalRollTargetOf,
   hardenedCriticalModifier,
   phaseDamageOf,
   resolveDamage,
@@ -54,10 +55,7 @@ import {
   determineCalledHitLocation,
   determineHitLocation,
 } from '@/utils/gameplay/hitLocation';
-import {
-  getPrototypeCriticalHitModifier,
-  resolveLowProfileGlancingHit,
-} from '@/utils/gameplay/quirkModifiers';
+import { resolveLowProfileGlancingHit } from '@/utils/gameplay/quirkModifiers';
 import { criticalSlotsNow } from '@/utils/gameplay/weaponExplosion';
 import { entryAt } from '@/utils/indexed';
 
@@ -410,11 +408,7 @@ export function resolveWeaponHit(options: {
     targetBefore.componentDamage ?? buildDefaultComponentDamageState();
   const criticalHitModifier =
     lowProfileCriticalHitModifier +
-    humanTroCriticalModifier(currentState.units[unitId], targetBefore) +
-    getPrototypeCriticalHitModifier(
-      targetBefore.unitQuirks,
-      targetBefore.unitType,
-    );
+    humanTroCriticalModifier(currentState.units[unitId], targetBefore);
   const lostBefore = lostThisPhase(
     events,
     targetId,
@@ -486,7 +480,6 @@ export function resolveWeaponHit(options: {
       {
         pilotAbilities: targetBefore.abilities ?? [],
         edgePointsRemaining: damageStateAfterCriticals.edgePointsRemaining,
-        armor: damageStateAfterCriticals.armor,
         destroyedLocations: damageStateAfterCriticals.destroyedLocations,
         // This hit's own losses are not in the log yet.
         lostThisPhase: (at) =>
@@ -505,6 +498,8 @@ export function resolveWeaponHit(options: {
         turn: currentState.turn,
         unitId: targetId,
         criticalHitModifier: criticalHitModifier + modifier,
+        target: criticalRollTargetOf(damageStateAfterCriticals),
+        struckLocation: firstHit?.location as CombatLocation | undefined,
         optionalRules,
         gyroType: targetBefore.gyroType,
         crewSeats: damageStateAfterCriticals.crewSeats,

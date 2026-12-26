@@ -48,6 +48,7 @@ export const CONSTRUCTION_FIELDS = [
   'smallUnitWeaponsById',
   'terrainGear',
   'standsWithoutHeat',
+  'structureTypeByLocation',
   'targetingComputerEquipment',
   'unlikeLegsModifier',
   'tonnage',

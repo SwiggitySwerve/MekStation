@@ -14,6 +14,7 @@ import type {
   IC3NetworkState,
 } from '@/utils/gameplay/c3Network';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
+import type { StructureTypeByLocation } from '@/utils/gameplay/damage/structureTypes';
 import type {
   IActiveProbeMount,
   IECMSuiteMount,
@@ -581,6 +582,8 @@ export interface IUnitGameState {
    * no heat (MegaMek 48fcb2f64 MovePathHandler.java:3040-3047).
    */
   readonly standsWithoutHeat?: boolean;
+  /** Locations with structure that takes more or less than the damage. */
+  readonly structureTypeByLocation?: StructureTypeByLocation;
   /** What a FrankenMek's unlike legs add to every piloting roll. */
   readonly unlikeLegsModifier?: number;
   /** MASC installed; activation is explicit per combat state/intent. */

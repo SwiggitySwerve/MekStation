@@ -35,6 +35,7 @@ import type {
   INativeHitEventWriter,
 } from './nativeAttackHitEvents';
 
+import { criticalRollModifier } from './criticalHitResolution/criticalRollModifier';
 import { PILOT_DEATH_WOUND_THRESHOLD } from './damage/constants';
 import { coreRollIn, resolvePilotConsciousnessCheck } from './damage/pilot';
 import { infernoTriples, isInfernoShot } from './damage/targetHeat';
@@ -294,7 +295,11 @@ function resolveCriticals(
   const roll = roll2d6(input.d6Roller);
   const applied = applyProtoCriticalHits({
     location,
-    hits: protoCriticalHitCount(roll.total + (input.glancingModifier ?? 0)),
+    hits: protoCriticalHitCount(
+      roll.total +
+        (input.glancingModifier ?? 0) +
+        criticalRollModifier(input.targetState, location),
+    ),
     critsHit: live.critsHit[location] ?? 0,
     pilotDamageTaken: pilotDamageTaken(live, location),
   });

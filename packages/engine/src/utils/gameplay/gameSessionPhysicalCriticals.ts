@@ -69,6 +69,8 @@ export function appendPhysicalCriticalChecks<Log extends ICombatLog>(
     readonly locations: readonly CombatLocation[];
     readonly d6Roller: D6Roller;
     readonly criticalHitModifier?: number;
+    /** The armor struck, where that is a torso's rear. */
+    readonly struckLocation?: CombatLocation;
     /** Critical hits done; rolled for when left out. */
     readonly hits?: number;
     /** The physical phase when left out. */
@@ -91,7 +93,6 @@ export function appendPhysicalCriticalChecks<Log extends ICombatLog>(
         optionalRules: current.config.optionalRules,
         pilotAbilities: unit.abilities,
         edgePointsRemaining: unit.edgePointsRemaining,
-        armor: unit.armor,
         destroyedLocations: unit.destroyedLocations,
         lostThisPhase: lostThisPhase(
           current.events,
@@ -102,6 +103,8 @@ export function appendPhysicalCriticalChecks<Log extends ICombatLog>(
         turn: current.currentState.turn,
         unitId: options.unitId,
         criticalHitModifier: options.criticalHitModifier,
+        target: unit,
+        struckLocation: options.struckLocation,
         gyroType: unit.gyroType,
         crewSeats: unit.crewSeats,
       },

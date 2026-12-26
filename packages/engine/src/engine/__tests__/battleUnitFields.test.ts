@@ -115,6 +115,9 @@ const SOURCE = {
   hasIndustrialStructure: {
     unit: `${MEKS}/1-age-of-war/advanced/Peacekeeper PK-6 SecurityMech`,
   },
+  structureTypeByLocation: {
+    unit: `${MEKS}/6-dark-age/advanced/Hunchback HBK-7R`,
+  },
   standsWithoutHeat: {
     unit: `${MEKS}/1-age-of-war/standard/Lumberjack LM1-A`,
   },
