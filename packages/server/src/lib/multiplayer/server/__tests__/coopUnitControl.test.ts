@@ -760,21 +760,4 @@ describe('versus matches', () => {
       expect(battle.state.result).toMatchObject({ winner: other });
     },
   );
-
-  it('keep the host forfeit that ends the game for a missing rival', async () => {
-    await open({ versus: true });
-    await battle.drop('guest');
-    expect(accepted(await battle.order('host', { kind: 'ForfeitMatch' }))).toBe(
-      true,
-    );
-    expect(battle.state.result).toMatchObject({ winner: 'player' });
-  });
-
-  it('still concede for the missing side', async () => {
-    await open({ versus: true });
-    await battle.lose('guest');
-    expect(await changes()).toEqual([]);
-    expect(await battle.ended()).toBe(true);
-    expect(battle.sockets.get('host')!.kinds()).toContain('SeatTimedOut');
-  });
 });

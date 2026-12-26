@@ -406,7 +406,7 @@ describe('a correction in a battle with hidden information', () => {
     await ledByWatcher(store);
     const { news } = await ordered(
       store,
-      [BLUE, RED],
+      [BLUE, RED, MASTER],
       order([heat('red-2'), ammo('red-2')]),
     );
     expect(shownTo(news(RED))).toEqual([heat('red-2'), ammo('red-2')]);

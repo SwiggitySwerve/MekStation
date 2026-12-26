@@ -17,7 +17,7 @@ import {
 import { TURN_STAGE_NAMES } from '@/utils/gameplay/turnStageNames';
 import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 
-import { sideName } from '../sideLook';
+import { lobbySideName, sideName, type LobbySideNames } from '../sideLook';
 
 /** Shared by local and hosted turns so passing reads the same in both. */
 export const EARLY_MELEE_GUIDANCE =
@@ -64,10 +64,10 @@ function stageName(phase: GamePhase, early: boolean): string {
   return early ? 'Early Melee' : TURN_STAGE_NAMES[phase];
 }
 
-export function turnStage(state: IGameState): string {
+export function turnStage(state: IGameState, names?: LobbySideNames): string {
   if (state.status === GameStatus.Completed)
     return state.result
-      ? battleOutcomeLabel(state.result.winner, battleSides(state.units))
+      ? battleOutcomeLabel(state.result.winner, battleSides(state.units), names)
       : 'Complete';
   return stageName(state.phase, isEarlyPhysical(state));
 }
@@ -87,8 +87,11 @@ export function turnSideLabel(
 export function battleOutcomeLabel(
   winner: GameSide | 'draw',
   sides?: readonly GameSide[],
+  names?: LobbySideNames,
 ): string {
-  return winner === 'draw' ? 'Draw' : `${turnSideLabel(winner, sides)} wins`;
+  return winner === 'draw'
+    ? 'Draw'
+    : `${lobbySideName(winner, sides, names)} wins`;
 }
 
 /** Title-case a morale level for display (`ROUTED` → `Routed`). */

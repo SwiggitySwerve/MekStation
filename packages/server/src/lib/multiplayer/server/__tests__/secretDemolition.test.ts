@@ -305,7 +305,9 @@ it('tells a player who was away of the charges when they come back after the end
   );
   await battle.drop('host');
   expect(
-    refusals(await battle.order('guest', { kind: 'ForfeitMatch' })),
+    refusals(
+      await battle.order('guest', { kind: 'Concede', side: 'opponent' }),
+    ),
   ).toEqual([]);
 
   const socket = crewSocket();

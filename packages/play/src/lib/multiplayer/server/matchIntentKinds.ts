@@ -48,11 +48,13 @@ export const MATCH_INTENT_KINDS = {
   SetReady: { route: 'lobby', hostOnly: false, statuses: ['lobby'] },
   PickUnit: { route: 'lobby', hostOnly: false, statuses: ['lobby'] },
   LaunchMatch: { route: 'lobby', hostOnly: true, statuses: ['lobby'] },
-  MarkSeatAi: { route: 'lobby', hostOnly: true, statuses: ['active'] },
-  TakeOver: { route: 'lobby', hostOnly: true, statuses: ['active'] },
-  // Makes a side lose. Between players that is the rival side while all of it
-  // is missing; in a co-op mission it is the host's own. A lobby has no battle
-  // to win, so the order is for a match in progress.
+  // Who may give these depends on who is away: `awayDeciders`.
+  MarkSeatAi: { route: 'lobby', hostOnly: false, statuses: ['active'] },
+  TakeOver: { route: 'lobby', hostOnly: false, statuses: ['active'] },
+  MarkAway: { route: 'lobby', hostOnly: false, statuses: ['active'] },
+  EndAway: { route: 'lobby', hostOnly: false, statuses: ['active'] },
+  // The host of a co-op mission gives up for everyone. A lobby has no battle
+  // to lose, so the order is for a match in progress.
   ForfeitMatch: { route: 'lobby', hostOnly: true, statuses: ['active'] },
   RewindRequest: { route: 'rewind' },
 } as const satisfies Record<IIntentPayload['kind'], IntentPolicy>;

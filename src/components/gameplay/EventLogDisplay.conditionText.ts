@@ -278,12 +278,12 @@ const FOUND: Record<IUnitRevealedPayload['detail'], string> = {
 const COMMAND_CHANGED_BY: Record<IUnitControlChangedPayload['reason'], string> =
   {
     'owner-disconnected':
-      'Command changed: player lost connection, a teammate stands in',
+      'Command changed: player is away, a teammate stands in',
     'controller-disconnected':
-      'Command changed: stand-in lost connection, another teammate stands in',
+      'Command changed: stand-in is away, another teammate stands in',
     'owner-returned': 'Command changed: player is back',
     'given-to-computer':
-      'Command changed: player lost connection, the computer takes over',
+      'Command changed: player is away, the computer stands in',
   };
 
 function correctedLocation({

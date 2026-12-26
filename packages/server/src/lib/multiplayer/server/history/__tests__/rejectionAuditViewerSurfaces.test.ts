@@ -373,6 +373,16 @@ describe('live-path rejection across viewer surfaces', () => {
   }
 
   it("keeps another player's later reconnect baseline and full export free of the refusal", async () => {
+    // Only a player's first page tells the others that they are here; both
+    // joins compared below are further ones.
+    await host.handleSessionJoin(
+      makeSocket(),
+      PLAYER_B_ROW.principalId,
+      undefined,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     const before = makeSocket();
     await host.handleSessionJoin(
       before,
@@ -652,7 +662,8 @@ describe('live-path rejection across viewer surfaces', () => {
         undefined,
         REPLAY_FIDELITY_READER_MAX_VERSION,
       );
-      socket.sent.length = 0;
+      // Everybody was told that the owner is here.
+      for (const { sent } of [socket, other, spectator]) sent.length = 0;
       const first = bridges[0];
       if (!first) throw new Error('missing original client socket');
       expect(

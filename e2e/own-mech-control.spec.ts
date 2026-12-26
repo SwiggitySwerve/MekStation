@@ -1,8 +1,9 @@
 /**
  * Two people on one side of a hosted match. Each orders only their own
  * 'Mech, a forged order for the other's is refused, the host corrects a value,
- * and takes over for a player who dropped out until that player returns. In a
- * match for two the host corrects a shot and a kick at a tank.
+ * and takes over for a player who dropped out until that player returns. When
+ * nobody of a side is there, the battle waits longer than the old minute until
+ * the others agree on the computer. In a match for two the host corrects a shot and a kick at a tank.
  */
 import {
   expect,
@@ -98,7 +99,7 @@ test('each player commands their own unit and the host can take over', async ({
   browser,
   request,
 }, info) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   const ids: string[] = [];
   const [dana, bea, cal] = await Promise.all(
     [0, 1, 2].map(() => openContextPage(browser)),
@@ -205,7 +206,7 @@ test('each player commands their own unit and the host can take over', async ({
     await expect(pass(bea)).toBeEnabled({ timeout: 20_000 });
     await expect(pass(dana)).toHaveCount(0);
 
-    // Bea drops out while their 'Mech is up. Only the host may take over.
+    // Bea drops out while their 'Mech is up. Only the teammate may take over.
     await bea.goto('about:blank');
     const takeOver = dana.getByRole('button', { name: 'Take Over For Bea' });
     await expect(takeOver).toBeVisible({ timeout: 20_000 });
@@ -215,9 +216,10 @@ test('each player commands their own unit and the host can take over', async ({
     await picture(cal, info, 'waiting-for-player');
     await takeOver.click();
     await expect(dana.getByTestId('unit-control-notice')).toContainText(
-      'Bea lost connection. You now command',
+      'Bea is away. You now command',
     );
     await expect(pass(dana)).toBeEnabled();
+    await expect(dana.getByText('Your command is awaiting')).toHaveCount(0);
     await picture(dana, info, 'taken-over');
 
     // Bea is back at once, but commands again from the next phase.
@@ -240,9 +242,77 @@ test('each player commands their own unit and the host can take over', async ({
     await dana.getByTestId('event-log-toggle').click();
     // Rows wait for the computer's move to finish on the map.
     const log = dana.getByTestId('event-log-content');
-    await expect(log).toContainText('player lost connection');
+    await expect(log).toContainText('player is away');
     await expect(log).toContainText('player is back', { timeout: 20_000 });
     await picture(dana, info, 'battle-log');
+    await closeBattlePanel(dana);
+
+    // Cal is alone on their side and stays away longer than a minute. Nobody
+    // loses, and the two others have to agree on the computer.
+    await cal.goto('about:blank');
+    const left = Date.now();
+    const wait = dana.getByTestId('match-pause-overlay');
+    await expect(wait).toContainText('Waiting for Cal to come back.', {
+      timeout: 20_000,
+    });
+    await picture(dana, info, 'nobody-loses');
+    await expect
+      .poll(() => Date.now() - left, { timeout: 90_000, intervals: [1000] })
+      .toBeGreaterThan(65_000);
+    await expect(wait).toBeVisible();
+    const computer = { name: 'Let The Computer Play For Cal' };
+    await wait.getByRole('button', computer).click();
+    await expect(wait).toContainText('Waiting for the answer of Bea.');
+    const asked = bea.getByTestId('match-pause-overlay');
+    await expect(asked).toContainText('Dana chose the computer.');
+    await picture(dana, info, 'waiting-for-answer');
+    await picture(bea, info, 'asked-to-agree');
+    await asked.getByRole('button', computer).click();
+    await expect(wait).toHaveCount(0, { timeout: 20_000 });
+    await expect(bea.getByTestId('unit-control-notice')).toContainText(
+      'Cal is away. The computer now commands',
+    );
+
+    // Back on their page, Cal commands again from the next phase.
+    await cal.goto(`/multiplayer/lobby/${room}`);
+    const news = cal.getByTestId('unit-control-notice');
+    await expect(news).toContainText('The computer commands', {
+      timeout: 30_000,
+    });
+    await picture(cal, info, 'computer-stands-in');
+    const passes = [pass(dana), pass(bea), battleAdvance(dana)];
+    await expect
+      .poll(
+        async () => {
+          if ((await news.innerText()).includes('Welcome back.')) return true;
+          for (const button of passes)
+            if ((await button.count()) && (await button.isEnabled())) {
+              await button.click();
+              break;
+            }
+          return false;
+        },
+        { timeout: 60_000, intervals: [500] },
+      )
+      .toBe(true);
+
+    // Bea looks away without closing the page, and one press brings them back.
+    await openBattleDetails(dana, 'Match Details');
+    await dana.getByRole('button', { name: 'Mark Bea as Away' }).click();
+    // They are asked first, and are away after thirty seconds of silence.
+    await expect(bea.getByRole('button', { name: 'I Am Here' })).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(
+      dana.getByText('Bea is asked whether they are there.').first(),
+    ).toBeVisible();
+    await picture(bea, info, 'are-you-there');
+    await expect(wait).toHaveCount(0);
+    const back = bea.getByRole('button', { name: 'I Am Back' });
+    await expect(back).toBeVisible({ timeout: 45_000 });
+    await picture(bea, info, 'marked-as-away');
+    await back.click();
+    await expect(wait).toHaveCount(0, { timeout: 20_000 });
   } finally {
     await Promise.all([dana, bea, cal].map((page) => page.context().close()));
     await deleteIdentities(request, ids);

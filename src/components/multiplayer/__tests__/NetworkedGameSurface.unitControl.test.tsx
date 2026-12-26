@@ -3,7 +3,13 @@
  * offered only for a unit this player commands.
  */
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 
 import type { IMatchPausedInfo } from '@/hooks/useMultiplayerSession';
 import type {
@@ -11,6 +17,7 @@ import type {
   IUnitControlChangedPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
+import type { IAwayState } from '@/types/multiplayer/Protocol';
 
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import {
@@ -33,6 +40,7 @@ import {
 
 import { NetworkedGameSurface } from '../NetworkedGameSurface';
 import { MatchPauseOverlay } from '../NetworkedGameSurface.overlays';
+import { useNativeDialogStub } from './nativeDialog.test-support';
 
 jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 
@@ -118,7 +126,7 @@ function renderFor(
   session: IGameSession,
   hostPlayerId = 'pid_host',
   away?: string,
-  onTakeOver = jest.fn(),
+  onAway = jest.fn(),
 ) {
   render(
     <NetworkedGameSurface
@@ -138,7 +146,7 @@ function renderFor(
             }
           : null
       }
-      onTakeOver={onTakeOver}
+      onAway={onAway}
       closedInfo={null}
       intentError={null}
       onClearIntentError={jest.fn()}
@@ -166,11 +174,11 @@ describe('co-op unit control on the battle screen', () => {
   it.each([
     [
       'pid_host',
-      'A teammate lost connection. You now command Atlas and Locust until they return.',
+      'A teammate is away. You now command Atlas and Locust until they return.',
     ],
     [
       'pid_ally',
-      'A player lost connection. The host now commands Atlas and Locust until they return.',
+      'A player is away. The host now commands Atlas and Locust until they return.',
     ],
     [
       'pid_guest',
@@ -193,12 +201,15 @@ describe('co-op unit control on the battle screen', () => {
   });
 
   it('lets the host take over a missing player at once', () => {
-    const onTakeOver = jest.fn();
-    renderFor('pid_ally', battle, 'pid_ally', 'coop:pid_guest', onTakeOver);
+    const onAway = jest.fn();
+    renderFor('pid_ally', battle, 'pid_ally', 'coop:pid_guest', onAway);
     fireEvent.click(
       screen.getByRole('button', { name: /^Take Over .*Atlas.*Locust/ }),
     );
-    expect(onTakeOver).toHaveBeenCalledWith('coop:pid_guest');
+    expect(onAway).toHaveBeenCalledWith({
+      kind: 'TakeOver',
+      slotId: 'coop:pid_guest',
+    });
   });
 
   it.each([
@@ -280,10 +291,11 @@ describe('co-op pause overlay', () => {
     expect(screen.queryByTestId('match-pause-countdown')).toBeNull();
   });
 
-  it('keeps versus seats by name without the takeover promise', () => {
-    pause(30_000, ['bravo-1']);
+  it('says of a hosted match that nobody loses for being away', () => {
+    pause(0, ['bravo-1']);
     const overlay = screen.getByTestId('match-pause-overlay');
-    expect(overlay).toHaveTextContent('Waiting for bravo-1 to reconnect.');
+    expect(overlay).toHaveTextContent('Waiting for bravo-1 to come back.');
+    expect(overlay).toHaveTextContent('nobody loses for being away');
     expect(overlay).not.toHaveTextContent('teammate');
   });
 });
@@ -314,11 +326,10 @@ describe('two players on one side of a hosted match', () => {
   const pausedFor = (...pendingSlots: string[]): IMatchPausedInfo => ({
     reason: 'peer-pending',
     pendingSlots,
-    graceRemainingMs: 30_000,
+    graceRemainingMs: 0,
     pendingExpiresAtMs: null,
   });
-  const onTakeOver = jest.fn();
-  const onMarkSeatAi = jest.fn();
+  const onAway = jest.fn();
   const onSendGameIntent = jest.fn(() => true);
   beforeEach(() => {
     jest.clearAllMocks();
@@ -329,6 +340,7 @@ describe('two players on one side of a hosted match', () => {
     playerId: string,
     session: IGameSession = battle,
     pausedInfo: IMatchPausedInfo | null = null,
+    away?: IAwayState,
   ) {
     render(
       <NetworkedGameSurface
@@ -344,8 +356,9 @@ describe('two players on one side of a hosted match', () => {
         intentError={null}
         onClearIntentError={jest.fn()}
         onSendGameIntent={onSendGameIntent}
-        onTakeOver={onTakeOver}
-        onMarkSeatAi={onMarkSeatAi}
+        onAway={onAway}
+        away={away}
+        disconnectedSlots={pausedInfo?.pendingSlots}
       />,
     );
   }
@@ -411,7 +424,7 @@ describe('two players on one side of a hosted match', () => {
     );
     show('pid_cal', taken);
     expect(notice()).toHaveTextContent(
-      'Bea lost connection. Dana now commands Locust until they return.',
+      'Bea is away. Dana now commands Locust until they return.',
     );
   });
 
@@ -427,64 +440,233 @@ describe('two players on one side of a hosted match', () => {
   });
 
   describe('while a player is away', () => {
+    useNativeDialogStub();
     const overlay = () => within(screen.getByTestId('match-pause-overlay'));
 
-    it('lets the host take over a teammate', () => {
-      show('pid_dana', battle, pausedFor('alpha-2'));
-      expect(screen.getByTestId('match-pause-overlay')).toHaveTextContent(
-        'Waiting for Bea to reconnect.',
+    const press = (name: string) =>
+      fireEvent.click(overlay().getByRole('button', { name }));
+    const text = () => screen.getByTestId('match-pause-overlay');
+
+    it('lets a teammate take over, who need not be the host', () => {
+      show('pid_bea', battle, pausedFor('alpha-1'));
+      expect(text()).toHaveTextContent('Waiting for Dana to come back.');
+      expect(text()).toHaveTextContent(
+        'You decide who plays for Dana meanwhile.',
       );
-      expect(screen.getByTestId('match-pause-overlay')).toHaveTextContent(
-        'a teammate commands their unit until they return',
-      );
-      fireEvent.click(
-        overlay().getByRole('button', { name: 'Take Over For Bea' }),
-      );
-      expect(onTakeOver).toHaveBeenCalledWith('alpha-2');
-      expect(
-        overlay().getByRole('button', {
-          name: 'Let The Computer Play For Bea',
-        }),
-      ).toBeEnabled();
+      press('Take Over For Dana');
+      expect(onAway).toHaveBeenLastCalledWith({
+        kind: 'TakeOver',
+        slotId: 'alpha-1',
+        playerId: 'pid_bea',
+      });
+      press('Let The Computer Play For Dana');
+      expect(onAway).toHaveBeenLastCalledWith({
+        kind: 'MarkSeatAi',
+        slotId: 'alpha-1',
+      });
     });
 
-    it('offers the host only the computer for the other side', () => {
-      show('pid_dana', battle, pausedFor('bravo-1'));
+    it('asks the other side only for the computer, and all of them', () => {
+      show('pid_dana', battle, pausedFor('bravo-1'), {
+        marked: [],
+        votes: [{ slotId: 'bravo-1', by: 'pid_bea', standIn: 'computer' }],
+      });
       expect(overlay().queryByRole('button', { name: /Take Over/ })).toBeNull();
-      expect(
-        overlay().getByRole('button', {
-          name: 'Let The Computer Play For Cal',
-        }),
-      ).toBeEnabled();
-      expect(screen.getByTestId('match-pause-overlay')).toHaveTextContent(
-        'their side loses the battle',
+      expect(text()).toHaveTextContent(
+        'You and Bea decide together who plays for Cal meanwhile.',
       );
+      expect(text()).toHaveTextContent('Bea chose the computer.');
+      press('Let The Computer Play For Cal');
+      expect(onAway).toHaveBeenCalledTimes(1);
     });
 
-    it('names a player on two sides once and takes over on the shared one', () => {
+    it('waits for the other answer, and may mark who does not give it', () => {
+      show('pid_dana', battle, pausedFor('bravo-1'), {
+        marked: [],
+        votes: [{ slotId: 'bravo-1', by: 'pid_dana', standIn: 'computer' }],
+      });
+      expect(text()).toHaveTextContent('You chose the computer.');
+      expect(text()).toHaveTextContent('Waiting for the answer of Bea.');
+      expect(overlay().queryByRole('button', { name: /Computer/ })).toBeNull();
+      press('Mark Bea as Away');
+      expect(onAway).toHaveBeenCalledWith({
+        kind: 'MarkAway',
+        slotId: 'alpha-2',
+      });
+    });
+
+    it('names a player on two sides once and asks for each side', () => {
       seats = [
         seat('alpha-1', 'Alpha', ['pid_cal', 'Cal']),
         seat('alpha-2', 'Alpha', ['pid_dana', 'Dana']),
         seat('bravo-1', 'Bravo', ['pid_cal', 'Cal']),
       ];
       show('pid_dana', battle, pausedFor('bravo-1', 'alpha-1'));
-      expect(screen.getByTestId('match-pause-overlay')).toHaveTextContent(
-        'Waiting for Cal to reconnect.',
-      );
-      fireEvent.click(
-        overlay().getByRole('button', { name: 'Take Over For Cal' }),
-      );
-      expect(onTakeOver).toHaveBeenCalledWith('alpha-1');
+      expect(text()).toHaveTextContent('Waiting for Cal to come back.');
       expect(
-        overlay().getByRole('button', {
-          name: 'Let The Computer Play For Cal',
-        }),
-      ).toBeEnabled();
+        overlay()
+          .getAllByRole('button', { name: /For Cal/ })
+          .map(({ textContent }) => textContent),
+      ).toEqual([
+        'Take Over For Cal (Alpha)',
+        'Let The Computer Play For Cal (Alpha)',
+        'Let The Computer Play For Cal (Bravo)',
+      ]);
     });
 
-    it('offers nothing to a player who is not the host', () => {
+    it('tells everybody else who decides', () => {
       show('pid_cal', battle, pausedFor('alpha-2'));
+      expect(text()).toHaveTextContent(
+        'Dana decides who plays for Bea meanwhile.',
+      );
       expect(overlay().queryByRole('button', { name: /For Bea/ })).toBeNull();
+    });
+
+    it('lets a player without a teammate here concede, after a question', () => {
+      show('pid_cal', battle, pausedFor('alpha-2'));
+      press('Concede');
+      fireEvent.click(screen.getByTestId('concede-button-confirm'));
+      expect(onSendGameIntent).toHaveBeenCalledTimes(1);
+      cleanup();
+      show('pid_dana', battle, pausedFor('alpha-2'));
+      expect(overlay().getByRole('button', { name: 'Concede' })).toBeVisible();
+      cleanup();
+      // Bea is here and still fights.
+      show('pid_dana', battle, pausedFor('bravo-1'));
+      expect(overlay().queryByRole('button', { name: 'Concede' })).toBeNull();
+    });
+
+    it('offers a choice again that everybody made and nobody carried out', () => {
+      show('pid_dana', battle, pausedFor('alpha-2'), {
+        marked: [],
+        votes: [{ slotId: 'alpha-2', by: 'pid_dana', standIn: 'computer' }],
+      });
+      press('Let The Computer Play For Bea');
+      expect(onAway).toHaveBeenLastCalledWith({
+        kind: 'MarkSeatAi',
+        slotId: 'alpha-2',
+      });
+    });
+
+    describe('with a game master who only leads', () => {
+      beforeEach(() => {
+        seats = [
+          ...everyone.map((each) =>
+            each.slotId === 'alpha-1'
+              ? {
+                  ...each,
+                  occupant: { playerId: 'pid_eve', displayName: 'Eve' },
+                }
+              : each,
+          ),
+          {
+            ...seat('spectator-1', 'Alpha', ['pid_dana', 'Dana']),
+            kind: 'spectator' as const,
+          },
+        ];
+      });
+
+      it('lets them alone name a teammate or the computer', () => {
+        show('pid_dana', battle, pausedFor('alpha-2'));
+        press('Let Eve Play For Bea');
+        expect(onAway).toHaveBeenCalledWith({
+          kind: 'TakeOver',
+          slotId: 'alpha-2',
+          playerId: 'pid_eve',
+        });
+        cleanup();
+        show('pid_eve', battle, pausedFor('alpha-2'));
+        expect(text()).toHaveTextContent('Dana decides who plays for Bea');
+        expect(overlay().queryByRole('button', { name: /For Bea/ })).toBeNull();
+      });
+
+      it('names them when the battle waits for them', () => {
+        show('pid_cal', battle, pausedFor('spectator-1'));
+        expect(text()).toHaveTextContent(
+          'Waiting for Dana (Game Master) to come back.',
+        );
+      });
+    });
+  });
+
+  describe('a player who is connected but does not answer', () => {
+    const marked = { marked: ['pid_bea'], votes: [] };
+
+    it('is marked in Match Details by who decides', () => {
+      show('pid_dana');
+      openDetails();
+      fireEvent.click(screen.getByRole('button', { name: 'Mark Bea as Away' }));
+      expect(onAway).toHaveBeenCalledWith({
+        kind: 'MarkAway',
+        slotId: 'alpha-2',
+      });
+    });
+
+    it('is back with one press, or with anything they do', () => {
+      show('pid_bea', battle, pausedFor('alpha-2'), marked);
+      expect(screen.getByTestId('match-pause-overlay')).toHaveTextContent(
+        'You are marked as away.',
+      );
+      expect(screen.getByTestId('match-pause-overlay')).not.toHaveTextContent(
+        'Waiting for',
+      );
+      expect(
+        within(screen.getByTestId('match-pause-overlay')).getByRole('button', {
+          name: 'I Am Back',
+        }),
+      ).toBeVisible();
+      fireEvent.pointerDown(document.body);
+      expect(onAway).toHaveBeenCalledWith({ kind: 'EndAway' });
+    });
+
+    it('reads it on the board while somebody plays for them', () => {
+      show('pid_bea', battle, null, marked);
+      expect(screen.getByText('You are marked as away.')).toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: 'I Am Back' }));
+      expect(onAway).toHaveBeenCalledWith({ kind: 'EndAway' });
+    });
+
+    it.each([
+      ['while the battle runs', null],
+      ['while it waits for somebody else', pausedFor('bravo-1')],
+    ])('is asked first, and everybody sees it, %s', (_when, paused) => {
+      const asked = { marked: [], votes: [], asked: ['pid_bea'] };
+      show('pid_bea', battle, paused, asked);
+      expect(
+        screen.getByText(
+          'Are you there? Without an answer you are marked as away in 30 seconds.',
+        ),
+      ).toBeVisible();
+      expect(screen.getByRole('button', { name: 'I Am Here' })).toBeVisible();
+      fireEvent.keyDown(document.body, { key: 'a' });
+      expect(onAway).toHaveBeenCalledWith({ kind: 'EndAway' });
+      cleanup();
+      show('pid_dana', battle, paused, asked);
+      expect(
+        screen.getByText(/^Bea is asked whether they are there\./),
+      ).toBeVisible();
+      expect(
+        screen.queryByRole('button', { name: 'Mark Bea as Away' }),
+      ).toBeNull();
+    });
+
+    it('is asked about in the open, by all who have to agree', () => {
+      const asked = {
+        marked: [],
+        votes: [{ slotId: 'bravo-1', by: 'pid_dana', standIn: null }],
+      };
+      show('pid_bea', battle, null, asked);
+      expect(screen.getByText('Dana asked to mark Cal as away.')).toBeVisible();
+      fireEvent.click(
+        screen.getAllByRole('button', { name: 'Mark Cal as Away' })[0],
+      );
+      expect(onAway).toHaveBeenCalledWith({
+        kind: 'MarkAway',
+        slotId: 'bravo-1',
+      });
+      cleanup();
+      show('pid_cal', battle, null, asked);
+      expect(screen.getByText('Dana asked to mark you as away.')).toBeVisible();
     });
   });
 });

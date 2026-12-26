@@ -23,6 +23,7 @@ import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventH
 import { revisionForMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
+import { fieldCommands, matchUnitOwners } from '@/lib/multiplayer/unitCommand';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -34,6 +35,7 @@ import {
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { makeTempFolder } from '@/test-utils/tempFolders';
 import {
+  COMPUTER_CONTROLLER,
   GameEventType,
   type GamePhase,
 } from '@/types/gameplay/GameSessionInterfaces';
@@ -173,6 +175,8 @@ export class CrewBattle {
   private dir = '';
   private orders = 0;
   private owners = OWNERS;
+  /** Players on both sides: the side that won the initiative chooses. */
+  private rivals = false;
   /**
    * A recovered host rolls the server's private dice. They are seeded here like
    * those of the first host, or chance could end a battle after a restart.
@@ -215,6 +219,7 @@ export class CrewBattle {
       throw new Error('fixture unit creation failed');
     const unitRef = created.data.id;
     if (options.teams) this.owners = TEAM_OWNERS;
+    this.rivals = Boolean(options.teams || options.versus);
     const deploying = options.teams
       ? Object.values(TEAM_OWNERS)
       : options.versus
@@ -421,14 +426,26 @@ export class CrewBattle {
   commander = (unitId: string): string =>
     this.state.units[unitId].controllerPlayerId ?? this.owners[unitId];
 
+  /** The players who command a unit of the side on the field. */
+  private async commandersOf(side: string): Promise<readonly string[]> {
+    const meta = await this.store.getMatchMeta(CREW_MATCH);
+    const { units } = this.host.getSessionForTests();
+    return fieldCommands(matchUnitOwners(meta, units), this.state.units)
+      .filter((unit) => unit.side === side)
+      .map(({ commander }) => commander)
+      .filter((commander) => commander !== COMPUTER_CONTROLLER);
+  }
+
   /** Pass through the current phase and enter the next one. */
   async nextPhase(by: string): Promise<void> {
     await this.passUntil(() => this.activeUnitId === null);
     const winner = pendingInitiativeWinner(this.host.getSessionForTests());
     const chooser =
-      winner === null || this.owners === OWNERS
+      winner === null || !this.rivals
         ? by
-        : this.commander(winner === 'player' ? 'unit-host' : 'unit-guest');
+        : ((await this.commandersOf(winner))[0] ??
+          // A match without seats names no owner.
+          this.commander(winner === 'player' ? 'unit-host' : 'unit-guest'));
     const errors = refusals(
       await this.order(chooser, {
         kind: 'AdvancePhase',

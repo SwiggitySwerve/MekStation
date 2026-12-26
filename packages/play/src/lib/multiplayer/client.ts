@@ -625,7 +625,6 @@ const SERVER_MESSAGE_HANDLERS: Record<
   OwnPicks: forwardFrame,
   MatchPaused: forwardFrame,
   MatchResumed: forwardFrame,
-  SeatTimedOut: forwardFrame,
   HostMigrated: forwardFrame,
   CampaignSnapshot: forwardFrame,
   CampaignEvent: forwardFrame,
