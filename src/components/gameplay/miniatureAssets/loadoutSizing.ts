@@ -6,6 +6,7 @@
 import type { ISeatHardpoint } from '../miniatureHierarchy/hardpoints';
 import type { ModuleStyle } from './weapons';
 
+import { openCradles } from './seatCradle';
 import { isLauncherStyle } from './weapons/layout';
 import {
   artistReach,
@@ -120,8 +121,12 @@ function twins(
 
 /** The size of the gun on each seat, given every gun of the mech. */
 export function loadoutSizing(guns: Guns, sizing: IGunSizing): SeatSizing {
-  const found = twins(guns);
+  const occupied = Array.from(guns);
+  const found = twins(occupied);
+  const cradles = openCradles(occupied, sizing);
   return (seat) => {
+    const cradle = cradles.get(seat.id);
+    if (cradle) return { ...sizing, cradle };
     const twin = found.get(seat.id);
     if (!twin) return sizing;
     return { ...sizing, twinReach: artistReach(twin.giver, twin.style) };

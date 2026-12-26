@@ -13,6 +13,7 @@ import {
   HEEL_INSET,
   type IBarrelFit,
   type ISeatHardpoint,
+  type ISeatSaddle,
 } from '../miniatureHierarchy/hardpoints';
 import { G } from '../miniatureWorkshop/sculpture/sculpt';
 import { groupBounds } from './surfaces';
@@ -58,6 +59,9 @@ export interface IGunSizing {
    * from where it stands to its muzzle, for the one gun being drawn. It
    * takes the place of the table's length. See loadoutSizing.ts. */
   readonly twinReach?: number;
+  /** Where a gun stands on its half of a shared cradle, and that half, in
+   * body units. See seatCradle.ts. */
+  readonly cradle?: { readonly x: number; readonly saddle: ISeatSaddle };
 }
 
 /** Factors on the module at scale 1, giving body units. */
@@ -158,6 +162,17 @@ export function gunExtents(
     height: size[1] * across,
     length: size[2] * (twinReach === undefined ? along : twinReach / size[3]),
   };
+}
+
+/** The size of a gun on this seat. A round housing is as high as it is wide. */
+export function seatedExtents(
+  seat: Pick<ISeatHardpoint, 'extraPoint'>,
+  style: ModuleStyle,
+  level: MountLevel,
+  sizing: IGunSizing,
+): IGunBox {
+  const box = gunExtents(style, level, sizing);
+  return seat.extraPoint?.drum === style ? { ...box, height: box.width } : box;
 }
 
 /** The larger of the two detail levels, so a point fits or fails alike at

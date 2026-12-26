@@ -128,6 +128,7 @@ export function* galleryPrints(
       waist,
       cockpit,
       rigid: !!rigid,
+      ...(entry.bare ? { bare: true } : {}),
       sections: physicalSectionsForBody(stockId, configuration),
       rearLocations: [...rearLocations],
     };

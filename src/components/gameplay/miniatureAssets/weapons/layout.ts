@@ -61,6 +61,18 @@ export function launcherOpenings(style: ModuleStyle): number {
   return rating;
 }
 
+/** Tubes per row, top to bottom, of the styles that can lie in a round
+ * housing (drumRack.ts) where a point asks for one. */
+export const DRUM_ROWS: Readonly<
+  Partial<Record<ModuleStyle, readonly number[]>>
+> = {
+  'missile.lrm.s2.r10': [3, 4, 3],
+};
+
+export function hasDrum(style: string): boolean {
+  return Object.hasOwn(DRUM_ROWS, style);
+}
+
 /** Which way columns are counted, which way rows run, and the bore. */
 const { Across: A, Down: D, Outward: O } = LayoutDirection;
 const GRID_AXES: Record<
