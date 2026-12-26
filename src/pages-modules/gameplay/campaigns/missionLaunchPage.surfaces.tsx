@@ -304,10 +304,9 @@ export function CoopMissionLaunchSurface({
   const facts = battle
     ? battleFacts(battle, loadedCampaign, () => groundText)
     : [];
-  const joinGoal =
-    guest && !battleOpen
-      ? facts.find(({ label }) => label === 'Goal')
-      : undefined;
+  const launchGoal = battleOpen
+    ? undefined
+    : facts.find(({ label }) => label === 'Goal');
   const disabled =
     isLaunching ||
     (!guest &&
@@ -345,6 +344,8 @@ export function CoopMissionLaunchSurface({
           )}
         </div>
         <div className="min-w-0 space-y-3 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+          {nobodyCanFight && <NobodyCanFight campaign={loadedCampaign} />}
+          {children}
           {!guest && (
             <MissionHiddenControl
               hidden={hidden}
@@ -352,8 +353,6 @@ export function CoopMissionLaunchSurface({
               onChange={onHiddenChange}
             />
           )}
-          {nobodyCanFight && <NobodyCanFight campaign={loadedCampaign} />}
-          {children}
           {airBarsForce ? (
             <Notice tone="warning" data-testid="coop-launch-air-bars-force">
               A deploying force holds a unit that cannot fight in this
@@ -401,23 +400,28 @@ export function CoopMissionLaunchSurface({
           ) : null}
           {!battleOpen && (
             <div className="flex flex-wrap items-center justify-end gap-2">
-              {guest && (
-                <div className="min-w-0 flex-[1_1_12rem] text-sm [overflow-wrap:anywhere]">
-                  {joinGoal && (
-                    <p className="text-text-theme-primary mb-1">
-                      <strong>{joinGoal.label}</strong> ·{' '}
-                      <span>{joinGoal.value}</span>
+              {(guest || launchGoal) && (
+                <div
+                  id="coop-launch-context"
+                  className={`min-w-0 text-sm [overflow-wrap:anywhere] ${guest ? 'flex-[1_1_12rem]' : 'basis-full sm:flex-1'}`}
+                >
+                  {launchGoal && (
+                    <p className="text-text-theme-primary">
+                      <strong>{launchGoal.label}</strong> ·{' '}
+                      <span>{launchGoal.value}</span>
                     </p>
                   )}
-                  <p
-                    id="coop-join-guidance"
-                    className="text-text-theme-secondary"
-                  >
-                    <span>The host starts this mission.</span>{' '}
-                    {localChoice === 'deploy'
-                      ? 'Join opens the battle if it’s ready.'
-                      : 'Join returns you to the campaign.'}
-                  </p>
+                  {guest && (
+                    <p
+                      id="coop-join-guidance"
+                      className="text-text-theme-secondary mt-1"
+                    >
+                      <span>The host starts this mission.</span>{' '}
+                      {localChoice === 'deploy'
+                        ? 'Join opens the battle if it’s ready.'
+                        : 'Join returns you to the campaign.'}
+                    </p>
+                  )}
                 </div>
               )}
               {!guest && (
@@ -434,7 +438,9 @@ export function CoopMissionLaunchSurface({
                 disabled={disabled}
                 isLoading={isLaunching}
                 aria-busy={isLaunching}
-                aria-describedby={guest ? 'coop-join-guidance' : undefined}
+                aria-describedby={
+                  guest || launchGoal ? 'coop-launch-context' : undefined
+                }
                 onClick={onLaunch}
               >
                 {isLaunching
@@ -454,7 +460,7 @@ export function CoopMissionLaunchSurface({
               <CampaignFactList
                 className="[overflow-wrap:anywhere] sm:[&_dd]:text-left sm:[&>div]:grid sm:[&>div]:grid-cols-[8rem_minmax(0,1fr)]"
                 data-testid="coop-launch-battle"
-                facts={facts.filter((fact) => fact !== joinGoal)}
+                facts={facts.filter((fact) => fact !== launchGoal)}
               />
             </CampaignPanel>
           )}

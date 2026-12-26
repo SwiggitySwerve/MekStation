@@ -60,6 +60,7 @@ export function HomeDoorPanel({
   matchId,
   auth,
   inBattle = false,
+  completed = false,
   seatsFull = false,
   friendAway = false,
   waiting = false,
@@ -69,6 +70,7 @@ export function HomeDoorPanel({
   readonly auth: Pick<IHomeDoorControlProps['auth'], 'wireToken'>;
   /** Low, and nothing while the door is shut and nobody is away. */
   readonly inBattle?: boolean;
+  readonly completed?: boolean;
   readonly seatsFull?: boolean;
   readonly friendAway?: boolean;
   readonly waiting?: boolean;
@@ -95,6 +97,8 @@ export function HomeDoorPanel({
       </Notice>
     ) : null;
   }
+  // While a substitute plays the control stays compact above the board.
+  const showGuidance = inBattle && !completed && (!friendAway || waiting);
   const turnOff = () => void ask({ method: 'DELETE' });
   const address = homeAddress(addresses, picked);
   const pictured = isOpen && !inBattle;
@@ -119,19 +123,31 @@ export function HomeDoorPanel({
       )}
       {isOpen ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <span>
+          {showGuidance && (
+            <p className="basis-full">
+              Friends rejoin in the same browser. Share the address and
+              invitation code only if asked.
+            </p>
+          )}
+          <span className="min-w-0 [overflow-wrap:anywhere]">
             Address{' '}
             <span className="text-text-theme-primary font-mono select-all">
               {status.url}
             </span>
           </span>
           <span>
-            Code{' '}
+            {inBattle ? 'Invitation Code' : 'Code'}{' '}
             <span className="text-text-theme-primary font-mono text-base select-all">
               {`${status.code.slice(0, 4)} ${status.code.slice(4)}`}
             </span>
           </span>
-          <span>
+          <span
+            className={
+              inBattle
+                ? `[overflow-wrap:anywhere] ${showGuidance ? 'basis-full' : 'max-sm:basis-full'}`
+                : undefined
+            }
+          >
             {status.guests.length === 0
               ? 'Nobody has joined yet.'
               : status.guests
@@ -151,7 +167,17 @@ export function HomeDoorPanel({
               {`If the address does not open on the other device, let MekStation (port ${status.port}) through this computer’s firewall.`}
             </span>
           )}
-          <Button onClick={turnOff}>Turn Off</Button>
+          {inBattle && (
+            <span id={reasonId} className="flex-1">
+              Turning off disconnects guests using this address.
+            </span>
+          )}
+          <Button
+            aria-describedby={inBattle ? reasonId : undefined}
+            onClick={turnOff}
+          >
+            Turn Off
+          </Button>
         </div>
       ) : (
         <div
@@ -291,6 +317,7 @@ export function HomeDoorControl({
       matchId={matchId}
       auth={auth}
       inBattle={inBattle}
+      completed={lobby.status === 'completed'}
       seatsFull={
         !lobby.seats.some((seat) => seat.kind === 'human' && !seat.occupant)
       }
