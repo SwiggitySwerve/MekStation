@@ -36,7 +36,7 @@ The requirements are in the owner's [order of work](OWNER-DECISIONS.md#order-of-
 - **R5, missing.** When the host presses Allow, a new device takes over a seat, the old device's connection, token and waiting orders end, and everybody sees a note that is also in the history.
 - **R6, missing.** A latecomer whom the host allows watches what both sides know or takes a unit that the computer or an absent player holds; no units are added during a battle.
 - **R8, missing.** Before the start everybody sees who leads and who may reveal, go back and command.
-- **R9, the rest.** After a reload, reconnect or server restart, the tab checks each unanswered battle order against the player's active history. A missing order needs a fresh click. Closing the tab or changing devices loses the tab's order list. _Where:_ `packages/play/src/lib/multiplayer/lastOrder.ts`, `packages/server/src/lib/multiplayer/server/orderStatus.ts`.
+- **R9, the rest.** After a reload, reconnect or server restart, the tab checks each unanswered battle order against the player's active history. A missing order needs a fresh click. A vote without a receipt or a status check that gets no answer is shown as unconfirmed. Closing the tab or changing devices loses the tab's order list. _Where:_ `packages/play/src/lib/multiplayer/lastOrder.ts`, `packages/server/src/lib/multiplayer/server/orderStatus.ts`.
 - **R10, partly.** A friend who missed the end can fetch the finished battle later; today the home connection closes ten minutes after the end.
 - **R11, partly.** A phone can play, and comes back after its screen was locked.
 

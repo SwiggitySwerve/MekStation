@@ -20,13 +20,12 @@ type Status = Pick<
 
 /** A receipt proves that the engine recorded a decision. It may be a refusal. */
 function decision(events: readonly IGameEvent[], config: IGameConfig): Status {
-  const invalid = events.find(
-    (event) => event.type === GameEventType.AttackInvalid,
-  );
-  if (
-    invalid &&
-    !events.some((event) => event.type === GameEventType.AttackDeclared)
-  ) {
+  // End Phase can resolve earlier declarations. Their failures say nothing
+  // about the order that advanced the phase, and may be hidden from its author.
+  const [invalid] = events;
+  if (!invalid || !events.every((event) => event.type === invalid.type))
+    return { result: 'accepted' };
+  if (invalid.type === GameEventType.AttackInvalid) {
     // A range or arc reason locates a hidden target. Never forward diagnostics.
     const payload = invalid.payload as IAttackInvalidPayload;
     return {
@@ -34,7 +33,7 @@ function decision(events: readonly IGameEvent[], config: IGameConfig): Status {
       reason: attackRefusal(hidesInformation(config) ? {} : payload),
     };
   }
-  if (events.some((event) => event.type === GameEventType.MovementInvalid))
+  if (invalid.type === GameEventType.MovementInvalid)
     return { result: 'refused', reason: 'That move was not possible.' };
   return { result: 'accepted' };
 }

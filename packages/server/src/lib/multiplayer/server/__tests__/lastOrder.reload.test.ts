@@ -6,14 +6,21 @@ import type { ILastOrder, ILastOrderStore } from '@/lib/multiplayer/lastOrder';
 import type { IMatchSocket } from '@/lib/multiplayer/server/ServerMatchSocketTypes';
 import type { IClientMessage } from '@/types/multiplayer/Protocol';
 
+import { adapted, pilot } from '@/engine/__tests__/catalogBattle';
+import { recordEvent } from '@/engine/__tests__/recordEvent';
+import { GameEngine } from '@/engine/GameEngine';
 import { connect, type IClientWebSocket } from '@/lib/multiplayer/client';
 import { recoverActiveMatches } from '@/lib/multiplayer/server/MatchRecovery';
 import { IntentRateLimiter } from '@/lib/multiplayer/server/reconnection/IntentRateLimiter';
-import { GamePhase } from '@/types/gameplay';
+import { GameSide, GameEventType, GamePhase } from '@/types/gameplay';
+import { createAmmoConsumedEvent } from '@/utils/gameplay/gameEvents';
 
 import type { ServerMatchHost } from '../ServerMatchHost';
 
+import { buildCommandReceipt } from '../matchCommandBatch';
+import { orderReceiptMessage, orderStatus } from '../orderStatus';
 import { createHostedTurnDriver } from './hostedRecoveryTurn.test-helpers';
+import { stepRecoveryTurn } from './interactiveRecoveryTurn.test-helpers';
 import {
   current,
   MATCH_ID,
@@ -314,4 +321,84 @@ it('cannot distinguish another player’s live or archived order from a missing 
   await commitRewind(store, host, targetRevision);
   await guest.join();
   await check();
+});
+
+it('accepts End Phase when a previously declared shot fails during resolution under fog', async () => {
+  const atlas = 'battlemechs/2-star-league/standard/Atlas AS7-D';
+  const { Player, Opponent } = GameSide;
+  const p = adapted(atlas, Player, 'p'),
+    o = adapted(atlas, Opponent, 'o');
+  const session = new GameEngine({
+    seed: 1,
+    mapRadius: 8,
+    turnLimit: 5,
+    sequencedTurns: true,
+    hidden: { fogOfWar: true },
+  }).createInteractiveSession(
+    [p],
+    [o],
+    [pilot('p', Player), pilot('o', Opponent)],
+  );
+  const game = () => session.getSession();
+  while (game().currentState.phase !== GamePhase.WeaponAttack)
+    stepRecoveryTurn(session);
+  for (const bin of Object.values(game().currentState.units.p!.ammoState ?? {}))
+    recordEvent(session, ({ id, currentState }, seq) =>
+      createAmmoConsumedEvent(
+        id,
+        seq,
+        currentState.turn,
+        GamePhase.WeaponAttack,
+        'p',
+        bin.binId,
+        bin.weaponType,
+        bin.remainingRounds,
+        0,
+      ),
+    );
+  session.applyAttack(
+    'p',
+    'o',
+    p.weapons!.filter((w) => /lrm/i.test(w.name)).map((w) => w.id),
+  );
+  while (session.getActiveUnitId()) stepRecoveryTurn(session);
+  const start = game().events.length;
+  session.advancePhase();
+  const events = game().events.slice(start);
+  expect(events.map((event) => event.type)).toEqual(
+    expect.arrayContaining([
+      GameEventType.AttackInvalid,
+      GameEventType.PhaseChanged,
+    ]),
+  );
+  expect(game().currentState.phase).toBe(GamePhase.PhysicalAttack);
+  const { store } = current();
+  const receipt = buildCommandReceipt(
+    MATCH_ID,
+    {
+      commandId: 'end-phase',
+      actorId: 'guest',
+      expectedRevision: start,
+      events,
+      intentFingerprint: 'present',
+    },
+    new Date().toISOString(),
+  );
+  jest.spyOn(store, 'getCommandReceipt').mockResolvedValueOnce(receipt);
+  jest.spyOn(store, 'getEvents').mockResolvedValueOnce(events);
+  const live = orderReceiptMessage(
+    MATCH_ID,
+    'end-phase',
+    events,
+    game().config,
+  );
+  const reload = await orderStatus(
+    store,
+    game(),
+    MATCH_ID,
+    'guest',
+    'end-phase',
+    true,
+  );
+  expect([live.kind, reload]).toEqual(['IntentAck', { result: 'accepted' }]);
 });

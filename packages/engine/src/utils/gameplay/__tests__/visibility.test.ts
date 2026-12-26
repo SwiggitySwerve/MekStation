@@ -1,3 +1,4 @@
+import { knowledgeAfter } from '@/lib/battle-session/fogView/knowledge';
 import {
   Facing,
   MovementType,
@@ -14,6 +15,8 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { createUnitEjectedEvent } from '@/utils/gameplay/gameEvents';
+import { applyUnitEjected } from '@/utils/gameplay/gameState/unitExitState';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import {
   canPlayerSeeUnit,
@@ -408,4 +411,33 @@ it('sees nothing through an own unit that is out of the battle', () => {
     expect(canPlayerSeeUnit(PLAYER_ID, 'enemy', state)).toBe(false);
     expect(visibleUnitsForPlayer(PLAYER_ID, state)).toEqual(['own']);
   }
+});
+
+it('an ejected pilot cannot spot an aircraft along its path for the side', () => {
+  const own = makeUnit('own', GameSide.Player, { q: 0, r: 0 });
+  const other = makeUnit('other', GameSide.Player, { q: -18, r: 0 });
+  const aircraft = flown(5, 18);
+  const state = makeState([own, other, aircraft], makeClearLineGrid(-18, 20));
+  const ejected = applyUnitEjected(state, {
+    unitId: 'own',
+    turn: 1,
+    reason: 'player_declared',
+  });
+  const board = { ...state, ...ejected, flightSight: true as const };
+  const event = createUnitEjectedEvent(
+    state.gameId,
+    1,
+    1,
+    state.phase,
+    'own',
+    'player_declared',
+  );
+  expect(
+    canPlayerSeeUnit(PLAYER_ID, aircraft.id, { ...state, flightSight: true }),
+  ).toBe(true);
+  expect(canPlayerSeeUnit(PLAYER_ID, aircraft.id, board)).toBe(false);
+  expect(visibleUnitsForPlayer(PLAYER_ID, board)).not.toContain(aircraft.id);
+  expect(
+    knowledgeAfter({}, event, board)[GameSide.Player]?.[aircraft.id]?.seen,
+  ).not.toBe(true);
 });

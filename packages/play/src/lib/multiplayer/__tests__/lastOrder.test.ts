@@ -15,7 +15,7 @@ interface ISent {
 }
 
 /** One page of the tab: opening another one is a reload. */
-function openPage() {
+function openPage(token = 'tok') {
   const sockets: IClientWebSocket[] = [];
   const sent: ISent[] = [];
   const told: ILastOrder[] = [];
@@ -23,7 +23,7 @@ function openPage() {
   const client = connect(
     'ws://localhost/x',
     'm1',
-    { playerId: 'p1', token: 'tok' },
+    { playerId: 'p1', token },
     {
       lastOrder: lastOrderStore('m1', 'p1'),
       socketFactory: () => {
@@ -301,4 +301,139 @@ it('keeps the order of issue when a later refusal was answered before the first 
     page.order.intentId,
     second.intentId,
   ]);
+});
+
+it('retries only setup and never sends an active decision again', () => {
+  const page = openPage();
+  page.join();
+  for (const intent of [
+    { kind: 'TakeOver', slotId: 'a' },
+    { kind: 'MarkSeatAi', slotId: 'b' },
+    { kind: 'MarkAway', slotId: 'c' },
+    { kind: 'EndAway' },
+    { kind: 'ForfeitMatch' },
+    { kind: 'RewindRequest', targetRevision: 0, reason: 'mistake' },
+    { kind: 'SetReady', slotId: 'a', ready: true },
+  ] as const)
+    page.client.send(intent);
+  const original = page.orders();
+  expect(original).toHaveLength(7);
+  page.loseLine();
+  jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
+  page.join();
+  expect(page.orders().slice(7)).toEqual([original[6]]);
+  for (const id of page.inquiries())
+    page.inject({ kind: 'OrderStatus', intentId: id, result: 'missed' });
+  expect(page.told.map((item) => item.answer?.result)).toEqual(
+    Array(6).fill('unconfirmed'),
+  );
+});
+
+it('does not claim a concession vote was missed without a journal receipt', () => {
+  const page = openPage();
+  page.join();
+  page.client.send({ kind: 'Concede', side: 'player' });
+  page.client.close();
+  const next = openPage();
+  next.join();
+  next.inject({
+    kind: 'OrderStatus',
+    intentId: page.orders()[0]!.intentId,
+    result: 'missed',
+  });
+  expect(next.orders()).toEqual([]);
+  expect(next.told).toMatchObject([{ answer: { result: 'unconfirmed' } }]);
+});
+
+it('rechecks only the lost inquiry and releases the other result even if the reply never comes', () => {
+  const page = pageWithOrder();
+  page.client.send({ kind: 'Pass', unitId: 'unit' });
+  page.client.close();
+  const next = openPage();
+  next.join();
+  const [one, two] = next.inquiries();
+  next.inject({ kind: 'OrderStatus', intentId: two, result: 'accepted' });
+  for (let i = 0; i < 12; i++) next.inject({ kind: 'Heartbeat' });
+  expect(next.inquiries()).toEqual([one, two, one]);
+  expect(next.told.map((item) => item.answer?.result)).toEqual([
+    'unconfirmed',
+    'accepted',
+  ]);
+  expect(next.orders()).toEqual([]);
+});
+
+it('allows a fresh Pass after a phase change with the first answer still pending', () => {
+  const page = openPage();
+  page.join();
+  const pass = { kind: 'Pass', unitId: 'unit' } as const;
+  page.client.send(pass);
+  page.client.send(pass);
+  expect(page.orders()).toHaveLength(1);
+  page.inject({
+    kind: 'Event',
+    deliverySequence: 1,
+    event: {
+      id: 'e1',
+      sequence: 1,
+      type: 'phase_changed',
+      payload: { turn: 2 },
+    },
+  });
+  page.client.send(pass);
+  expect(page.orders()).toHaveLength(2);
+});
+
+it('does not treat the resolution of a previous shot as a refusal of End Phase', () => {
+  const page = pageWithOrder();
+  const intentId = page.order.intentId;
+  page.inject({
+    kind: 'Event',
+    deliverySequence: 1,
+    event: {
+      id: 'e1',
+      type: 'attack_invalid',
+      sequence: 1,
+      payload: { intentId, reason: 'OutOfAmmo' },
+    },
+  });
+  page.inject(ack(intentId));
+  expect(lastOrderStore('m1', 'p1').read()[0]?.answer).toEqual({
+    result: 'accepted',
+  });
+});
+
+it.each([6, 168])(
+  'checks a pending Pass by id after same-player token renewal at %i hours',
+  (hours) => {
+    const page = openPage();
+    page.join();
+    page.client.send({ kind: 'Pass', unitId: 'unit' });
+    const id = page.orders()[0]!.intentId;
+    page.loseLine();
+    page.client.close();
+    jest.setSystemTime(Date.now() + hours * 3600000);
+    const next = openPage('renewed');
+    next.join();
+    expect(next.inquiries()).toEqual([id]);
+    expect(next.orders()).toEqual([]);
+    next.inject({ kind: 'OrderStatus', intentId: id, result: 'missed' });
+    expect(next.told).toMatchObject([{ answer: { result: 'missed' } }]);
+  },
+);
+
+it('does not resume a publication by repeating the order after reconnect', () => {
+  const page = pageWithOrder();
+  const intentId = page.order.intentId;
+  page.inject({
+    kind: 'Error',
+    code: 'STORE_FAILURE',
+    intentId,
+    recoveryAction: 'retry-committed-order',
+  });
+  page.loseLine();
+  jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
+  page.join();
+  page.inject({ kind: 'Heartbeat' });
+  expect(page.orders()).toEqual([page.order]);
+  expect(page.inquiries()).toEqual([intentId, intentId]);
 });

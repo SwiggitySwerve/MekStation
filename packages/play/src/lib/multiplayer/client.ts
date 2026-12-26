@@ -53,8 +53,13 @@ import { attackRefusal } from '@/utils/gameplay/attackRefusal';
 import { readClientBattleOpening } from '@/utils/gameplay/battleOpening';
 
 import { credentialExpired } from './credentialExpiry';
-import { orderName, OrderHistory, type ILastOrderStore } from './lastOrder';
+import {
+  OrderHistory,
+  type ILastOrderStore,
+  type ILastOrder,
+} from './lastOrder';
 import { createReconnector, type IReconnector } from './reconnector';
+import { isLobbySetup } from './server/matchIntentKinds';
 import { startOpenDeadline, startSilenceDeadline } from './silenceDeadline';
 import {
   credentialProtocols,
@@ -162,7 +167,7 @@ export interface IConnectOptions {
   socketFactory?: WebSocketFactory;
   /** Disable auto-reconnect (tests, controlled shutdown). */
   reconnect?: boolean;
-  /** Keeps the last order over a reload; without it a reload forgets it. */
+  /** Keeps outstanding orders and unread answers across reloads and token renewal. */
   lastOrder?: ILastOrderStore;
 }
 
@@ -182,7 +187,7 @@ interface IClientState {
   pendingLiveEvents: IQueuedInboundEvent[];
   /**
    * Commands sent but not yet answered, keyed by the id they went out
-   * with. Lobby requests can be retried. Battle orders are checked by id.
+   * with. Lobby setup can be retried. Battle orders are checked by id.
    */
   pendingIntents: Map<
     string,
@@ -289,7 +294,7 @@ type ServerMessageHandlerContext = {
   readonly requestResync: () => void;
   /** Acknowledge the contiguous delivery cursor after projection succeeds. */
   readonly acknowledgeDelivery: () => void;
-  /** Replay retries all lost writes. Heartbeats service confirmed commits only. */
+  /** Replay checks orders and retries lobby setup. Heartbeats also check lost replies. */
   readonly resendPending: (scope?: 'committed') => void;
   /** Send the server's own `Heartbeat` back to it. */
   readonly answerHeartbeat: (ts: string) => void;
@@ -498,6 +503,7 @@ const SERVER_MESSAGE_HANDLERS: Record<
       if (
         type === GameEventType.AttackInvalid &&
         typeof id === 'string' &&
+        state.orders.isAttack(id) &&
         payload
       ) {
         state.orders.answer(
@@ -555,8 +561,7 @@ const SERVER_MESSAGE_HANDLERS: Record<
       state.ready &&
       !state.recoveringFromGap &&
       !state.blockedBySequenceCollision &&
-      !state.closedByCaller &&
-      state.pendingIntents.size > 0
+      !state.closedByCaller
     ) {
       resendPending('committed');
     }
@@ -1687,9 +1692,7 @@ function stopHeartbeat(runtime: IClientRuntime): void {
  *
  * Minted per send rather than per payload: two deliberate identical
  * commands are two commands, and giving them one id would have the
- * server refuse the second as a replay. Reusing an id across a RETRY of
- * the same attempt is the opposite case: `resendPendingIntents` sends the
- * held envelope again with its original id.
+ * server refuse the second as a replay. Status inquiries use the original id.
  */
 function mintIntentId(): string {
   if (
@@ -1739,7 +1742,7 @@ function sendClientIntent(
   // only a receipt says otherwise.
   if (
     parsed.data.kind === 'Intent' &&
-    orderName(intent) &&
+    !isLobbySetup(intent.kind) &&
     !runtime.state.orders.remember(parsed.data)
   )
     return;
@@ -1766,32 +1769,45 @@ function resendPendingIntents(
   const socket = runtime.state.socket;
   if (socket === null) return;
   const { orders, historyChanged } = runtime.state;
+  const tell = (item: ILastOrder) =>
+    emitClientEvent(runtime, 'lastOrder', item);
+  const ids = scope
+    ? orders.onHeartbeat((id) => {
+        settlePendingIntent(runtime.state, id);
+        orders.answer(id, { result: 'unconfirmed' }, tell);
+      })
+    : orders.recover(historyChanged, tell);
   if (!scope) {
     runtime.state.historyChanged = false;
-    const ids = orders.recover(historyChanged, (item) =>
-      emitClientEvent(runtime, 'lastOrder', item),
-    );
-    for (const intentId of ids) {
-      try {
-        socket.send(
-          JSON.stringify({
-            kind: 'OrderInquiry',
-            matchId: runtime.matchId,
-            ts: nowIso(),
-            intentId,
-          }),
-        );
-      } catch (error) {
-        emitClientEvent(runtime, 'error', error);
-        return;
-      }
+    // The join resumed any publication the old connection was waiting for.
+    // From this point even a lost answer can only trigger an inquiry.
+    for (const pending of runtime.state.pendingIntents.values())
+      pending.awaitingPublication = false;
+  }
+  for (const intentId of ids) {
+    try {
+      socket.send(
+        JSON.stringify({
+          kind: 'OrderInquiry',
+          matchId: runtime.matchId,
+          ts: nowIso(),
+          intentId,
+        }),
+      );
+    } catch (error) {
+      emitClientEvent(runtime, 'error', error);
+      return;
     }
   }
   for (const { envelope, awaitingPublication } of Array.from(
     runtime.state.pendingIntents.values(),
   )) {
     if (scope === 'committed' && !awaitingPublication) continue;
-    if (envelope.kind === 'Intent' && orderName(envelope.intent) && !scope)
+    if (
+      envelope.kind === 'Intent' &&
+      !isLobbySetup(envelope.intent.kind) &&
+      !scope
+    )
       continue;
     try {
       socket.send(JSON.stringify(envelope));

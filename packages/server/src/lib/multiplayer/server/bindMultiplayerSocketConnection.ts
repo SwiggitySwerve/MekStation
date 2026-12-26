@@ -279,7 +279,9 @@ async function handleInbound({
   }
 
   const envelope = parsedEnvelope.data;
-  logger.log(`[mp-socket] inbound ${envelope.kind} matchId=${matchId}`);
+  // Counting recovery checks can reveal how many private orders a player gave.
+  if (envelope.kind !== 'OrderInquiry')
+    logger.log(`[mp-socket] inbound ${envelope.kind} matchId=${matchId}`);
   if (envelope.matchId !== matchId) {
     closeWithTypedError({
       socket,

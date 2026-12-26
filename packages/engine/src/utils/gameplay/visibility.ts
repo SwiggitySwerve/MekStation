@@ -23,6 +23,7 @@ import {
   resolveOccupiedLineOfSightContext,
   type IOccupiedLineOfSightContext,
 } from './lineOfSight.occupied';
+import { getUnitOperability } from './unitOperability';
 import { combatStateWithRosterUnitTypes } from './unitRosterTypes';
 
 // IUnitGameState has no canonical sensor-range field today, so use the
@@ -296,7 +297,7 @@ export function getOwnerIdForSide(
 
 /** Wrecks and units that left the map, for good or for a while, see nothing. */
 function canObserve(unit: IUnitGameState): boolean {
-  return !unit.destroyed && unit.hasRetreated !== true && !isOffMap(unit);
+  return getUnitOperability(unit).onField && !isOffMap(unit);
 }
 
 /**

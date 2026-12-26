@@ -9,7 +9,7 @@ import {
   type IIntentPayload,
 } from '@/types/multiplayer/Protocol';
 
-import type { EngineIntent } from './server/matchIntentKinds';
+import { isLobbySetup, MATCH_INTENT_KINDS } from './server/matchIntentKinds';
 
 const orderAnswerSchema = z.object({
   result: OrderResultSchema,
@@ -60,11 +60,17 @@ const ORDER_NAMES: Partial<Record<IIntentPayload['kind'], string>> = {
   Eject: 'Eject',
   Withdraw: 'Withdraw',
   RevealUnit: 'Reveal Unit',
-} satisfies Record<EngineIntent['kind'], string>;
+  TakeOver: 'Take Over',
+  MarkSeatAi: 'Hand Over to Computer',
+  MarkAway: 'Check Attendance',
+  EndAway: 'Return to Battle',
+  ForfeitMatch: 'Forfeit Match',
+  RewindRequest: 'Request Rewind',
+};
 
 /** The order in words, without its unit; undefined for what is no order. */
 export const orderName = ({ kind }: IIntentPayload): string | undefined =>
-  ORDER_NAMES[kind];
+  isLobbySetup(kind) ? undefined : (ORDER_NAMES[kind] ?? 'Battle Order');
 
 const savedOrder = z.object({
   order: IntentSchema,
@@ -90,7 +96,7 @@ export function lastOrderStore(
           return order.matchId === matchId &&
             order.playerId === playerId &&
             order.intentId &&
-            orderName(order.intent)
+            !isLobbySetup(order.intent.kind)
             ? [parsed.data]
             : [];
         });
@@ -117,6 +123,24 @@ export class OrderHistory {
   private readonly recovering = new Set<string>();
   private readonly reported = new Set<string>();
   private readonly awaiting = new Set<string>();
+  private retried = false;
+
+  isAttack(id: string): boolean {
+    return this.orders.some(
+      ({ order }) => order.intentId === id && order.intent.kind === 'Attack',
+    );
+  }
+
+  /** One read-only retry. A missing reply must not block the next notice. */
+  onHeartbeat(expire: (id: string) => void): string[] {
+    const ids = [...this.awaiting];
+    if (!this.retried) {
+      this.retried = true;
+      return ids;
+    }
+    for (const id of ids) expire(id);
+    return [];
+  }
 
   constructor(private readonly store?: ILastOrderStore) {
     this.orders = store?.read() ?? [];
@@ -131,6 +155,8 @@ export class OrderHistory {
           !item.answer &&
           item.order.expectedHead?.streamGeneration ===
             order.expectedHead?.streamGeneration &&
+          item.order.expectedHead?.deliveryCursor ===
+            order.expectedHead?.deliveryCursor &&
           JSON.stringify(item.order.intent) === JSON.stringify(order.intent),
       )
     )
@@ -147,6 +173,7 @@ export class OrderHistory {
 
   /** An old generation may still contain this order. Only the host can tell. */
   recover(changed: boolean, tell: (item: ILastOrder) => void): string[] {
+    this.retried = false;
     const ask: string[] = [];
     for (const item of this.orders) {
       const id = item.order.intentId!;
@@ -180,6 +207,14 @@ export class OrderHistory {
     )
       return;
     this.awaiting.delete(id);
+    // Votes and other non-engine decisions may persist without a command
+    // receipt. Absence is not proof that they were missed.
+    const { kind } = found.order.intent;
+    if (
+      answer.result === 'missed' &&
+      (kind === 'Concede' || MATCH_INTENT_KINDS[kind].route !== 'engine')
+    )
+      answer = { result: 'unconfirmed' };
     const answered = { order: found.order, answer };
     this.orders = this.orders.map((item) => (item === found ? answered : item));
     this.store?.write(this.orders);
