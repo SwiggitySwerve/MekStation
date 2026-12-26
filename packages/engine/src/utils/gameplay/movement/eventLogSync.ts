@@ -3,35 +3,29 @@ import type { IGameEvent } from '@/types/gameplay';
 interface MovementAnimationEventHold {
   readonly mapId: string;
   readonly kind?: string;
-  readonly eventSequence?: number;
+  /** The recorded move the animation plays. */
+  readonly eventId?: string;
 }
 
+/**
+ * The events before the first move that is still being played. The move is
+ * found by its id: when a battle with hidden information ends, its full record
+ * replaces the shown events, and the number the move had among those belongs
+ * to an older event there. A log without the move holds nothing back.
+ */
 export function filterEventsForMovementAnimations(
   events: readonly IGameEvent[],
   animations: readonly MovementAnimationEventHold[],
   mapId: string,
 ): readonly IGameEvent[] {
-  const holdFromSequence = earliestHeldMovementSequence(animations, mapId);
-  if (holdFromSequence === null) return events;
-
-  return events.filter((event) => event.sequence < holdFromSequence);
-}
-
-function earliestHeldMovementSequence(
-  animations: readonly MovementAnimationEventHold[],
-  mapId: string,
-): number | null {
-  let earliest: number | null = null;
-
-  for (const animation of animations) {
-    if (animation.mapId !== mapId) continue;
-    if (animation.kind !== undefined && animation.kind !== 'movement') continue;
-    if (animation.eventSequence === undefined) continue;
-    earliest =
-      earliest === null
-        ? animation.eventSequence
-        : Math.min(earliest, animation.eventSequence);
-  }
-
-  return earliest;
+  const playing = new Set(
+    animations.flatMap(({ mapId: map, kind, eventId }) =>
+      map === mapId && (kind ?? 'movement') === 'movement' && eventId
+        ? [eventId]
+        : [],
+    ),
+  );
+  if (playing.size === 0) return events;
+  const held = events.findIndex(({ id }) => playing.has(id));
+  return held === -1 ? events : events.slice(0, held);
 }

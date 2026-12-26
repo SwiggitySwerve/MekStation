@@ -7,6 +7,7 @@ import type {
   IGameCreatedPayload,
   IGameEndedPayload,
   IGameEvent,
+  IGameUnit,
   IGmCorrectionAppliedPayload,
   IIndirectFireSpotterSelectedPayload,
   IInitiativeOrderSetPayload,
@@ -14,11 +15,13 @@ import type {
   IPhysicalAttackResolvedPayload,
   IPilotHitPayload,
   ISpottingDeclaredPayload,
+  IUnitRevealedPayload,
   IViewedSpotterPayload,
 } from '@/types/gameplay';
 
 import { criticalOutcome } from '@/components/gameplay/damageFeedback';
 import { isCompleteSentence } from '@/components/gameplay/EventLogDisplay.conditionText';
+import { FOG_DETAIL_LABEL } from '@/components/gameplay/fogDetailLabels';
 import { rollComparison } from '@/components/gameplay/rollReadout';
 import { deriveLabelNames } from '@/components/gameplay/tabletop/labelNames';
 import {
@@ -31,6 +34,7 @@ import {
   mountKey,
   revealedWeaponNames,
 } from '@/lib/battle-session/battleWeaponNames';
+import { hasOwnHitPlaces } from '@/lib/events/replay/ownHitPlaces';
 import {
   GameEventType,
   type GameSide,
@@ -148,16 +152,21 @@ function unitAt(
     : undefined;
 }
 
+/** The units the battle's opening names; none when it is not among the events. */
+const recordedUnits = (events: readonly IGameEvent[]): readonly IGameUnit[] => {
+  const opening = events.find((e) => e.type === GameEventType.GameCreated);
+  return (opening?.payload as IGameCreatedPayload | undefined)?.units ?? [];
+};
+
 /** Names and sides exactly as the map labels show them. */
 export function mapUnits(
   events: readonly IGameEvent[],
   known: Readonly<Record<string, string>> = {},
 ): ReadonlyMap<string, IReplayLogUnit> {
   const names = replayUnitNames(events);
-  const opening = events.find((e) => e.type === GameEventType.GameCreated);
-  const units = (
-    (opening?.payload as IGameCreatedPayload | undefined)?.units ?? []
-  ).filter((unit) => unit && Object.hasOwn(names, unit.id));
+  const units = recordedUnits(events).filter(
+    (unit) => unit && Object.hasOwn(names, unit.id),
+  );
   const labels = deriveLabelNames(
     units.map(({ id, name, designName, side }) => ({
       unitId: id,
@@ -291,6 +300,17 @@ function rowParts(
         muted: !shot.hit,
       };
     }
+    case GameEventType.UnitRevealed: {
+      const { unitId, detail, toSide } = event.payload as IUnitRevealedPayload;
+      const to =
+        toSide && ` to ${turnSideLabel(toSide, recordedSides(events))}`;
+      return {
+        icon: 'status',
+        actor: unit(unitId),
+        text: `Shown (GM)${to ?? ''}`,
+        result: FOG_DETAIL_LABEL[detail],
+      };
+    }
     case GameEventType.GmCorrectionApplied:
       return gmRulingRow(events, index, unit, weapons);
     case GameEventType.SpottingDeclared: {
@@ -375,7 +395,9 @@ function rowParts(
           icon: 'damage',
           actor: unit(hit.unitId),
           text: `Platoon loses ${plural(hit.damage, 'trooper')}`,
-          result: `${hit.structureRemaining} left`,
+          ...(finite(hit.structureRemaining) && {
+            result: `${hit.structureRemaining} left`,
+          }),
         };
       if (hit.location === STRUCTURE_ALONE)
         return {
@@ -389,7 +411,11 @@ function rowParts(
       const at = trooper ? `Trooper ${trooperIndex + 1}` : place(hit.location);
       if (!at || !finite(hit.damage)) return undefined;
       // An old recording's melee hit on a vehicle, which took no damage then.
-      if (hit.structureRemaining === undefined)
+      if (
+        hit.structureRemaining === undefined &&
+        !trooper &&
+        hasOwnHitPlaces(recordedUnits(events).find((u) => u.id === hit.unitId))
+      )
         return {
           icon: 'damage',
           actor: unit(hit.unitId),
@@ -411,7 +437,7 @@ function rowParts(
         result: repeatsShot(events, index, hit)
           ? undefined
           : trooper
-            ? hit.locationDestroyed
+            ? hit.locationDestroyed || hit.armorRemaining === undefined
               ? `${hit.damage} damage`
               : `${hit.damage} damage, ${hit.armorRemaining} armor left`
             : damageAt(hit.damage, hit.location),

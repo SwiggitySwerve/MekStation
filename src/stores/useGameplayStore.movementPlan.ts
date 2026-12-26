@@ -438,7 +438,7 @@ function enqueueCommittedMovementAnimation(args: {
     mode,
     initialFacing: args.initialFacing,
     finalFacing: payload.facing,
-    eventSequence: movementEvent.sequence,
+    eventId: movementEvent.id,
   });
 }
 

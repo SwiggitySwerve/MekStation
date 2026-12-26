@@ -184,7 +184,7 @@ export function useLiveMovementAnimations({
         occupiedHexes: path,
         mode,
         finalFacing: payload.facing,
-        eventSequence: event.sequence,
+        eventId: event.id,
         holdsPhaseAdvance: false,
       };
       if (!canStartImmediately(queue, animation)) continue;

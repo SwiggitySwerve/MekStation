@@ -198,6 +198,14 @@ async function joinMatch(page: Page, roomCode: string): Promise<void> {
 
 const unit = (page: Page, id: string) => page.getByTestId(`unit-token-${id}`);
 
+/** Waits for the short notice of what the own side found. Call it before the
+ * step that finds it: the notice goes by itself. */
+const foundNotice = (page: Page, text: string): Promise<void> =>
+  page
+    .getByTestId('found-notice')
+    .filter({ hasText: text })
+    .waitFor({ timeout: 60_000 });
+
 test('each side and a watcher learn of the enemy only by finding it', async ({
   browser,
   request,
@@ -299,7 +307,9 @@ test('each side and a watcher learn of the enemy only by finding it', async ({
     await advancePhase(host.page, guest.page);
     const { winner, first } = await deferToOtherSeat(host.page, guest.page);
     // Fourteen hexes apart, and sensors reach ten.
+    const contact = foundNotice(guest.page, 'New Contact');
     for (const page of [first, winner]) await walkForward(page);
+    await contact;
     for (const { page } of [host, guest, watcher])
       for (const id of [MINE, THEIRS])
         await expect(unit(page, id)).toBeVisible({ timeout: 15_000 });
@@ -311,8 +321,10 @@ test('each side and a watcher learn of the enemy only by finding it', async ({
     await shot(guest.page, 'contact-1440');
 
     // The phase ends with the unit in sight: its design is known now.
+    const identified = foundNotice(guest.page, 'Identified: Warhammer');
     await passActivations(host.page, guest.page);
     await advancePhase(host.page, guest.page);
+    await identified;
     await expect
       .poll(() => battle(guest), { timeout: 15_000 })
       .toMatch(/warhammer/i);
@@ -509,6 +521,14 @@ test('three sides hide from each other, and the game master tells one', async ({
     await notice.getByRole('button', { name: 'Show on Map' }).click();
     await expect(notice).toHaveCount(0);
     await both(charlie.page, 'three-shown');
+    await (await showEventLogToggle(charlie.page)).click();
+    await expect(
+      charlie.page
+        .getByTestId('event-log-content')
+        .getByRole('listitem')
+        .filter({ hasText: '(GM)' }),
+    ).toContainText('Rough Condition');
+    await both(charlie.page, 'three-logged');
   } finally {
     await Promise.all(
       [master, alpha, bravo, charlie].map(({ page }) => page.context().close()),

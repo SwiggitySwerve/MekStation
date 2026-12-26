@@ -280,6 +280,8 @@ export interface IPartlyKnownContact {
   readonly identified: boolean;
   /** Armor left of the starting armor, in percent; null when not known. */
   readonly armorPercent: number | null;
+  /** Of an aircraft: how it flies. Altitude 0 is on the ground. */
+  readonly flight?: { readonly altitude: number; readonly velocity: number };
 }
 
 /** Discriminated union of all possible inspector projections. */

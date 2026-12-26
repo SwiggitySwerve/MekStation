@@ -66,6 +66,24 @@ describe('add-damage-feedback-ui — smoke test', () => {
       expect(entry).toContain('Center Torso');
     });
 
+    it('leaves out what is left of an enemy not known exactly', () => {
+      const shown = (location: string) =>
+        formatDamageEntry(
+          {
+            unitId: 'mad',
+            location,
+            damage: 5,
+            locationDestroyed: false,
+          } as IDamageAppliedPayload,
+          resolveName,
+        );
+      expect(shown('left_arm')).toBe(
+        'Marauder was hit for 5 damage to Left Arm',
+      );
+      expect(shown('platoon')).toBe('Marauder: Platoon loses 5 troopers');
+      expect(shown('trooper_1')).toBe('Marauder: Trooper 1 takes 5 damage');
+    });
+
     it('emits the destruction message when locationDestroyed', () => {
       const payload: IDamageAppliedPayload = {
         unitId: 'mad',

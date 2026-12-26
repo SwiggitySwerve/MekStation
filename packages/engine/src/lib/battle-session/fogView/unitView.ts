@@ -8,6 +8,7 @@ import type { FogDetail, IFogContact } from '@/types/gameplay/FogView';
 
 import { LockState, MovementType } from '@/types/gameplay';
 import { FOG_DETAILS } from '@/types/gameplay/FogView';
+import { createAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
 
 type Shown = FogDetail | 'never';
 
@@ -99,7 +100,7 @@ const STATE_FIELDS = {
   startingArmor: 'identified',
   startingInternalStructure: 'identified',
 
-  // The record sheet.
+  // The record sheet. How an aircraft flies is seen before: `seenFlight`.
   combatState: 'exact',
   heat: 'exact',
   externalHeatThisTurn: 'exact',
@@ -350,6 +351,37 @@ function blankState(
 }
 
 /**
+ * An aircraft the audience does not know exactly: anybody who sees it sees how
+ * high and how fast it flies, and who knows the design its hull. The rest of
+ * the state is constant, so none of the record sheet comes with it.
+ */
+function seenFlight(
+  { combatState }: IUnitGameState,
+  detail: FogDetail,
+): Pick<IUnitGameState, 'combatState'> {
+  if (combatState?.kind !== 'aero') return {};
+  const { altitude, currentVelocity, airborneState, spheroid } =
+    combatState.state;
+  return {
+    combatState: {
+      kind: 'aero',
+      state: createAerospaceCombatState({
+        altitude,
+        currentVelocity,
+        airborneState,
+        ...(spheroid && detail !== 'contact' ? { spheroid } : {}),
+        maxSI: 1,
+        armorByArc: { nose: 0, aft: 0 },
+        heatSinks: 0,
+        fuelPoints: 0,
+        safeThrust: 0,
+        maxThrust: 0,
+      }),
+    },
+  };
+}
+
+/**
  * An enemy unit in sight, at the step the audience has reached. `entry` is
  * its roster entry: most states do not carry the armor they started with.
  */
@@ -369,6 +401,7 @@ export function seenUnitState(
   const fields: Readonly<Record<string, Shown | undefined>> = STATE_FIELDS;
   const shown = {
     ...blankState(unit),
+    ...(detail === 'exact' ? {} : seenFlight(unit, detail)),
     ...pick(unit, (key) => reaches(detail, fields[key])),
   };
   if (detail !== 'identified') return shown;
