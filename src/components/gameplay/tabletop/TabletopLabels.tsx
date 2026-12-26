@@ -284,10 +284,12 @@ export function TabletopLabels({
   // Short boards can lose all nearby slots to move prices or final shots.
   const hostedMovement = !!hostedMoverId(surface);
   const protectAll = !!surface?.finished || hostedMovement;
+  // The finished host dock can shrink the field below the usual name
+  // threshold. Keep searching for clear plates for the players there too.
   const details =
     surface?.serverMode === 'hosted' &&
-    !surface.finished &&
-    surface.panel === 'details';
+    surface.panel === 'details' &&
+    (!surface.finished || !surface.spectating);
   const nearbyNames = !focus && !shooting && (hostedMovement || details);
   // In a shared movement overview even a teammate's plate can intercept
   // a destination. Search past the nearby rings for every visible name.
