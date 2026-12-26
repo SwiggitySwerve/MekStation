@@ -632,6 +632,22 @@
       "notes": "Two players and a watcher in one hosted match with hidden information. A second match is run by a host without a seat, who reveals a unit by hand; in another one such a host goes back, and both sides forget what they had found. Reads what each browser's socket receives, so a leak fails even when no screen shows it."
     },
     {
+      "id": "units-per-player",
+      "owner": "C4",
+      "paths": [
+        "packages/engine/src/types/multiplayer/Lobby.ts",
+        "packages/play/src/lib/multiplayer/matchRoster.ts",
+        "packages/play/src/lib/multiplayer/server/lobby/**",
+        "packages/server/src/lib/multiplayer/server/lobby/**",
+        "src/components/multiplayer/{CreateMatchForm,LobbyPanel,SeatRow,SideRoster,useUnitPicks}.tsx",
+        "src/lib/multiplayer/client/matchDraft.ts",
+        "src/pages/multiplayer/create.tsx"
+      ],
+      "specs": ["e2e/units-per-player.spec.ts"],
+      "tier": "pr",
+      "notes": "Two players with two units each against a smaller side of the computer: the form, the lobby and who may order which unit, also after a reload."
+    },
+    {
       "id": "scenario-pack-consumers",
       "owner": "C4",
       "paths": [
