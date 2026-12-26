@@ -1,5 +1,5 @@
 /** The home door's state from this computer's server, asked again and again. */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { IHomeDoorStatus } from '@/lib/multiplayer/homeDoorStatus';
 
@@ -15,12 +15,15 @@ export function useHomeDoor() {
   const [state, setState] = useState<IDoorState | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const revision = useRef(0);
+
   /** The answer, or null after an error. Only a request with `init` shows one. */
   const ask = useCallback(
     async <T = unknown>(
       init?: RequestInit,
       path = URL_PATH,
     ): Promise<(IDoorState & Partial<T>) | null> => {
+      const startedAt = revision.current;
       try {
         const res = await fetch(path, { cache: 'no-store', ...init });
         const data = (await res.json()) as IDoorState &
@@ -29,6 +32,9 @@ export function useHomeDoor() {
           if (init) setError(data.error ?? 'That did not work.');
           return null;
         }
+        // An old poll must not undo a newer snapshot, especially after Forget.
+        if (!init && startedAt !== revision.current) return null;
+        revision.current++;
         setState(data);
         if (init) setError(null);
         return data;

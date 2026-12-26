@@ -17,6 +17,7 @@ import type { IDoorGame } from './homeDoorPolicy';
 
 import { cookieOf, sessionOf, SESSION_AGE_MS } from './homeDoorCookies';
 import {
+  writeGameChanged,
   readDoorForm,
   selectedGame,
   sendToGame,
@@ -27,12 +28,7 @@ import {
   entryRetry,
 } from './homeDoorEntry';
 import { redirect, writeJson } from './homeDoorHttp';
-import {
-  writeBookmarkChoice,
-  writeEntryPage,
-  writePage,
-  writeRefusal,
-} from './homeDoorPages';
+import { writeEntryPage, writePage, writeRefusal } from './homeDoorPages';
 import { returningGuest } from './homeDoorPlayers';
 
 const DEVICE = 'mekstation_home_device';
@@ -151,8 +147,7 @@ export async function deviceRequest(
   }
   const form = await readDoorForm(req);
   if (!form) return writeRefusal(res);
-  if (!requestedGameMatches(form, game))
-    return writeBookmarkChoice(res, '/', 412);
+  if (!requestedGameMatches(form, game)) return writeGameChanged(res, game);
   if (req.url === '/door/check')
     return answer(
       res,

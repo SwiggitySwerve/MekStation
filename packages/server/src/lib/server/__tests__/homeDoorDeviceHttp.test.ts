@@ -83,10 +83,14 @@ it.each(['pending', 'expired', 'declined', 'host switched', 'cookie lost'])(
     expect(retry.statusCode).toBe(412);
     expect(other.devices.status().requests).toEqual([]);
     // Only an explicit choice of the current game can leave the old battle.
-    expect(retry._getData()).toContain('<a href="/">Open the Current Game</a>');
-    const changed = await other.ask();
+    const choice = /<a href="([^"]+)">Open the Current Game/.exec(
+      retry._getData(),
+    )?.[1];
+    expect(choice).toBe('/?game=battle-B');
+    const confirmed = readHomeEntry(choice!.slice(1))?.matchId;
+    const changed = await other.ask(confirmed);
     expect(changed.statusCode).toBe(303);
-    expect(changed.getHeader('location')).toBe('/door/wait');
+    expect(changed.getHeader('location')).toBe('/door/wait?game=battle-B');
     expect(other.devices.status().requests).toHaveLength(1);
   },
 );

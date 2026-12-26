@@ -55,7 +55,6 @@ function guestList(
   playerIds?: readonly string[],
   marked?: readonly string[],
 ): string {
-  if (!guests.length) return 'Nobody has joined yet.';
   const away: string[] = [];
   const others: string[] = [];
   for (const { displayName, playerId, connected } of guests) {
@@ -98,6 +97,10 @@ export function HomeDoorPanel({
   const designsId = useId();
   const panel = useRef<HTMLElement>(null);
   const [picked, setPicked] = useState('');
+  const [forgotten, setForgotten] = useState<{
+    matchId: string;
+    name: string;
+  } | null>(null);
   if (!state) return null;
   const { addresses, status } = state;
   // Open for designs only is shut as far as a game goes, and the address and
@@ -161,8 +164,9 @@ export function HomeDoorPanel({
         <Notice>{error}</Notice>
       </section>
     ) : null;
-  const post = (action: { address: string } | HomeDoorDeviceAction) =>
-    ask({
+  const post = async (action: { address: string } | HomeDoorDeviceAction) => {
+    setForgotten(null);
+    const response = await ask({
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -170,6 +174,19 @@ export function HomeDoorPanel({
       },
       body: JSON.stringify({ ...action, matchId }),
     });
+    if (
+      response &&
+      isOpen &&
+      'action' in action &&
+      action.action === 'forget'
+    ) {
+      const device = status.devices?.find(
+        ({ deviceId }) => deviceId === action.deviceId,
+      );
+      if (device) setForgotten({ matchId, name: device.displayName });
+    }
+    return response;
+  };
   // While a substitute plays the control stays compact above the board.
   const showGuidance = inBattle && !completed && (!friendAway || waiting);
   const address = homeAddress(addresses, picked);
@@ -195,7 +212,7 @@ export function HomeDoorPanel({
       {elsewhere ? 'Closed for This Game' : 'Home Network Closed'}
     </span>
   );
-  const guests = isOpen && (
+  const guests = isOpen && status.guests.length > 0 && (
     <span className="block min-w-0 basis-full [overflow-wrap:anywhere]">
       {guestList(status.guests, playerIds, marked)}
     </span>
@@ -268,7 +285,7 @@ export function HomeDoorPanel({
           )}
           {!inBattle && guests}
           {designWarning}
-          {!inBattle && status.guests.length === 0 && (
+          {!inBattle && !seatsFull && status.guests.length === 0 && (
             <span>
               {`If the address does not open on the other device, let MekStation (port ${status.port}) through this computer’s firewall.`}
             </span>
@@ -383,6 +400,12 @@ export function HomeDoorPanel({
             inBattle={inBattle}
             onDecide={post}
           />
+        )}
+        {isOpen && forgotten?.matchId === matchId && (
+          <Notice tone="success" className="mt-2">
+            Forgot a device for {forgotten.name}. It needs permission to join
+            again.
+          </Notice>
         )}
         <Notice className="mt-2">
           {error ?? (status.open ? undefined : status.closedBecause)}

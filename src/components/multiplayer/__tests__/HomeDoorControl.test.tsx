@@ -274,10 +274,8 @@ it.each([true, false])(
     expect(screen.getByText('Open')).toBeVisible();
     expect(screen.getByText('Address')).toHaveTextContent(openState.status.url);
     expect(screen.getByText('Invitation Code')).toHaveTextContent('ABCD EFGH');
-    const guests = screen.getByText(
-      waiting ? 'Nobody has joined yet.' : 'Robin (connected)',
-    );
-    expect(guests).toBeVisible();
+    if (waiting) expect(panel).not.toHaveTextContent('Nobody has joined yet.');
+    else expect(screen.getByText('Robin (connected)')).toBeVisible();
     const stop = screen.getByRole('button', { name: 'Turn Off Network' });
     expect(stop).toHaveClass('text-danger', 'bg-transparent');
     expect(stop).toHaveAccessibleDescription(
@@ -719,6 +717,69 @@ describe('allowing a device at home', () => {
     }
   });
 
+  it('does not contradict occupied seats while the first connection poll catches up', async () => {
+    door({ guests: [], requests: [] });
+    render(control({ full: true }));
+    const panel = await screen.findByTestId('home-door-control');
+    expect(panel).not.toHaveTextContent(/Nobody has joined|firewall/);
+  });
+
+  it('keeps a late poll from restoring a forgotten device or a stale connection', async () => {
+    jest.useFakeTimers();
+    try {
+      door({
+        requests: [],
+        devices: [{ deviceId: 'phone', kind: 'browser', displayName: 'Robin' }],
+      });
+      const before = current;
+      render(control({ full: true }));
+      fireEvent.click(await screen.findByText('Remembered Devices'));
+      let finish = () => {};
+      const delayed = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      fetchMock.mockImplementationOnce(async () => {
+        await delayed;
+        return { ok: true, json: async () => before };
+      });
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(2000);
+      });
+      door({ requests: [], guests: [{ ...away, connected: false }] });
+      fetchMock.mockResolvedValueOnce({ ok: true, json: async () => current });
+      fireEvent.click(screen.getByRole('button', { name: 'Forget' }));
+      expect(await screen.findByText('Robin is away.')).toBeVisible();
+      await act(async () => {
+        finish();
+        await delayed;
+      });
+      expect(screen.queryByText('Robin (connected)')).toBeNull();
+      expect(screen.queryByTestId('home-door-device')).toBeNull();
+      expect(screen.getByText(/Forgot a device for Robin/)).toHaveTextContent(
+        /permission to join again/,
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('does not confirm Forget if the host could not save the change', async () => {
+    door({
+      requests: [],
+      devices: [{ deviceId: 'phone', kind: 'browser', displayName: 'Robin' }],
+    });
+    render(control());
+    fireEvent.click(await screen.findByText('Remembered Devices'));
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      json: async () => ({ error: 'Could not save the change.' }),
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Forget' }));
+    expect(await screen.findByText('Could not save the change.')).toBeVisible();
+    expect(screen.queryByText(/Forgot a device/)).toBeNull();
+    expect(screen.getByTestId('home-door-device')).toBeVisible();
+  });
+
   it('forgets the chosen device even when two devices have the same name', async () => {
     door({
       requests: [],
@@ -735,6 +796,7 @@ describe('allowing a device at home', () => {
     expect(screen.getByText(/disconnects/)).toBeVisible();
     fireEvent.click(within(device).getByRole('button', { name: 'Forget' }));
     await waitFor(() => expect(device).not.toBeInTheDocument());
+    expect(screen.getByText(/Forgot a device for Bea/)).toBeVisible();
     expect(action()).toEqual({
       matchId: 'match-1',
       action: 'forget',

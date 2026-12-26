@@ -829,6 +829,47 @@ describe('Allow on the home network', () => {
   });
   afterEach(() => jest.restoreAllMocks());
 
+  it.each(['ask', 'return'])(
+    'keeps a confirmed game through a second host switch after /door/%s',
+    async (path) => {
+      const choice = await post(path, {
+        name: 'Bea',
+        code: status().code,
+        returnMatchId: 'previous',
+      });
+      expect(choice.status).toBe(412);
+      const link = /<a href="([^"]+)">Open the Current Game/.exec(
+        choice.body,
+      )?.[1];
+      if (!link) throw new Error('Missing game choice');
+      const form = await send(port, 'GET', link);
+      const selected = /name="returnMatchId" value="([^"]+)"/.exec(
+        form.body,
+      )?.[1];
+      const next = { matchId: 'third', roomCode: 'GHJ789' };
+      await getDefaultMatchStore().createMatch({
+        ...warmReconnectMeta,
+        ...next,
+        status: 'lobby',
+      });
+      await door.open({ address: LOOPBACK.address, ...next });
+      port = status().port;
+      const retry = await post('ask', {
+        name: 'Bea',
+        ...(selected && { returnMatchId: selected }),
+      });
+      expect({ selected, status: retry.status }).toEqual({
+        selected: matchId,
+        status: 412,
+      });
+      expect(status()).toMatchObject({
+        matchId: next.matchId,
+        guests: [],
+        requests: [],
+      });
+    },
+  );
+
   it('declines a stale Ask to Join form before creating any request', async () => {
     const refused = await post('ask', {
       name: 'Robin',
@@ -982,6 +1023,8 @@ describe('Allow on the home network', () => {
       const expired = await enter();
       expect(expired.status).toBe(403);
       expect(expired.body).toContain('Open the Current Game');
+      if (status().matchId)
+        expect(expired.body).toContain(`href="/?game=${status().matchId}"`);
       expect(expired.body).not.toContain('<form');
     };
     await check();
@@ -1156,10 +1199,17 @@ describe('Allow on the home network', () => {
     );
     await once(ws, 'open');
     const closed = once(ws, 'close');
+    expect(status().guests).toMatchObject([
+      { displayName: 'Bea', connected: true },
+    ]);
     const deviceId = status().devices![0].deviceId;
     expect(await door.decide(matchId, { action: 'forget', deviceId })).toEqual({
       ok: true,
     });
+    // The Forget reply contains this snapshot, before the close event arrives.
+    expect(status().guests).toMatchObject([
+      { displayName: 'Bea', connected: false },
+    ]);
     await closed;
     expect(
       (await send(port, 'POST', '/api/door/identity', { Cookie: held })).status,

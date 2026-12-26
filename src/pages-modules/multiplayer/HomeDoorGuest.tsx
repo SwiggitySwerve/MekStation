@@ -16,6 +16,8 @@ import {
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { getCoopMatchId } from '@/types/campaign/CoopSession';
+import { RECONNECT_MAX_MS } from '@/types/multiplayer/Protocol';
+import { isValidUUID } from '@/utils/uuid';
 
 import { joinCoopCampaign } from '../gameplay/campaigns/joinCoopCampaign';
 import { BackToGame } from './BackToGame';
@@ -30,7 +32,7 @@ async function takeSeat(
   signal: AbortSignal,
   expectedMatch?: string,
   expectedPlayer?: string,
-): Promise<IGuestSeat> {
+): Promise<IGuestSeat | null> {
   const seat = await guestSeat(signal);
   if (
     !seat ||
@@ -38,7 +40,7 @@ async function takeSeat(
     (expectedMatch && seat.matchId !== expectedMatch) ||
     (expectedPlayer && seat.token.playerId !== expectedPlayer)
   )
-    throw new Error('refused');
+    return null;
   const { matchId, roomCode, displayName, wireToken, token } = seat;
   if (!seat.campaignId) {
     storeMultiplayerToken(roomCode, { wireToken, token, displayName }, matchId);
@@ -78,17 +80,29 @@ export function HomeDoorGuest({
   const router = useRouter();
   const store = useCampaignStore();
   const [seat, setSeat] = useState<IGuestSeat | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [problem, setProblem] = useState<'waiting' | 'refused' | null>(null);
+  const { game, roomCode } = router.query;
+  // Running battles replace the reusable room code with the match id.
   const confirmed =
-    typeof router.query.game === 'string' ? router.query.game : undefined;
+    typeof game === 'string'
+      ? game
+      : typeof roomCode === 'string' && isValidUUID(roomCode)
+        ? roomCode
+        : undefined;
 
   useEffect(() => {
     if (!router.isReady) return;
     const attempt = new AbortController();
     const { signal } = attempt;
     let renewal: ReturnType<typeof setInterval> | undefined;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     const enter = async (): Promise<void> => {
       const taken = await takeSeat(signal, confirmed);
+      if (signal.aborted) return;
+      if (!taken) {
+        setProblem('refused');
+        return;
+      }
       const held = store.getState().campaign;
       const joined =
         held?.id === taken.campaignId &&
@@ -102,6 +116,7 @@ export function HomeDoorGuest({
           signal,
         });
       if (signal.aborted) return;
+      setProblem(null);
       setSeat(taken);
       // The host may later open a different battle on this address.
       renewal = setInterval(
@@ -112,15 +127,25 @@ export function HomeDoorGuest({
         RENEW_MS,
       );
     };
-    enter().catch(() => !signal.aborted && setFailed(true));
+    const check = () => {
+      void enter().catch(() => {
+        if (signal.aborted) return;
+        // Retry only a known destination. A bare code can be reassigned.
+        if (!confirmed) return setProblem('refused');
+        setProblem('waiting');
+        retry = setTimeout(check, RECONNECT_MAX_MS);
+      });
+    };
+    check();
     return () => {
       attempt.abort();
+      clearTimeout(retry);
       clearInterval(renewal);
     };
   }, [store, router.isReady, confirmed]);
 
-  if (failed) return <HomeDoorReturn matchId={confirmed} />;
-  if (!seat || !router.isReady) {
+  if (problem) return <HomeDoorReturn reason={problem} matchId={confirmed} />;
+  if (!seat || !router.isReady || (confirmed && seat.matchId !== confirmed)) {
     return <LoadingState message="Joining the game..." />;
   }
   if (!isGamePage(seat, router)) {

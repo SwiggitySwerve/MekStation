@@ -7,7 +7,7 @@ import {
   BATTLE_STARTED,
   RETURN_TO_GAME,
 } from '@/lib/multiplayer/homeDoorGame';
-import { readHomeEntry } from '@/lib/multiplayer/homeDoorStatus';
+import { homeEntry, readHomeEntry } from '@/lib/multiplayer/homeDoorStatus';
 
 import type { IDoorGuests } from './homeDoorGuests';
 
@@ -99,6 +99,11 @@ export function requestedGameMatches(
   return selected === undefined ? !required : selected === game.matchId;
 }
 
+/** A second switch must not change the game this choice offers. */
+export function writeGameChanged(res: ServerResponse, game: IDoorGame): void {
+  writeBookmarkChoice(res, homeEntry(game.matchId), 412);
+}
+
 /** Every correction keeps the game that the guest originally selected. */
 export function entryRetry(res: ServerResponse, form: URLSearchParams) {
   return (status: number, problem: string) =>
@@ -119,7 +124,7 @@ export async function join(
     return writeRefusal(res);
   }
   if (!requestedGameMatches(form, game, savedReturn))
-    return writeBookmarkChoice(res, '/', 412);
+    return writeGameChanged(res, game);
   const retry = entryRetry(res, form);
   const name = doorName(form);
   if (!name) return retry(400, 'Type a name of up to 64 characters.');
@@ -134,7 +139,8 @@ export async function join(
   if (verdict === 'wrong') return retry(401, 'That code is not right.');
   const earlier = sessionOf(req, game);
   if (!(await mayEnterGame(game, guests.returning(earlier))))
-    return retry(409, BATTLE_STARTED);
+    // The right code identified this battle, even on a first visit to /.
+    return writeEntryPage(res, 409, BATTLE_STARTED, '', game.matchId);
   const admitted = await guests.admit(name, earlier);
   if (!admitted) return retry(429, 'No more players can join.');
   sendToGame(res, game, admitted.session);
@@ -162,7 +168,8 @@ export function enter(
   const pass = /^\?pass=([\w-]{43})$/.exec(query)?.[1];
   const session = pass && seats?.guests.redeem(pass);
   // A used or expired pass cannot tell us which game the friend chose.
-  if (!session || !seats) return writeBookmarkChoice(res, '/', 403);
+  if (!session || !seats)
+    return writeBookmarkChoice(res, homeEntry(seats?.game.matchId), 403);
   res.setHeader('Set-Cookie', seatCookies(seats.game, session));
   writeWayIn(res, confirmedBattlePage(seats.game));
 }

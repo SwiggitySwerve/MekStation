@@ -201,7 +201,13 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
       );
     const guest = await returningGuest(seats, session);
     if (guest === 'not-playing')
-      return writeEntryPage(res, 409, BATTLE_STARTED, '', selected);
+      return writeEntryPage(
+        res,
+        409,
+        BATTLE_STARTED,
+        '',
+        selected ?? game.matchId,
+      );
     if (!guest || !session) {
       return target?.path === '/' && isGet
         ? writeEntryPage(
@@ -370,8 +376,12 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
           matchId: game.matchId,
           book,
           disconnect(playerId) {
-            for (const [socket, player] of playing)
-              if (player === playerId) socket.destroy();
+            for (const [socket, player] of playing) {
+              if (player !== playerId) continue;
+              // The decision returns a status snapshot before 'close' fires.
+              playing.delete(socket);
+              socket.destroy();
+            }
           },
         });
       at = {
