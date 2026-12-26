@@ -550,3 +550,55 @@ it.each(['accepted', 'lost', 'rewound'] as const)(
     expect(page.client.lifecycle().pendingIntentCount).toBe(0);
   },
 );
+
+it.each([false, true])(
+  'keeps the acknowledged Pass across a private proposal on reload (answered %s)',
+  (answered) => {
+    const page = openPage();
+    page.join();
+    page.client.send({ kind: 'Pass', unitId: 'bravo' });
+    const pass = page.orders()[0]!.intentId;
+    page.inject(ack(pass));
+    page.client.send({ kind: 'Concede', side: 'player', proposalOnly: true });
+    const proposal = page.orders()[1]!.intentId;
+    if (answered) page.inject(ack(proposal));
+    page.client.close();
+
+    const next = openPage();
+    next.join();
+    expect(next.inquiries()).toEqual([pass, proposal]);
+    next.inject({ kind: 'OrderStatus', intentId: pass, result: 'accepted' });
+    expect(next.told).toMatchObject([{ order: { intentId: pass } }]);
+    next.client.dismissOrder?.(pass!);
+    expect(
+      lastOrderStore('m1', 'p1')
+        .read()
+        .map(({ order }) => order.intentId),
+    ).toEqual([proposal]);
+    expect(next.orders()).toEqual([]);
+    next.client.close();
+  },
+);
+
+it('replaces only settled receipts for the same audience', () => {
+  const page = openPage();
+  page.join();
+  for (const intent of [
+    { kind: 'Concede', side: 'player', proposalOnly: true },
+    { kind: 'Pass', unitId: 'bravo' },
+    { kind: 'Concede', side: 'opponent', proposalOnly: true },
+    { kind: 'DeclineConcede', side: 'player' },
+    { kind: 'Pass', unitId: 'alpha' },
+  ] as const) {
+    page.client.send(intent);
+    page.inject(ack(page.orders().at(-1)!.intentId));
+  }
+  const ids = page.orders().map(({ intentId }) => intentId);
+  expect(ids).toHaveLength(5);
+  page.client.close();
+  const next = openPage();
+  next.join();
+  expect(next.inquiries()).toEqual(ids.slice(2));
+  expect(next.orders()).toEqual([]);
+  next.client.close();
+});

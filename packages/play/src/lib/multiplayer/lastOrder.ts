@@ -1,4 +1,4 @@
-/** A tab remembers unanswered orders and the last one answered while connected.
+/** A tab remembers unanswered orders and the last answer for each audience.
  * Recovery asks about their ids. It never repeats their instructions. */
 import { z } from 'zod';
 
@@ -118,8 +118,13 @@ export function lastOrderStore(
   };
 }
 
-/** Retain every outstanding order. A normal new order replaces a settled
- * one, but a recovered notice stays until the player reads it. */
+/** Ordinary receipts are shared. A vote belongs only to its issuing side. */
+function receiptSide({ intent }: IIntent): string | undefined {
+  return isPrivateVote(intent) ? intent.side : undefined;
+}
+
+/** Keep outstanding orders and recovered notices until they are resolved.
+ * A private vote must never displace another board's receipt on reload. */
 export class OrderHistory {
   private orders: readonly ILastOrder[];
   private readonly recovering = new Set<string>();
@@ -161,9 +166,13 @@ export class OrderHistory {
       )
     )
       return false;
+    const side = receiptSide(order);
     this.orders = [
       ...this.orders.filter(
-        (item) => !item.answer || this.recovering.has(item.order.intentId!),
+        (item) =>
+          !item.answer ||
+          this.recovering.has(item.order.intentId!) ||
+          receiptSide(item.order) !== side,
       ),
       { order },
     ];
@@ -247,8 +256,7 @@ export class OrderHistory {
     for (const item of this.orders) {
       const id = item.order.intentId!;
       if (!this.recovering.has(id) || this.reported.has(id)) continue;
-      const { intent } = item.order;
-      const side = isPrivateVote(intent) ? intent.side : undefined;
+      const side = receiptSide(item.order);
       if (side && waiting.has(side)) continue;
       if (this.awaiting.has(id) || !item.answer) {
         if (!side) break;
