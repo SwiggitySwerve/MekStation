@@ -10,7 +10,7 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
-import { GamePhase, PSRTrigger } from '@/types/gameplay';
+import { GamePhase } from '@/types/gameplay';
 import { entryAt, itemAt } from '@/utils/indexed';
 
 import { buildDefaultComponentDamageState } from './componentDamage';
@@ -70,45 +70,20 @@ interface IPsrFallReason {
 }
 
 /**
- * Roll every check the units still owe. `grid` is the live board; without it
- * the roll and the fall read the board the battle recorded.
+ * Roll every check the units still owe, unit by unit, and fell every standing
+ * 'Mech that lost a leg. `grid` is the live board; without it the roll and the
+ * fall read the board the battle recorded.
  */
 export function resolvePendingPSRs(
   session: IGameSession,
   diceRoller: DiceRoller,
   grid?: IHexGrid,
 ): IGameSession {
-  return resolveOwedPSRs(session, diceRoller, grid, () => true);
-}
-
-/**
- * Fell every standing 'Mech that lost a leg, at the end of the phase it lost it
- * in. Its other checks go with the fall; those of other units stay queued.
- */
-export function fallFromLostLegs(
-  session: IGameSession,
-  diceRoller: DiceRoller,
-  grid?: IHexGrid,
-): IGameSession {
-  return resolveOwedPSRs(session, diceRoller, grid, (pending) =>
-    pending.some(({ reasonCode }) => reasonCode === PSRTrigger.LegDestroyed),
-  );
-}
-
-/** Roll the checks of each unit whose queue is `due`, lost legs included. */
-function resolveOwedPSRs(
-  session: IGameSession,
-  diceRoller: DiceRoller,
-  grid: IHexGrid | undefined,
-  due: (pending: readonly IPendingPSR[]) => boolean,
-): IGameSession {
   let currentSession = queueLostLegPSRs(session);
   const { turn, phase } = currentSession.currentState;
   const unitIds = Object.keys(currentSession.currentState.units);
 
   for (const unitId of unitIds) {
-    if (!due(currentSession.currentState.units[unitId]?.pendingPSRs ?? []))
-      continue;
     const context = createPsrUnitResolutionContext(
       currentSession,
       unitId,

@@ -188,7 +188,8 @@ function checkView(battle: ICampaignBattle, credential: string) {
 }
 
 async function launch() {
-  const setup = setupSolo('snapshot');
+  // The computer of this campaign's battle gets to declare an attack.
+  const setup = setupSolo('snapshot', undefined, undefined, undefined, 2198);
   const { access, selection } = setup;
   const preview = previewSoloEncounter(access, selection);
   const battle = await launchSoloEncounter(access, {

@@ -98,12 +98,9 @@ describe('a lost leg', () => {
 
   it('does not fell a two-legged one that loses an arm', () => {
     const battle = catalogBattle(ATLAS, 3, LOCUST);
-    battle.fire([CANNON], [...HIT, 1, 3, ...NO_CRITICAL]);
-    battle.nextWeaponPhase();
     // Every die that is not named is a 3.
-    expect(checksAndFalls(battle.session.getSession().events)).toEqual([
-      'rolls 6: 20+_damage',
-    ]);
+    const { events } = battle.fire([CANNON], [...HIT, 1, 3]);
+    expect(checksAndFalls(events)).toEqual(['rolls 6: 20+_damage']);
   });
 
   // MegaMek has no such roll; a hit actuator or hip still asks for its own.

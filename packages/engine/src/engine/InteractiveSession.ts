@@ -569,7 +569,7 @@ export class InteractiveSession
     d6Roller: D6Roller,
   ): InteractiveSession {
     // Required, and checked at run time too: a missing roller used to
-    // fall through to `Math.random` in the End-phase PSR drain.
+    // fall through to `Math.random` in the PSR drain of a phase.
     if (typeof d6Roller !== 'function') {
       throw new TypeError(
         'InteractiveSession.fromSession needs a dice roller: pass a seeded one, or the mirror roller for a guest',

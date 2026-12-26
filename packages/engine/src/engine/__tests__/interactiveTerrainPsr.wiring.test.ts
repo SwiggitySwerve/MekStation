@@ -1,7 +1,7 @@
 /**
  * Interactive movement terrain PSR wiring (wire-interactive-terrain-psrs PR3).
  * Every interactive movement commit path applies the shared terrain producer
- * once, between MovementDeclared and MovementLocked; the End-phase drain
+ * once, between MovementDeclared and MovementLocked; the end of the phase
  * resolves the queued PSRs.
  */
 
