@@ -278,6 +278,29 @@ it('takes anybody with the code into a co-op campaign, running or not', async ()
   ).resolves.toMatchObject({ kind: 'campaign', matchId: 'session-1' });
 });
 
+it('keeps a running battle isolated when a waiting lobby reuses its code', async () => {
+  await store.updateMatchMeta(MATCH, { roomCode: 'ABC234' });
+  const held = await cookieOf('Robin');
+  const invite = '/api/multiplayer/invites/ABC234';
+  expect(await (await ask(invite, held)).json()).toMatchObject({
+    matchId: MATCH,
+    status: 'lobby',
+  });
+  setBattle('active', await playerOf(held));
+  await store.updateMatchMeta(MATCH, { roomCode: null });
+  await store.createMatch({
+    ...warmReconnectMeta,
+    matchId: 'waiting',
+    status: 'lobby',
+    roomCode: 'ABC234',
+  });
+  expect((await store.getMatchByRoomCode('ABC234'))?.matchId).toBe('waiting');
+  expect((await ask(invite, held)).status).toBe(404);
+  expect(await (await ask(IDENTITY, held, 'POST')).json()).toMatchObject({
+    matchId: MATCH,
+  });
+});
+
 it.each([
   { roomCode: 'DEF567', restart: true },
   { roomCode: 'ABC234', restart: true },
@@ -330,8 +353,14 @@ it.each([
     if (!link) throw new Error('No way to open the second game');
     expect(await (await ask(link, cookies)).text()).toBe('app');
     expect((await ask(link, a)).status).toBe(403);
-    // One matching association is enough, even with other codes in this browser.
+    // Earlier releases kept the session without recording the lobby code.
+    // That cookie might belong to this very link, even if B alone has a code.
+    const upgraded = a.split(';')[0] + '; ' + b;
     const current = '/multiplayer/lobby/' + roomCode;
+    const oldLink = await ask(current, upgraded);
+    expect(oldLink.status).toBe(409);
+    expect(await oldLink.text()).toContain('Open the Current Game');
+    // One matching association is enough, even with other codes in this browser.
     const correct = await ask(current, current === PAGE ? b : cookies);
     if (restart)
       expect(correct.headers.get('location')).toBe('/multiplayer/lobby/' + bId);

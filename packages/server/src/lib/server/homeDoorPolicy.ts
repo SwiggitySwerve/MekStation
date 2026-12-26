@@ -93,6 +93,8 @@ export type DoorRoute =
   | 'app'
   /** Answered by the door: the guest's own player token. */
   | 'identity'
+  /** Only the lobby of this game, never a later user of its code. */
+  | 'invite'
   /** Answered by the door: the game's build and battles, for a friend's own MekStation. */
   | 'game'
   /** Answered by the door: a page of a battle's signed record. */
@@ -164,7 +166,7 @@ export function allowedDoorRoute(
     return get &&
       query === '' &&
       path === `/api/multiplayer/invites/${game.roomCode}`
-      ? 'app'
+      ? 'invite'
       : null;
   }
   if (read && PUBLIC_FILE.test(path)) return 'app';

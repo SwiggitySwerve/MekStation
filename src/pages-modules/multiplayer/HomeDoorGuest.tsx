@@ -26,9 +26,19 @@ import { storeMultiplayerToken } from './multiplayerAuthTokenStore';
 /** A guest's token lives six hours; a new one is taken well before that. */
 const RENEW_MS = 60 * 60 * 1000;
 
-async function takeSeat(): Promise<IGuestSeat> {
-  const seat = await guestSeat();
-  if (!seat) throw new Error('refused');
+async function takeSeat(
+  signal: AbortSignal,
+  expectedMatch?: string,
+  expectedPlayer?: string,
+): Promise<IGuestSeat> {
+  const seat = await guestSeat(signal);
+  if (
+    !seat ||
+    signal.aborted ||
+    (expectedMatch && seat.matchId !== expectedMatch) ||
+    (expectedPlayer && seat.token.playerId !== expectedPlayer)
+  )
+    throw new Error('refused');
   const { matchId, roomCode, displayName, wireToken, token } = seat;
   if (!seat.campaignId) {
     storeMultiplayerToken(roomCode, { wireToken, token, displayName }, matchId);
@@ -69,12 +79,16 @@ export function HomeDoorGuest({
   const store = useCampaignStore();
   const [seat, setSeat] = useState<IGuestSeat | null>(null);
   const [failed, setFailed] = useState(false);
+  const confirmed =
+    typeof router.query.game === 'string' ? router.query.game : undefined;
 
   useEffect(() => {
+    if (!router.isReady) return;
     const attempt = new AbortController();
     const { signal } = attempt;
+    let renewal: ReturnType<typeof setInterval> | undefined;
     const enter = async (): Promise<void> => {
-      const taken = await takeSeat();
+      const taken = await takeSeat(signal, confirmed);
       const held = store.getState().campaign;
       const joined =
         held?.id === taken.campaignId &&
@@ -87,18 +101,23 @@ export function HomeDoorGuest({
           auth: taken,
           signal,
         });
-      if (!signal.aborted) setSeat(taken);
+      if (signal.aborted) return;
+      setSeat(taken);
+      // The host may later open a different battle on this address.
+      renewal = setInterval(
+        () =>
+          void takeSeat(signal, taken.matchId, taken.token.playerId).catch(
+            () => undefined,
+          ),
+        RENEW_MS,
+      );
     };
     enter().catch(() => !signal.aborted && setFailed(true));
-    const renewal = setInterval(
-      () => void takeSeat().catch(() => undefined),
-      RENEW_MS,
-    );
     return () => {
       attempt.abort();
       clearInterval(renewal);
     };
-  }, [store]);
+  }, [store, router.isReady, confirmed]);
 
   if (failed) return <HomeDoorReturn />;
   if (!seat || !router.isReady) {

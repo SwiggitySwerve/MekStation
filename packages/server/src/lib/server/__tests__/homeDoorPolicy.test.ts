@@ -161,7 +161,7 @@ describe('home door routes', () => {
     expect(route('GET', '/multiplayer/lobby/ABC234')).toBe('bookmark');
     expect(route('GET', '/multiplayer/lobby/ABC234?game=match-1')).toBe('app');
     expect(route('GET', '/multiplayer/lobby/ABC234?game=match-2')).toBeNull();
-    expect(route('GET', '/api/multiplayer/invites/ABC234')).toBe('app');
+    expect(route('GET', '/api/multiplayer/invites/ABC234')).toBe('invite');
     expect(route('POST', '/api/door/identity')).toBe('identity');
     expect(route('GET', '/_next/static/chunks/0a~b.c.js')).toBe('app');
     expect(route('GET', '/_next/static/chunks/%5Broot%5D.js')).toBe('app');

@@ -40,16 +40,22 @@ export function ownsBookmark(
   game: IDoorGame,
   path: string,
 ): boolean {
-  const matches = (req.headers.cookie ?? '').split(';').filter((part) => {
+  const sessions = new Set<string>();
+  const marked = new Set<string>();
+  let owner: string | undefined;
+  for (const part of (req.headers.cookie ?? '').split(';')) {
     const [key, value] = part.trim().split('=');
-    return (
-      key?.startsWith(LOBBY_COOKIE) && path === `/multiplayer/lobby/${value}`
-    );
-  });
-  return (
-    matches.length === 1 &&
-    matches[0]?.trim().split('=')[0] === gameCookie(LOBBY_COOKIE, game.matchId)
-  );
+    if (key?.startsWith(SESSION_COOKIE))
+      sessions.add(key.slice(SESSION_COOKIE.length));
+    if (!key?.startsWith(LOBBY_COOKIE)) continue;
+    marked.add(key.slice(LOBBY_COOKIE.length));
+    if (path !== `/multiplayer/lobby/${value}`) continue;
+    if (owner) return false;
+    owner = key;
+  }
+  // A session from before lobby cookies existed could own this code too.
+  for (const id of sessions) if (!marked.has(id)) return false;
+  return owner === gameCookie(LOBBY_COOKIE, game.matchId);
 }
 
 /** The cookies that seat a browser in this game. */

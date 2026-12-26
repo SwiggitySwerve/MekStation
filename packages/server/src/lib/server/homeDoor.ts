@@ -21,6 +21,10 @@ import { verifyPlayerToken } from '@/lib/multiplayer/server/auth';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { InMemoryHomeGuestBook } from '@/lib/multiplayer/server/homeGuestBook';
 import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
+import {
+  INVITE_NOT_FOUND,
+  lobbyInvite,
+} from '@/lib/multiplayer/server/lobbyInvite';
 import { readCredentialProtocol } from '@/lib/multiplayer/socketCredentialProtocol';
 import { LIFECYCLE_RULES_REQUEST_HEADER } from '@/types/campaign/ContractLifecycleRules';
 import { decodeTokenFromWire } from '@/types/multiplayer/Player';
@@ -210,6 +214,10 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
       route = target.path === doorGamePage(game) ? 'app' : 'home';
     }
     if (route === 'home') return redirect(res, doorGamePage(game));
+    if (route === 'invite') {
+      const invite = await lobbyInvite(game.roomCode, game.matchId);
+      return writeJson(res, invite ? 200 : 404, invite ?? INVITE_NOT_FOUND);
+    }
     if (route === 'identity') {
       const { token, expiresAt } = guests.token(guest, tokenScope(game));
       return writeJson(res, 200, {

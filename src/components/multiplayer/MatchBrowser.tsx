@@ -59,6 +59,8 @@ export interface IMatchBrowserProps {
     roomCode: string,
     prepare?: () => Promise<unknown>,
   ) => void | Promise<void>;
+  /** Give the hub the same immediate choice for Return and Watch. */
+  readonly onFollowLink?: (path: string) => void;
   /** Override the auto-refresh cadence; `0` disables the interval. */
   readonly refreshMs?: number;
 }
@@ -126,6 +128,7 @@ const FREE_SEATS: DataColumn<IJoinableLobby> = {
 export function MatchBrowser({
   wireToken,
   onJoinLobby,
+  onFollowLink,
   refreshMs = MATCH_BROWSER_REFRESH_MS,
 }: IMatchBrowserProps): React.ReactElement {
   const [lobbies, setLobbies] = useState<readonly IJoinableLobby[]>([]);
@@ -339,9 +342,11 @@ export function MatchBrowser({
                   const [page, word, label] = match.own
                     ? ['lobby', 'Return', 'Return to']
                     : ['spectate', 'Watch', 'Watch'];
+                  const path = `/multiplayer/${page}/${encodeURIComponent(match.matchId)}`;
                   return (
                     <Link
-                      href={`/multiplayer/${page}/${encodeURIComponent(match.matchId)}`}
+                      href={path}
+                      onNavigate={() => onFollowLink?.(path)}
                       aria-label={`${label} ${players}, ${created}`}
                       className={buttonClasses('secondary')}
                     >

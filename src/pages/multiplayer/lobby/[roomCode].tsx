@@ -58,7 +58,8 @@ import { readJson, requestOk, sendRequest } from '@/utils/loadJson';
 
 interface IInviteResolution {
   readonly matchId: string;
-  readonly status: 'lobby' | 'active' | 'completed';
+  /** A home guest already knows the match. The socket supplies its status. */
+  readonly status?: 'lobby' | 'active' | 'completed';
 }
 
 interface IResolveError {
@@ -88,6 +89,13 @@ function useInviteResolution(roomCode: string | null): {
 
   useEffect(() => {
     if (!roomCode) return;
+    // HomeDoorGuest has just bound this sign-in to one game. A second
+    // invite lookup by code could point at another lobby after launch.
+    const guestMatch = isAtHomeDoor() && readMultiplayerMatchId(roomCode);
+    if (guestMatch) {
+      setResolution({ matchId: guestMatch });
+      return;
+    }
     // No invite names a running match, so a reload does not ask for one.
     const running = isMatchId(roomCode)
       ? roomCode
@@ -360,7 +368,8 @@ function isLobbyFull(
   resolution: IInviteResolution | null,
 ): boolean {
   return (
-    resolution?.status === 'lobby' &&
+    !!resolution &&
+    (resolution.status === 'lobby' || resolution.status === undefined) &&
     !hasLaunched(session.lobbyState) &&
     session.closedInfo?.code === 'AUTH_REJECTED' &&
     NO_SEAT_REASONS.includes(session.closedInfo.reason ?? '')
