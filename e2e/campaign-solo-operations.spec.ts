@@ -167,8 +167,8 @@ async function journey(page: Page, desk: IDesk) {
   await checkDesktopBoardFits(page);
   if (desk.head.kind === 'head') {
     const originalSize = page.viewportSize()!;
-    // The armor-ring and glyph clearance contract belongs to top-down
-    // counters. Exercise the wide picker, then return via the narrow toolbar.
+    // The flat map draws both counters at desktop and phone width. Exercise
+    // the wide picker, then return via the narrow toolbar.
     await page.setViewportSize({ width: 1920, height: 1080 });
     await mapTools(page, 'View');
     await page.getByTestId('projection-toggle').click();
@@ -190,49 +190,11 @@ async function journey(page: Page, desk: IDesk) {
         await closeBattlePanel(page);
         await checkSoloHistory(page, 'phone');
       }
-      const rings = page.getByTestId('armor-pip-ring');
-      await expect(rings).toHaveCount(2);
+      await expect(page.getByTestId('mech-sprite')).toHaveCount(2);
       await page.getByTestId('hex-map-container').screenshot({
         path: test.info().outputPath('solo-board-' + width + '.png'),
         animations: 'disabled',
       });
-      // Measure the actual rendered glyphs, including their outlines. The
-      // SVG geometry tests use estimates because JSDOM cannot measure text.
-      const clearance = await rings.evaluateAll((nodes) =>
-        nodes.map((ring) => {
-          const label =
-            ring.parentElement?.querySelector<SVGTextElement>(':scope > text');
-          if (!label?.textContent) throw new Error('Missing unit designation');
-          const box = label.getBoundingClientRect();
-          const outline = (node: SVGGraphicsElement) =>
-            (parseFloat(getComputedStyle(node).strokeWidth) *
-              (node.getScreenCTM()?.a ?? 1)) /
-            2;
-          const dots = [
-            ...ring.querySelectorAll<SVGCircleElement>('[data-pip-location]'),
-          ];
-          return Math.min(
-            ...dots.map((dot) => {
-              const rect = dot.getBoundingClientRect();
-              const x = (rect.left + rect.right) / 2,
-                y = (rect.top + rect.bottom) / 2;
-              return (
-                Math.hypot(
-                  Math.max(box.left - x, 0, x - box.right),
-                  Math.max(box.top - y, 0, y - box.bottom),
-                ) -
-                rect.width / 2 -
-                outline(dot) -
-                outline(label)
-              );
-            }),
-          );
-        }),
-      );
-      for (const gap of clearance) {
-        expect(Number.isFinite(gap)).toBe(true);
-        expect(gap).toBeGreaterThan(0);
-      }
     }
     await page.getByTestId('compact-map').click();
     await page.getByTestId('projection-tabletop').click();

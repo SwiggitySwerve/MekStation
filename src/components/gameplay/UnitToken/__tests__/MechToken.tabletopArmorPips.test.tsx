@@ -1,9 +1,7 @@
 /**
  * Tabletop armour pips show only projected damage data. The live map adapter
- * (`unitStateToToken`) supplies no `armorPipState`; ArmorPipRing reads a
- * missing state as all-full, so without this gate every tabletop miniature
- * wore a ring of green "undamaged" dots that no data backed. Supplied states
- * still draw exactly, and top-down / isometric keep the old all-full default.
+ * (`unitStateToToken`) supplies no `armorPipState`, so its tokens draw no ring.
+ * Supplied states draw exactly on tabletop; the flat map draws none.
  */
 
 import { render } from '@testing-library/react';
@@ -156,10 +154,11 @@ describe('MechToken tabletop armour pips', () => {
     expect(states.every((s) => s === 'full')).toBe(true);
   });
 
-  it('keeps the old all-full default outside tabletop', () => {
-    const c = draw(false, liveAdapterToken());
-    const states = Object.values(pipStates(c));
-    expect(states).toHaveLength(8);
-    expect(states.every((s) => s === 'full')).toBe(true);
+  it('draws no pip ring outside tabletop, supplied state or not', () => {
+    for (const armorPipState of [undefined, SUPPLIED_STATE]) {
+      const c = draw(false, { ...liveAdapterToken(), armorPipState });
+      expect(c.querySelector('[data-testid="mech-sprite"]')).not.toBeNull();
+      expect(c.querySelector('[data-pip-state]')).toBeNull();
+    }
   });
 });

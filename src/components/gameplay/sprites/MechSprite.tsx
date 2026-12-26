@@ -47,8 +47,8 @@ import { MECH_SPRITE_VIEWBOX_SCALE } from './spriteGeometry';
  * Scenario "Default scale".
  *
  * @why `HEX_SIZE` is a flat-top radius; diameter = 2 × radius. 80% of that
- *      lands the sprite inside the hex with visible margin for the pip ring
- *      and the selection halo.
+ *      lands the sprite inside the hex with visible margin for the
+ *      selection halo.
  */
 const SPRITE_DIAMETER = MECH_SPRITE_DIAMETER;
 
