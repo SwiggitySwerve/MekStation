@@ -21,7 +21,10 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import { pilotHeldBySoloWorkspace } from '@/api-routes/legacySoloWorkspaceGuard';
 import { checkCampaign } from '@/lib/campaign/authority/campaignHealth';
 import { getSPADefinition } from '@/lib/spa';
-import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
+import {
+  readCampaignMigrationMarker,
+  writeCampaignMigrationMarker,
+} from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { PilotStatus, PilotType } from '@/types/pilot';
 import { generateUUID } from '@/utils/uuid';
 
@@ -38,7 +41,9 @@ export function applyCampaignPilotRecords(
 ): readonly string[] {
   const changed = new Set<string>();
   const now = new Date().toISOString();
-  const exists = db.prepare('SELECT 1 FROM pilots WHERE id = ?');
+  const lifetime = db
+    .prepare('SELECT total_xp_earned FROM pilots WHERE id = ?')
+    .pluck();
   const enroll = db.prepare(`
     INSERT INTO pilots (
       id, name, type, status, gunnery, piloting, rank, created_at, updated_at
@@ -65,9 +70,11 @@ export function applyCampaignPilotRecords(
        WHERE pilot_id = @pilotId AND ability_id = @opposite)`);
 
   db.transaction(() => {
+    const firstCredits = new Map<string, number>();
     for (const { pilotId, earned, unspent, recruit, ...given } of pilots) {
       if (pilotHeldBySoloWorkspace(db, pilotId)) continue;
-      if (!exists.get(pilotId)) {
+      const before = lifetime.get(pilotId) as number | undefined;
+      if (before === undefined) {
         if (!recruit) continue;
         const { name, gunnery, piloting } = recruit;
         enroll.run(
@@ -100,10 +107,27 @@ export function applyCampaignPilotRecords(
       if (credited !== undefined && earned <= credited) continue;
       const gained = credited === undefined ? unspent : earned - credited;
       if (gained > 0) {
+        // A save older than this hire has no vault snapshot for the pilot.
+        // Capture the same lifetime baseline with the first full payment.
+        if (!credited && gained === earned)
+          firstCredits.set(pilotId, before ?? 0);
         addXp.run(gained, gained, now, pilotId);
         changed.add(pilotId);
       }
       saveCredited.run(pilotId, campaignId, earned);
+    }
+    if (firstCredits.size) {
+      const read = readCampaignMigrationMarker(campaignId, db);
+      if (read.kind === 'ok') {
+        const pilotXpBeforeCredit = {
+          ...read.marker.pilotXpBeforeCredit,
+          ...Object.fromEntries(firstCredits),
+        };
+        writeCampaignMigrationMarker(
+          { ...read.marker, pilotXpBeforeCredit },
+          db,
+        );
+      }
     }
   }).immediate();
   return [...changed];

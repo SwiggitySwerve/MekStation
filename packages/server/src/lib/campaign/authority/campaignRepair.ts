@@ -17,7 +17,6 @@ import { randomUUID } from 'node:crypto';
 
 import type {
   CampaignDamage,
-  ICampaignName,
   ICampaignRepairInfo,
   IRepairSave,
 } from '@/types/campaign/CampaignRepair';
@@ -37,7 +36,8 @@ import {
 import { latestCampaignRepair } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import {
   repairOrigin,
-  creditRepairPilots,
+  planRepairPilots,
+  UncertainPilotCredit,
 } from '@/services/campaignPersistence/campaignRepairPilots';
 import {
   repairDesigns,
@@ -242,17 +242,6 @@ function lastBattleOf(body: SerializedCampaignBody): IRepairSave['lastBattle'] {
     : null;
 }
 
-/** The newest campaign a repair of `campaignId` made; null without one. */
-function repairOf(
-  db: Database.Database,
-  campaignId: string,
-): ICampaignName | null {
-  const copy = latestCampaignRepair(db, campaignId);
-  return copy?.name == null
-    ? null
-    : { campaignId: copy.campaignId, name: copy.name };
-}
-
 /** Both the preview and the write use the same verified inputs. */
 function planRepair(
   db: Database.Database,
@@ -310,7 +299,9 @@ function planRepair(
           ?.unitName ?? 'Unknown unit',
     ),
   };
-  return { body, journalState, designs, lost, salvage: salvage.included };
+  const origin = repairOrigin(save.record, body, salvage.included);
+  const pilots = () => planRepairPilots(db, origin, body, source, save.pilots);
+  return { body, journalState, designs, lost, pilots };
 }
 
 /**
@@ -333,19 +324,31 @@ export async function campaignRepairInfo(
   const { damage, detail } = found;
   const good =
     damage === 'newer' ? null : lastGoodSave(db, campaignId, damage, columns);
-  return {
+  const info = {
     damage,
     detail,
     name: columns.name,
-    save: good && {
+    repaired: latestCampaignRepair(db, campaignId) ?? null,
+  };
+  if (!good) return { ...info, save: null };
+  const plan = planRepair(db, good, columns, campaignId, columns.savedAt);
+  try {
+    if (!info.repaired) plan.pilots();
+  } catch (error) {
+    if (error instanceof UncertainPilotCredit)
+      return { ...info, save: null, detail: error.message };
+    throw error;
+  }
+  return {
+    ...info,
+    save: {
       source: good.source,
       version: good.save.record.version,
       savedAt: good.savedAt,
       date: good.saved.currentDate,
       lastBattle: lastBattleOf(good.saved),
-      lost: planRepair(db, good, columns, campaignId, columns.savedAt).lost,
+      lost: plan.lost,
     },
-    repaired: repairOf(db, campaignId),
   };
 }
 
@@ -383,7 +386,7 @@ export async function repairCampaign(
 
   const nowIso = new Date().toISOString();
   const repairedId = `campaign-${randomUUID()}`;
-  const { body, journalState, designs, salvage } = planRepair(
+  const { body, journalState, designs, pilots } = planRepair(
     db,
     good,
     columns,
@@ -396,7 +399,6 @@ export async function repairCampaign(
     savedAt: nowIso,
     body,
   };
-  const origin = repairOrigin(save.record, body, salvage);
   try {
     const result = await saveCampaignRecordThroughJournal(openJournal(db), {
       purpose: 'genesis',
@@ -407,14 +409,15 @@ export async function repairCampaign(
       copy: {
         journalState,
         before: () => {
-          const earlier = repairOf(db, campaignId);
+          const earlier = latestCampaignRepair(db, campaignId);
           if (earlier) throw new AlreadyRepaired(earlier.campaignId);
           for (const design of designs.records)
             writeCampaignUnitConstruction(db, {
               ...design,
               campaignId: repairedId,
             });
-          return creditRepairPilots(db, origin, body, source, save.pilots);
+          const commitPilots = pilots();
+          return commitPilots();
         },
       },
     });
@@ -422,6 +425,7 @@ export async function repairCampaign(
       throw new Error(`The repaired campaign was refused: ${result.kind}`);
     return { kind: 'ok', campaignId: repairedId };
   } catch (error) {
+    if (error instanceof UncertainPilotCredit) return { kind: 'none' };
     if (error instanceof AlreadyRepaired)
       return { kind: 'ok', campaignId: error.campaignId };
     throw error;

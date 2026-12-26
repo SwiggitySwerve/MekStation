@@ -477,6 +477,9 @@ export function restorePilots(
       counted ?? 0,
       paid,
       saved,
+      marker.kind === 'ok'
+        ? marker.marker.pilotXpBeforeCredit?.[pilotId]
+        : undefined,
     );
     // Recount only credit we actually reversed. A vault purchase made after
     // the first repair must survive the next correction of this match too.

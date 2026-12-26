@@ -66,25 +66,56 @@ export function writeCampaignMigrationMarker(
 }
 
 /**
- * Look up the playable repair by its server-owned marker. For XP accounting
- * at a particular save, include deleted copies whose receipts still stand.
+ * Follow the newest branch through deleted copies. A deleted campaign's
+ * marker and XP receipt both survive. Only the first edge refers to the
+ * original save version. Later versions belong to their own campaigns.
  */
-export function latestCampaignRepair(
+export function* campaignRepairLine(
   db: Database.Database,
   campaignId: string,
   version?: number,
-): { readonly campaignId: string; readonly name: string | null } | undefined {
-  return db
-    .prepare(`
-    SELECT m.campaign_id AS campaignId, c.name
+) {
+  const next = db.prepare(`
+    SELECT m.rowid AS position, m.campaign_id AS campaignId, c.name, m.payload
       FROM campaign_authority_migration m
       LEFT JOIN campaigns c ON c.id = m.campaign_id
-     WHERE json_extract(CASE WHEN json_valid(m.payload) THEN m.payload END, '$.repairOf.campaignId') = @campaignId
-       AND CASE WHEN @version IS NULL THEN c.id IS NOT NULL
-                ELSE json_extract(CASE WHEN json_valid(m.payload) THEN m.payload END, '$.repairOf.version') = @version END
+     WHERE m.rowid > @position
+       AND json_extract(CASE WHEN json_valid(m.payload) THEN m.payload END, '$.repairOf.campaignId') = @campaignId
+       AND (@version IS NULL OR json_extract(CASE WHEN json_valid(m.payload) THEN m.payload END, '$.repairOf.version') = @version)
      ORDER BY m.rowid DESC LIMIT 1
-  `)
-    .get({ campaignId, version: version ?? null }) as
-    | { campaignId: string; name: string | null }
-    | undefined;
+  `);
+  let position = 0;
+  for (;;) {
+    const row = next.get({ campaignId, position, version: version ?? null }) as
+      | {
+          position: number;
+          campaignId: string;
+          name: string | null;
+          payload: string;
+        }
+      | undefined;
+    if (!row) return;
+    yield {
+      campaignId: row.campaignId,
+      name: row.name,
+      waiting: (JSON.parse(row.payload) as ICampaignCutoverMarker).repairOf
+        ?.waiting,
+    };
+    campaignId = row.campaignId;
+    position = row.position;
+    version = undefined;
+  }
+}
+
+/** A surviving descendant is still the playable repair of its ancestors. */
+export function latestCampaignRepair(
+  db: Database.Database,
+  campaignId: string,
+): { readonly campaignId: string; readonly name: string } | undefined {
+  let latest;
+  for (const copy of campaignRepairLine(db, campaignId)) {
+    if (copy.name !== null)
+      latest = { campaignId: copy.campaignId, name: copy.name };
+  }
+  return latest;
 }

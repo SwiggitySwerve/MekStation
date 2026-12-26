@@ -53,6 +53,8 @@ export interface ICampaignRepairOrigin {
 }
 
 export interface ICampaignCutoverMarker {
+  /** Vault lifetime before a pilot's first campaign award, for saves before hire. */
+  readonly pilotXpBeforeCredit?: Readonly<Record<string, number>>;
   readonly repairOf?: ICampaignRepairOrigin;
   readonly campaignId: string;
   readonly state: CampaignAuthorityMigrationState;

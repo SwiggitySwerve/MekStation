@@ -17,11 +17,12 @@ import type {
 } from '@/types/campaign/SerializedCampaign';
 
 import { pilotHeldBySoloWorkspace } from '@/api-routes/legacySoloWorkspaceGuard';
+import { BattleCorrectionError } from '@/lib/campaign/battle/battleCorrection';
 
 import type { ICampaignBattleSave } from './CampaignBattleSaves';
 
 import {
-  latestCampaignRepair,
+  campaignRepairLine,
   readCampaignMigrationMarker,
   writeCampaignMigrationMarker,
 } from './CampaignMigrationMarkerStore';
@@ -112,45 +113,94 @@ export function recordRepairRecount(
   );
 }
 
-/** Only unspent credit from this campaign can be taken back. A purchase
- * can exhaust the balance before an outside award arrives. */
+export class UncertainPilotCredit extends BattleCorrectionError {
+  constructor() {
+    super(
+      'The records cannot show how much of a pilot’s experience came from these battles.',
+    );
+  }
+}
+
+/**
+ * Remove only the excess campaign award still in the pilot's balance.
+ * Protect lifetime earnings outside this campaign since the saved baseline.
+ * A late hire's first receipt supplies that baseline. For an older receipt
+ * without one, proceed only if every possible baseline gives the same debit.
+ */
 export function reclaimablePilotXp(
   xp: number,
   total: number,
   credited: number,
   retained: number,
   saved?: ICampaignBattleSave['pilots'][number],
+  beforeCredit?: number,
 ): number {
-  const outsideAtSave = saved
+  const outside = total - credited;
+  const reversible = (baseline: number) =>
+    Math.min(
+      Math.max(0, credited - retained),
+      Math.max(0, xp - Math.max(0, outside - baseline)),
+    );
+  const baseline = saved
     ? Number(saved.pilot.total_xp_earned) - (saved.credited ?? 0)
-    : 0;
-  const outsideGains = Math.max(0, total - credited - outsideAtSave);
-  return Math.min(
-    Math.max(0, credited - retained),
-    Math.max(0, xp - outsideGains),
-  );
+    : beforeCredit;
+  if (baseline !== undefined && Number.isSafeInteger(baseline))
+    return reversible(baseline);
+  if (reversible(0) !== reversible(outside)) throw new UncertainPilotCredit();
+  return reversible(0);
 }
 
-export function creditRepairPilots(
+/** A receipt covers one complete group of waiting results. It cannot
+ * establish how much a subset paid. A disjoint group is a later battle. */
+function sameRecount(
+  waiting: readonly string[] = [],
+  prior: readonly string[] = [],
+): boolean {
+  if (
+    !Array.isArray(prior) ||
+    !prior.every((id) => typeof id === 'string' && id.trim())
+  )
+    throw new UncertainPilotCredit();
+  const shared = new Set(prior.filter((id) => waiting.includes(id)));
+  if (!shared.size) return false;
+  if (shared.size !== waiting.length || shared.size !== prior.length)
+    throw new UncertainPilotCredit();
+  return true;
+}
+
+/** Follow corrections through deleted copies, stopping before later play. */
+function previousRecount(db: Database.Database, origin: ICampaignRepairOrigin) {
+  let previous: string | undefined;
+  for (const copy of campaignRepairLine(
+    db,
+    origin.campaignId,
+    origin.version,
+  )) {
+    if (!sameRecount(origin.waiting, copy.waiting)) {
+      if (previous) break;
+      if (origin.waiting?.length || copy.waiting?.length)
+        throw new UncertainPilotCredit();
+    }
+    previous = copy.campaignId;
+  }
+  return previous;
+}
+
+/** Reading the plan is safe during preview. Commit only in the journal transaction. */
+export function planRepairPilots(
   db: Database.Database,
   origin: ICampaignRepairOrigin,
   body: SerializedCampaignBody,
   source: IRepairSave['source'],
   savedPilots: ICampaignBattleSave['pilots'],
-): ICampaignRepairOrigin {
+) {
   const prepaid = new Map<string, number>();
-  const previous = latestCampaignRepair(
-    db,
-    origin.campaignId,
-    origin.version,
-  )?.campaignId;
+  const previous = previousRecount(db, origin);
   const prior = readCampaignMigrationMarker(previous ?? origin.campaignId, db);
   const priorOrigin = prior.kind === 'ok' ? prior.marker.repairOf : undefined;
   // A damaged copy can itself be the source. Its purchase survives a
   // zero-point correction only for the result that is being reopened.
-  const shared =
-    previous ||
-    origin.waiting?.some((id) => priorOrigin?.waiting?.includes(id));
+  const shared = previous || sameRecount(origin.waiting, priorOrigin?.waiting);
   const spent = { ...repairSpending(shared ? priorOrigin : undefined) };
   const counted = previous ? priorOrigin?.earned : undefined;
   const credits = db
@@ -171,12 +221,7 @@ export function creditRepairPilots(
   const pilotsAtSave = new Map(
     savedPilots.map((saved) => [saved.pilot.id, saved]),
   );
-  const debit = db.prepare(
-    'UPDATE pilots SET xp=xp-?, total_xp_earned=max(0,total_xp_earned-?) WHERE id=?',
-  );
-  const carry = db.prepare(
-    'INSERT INTO pilot_campaign_xp (pilot_id,campaign_id,credited) VALUES (?,?,?)',
-  );
+  const changes: { pilotId: string; reclaimed: number; kept?: number }[] = [];
   const loss = body.battleCorrections?.at(-1)?.lost;
   const lost = JSON.stringify(loss?.battleIds ?? []);
   const lostBattle = db.prepare(`
@@ -193,6 +238,7 @@ export function creditRepairPilots(
       : credited;
     const paid = spent[pilotId] ?? 0;
     let kept = Math.max(paid, award);
+    let reclaimed = 0;
     if (previous ? counted && origin.waiting?.length : source !== 'record') {
       // A pilot hired after the fallback is absent from its roster. Only a
       // battle actually lost here can take credit from an absent pilot.
@@ -202,14 +248,16 @@ export function creditRepairPilots(
       )
         continue;
       const retained = Math.max(paid, roster[pilotId] ?? 0);
-      const reclaimed = reclaimablePilotXp(
+      reclaimed = reclaimablePilotXp(
         xp,
         total,
         award,
         retained,
         pilotsAtSave.get(pilotId),
+        prior.kind === 'ok'
+          ? prior.marker.pilotXpBeforeCredit?.[pilotId]
+          : undefined,
       );
-      if (reclaimed > 0) debit.run(reclaimed, reclaimed, pilotId);
       // A receipt can precede both the battle record and the campaign
       // save. Keep it for a waiting result, never for a lost battle.
       const inherited =
@@ -224,13 +272,25 @@ export function creditRepairPilots(
       if (counted && kept > retained) spent[pilotId] = kept;
     }
     if (Object.hasOwn(roster, pilotId)) {
-      carry.run(pilotId, body.id, kept);
+      changes.push({ pilotId, reclaimed, kept });
       if (kept > (roster[pilotId] ?? 0)) prepaid.set(pilotId, kept);
-    }
+    } else if (reclaimed) changes.push({ pilotId, reclaimed });
   }
-  return {
-    ...origin,
-    ...(Object.keys(spent).length && { spent }),
-    ...(prepaid.size && { prepaid: Object.fromEntries(prepaid) }),
+  return (): ICampaignRepairOrigin => {
+    const debit = db.prepare(
+      'UPDATE pilots SET xp=xp-?, total_xp_earned=max(0,total_xp_earned-?) WHERE id=?',
+    );
+    const carry = db.prepare(
+      'INSERT INTO pilot_campaign_xp (pilot_id,campaign_id,credited) VALUES (?,?,?)',
+    );
+    for (const { pilotId, reclaimed, kept } of changes) {
+      if (reclaimed) debit.run(reclaimed, reclaimed, pilotId);
+      if (kept !== undefined) carry.run(pilotId, body.id, kept);
+    }
+    return {
+      ...origin,
+      ...(Object.keys(spent).length && { spent }),
+      ...(prepaid.size && { prepaid: Object.fromEntries(prepaid) }),
+    };
   };
 }

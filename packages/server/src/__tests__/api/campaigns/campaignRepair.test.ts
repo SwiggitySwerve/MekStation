@@ -1357,53 +1357,100 @@ it('late original roster credit cannot double new credit', async () => {
   expect(vaultPilot().career!.xp).toBe(once);
 });
 
-it('pilot hired after fallback save gets no lost battle on new campaign', async () => {
-  await put(first().body);
-  await count(lostBattle('battle-1'));
-  const hired = getPilotService().createPilot({
-    identity: { name: 'Joanna' },
-    type: PilotType.Persistent,
-    skills: { gunnery: 4, piloting: 5 },
-  }).id!;
-  const { body } = record();
-  const roster = body.rosterProjection!;
-  await put({
-    ...body,
-    rosterProjection: {
-      ...roster,
-      units: roster.units.map((u) => ({ ...u, pilotId: hired })),
-      pilots: [
-        ...roster.pilots,
-        {
-          ...first().body.rosterProjection!.pilots[0]!,
-          pilotId: hired,
-          pilotName: 'Joanna',
-        },
-      ],
-    },
-  });
-  await count(wounded('battle-2', hired));
-  db()
-    .prepare("update campaign_battle_saves set save=X'00' where version=3")
-    .run();
-  cutOff();
-  const info = await look();
-  expect(info?.save?.lost.battleIds).toEqual(['battle-2']);
-  const a = await repair();
-  expect(a.body.rosterProjection!.pilots.map((p) => p.pilotId)).not.toContain(
-    hired,
-  );
-  const pilot = getPilotRepository().getById(hired)!;
-  expect(pilot.battleRecords).toMatchObject([
-    { campaignId: ID, matchId: 'battle-2' },
-  ]);
-  expect([
-    pilot.battleRecords
-      ?.filter((r) => r.campaignId === a.campaignId)
-      .map((r) => r.matchId),
-    pilot.career!.xp,
-  ]).toEqual([[], 0]);
-});
+it.each([
+  { prior: 0, train: 'never', outside: 0 },
+  { prior: 200, train: 'before', outside: 0 },
+  { prior: 200, train: 'before', outside: 7 },
+  { prior: 199, train: 'after', outside: 7 },
+  { prior: 200, train: 'never', outside: 7 },
+  { prior: 200, train: 'before', outside: 1, legacy: true },
+])(
+  'pilot hired after fallback save gets no lost battle on new campaign (training $train, outside $outside)',
+  async ({ prior, train, outside, legacy }) => {
+    await put(first().body);
+    await count(lostBattle('battle-1'));
+    const hired = getPilotService().createPilot({
+      identity: { name: 'Joanna' },
+      type: PilotType.Persistent,
+      skills: { gunnery: 4, piloting: 5 },
+    }).id!;
+    if (prior) getPilotRepository().addXp(hired, prior);
+    const purchase = async () => {
+      expect(
+        (await call(trainHandler, 'POST', { purchaseId: 'hire-skill' }, hired))
+          .status,
+      ).toBe(200);
+    };
+    if (train === 'before') await purchase();
+    const { body } = record();
+    const roster = body.rosterProjection!;
+    await put({
+      ...body,
+      rosterProjection: {
+        ...roster,
+        units: roster.units.map((u) => ({ ...u, pilotId: hired })),
+        pilots: [
+          ...roster.pilots,
+          {
+            ...first().body.rosterProjection!.pilots[0]!,
+            pilotId: hired,
+            pilotName: 'Joanna',
+          },
+        ],
+      },
+    });
+    await count(wounded('battle-2', hired));
+    expect(getPilotRepository().getById(hired)?.career?.totalXpEarned).toBe(
+      prior + 1,
+    );
+    if (train === 'after') await purchase();
+    if (outside)
+      applyCampaignPilotRecords(db(), {
+        campaignId: 'outside',
+        pilots: [{ pilotId: hired, earned: outside, unspent: outside }],
+      });
+    db()
+      .prepare("update campaign_battle_saves set save=X'00' where version=3")
+      .run();
+    if (legacy)
+      db()
+        .prepare(
+          "UPDATE campaign_authority_migration SET payload=json_remove(payload,'$.pilotXpBeforeCredit') WHERE campaign_id=?",
+        )
+        .run(ID);
+    cutOff();
+    const before = [stored(), getPilotRepository().getById(hired)];
+    if (legacy) {
+      expect(await look()).toMatchObject({
+        save: null,
+        detail: expect.stringMatching(/pilot.*experience/i),
+      });
+      expect(
+        (await call(repairHandler, 'POST', { source: 'battle', version: 1 }))
+          .status,
+      ).toBe(404);
+      expect([stored(), getPilotRepository().getById(hired)]).toEqual(before);
+      return;
+    }
+    const info = await look();
+    expect(info?.save?.lost.battleIds).toEqual(['battle-2']);
+    const a = await repair();
+    expect(a.body.rosterProjection!.pilots.map((p) => p.pilotId)).not.toContain(
+      hired,
+    );
+    const pilot = getPilotRepository().getById(hired)!;
+    expect(pilot.battleRecords).toMatchObject([
+      { campaignId: ID, matchId: 'battle-2' },
+    ]);
+    expect(stored()).toEqual(before[0]);
+    const trained = train !== 'never';
+    expect(pilot.skills.gunnery).toBe(trained ? 3 : 4);
+    expect(pilot.career).toMatchObject({
+      xp: (trained ? 0 : prior) + outside,
+      totalXpEarned: (trained ? 200 : prior) + outside,
+    });
+  },
+);
 
 it.each([
   'design',
@@ -2696,6 +2743,114 @@ describe('recounting a repaired battle after correction', () => {
       expect(original()).toEqual(source);
     },
   );
+
+  it.each([
+    { depth: 1, trained: false, outside: 0, hits: 1 },
+    { depth: 2, trained: false, outside: 7, hits: 1 },
+    { depth: 2, trained: true, outside: 7, hits: 1 },
+    { depth: 1, trained: false, outside: 7, hits: 6 },
+  ])(
+    'conserves career XP when deleting a repair lineage (depth $depth, training $trained, outside $outside, final hits $hits)',
+    async ({ depth, trained, outside, hits }) => {
+      getPilotRepository().addXp(pilotId, 199);
+      await put({
+        ...first().body,
+        coopSession: { mode: 'host', matchId: 'session' },
+      });
+      await settle(ID, won());
+      cutOff();
+      const source = original();
+      const recount = async (parent: string) => {
+        const copy = await repair(parent);
+        await settle(copy.campaignId, copy.body.pendingBattleOutcomes![0]!);
+        return copy.campaignId;
+      };
+      let id = await recount(ID);
+      const copies = [id];
+      for (let i = 0; i < depth; i++) {
+        await settle(id, await correct(id, matchId, 6));
+        expect(career().xp).toBe(199);
+        cutOff(id);
+        id = await recount(id);
+        copies.push(id);
+        await settle(id, await correct(id, matchId, 1));
+        expect(career().xp).toBe(200);
+      }
+      if (trained)
+        expect(
+          (
+            await call(
+              trainHandler,
+              'POST',
+              { purchaseId: 'descendant' },
+              pilotId,
+            )
+          ).status,
+        ).toBe(200);
+      if (outside)
+        applyCampaignPilotRecords(db(), {
+          campaignId: 'outside',
+          pilots: [{ pilotId, earned: outside, unspent: outside }],
+        });
+      const expected = career();
+      if (hits === 6) await settle(id, await correct(id, matchId, 6));
+      if (depth === 2) {
+        expect(
+          (await call(idHandler, 'DELETE', undefined, copies.shift()!)).status,
+        ).toBe(204);
+        expect((await look())?.repaired?.campaignId).toBe(id);
+        expect((await repair()).campaignId).toBe(id);
+        expect(career()).toEqual(expected);
+      }
+      for (const copy of copies.reverse())
+        expect((await call(idHandler, 'DELETE', undefined, copy)).status).toBe(
+          204,
+        );
+      for (let i = 0; i < 2; i++) {
+        id = await recount(ID);
+        expect(career()).toEqual(expected);
+        expect(original()).toEqual(source);
+        await settle(id, await correct(id, matchId, 6));
+        const removed = Number(!trained);
+        expect(career()).toEqual({
+          ...expected,
+          xp: expected.xp - removed,
+          total: expected.total - removed,
+        });
+        expect((await call(idHandler, 'DELETE', undefined, id)).status).toBe(
+          204,
+        );
+      }
+    },
+  );
+
+  it('withholds repair when a deleted descendant has an unreadable battle list', async () => {
+    await put({ ...first().body, battleUnitManifests: launch() });
+    await settle(ID, won());
+    cutOff();
+    const source = original();
+    const copy = await repair();
+    await settle(copy.campaignId, copy.body.pendingBattleOutcomes![0]!);
+    expect(
+      (await call(idHandler, 'DELETE', undefined, copy.campaignId)).status,
+    ).toBe(204);
+    const before = career();
+    db()
+      .prepare(
+        "UPDATE campaign_authority_migration SET payload=json_set(payload, '$.repairOf.waiting', 'broken') WHERE campaign_id=?",
+      )
+      .run(copy.campaignId);
+    expect(await look()).toMatchObject({
+      save: null,
+      detail: expect.stringMatching(/pilot.*experience/i),
+    });
+    expect(
+      (await call(repairHandler, 'POST', { source: 'battle', version: 1 }))
+        .status,
+    ).toBe(404);
+    expect(original()).toEqual(source);
+    expect(career()).toEqual(before);
+  });
 
   it.each(['plain', 'copy', 'backup', 'twice'])(
     'keeps one share of co-op salvage through %s',
