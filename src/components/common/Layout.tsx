@@ -25,6 +25,7 @@ interface LayoutProps {
   pathname?: string;
   topBarComponent?: ReactNode; // Global top bar navigation component
   secondarySidebar?: ReactNode; // Optional page-specific sidebar
+  installPrompt?: ReactNode; // Floating offer to install the app
 }
 
 const Layout: React.FC<LayoutProps> = ({
@@ -33,6 +34,7 @@ const Layout: React.FC<LayoutProps> = ({
   pathname,
   topBarComponent,
   secondarySidebar,
+  installPrompt,
 }) => {
   // This Head renders before the page subtree, so a page's own
   // <Head><title> registers later and keeps its more specific title.
@@ -41,20 +43,24 @@ const Layout: React.FC<LayoutProps> = ({
   // Mounted battle surfaces claim the immersive viewport through
   // useBattleViewport(); navigation returns once every claim is released.
   const [battleClaims, setBattleClaims] = useState(0);
-  const acquire = useCallback(() => {
+  const [immersiveClaims, setImmersiveClaims] = useState(0);
+  const acquire = useCallback((claimsViewport: boolean) => {
+    const viewport = claimsViewport ? 1 : 0;
     setBattleClaims((count) => count + 1);
+    setImmersiveClaims((count) => count + viewport);
     let released = false;
     return () => {
       if (released) return;
       released = true;
       setBattleClaims((count) => Math.max(0, count - 1));
+      setImmersiveClaims((count) => Math.max(0, count - viewport));
     };
   }, []);
   const battleViewport = useMemo<IBattleViewportController>(
     () => ({ acquire }),
     [acquire],
   );
-  const immersive = battleClaims > 0;
+  const immersive = immersiveClaims > 0;
 
   const mainRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -117,6 +123,10 @@ const Layout: React.FC<LayoutProps> = ({
 
         {/* Mobile bottom navigation */}
         {immersive ? null : <MobileBottomNav />}
+
+        {/* Hidden, not unmounted, during a battle: the browser offers the
+            installation once and the prompt holds that offer. */}
+        <div hidden={battleClaims > 0}>{installPrompt}</div>
       </div>
     </>
   );
