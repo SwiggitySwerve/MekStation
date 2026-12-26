@@ -25,9 +25,15 @@ jest.mock('../adapters/CompendiumAdapter', () => ({
 import type { IGameEvent, IGameSession, IGameUnit } from '@/types/gameplay';
 
 import { LocalBattleRandomError } from '@/simulation/core/recoverLocalBattleRandom';
-import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
+import {
+  GameEventType,
+  GamePhase,
+  GameSide,
+  PSRTrigger,
+} from '@/types/gameplay';
 import { Facing, LockState, MovementType } from '@/types/gameplay';
 import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
+import { createDamageAppliedEvent } from '@/utils/gameplay/gameEvents';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 
 import type { IAdaptedUnit } from '../types';
@@ -222,6 +228,44 @@ describe('InteractiveSession.fromSessionAsync without a persisted seed', () => {
       expect(psrResolved(battle)).toHaveLength(1);
     }
     expect(psrResolved(loaded)).toEqual(psrResolved(live));
+  });
+
+  it('does not roll again what a phase rolled before the battle was loaded', async () => {
+    const live = currentLocalBattle();
+    for (let phase = 0; phase < 2; phase += 1) live.advancePhase();
+    const { id, events, currentState } = live.getSession();
+    expect(currentState.phase).toBe(GamePhase.WeaponAttack);
+    live.appendEvent(
+      createDamageAppliedEvent({
+        gameId: id,
+        sequence: events.length,
+        turn: 1,
+        unitId: PSR_FIXTURE_PLAYER,
+        location: 'center_torso',
+        damage: 20,
+        armorRemaining: 11,
+        structureRemaining: 21,
+        locationDestroyed: false,
+      }),
+    );
+    live.advancePhase();
+    const rolled = psrResolved(live);
+    expect(rolled).toMatchObject([
+      {
+        unitId: PSR_FIXTURE_PLAYER,
+        reasonCode: PSRTrigger.PhaseDamage20Plus,
+      },
+    ]);
+
+    const stored = live.getSession();
+    expect(stored.currentState.phase).toBe(GamePhase.PhysicalAttack);
+    const loaded = await InteractiveSession.fromSessionAsync(
+      hydrateGameSessionFromEvents(stored.id, storedCopy(stored.events)),
+    );
+    for (const battle of [loaded, live]) {
+      while (battle.getState().turn === 1) battle.advancePhase();
+      expect(psrResolved(battle)).toEqual(rolled);
+    }
   });
 
   it('continues a current local battle on its recorded dice, never the ambient source', async () => {
