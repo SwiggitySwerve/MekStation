@@ -58,6 +58,8 @@ export interface ICampaignXpPayment {
   readonly from: number;
   readonly to: number;
   readonly lifetime: number;
+  /** Last XP reversal on the pilot stream when these points were earned. */
+  readonly reversal?: number;
 }
 
 export interface ICampaignCutoverMarker {

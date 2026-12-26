@@ -1172,6 +1172,39 @@ it('repair atomic on forced journal failure', async () => {
   expect(db().prepare('select count(*) from campaigns').pluck().get()).toBe(1);
 });
 
+it('commits a shared pilot reversal only with the successful repair', async () => {
+  await put(first().body);
+  await count(wounded('battle-1'));
+  cutOff();
+  const reversals = () =>
+    db()
+      .prepare(
+        "SELECT payload_json FROM event_journal_events WHERE stream_id=? AND event_type='PilotExperienceReversed'",
+      )
+      .pluck()
+      .all(pilotId);
+  const before = [stored(), xpRows(), vaultPilot()];
+  const { source, version } = (await look())!.save!;
+  expect(reversals()).toEqual([]);
+  db().exec(`CREATE TRIGGER fail_reversal BEFORE INSERT ON event_journal_events
+    WHEN NEW.event_type='PilotExperienceReversed'
+    BEGIN SELECT RAISE(ABORT,'simulate full disk'); END;`);
+  expect((await call(repairHandler, 'POST', { source, version })).status).toBe(
+    500,
+  );
+  expect([stored(), xpRows(), vaultPilot()]).toEqual(before);
+  expect(reversals()).toEqual([]);
+  expect(db().prepare('SELECT count(*) FROM campaigns').pluck().get()).toBe(1);
+  db().exec('DROP TRIGGER fail_reversal');
+  const copy = await repair();
+  expect(reversals()).toEqual([
+    JSON.stringify({ ranges: [{ from: 0, to: 1 }] }),
+  ]);
+  await count(copy.body.pendingBattleOutcomes![0]!, copy.campaignId);
+  expect(vaultPilot().career?.xp).toBe(1);
+  expect(reversals()).toHaveLength(1);
+});
+
 it('cut off newer schema_version column refuses repair', async () => {
   await play();
   cutOff();
@@ -2381,6 +2414,102 @@ describe('recounting a repaired battle after correction', () => {
     await settle(id, await correct(id));
     expect(original()).toEqual(source);
     expect(career()).toEqual(expected);
+  });
+
+  describe.each(['correction', 'fallback'])('shared pilot after %s', (mode) => {
+    it.each([
+      { trained: false, reverse: false },
+      { trained: true, reverse: false },
+      { trained: false, reverse: true },
+      { trained: true, reverse: true },
+    ])(
+      'keeps the other company’s award in place (trained $trained, reverse $reverse)',
+      async ({ trained, reverse }) => {
+        const other = 'second-company';
+        const [a, b] = reverse ? [other, ID] : [ID, other];
+        const fallback = mode === 'fallback';
+        if (trained) getPilotRepository().addXp(pilotId, fallback ? 197 : 198);
+        const start = async (id: string) => {
+          const initial = first();
+          const envelope = {
+            ...initial,
+            campaignId: id,
+            body: {
+              ...initial.body,
+              id,
+              rosterProjection: {
+                ...initial.body.rosterProjection!,
+                campaignId: id,
+              },
+              battleUnitManifests: launch(),
+            },
+          };
+          expect(
+            (await call(idHandler, 'PUT', { envelope, baseVersion: 0 }, id))
+              .status,
+          ).toBe(200);
+        };
+        const win = async (id: string, match: string) => {
+          const battle = won();
+          await settle(id, {
+            ...battle,
+            matchId: match,
+            report: { ...battle.report, matchId: match },
+          });
+        };
+        const fallbackCopy = async (id: string, discarded: boolean) => {
+          cutOff(id);
+          if (discarded)
+            expect(
+              db()
+                .prepare(
+                  "UPDATE campaign_battle_saves SET save=X'00' WHERE campaign_id=? AND version>1",
+                )
+                .run(id).changes,
+            ).toBe(1);
+          const source = stored(id);
+          expect((await look(id))?.save?.source).toBe('battle');
+          const copy = await repair(id);
+          await settle(copy.campaignId, copy.body.pendingBattleOutcomes![0]!);
+          expect(stored(id)).toEqual(source);
+          return copy.campaignId;
+        };
+        await start(a);
+        await settle(a, won());
+        if (fallback) await win(a, 'lost-first');
+        await start(b);
+        await win(b, 'second');
+        if (trained) await win(b, 'lost-second');
+        const second = stored(b);
+        let active = a;
+        if (fallback) active = await fallbackCopy(a, true);
+        else await settle(a, await correct(a, matchId, 6));
+        expect(stored(b)).toEqual(second);
+        if (trained) {
+          expect(career().xp).toBe(200);
+          expect(
+            (await call(trainHandler, 'POST', { purchaseId: 'train' }, pilotId))
+              .status,
+          ).toBe(200);
+          if (fallback) await win(active, 'fresh-first');
+          else await settle(a, await correct(a, matchId, 1));
+          expect(career()).toEqual({ xp: 1, total: 201, gunnery: 3 });
+        }
+        const expected = career();
+        const firstCompany = stored(active);
+        const otherCopy = await fallbackCopy(b, trained);
+        const recounted = career();
+        await win(otherCopy, 'fresh-second');
+        expect([recounted, career()]).toEqual([
+          expected,
+          { ...expected, xp: expected.xp + 1, total: expected.total + 1 },
+        ]);
+        expect(stored(active)).toEqual(firstCompany);
+        const again = career();
+        await fallbackCopy(active, false);
+        expect(career()).toEqual(again);
+      },
+    );
   });
 
   describe.each(['ordinary', 'co-op'])('%s payment order', (mode) => {

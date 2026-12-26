@@ -27,6 +27,7 @@ import {
   writeCampaignMigrationMarker,
 } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { appendPilotPayment } from '@/services/pilots/campaignPilotXp';
+import { pilotReversals } from '@/services/pilots/pilotExperienceJournal';
 import { PilotStatus, PilotType } from '@/types/pilot';
 import { generateUUID } from '@/utils/uuid';
 
@@ -122,11 +123,13 @@ export function applyCampaignPilotRecords(
       const read = readCampaignMigrationMarker(campaignId, db);
       if (read.kind === 'ok') {
         const pilotXpPayments = { ...read.marker.pilotXpPayments };
-        for (const { pilotId, payment } of payments)
+        for (const { pilotId, payment } of payments) {
+          const reversal = pilotReversals(db, pilotId).at(-1)?.revision;
           pilotXpPayments[pilotId] = appendPilotPayment(
             pilotXpPayments[pilotId],
-            payment,
+            reversal ? { ...payment, reversal } : payment,
           );
+        }
         writeCampaignMigrationMarker({ ...read.marker, pilotXpPayments }, db);
       }
     }

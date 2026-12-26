@@ -3,9 +3,14 @@ import type { ICampaignXpPayment } from '@/lib/campaign/authority/campaignCutove
 
 import {
   appendPilotPayment,
-  reclaimablePilotXp,
+  planPilotXpReversal,
+  reversedXp,
   UncertainPilotCredit,
 } from '../campaignPilotXp';
+
+function reclaimablePilotXp(...args: Parameters<typeof planPilotXpReversal>) {
+  return reversedXp(planPilotXpReversal(...args));
+}
 
 it('returns exactly the removed, unspent campaign points for every interleaving of six earnings', () => {
   for (let pattern = 0; pattern < 64; pattern++) {
@@ -68,4 +73,52 @@ it.each([
   expect(() => reclaimablePilotXp(3, 201, 2, 0, undefined, payments)).toThrow(
     UncertainPilotCredit,
   );
+});
+
+it('locates each payment after interleaved removals and a fresh award at a reused position', () => {
+  // A B A B A. Remove both unspent A awards, then award A another point.
+  const a = [0, 2, 4].map((lifetime, from) => ({
+    from,
+    to: from + 1,
+    lifetime,
+  }));
+  const b = [1, 3].map((lifetime, from) => ({ from, to: from + 1, lifetime }));
+  const removed = planPilotXpReversal(4, 5, 3, 0, undefined, a);
+  expect(removed).toEqual([
+    { from: 4, to: 5 },
+    { from: 2, to: 3 },
+  ]);
+  const history = [{ revision: 1, ranges: removed }];
+  const fresh = appendPilotPayment(a, {
+    from: 1,
+    to: 2,
+    lifetime: 3,
+    reversal: 1,
+  });
+  expect(planPilotXpReversal(1, 4, 2, 0, undefined, b, history)).toEqual([]);
+  const second = planPilotXpReversal(3, 4, 2, 0, undefined, b, history);
+  expect(second).toEqual([
+    { from: 2, to: 3 },
+    { from: 1, to: 2 },
+  ]);
+  expect(
+    planPilotXpReversal(1, 2, 2, 0, undefined, fresh, [
+      ...history,
+      { revision: 3, ranges: second },
+    ]),
+  ).toEqual([{ from: 1, to: 2 }]);
+});
+
+it('rejects a second claim to an already reversed award', () => {
+  expect(() =>
+    planPilotXpReversal(
+      1,
+      1,
+      1,
+      0,
+      undefined,
+      [{ from: 0, to: 1, lifetime: 0 }],
+      [{ revision: 2, ranges: [{ from: 0, to: 1 }] }],
+    ),
+  ).toThrow(UncertainPilotCredit);
 });

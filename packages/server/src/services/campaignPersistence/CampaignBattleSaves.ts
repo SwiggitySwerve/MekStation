@@ -17,7 +17,14 @@ import type { IPilotBattleRecord } from '@/types/pilot';
 
 import { pilotHeldBySoloWorkspace } from '@/api-routes/legacySoloWorkspaceGuard';
 import { newlyCountedBattles } from '@/lib/campaign/battle/battleCorrection';
-import { reclaimablePilotXp } from '@/services/pilots/campaignPilotXp';
+import {
+  planPilotXpReversal,
+  reversedXp,
+} from '@/services/pilots/campaignPilotXp';
+import {
+  pilotReversals,
+  recordPilotReversal,
+} from '@/services/pilots/pilotExperienceJournal';
 
 import {
   readCampaignMigrationMarker,
@@ -462,22 +469,28 @@ export function restorePilots(
         Math.max(0, (now.credited ?? 0) - (saved.credited ?? 0))
         ? saved
         : null;
-    const { pilot, credited: counted } = back ?? now;
+    // A saved pilot balance can also include points another campaign has
+    // since removed. Always debit from the current balance and receipt.
+    const { pilot } = back ?? now;
+    const counted = now.credited;
     // A save taken before the final inherited result still has the full
     // paid receipt. Its excess was never a new award. Only the capped
     // amount is restored, so later battles can earn their own credit.
     const paid =
       back && recountPending ? Math.max(earnedThen, inherited) : earnedThen;
-    const gained = reclaimablePilotXp(
-      Number(pilot.xp),
-      Number(pilot.total_xp_earned),
+    const ranges = planPilotXpReversal(
+      Number(now.pilot.xp),
+      Number(now.pilot.total_xp_earned),
       counted ?? 0,
       paid,
       saved,
       marker.kind === 'ok'
         ? marker.marker.pilotXpPayments?.[pilotId]
         : undefined,
+      pilotReversals(db, pilotId),
     );
+    const gained = reversedXp(ranges);
+    recordPilotReversal(db, pilotId, ranges);
     // Recount only credit we actually reversed. A vault purchase made after
     // the first repair must survive the next correction of this match too.
     const carried = Math.max(0, (counted ?? 0) - paid - gained);
@@ -486,8 +499,8 @@ export function restorePilots(
     const next: Row = {
       ...pilot,
       ...cleaned(pilot),
-      xp: Math.max(0, Number(pilot.xp) - gained),
-      total_xp_earned: Math.max(0, Number(pilot.total_xp_earned) - gained),
+      xp: Math.max(0, Number(now.pilot.xp) - gained),
+      total_xp_earned: Math.max(0, Number(now.pilot.total_xp_earned) - gained),
     };
     const { id: _id, ...columns } = next;
     db.prepare(
@@ -499,7 +512,8 @@ export function restorePilots(
       db.prepare('DELETE FROM pilot_abilities WHERE pilot_id = ?').run(pilotId);
       for (const row of back.abilities) insert(db, 'pilot_abilities', row);
     }
-    const credited = !back || counted !== null ? earnedThen + carried : null;
+    const credited =
+      !back || back.credited !== null || carried ? earnedThen + carried : null;
     db.prepare(
       'DELETE FROM pilot_campaign_xp WHERE pilot_id = ? AND campaign_id = ?',
     ).run(pilotId, campaignId);

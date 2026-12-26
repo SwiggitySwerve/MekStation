@@ -18,9 +18,15 @@ import type {
 
 import { pilotHeldBySoloWorkspace } from '@/api-routes/legacySoloWorkspaceGuard';
 import {
-  reclaimablePilotXp,
+  type IXpRange,
+  planPilotXpReversal,
+  reversedXp,
   UncertainPilotCredit,
 } from '@/services/pilots/campaignPilotXp';
+import {
+  pilotReversals,
+  recordPilotReversal,
+} from '@/services/pilots/pilotExperienceJournal';
 
 import type { ICampaignBattleSave } from './CampaignBattleSaves';
 
@@ -187,7 +193,11 @@ export function planRepairPilots(
   const pilotsAtSave = new Map(
     savedPilots.map((saved) => [saved.pilot.id, saved]),
   );
-  const changes: { pilotId: string; reclaimed: number; kept?: number }[] = [];
+  const changes: {
+    pilotId: string;
+    ranges: readonly IXpRange[];
+    kept?: number;
+  }[] = [];
   const loss = body.battleCorrections?.at(-1)?.lost;
   const lost = JSON.stringify(loss?.battleIds ?? []);
   const lostBattle = db.prepare(`
@@ -204,7 +214,7 @@ export function planRepairPilots(
       : credited;
     const paid = spent[pilotId] ?? 0;
     let kept = Math.max(paid, award);
-    let reclaimed = 0;
+    let ranges: readonly IXpRange[] = [];
     if (previous ? counted && origin.waiting?.length : source !== 'record') {
       // A pilot hired after the fallback is absent from its roster. Only a
       // battle actually lost here can take credit from an absent pilot.
@@ -214,7 +224,7 @@ export function planRepairPilots(
       )
         continue;
       const retained = Math.max(paid, roster[pilotId] ?? 0);
-      reclaimed = reclaimablePilotXp(
+      ranges = planPilotXpReversal(
         xp,
         total,
         award,
@@ -223,6 +233,7 @@ export function planRepairPilots(
         prior.kind === 'ok'
           ? prior.marker.pilotXpPayments?.[pilotId]
           : undefined,
+        pilotReversals(db, pilotId),
       );
       // A receipt can precede both the battle record and the campaign
       // save. Keep it for a waiting result, never for a lost battle.
@@ -231,16 +242,16 @@ export function planRepairPilots(
         loss?.recountedBattleIds.length ||
         (origin.waiting?.length && !loss?.battleIds.length);
       kept = inherited
-        ? Math.max(paid, award - reclaimed)
+        ? Math.max(paid, award - reversedXp(ranges))
         : Math.min(award, retained);
       // A purchase may have been made just before deletion. This award
       // was already confirmed by a recount on the previous copy.
       if (counted && kept > retained) spent[pilotId] = kept;
     }
     if (Object.hasOwn(roster, pilotId)) {
-      changes.push({ pilotId, reclaimed, kept });
+      changes.push({ pilotId, ranges, kept });
       if (kept > (roster[pilotId] ?? 0)) prepaid.set(pilotId, kept);
-    } else if (reclaimed) changes.push({ pilotId, reclaimed });
+    } else if (ranges.length) changes.push({ pilotId, ranges });
   }
   return (): ICampaignRepairOrigin => {
     const debit = db.prepare(
@@ -249,7 +260,9 @@ export function planRepairPilots(
     const carry = db.prepare(
       'INSERT INTO pilot_campaign_xp (pilot_id,campaign_id,credited) VALUES (?,?,?)',
     );
-    for (const { pilotId, reclaimed, kept } of changes) {
+    for (const { pilotId, ranges, kept } of changes) {
+      const reclaimed = reversedXp(ranges);
+      recordPilotReversal(db, pilotId, ranges);
       if (reclaimed) debit.run(reclaimed, reclaimed, pilotId);
       if (kept !== undefined) carry.run(pilotId, body.id, kept);
     }
