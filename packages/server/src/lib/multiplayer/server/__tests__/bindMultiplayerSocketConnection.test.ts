@@ -114,6 +114,49 @@ describe('bindMultiplayerSocketConnection', () => {
       expect(output).not.toHaveBeenCalled();
   });
 
+  it.each(['Intent', 'OrderInquiry'] as const)(
+    'keeps private ids out of dispatch errors for %s',
+    async (kind) => {
+      const socket = new MockWireSocket();
+      const host = makeHost();
+      const log = jest.fn();
+      const intentId = 'private-vote-id';
+      const error = new Error('Receipt unavailable for ' + intentId);
+      host.handleIntent.mockRejectedValue(error);
+      host.handleOrderInquiry.mockRejectedValue(error);
+      await bindMultiplayerSocketConnection({
+        socket,
+        registry: makeRegistry(host),
+        matchId: 'match-live',
+        verifiedPlayerId: 'pid_guest',
+        logger: { log, warn: log, error: log },
+      });
+      const base = {
+        matchId: 'match-live',
+        ts: new Date().toISOString(),
+        intentId,
+      };
+      socket.inbound(
+        kind === 'Intent'
+          ? {
+              ...base,
+              kind,
+              playerId: 'pid_guest',
+              intent: { kind: 'DeclineConcede', side: 'opponent' },
+            }
+          : { ...base, kind },
+      );
+      await flushAsyncHandlers();
+      await flushAsyncHandlers();
+      expect(socket.sent).toContainEqual(
+        expect.objectContaining({ code: 'INTERNAL_ERROR' }),
+      );
+      expect(log.mock.calls.flat().map(String).join(' ')).not.toContain(
+        intentId,
+      );
+    },
+  );
+
   it('closes an unknown match with a typed error instead of a wave stub', async () => {
     const socket = new MockWireSocket();
     const registry = makeRegistry(null);

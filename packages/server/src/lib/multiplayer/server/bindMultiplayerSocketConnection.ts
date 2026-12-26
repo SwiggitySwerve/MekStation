@@ -311,7 +311,13 @@ async function handleInbound({
       logger,
     });
   } catch (error) {
-    logger.error('[mp-socket] dispatch failed', error);
+    // A thrown receipt error can quote the private id. The host can read this log.
+    if (
+      envelope.kind === 'OrderInquiry' ||
+      (envelope.kind === 'Intent' && isPrivateVote(envelope.intent))
+    )
+      logger.error('[mp-socket] dispatch failed');
+    else logger.error('[mp-socket] dispatch failed', error);
     closeWithTypedError({
       socket,
       matchId,
