@@ -251,6 +251,23 @@ section.details[data-battle-panel='orders']:has(
   place-items: center;
 }
 
+/* A phone on its side is too short to stack the commit on the open group.
+   It stands beside the tools, and the group has the height to itself. */
+@container battle (orientation: landscape) and (height < 620px) {
+  section.details[data-battle-panel='orders'] {
+    overflow: visible;
+  }
+  .details[data-battle-panel] > .commit:not(:empty) {
+    position: absolute;
+    right: calc(100% + 6px);
+    bottom: 0;
+    width: max-content;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+}
+
 /* Portrait opens upward from the right thumb, in the same column as Facing. */
 @container battle (orientation:portrait) {
   section.strip[data-battle-panel='orders'],

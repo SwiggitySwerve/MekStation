@@ -8,7 +8,10 @@ import { useStore } from 'zustand';
 
 import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 
-import { activityDateOf } from '@/lib/campaign/activity/campaignActivityDisplay';
+import {
+  activityDateOf,
+  withLatestWaitingRepairs,
+} from '@/lib/campaign/activity/campaignActivityDisplay';
 import {
   EventStoreService,
   getEventStore,
@@ -87,8 +90,11 @@ export function useCampaignEventStore(): ICampaignEventStore {
     // The log is shared by every campaign in this browser. An entry saved
     // without a campaign cannot be told apart, so it is shown.
     const saved = campaignId
-      ? activityLog
-          .filter((entry) => (entry.campaignId ?? campaignId) === campaignId)
+      ? withLatestWaitingRepairs(
+          activityLog.filter(
+            (entry) => (entry.campaignId ?? campaignId) === campaignId,
+          ),
+        )
           .filter((entry) => !ids.has(entry.id))
           .map((entry) => toEvent(entry, campaignId, startDate))
       : [];

@@ -519,6 +519,21 @@ function NetworkedBattle({
     destination: selectedHex,
   });
 
+  const ownsUnit = useCallback(
+    (unitId: string) => {
+      const side = mirrorSession?.currentState.units[unitId]?.side;
+      if (!mirrorSession || side === undefined) return false;
+      return localSide !== null
+        ? side === localSide
+        : canLocalPeerControlSide(mirrorSession, playerId, side);
+    },
+    [localSide, mirrorSession, playerId],
+  );
+  const commandsUnit = useCallback(
+    (unitId: string) => !spectator && ownsUnit(unitId) && crew.commands(unitId),
+    [crew, ownsUnit, spectator],
+  );
+
   // Token-click selection: a token the local side owns becomes the
   // selected unit; an enemy token becomes the attack target. The gate
   // is the same `canLocalPeerControlSide` the single-player combat UI
@@ -526,13 +541,8 @@ function NetworkedBattle({
   const handleTokenClick = useCallback(
     (unitId: string) => {
       if (!mirrorSession) return;
-      const unitState = mirrorSession.currentState.units[unitId];
-      if (!unitState) return;
-      const ownsUnit =
-        localSide !== null
-          ? unitState.side === localSide
-          : canLocalPeerControlSide(mirrorSession, playerId, unitState.side);
-      if (ownsUnit) {
+      if (!mirrorSession.currentState.units[unitId]) return;
+      if (ownsUnit(unitId)) {
         // A teammate's unit is neither yours to order nor a target.
         if (!crew.commands(unitId)) return;
         setSelectedUnitId(unitId);
@@ -541,7 +551,7 @@ function NetworkedBattle({
         setTargetUnitId(unitId);
       }
     },
-    [crew, localSide, mirrorSession, playerId, setSelectedHex, setTargetUnitId],
+    [crew, mirrorSession, ownsUnit, setSelectedHex, setTargetUnitId],
   );
 
   const handleHexClick = useCallback(
@@ -932,6 +942,7 @@ function NetworkedBattle({
         <NetworkedBattleHistory
           session={mirrorSession}
           events={mirrorEvents}
+          commands={commandsUnit}
           wentBackTo={wentBackTo}
         />
       }

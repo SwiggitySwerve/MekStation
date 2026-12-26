@@ -4,7 +4,10 @@ import type { IGameEvent, IGameSession } from '@/types/gameplay';
 import type { IWentBackTo } from '@/types/multiplayer/Protocol';
 
 import { EventLogDisplay } from '@/components/gameplay/EventLogDisplay';
-import { displayMovementRejections } from '@/components/gameplay/GameplayLayout.fogEvents';
+import {
+  displayMovementRejections,
+  withoutOthersRefusedMoves,
+} from '@/components/gameplay/GameplayLayout.fogEvents';
 import { buildEventActorLookup } from '@/lib/battle-session/gameplayTokens';
 
 export interface INetworkedBattleHistoryProps {
@@ -15,9 +18,13 @@ export interface INetworkedBattleHistoryProps {
    * only, never `session.events`.
    */
   readonly events: readonly IGameEvent[];
+  /** Whether the viewer orders this unit; a spectator orders none. */
+  readonly commands?: (unitId: string) => boolean;
   /** Where the game master last went back to. */
   readonly wentBackTo?: IWentBackTo | null;
 }
+
+const ordersNone = () => false;
 
 /**
  * The networked battle's history: the shared floating event log as an
@@ -29,13 +36,14 @@ export interface INetworkedBattleHistoryProps {
 export function NetworkedBattleHistory({
   session,
   events,
+  commands = ordersNone,
   wentBackTo,
 }: INetworkedBattleHistoryProps): React.ReactElement {
   const fogOfWar = session.config.fogOfWar === true;
-  const shown = useMemo(
-    () => (fogOfWar ? displayMovementRejections(events) : events),
-    [events, fogOfWar],
-  );
+  const shown = useMemo(() => {
+    const own = withoutOthersRefusedMoves(events, commands);
+    return fogOfWar ? displayMovementRejections(own) : own;
+  }, [commands, events, fogOfWar]);
   const actorLookup = useMemo(
     () => buildEventActorLookup(session.units),
     [session.units],

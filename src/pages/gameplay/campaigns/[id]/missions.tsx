@@ -44,6 +44,7 @@ import {
   contractTermFacts,
 } from '@/pages-modules/gameplay/campaigns/missionContractDisplay';
 import { RentFacilitiesButton } from '@/pages-modules/gameplay/campaigns/RentFacilitiesButton';
+import { UncheckedBattleNotice } from '@/pages-modules/gameplay/campaigns/UncheckedBattleNotice';
 import { useUnfinishedBattles } from '@/pages-modules/gameplay/games/useUnfinishedBattles';
 import {
   contractInertReason,
@@ -121,9 +122,11 @@ export function MissionCard({
   const running = isRunning(mission);
   const offersBattles = openBattles(mission).length > 0;
   // An offered battle is continued in its own row.
-  const started = useUnfinishedBattles({
+  const unfinished = useUnfinishedBattles({
     encounterIds: running && !offersBattles ? mission.scenarioIds : [],
-  }).battles?.[0];
+  });
+  const started = unfinished.battles?.[0];
+  const unchecked = unfinished.incomplete && !started;
   const waiting =
     running &&
     contract !== null &&
@@ -248,7 +251,10 @@ export function MissionCard({
           {contract && !battleOpen && !waiting && (
             <InterdictConvoyButton contract={contract} />
           )}
-          {!offersBattles && !battleOpen && !waiting && (
+          {!offersBattles && !battleOpen && !waiting && unchecked && (
+            <UncheckedBattleNotice onRetry={unfinished.retry} />
+          )}
+          {!offersBattles && !battleOpen && !waiting && !unchecked && (
             <>
               {extra && !started && (
                 <p className="text-text-theme-secondary order-first w-full text-[13px]">

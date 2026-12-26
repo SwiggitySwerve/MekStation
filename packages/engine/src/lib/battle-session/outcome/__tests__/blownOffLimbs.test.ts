@@ -129,7 +129,12 @@ it.each<[string, readonly Step[], (string | number)[]]>([
 });
 
 const slot =
-  (slotIndex: number, name: string, ammoBinId?: string) =>
+  (
+    slotIndex: number,
+    name: string,
+    ammoBinId?: string,
+    flags?: { readonly missing: true },
+  ) =>
   (session: IGameSession) =>
     appendEvent(
       session,
@@ -146,6 +151,9 @@ const slot =
         'equipment_destroyed',
         true,
         ammoBinId,
+        undefined,
+        undefined,
+        flags,
       ),
     );
 
@@ -162,6 +170,24 @@ it('keeps what a hit broke before the arm came off', () => {
     'Hatchet',
   ]);
   expect(destroyedComponents).toEqual(['Hatchet']);
+});
+
+it('keeps what the shot broke that also took the arm off', () => {
+  const gone = { missing: true } as const;
+  const { criticalHits, destroyedComponents, ammoRemaining } = deltaAfter([
+    hit('left_arm', 0, 5),
+    slot(3, 'Hatchet'),
+    slot(4, 'SRM 6 Ammo', 'left_arm'),
+    slot(1, 'Guardian ECM Suite', undefined, gone),
+    slot(2, 'TAG', undefined, gone),
+    ...blownOff,
+  ]);
+  expect(criticalHits?.map(({ componentName }) => componentName)).toEqual([
+    'Hatchet',
+    'SRM 6 Ammo',
+  ]);
+  expect(destroyedComponents).toEqual(['Hatchet', 'SRM 6 Ammo']);
+  expect(ammoRemaining.left_arm).toBe(0);
 });
 
 it('keeps what a hit broke before the arm went with its side torso', () => {
