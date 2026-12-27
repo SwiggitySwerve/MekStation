@@ -13,6 +13,7 @@ import { griffin } from './griffin';
 import { hatchetman } from './hatchetman';
 import { phoenixHawk } from './phoenixhawk';
 import { quickdraw } from './quickdraw';
+import { stalker } from './stalker';
 import { valkyrie } from './valkyrie';
 import { vindicator } from './vindicator';
 
@@ -29,6 +30,7 @@ export const SCULPTED: Readonly<Record<string, ISculptedBody>> = {
   hatchetman,
   phoenixhawk: phoenixHawk,
   quickdraw,
+  stalker,
   valkyrie,
   vindicator,
 };
